@@ -233,9 +233,17 @@ public sealed class NursingReportServiceTests
         Assert.True(today.IsSuccess);
         Assert.Null(today.Value.Id);
         Assert.Equal(NursingReportState.New, today.Value.Status);
-        Assert.Equal(new Dictionary<string, int> { ["nurses"] = 18, ["orderlies"] = 1, ["quotaPatients"] = 49 }, today.Value.Values);
+        // Báo cáo đã gửi gần nhất cách hai ngày vẫn là nguồn của Số NB ngày hôm trước (quyết định 69); Số NB hiện tại tự tính.
+        Assert.Equal(
+            new Dictionary<string, int>
+            {
+                ["nurses"] = 18, ["orderlies"] = 1, ["quotaPatients"] = 49, ["previousDayPatients"] = 47, ["currentPatients"] = 47,
+            },
+            today.Value.Values);
         Assert.Empty(today.Value.Checks);
-        Assert.Equal(["nurses", "orderlies", "quotaPatients"], today.Value.CarriedOverKeys.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["nurses", "orderlies", "previousDayPatients", "quotaPatients"], today.Value.CarriedOverKeys.Order(StringComparer.Ordinal));
+        Assert.Equal(Today.AddDays(-2), today.Value.CarriedOverFrom);
         Assert.True(today.Value.CanEdit);
     }
 
@@ -1145,15 +1153,18 @@ public sealed class NursingReportServiceTests
         }, date: Today.AddDays(-2));
         Assert.Equal(44, twoDaysAgo.Values["currentPatients"]);
 
-        // Báo cáo mới điền sẵn Số NB ngày hôm trước bằng Số NB hiện tại đã gửi đúng ngày hôm trước; cách hai ngày thì không.
+        // Báo cáo mới điền sẵn Số NB ngày hôm trước bằng Số NB hiện tại của báo cáo đã gửi gần nhất (quyết định 69): báo cáo ngày
+        // hôm trước đã gửi; ngày hôm trước chưa gửi thì lấy báo cáo trước đó, ghi ngày của báo cáo nguồn.
         var service = _ctx.CreateNursingReportService();
         var yesterday = (await service.GetAsync(null, Today.AddDays(-1), CancellationToken.None)).Value;
         Assert.Equal(NursingReportState.New, yesterday.Status);
         Assert.Equal((44, 44), (yesterday.Values["previousDayPatients"], yesterday.Values["currentPatients"]));
         Assert.Equal(["previousDayPatients"], yesterday.CarriedOverKeys);
+        Assert.Equal(Today.AddDays(-2), yesterday.CarriedOverFrom);
         var today = (await service.GetAsync(null, Today, CancellationToken.None)).Value;
-        Assert.Empty(today.Values);
-        Assert.Empty(today.CarriedOverKeys);
+        Assert.Equal((44, 44), (today.Values["previousDayPatients"], today.Values["currentPatients"]));
+        Assert.Equal(["previousDayPatients"], today.CarriedOverKeys);
+        Assert.Equal(Today.AddDays(-2), today.CarriedOverFrom);
 
         // Nháp chưa có Số NB ngày hôm trước thì chưa tính được (số NB hiện tại gửi lên vẫn bị bỏ); gửi thì bắt buộc có.
         var draft = await service.SaveAsync(
@@ -1195,6 +1206,68 @@ public sealed class NursingReportServiceTests
         var surgery = summary.Rows.Single(r => r.DepartmentId == _surgery.Id);
         Assert.Equal(((int?)null, (int?)20), (surgery.Cells["previousDayPatients"], surgery.Cells["currentPatients"]));
         Assert.Equal(((int?)44, (int?)63), (summary.Totals["previousDayPatients"], summary.Totals["currentPatients"]));
+    }
+
+    [Fact]
+    public async Task PreviousDayPatients_ComeFromTheLatestSubmittedReport_NotFromDraftsOrReturnedReports()
+    {
+        // Quyết định 69: Số NB ngày hôm trước lấy từ Số NB hiện tại của báo cáo đã gửi gần nhất trước ngày báo cáo, kể cả khi
+        // cách nhiều ngày; báo cáo nháp và báo cáo bị trả lại (chưa gửi lại) không tính.
+        await SubmitAsync(_ward, _nurse, new() { ["currentPatients"] = 30 }, date: Today.AddDays(-6));
+        await SubmitAsync(_ward, _nurse, new() { ["currentPatients"] = 40 }, date: Today.AddDays(-4));
+        var returned = await SubmitAsync(_ward, _nurse, new() { ["currentPatients"] = 41 }, date: Today.AddDays(-3));
+        var service = _ctx.CreateNursingReportService();
+        ActAs(_office, Permissions.NursingReportsRead, Permissions.NursingReportsManage);
+        var reopen = await service.ReopenAsync(returned.Id!.Value, new ReopenNursingReportRequest("Sai số (giả lập)"), CancellationToken.None);
+        Assert.True(reopen.IsSuccess, reopen.Error?.Message);
+        ActAs(_nurse, Permissions.NursingReportsSubmit);
+        var draft = await service.SaveAsync(Request(new() { ["currentPatients"] = 42 }, date: Today.AddDays(-1)), CancellationToken.None);
+        Assert.True(draft.IsSuccess, draft.Error?.Message);
+
+        var today = (await service.GetAsync(null, Today, CancellationToken.None)).Value;
+        Assert.Equal(NursingReportState.New, today.Status);
+        Assert.Equal((40, 40), (today.Values["previousDayPatients"], today.Values["currentPatients"]));
+        Assert.Contains("previousDayPatients", today.CarriedOverKeys);
+        Assert.Equal(Today.AddDays(-4), today.CarriedOverFrom);
+
+        // Lập bù ngày cũ: lấy báo cáo đã gửi gần nhất trước ngày đó, không lấy báo cáo của các ngày sau.
+        var backfill = (await service.GetAsync(null, Today.AddDays(-5), CancellationToken.None)).Value;
+        Assert.Equal(30, backfill.Values["previousDayPatients"]);
+        Assert.Equal(Today.AddDays(-6), backfill.CarriedOverFrom);
+
+        // Chưa có báo cáo nào đã gửi trước ngày đó: không điền sẵn.
+        var first = (await service.GetAsync(null, Today.AddDays(-7), CancellationToken.None)).Value;
+        Assert.False(first.Values.ContainsKey("previousDayPatients"));
+        Assert.Empty(first.CarriedOverKeys);
+        Assert.Null(first.CarriedOverFrom);
+
+        // Báo cáo đã lưu giữ số của mình, không ghi nguồn điền sẵn.
+        var saved = (await service.GetAsync(null, Today.AddDays(-1), CancellationToken.None)).Value;
+        Assert.Equal(NursingReportState.Draft, saved.Status);
+        Assert.Equal(42, saved.Values["previousDayPatients"]);
+        Assert.Null(saved.CarriedOverFrom);
+
+        // Báo cáo đã gửi gần nhất không có Số NB hiện tại (mẫu cũ): chỉ điền sẵn nhân sự, không điền Số NB ngày hôm trước.
+        var old = NursingDailyReport.Create(
+            _surgery.Id, Today.AddDays(-2), """{"values":{"nurses":9},"checks":{},"form":2}""", null, _nurse.Id, _ctx.Clock.UtcNow);
+        old.Submit(_nurse.Id, _ctx.Clock.UtcNow);
+        _ctx.Store.NursingReports.Add(old);
+        ActAs(_office, Permissions.NursingReportsRead);
+        var surgery = (await _ctx.CreateNursingReportService().GetAsync(_surgery.Id, Today, CancellationToken.None)).Value;
+        Assert.Equal(9, surgery.Values["nurses"]);
+        Assert.False(surgery.Values.ContainsKey("previousDayPatients"));
+        Assert.Equal(["nurses"], surgery.CarriedOverKeys);
+        Assert.Equal(Today.AddDays(-2), surgery.CarriedOverFrom);
+
+        // Báo cáo đã gửi gần nhất không có dòng nào điền sẵn được: không ghi nguồn điền sẵn.
+        var children = _ctx.AddDepartment("NHI", "Khoa Nhi (giả lập)");
+        var empty = NursingDailyReport.Create(
+            children.Id, Today.AddDays(-3), """{"values":{},"checks":{},"form":2}""", null, _nurse.Id, _ctx.Clock.UtcNow);
+        empty.Submit(_nurse.Id, _ctx.Clock.UtcNow);
+        _ctx.Store.NursingReports.Add(empty);
+        var nothing = (await _ctx.CreateNursingReportService().GetAsync(children.Id, Today, CancellationToken.None)).Value;
+        Assert.Empty(nothing.CarriedOverKeys);
+        Assert.Null(nothing.CarriedOverFrom);
     }
 
     [Fact]

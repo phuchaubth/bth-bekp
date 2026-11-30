@@ -98,6 +98,16 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/nursing-reports/daily", nurse, new { reportDate = Today, values })).Status);
 
+        // Quyết định 69: báo cáo chưa lập của ngày sau lấy Số NB ngày hôm trước từ Số NB hiện tại của báo cáo đã gửi gần nhất
+        // (báo cáo hôm nay), kể cả khi cách nhiều ngày; carriedOverFrom ghi ngày của báo cáo đó.
+        var later = DateOnly.ParseExact(Today, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var (laterStatus, laterReport) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/daily?date={later}", nurse);
+        Assert.Equal(HttpStatusCode.OK, laterStatus);
+        Assert.Equal("New", laterReport.GetProperty("status").GetString());
+        Assert.Equal(47, laterReport.GetProperty("values").GetProperty("previousDayPatients").GetInt32());
+        Assert.Equal(Today, laterReport.GetProperty("carriedOverFrom").GetString());
+        Assert.Equal(JsonValueKind.Null, sent.GetProperty("carriedOverFrom").ValueKind);
+
         // Phần nhập thêm (có thể có thông tin người bệnh) lưu mã hóa, nhật ký chỉ ghi "***".
         await using (var connection = new SqlConnection(_factory.ConnectionString))
         {

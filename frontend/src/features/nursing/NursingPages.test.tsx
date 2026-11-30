@@ -78,6 +78,7 @@ const report = (overrides: Partial<NursingReport> = {}): NursingReport => ({
   reopenedAtUtc: null,
   reopenReason: null,
   carriedOverKeys: ['nurses'],
+  carriedOverFrom: dayjs(TODAY).subtract(1, 'day').format('YYYY-MM-DD'),
   isReportingDepartment: true,
   hisEntry: null,
   reportVisible: true,
@@ -233,6 +234,39 @@ const nhiDelegation = (overrides: Partial<NursingDelegation> = {}): NursingDeleg
 const nhi = { departmentId: 'd-nhi', departmentName: 'Khoa Nhi (giả lập)' }
 
 describe('Báo cáo điều dưỡng của khoa', () => {
+  it('số NB ngày hôm trước lấy từ báo cáo đã gửi gần nhất: hôm trước chưa gửi thì ghi ngày của báo cáo nguồn, khung vàng (quyết định 69)', async () => {
+    const source = dayjs(TODAY).subtract(3, 'day')
+    mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/nursing-reports/form': definition,
+      'GET /api/v1/nursing-reports/daily': report({
+        values: { nurses: 18, previousDayPatients: 40 },
+        carriedOverKeys: ['nurses', 'previousDayPatients'],
+        carriedOverFrom: source.format('YYYY-MM-DD'),
+      }),
+    })
+    renderApp('/dieu-duong/bao-cao-khoa')
+
+    const note = await screen.findByText(
+      `Đã điền sẵn nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa; số NB ngày hôm trước theo báo cáo đã gửi ngày ${source.format('DD/MM/YYYY')} do báo cáo ngày ${dayjs(TODAY).subtract(1, 'day').format('DD/MM/YYYY')} chưa gửi. Kiểm tra lại trước khi gửi.`,
+    )
+    expect(note.closest('.ant-alert')).toHaveClass('ant-alert-warning')
+    expect(screen.getByRole('spinbutton', { name: 'Số NB ngày hôm trước' })).toHaveValue('40')
+    expect(screen.getByRole('spinbutton', { name: 'Số NB hiện tại' })).toHaveValue('40')
+  })
+
+  it('chỉ điền sẵn nhân sự (báo cáo nguồn cũ không có số NB): không nhắc ngày nguồn, khung xanh', async () => {
+    mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/nursing-reports/form': definition,
+      'GET /api/v1/nursing-reports/daily': report({ carriedOverFrom: dayjs(TODAY).subtract(5, 'day').format('YYYY-MM-DD') }),
+    })
+    renderApp('/dieu-duong/bao-cao-khoa')
+
+    const note = await screen.findByText('Đã điền sẵn nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa. Kiểm tra lại trước khi gửi.')
+    expect(note.closest('.ant-alert')).toHaveClass('ant-alert-info')
+  })
+
   it('điều dưỡng lưu nháp với số điền sẵn, phải chọn đủ phần tick mới gửi được, gửi xong thì khóa', { timeout: 20_000 }, async () => {
     const user = userEvent.setup()
     const saved: NursingReport[] = []
@@ -265,11 +299,11 @@ describe('Báo cáo điều dưỡng của khoa', () => {
     })
     renderApp('/dieu-duong/bao-cao-khoa')
 
-    expect(
-      await screen.findByText(
-        'Đã điền sẵn nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa; số NB ngày hôm trước theo báo cáo đã gửi hôm trước. Kiểm tra lại trước khi gửi.',
-      ),
-    ).toBeInTheDocument()
+    const prefilledNote = await screen.findByText(
+      'Đã điền sẵn nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa; số NB ngày hôm trước theo báo cáo đã gửi hôm trước. Kiểm tra lại trước khi gửi.',
+    )
+    // Báo cáo nguồn là của ngày hôm trước: khung xanh như trước quyết định 69.
+    expect(prefilledNote.closest('.ant-alert')).toHaveClass('ant-alert-info')
     // Tài khoản một khoa: không có ô chọn khoa.
     expect(screen.queryByRole('combobox', { name: 'Khoa' })).not.toBeInTheDocument()
     expect(screen.getByRole('spinbutton', { name: 'Điều dưỡng' })).toHaveValue('18')

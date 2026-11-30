@@ -14,7 +14,9 @@ public enum NursingReportState
 /// trong danh sách khoa báo cáo do Phòng Điều dưỡng cài (chưa có thì chưa lập được). <paramref name="HisEntry"/>: số liệu HIS
 /// khoa nhập khi HIS lỗi (quyết định 35); <c>null</c> khi khoa không có dòng nào phải nhập. <paramref name="SubmittedBy"/>: người
 /// gửi, gửi theo ủy quyền thì ghi kèm người ủy quyền (quyết định 48). <paramref name="ReportVisible"/> <c>false</c>: người xem
-/// chỉ được ủy quyền nhập số liệu HIS của khoa, không xem báo cáo (các ô báo cáo để trống).
+/// chỉ được ủy quyền nhập số liệu HIS của khoa, không xem báo cáo (các ô báo cáo để trống). <paramref name="CarriedOverFrom"/>:
+/// ngày của báo cáo đã gửi dùng để điền sẵn (có khi <paramref name="CarriedOverKeys"/> không trống); trước ngày hôm trước khi
+/// khoa chưa gửi báo cáo ngày hôm trước (quyết định 69).
 /// </summary>
 public sealed record NursingReportDto(
     Guid? Id,
@@ -37,7 +39,8 @@ public sealed record NursingReportDto(
     IReadOnlyList<string> CarriedOverKeys,
     bool IsReportingDepartment,
     NursingHisEntryDto? HisEntry,
-    bool ReportVisible = true);
+    bool ReportVisible = true,
+    DateOnly? CarriedOverFrom = null);
 
 /// <summary>
 /// Một dòng số liệu HIS khoa nhập. <paramref name="Value"/>: số khoa đã nhập. <paramref name="HisValue"/>: số lấy từ HIS của

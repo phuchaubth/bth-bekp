@@ -205,6 +205,7 @@ const report = (overrides: Partial<NursingReport> = {}): NursingReport => ({
   reopenedAtUtc: null,
   reopenReason: null,
   carriedOverKeys: [],
+  carriedOverFrom: null,
   isReportingDepartment: true,
   hisEntry: null,
   reportVisible: true,

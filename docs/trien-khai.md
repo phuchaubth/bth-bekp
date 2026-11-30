@@ -375,7 +375,7 @@ Từ quyết định 44, mục VI của báo cáo khoa có thêm **Số NB ngư�
 
 Từ quyết định 45, Phòng Điều dưỡng xếp **thứ tự** các khoa ở mục A và đặt **tên viết tắt** in thay mã khoa trên bảng tổng hợp (hộp **Khoa báo cáo và số giường**). Bản này kèm migration `AddNursingDepartmentOrderAndShortName` (thêm cột `SortOrder` vào bảng `NursingReportDepartments`, cột `ShortName` vào bảng `Departments`; không đổi dữ liệu cũ): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Sau khi cài, bảng tổng hợp vẫn xếp theo mã khoa và in mã khoa như trước cho tới khi Phòng Điều dưỡng đặt thứ tự, tên viết tắt rồi bấm **Lưu**. Lấy lại danh mục khoa/phòng từ HIS (mục 5.9) không xóa tên viết tắt.
 
-Từ quyết định 46, mục VI của báo cáo khoa có thêm **Số NB ngày hôm trước** (điền sẵn bằng Số NB hiện tại của báo cáo đã gửi hôm trước) và **Số NB hiện tại** do phần mềm tính: Số NB ngày hôm trước + nhập khoa từ PK + nhập khoa do CK − xuất viện − chuyển khoa. Bảng tổng hợp mục A có thêm cột **Số NB ngày hôm trước**. Không có migration. Báo cáo lưu trước khi cài gói giữ Số NB hiện tại khoa đã nhập, cột mới để trống. Ngày đầu sau khi cài, báo cáo mới của khoa được điền sẵn Số NB ngày hôm trước từ báo cáo đã gửi hôm trước (số khoa đã nhập tay); khoa kiểm tra lại trước khi gửi.
+Từ quyết định 46, mục VI của báo cáo khoa có thêm **Số NB ngày hôm trước** (điền sẵn bằng Số NB hiện tại của báo cáo đã gửi gần nhất; trước quyết định 69 chỉ khi báo cáo đúng ngày hôm trước đã gửi) và **Số NB hiện tại** do phần mềm tính: Số NB ngày hôm trước + nhập khoa từ PK + nhập khoa do CK − xuất viện − chuyển khoa. Bảng tổng hợp mục A có thêm cột **Số NB ngày hôm trước**. Không có migration. Báo cáo lưu trước khi cài gói giữ Số NB hiện tại khoa đã nhập, cột mới để trống. Ngày đầu sau khi cài, báo cáo mới của khoa được điền sẵn Số NB ngày hôm trước từ báo cáo đã gửi hôm trước (số khoa đã nhập tay); khoa kiểm tra lại trước khi gửi.
 
 Từ quyết định 47, Phòng Điều dưỡng có thêm trang **Dashboard** (menu **Điều dưỡng**): xem số liệu 7, 30 hoặc 90 ngày từ báo cáo các khoa đã gửi. Trang chỉ đọc, dùng quyền `nursingreports.read` có sẵn của vai trò Phòng Điều dưỡng. Không có migration, không cần cấu hình thêm.
 
@@ -765,6 +765,14 @@ Script in bảng từng thư mục `ConsentApi`, `ConsentWeb`, `PatientInfoApi`:
 - Bản này kèm migration `AddCriticalCallConfirmation`: bảng `CriticalNotifications` thêm 4 cột `CalledAtUtc`, `CallRecordedByUserId`, `CallRecordedByName`, `CallRecordedAtUtc`; cột `ReceiverName` cho phép để trống (lần báo trên phần mềm chưa có người nhận). Chỉ thêm, không đổi dữ liệu cũ: các lần báo đã ghi giữ nguyên. Chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 - Không thêm quyền: ghi cuộc gọi dùng quyền `critical.record` có sẵn của vai trò **Khoa cận lâm sàng (KQNC)**. API mới `POST /api/v1/critical-results/{id}/call`; lần báo trên phần mềm có `method` là `App` (tài liệu API, mục 6k).
 - **Quay về gói cũ hơn** sau khi đã có lần báo trên phần mềm: bản cũ không đọc được lần báo `App` (chưa có người nhận). Phải khôi phục bản sao lưu CSDL lúc trước khi cài (mục 5.10), không cài gói cũ đè lên.
+
+Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần.
+
+### 5.19. Báo cáo điều dưỡng: Số NB ngày hôm trước lấy từ báo cáo đã gửi gần nhất (quyết định 69)
+
+- Báo cáo mới của khoa điền sẵn **Số NB ngày hôm trước** bằng **Số NB hiện tại** của báo cáo đã gửi gần nhất trước ngày báo cáo, kể cả khi ngày hôm trước khoa chưa gửi. Báo cáo nháp, báo cáo bị trả lại (chưa gửi lại) không tính. Báo cáo nguồn không phải của ngày hôm trước thì khung "Đã điền sẵn" màu vàng, ghi ngày của báo cáo nguồn (hướng dẫn sử dụng, mục 9.1).
+- Chỉ áp dụng cho báo cáo chưa lập; báo cáo đã lưu nháp, đã gửi giữ số đã lưu.
+- Không có migration, không đổi quyền, không cần cấu hình. `GET /api/v1/nursing-reports/daily` trả thêm `carriedOverFrom` (ngày của báo cáo nguồn).
 
 Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần.
 

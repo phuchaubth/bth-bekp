@@ -223,11 +223,17 @@ function ReportEditor({
     save.mutate(true)
   }
   const bases = new Set(formulaItems(definition).map((i) => i.formula.base))
+  // Số NB ngày hôm trước lấy từ báo cáo đã gửi gần nhất (quyết định 69): ngày hôm trước khoa chưa gửi thì là báo cáo trước đó,
+  // ghi rõ ngày và đổi khung sang màu vàng để khoa kiểm tra lại.
+  const dayBefore = dayjs(report.reportDate).subtract(1, 'day')
+  const baseKeys = report.carriedOverKeys.filter((k) => bases.has(k))
+  const olderSource = baseKeys.length > 0 && report.carriedOverFrom !== null && dayjs(report.carriedOverFrom).isBefore(dayBefore, 'day')
+  const baseSource = olderSource
+    ? `theo báo cáo đã gửi ngày ${dayjs(report.carriedOverFrom).format('DD/MM/YYYY')} do báo cáo ngày ${dayBefore.format('DD/MM/YYYY')} chưa gửi`
+    : 'theo báo cáo đã gửi hôm trước'
   const prefilled = [
     ...(report.carriedOverKeys.some((k) => !bases.has(k)) ? ['nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa'] : []),
-    ...report.carriedOverKeys
-      .filter((k) => bases.has(k))
-      .map((k) => `${(labels[k] ?? k).toLowerCase().replace(/^số nb/, 'số NB')} theo báo cáo đã gửi hôm trước`),
+    ...baseKeys.map((k) => `${(labels[k] ?? k).toLowerCase().replace(/^số nb/, 'số NB')} ${baseSource}`),
   ]
 
   const title = `${definition.title} – ${report.departmentName}`
@@ -270,7 +276,7 @@ function ReportEditor({
       )}
       {report.status === 'New' && prefilled.length > 0 && (
         <Alert
-          type="info"
+          type={olderSource ? 'warning' : 'info'}
           showIcon
           style={{ marginBottom: 12 }}
           title={`Đã điền sẵn ${prefilled.join('; ')}. Kiểm tra lại trước khi gửi.`}

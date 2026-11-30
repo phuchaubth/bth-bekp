@@ -68,8 +68,13 @@ export interface NursingReport {
   reopenedBy: string | null
   reopenedAtUtc: string | null
   reopenReason: string | null
-  /** Dòng điền sẵn theo báo cáo đã gửi gần nhất (nhân sự, chỉ tiêu). */
+  /** Dòng điền sẵn theo báo cáo đã gửi gần nhất (nhân sự, chỉ tiêu, Số NB ngày hôm trước). */
   carriedOverKeys: string[]
+  /**
+   * Ngày (YYYY-MM-DD) của báo cáo đã gửi dùng để điền sẵn; trước ngày hôm trước khi khoa chưa gửi báo cáo ngày hôm trước
+   * (quyết định 69). `null` khi không điền sẵn.
+   */
+  carriedOverFrom: string | null
   /** Khoa có trong danh sách khoa báo cáo do Phòng Điều dưỡng cài. */
   isReportingDepartment: boolean
   /** Số liệu HIS khoa nhập khi HIS lỗi (quyết định 35); null khi khoa không có dòng nào phải nhập. */

@@ -97,7 +97,7 @@ public static class NursingReportForm
 
     /// <summary>
     /// Dòng "Số NB ngày hôm trước" của mục VI (quyết định 46): báo cáo mới điền sẵn bằng <see cref="CurrentPatientsKey"/> của báo
-    /// cáo đã gửi ngày hôm trước, khoa sửa được (ví dụ hôm trước chưa gửi).
+    /// cáo đã gửi gần nhất trước ngày báo cáo, kể cả khi ngày hôm trước chưa gửi (quyết định 69); khoa sửa được.
     /// </summary>
     public const string PreviousDayPatientsKey = "previousDayPatients";
 

@@ -84,14 +84,14 @@ public sealed class NursingReportService(
         }
 
         var previous = await reports.FindLatestSubmittedBeforeAsync(id, reportDate, cancellationToken).ConfigureAwait(false);
-        var carried = previous is null ? NursingReportFigures.Empty : NursingReportFigures.Parse(previous.FiguresJson).CarryOver();
-        // Số NB ngày hôm trước (quyết định 46): Số NB hiện tại của báo cáo đã gửi đúng ngày hôm trước; hôm trước chưa gửi thì khoa
-        // tự nhập.
-        if (previous is not null && previous.ReportDate.AddDays(1) == reportDate
-            && NursingReportFigures.Parse(previous.FiguresJson).Value(NursingReportForm.CurrentPatientsKey) is { } yesterday)
+        var previousFigures = previous is null ? NursingReportFigures.Empty : NursingReportFigures.Parse(previous.FiguresJson);
+        var carried = previousFigures.CarryOver();
+        // Số NB ngày hôm trước (quyết định 46, 69): Số NB hiện tại của báo cáo đã gửi gần nhất trước ngày báo cáo. Ngày hôm trước
+        // khoa chưa gửi thì lấy báo cáo đã gửi trước đó; giao diện ghi ngày của báo cáo này để khoa kiểm tra lại.
+        if (previousFigures.Value(NursingReportForm.CurrentPatientsKey) is { } latestCurrent)
         {
             carried = new NursingReportFigures(
-                new Dictionary<string, int>(carried.Values, StringComparer.Ordinal) { [NursingReportForm.PreviousDayPatientsKey] = yesterday },
+                new Dictionary<string, int>(carried.Values, StringComparer.Ordinal) { [NursingReportForm.PreviousDayPatientsKey] = latestCurrent },
                 carried.Checks);
         }
 
@@ -102,7 +102,8 @@ public sealed class NursingReportService(
             null, department.Id, department.Name, reportDate, NursingReportState.New, carried.Values, carried.Checks, null,
             CanEdit: access.CanReport && reporting && IsEditableDate(reportDate), CanReopen: false,
             null, null, null, null, null, null, null, carriedOverKeys, reporting,
-            await HisEntryAsync(id, reportDate, reporting, access.CanHis, cancellationToken).ConfigureAwait(false));
+            await HisEntryAsync(id, reportDate, reporting, access.CanHis, cancellationToken).ConfigureAwait(false),
+            CarriedOverFrom: carriedOverKeys.Count > 0 ? previous?.ReportDate : null);
     }
 
     /// <summary>Lưu báo cáo của khoa trong ngày (tạo mới nếu chưa có); <see cref="SaveNursingReportRequest.Submit"/> thì gửi luôn.</summary>
