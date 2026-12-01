@@ -202,7 +202,7 @@ public sealed class DisposalCase : Entity, IAuditableEntity
         {
             if (asset.Status is AssetStatus.Disposed or AssetStatus.PendingDisposal or AssetStatus.UnderRepair)
             {
-                throw new DomainException($"Tài sản {asset.Code} {Asset.StatusLabel(asset.Status).ToLowerInvariant()}, không đưa vào hồ sơ thanh lý được.");
+                throw new DomainException($"Tài sản {asset.Code} {EquipmentText.LowerFirst(Asset.StatusLabel(asset.Status))}, không đưa vào hồ sơ thanh lý được.");
             }
         }
 
@@ -237,7 +237,7 @@ public sealed class DisposalCase : Entity, IAuditableEntity
         CheckActor(by);
         if (Status is DisposalStatus.Rejected or DisposalStatus.Cancelled)
         {
-            throw new DomainException($"Hồ sơ {DisposalLabels.Status(Status).ToLowerInvariant()}, không ghi nhận tháo ổ được.");
+            throw new DomainException($"Hồ sơ {EquipmentText.LowerFirst(DisposalLabels.Status(Status))}, không ghi nhận tháo ổ được.");
         }
 
         var item = _items.FirstOrDefault(i => i.AssetId == assetId) ?? throw new DomainException("Tài sản không có trong hồ sơ.");
@@ -351,7 +351,7 @@ public sealed class DisposalCase : Entity, IAuditableEntity
         CompletedByName = Clip(by.Name, RepairTicket.NameMaxLength);
         CompletedAtUtc = nowUtc;
         Status = DisposalStatus.Completed;
-        var text = $"Thanh lý, ghi giảm: {DisposalLabels.Method(completion.Method).ToLowerInvariant()} ngày {completion.DisposedOn:dd/MM/yyyy}";
+        var text = $"Thanh lý, ghi giảm: {EquipmentText.LowerFirst(DisposalLabels.Method(completion.Method))} ngày {completion.DisposedOn:dd/MM/yyyy}";
         if (recipient is not null)
         {
             text += $", {recipient}";
@@ -401,7 +401,7 @@ public sealed class DisposalCase : Entity, IAuditableEntity
     {
         if (!allowed.Contains(Status))
         {
-            throw new DomainException($"Hồ sơ {DisposalLabels.Status(Status).ToLowerInvariant()}, không làm được thao tác này.");
+            throw new DomainException($"Hồ sơ {EquipmentText.LowerFirst(DisposalLabels.Status(Status))}, không làm được thao tác này.");
         }
     }
 

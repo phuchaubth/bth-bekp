@@ -21,6 +21,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { useEquipmentAccess } from './equipmentAccess'
+import './equipment.css'
 import { WAREHOUSE_LABEL } from './EquipmentParts'
 import { DueText, RankList, RepairPriorityTag, RepairStatusTag } from './RepairParts'
 
@@ -155,6 +156,7 @@ export function RepairsPage() {
       <Card style={{ marginBottom: 16 }}>
         <Flex gap={12} wrap style={{ marginBottom: 16 }} align="center">
           <Segmented
+            className="equipment-views"
             value={view}
             options={VIEWS.map((v) => ({ value: v, label: REPAIR_VIEW_LABELS[v] }))}
             onChange={(value) => setParam({ xem: value === 'Open' ? undefined : value })}

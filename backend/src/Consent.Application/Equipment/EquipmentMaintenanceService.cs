@@ -536,7 +536,7 @@ public sealed class EquipmentMaintenanceService(
             ("Lý do bỏ qua", "reason"),
         ];
         var match = fields.FirstOrDefault(f => exception.Message.StartsWith(f.Prefix, StringComparison.Ordinal)
-            || exception.Message.StartsWith("Nhập " + f.Prefix.ToLowerInvariant(), StringComparison.Ordinal));
+            || exception.Message.StartsWith("Nhập " + EquipmentText.LowerFirst(f.Prefix), StringComparison.Ordinal));
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 

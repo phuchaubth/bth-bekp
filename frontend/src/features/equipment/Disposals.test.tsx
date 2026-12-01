@@ -143,6 +143,7 @@ describe('Thanh lý thiết bị CNTT', () => {
     renderApp('/thiet-bi/thanh-ly')
 
     expect(await screen.findByText('TL-2026-000001')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Đang xử lý' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     expect(screen.getByText('1 thiết bị chưa tháo ổ')).toBeInTheDocument()
     expect(screen.getByText('2 tài sản, 22.000.000 đ')).toBeInTheDocument()
 
@@ -188,6 +189,8 @@ describe('Thanh lý thiết bị CNTT', () => {
     expect(await screen.findByText('Chưa ghi nhận tháo ổ')).toBeInTheDocument()
     expect(screen.getByText('Không có ổ lưu trữ')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Tháo ổ DEMO-MIN-01' })).not.toBeInTheDocument()
+    // Cột nút ghim mép phải: bảng cuộn ngang vẫn thấy nút.
+    expect(screen.getByRole('button', { name: 'Tháo ổ DEMO-PC-02' }).closest('td')?.className).toMatch(/ant-table-cell-fix/)
     await user.click(screen.getByRole('button', { name: 'Tháo ổ DEMO-PC-02' }))
     const dialog = await dialogTitled('Tháo ổ lưu trữ: DEMO-PC-02')
     expect(within(dialog).getByLabelText('Người tháo ổ')).toHaveValue('Kỹ thuật viên CNTT Demo')
@@ -210,7 +213,9 @@ describe('Thanh lý thiết bị CNTT', () => {
         destructionMinutes: null,
       }),
     )
-    expect(await screen.findByText(/Serial WD-0002, Kỹ thuật viên CNTT Demo/)).toBeInTheDocument()
+    expect(await screen.findByText('Serial WD-0002')).toBeInTheDocument()
+    expect(screen.getByText(/^Tháo \d{2}\/\d{2}\/\d{4}, Kỹ thuật viên CNTT Demo$/)).toBeInTheDocument()
+    expect(screen.getByText('Lưu kho: Kho Phòng CNTT')).toBeInTheDocument()
     expect(screen.queryByText(/chưa ghi nhận tháo ổ: chưa ghi giảm được/)).not.toBeInTheDocument()
   })
 

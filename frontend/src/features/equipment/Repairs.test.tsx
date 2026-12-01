@@ -391,6 +391,7 @@ describe('Phiếu sửa chữa thiết bị CNTT', () => {
     expect(within(screen.getByRole('list', { name: 'Phiếu báo theo khoa' })).getByText('Khoa Khám bệnh')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Kỹ thuật viên (phiếu hoàn thành)' })).getByText('Kỹ thuật viên CNTT Demo')).toBeInTheDocument()
 
+    expect(screen.getByRole('radio', { name: 'Quá hạn' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     // Ô chọn của Segmented không bấm trực tiếp được: bấm vào nhãn.
     await user.click(screen.getByRole('radio', { name: 'Quá hạn' }).closest('label') as HTMLElement)
     await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/repairs')?.search).toContain('view=Overdue'))

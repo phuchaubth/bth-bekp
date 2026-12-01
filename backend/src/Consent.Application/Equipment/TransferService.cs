@@ -377,7 +377,7 @@ public sealed class TransferService(
 
         return Error.Forbidden(
             "equipment.transfer_step",
-            $"Phiếu đang {TransferLabels.Status(ticket.Status).ToLowerInvariant()}: bạn không có quyền duyệt cấp này.");
+            $"Phiếu đang {EquipmentText.LowerFirst(TransferLabels.Status(ticket.Status))}: bạn không có quyền duyệt cấp này.");
     }
 
     private bool CanSee(TransferTicket ticket) =>
@@ -523,7 +523,7 @@ public sealed class TransferService(
             ("Các tài sản phải cùng nơi đi", "assetIds"), ("Nơi đến phải khác nơi đi", "toDepartmentId"), ("Khoa nhận", "toDepartmentId"),
         ];
         var match = fields.FirstOrDefault(f => exception.Message.StartsWith(f.Prefix, StringComparison.Ordinal)
-            || exception.Message.StartsWith("Nhập " + f.Prefix.ToLowerInvariant(), StringComparison.Ordinal));
+            || exception.Message.StartsWith("Nhập " + EquipmentText.LowerFirst(f.Prefix), StringComparison.Ordinal));
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 

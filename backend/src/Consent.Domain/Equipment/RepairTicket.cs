@@ -186,7 +186,7 @@ public sealed class RepairTicket : Entity, IAuditableEntity
 
         if (!Asset.ManualStatuses.Contains(asset.Status))
         {
-            throw new DomainException($"Thiết bị đang {Asset.StatusLabel(asset.Status).ToLowerInvariant()}, không báo hỏng được.");
+            throw new DomainException($"Thiết bị đang {EquipmentText.LowerFirst(Asset.StatusLabel(asset.Status))}, không báo hỏng được.");
         }
 
         if (dueAtUtc <= nowUtc)
@@ -214,7 +214,7 @@ public sealed class RepairTicket : Entity, IAuditableEntity
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         };
-        ticket.Log(RepairEntryKind.Reported, $"Báo hỏng, mức {RepairLabels.Priority(priority).ToLowerInvariant()}: {ticket.Description}", reporter, nowUtc);
+        ticket.Log(RepairEntryKind.Reported, $"Báo hỏng, mức {EquipmentText.LowerFirst(RepairLabels.Priority(priority))}: {ticket.Description}", reporter, nowUtc);
         return ticket;
     }
 
@@ -251,11 +251,11 @@ public sealed class RepairTicket : Entity, IAuditableEntity
         ReceivedAtUtc ??= nowUtc;
         Status = RepairStatus.Received;
         var text = technician.UserId == by.UserId
-            ? $"Tiếp nhận, {RepairLabels.Method(method).ToLowerInvariant()}"
-            : $"{(reassigned ? "Giao lại" : "Giao")} cho {TechnicianName}, {RepairLabels.Method(method).ToLowerInvariant()}";
+            ? $"Tiếp nhận, {EquipmentText.LowerFirst(RepairLabels.Method(method))}"
+            : $"{(reassigned ? "Giao lại" : "Giao")} cho {TechnicianName}, {EquipmentText.LowerFirst(RepairLabels.Method(method))}";
         if (priorityChanged)
         {
-            text += $"; đổi mức ưu tiên thành {RepairLabels.Priority(priority).ToLowerInvariant()}";
+            text += $"; đổi mức ưu tiên thành {EquipmentText.LowerFirst(RepairLabels.Priority(priority))}";
         }
 
         Log(RepairEntryKind.Received, text + ".", by, nowUtc);
@@ -304,7 +304,7 @@ public sealed class RepairTicket : Entity, IAuditableEntity
         Require(RepairStatus.Received, RepairStatus.InProgress, RepairStatus.WaitingParts, RepairStatus.SentToVendor);
         if (Status == reason)
         {
-            throw new DomainException($"Phiếu đang {RepairLabels.Status(reason).ToLowerInvariant()}.");
+            throw new DomainException($"Phiếu đang {EquipmentText.LowerFirst(RepairLabels.Status(reason))}.");
         }
 
         var noteText = EquipmentText.Multiline(note, NoteMaxLength, "Ghi chú");
@@ -491,7 +491,7 @@ public sealed class RepairTicket : Entity, IAuditableEntity
     {
         if (!allowed.Contains(Status))
         {
-            throw new DomainException($"Phiếu đang {RepairLabels.Status(Status).ToLowerInvariant()}, không làm được thao tác này.");
+            throw new DomainException($"Phiếu đang {EquipmentText.LowerFirst(RepairLabels.Status(Status))}, không làm được thao tác này.");
         }
     }
 

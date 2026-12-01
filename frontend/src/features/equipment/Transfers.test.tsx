@@ -120,6 +120,8 @@ describe('Điều chuyển thiết bị CNTT', () => {
     expect(screen.getByText('Cần bạn duyệt')).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Chờ tôi duyệt' })).getByText('1')).toBeInTheDocument()
     expect(screen.getByText('2 tài sản, 22.000.000 đ')).toBeInTheDocument()
+    // Thanh chọn nhóm cuộn ngang trong khung trên điện thoại (đo thật trên Chromium 390px; jsdom không dàn trang).
+    expect(screen.getByRole('radio', { name: 'Đã xong' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     await user.click(screen.getByRole('radio', { name: 'Đã xong' }).closest('label')!)
     expect(await screen.findByText('Không có phiếu nào.')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/equipment/transfers')?.search).toContain('view=Closed')
@@ -315,7 +317,7 @@ describe('Điều chuyển thiết bị CNTT', () => {
     })
     const { unmount } = renderApp('/thiet-bi/dieu-chuyen/dc-1/bien-ban')
     expect(await screen.findByRole('heading', { name: 'PHIẾU ĐIỀU CHUYỂN THIẾT BỊ CÔNG NGHỆ THÔNG TIN' })).toBeInTheDocument()
-    expect(screen.getByText('Trạng thái: chờ phòng cntt duyệt; chưa bàn giao.')).toBeInTheDocument()
+    expect(screen.getByText('Trạng thái: chờ Phòng CNTT duyệt; chưa bàn giao.')).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: 'Các cấp duyệt' })).getByText('Chưa duyệt')).toBeInTheDocument()
     unmount()
 

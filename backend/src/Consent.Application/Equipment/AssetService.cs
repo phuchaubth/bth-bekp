@@ -186,7 +186,7 @@ public sealed class AssetService(
             equipment.Add(AssetEvent.Create(
                 asset.Id,
                 AssetEventKind.Created,
-                $"Lập hồ sơ tài sản: {asset.Name} ({checkedRequest.Type!.Name}), {DepartmentName(asset.DepartmentId, names) ?? Warehouse}, {Asset.StatusLabel(asset.Status).ToLowerInvariant()}.",
+                $"Lập hồ sơ tài sản: {asset.Name} ({checkedRequest.Type!.Name}), {DepartmentName(asset.DepartmentId, names) ?? Warehouse}, {EquipmentText.LowerFirst(Asset.StatusLabel(asset.Status))}.",
                 actorId,
                 actorName,
                 now));
@@ -384,7 +384,7 @@ public sealed class AssetService(
         if (existing is not null && existing.Status != status && !Asset.ManualStatuses.Contains(existing.Status))
         {
             return (Error.ValidationField(
-                "status", $"Tài sản đang {Asset.StatusLabel(existing.Status).ToLowerInvariant()}: trạng thái do phiếu đang mở quyết định."), null, null);
+                "status", $"Tài sản đang {EquipmentText.LowerFirst(Asset.StatusLabel(existing.Status))}: trạng thái do phiếu đang mở quyết định."), null, null);
         }
 
         if (status == AssetStatus.InUse && request.DepartmentId is null)

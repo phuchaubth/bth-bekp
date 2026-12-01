@@ -189,6 +189,7 @@ describe('Kiểm kê thiết bị CNTT', () => {
     expect(screen.getByRole('checkbox', { name: 'Cần in lại tem' })).not.toBeChecked()
     expect(screen.getAllByText('2/2')).toHaveLength(2)
 
+    expect(screen.getByText('Sai vị trí', { selector: '.ant-segmented-item-label' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     await user.click(screen.getByText('Sai vị trí', { selector: '.ant-segmented-item-label' }))
     const table = screen.getByRole('link', { name: 'MIN-NOI-01' }).closest('table') as HTMLElement
     expect(within(table).queryByRole('link', { name: 'DEMO-PC-02' })).not.toBeInTheDocument()

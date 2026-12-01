@@ -345,7 +345,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
         CheckActor(by);
         if (Status != TransferStatus.Approved)
         {
-            throw new DomainException($"Phiếu {TransferLabels.Status(Status).ToLowerInvariant()}, chưa bàn giao được.");
+            throw new DomainException($"Phiếu {EquipmentText.LowerFirst(TransferLabels.Status(Status))}, chưa bàn giao được.");
         }
 
         var byId = assets.ToDictionary(a => a.Id);
@@ -394,7 +394,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
     {
         if (asset.Status is AssetStatus.Disposed or AssetStatus.PendingDisposal)
         {
-            throw new DomainException($"Tài sản {asset.Code} {Asset.StatusLabel(asset.Status).ToLowerInvariant()}, không điều chuyển được.");
+            throw new DomainException($"Tài sản {asset.Code} {EquipmentText.LowerFirst(Asset.StatusLabel(asset.Status))}, không điều chuyển được.");
         }
 
         if (asset.Status == AssetStatus.UnderRepair && toDepartmentId is not null)
@@ -408,7 +408,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
         CheckActor(by);
         if (CurrentStep is not { } step)
         {
-            throw new DomainException($"Phiếu {TransferLabels.Status(Status).ToLowerInvariant()}, không chờ duyệt.");
+            throw new DomainException($"Phiếu {EquipmentText.LowerFirst(TransferLabels.Status(Status))}, không chờ duyệt.");
         }
 
         if (by.UserId is null || by.UserId == CreatedByUserId)
@@ -428,7 +428,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
     {
         if (!IsActive)
         {
-            throw new DomainException($"Phiếu {TransferLabels.Status(Status).ToLowerInvariant()}, không làm được thao tác này.");
+            throw new DomainException($"Phiếu {EquipmentText.LowerFirst(TransferLabels.Status(Status))}, không làm được thao tác này.");
         }
     }
 

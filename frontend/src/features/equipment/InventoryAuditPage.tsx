@@ -47,6 +47,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { applyFieldErrors } from './equipmentAccess'
+import './equipment.css'
 import { withLine } from './inventoryCache'
 import { InventoryResultTag } from './InventoryParts'
 
@@ -223,7 +224,7 @@ function ScanPanel({ audit }: { audit: InventoryAudit }) {
           onSearch={submit}
           enterButton="Ghi nhận"
           loading={scan.isPending}
-          placeholder="Quét tem bằng máy quét 2D hoặc gõ mã rồi Enter"
+          placeholder="Quét tem hoặc gõ mã rồi Enter"
           style={{ width: 420, maxWidth: '100%' }}
           aria-label="Mã tài sản"
         />
@@ -457,7 +458,7 @@ export function InventoryAuditPage() {
       </Card>
       <Card size="small" title="Đối chiếu">
         <Flex gap={12} wrap style={{ marginBottom: 12 }} align="center">
-          <Segmented value={filter} onChange={(value) => setFilter(value as Filter)} options={FILTERS} />
+          <Segmented className="equipment-views" value={filter} onChange={(value) => setFilter(value as Filter)} options={FILTERS} />
           <Input.Search allowClear placeholder="Mã, tên tài sản" style={{ width: 240 }} onSearch={setSearch} aria-label="Tìm tài sản" />
         </Flex>
         <Table

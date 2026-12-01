@@ -776,6 +776,30 @@ Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần.
 
 Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần.
 
+### 5.20. Phân hệ Thiết bị CNTT (quyết định 70)
+
+Menu mới **Thiết bị** (menu trên điện thoại, máy tính bảng ghi đầy đủ **Thiết bị CNTT**): **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển**, **Kiểm kê**, **Thanh lý**, **Danh mục và tham số** (hướng dẫn sử dụng, mục 13). Phân hệ dùng chung đăng nhập, khoa/phòng, người dùng, vai trò của phần mềm; không cần cấu hình thêm trong `appsettings`.
+
+**Migration** (chỉ thêm bảng, chỉ mục, sequence; không đổi dữ liệu cũ), chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi` (script cập nhật tự chạy):
+
+| Migration | Thêm |
+|---|---|
+| `AddEquipmentAssets` | Loại thiết bị, hồ sơ tài sản và cấu hình máy, lý lịch thiết bị, sequence số thứ tự mã tài sản |
+| `AddEquipmentRepairs` | Phiếu sửa chữa và nhật ký, ngày nghỉ của lịch tính hạn, khoa trọng yếu, sequence số phiếu `SC-` |
+| `AddEquipmentMaintenance` | Kế hoạch bảo trì, phiếu bảo trì và mục kiểm tra, sequence số phiếu `BT-` |
+| `AddEquipmentInventory` | Đợt kiểm kê và dòng kiểm kê |
+| `AddEquipmentTransfers` | Phiếu điều chuyển, tài sản của phiếu (chỉ mục duy nhất có lọc: một tài sản chỉ ở một phiếu còn hiệu lực), nhật ký, sequence số phiếu `DC-` |
+| `AddEquipmentDisposals` | Hồ sơ thanh lý, tài sản và ghi nhận tháo ổ lưu trữ, nhật ký, sequence số hồ sơ `TL-` |
+
+**Vai trò và quyền.** Khi khởi động, phần mềm tự tạo ba vai trò mới: **Phòng CNTT (thiết bị)** (`equipment.manage`, `equipment.repair`, `equipment.report`), **Kỹ thuật viên CNTT** (`equipment.repair`, `equipment.report`), **Lãnh đạo (thiết bị CNTT)** (`equipment.director`). Vai trò đã có trên máy chủ giữ nguyên quyền (riêng **Quản trị hệ thống** tự có mọi quyền). Sau khi cài, quản trị:
+
+1. Gán vai trò **Phòng CNTT (thiết bị)** cho cán bộ Phòng CNTT, **Kỹ thuật viên CNTT** cho kỹ thuật viên, **Lãnh đạo (thiết bị CNTT)** cho lãnh đạo duyệt điều chuyển giá trị lớn và thanh lý (*Quản trị → Người dùng*). Nên có **ít nhất hai** tài khoản Phòng CNTT: phiếu điều chuyển do một người Phòng CNTT lập phải do người Phòng CNTT khác duyệt.
+2. Ở *Quản trị → Vai trò và quyền*, nhóm **Thiết bị CNTT**: thêm `equipment.report` cho các vai trò của khoa (Điều dưỡng, Bác sĩ, Tiếp đón…) để khoa xem thiết bị của khoa và báo hỏng; thêm `equipment.approve` cho vai trò **Trưởng khoa** để nghiệm thu phiếu sửa chữa, lập và duyệt điều chuyển tài sản của khoa. Người dùng phải đặt đúng khoa: mỗi khoa chỉ thấy thiết bị, phiếu của khoa mình.
+3. Phòng CNTT vào **Danh mục và tham số** kiểm tra loại thiết bị (mã loại dùng trong mã tài sản, có ổ lưu trữ hay không), mẫu mã tài sản tự sinh, hạn xử lý sửa chữa, giờ làm việc, ngày nghỉ, khoa trọng yếu, ngưỡng cần lãnh đạo duyệt điều chuyển (mặc định 30.000.000 đ).
+4. Nhập hồ sơ tài sản, in tem QR (khổ A4) dán lên thiết bị. Mã QR trên tem là đường dẫn `<địa chỉ phần mềm>/thiet-bi/ma?ma=MÃ`: quét bằng camera điện thoại (đã đăng nhập) hoặc máy quét 2D cắm máy tính là mở hồ sơ thiết bị để báo hỏng, kiểm kê.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** mọi bảng thiết bị (sổ tài sản, lý lịch, phiếu sửa chữa, bảo trì, kiểm kê, điều chuyển, hồ sơ thanh lý không chứa dữ liệu người bệnh); muốn bỏ dữ liệu thiết bị nhập thử thì Phòng CNTT sửa hoặc thanh lý trên phần mềm. Máy chủ mới bật dữ liệu mẫu (`Seed__DemoData`) có thêm vài tài sản `DEMO-…` (giả lập) để tập.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).

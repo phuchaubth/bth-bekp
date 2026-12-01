@@ -126,7 +126,7 @@ public sealed class Asset : Entity, IAuditableEntity
         {
             if (!ManualStatuses.Contains(Status))
             {
-                throw new DomainException($"Tài sản đang {StatusLabel(Status).ToLowerInvariant()}: trạng thái do phiếu đang mở quyết định.");
+                throw new DomainException($"Tài sản đang {EquipmentText.LowerFirst(StatusLabel(Status))}: trạng thái do phiếu đang mở quyết định.");
             }
 
             RequireManualStatus(status);

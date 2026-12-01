@@ -743,6 +743,45 @@ Lỗi:
 
 ---
 
+## 6l. Thiết bị CNTT (`/api/v1/equipment`, quyết định 70)
+
+Phân hệ quản lý thiết bị CNTT: hồ sơ tài sản và cấu hình, tem QR, báo hỏng và phiếu sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển, thanh lý. Quyền:
+
+- `equipment.report`: nhân viên khoa xem thiết bị, phiếu của khoa mình, báo hỏng;
+- `equipment.approve`: trưởng khoa nghiệm thu phiếu sửa chữa của khoa, lập và duyệt cấp khoa của phiếu điều chuyển tài sản của khoa;
+- `equipment.repair`: kỹ thuật viên xử lý phiếu sửa chữa, phiếu bảo trì, quét kiểm kê, bàn giao điều chuyển, ghi nhận tháo ổ khi thanh lý;
+- `equipment.manage`: Phòng CNTT quản lý tài sản, danh mục, tham số, giao phiếu, kế hoạch bảo trì, đợt kiểm kê, duyệt cấp Phòng CNTT, lập và ghi giảm thanh lý;
+- `equipment.director`: lãnh đạo duyệt điều chuyển từ ngưỡng giá trị, duyệt thanh lý; xem toàn viện.
+
+Phòng CNTT, kỹ thuật viên, lãnh đạo (và người có `scope.all_departments`) thấy mọi khoa và kho Phòng CNTT; người khác chỉ thấy khoa mình. Vi phạm quy tắc nghiệp vụ → `422` (`equipment.rule` hoặc mã riêng như `equipment.transfer_busy`, `equipment.inventory_open`, `equipment.repair_open`); hai người cùng sửa một phiếu → `409`. Số phiếu lấy từ sequence: `SC-` sửa chữa, `BT-` bảo trì, `DC-` điều chuyển, `TL-` thanh lý (dạng `XX-yyyy-000001`).
+
+| Phương thức, đường dẫn | Quyền | Mô tả |
+|---|---|---|
+| `GET/POST /types`, `PUT /types/{id}` | xem: mọi quyền thiết bị; sửa: `manage` | Loại thiết bị (mã loại, có ổ lưu trữ, tuổi thọ) |
+| `GET/PUT /settings` | `manage` | Tham số: mẫu mã tài sản, báo hết bảo hành, hạn xử lý sửa chữa, giờ làm việc, tự nghiệm thu, `transferDirectorThreshold` (ngưỡng cần lãnh đạo duyệt điều chuyển, mặc định 30.000.000). `PUT` chỉ đổi khóa gửi lên |
+| `GET /assets`, `GET /assets/{id}`, `GET /assets/lookup?code=` | mọi quyền thiết bị (theo khoa) | Danh sách, hồ sơ (kèm lý lịch), tra mã trên tem QR |
+| `POST /assets`, `PUT /assets/{id}`, `PUT /assets/{id}/configuration`, `POST /assets/labels` | `manage` (cấu hình: `manage` hoặc `repair`) | Lập, sửa hồ sơ, cấu hình máy, dữ liệu in tem |
+| `GET /repairs`, `GET /repairs/summary`, `GET /repairs/{id}` | mọi quyền thiết bị (theo khoa) | Phiếu sửa chữa, số liệu 30 ngày |
+| `POST /repairs` | mọi quyền thiết bị (thiết bị trong phạm vi) | Báo hỏng |
+| `POST /repairs/{id}/receive|start|pause|complete|cancel` | `repair`, `manage` | Tiếp nhận, giao, xử lý, chờ linh kiện/gửi hãng, hoàn thành, hủy |
+| `POST /repairs/{id}/accept|return` | người báo hoặc `approve` của khoa | Nghiệm thu, trả lại kỹ thuật viên |
+| `GET /technicians` | `repair`, `manage` | Kỹ thuật viên để giao phiếu |
+| `GET /holidays`, `GET /critical-departments`; `POST /holidays`, `DELETE /holidays/{date}`, `PUT /critical-departments` | xem: mọi quyền thiết bị; sửa: `manage` | Ngày nghỉ của lịch tính hạn, khoa trọng yếu |
+| `GET/POST /maintenance-plans`, `PUT /maintenance-plans/{id}` | xem: `repair`, `manage`, `director`; sửa: `manage` | Kế hoạch bảo trì định kỳ |
+| `GET /maintenance`, `GET /maintenance/summary`, `GET /maintenance/{id}`, `POST /maintenance/{id}/complete|skip` | xem: mọi quyền thiết bị (theo khoa); làm: `repair`, `manage` | Phiếu bảo trì (tự sinh khi đến kỳ), tỷ lệ tuân thủ |
+| `GET/POST /inventories`, `GET /inventories/{id}`, `POST /inventories/{id}/scan|unknown|close` | xem: `repair`, `manage`, `director`; lập, khóa sổ: `manage`; quét: `repair`, `manage` | Đợt kiểm kê, quét tem, tài sản thừa, khóa sổ |
+| `GET /transfers?view=Active|Mine|AwaitingHandover|Closed|All`, `GET /transfers/counts`, `GET /transfers/{id}` | mọi quyền thiết bị (khoa đi hoặc khoa đến) | Phiếu điều chuyển, "chờ tôi duyệt", số phiếu chờ |
+| `POST /transfers` | `manage` (mọi tài sản) hoặc `approve` (tài sản ở khoa mình) | Lập phiếu `{ assetIds, toDepartmentId | toWarehouse, toLocation, receiverName, reason, expectedDate }` |
+| `POST /transfers/{id}/approve|reject` | cấp đang chờ: `approve` của khoa đi, `manage`, `director` | Duyệt (`comment`), từ chối (`reason`); người lập không tự duyệt, mỗi người một cấp |
+| `POST /transfers/{id}/cancel` | người lập, `manage` | Hủy phiếu chưa bàn giao (`reason`) |
+| `POST /transfers/{id}/complete` | `repair`, `manage` | Bàn giao `{ items: [{ assetId, condition }], note }`: tài sản sang nơi đến |
+| `GET /disposals?view=Active|Closed|All`, `GET /disposals/{id}`, `GET /disposals/disks?stored=` | `repair`, `manage`, `director` | Hồ sơ thanh lý, ổ lưu trữ thu hồi |
+| `POST /disposals`, `POST /disposals/{id}/cancel`, `POST /disposals/{id}/complete` | `manage` | Lập hồ sơ `{ assetIds, reason }`, hủy, ghi giảm `{ method, disposedOn, recipient, proceeds, note }` |
+| `POST /disposals/{id}/disks/{assetId}` | `repair`, `manage` | Ghi nhận tháo ổ `{ serial, removedBy, removedOn, storagePlace, handling: Stored|Destroyed, destroyedOn, destructionMinutes }` (QĐ-03) |
+| `POST /disposals/{id}/approve|reject` | `director` | Duyệt `{ decisionNumber, decisionDate }`, không duyệt `{ reason }` |
+
+Quy tắc chính: tài sản đang trong phiếu điều chuyển còn hiệu lực không vào phiếu khác (chỉ mục duy nhất có lọc trên `EquipmentTransferItems`); tài sản đang sửa chữa chỉ điều chuyển về kho; tài sản thuộc đợt kiểm kê đang mở không điều chuyển, thanh lý; ghi giảm thanh lý bị chặn khi còn thiết bị có ổ lưu trữ chưa ghi nhận tháo ổ; thanh lý xong thì phiếu bảo trì chưa làm của tài sản tự bỏ qua. Mỗi thao tác ghi vào lý lịch thiết bị (`events` của hồ sơ tài sản).
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

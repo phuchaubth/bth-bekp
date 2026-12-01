@@ -16,6 +16,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { useEquipmentAccess } from './equipmentAccess'
+import './equipment.css'
 import { CreateDisposalModal } from './DisposalModals'
 import { DisposalStatusTag } from './DisposalParts'
 
@@ -150,6 +151,7 @@ export function DisposalsPage() {
     <>
       <Flex gap={12} wrap style={{ marginBottom: 16 }} align="center">
         <Segmented
+          className="equipment-views"
           value={view}
           options={VIEWS.map((v) => ({ value: v, label: DISPOSAL_VIEW_LABELS[v] }))}
           onChange={(value) => setParam({ xem: value === 'Active' ? undefined : value })}

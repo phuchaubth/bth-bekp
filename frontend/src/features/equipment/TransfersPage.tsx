@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { useEquipmentAccess } from './equipmentAccess'
+import './equipment.css'
 import { CreateTransferModal } from './TransferModals'
 import { TransferStatusTag } from './TransferParts'
 
@@ -134,6 +135,7 @@ export function TransfersPage() {
       <Card>
         <Flex gap={12} wrap style={{ marginBottom: 16 }} align="center">
           <Segmented
+            className="equipment-views"
             value={view}
             options={VIEWS.map((v) => ({ value: v, label: v === 'Mine' && c && c.mine > 0 ? `${TRANSFER_VIEW_LABELS[v]} (${c.mine})` : TRANSFER_VIEW_LABELS[v] }))}
             onChange={(value) => setParam({ xem: value === 'Active' ? undefined : value })}

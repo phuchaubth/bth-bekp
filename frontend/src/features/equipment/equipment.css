@@ -158,3 +158,9 @@
     padding: 0;
   }
 }
+
+/* Thanh chọn nhóm phiếu (Segmented) trên điện thoại: cuộn ngang trong khung, không làm tràn trang. */
+.equipment-views {
+  max-width: 100%;
+  overflow-x: auto;
+}

@@ -44,6 +44,13 @@ public sealed class EquipmentDomainTests
         Assert.Equal("KHO", AssetCodeFormat.DepartmentToken(null, null));
     }
 
+    [Theory]
+    [InlineData("Tự sửa (Phòng CNTT)", "tự sửa (Phòng CNTT)")]
+    [InlineData("Chờ Phòng CNTT duyệt", "chờ Phòng CNTT duyệt")]
+    [InlineData("Đang sử dụng", "đang sử dụng")]
+    [InlineData("", "")]
+    public void LowerFirst_KeepsAcronyms(string label, string expected) => Assert.Equal(expected, EquipmentText.LowerFirst(label));
+
     [Fact]
     public void Type_CodeAndLifespanChecked()
     {

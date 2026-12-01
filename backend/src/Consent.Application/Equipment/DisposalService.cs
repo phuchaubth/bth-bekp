@@ -288,7 +288,7 @@ public sealed class DisposalService(
         }
 
         var text = $"Thanh lý, ghi giảm (hồ sơ {disposal.Number}, quyết định số {disposal.DecisionNumber}): "
-            + $"{DisposalLabels.Method(request.Method.Value).ToLowerInvariant()} ngày {disposal.DisposedOn:dd/MM/yyyy}"
+            + $"{EquipmentText.LowerFirst(DisposalLabels.Method(request.Method.Value))} ngày {disposal.DisposedOn:dd/MM/yyyy}"
             + (disposal.Recipient is { } recipient ? $", {recipient}." : ".");
         foreach (var item in disposal.Items)
         {
@@ -321,7 +321,7 @@ public sealed class DisposalService(
 
         foreach (var item in disposal.Items)
         {
-            AddEvent(item.AssetId, disposal, $"{eventText} (hồ sơ {disposal.Number}): {disposal.CloseReason}; tài sản về trạng thái {Asset.StatusLabel(item.PreviousStatus).ToLowerInvariant()}.", actor, now);
+            AddEvent(item.AssetId, disposal, $"{eventText} (hồ sơ {disposal.Number}): {disposal.CloseReason}; tài sản về trạng thái {EquipmentText.LowerFirst(Asset.StatusLabel(item.PreviousStatus))}.", actor, now);
         }
 
         return await SaveAsync(disposal, cancellationToken).ConfigureAwait(false);
@@ -433,7 +433,7 @@ public sealed class DisposalService(
         ];
         var match = fields.FirstOrDefault(f => exception.Message.StartsWith(f.Prefix, StringComparison.Ordinal)
             || exception.Message.StartsWith("Nhập " + f.Prefix, StringComparison.Ordinal)
-            || exception.Message.StartsWith("Nhập " + f.Prefix.ToLowerInvariant(), StringComparison.Ordinal));
+            || exception.Message.StartsWith("Nhập " + EquipmentText.LowerFirst(f.Prefix), StringComparison.Ordinal));
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 

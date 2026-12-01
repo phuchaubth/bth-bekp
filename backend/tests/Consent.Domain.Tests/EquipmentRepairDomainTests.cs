@@ -129,7 +129,8 @@ public sealed class EquipmentRepairDomainTests
 
         ticket.Receive(Technician, RepairMethod.InHouse, RepairPriority.Medium, ticket.DueAtUtc, Technician, Local(1, 10));
         Assert.Equal((RepairStatus.Received, Technician.UserId), (ticket.Status, ticket.TechnicianUserId));
-        Assert.StartsWith("Tiếp nhận", ticket.Entries[^1].Text, StringComparison.Ordinal);
+        // Nhãn ghép vào câu chỉ hạ chữ đầu: chữ viết tắt CNTT giữ nguyên.
+        Assert.Equal("Tiếp nhận, tự sửa (Phòng CNTT).", ticket.Entries[^1].Text);
 
         // Phòng CNTT giao lại cho người khác, nâng mức ưu tiên: hạn tính lại do máy chủ truyền vào.
         var other = new RepairActor(Guid.NewGuid(), "Kỹ thuật viên B");

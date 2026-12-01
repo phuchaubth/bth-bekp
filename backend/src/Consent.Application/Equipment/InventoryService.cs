@@ -243,7 +243,7 @@ public sealed class InventoryService(
             InventoryResult.Missing => "không tìm thấy",
             InventoryResult.Extra => $"thấy tại {found}, ngoài danh sách của đợt",
             InventoryResult.WrongLocation => $"thấy tại {found}, sổ ghi {Place(line.BookDepartmentId, names)}",
-            InventoryResult.WrongCondition => $"tình trạng {ConditionLabel(line.Condition)}, sổ ghi {Asset.StatusLabel(line.BookStatus!.Value).ToLowerInvariant()}",
+            InventoryResult.WrongCondition => $"tình trạng {ConditionLabel(line.Condition)}, sổ ghi {EquipmentText.LowerFirst(Asset.StatusLabel(line.BookStatus!.Value))}",
             _ => "khớp sổ sách",
         };
         return $"Kiểm kê {audit.Name}: {text}{(line.NeedsRelabel ? "; cần in lại tem" : string.Empty)}.";
@@ -354,7 +354,7 @@ public sealed class InventoryService(
             ("Tình trạng", "condition"), ("Khoa nơi thấy", "foundDepartmentId"),
         ];
         var match = fields.FirstOrDefault(f => exception.Message.StartsWith(f.Prefix, StringComparison.Ordinal)
-            || exception.Message.StartsWith("Nhập " + f.Prefix.ToLowerInvariant(), StringComparison.Ordinal));
+            || exception.Message.StartsWith("Nhập " + EquipmentText.LowerFirst(f.Prefix), StringComparison.Ordinal));
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 

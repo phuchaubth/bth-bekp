@@ -25,10 +25,14 @@ function DiskCell({ item }: { item: DisposalItem }) {
   if (!item.diskSerial) {
     return <Tag color="warning">Chưa ghi nhận tháo ổ</Tag>
   }
+  // Mỗi ý một dòng ngắn: cột không dài ra đẩy nút Tháo ổ khuất khỏi khung (màn hình 1366px).
   return (
     <>
-      <div>{`Serial ${item.diskSerial}, ${item.diskRemovedBy ?? ''}, ${item.diskRemovedOn ? formatDate(item.diskRemovedOn) : ''}`}</div>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <div>{`Serial ${item.diskSerial}`}</div>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+        {`Tháo ${item.diskRemovedOn ? formatDate(item.diskRemovedOn) : ''}, ${item.diskRemovedBy ?? ''}`}
+      </Typography.Text>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
         {item.diskHandling === 'Destroyed'
           ? `${DISK_HANDLING_LABELS.Destroyed} ${item.destroyedOn ? formatDate(item.destroyedOn) : ''}, biên bản ${item.destructionMinutes ?? ''}`
           : `${DISK_HANDLING_LABELS.Stored}: ${item.diskStoragePlace ?? ''}`}
@@ -70,6 +74,8 @@ export function DisposalDetailPage() {
     { title: 'Ổ lưu trữ (QĐ-03)', render: (_, i) => <DiskCell item={i} /> },
     {
       title: '',
+      // Ghim mép phải: bảng cuộn ngang (tên dài, màn hình hẹp) vẫn thấy nút.
+      fixed: 'right',
       render: (_, i) =>
         a.recordDisk && i.hasStorage && i.diskHandling !== 'Destroyed' && (active || i.diskHandling === 'Stored') ? (
           <Button size="small" onClick={() => setDialog({ kind: 'disk', item: i })} aria-label={`${diskAction(i, active)} ${i.assetCode}`}>

@@ -7,7 +7,7 @@ namespace Consent.Domain.Equipment;
 public static partial class EquipmentText
 {
     public static string Required(string? value, int maxLength, string name) =>
-        Optional(value, maxLength, name) ?? throw new DomainException($"Nhập {Lower(name)}.");
+        Optional(value, maxLength, name) ?? throw new DomainException($"Nhập {LowerFirst(name)}.");
 
     /// <summary>Chữ một dòng: trống thì <c>null</c>; không nhận ký tự điều khiển (xuống dòng, tab…).</summary>
     public static string? Optional(string? value, int maxLength, string name)
@@ -26,7 +26,7 @@ public static partial class EquipmentText
     }
 
     public static string RequiredMultiline(string? value, int maxLength, string name) =>
-        Multiline(value, maxLength, name) ?? throw new DomainException($"Nhập {Lower(name)}.");
+        Multiline(value, maxLength, name) ?? throw new DomainException($"Nhập {LowerFirst(name)}.");
 
     /// <summary>Mã tài sản: chữ in hoa, số và các dấu <c>- _ . /</c>, bắt đầu bằng chữ hoặc số, tối đa 40 ký tự.</summary>
     public static bool IsAssetCode(string? value) => value is not null && AssetCodePattern().IsMatch(value);
@@ -48,7 +48,11 @@ public static partial class EquipmentText
         return text.Length <= maxLength ? text : throw new DomainException($"{name} tối đa {maxLength} ký tự.");
     }
 
-    private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
+    /// <summary>
+    /// Hạ chữ cái đầu để ghép nhãn vào giữa câu ("Tự sửa (Phòng CNTT)" thành "tự sửa (Phòng CNTT)"); giữ nguyên phần còn lại để
+    /// chữ viết tắt như CNTT không bị viết thường.
+    /// </summary>
+    public static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     [GeneratedRegex("^[A-Z0-9][A-Z0-9._/-]{0,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex AssetCodePattern();

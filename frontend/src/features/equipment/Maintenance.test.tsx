@@ -350,6 +350,7 @@ describe('Bảo trì định kỳ thiết bị CNTT', () => {
     expect(screen.getByText('75%')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/equipment/maintenance')?.search).toBe('?view=Open&page=1&pageSize=20')
 
+    expect(screen.getByRole('radio', { name: 'Quá hạn' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     await user.click(screen.getByRole('radio', { name: 'Quá hạn' }).closest('label') as HTMLElement)
     await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/maintenance')?.search).toContain('view=Overdue'))
     await choose(user, document.body, 'Kế hoạch', 'Vệ sinh máy tính hằng quý')

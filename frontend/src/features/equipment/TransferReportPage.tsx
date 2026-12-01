@@ -7,6 +7,9 @@ import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import './equipment.css'
 
+/** Hạ chữ đầu của nhãn để ghép vào câu, giữ nguyên chữ viết tắt ("Chờ Phòng CNTT duyệt" thành "chờ Phòng CNTT duyệt"). */
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
 /**
  * Phiếu điều chuyển, biên bản bàn giao thiết bị CNTT (quyết định 70, phần 70d): trang riêng không có menu, khổ A4 dọc. Đã bàn giao thì
  * là biên bản bàn giao (tình trạng từng tài sản lúc giao); chưa bàn giao thì là phiếu điều chuyển. Các cấp đã duyệt ghi trên phiếu; bên
@@ -38,7 +41,7 @@ export function TransferReportPage() {
         <article className="inventory-report">
           <h1>{handed ? 'BIÊN BẢN BÀN GIAO THIẾT BỊ CÔNG NGHỆ THÔNG TIN' : 'PHIẾU ĐIỀU CHUYỂN THIẾT BỊ CÔNG NGHỆ THÔNG TIN'}</h1>
           <p className="inventory-report-center">Số {data.number}</p>
-          {!handed ? <p className="inventory-report-warning">Trạng thái: {TRANSFER_STATUS_LABELS[data.status].toLowerCase()}; chưa bàn giao.</p> : null}
+          {!handed ? <p className="inventory-report-warning">Trạng thái: {lowerFirst(TRANSFER_STATUS_LABELS[data.status])}; chưa bàn giao.</p> : null}
           <p>
             <strong>Bên giao:</strong> {data.fromName} · <strong>Bên nhận:</strong> {data.toName}
             {data.toLocation ? `, vị trí ${data.toLocation}` : ''}

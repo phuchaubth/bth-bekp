@@ -202,7 +202,8 @@ public sealed class EquipmentTransferDomainTests
         var printer = NewAsset("MIN-01", Ward, status: AssetStatus.Broken);
         var ticket = Create([pc, printer], Surgery, creatorIsSourceHead: true, by: Head);
         var conditions = new Dictionary<Guid, string?> { [pc.Id] = " Tốt, đủ phụ kiện " };
-        Assert.Throws<DomainException>(() => ticket.Complete([pc, printer], conditions, null, Technician, Now));
+        Assert.Equal("Phiếu chờ Phòng CNTT duyệt, chưa bàn giao được.",
+            Assert.Throws<DomainException>(() => ticket.Complete([pc, printer], conditions, null, Technician, Now)).Message);
         ticket.Approve(null, It, Now);
 
         Assert.Equal("Danh sách tài sản bàn giao không khớp phiếu.", Assert.Throws<DomainException>(() => ticket.Complete([pc], conditions, null, Technician, Now)).Message);

@@ -112,7 +112,7 @@ public sealed class RepairService(
         }
 
         repairs.Add(ticket);
-        AddEvent(asset.Id, ticket, $"Báo hỏng, mức {RepairLabels.Priority(priority).ToLowerInvariant()}: {ticket.Description}", actor, now);
+        AddEvent(asset.Id, ticket, $"Báo hỏng, mức {EquipmentText.LowerFirst(RepairLabels.Priority(priority))}: {ticket.Description}", actor, now);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await ToDetailAsync(ticket, now, cancellationToken).ConfigureAwait(false);
     }
@@ -342,7 +342,7 @@ public sealed class RepairService(
             {
                 ticket.Complete(completion, me, now, shift);
                 asset.SetStatus(ticket.AssetStatusAfterCompletion, now);
-                var cause = ticket.Cause is { } c ? $" (nguyên nhân: {RepairLabels.Cause(c).ToLowerInvariant()})" : string.Empty;
+                var cause = ticket.Cause is { } c ? $" (nguyên nhân: {EquipmentText.LowerFirst(RepairLabels.Cause(c))})" : string.Empty;
                 AddEvent(
                     asset.Id,
                     ticket,
@@ -871,7 +871,7 @@ public sealed class RepairService(
             ("Số phiếu của hãng", "vendorTicketNumber"), ("Ghi chú", "note"), ("Lý do", "reason"),
         ];
         var match = fields.FirstOrDefault(f => exception.Message.StartsWith(f.Prefix, StringComparison.Ordinal)
-            || exception.Message.StartsWith("Nhập " + f.Prefix.ToLowerInvariant(), StringComparison.Ordinal));
+            || exception.Message.StartsWith("Nhập " + EquipmentText.LowerFirst(f.Prefix), StringComparison.Ordinal));
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
