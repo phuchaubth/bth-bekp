@@ -695,7 +695,7 @@ Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
 **Bước 2: Trả lời.** Mỗi màn hình một câu hỏi.
 
 - Phía trên có danh sách **Phiếu của ông/bà hôm nay** (đã trả lời, đang làm, chưa làm) và thứ tự câu hỏi, ví dụ **Câu 2/6**.
-- Câu có lựa chọn: chạm vào nút lớn. Câu cần gõ chữ: dùng bàn phím trên màn hình. Câu số: dùng bàn phím số.
+- Câu có lựa chọn: chạm vào nút lớn. Câu cần gõ chữ: dùng bàn phím trên màn hình. Câu chỉ nhận số (mạch, nhiệt độ, huyết áp, chiều cao, cân nặng, số điện thoại…): máy chỉ hiện bàn phím số; ô huyết áp có thêm phím **/** (gõ 120/80), ô có số lẻ có thêm phím **,** (gõ 37,5).
 - Câu hỏi ý kiến (Đồng ý/Không đồng ý): chạm **Xem nội dung phiếu** để đọc phiếu trước khi chọn.
 - Chạm **Tiếp tục** để sang câu sau, **Quay lại** để về câu trước, **Làm lại từ đầu** (góc trên bên phải) để xóa hết và bắt đầu lại.
 - Câu đã có trong hồ sơ thì máy không hỏi lại.

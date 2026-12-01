@@ -11,6 +11,7 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm } from '../consents/DynamicForm'
+import { fieldKeyboard } from '../consents/fieldKeyboard'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
 import { dateDigitsToIso, DATE_DIGITS, formatDateDigits } from './kioskDates'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
@@ -18,7 +19,6 @@ import { KioskFooter } from './KioskLayout'
 import { kioskErrorMessage } from './kioskSession'
 import {
   asksDecision,
-  keyboardFor,
   questionKey,
   validateAnswer,
   type KioskAnswers,
@@ -261,7 +261,8 @@ export function QuestionScreen({
       )
     } else {
       const text = typeof value === 'string' ? value : ''
-      const kind = keyboardFor(block)
+      const keys = fieldKeyboard(block)
+      const kind = keys.kind
       body = (
         <input
           aria-label={block.label ?? block.key}
@@ -276,6 +277,7 @@ export function QuestionScreen({
       keyboard =
         kind === 'number' ? (
           <NumberPad
+            symbols={keys.symbols}
             onDigit={(digit) => set((text + digit).slice(0, block.maxLength ?? 20))}
             onBackspace={() => set(text.slice(0, -1))}
             extraKey={{ label: 'Tiếp tục', onPress: next }}
