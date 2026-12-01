@@ -21,6 +21,7 @@ using Consent.Shared;
 using Consent.Application.ConsentForms;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
+using Consent.Domain.Equipment;
 
 namespace Consent.Application.Tests.Fakes;
 
@@ -155,6 +156,12 @@ internal sealed class InMemoryStore : IUnitOfWork
     public List<CriticalTest> CriticalTests { get; } = [];
 
     public List<CriticalResult> CriticalResults { get; } = [];
+
+    public List<EquipmentType> EquipmentTypes { get; } = [];
+
+    public List<Asset> Assets { get; } = [];
+
+    public List<AssetEvent> AssetEvents { get; } = [];
 
     public int SaveCount { get; private set; }
 

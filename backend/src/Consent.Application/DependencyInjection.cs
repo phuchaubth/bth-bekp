@@ -4,6 +4,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.CriticalResults;
 using Consent.Application.Departments;
+using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
 using Consent.Application.Maintenance;
@@ -61,6 +62,9 @@ public static class DependencyInjection
         services.AddScoped<CriticalResultService>();
         services.AddScoped<CriticalDashboardService>();
         services.AddScoped<CriticalLogbookService>();
+        services.AddScoped<EquipmentSettingsService>();
+        services.AddScoped<EquipmentCatalogService>();
+        services.AddScoped<AssetService>();
         services.AddScoped<MaintenanceService>();
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));
 

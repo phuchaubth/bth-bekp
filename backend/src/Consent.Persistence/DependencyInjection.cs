@@ -1,5 +1,6 @@
 using Consent.Application.Abstractions;
 using Consent.Application.CriticalResults;
+using Consent.Application.Equipment;
 using Consent.Persistence.Auditing;
 using Consent.Persistence.Repositories;
 using Consent.Persistence.Seeding;
@@ -58,6 +59,8 @@ public static class DependencyInjection
         services.AddScoped<IQualityControlRepository, QualityControlRepository>();
         services.AddScoped<ICriticalResultRepository, CriticalResultRepository>();
         services.AddScoped<ICriticalResultNumberGenerator, CriticalResultNumberGenerator>();
+        services.AddScoped<IEquipmentRepository, EquipmentRepository>();
+        services.AddScoped<IAssetNumberGenerator, AssetNumberGenerator>();
 
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DatabaseSeeder>();

@@ -75,6 +75,17 @@ export const CriticalSettingsPage = lazy(() =>
 export const CriticalScreenPage = lazy(() =>
   import('../features/critical/CriticalScreenPage').then((m) => ({ default: m.CriticalScreenPage })),
 )
+export const AssetsPage = lazy(() => import('../features/equipment/AssetsPage').then((m) => ({ default: m.AssetsPage })))
+export const AssetDetailPage = lazy(() =>
+  import('../features/equipment/AssetDetailPage').then((m) => ({ default: m.AssetDetailPage })),
+)
+export const AssetCodePage = lazy(() => import('../features/equipment/AssetCodePage').then((m) => ({ default: m.AssetCodePage })))
+export const AssetLabelsPage = lazy(() =>
+  import('../features/equipment/AssetLabelsPage').then((m) => ({ default: m.AssetLabelsPage })),
+)
+export const EquipmentCatalogPage = lazy(() =>
+  import('../features/equipment/EquipmentCatalogPage').then((m) => ({ default: m.EquipmentCatalogPage })),
+)
 export const TestAssignmentsPage = lazy(() =>
   import('../features/testing/TestAssignmentsPage').then((m) => ({ default: m.TestAssignmentsPage })),
 )

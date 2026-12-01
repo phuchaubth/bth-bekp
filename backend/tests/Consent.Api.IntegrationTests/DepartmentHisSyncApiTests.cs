@@ -71,11 +71,13 @@ public sealed class DepartmentHisSyncApiTests(SqlServerFixture sql) : IAsyncLife
             (4, 1, 2, 1),
             (result.GetProperty("total").GetInt32(), result.GetProperty("added").GetInt32(), result.GetProperty("updated").GetInt32(),
                 result.GetProperty("unchanged").GetInt32()));
-        Assert.Equal(["Khoa Huyết học – Sinh hóa", "Phòng Kế hoạch tổng hợp"], result.GetProperty("deactivated").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(
+            ["Khoa Huyết học – Sinh hóa", "Phòng Công nghệ thông tin", "Phòng Kế hoạch tổng hợp"],
+            result.GetProperty("deactivated").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal(ApiKey, _api.ApiKey);
 
         var after = await DepartmentsAsync(admin);
-        Assert.Equal(["HSH", "K01", "K02", "K05", "KHTH", "PDD"], after.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["CNTT", "HSH", "K01", "K02", "K05", "KHTH", "PDD"], after.Keys.Order(StringComparer.Ordinal));
         Assert.Equal((before["KKB"].Id, "Khoa Khám bệnh", true), after["K01"]);
         Assert.Equal((before["NOI"].Id, "khoa nội  tổng hợp", true), after["K02"]);
         Assert.Equal((before["PDD"].Id, "Phòng Điều dưỡng", true), after["PDD"]);

@@ -1,0 +1,255 @@
+import { PlusOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons'
+import { Alert, App, Button, Card, Flex, Input, Select, Space, Table, Typography, type TableColumnsType } from 'antd'
+import { Suspense, lazy, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useDepartments } from '../../api/admin'
+import { accountDepartments } from '../../api/auth'
+import {
+  ASSET_CODE_PATH,
+  ASSET_LABELS_PATH,
+  ASSET_STATUS_LABELS,
+  assetCodeFromScan,
+  useAssets,
+  useEquipmentTypes,
+  type AssetListItem,
+  type AssetStatus,
+} from '../../api/equipment'
+import { useAuth } from '../../auth/authContext'
+import { PageHeader } from '../../components/PageHeader'
+import { errorMessage } from '../../utils/formErrors'
+import { AssetFormModal } from './AssetModals'
+import { useEquipmentAccess } from './equipmentAccess'
+import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+
+const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
+
+const PAGE_SIZE = 20
+/** Số tem in tối đa một lần (như máy chủ). */
+const LABEL_LIMIT = 200
+const WAREHOUSE = 'kho'
+
+/**
+ * Tài sản CNTT (quyết định 70): Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi khoa và kho; khoa xem thiết bị của khoa mình. Tìm theo
+ * mã, tên, serial, vị trí, người sử dụng, tên máy, IP; quét mã QR trên tem để mở hồ sơ. Phòng CNTT lập hồ sơ, chọn tài sản để in tem.
+ */
+export function AssetsPage() {
+  const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
+  const access = useEquipmentAccess()
+  const navigate = useNavigate()
+  const { message } = App.useApp()
+  const [creating, setCreating] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+
+  const search = params.get('q') ?? ''
+  const place = params.get('khoa') ?? undefined
+  const typeId = params.get('loai') ?? undefined
+  const rawStatus = params.get('tt') as AssetStatus | null
+  const status = rawStatus && rawStatus in ASSET_STATUS_LABELS ? rawStatus : undefined
+  const page = Math.max(1, Number(params.get('trang')) || 1)
+  const assets = useAssets({
+    search,
+    departmentId: place && place !== WAREHOUSE ? place : undefined,
+    warehouse: place === WAREHOUSE,
+    typeId,
+    status,
+    page,
+    pageSize: PAGE_SIZE,
+  })
+  const types = useEquipmentTypes()
+  const departments = useDepartments(true)
+  const own = accountDepartments(user)
+
+  const setParam = (changes: Record<string, string | undefined>) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    if (!('trang' in changes)) next.delete('trang')
+    setParams(next, { replace: true })
+  }
+
+  const openCode = (code: string) => void navigate(`${ASSET_CODE_PATH}?ma=${encodeURIComponent(code)}`)
+
+  /** Máy quét 2D gõ cả đường dẫn trên tem rồi Enter: mở thẳng hồ sơ; chữ thường thì tìm. */
+  const onSearch = (value: string) => {
+    const code = /^https?:\/\//i.test(value.trim()) ? assetCodeFromScan(value) : null
+    if (code) {
+      openCode(code)
+    } else {
+      setParam({ q: value.trim() || undefined })
+    }
+  }
+
+  const placeOptions = access.seesAll
+    ? [
+        { value: WAREHOUSE, label: WAREHOUSE_LABEL },
+        ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.isActive ? d.name : `${d.name} (ngưng)` })),
+      ]
+    : own.map((d) => ({ value: d.id, label: d.name }))
+
+  const columns: TableColumnsType<AssetListItem> = [
+    {
+      title: 'Mã tài sản',
+      dataIndex: 'code',
+      render: (code: string, row) => <Link to={`/thiet-bi/tai-san/${row.id}`}>{code}</Link>,
+    },
+    {
+      title: 'Tên tài sản',
+      render: (_, row) => (
+        <>
+          <div>{row.name}</div>
+          {row.model || row.serialNumber ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {[row.model, row.serialNumber && `SN ${row.serialNumber}`].filter(Boolean).join(' · ')}
+            </Typography.Text>
+          ) : null}
+        </>
+      ),
+    },
+    { title: 'Loại', dataIndex: 'typeName' },
+    {
+      title: 'Khoa, vị trí',
+      render: (_, row) => (
+        <>
+          <div>{row.departmentName ?? WAREHOUSE_LABEL}</div>
+          {row.location ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {row.location}
+            </Typography.Text>
+          ) : null}
+        </>
+      ),
+    },
+    { title: 'Người sử dụng', dataIndex: 'assignedTo', render: (value: string | null) => value ?? '—' },
+    {
+      title: 'Tên máy, IP',
+      render: (_, row) => [row.hostname, row.ipAddress].filter(Boolean).join(' · ') || '—',
+    },
+    { title: 'Bảo hành đến', render: (_, row) => <WarrantyText until={row.warrantyUntil} expiringSoon={row.warrantyExpiringSoon} /> },
+    { title: 'Trạng thái', render: (_, row) => <AssetStatusTag status={row.status} /> },
+  ]
+
+  return (
+    <>
+      <PageHeader
+        title="Tài sản CNTT"
+        extra={
+          <Space wrap>
+            <Button icon={<QrcodeOutlined />} onClick={() => setScanning(true)}>
+              Quét mã QR
+            </Button>
+            {access.manage ? (
+              <>
+                <Button
+                  icon={<PrinterOutlined />}
+                  disabled={selected.length === 0 || selected.length > LABEL_LIMIT}
+                  onClick={() => void navigate(ASSET_LABELS_PATH, { state: { ids: selected } })}
+                >
+                  In tem QR{selected.length > 0 ? ` (${selected.length})` : ''}
+                </Button>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+                  Lập hồ sơ
+                </Button>
+              </>
+            ) : null}
+          </Space>
+        }
+      />
+      <Card>
+        <Flex gap={12} wrap style={{ marginBottom: 16 }}>
+          <Input.Search
+            key={search}
+            allowClear
+            defaultValue={search}
+            placeholder="Mã, tên, serial, vị trí, người dùng, tên máy, IP"
+            style={{ width: 360, maxWidth: '100%' }}
+            onSearch={onSearch}
+            aria-label="Tìm tài sản"
+          />
+          {placeOptions.length > 1 ? (
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={access.seesAll ? 'Mọi khoa và kho' : 'Mọi khoa của tôi'}
+              style={{ minWidth: 220 }}
+              options={placeOptions}
+              value={place}
+              onChange={(value: string | undefined) => setParam({ khoa: value })}
+              aria-label="Khoa"
+            />
+          ) : null}
+          <Select
+            allowClear
+            placeholder="Mọi loại"
+            style={{ minWidth: 180 }}
+            options={(types.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
+            value={typeId}
+            onChange={(value: string | undefined) => setParam({ loai: value })}
+            aria-label="Loại thiết bị"
+          />
+          <Select
+            allowClear
+            placeholder="Mọi trạng thái"
+            style={{ minWidth: 170 }}
+            options={(Object.keys(ASSET_STATUS_LABELS) as AssetStatus[]).map((s) => ({ value: s, label: ASSET_STATUS_LABELS[s] }))}
+            value={status}
+            onChange={(value: AssetStatus | undefined) => setParam({ tt: value })}
+            aria-label="Trạng thái"
+          />
+        </Flex>
+        {assets.isError ? <Alert type="error" showIcon title={errorMessage(assets.error)} style={{ marginBottom: 16 }} /> : null}
+        {access.manage && selected.length > LABEL_LIMIT ? (
+          <Alert type="warning" showIcon title={`In tối đa ${LABEL_LIMIT} tem một lần; đang chọn ${selected.length}.`} style={{ marginBottom: 16 }} />
+        ) : null}
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={assets.data?.items}
+          loading={assets.isFetching}
+          scroll={{ x: 'max-content' }}
+          rowSelection={
+            access.manage
+              ? { selectedRowKeys: selected, preserveSelectedRowKeys: true, onChange: (keys) => setSelected(keys.map(String)) }
+              : undefined
+          }
+          pagination={{
+            current: page,
+            pageSize: PAGE_SIZE,
+            total: assets.data?.totalCount ?? 0,
+            showSizeChanger: false,
+            showTotal: (total) => `${total} tài sản`,
+            onChange: (next) => setParam({ trang: next > 1 ? String(next) : undefined }),
+          }}
+          locale={{
+            emptyText: access.manage ? 'Chưa có tài sản nào khớp bộ lọc. Bấm Lập hồ sơ để thêm.' : 'Không có tài sản nào khớp bộ lọc.',
+          }}
+        />
+      </Card>
+      {creating ? (
+        <AssetFormModal asset={null} onClose={() => setCreating(false)} onSaved={(saved) => void navigate(`/thiet-bi/tai-san/${saved.id}`)} />
+      ) : null}
+      {scanning ? (
+        <Suspense fallback={null}>
+          <CameraScannerModal
+            title="Quét mã QR trên tem thiết bị"
+            hint="Đưa mã QR trên tem vào khung vuông, giữ yên 1–2 giây."
+            onClose={() => setScanning(false)}
+            onDetected={(text) => {
+              setScanning(false)
+              const code = assetCodeFromScan(text)
+              if (code) {
+                openCode(code)
+              } else {
+                void message.error('Mã QR này không phải tem thiết bị CNTT.')
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  )
+}

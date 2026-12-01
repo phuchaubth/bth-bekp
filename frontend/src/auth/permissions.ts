@@ -50,6 +50,16 @@ export const Permissions = {
   CriticalMonitor: 'critical.monitor',
   /** QLCL: danh mục kết quả nguy cấp và thông số vận hành. */
   CriticalManage: 'critical.manage',
+  /** Thiết bị CNTT (quyết định 70), nhân viên khoa: xem thiết bị của khoa, báo hỏng, nghiệm thu phiếu do mình báo. */
+  EquipmentReport: 'equipment.report',
+  /** Trưởng khoa: nghiệm thu phiếu sửa chữa của khoa, duyệt điều chuyển tài sản của khoa. */
+  EquipmentApprove: 'equipment.approve',
+  /** Kỹ thuật viên CNTT: xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy. */
+  EquipmentRepair: 'equipment.repair',
+  /** Phòng CNTT: tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý. */
+  EquipmentManage: 'equipment.manage',
+  /** Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện. */
+  EquipmentDirector: 'equipment.director',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

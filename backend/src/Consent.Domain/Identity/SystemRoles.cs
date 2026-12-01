@@ -31,6 +31,15 @@ public static class SystemRoles
     /// <summary>Tài khoản của màn hình theo dõi kết quả nguy cấp đặt tại khoa (TV): chỉ xem, không thao tác.</summary>
     public const string CriticalDisplay = "CRITICAL_DISPLAY";
 
+    /// <summary>Phòng CNTT (quyết định 70): quản lý tài sản CNTT, giao và xử lý phiếu sửa chữa, bảo trì, kiểm kê, điều chuyển, thanh lý.</summary>
+    public const string ItEquipment = "IT_EQUIPMENT";
+
+    /// <summary>Kỹ thuật viên Phòng CNTT (quyết định 70): xử lý phiếu sửa chữa được giao, lệnh bảo trì, quét kiểm kê.</summary>
+    public const string ItTechnician = "IT_TECHNICIAN";
+
+    /// <summary>Lãnh đạo bệnh viện (quyết định 70): duyệt điều chuyển giá trị lớn, phê duyệt thanh lý thiết bị CNTT.</summary>
+    public const string EquipmentDirector = "EQUIPMENT_DIRECTOR";
+
     /// <summary>
     /// Máy kiosk cho người bệnh tự làm phiếu (quyết định 24). Chỉ có đúng quyền dùng kiosk (không sửa được), và tài khoản
     /// mang vai trò này không được có vai trò khác: máy đặt ở nơi công cộng không được xem dữ liệu nào khác.
@@ -45,6 +54,7 @@ public static class SystemRoles
         Permissions.ConsentsRead,
         Permissions.ConsentsCreate,
         Permissions.ConsentsSign,
+        Permissions.EquipmentReport,
     ];
 
     /// <summary>Quyền cố định của vai trò Kiosk (khai báo trước <see cref="Defaults"/> vì khởi tạo tĩnh chạy theo thứ tự).</summary>
@@ -60,8 +70,8 @@ public static class SystemRoles
         new(Nurse, "Điều dưỡng", "Quét CCCD, lập phiếu, ký phía bệnh viện theo cấu hình mẫu; lập và gửi báo cáo điều dưỡng của khoa; ghi kết quả nội kiểm đường huyết của khoa; xác nhận đã nhận kết quả nguy cấp gửi đến khoa.",
             [.. ClinicalStaff, Permissions.NursingReportsSubmit, Permissions.QcRecord, Permissions.CriticalReceive]),
         new(Receptionist, "Tiếp đón", "Tiếp nhận, quét CCCD, lập phiếu cam kết DV/BHYT.", ClinicalStaff),
-        new(DepartmentHead, "Trưởng khoa", "Xem, thống kê, xuất dữ liệu trong khoa; thu hồi phiếu đã ký.",
-            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun]),
+        new(DepartmentHead, "Trưởng khoa", "Xem, thống kê, xuất dữ liệu trong khoa; thu hồi phiếu đã ký; nghiệm thu sửa chữa, duyệt điều chuyển thiết bị CNTT của khoa.",
+            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.EquipmentApprove]),
         new(Reporter, "Báo cáo / Xuất dữ liệu", "Phòng KHTH: tra cứu, xuất dữ liệu toàn viện.",
             [Permissions.PatientsRead, Permissions.TemplatesRead, Permissions.ConsentsRead, Permissions.ReportsRead,
              Permissions.ExportsRun, Permissions.ScopeAllDepartments]),
@@ -78,6 +88,12 @@ public static class SystemRoles
             [Permissions.CriticalMonitor, Permissions.CriticalManage]),
         new(CriticalDisplay, "Màn hình theo dõi KQNC", "Tài khoản của màn hình đặt tại khoa: chỉ xem kết quả nguy cấp gửi đến khoa, không thao tác.",
             [Permissions.CriticalDisplay]),
+        new(ItEquipment, "Phòng CNTT (thiết bị)", "Quản lý tài sản CNTT, loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm kê; duyệt điều chuyển; lập thanh lý.",
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(ItTechnician, "Kỹ thuật viên CNTT", "Xử lý phiếu sửa chữa được giao, lệnh bảo trì, quét kiểm kê, cập nhật cấu hình máy.",
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(EquipmentDirector, "Lãnh đạo (thiết bị CNTT)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
+            [Permissions.EquipmentDirector]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),
     ];
 }

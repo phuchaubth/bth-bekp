@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { QcBook, QcBookList, QcCatalog, QcDay, QcLot, QcRun } from '../../api/qc'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, doctorPermissions, session } from '../../test/fixtures'
@@ -388,6 +388,12 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     })
 
   it('xem xét nhiều ngày theo gợi ý, trả lại ngày có lý do, xác nhận sổ tháng', { timeout: 30_000 }, async () => {
+    // Sổ có ngày 1–3 của tháng này: chạy test vào ngày 1, 2 thì ngày 2, 3 chưa tới, không chờ xem xét. Cố định hôm nay là ngày 15
+    // (chỉ giả lập đồng hồ ngày giờ, không giả lập bộ hẹn giờ) để test không phụ thuộc ngày chạy.
+    vi.useFakeTimers({ toFake: ['Date'], now: dayjs(`${month}-15T09:00:00`).toDate(), shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const user = userEvent.setup()
     const { calls } = mockApi({
       ...baseRoutes(labSession()),

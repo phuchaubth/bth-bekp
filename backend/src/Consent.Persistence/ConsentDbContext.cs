@@ -4,6 +4,7 @@ using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
+using Consent.Domain.Equipment;
 using Consent.Domain.Exports;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
@@ -67,6 +68,12 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<CriticalResult> CriticalResults => Set<CriticalResult>();
 
+    public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
+
+    public DbSet<Asset> EquipmentAssets => Set<Asset>();
+
+    public DbSet<AssetEvent> EquipmentAssetEvents => Set<AssetEvent>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
@@ -93,6 +100,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         UserConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         modelBuilder.HasSequence<long>(ConsentFormNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(CriticalResultNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(AssetNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

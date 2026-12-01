@@ -14,6 +14,10 @@ import { flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
+  AssetCodePage,
+  AssetDetailPage,
+  AssetLabelsPage,
+  AssetsPage,
   AuditLogsPage,
   ConsentFormCreatePage,
   ConsentFormDetailPage,
@@ -29,6 +33,7 @@ import {
   CriticalSentPage,
   CriticalSettingsPage,
   DepartmentsPage,
+  EquipmentCatalogPage,
   ExportsPage,
   KioskPage,
   Lazy,
@@ -55,6 +60,8 @@ import {
 import { SIGNING_PATH } from '../features/signing/signingSession'
 import { REMOTE_SIGNING_PATH } from '../api/remoteSigning'
 import { SCREEN_PATH, SCREEN_PERMISSIONS } from '../features/critical/criticalUtils'
+import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
+import { EQUIPMENT_PERMISSIONS } from '../features/equipment/equipmentAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -75,6 +82,8 @@ const implementedPages: Record<string, ReactNode> = {
   '/ket-qua-nguy-cap/so': <CriticalLogbookPage />,
   '/ket-qua-nguy-cap/dashboard': <CriticalDashboardPage />,
   '/ket-qua-nguy-cap/danh-muc': <CriticalSettingsPage />,
+  '/thiet-bi/tai-san': <AssetsPage />,
+  '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
   '/quan-tri/khoa-phong': <DepartmentsPage />,
@@ -144,6 +153,20 @@ const pageRoutes: RouteObject[] = [
         <RequirePermission permission={SCREEN_PERMISSIONS}>
           <Lazy>
             <CriticalScreenPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // In tem QR thiết bị CNTT (quyết định 70): khổ A4, không có menu để in đúng khổ.
+  {
+    path: ASSET_LABELS_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.EquipmentManage}>
+          <Lazy>
+            <AssetLabelsPage />
           </Lazy>
         </RequirePermission>
       </RequireAuth>
@@ -262,6 +285,27 @@ const pageRoutes: RouteObject[] = [
           >
             <Lazy>
               <CriticalDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/tai-san/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <AssetDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Mã QR trên tem: …/thiet-bi/ma?ma=MÃ (mã có thể chứa "/", nên ở tham số), tra mã rồi mở hồ sơ.
+      {
+        path: ASSET_CODE_PATH.slice(1),
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <AssetCodePage />
             </Lazy>
           </RequirePermission>
         ),

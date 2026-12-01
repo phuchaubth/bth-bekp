@@ -135,6 +135,18 @@ public static class SettingKeys
         "UpdatedBy",
     ];
 
+    /// <summary>
+    /// Tham số phân hệ thiết bị CNTT (quyết định 70): khóa <c>Equipment.{tên tham số}</c>, mỗi tham số một dòng và người sửa cuối
+    /// (<c>Equipment.UpdatedBy</c>).
+    /// </summary>
+    public const string EquipmentPrefix = "Equipment.";
+
+    /// <summary>Tên các tham số thiết bị CNTT (không có tiền tố <see cref="EquipmentPrefix"/>).</summary>
+    public static IReadOnlyList<string> EquipmentNames { get; } =
+    [
+        "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "UpdatedBy",
+    ];
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -142,6 +154,7 @@ public static class SettingKeys
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
+                .. EquipmentNames.Select(name => EquipmentPrefix + name),
             ],
             StringComparer.Ordinal);
 

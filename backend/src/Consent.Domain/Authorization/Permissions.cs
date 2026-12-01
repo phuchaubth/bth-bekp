@@ -96,6 +96,30 @@ public static class Permissions
 
     /// <summary>QLCL: quản lý danh mục kết quả nguy cấp và thông số vận hành (thời hạn, cảnh báo, mục tiêu, mã sổ).</summary>
     public const string CriticalManage = "critical.manage";
+
+    /// <summary>
+    /// Thiết bị CNTT (quyết định 70), nhân viên khoa: xem thiết bị của khoa mình, báo hỏng, nghiệm thu hoặc trả lại phiếu sửa chữa
+    /// do mình báo. Có thêm <see cref="ScopeAllDepartments"/> thì xem thiết bị mọi khoa.
+    /// </summary>
+    public const string EquipmentReport = "equipment.report";
+
+    /// <summary>Trưởng khoa: nghiệm thu, trả lại phiếu sửa chữa của khoa; duyệt điều chuyển tài sản của khoa (bước khoa giao).</summary>
+    public const string EquipmentApprove = "equipment.approve";
+
+    /// <summary>
+    /// Kỹ thuật viên Phòng CNTT: xem mọi thiết bị, xử lý phiếu sửa chữa được giao, làm lệnh bảo trì, quét kiểm kê, cập nhật cấu hình
+    /// máy.
+    /// </summary>
+    public const string EquipmentRepair = "equipment.repair";
+
+    /// <summary>
+    /// Phòng CNTT: quản lý tài sản, loại thiết bị, tham số; tiếp nhận và giao phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt
+    /// điều chuyển bước Phòng CNTT; lập và hoàn tất thanh lý.
+    /// </summary>
+    public const string EquipmentManage = "equipment.manage";
+
+    /// <summary>Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện (chỉ xem).</summary>
+    public const string EquipmentDirector = "equipment.director";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -114,6 +138,7 @@ public static class PermissionCatalog
     private const string TestingGroup = "Kiểm thử";
     private const string QcGroup = "Nội kiểm đường huyết";
     private const string CriticalGroup = "Kết quả nguy cấp";
+    private const string EquipmentGroup = "Thiết bị CNTT";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -151,6 +176,11 @@ public static class PermissionCatalog
         new(Permissions.CriticalDisplay, "Màn hình theo dõi kết quả nguy cấp tại khoa (chỉ xem)", CriticalGroup),
         new(Permissions.CriticalMonitor, "Xem hồ sơ, sổ, dashboard kết quả nguy cấp mọi khoa (chỉ xem)", CriticalGroup),
         new(Permissions.CriticalManage, "QLCL: danh mục và thông số vận hành kết quả nguy cấp", CriticalGroup),
+        new(Permissions.EquipmentReport, "Khoa: xem thiết bị của khoa, báo hỏng, nghiệm thu phiếu sửa chữa do mình báo", EquipmentGroup),
+        new(Permissions.EquipmentApprove, "Trưởng khoa: nghiệm thu phiếu sửa chữa của khoa, duyệt điều chuyển tài sản của khoa", EquipmentGroup),
+        new(Permissions.EquipmentRepair, "Kỹ thuật viên CNTT: xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy", EquipmentGroup),
+        new(Permissions.EquipmentManage, "Phòng CNTT: quản lý tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý", EquipmentGroup),
+        new(Permissions.EquipmentDirector, "Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện", EquipmentGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

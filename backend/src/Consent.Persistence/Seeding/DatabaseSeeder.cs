@@ -3,6 +3,7 @@ using Consent.Application.ConsentTemplates;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
+using Consent.Domain.Equipment;
 using Consent.Domain.Identity;
 using Consent.Domain.Patients;
 using Consent.Domain.QualityControl;
@@ -30,6 +31,7 @@ internal sealed partial class DatabaseSeeder(
         ("KHTH", "Phòng Kế hoạch tổng hợp"),
         ("PDD", "Phòng Điều dưỡng"),
         ("HSH", "Khoa Huyết học – Sinh hóa"),
+        ("CNTT", "Phòng Công nghệ thông tin"),
     ];
 
     /// <summary>Tài khoản demo: tên giả lập, không phải người thật.</summary>
@@ -47,6 +49,9 @@ internal sealed partial class DatabaseSeeder(
         ("ktv.demo", "Kỹ thuật viên Demo", "Kỹ thuật viên", SystemRoles.CriticalLab, "HSH"),
         ("qlcl.demo", "QLCL Demo", "Chuyên viên", SystemRoles.CriticalQuality, "KHTH"),
         ("manhinh.demo", "Màn hình Khoa Nội Demo", "Màn hình theo dõi", SystemRoles.CriticalDisplay, "NOI"),
+        ("cntt.demo", "Phòng CNTT Demo", "Chuyên viên CNTT", SystemRoles.ItEquipment, "CNTT"),
+        ("kythuat.demo", "Kỹ thuật viên CNTT Demo", "Kỹ thuật viên", SystemRoles.ItTechnician, "CNTT"),
+        ("lanhdao.demo", "Lãnh đạo Demo", "Phó Giám đốc", SystemRoles.EquipmentDirector, "KHTH"),
     ];
 
     /// <summary>Người bệnh demo: họ tên có "(giả lập)", số giấy tờ là số thử nghiệm, không phải người thật.</summary>
@@ -205,6 +210,57 @@ internal sealed partial class DatabaseSeeder(
 
         await SeedDemoQualityControlAsync(departments["NOI"].Id, cancellationToken).ConfigureAwait(false);
         await SeedDemoCriticalTestsAsync(cancellationToken).ConfigureAwait(false);
+        await SeedDemoEquipmentAsync(departments, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Thiết bị CNTT demo (quyết định 70): năm loại thiết bị và vài tài sản ở khoa Khám bệnh, khoa Nội, kho Phòng CNTT. Tên có
+    /// "(giả lập)", mã có "DEMO", địa chỉ mạng là địa chỉ nội bộ ví dụ. Chỉ tạo khi chưa có loại thiết bị nào.
+    /// </summary>
+    private async Task SeedDemoEquipmentAsync(Dictionary<string, Department> departments, CancellationToken cancellationToken)
+    {
+        if (await db.EquipmentTypes.AnyAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var now = clock.UtcNow;
+        var pc = EquipmentType.Create("PC", "Máy tính để bàn", hasStorage: true, 5, now);
+        var laptop = EquipmentType.Create("LAP", "Máy tính xách tay", hasStorage: true, 5, now);
+        var printer = EquipmentType.Create("MIN", "Máy in", hasStorage: false, 6, now);
+        var network = EquipmentType.Create("SW", "Thiết bị mạng", hasStorage: false, 7, now);
+        var ups = EquipmentType.Create("UPS", "Bộ lưu điện", hasStorage: false, 4, now);
+        db.EquipmentTypes.AddRange(pc, laptop, printer, network, ups);
+
+        var bought = DateOnly.FromDateTime(now.UtcDateTime).AddYears(-2);
+        Asset Demo(string code, string name, EquipmentType type, string? departmentCode, AssetStatus status, decimal cost, AssetConfiguration configuration) =>
+            Asset.Create(
+                code,
+                new AssetDetails(name, type.Id, "Hãng Demo (giả lập)", "Model Demo", $"SN-{code}", departmentCode is null ? null : departments[departmentCode].Id,
+                    departmentCode is null ? "Kho Phòng CNTT" : "Phòng làm việc", null, bought, bought.AddDays(3), cost, "Nhà cung cấp Demo (giả lập)",
+                    bought.AddYears(3), "HD-DEMO-01", null),
+                status,
+                configuration,
+                now);
+        var assets = new[]
+        {
+            Demo("DEMO-PC-01", "Máy tính quầy tiếp đón 01 (giả lập)", pc, "KKB", AssetStatus.InUse, 14_500_000,
+                AssetConfiguration.Create("KKB-TD-01", "10.20.1.11", "00-11-22-33-44-01", "Core i5", "8 GB", "SSD 256 GB", "Windows 11 Pro", "Có bản quyền", "HIS, Office")),
+            Demo("DEMO-PC-02", "Máy tính trạm điều dưỡng khoa Nội (giả lập)", pc, "NOI", AssetStatus.InUse, 15_200_000,
+                AssetConfiguration.Create("NOI-DD-01", "10.20.2.21", "00-11-22-33-44-02", "Core i5", "16 GB", "SSD 512 GB", "Windows 11 Pro", "Có bản quyền", "HIS, Office")),
+            Demo("DEMO-MIN-01", "Máy in phòng hành chính khoa Nội (giả lập)", printer, "NOI", AssetStatus.InUse, 6_800_000,
+                AssetConfiguration.Create(null, "10.20.2.50", null, null, null, null, null, null, null)),
+            Demo("DEMO-SW-01", "Switch tầng 2 nhà A (giả lập)", network, "NOI", AssetStatus.InUse, 9_900_000,
+                AssetConfiguration.Create(null, "10.20.2.1", null, null, null, null, null, null, null)),
+            Demo("DEMO-LAP-01", "Máy tính xách tay dự phòng (giả lập)", laptop, null, AssetStatus.InStock, 18_000_000,
+                AssetConfiguration.Create("DP-LAP-01", null, null, "Core i5", "16 GB", "SSD 512 GB", "Windows 11 Pro", "Có bản quyền", null)),
+            Demo("DEMO-UPS-01", "Bộ lưu điện quầy tiếp đón (giả lập)", ups, "KKB", AssetStatus.InUse, 3_200_000, AssetConfiguration.Empty),
+        };
+        foreach (var asset in assets)
+        {
+            db.EquipmentAssets.Add(asset);
+            db.EquipmentAssetEvents.Add(AssetEvent.Create(asset.Id, AssetEventKind.Created, "Lập hồ sơ tài sản (dữ liệu demo).", null, "Hệ thống", now));
+        }
     }
 
     /// <summary>

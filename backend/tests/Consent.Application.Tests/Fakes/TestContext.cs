@@ -3,6 +3,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.CriticalResults;
 using Consent.Application.Departments;
+using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
 using Consent.Application.Maintenance;
@@ -280,6 +281,29 @@ internal sealed class AppTestContext
 
     public QcDashboardService CreateQcDashboardService() => new(
         new InMemoryQualityControlRepository(Store), new InMemoryDepartmentRepository(Store), CurrentUser, Clock);
+
+    public SequentialAssetNumbers AssetNumbers { get; } = new();
+
+    public EquipmentSettingsService CreateEquipmentSettingsService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock);
+
+    public EquipmentCatalogService CreateEquipmentCatalogService() => new(new InMemoryEquipmentRepository(Store), Store, CurrentUser, Clock);
+
+    public AssetService CreateAssetService() => new(
+        new InMemoryEquipmentRepository(Store),
+        AssetNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        Store,
+        CurrentUser,
+        Clock);
 
     public CapturingCriticalLogbookPdf CriticalPdf { get; } = new();
 

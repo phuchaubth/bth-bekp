@@ -33,6 +33,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Kết quả nguy cấp (quyết định 60): danh mục và hồ sơ là sổ điện tử thay sổ giấy ST01, ST02, sổ Vi sinh; chạy thử ở môi
         // trường UAT. Hồ sơ chép thông tin người bệnh lúc ghi, không tham chiếu bảng Patients.
         "CriticalTests", "CriticalResults", "CriticalNotifications",
+        // Thiết bị CNTT (quyết định 70): danh mục loại và hồ sơ tài sản là sổ tài sản của Phòng CNTT (nhập một lần, dùng tiếp khi
+        // chạy thật), lý lịch thiết bị đi theo tài sản. Không tham chiếu bảng bị xóa.
+        "EquipmentTypes", "EquipmentAssets", "EquipmentAssetEvents",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -68,6 +71,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'CriticalTests', COUNT(*) FROM dbo.CriticalTests UNION ALL
         SELECT 'CriticalResults', COUNT(*) FROM dbo.CriticalResults UNION ALL
         SELECT 'CriticalNotifications', COUNT(*) FROM dbo.CriticalNotifications UNION ALL
+        SELECT 'EquipmentTypes', COUNT(*) FROM dbo.EquipmentTypes UNION ALL
+        SELECT 'EquipmentAssets', COUNT(*) FROM dbo.EquipmentAssets UNION ALL
+        SELECT 'EquipmentAssetEvents', COUNT(*) FROM dbo.EquipmentAssetEvents UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

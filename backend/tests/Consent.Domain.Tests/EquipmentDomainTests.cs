@@ -1,0 +1,170 @@
+using Consent.Domain.Common;
+using Consent.Domain.Equipment;
+
+namespace Consent.Domain.Tests;
+
+/// <summary>Quy tắc của tài sản CNTT (quyết định 70): mẫu mã tự sinh, cấu hình máy, trạng thái, lịch sử. Dữ liệu giả lập.</summary>
+public sealed class EquipmentDomainTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 3, 0, 0, TimeSpan.Zero);
+
+    private static AssetDetails Details(Guid? departmentId, string name = "Máy tính (giả lập)", decimal cost = 12_000_000) =>
+        new(name, Guid.NewGuid(), null, null, null, departmentId, null, null, new DateOnly(2024, 3, 1), new DateOnly(2024, 3, 5), cost, null,
+            new DateOnly(2027, 3, 1), null, null);
+
+    [Theory]
+    [InlineData("{LOAI}-{KHOA}-{NAM}-{STT:5}")]
+    [InlineData("TB{NAM2}-{STT:6}")]
+    [InlineData("BV/{LOAI}.{STT:3}")]
+    public void Pattern_Valid(string pattern) => Assert.Null(AssetCodeFormat.Validate(pattern));
+
+    [Theory]
+    [InlineData("", "1 đến 60 ký tự")]
+    [InlineData("{LOAI}-{KHOA}", "đúng một {STT:n}")]
+    [InlineData("{STT:3}-{STT:4}", "đúng một {STT:n}")]
+    [InlineData("{LOAI}-{STT:2}", "từ 3 đến 8")]
+    [InlineData("{LOAI}-{STT:9}", "từ 3 đến 8")]
+    [InlineData("tb-{STT:5}", "chữ in hoa không dấu")]
+    [InlineData("{LOAI} {STT:5}", "chữ in hoa không dấu")]
+    [InlineData("{KHOAPHONG}-{STT:5}", "chữ in hoa không dấu")]
+    [InlineData("-{STT:5}", "bắt đầu bằng chữ hoặc số")]
+    [InlineData("BENH-VIEN-DA-KHOA-{LOAI}-{KHOA}-{STT:8}", "dài hơn 40 ký tự")]
+    public void Pattern_Invalid(string pattern, string message) =>
+        Assert.Contains(message, AssetCodeFormat.Validate(pattern), StringComparison.Ordinal);
+
+    [Fact]
+    public void Pattern_FormatsTokens_AndPadsNumber()
+    {
+        Assert.Equal("PC-NOI-2026-00012", AssetCodeFormat.Format(AssetCodeFormat.DefaultPattern, "PC", "NOI", 2026, 12));
+        Assert.Equal("TB26-1234567", AssetCodeFormat.Format("TB{NAM2}-{STT:6}", "PC", "NOI", 2026, 1_234_567));
+        Assert.Equal("NOI", AssetCodeFormat.DepartmentToken("Nội", "K01"));
+        Assert.Equal("DTD", AssetCodeFormat.DepartmentToken("Đ.T.Đ", null));
+        Assert.Equal("K01", AssetCodeFormat.DepartmentToken(" - ", "k01"));
+        Assert.Equal("HOISUCTICH", AssetCodeFormat.DepartmentToken("Hồi sức tích cực - Chống độc", null));
+        Assert.Equal("KHO", AssetCodeFormat.DepartmentToken(null, null));
+    }
+
+    [Fact]
+    public void Type_CodeAndLifespanChecked()
+    {
+        var type = EquipmentType.Create(" pc ", " Máy tính để bàn ", true, 5, Now);
+        Assert.Equal("PC", type.Code);
+        Assert.Equal("Máy tính để bàn", type.Name);
+        Assert.True(type.IsActive);
+        Assert.Throws<DomainException>(() => EquipmentType.Create("MÁY", "Sai", false, 5, Now));
+        Assert.Throws<DomainException>(() => EquipmentType.Create("ABCDEFGHIJK", "Quá dài", false, 5, Now));
+        Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", "UPS", false, 0, Now));
+        Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", " ", false, 5, Now));
+        type.Update("PC", "Máy tính", false, 6, isActive: false);
+        Assert.False(type.IsActive);
+        Assert.False(type.HasStorage);
+    }
+
+    [Theory]
+    [InlineData("192.168.1.20", true)]
+    [InlineData("10.0.0", false)]
+    [InlineData("256.1.1.1", false)]
+    [InlineData("fe80::1", true)]
+    [InlineData("may-in", false)]
+    public void Configuration_IpAddress(string ip, bool valid) => Assert.Equal(valid, AssetConfiguration.IsIpAddress(ip));
+
+    [Theory]
+    [InlineData("aa-bb-cc-dd-ee-ff", "AA:BB:CC:DD:EE:FF")]
+    [InlineData("aabb.ccdd.eeff", "AA:BB:CC:DD:EE:FF")]
+    [InlineData("AABBCCDDEEFF", "AA:BB:CC:DD:EE:FF")]
+    public void Configuration_MacIsNormalized(string input, string expected) =>
+        Assert.Equal(expected, AssetConfiguration.Create(null, null, input, null, null, null, null, null, null).MacAddress);
+
+    [Fact]
+    public void Configuration_RejectsBadValues_ComparesFieldByField()
+    {
+        Assert.Throws<DomainException>(() => AssetConfiguration.Create(null, "1.2.3", null, null, null, null, null, null, null));
+        Assert.Throws<DomainException>(() => AssetConfiguration.Create(null, null, "AA:BB:CC", null, null, null, null, null, null));
+        Assert.Throws<DomainException>(() => AssetConfiguration.Create("may\tin", null, null, null, null, null, null, null, null));
+        Assert.Throws<DomainException>(() => AssetConfiguration.Create(new string('a', 64), null, null, null, null, null, null, null, null));
+
+        var before = AssetConfiguration.Create("PC-01", "10.0.0.1", null, "i5", "8 GB", null, "Windows 10", null, "Office\nHIS");
+        var after = AssetConfiguration.Create("PC-01", "10.0.0.1", null, "i5", "16 GB", null, "Windows 11", null, "Office\nHIS");
+        var changes = before.Compare(after);
+        Assert.Equal(["RAM", "Hệ điều hành"], changes.Select(c => c.Label));
+        Assert.Equal(("8 GB", "16 GB"), (changes[0].Before, changes[0].After));
+        Assert.Equal(after, AssetConfiguration.Create("PC-01", "10.0.0.1", null, "i5", "16 GB", null, "Windows 11", null, "Office\nHIS"));
+        Assert.NotSame(AssetConfiguration.Empty, AssetConfiguration.Empty);
+    }
+
+    [Fact]
+    public void Asset_Create_ChecksCodeStatusDepartmentCostDates()
+    {
+        var department = Guid.NewGuid();
+        var asset = Asset.Create(" pc-01 ", Details(department), AssetStatus.InUse, AssetConfiguration.Empty, Now);
+        Assert.Equal("PC-01", asset.Code);
+        Assert.Equal(Now, asset.CreatedAtUtc);
+
+        Assert.Throws<DomainException>(() => Asset.Create("MÃ SAI", Details(department), AssetStatus.InUse, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create("PC-02", Details(null), AssetStatus.InUse, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create("PC-03", Details(department), AssetStatus.UnderRepair, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create("PC-04", Details(department), AssetStatus.Disposed, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create("PC-05", Details(department, cost: -1), AssetStatus.InUse, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create(
+            "PC-06", Details(department) with { InServiceDate = new DateOnly(2024, 2, 1) }, AssetStatus.InUse, AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => Asset.Create(
+            "PC-07", Details(department) with { TypeId = Guid.Empty }, AssetStatus.InUse, AssetConfiguration.Empty, Now));
+
+        // Trong kho thì không cần khoa.
+        Assert.Null(Asset.Create("PC-08", Details(null), AssetStatus.InStock, AssetConfiguration.Empty, Now).DepartmentId);
+    }
+
+    [Fact]
+    public void Asset_Update_ReturnsChanges_WorkflowStatusesProtected_DisposedLocked()
+    {
+        var department = Guid.NewGuid();
+        var details = Details(department);
+        var asset = Asset.Create("PC-01", details, AssetStatus.InUse, AssetConfiguration.Empty, Now);
+
+        Assert.Empty(asset.Update(details, AssetStatus.InUse, Now.AddHours(1)));
+        Assert.Equal(Now, asset.UpdatedAtUtc);
+        var changes = asset.Update(details with { Name = "Máy tính quầy 1", Cost = 12_500_000.4m }, AssetStatus.Broken, Now.AddHours(2));
+        Assert.Equal(["Tên tài sản", "Trạng thái", "Nguyên giá"], changes.Select(c => c.Label));
+        Assert.Equal(12_500_000, asset.Cost);
+        Assert.Equal(Now.AddHours(2), asset.UpdatedAtUtc);
+
+        asset.SetStatus(AssetStatus.UnderRepair, Now);
+        Assert.Throws<DomainException>(() => asset.Update(details, AssetStatus.InUse, Now));
+        var whileRepairing = asset.Update(details with { Name = "Đổi tên khi đang sửa", Cost = 12_500_000 }, AssetStatus.UnderRepair, Now);
+        Assert.Equal("Tên tài sản", Assert.Single(whileRepairing).Label);
+
+        asset.MoveTo(null, " Kho tầng 1 ", Now);
+        Assert.Null(asset.DepartmentId);
+        Assert.Equal("Kho tầng 1", asset.Location);
+        Assert.Throws<DomainException>(() => asset.MoveTo(Guid.Empty, null, Now));
+
+        asset.SetStatus(AssetStatus.Disposed, Now);
+        Assert.True(asset.IsDisposed);
+        Assert.Throws<DomainException>(() => asset.Update(details, AssetStatus.Disposed, Now));
+        Assert.Throws<DomainException>(() => asset.UpdateConfiguration(AssetConfiguration.Empty, Now));
+        Assert.Throws<DomainException>(() => asset.SetStatus(AssetStatus.InUse, Now));
+        Assert.Throws<DomainException>(() => asset.MoveTo(department, null, Now));
+    }
+
+    [Fact]
+    public void Asset_WarrantyAndAge()
+    {
+        var asset = Asset.Create("PC-01", Details(Guid.NewGuid()), AssetStatus.InUse, AssetConfiguration.Empty, Now);
+        Assert.True(asset.IsUnderWarranty(new DateOnly(2027, 3, 1)));
+        Assert.False(asset.IsUnderWarranty(new DateOnly(2027, 3, 2)));
+        Assert.Equal(2, asset.AgeYears(new DateOnly(2026, 12, 1)));
+        Assert.Null(asset.AgeYears(new DateOnly(2024, 1, 1)));
+    }
+
+    [Fact]
+    public void Event_TrimsAndLimitsText_DefaultsActor()
+    {
+        var assetId = Guid.NewGuid();
+        var e = AssetEvent.Create(assetId, AssetEventKind.Updated, new string('x', 2100), null, " ", Now, Guid.NewGuid(), "SC-2026-000001");
+        Assert.Equal(AssetEvent.DescriptionMaxLength, e.Description.Length);
+        Assert.EndsWith("…", e.Description, StringComparison.Ordinal);
+        Assert.Equal("Hệ thống", e.ActorName);
+        Assert.Throws<DomainException>(() => AssetEvent.Create(Guid.Empty, AssetEventKind.Created, "x", null, "A", Now));
+        Assert.Throws<DomainException>(() => AssetEvent.Create(assetId, AssetEventKind.Created, " ", null, "A", Now));
+    }
+}

@@ -4,11 +4,13 @@ import {
   DashboardOutlined,
   ExperimentOutlined,
   FileProtectOutlined,
+  LaptopOutlined,
   MedicineBoxOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { Permissions, hasAnyPermission } from '../auth/permissions'
+import { EQUIPMENT_PERMISSIONS } from '../features/equipment/equipmentAccess'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -103,6 +105,18 @@ export const navItems: NavItem[] = [
         permission: [Permissions.CriticalRecord, Permissions.CriticalReceive, Permissions.CriticalTreat, Permissions.CriticalMonitor],
       },
       { path: '/ket-qua-nguy-cap/danh-muc', label: 'Danh mục và cấu hình', permission: Permissions.CriticalManage },
+    ],
+  },
+  {
+    // Quyết định 70: thiết bị CNTT. Khoa xem thiết bị của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi khoa. Hồ sơ
+    // tài sản (/thiet-bi/tai-san/:id), trang tra mã từ tem QR (/thiet-bi/ma) và trang in tem nằm ở routes.tsx.
+    path: '/thiet-bi',
+    label: 'Thiết bị CNTT',
+    shortLabel: 'Thiết bị',
+    icon: <LaptopOutlined />,
+    children: [
+      { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
+      { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
     ],
   },
   // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62).

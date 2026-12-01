@@ -6,7 +6,13 @@ import QrCameraView from './QrCameraView'
 interface Props {
   onDetected: (raw: string) => void
   onClose: () => void
+  /** Tiêu đề, hướng dẫn khi camera đã mở; mặc định là quét CCCD (thiết bị CNTT dùng lại để quét tem tài sản). */
+  title?: string
+  hint?: string
 }
+
+const CCCD_HINT =
+  'Đưa mã QR ở mặt trước thẻ CCCD vào khung vuông, cách camera khoảng một gang tay, giữ yên 1–2 giây. Hình bị mờ thì đưa thẻ ra xa hơn một chút.'
 
 const INSECURE_CONNECTION =
   'Trình duyệt không cho phép dùng camera trên kết nối này. Camera chỉ hoạt động khi truy cập qua HTTPS (hoặc localhost).'
@@ -41,14 +47,14 @@ function cameraErrorMessage(error: unknown): string {
 }
 
 /** Quét mã QR trên CCCD bằng camera (ưu tiên camera sau trên máy tính bảng/điện thoại). Được tải khi cần. */
-export default function CameraScannerModal({ onDetected, onClose }: Props) {
+export default function CameraScannerModal({ onDetected, onClose, title = 'Quét mã QR trên CCCD bằng camera', hint = CCCD_HINT }: Props) {
   const [error, setError] = useState<string | null>(() => (canUseCamera() ? null : INSECURE_CONNECTION))
   const [started, setStarted] = useState(false)
   // Camera đọc liên tục; chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó).
   const detected = useRef(false)
 
   return (
-    <Modal open title="Quét mã QR trên CCCD bằng camera" footer={null} onCancel={onClose} destroyOnHidden>
+    <Modal open title={title} footer={null} onCancel={onClose} destroyOnHidden>
       {error ? (
         <Alert type="warning" showIcon title={error} />
       ) : (
@@ -68,9 +74,7 @@ export default function CameraScannerModal({ onDetected, onClose }: Props) {
             <span aria-hidden="true" data-testid="camera-target" style={TARGET_STYLE} />
           </div>
           <Typography.Paragraph type="secondary" role="status" style={{ marginTop: 12, marginBottom: 0 }}>
-            {started
-              ? 'Đưa mã QR ở mặt trước thẻ CCCD vào khung vuông, cách camera khoảng một gang tay, giữ yên 1–2 giây. Hình bị mờ thì đưa thẻ ra xa hơn một chút.'
-              : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
+            {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
         </>
       )}

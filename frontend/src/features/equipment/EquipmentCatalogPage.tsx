@@ -1,0 +1,257 @@
+import { PlusOutlined } from '@ant-design/icons'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+  type TableColumnsType,
+} from 'antd'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import {
+  equipmentApi,
+  equipmentKeys,
+  useEquipmentSettings,
+  useEquipmentTypes,
+  type EquipmentSettings,
+  type EquipmentSettingsValues,
+  type EquipmentType,
+} from '../../api/equipment'
+import { PageHeader } from '../../components/PageHeader'
+import { formatDateTime } from '../../utils/format'
+import { errorMessage } from '../../utils/formErrors'
+import { applyFieldErrors, previewAssetCode } from './equipmentAccess'
+
+interface TypeFormValues {
+  code: string
+  name: string
+  hasStorage: boolean
+  lifespanYears: number
+  isActive: boolean
+}
+
+function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () => void }) {
+  const [form] = Form.useForm<TypeFormValues>()
+  const [errors, setErrors] = useState<string[]>([])
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  const save = useMutation({
+    mutationFn: (values: TypeFormValues) => {
+      // Ô "Đang dùng" chỉ có khi sửa: loại mới luôn đang dùng.
+      const input = {
+        code: values.code.trim().toUpperCase(),
+        name: values.name.trim(),
+        hasStorage: values.hasStorage ?? false,
+        lifespanYears: values.lifespanYears,
+        isActive: values.isActive ?? true,
+      }
+      return type ? equipmentApi.updateType(type.id, input) : equipmentApi.createType(input)
+    },
+    onMutate: () => setErrors([]),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: equipmentKeys.all })
+      void message.success(type ? 'Đã lưu loại thiết bị.' : 'Đã thêm loại thiết bị.')
+      onClose()
+    },
+    onError: (error) => setErrors(applyFieldErrors(form, error)),
+  })
+  return (
+    <Modal
+      open
+      title={type ? `Sửa loại ${type.code}` : 'Thêm loại thiết bị'}
+      okText="Lưu"
+      onOk={() => form.submit()}
+      confirmLoading={save.isPending}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      {errors.length > 0 ? <Alert type="error" showIcon title={errors.join(' ')} style={{ marginBottom: 16 }} /> : null}
+      <Form
+        form={form}
+        layout="vertical"
+        requiredMark={false}
+        initialValues={
+          type
+            ? { code: type.code, name: type.name, hasStorage: type.hasStorage, lifespanYears: type.lifespanYears, isActive: type.isActive }
+            : { hasStorage: false, lifespanYears: 5, isActive: true }
+        }
+        onFinish={(values) => save.mutate(values)}
+      >
+        <Form.Item
+          name="code"
+          label="Mã loại"
+          extra="Chữ in hoa không dấu và số, tối đa 10 ký tự; là phần {LOAI} của mã tài sản tự sinh (ví dụ PC, MIN, UPS)."
+          rules={[
+            { required: true, whitespace: true, message: 'Nhập mã loại.' },
+            { pattern: /^[A-Za-z0-9]{1,10}$/, message: 'Chỉ chữ không dấu và số, tối đa 10 ký tự.' },
+          ]}
+        >
+          <Input maxLength={10} style={{ textTransform: 'uppercase' }} />
+        </Form.Item>
+        <Form.Item name="name" label="Tên loại thiết bị" rules={[{ required: true, whitespace: true, message: 'Nhập tên loại.' }]}>
+          <Input maxLength={100} />
+        </Form.Item>
+        <Form.Item
+          name="lifespanYears"
+          label="Tuổi thọ (năm)"
+          extra="Dùng để báo thiết bị đã hết thời gian sử dụng."
+          rules={[{ required: true, message: 'Nhập tuổi thọ.' }]}
+        >
+          <InputNumber min={1} max={30} precision={0} />
+        </Form.Item>
+        <Form.Item
+          name="hasStorage"
+          label="Có ổ lưu trữ dữ liệu"
+          valuePropName="checked"
+          extra="Thanh lý thiết bị loại này phải có biên bản tháo, hủy ổ cứng."
+        >
+          <Switch />
+        </Form.Item>
+        {type ? (
+          <Form.Item name="isActive" label="Đang dùng" valuePropName="checked" extra="Ngưng dùng: không chọn được khi lập hồ sơ mới.">
+            <Switch />
+          </Form.Item>
+        ) : null}
+      </Form>
+    </Modal>
+  )
+}
+
+function TypesTab() {
+  const types = useEquipmentTypes()
+  const [editing, setEditing] = useState<EquipmentType | null | undefined>(undefined)
+  const columns: TableColumnsType<EquipmentType> = [
+    { title: 'Mã', dataIndex: 'code' },
+    { title: 'Tên loại thiết bị', dataIndex: 'name' },
+    { title: 'Tuổi thọ', align: 'right', render: (_, row) => `${row.lifespanYears} năm` },
+    { title: 'Ổ lưu trữ', render: (_, row) => (row.hasStorage ? 'Có' : 'Không') },
+    { title: 'Số tài sản', dataIndex: 'assetCount', align: 'right' },
+    { title: 'Trạng thái', render: (_, row) => (row.isActive ? <Tag color="success">Đang dùng</Tag> : <Tag>Ngưng dùng</Tag>) },
+    { title: '', render: (_, row) => <Button size="small" onClick={() => setEditing(row)}>Sửa</Button> },
+  ]
+  return (
+    <>
+      {types.isError ? <Alert type="error" showIcon title={errorMessage(types.error)} style={{ marginBottom: 16 }} /> : null}
+      <Button type="primary" icon={<PlusOutlined />} style={{ marginBottom: 12 }} onClick={() => setEditing(null)}>
+        Thêm loại thiết bị
+      </Button>
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={types.data}
+        loading={types.isPending}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+      />
+      {editing !== undefined ? <TypeModal type={editing} onClose={() => setEditing(undefined)} /> : null}
+    </>
+  )
+}
+
+function SettingsForm({ settings }: { settings: EquipmentSettings }) {
+  const [form] = Form.useForm<EquipmentSettingsValues>()
+  const [errors, setErrors] = useState<string[]>([])
+  const pattern = Form.useWatch('assetCodePattern', form) ?? settings.values.assetCodePattern
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  const save = useMutation({
+    mutationFn: (values: EquipmentSettingsValues) => equipmentApi.updateSettings({ ...values, assetCodePattern: values.assetCodePattern.trim() }),
+    onMutate: () => setErrors([]),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(equipmentKeys.settings, saved)
+      void message.success('Đã lưu tham số.')
+    },
+    onError: (error) => setErrors(applyFieldErrors(form, error)),
+  })
+  const year = dayjs().year()
+  return (
+    <Form
+      form={form}
+      layout="vertical"
+      requiredMark={false}
+      style={{ maxWidth: 640 }}
+      initialValues={settings.values}
+      onFinish={(values) => save.mutate(values)}
+    >
+      {errors.length > 0 ? <Alert type="error" showIcon title={errors.join(' ')} style={{ marginBottom: 16 }} /> : null}
+      <Form.Item
+        name="assetCodePattern"
+        label="Mẫu mã tài sản tự sinh"
+        rules={[{ required: true, whitespace: true, message: 'Nhập mẫu mã.' }]}
+        extra={
+          <>
+            {'{LOAI}'} mã loại, {'{KHOA}'} tên viết tắt (hoặc mã) khoa, trong kho là KHO, {'{NAM}'} năm 4 số, {'{NAM2}'} năm 2 số,{' '}
+            {'{STT:n}'} số thứ tự n chữ số (bắt buộc, 3–8). Ví dụ:{' '}
+            <Typography.Text code>{previewAssetCode(pattern, 'PC', 'NOI', year, 12)}</Typography.Text>
+          </>
+        }
+      >
+        <Input maxLength={60} />
+      </Form.Item>
+      <Form.Item
+        name="autoAssetCode"
+        label="Tự sinh mã khi để trống"
+        valuePropName="checked"
+        extra="Tắt: Phòng CNTT phải nhập mã khi lập hồ sơ (ví dụ dùng mã của kế toán)."
+      >
+        <Switch />
+      </Form.Item>
+      <Form.Item
+        name="warrantyWarnDays"
+        label="Báo sắp hết bảo hành trước (ngày)"
+        extra="0 là không báo."
+        rules={[{ required: true, message: 'Nhập số ngày.' }]}
+      >
+        <InputNumber min={0} max={365} precision={0} />
+      </Form.Item>
+      <Button type="primary" htmlType="submit" loading={save.isPending}>
+        Lưu tham số
+      </Button>
+      {settings.updatedAtUtc ? (
+        <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+          Sửa lần cuối {formatDateTime(settings.updatedAtUtc)}
+          {settings.updatedBy ? ` · ${settings.updatedBy}` : ''}
+        </Typography.Paragraph>
+      ) : null}
+    </Form>
+  )
+}
+
+/**
+ * Danh mục và tham số thiết bị CNTT (Phòng CNTT, quyết định 70): loại thiết bị (mã loại dùng trong mã tài sản, tuổi thọ, có ổ lưu
+ * trữ) và tham số vận hành (mẫu mã tự sinh, báo sắp hết bảo hành). Không xóa loại đã dùng: hết dùng thì ngưng.
+ */
+export function EquipmentCatalogPage() {
+  const settings = useEquipmentSettings()
+  return (
+    <>
+      <PageHeader title="Danh mục và tham số thiết bị" />
+      <Card>
+        <Tabs
+          items={[
+            { key: 'types', label: 'Loại thiết bị', children: <TypesTab /> },
+            {
+              key: 'settings',
+              label: 'Tham số',
+              children: settings.isError ? (
+                <Alert type="error" showIcon title={errorMessage(settings.error)} />
+              ) : settings.data ? (
+                <SettingsForm settings={settings.data} />
+              ) : null,
+            },
+          ]}
+        />
+      </Card>
+    </>
+  )
+}

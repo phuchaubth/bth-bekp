@@ -1,0 +1,184 @@
+using Consent.Domain.Equipment;
+using Consent.Shared;
+
+namespace Consent.Application.Equipment;
+
+/// <summary>Kho dữ liệu tài sản CNTT (quyết định 70): loại thiết bị, tài sản, dòng thời gian.</summary>
+public interface IEquipmentRepository
+{
+    void Add(EquipmentType type);
+
+    void Add(Asset asset);
+
+    void Add(AssetEvent assetEvent);
+
+    Task<IReadOnlyList<EquipmentType>> ListTypesAsync(CancellationToken cancellationToken);
+
+    Task<EquipmentType?> GetTypeAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> TypeCodeExistsAsync(string code, Guid? excludeId, CancellationToken cancellationToken);
+
+    /// <summary>Số tài sản (chưa thanh lý) của từng loại.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountAssetsByTypeAsync(CancellationToken cancellationToken);
+
+    Task<Asset?> GetAssetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Asset?> FindAssetByCodeAsync(string code, CancellationToken cancellationToken);
+
+    Task<bool> AssetCodeExistsAsync(string code, Guid? excludeId, CancellationToken cancellationToken);
+
+    Task<PagedResult<Asset>> SearchAssetsAsync(AssetSearch search, CancellationToken cancellationToken);
+
+    /// <summary>Các tài sản theo mã (in tem nhiều tài sản một lần).</summary>
+    Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Sự kiện mới nhất trước của một tài sản.</summary>
+    Task<IReadOnlyList<AssetEvent>> ListEventsAsync(Guid assetId, int take, CancellationToken cancellationToken);
+}
+
+/// <summary>Số thứ tự của mã tài sản tự sinh, tăng dần, không trùng kể cả khi lập đồng thời.</summary>
+public interface IAssetNumberGenerator
+{
+    Task<long> NextAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Điều kiện tìm tài sản; <paramref name="Scope"/> là các khoa được xem (<c>null</c> là mọi khoa và kho).</summary>
+public sealed record AssetSearch(
+    string? Text,
+    IReadOnlyCollection<Guid>? Scope,
+    Guid? DepartmentId,
+    bool WarehouseOnly,
+    Guid? TypeId,
+    AssetStatus? Status,
+    int Page,
+    int PageSize);
+
+public sealed record EquipmentTypeDto(Guid Id, string Code, string Name, bool HasStorage, int LifespanYears, bool IsActive, int AssetCount);
+
+public sealed record SaveEquipmentTypeRequest(string? Code, string? Name, bool? HasStorage, int? LifespanYears, bool? IsActive);
+
+public sealed record AssetConfigurationDto(
+    string? Hostname,
+    string? IpAddress,
+    string? MacAddress,
+    string? Cpu,
+    string? Ram,
+    string? Storage,
+    string? OperatingSystem,
+    string? License,
+    string? Software);
+
+public sealed record SaveAssetConfigurationRequest(
+    string? Hostname,
+    string? IpAddress,
+    string? MacAddress,
+    string? Cpu,
+    string? Ram,
+    string? Storage,
+    string? OperatingSystem,
+    string? License,
+    string? Software);
+
+/// <summary>Lập hoặc sửa hồ sơ tài sản. Mã để trống thì tự sinh theo mẫu (khi tham số cho phép); khi sửa, mã không đổi.</summary>
+public sealed record SaveAssetRequest(
+    string? Code,
+    string? Name,
+    Guid? TypeId,
+    string? Manufacturer,
+    string? Model,
+    string? SerialNumber,
+    Guid? DepartmentId,
+    string? Location,
+    string? AssignedTo,
+    AssetStatus? Status,
+    DateOnly? PurchaseDate,
+    DateOnly? InServiceDate,
+    decimal? Cost,
+    string? Supplier,
+    DateOnly? WarrantyUntil,
+    string? ContractNumber,
+    string? Notes,
+    SaveAssetConfigurationRequest? Configuration);
+
+public sealed record AssetListItemDto(
+    Guid Id,
+    string Code,
+    string Name,
+    Guid TypeId,
+    string TypeName,
+    string? Model,
+    string? SerialNumber,
+    Guid? DepartmentId,
+    string? DepartmentName,
+    string? Location,
+    string? AssignedTo,
+    AssetStatus Status,
+    DateOnly? WarrantyUntil,
+    bool WarrantyExpiringSoon,
+    string? Hostname,
+    string? IpAddress);
+
+public sealed record AssetEventDto(
+    Guid Id,
+    AssetEventKind Kind,
+    DateTimeOffset AtUtc,
+    string Description,
+    string ActorName,
+    Guid? ReferenceId,
+    string? ReferenceNumber);
+
+public sealed record AssetDetailDto(
+    Guid Id,
+    string Code,
+    string Name,
+    Guid TypeId,
+    string TypeName,
+    bool TypeHasStorage,
+    string? Manufacturer,
+    string? Model,
+    string? SerialNumber,
+    Guid? DepartmentId,
+    string? DepartmentName,
+    string? Location,
+    string? AssignedTo,
+    AssetStatus Status,
+    DateOnly? PurchaseDate,
+    DateOnly? InServiceDate,
+    decimal Cost,
+    string? Supplier,
+    DateOnly? WarrantyUntil,
+    bool UnderWarranty,
+    bool WarrantyExpiringSoon,
+    int? AgeYears,
+    int LifespanYears,
+    string? ContractNumber,
+    string? Notes,
+    AssetConfigurationDto Configuration,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    IReadOnlyList<AssetEventDto> Events,
+    bool CanEdit,
+    bool CanEditConfiguration);
+
+/// <summary>Một tem QR: mã, tên, loại, khoa (in nhiều tem trên khổ A4).</summary>
+public sealed record AssetLabelDto(Guid Id, string Code, string Name, string TypeName, string? DepartmentName, string? Location);
+
+/// <summary>Tên tiếng Việt của trạng thái, loại sự kiện (dùng khi ghi lịch sử, xuất dữ liệu).</summary>
+public static class EquipmentLabels
+{
+    public static string Status(AssetStatus status) => Asset.StatusLabel(status);
+
+    public static string Event(AssetEventKind kind) => kind switch
+    {
+        AssetEventKind.Created => "Lập hồ sơ",
+        AssetEventKind.Updated => "Sửa hồ sơ",
+        AssetEventKind.ConfigurationChanged => "Đổi cấu hình",
+        AssetEventKind.StatusChanged => "Đổi trạng thái",
+        AssetEventKind.Repair => "Sửa chữa",
+        AssetEventKind.Maintenance => "Bảo trì",
+        AssetEventKind.Transfer => "Điều chuyển",
+        AssetEventKind.Disposal => "Thanh lý",
+        AssetEventKind.Inventory => "Kiểm kê",
+        _ => kind.ToString(),
+    };
+}

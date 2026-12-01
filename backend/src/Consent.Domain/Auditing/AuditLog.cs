@@ -146,4 +146,7 @@ public static class AuditActions
 
     /// <summary>Tải sổ kết quả nguy cấp (PDF); chi tiết ghi mẫu sổ, khoa, tháng (sổ có thông tin người bệnh).</summary>
     public const string CriticalLogbookPrinted = "CriticalResults.LogbookPrinted";
+
+    /// <summary>Sửa tham số phân hệ thiết bị CNTT (quyết định 70); chi tiết ghi từng tham số: giá trị cũ, giá trị mới.</summary>
+    public const string EquipmentSettingsUpdated = "Equipment.SettingsUpdated";
 }
