@@ -28,7 +28,7 @@ namespace Consent.Application.Equipment;
 /// <param name="PauseSlaOnWait">Dừng đồng hồ SLA khi chờ linh kiện, gửi hãng.</param>
 /// <param name="AutoAcceptDays">Phiếu hoàn thành quá bấy nhiêu ngày mà khoa không phản hồi thì tự nghiệm thu; 0 là tắt.</param>
 /// <param name="TransferDirectorThreshold">Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02).</param>
-/// <param name="InspectionWarnDays">Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc khi quá hạn.</param>
+/// <param name="InspectionWarnDays">Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc từ ngày đến hạn.</param>
 public sealed record EquipmentSettings(
     string AssetCodePattern,
     bool AutoAssetCode,

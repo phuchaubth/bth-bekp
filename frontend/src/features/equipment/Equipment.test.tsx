@@ -316,6 +316,7 @@ describe('Tài sản (CNTT và y tế)', () => {
         autoAssetCode: true,
         warrantyWarnDays: 60,
         transferDirectorThreshold: 50_000_000,
+        inspectionWarnDays: 30,
       }),
     )
     expect(await screen.findByText(/Phòng CNTT Demo \(cntt\.demo\)/)).toBeInTheDocument()

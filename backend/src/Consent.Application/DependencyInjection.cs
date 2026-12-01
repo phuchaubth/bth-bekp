@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<AssetSpreadsheetService>();
         services.AddScoped<RepairService>();
         services.AddScoped<EquipmentMaintenanceService>();
+        services.AddScoped<InspectionService>();
         services.AddScoped<InventoryService>();
         services.AddScoped<TransferService>();
         services.AddScoped<DisposalService>();

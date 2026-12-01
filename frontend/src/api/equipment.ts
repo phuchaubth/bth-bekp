@@ -18,6 +18,7 @@ export type AssetEventKind =
   | 'Transfer'
   | 'Disposal'
   | 'Inventory'
+  | 'Inspection'
 
 export const ASSET_STATUS_LABELS: Record<AssetStatus, string> = {
   InStock: 'Trong kho',
@@ -50,6 +51,7 @@ export const ASSET_EVENT_LABELS: Record<AssetEventKind, string> = {
   Transfer: 'Điều chuyển',
   Disposal: 'Thanh lý',
   Inventory: 'Kiểm kê',
+  Inspection: 'Kiểm định',
 }
 
 /** Nhóm thiết bị (quyết định 74): CNTT do Phòng CNTT quản lý, y tế do Phòng Vật tư – Thiết bị y tế quản lý. */
@@ -242,6 +244,8 @@ export interface EquipmentSettingsValues {
   autoAcceptDays: number
   /** Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02). */
   transferDirectorThreshold: number
+  /** Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc từ ngày đến hạn. */
+  inspectionWarnDays: number
 }
 
 export interface EquipmentSettings {

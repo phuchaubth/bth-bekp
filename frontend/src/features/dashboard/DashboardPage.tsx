@@ -13,6 +13,7 @@ import { BarChart } from '../../components/BarChart'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { FormStatusTag } from '../consents/FormStatusTag'
+import { InspectionReminder } from '../equipment/InspectionReminder'
 import { SystemStatus } from './SystemStatus'
 
 /** Ô số liệu: biểu tượng theo trạng thái (màu đạt 4,5:1 trên nền trắng), con số màu chữ thường. */
@@ -62,6 +63,8 @@ export function DashboardPage() {
           action={<Link to="/kiem-thu">Xem và báo cáo</Link>}
         />
       )}
+      {/* Quyết định 74: nhắc kiểm định thiết bị quá hạn, không đạt, sắp đến hạn (tài khoản có quyền phân hệ trang thiết bị). */}
+      <InspectionReminder />
       {dashboard.isError && <Alert type="error" showIcon title={errorMessage(dashboard.error)} />}
       {canSeeForms && (
         <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>

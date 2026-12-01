@@ -179,6 +179,10 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<DisposalCase> Disposals { get; } = [];
 
+    public List<InspectionSchedule> InspectionSchedules { get; } = [];
+
+    public List<InspectionRecord> InspectionRecords { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

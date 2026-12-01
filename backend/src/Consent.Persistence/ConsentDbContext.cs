@@ -88,6 +88,12 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<MaintenanceOrderItem> EquipmentMaintenanceOrderItems => Set<MaintenanceOrderItem>();
 
+    /// <summary>Lịch kiểm định, hiệu chuẩn, kiểm xạ của thiết bị (quyết định 74).</summary>
+    public DbSet<InspectionSchedule> EquipmentInspectionSchedules => Set<InspectionSchedule>();
+
+    /// <summary>Các lần kiểm định đã ghi.</summary>
+    public DbSet<InspectionRecord> EquipmentInspectionRecords => Set<InspectionRecord>();
+
     public DbSet<InventoryAudit> EquipmentInventories => Set<InventoryAudit>();
 
     public DbSet<InventoryLine> EquipmentInventoryLines => Set<InventoryLine>();

@@ -34,6 +34,7 @@ export const settings: EquipmentSettings = {
     pauseSlaOnWait: true,
     autoAcceptDays: 3,
     transferDirectorThreshold: 30_000_000,
+    inspectionWarnDays: 30,
   },
   updatedAtUtc: null,
   updatedBy: null,
@@ -163,6 +164,9 @@ export const equipmentRoutes = {
   'GET /api/v1/equipment/repairs': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
   'GET /api/v1/equipment/maintenance': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
   'GET /api/v1/equipment/transfers': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
+  // Kiểm định (quyết định 74): chưa có lịch nào.
+  'GET /api/v1/equipment/inspections/summary': { overdue: 0, failed: 0, dueSoon: 0, active: 0, warnDays: 30 },
+  'GET /api/v1/equipment/assets/a-1/inspections': { assetId: 'a-1', schedules: [], records: [], canManage: false, canRecord: false, warnDays: 30 },
 }
 
 export const lastCall = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)

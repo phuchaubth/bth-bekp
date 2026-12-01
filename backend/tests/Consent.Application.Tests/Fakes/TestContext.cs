@@ -347,6 +347,16 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public InspectionService CreateInspectionService() => new(
+        new InMemoryInspectionRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        Store,
+        CurrentUser,
+        Clock);
+
     public InventoryService CreateInventoryService() => new(
         new InMemoryInventoryRepository(Store),
         new InMemoryEquipmentRepository(Store),

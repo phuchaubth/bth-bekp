@@ -116,6 +116,8 @@ export const navItems: NavItem[] = [
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/sua-chua', label: 'Sửa chữa', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/bao-tri', label: 'Bảo trì định kỳ', permission: EQUIPMENT_PERMISSIONS },
+      // Quyết định 74: kiểm định, hiệu chuẩn, kiểm xạ; khoa xem lịch của thiết bị khoa mình.
+      { path: '/thiet-bi/kiem-dinh', label: 'Kiểm định', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/dieu-chuyen', label: 'Điều chuyển', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/kiem-ke', label: 'Kiểm kê', permission: EQUIPMENT_STAFF_PERMISSIONS },
       { path: '/thiet-bi/thanh-ly', label: 'Thanh lý', permission: EQUIPMENT_STAFF_PERMISSIONS },

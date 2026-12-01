@@ -185,7 +185,10 @@ function TypesTab() {
   )
 }
 
-type AssetSettingsValues = Pick<EquipmentSettingsValues, 'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays' | 'transferDirectorThreshold'>
+type AssetSettingsValues = Pick<
+  EquipmentSettingsValues,
+  'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays' | 'transferDirectorThreshold' | 'inspectionWarnDays'
+>
 
 function SettingsForm({ settings }: { settings: EquipmentSettings }) {
   const [form] = Form.useForm<AssetSettingsValues>()
@@ -201,6 +204,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         autoAssetCode: values.autoAssetCode,
         warrantyWarnDays: values.warrantyWarnDays,
         transferDirectorThreshold: values.transferDirectorThreshold,
+        inspectionWarnDays: values.inspectionWarnDays,
       }),
     onMutate: () => setErrors([]),
     onSuccess: (saved) => {
@@ -221,6 +225,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         autoAssetCode: settings.values.autoAssetCode,
         warrantyWarnDays: settings.values.warrantyWarnDays,
         transferDirectorThreshold: settings.values.transferDirectorThreshold,
+        inspectionWarnDays: settings.values.inspectionWarnDays,
       }}
       onFinish={(values) => save.mutate(values)}
     >
@@ -251,6 +256,14 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         name="warrantyWarnDays"
         label="Báo sắp hết bảo hành trước (ngày)"
         extra="0 là không báo."
+        rules={[{ required: true, message: 'Nhập số ngày.' }]}
+      >
+        <InputNumber min={0} max={365} precision={0} />
+      </Form.Item>
+      <Form.Item
+        name="inspectionWarnDays"
+        label="Nhắc kiểm định, hiệu chuẩn trước (ngày)"
+        extra="Lịch có hạn trong bấy nhiêu ngày tới hiện ở mục Cần xử lý và được nhắc ở trang Tổng quan; 0 là chỉ nhắc từ ngày đến hạn."
         rules={[{ required: true, message: 'Nhập số ngày.' }]}
       >
         <InputNumber min={0} max={365} precision={0} />

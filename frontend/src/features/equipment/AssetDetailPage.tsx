@@ -19,6 +19,7 @@ import { useTransfers, type TransferListItem } from '../../api/equipmentTransfer
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
+import { AssetInspectionsCard } from './AssetInspectionsCard'
 import { AssetFormModal, ConfigurationModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
 import { AssetStatusTag, EquipmentGroupTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
@@ -81,7 +82,7 @@ function UsageText({ asset }: { asset: AssetDetail }) {
 }
 
 /**
- * Lý lịch thiết bị: hồ sơ, cấu hình máy, phiếu sửa chữa, bảo trì, điều chuyển, dòng thời gian (lập, sửa, đổi cấu hình, báo hỏng, sửa xong…). Mở từ tem
+ * Lý lịch thiết bị: hồ sơ, cấu hình máy, kiểm định (quyết định 74), phiếu sửa chữa, bảo trì, điều chuyển, dòng thời gian (lập, sửa, đổi cấu hình, báo hỏng, sửa xong…). Mở từ tem
  * QR với ?baohong=1 (nút Báo hỏng ở trang Phiếu sửa chữa) thì mở ngay hộp báo hỏng.
  */
 export function AssetDetailPage() {
@@ -222,6 +223,7 @@ export function AssetDetailPage() {
         )}
       </Card>
       ) : null}
+      <AssetInspectionsCard assetId={data.id} assetLabel={`${data.code} · ${data.name}`} assetStatus={data.status} />
       <Card
         title="Phiếu sửa chữa"
         size="small"
