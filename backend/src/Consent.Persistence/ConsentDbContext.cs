@@ -92,6 +92,12 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<InventoryLine> EquipmentInventoryLines => Set<InventoryLine>();
 
+    public DbSet<TransferTicket> EquipmentTransfers => Set<TransferTicket>();
+
+    public DbSet<TransferItem> EquipmentTransferItems => Set<TransferItem>();
+
+    public DbSet<TransferEntry> EquipmentTransferEntries => Set<TransferEntry>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
@@ -121,6 +127,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(AssetNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(RepairNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(MaintenanceNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(TransferNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

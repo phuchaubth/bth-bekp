@@ -31,4 +31,15 @@ internal sealed class InventoryRepository(ConsentDbContext db) : IInventoryRepos
 
     public Task<InventoryAudit?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         db.EquipmentInventories.Include(a => a.Lines).AsSplitQuery().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> FindOpenAuditsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        var ids = assetIds.ToList();
+        var rows = await db.EquipmentInventoryLines
+            .Where(l => l.Listed && l.AssetId != null && ids.Contains(l.AssetId.Value))
+            .Join(db.EquipmentInventories.Where(a => a.Status == InventoryStatus.Open), l => l.AuditId, a => a.Id, (l, a) => new { AssetId = l.AssetId!.Value, a.Name })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return rows.GroupBy(r => r.AssetId).ToDictionary(g => g.Key, g => g.First().Name);
+    }
 }

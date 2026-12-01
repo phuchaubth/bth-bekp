@@ -15,6 +15,12 @@ public interface IInventoryRepository
 
     /// <summary>Đợt kèm mọi dòng.</summary>
     Task<InventoryAudit?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tài sản nằm trong danh sách của đợt kiểm kê đang mở (BR-KK-02: khóa điều chuyển, thanh lý trong lúc kiểm kê): mã tài sản → tên
+    /// đợt.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> FindOpenAuditsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken);
 }
 
 public sealed record InventoryCounts(int Listed, int Found, int Extra);

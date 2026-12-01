@@ -29,8 +29,11 @@ public interface IEquipmentRepository
 
     Task<PagedResult<Asset>> SearchAssetsAsync(AssetSearch search, CancellationToken cancellationToken);
 
-    /// <summary>Các tài sản theo mã (in tem nhiều tài sản một lần).</summary>
+    /// <summary>Các tài sản theo mã (in tem nhiều tài sản một lần), chỉ đọc.</summary>
     Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Các tài sản theo mã để sửa (bàn giao điều chuyển, thanh lý): thay đổi được lưu khi ghi.</summary>
+    Task<IReadOnlyList<Asset>> ListAssetsForUpdateAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>Sự kiện mới nhất trước của một tài sản.</summary>
     Task<IReadOnlyList<AssetEvent>> ListEventsAsync(Guid assetId, int take, CancellationToken cancellationToken);

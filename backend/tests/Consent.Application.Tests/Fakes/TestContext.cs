@@ -342,6 +342,20 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public SequentialTransferNumbers TransferNumbers { get; } = new();
+
+    public TransferService CreateTransferService() => new(
+        new InMemoryTransferRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryInventoryRepository(Store),
+        TransferNumbers,
+        CreateEquipmentSettingsService(),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingCriticalLogbookPdf CriticalPdf { get; } = new();
 
     public SequentialCriticalNumbers CriticalNumbers { get; } = new();

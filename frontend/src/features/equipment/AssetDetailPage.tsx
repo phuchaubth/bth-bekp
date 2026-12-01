@@ -15,6 +15,7 @@ import {
   type RepairListItem,
 } from '../../api/equipment'
 import { useMaintenanceOrders, type MaintenanceListItem } from '../../api/equipmentMaintenance'
+import { useTransfers, type TransferListItem } from '../../api/equipmentTransfers'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
@@ -24,6 +25,7 @@ import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
 import { MaintenanceDue, MaintenanceStatusTag } from './MaintenanceParts'
 import { RepairStatusTag } from './RepairParts'
 import { ReportRepairModal } from './RepairModals'
+import { TransferStatusTag } from './TransferParts'
 
 const orDash = (value: string | null | undefined) => (value ? value : '—')
 const REPAIRS_SHOWN = 10
@@ -58,6 +60,14 @@ const maintenanceColumns: TableColumnsType<MaintenanceListItem> = [
   },
 ]
 
+const transferColumns: TableColumnsType<TransferListItem> = [
+  { title: 'Số phiếu', render: (_, row) => <Link to={`/thiet-bi/dieu-chuyen/${row.id}`}>{row.number}</Link> },
+  { title: 'Lập phiếu', render: (_, row) => formatDateTime(row.createdAtUtc) },
+  { title: 'Từ', dataIndex: 'fromName' },
+  { title: 'Đến', dataIndex: 'toName' },
+  { title: 'Trạng thái', render: (_, row) => <TransferStatusTag status={row.status} /> },
+]
+
 function UsageText({ asset }: { asset: AssetDetail }) {
   if (asset.ageYears === null) {
     return <>{`— / ${asset.lifespanYears} năm`}</>
@@ -71,7 +81,7 @@ function UsageText({ asset }: { asset: AssetDetail }) {
 }
 
 /**
- * Lý lịch thiết bị: hồ sơ, cấu hình máy, phiếu sửa chữa, dòng thời gian (lập, sửa, đổi cấu hình, báo hỏng, sửa xong…). Mở từ tem
+ * Lý lịch thiết bị: hồ sơ, cấu hình máy, phiếu sửa chữa, bảo trì, điều chuyển, dòng thời gian (lập, sửa, đổi cấu hình, báo hỏng, sửa xong…). Mở từ tem
  * QR với ?baohong=1 (nút Báo hỏng ở trang Phiếu sửa chữa) thì mở ngay hộp báo hỏng.
  */
 export function AssetDetailPage() {
@@ -80,6 +90,7 @@ export function AssetDetailPage() {
   const asset = useAsset(id)
   const repairs = useRepairs({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
   const maintenance = useMaintenanceOrders({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
+  const transfers = useTransfers({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
   const access = useEquipmentAccess()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
@@ -240,6 +251,22 @@ export function AssetDetailPage() {
             pagination={false}
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có phiếu bảo trì.' }}
+          />
+        )}
+      </Card>
+      <Card title="Điều chuyển" size="small" style={{ marginBottom: 16 }}>
+        {transfers.isError ? (
+          <Alert type="error" showIcon title={errorMessage(transfers.error)} />
+        ) : (
+          <Table
+            rowKey="id"
+            size="small"
+            columns={transferColumns}
+            dataSource={transfers.isPlaceholderData ? undefined : transfers.data?.items}
+            loading={transfers.isPending || transfers.isPlaceholderData}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'Chưa có phiếu điều chuyển.' }}
           />
         )}
       </Card>

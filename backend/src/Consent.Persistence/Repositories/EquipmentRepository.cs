@@ -98,6 +98,12 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
         return await db.EquipmentAssets.AsNoTracking().Where(a => list.Contains(a.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<Asset>> ListAssetsForUpdateAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        var list = ids.ToList();
+        return await db.EquipmentAssets.Where(a => list.Contains(a.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<AssetEvent>> ListEventsAsync(Guid assetId, int take, CancellationToken cancellationToken) =>
         await db.EquipmentAssetEvents
             .AsNoTracking()

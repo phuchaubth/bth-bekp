@@ -219,6 +219,8 @@ export interface EquipmentSettingsValues {
   pauseSlaOnWait: boolean
   /** Tự nghiệm thu sau bấy nhiêu ngày khoa không phản hồi; 0 là tắt. */
   autoAcceptDays: number
+  /** Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02). */
+  transferDirectorThreshold: number
 }
 
 export interface EquipmentSettings {
@@ -609,11 +611,12 @@ export function useEquipmentSettings(enabled = true) {
   return useQuery({ queryKey: equipmentKeys.settings, queryFn: ({ signal }) => equipmentApi.settings(signal), enabled })
 }
 
-export function useAssets(query: AssetListQuery) {
+export function useAssets(query: AssetListQuery, enabled = true) {
   return useQuery({
     queryKey: equipmentKeys.list(query),
     queryFn: ({ signal }) => equipmentApi.assets(query, signal),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 

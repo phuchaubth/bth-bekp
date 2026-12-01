@@ -171,8 +171,12 @@ public sealed class Asset : Entity, IAuditableEntity
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Bàn giao sang khoa khác (điều chuyển) hoặc về kho Phòng CNTT (<paramref name="departmentId"/> là <c>null</c>).</summary>
-    public void MoveTo(Guid? departmentId, string? location, DateTimeOffset nowUtc)
+    /// <summary>
+    /// Bàn giao theo phiếu điều chuyển: sang khoa khác hoặc về kho Phòng CNTT (<paramref name="departmentId"/> là <c>null</c>). Vị trí,
+    /// người sử dụng lấy theo phiếu (trống là xóa). Về kho thì thiết bị đang sử dụng chuyển Trong kho; từ kho ra khoa thì thiết bị trong
+    /// kho chuyển Đang sử dụng; hỏng, đang sửa giữ nguyên trạng thái.
+    /// </summary>
+    public void MoveTo(Guid? departmentId, string? location, string? assignedTo, DateTimeOffset nowUtc)
     {
         EnsureNotDisposed();
         if (departmentId == Guid.Empty)
@@ -180,8 +184,17 @@ public sealed class Asset : Entity, IAuditableEntity
             throw new DomainException("Khoa nhận không hợp lệ.");
         }
 
+        var newLocation = EquipmentText.Optional(location, LocationMaxLength, "Vị trí");
+        var newAssignedTo = EquipmentText.Optional(assignedTo, AssignedToMaxLength, "Người sử dụng");
         DepartmentId = departmentId;
-        Location = EquipmentText.Optional(location, LocationMaxLength, "Vị trí");
+        Location = newLocation;
+        AssignedTo = newAssignedTo;
+        Status = (departmentId, Status) switch
+        {
+            (null, AssetStatus.InUse) => AssetStatus.InStock,
+            (not null, AssetStatus.InStock) => AssetStatus.InUse,
+            _ => Status,
+        };
         UpdatedAtUtc = nowUtc;
     }
 

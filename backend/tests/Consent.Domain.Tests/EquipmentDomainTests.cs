@@ -133,17 +133,45 @@ public sealed class EquipmentDomainTests
         var whileRepairing = asset.Update(details with { Name = "Đổi tên khi đang sửa", Cost = 12_500_000 }, AssetStatus.UnderRepair, Now);
         Assert.Equal("Tên tài sản", Assert.Single(whileRepairing).Label);
 
-        asset.MoveTo(null, " Kho tầng 1 ", Now);
+        asset.MoveTo(null, " Kho tầng 1 ", null, Now);
         Assert.Null(asset.DepartmentId);
         Assert.Equal("Kho tầng 1", asset.Location);
-        Assert.Throws<DomainException>(() => asset.MoveTo(Guid.Empty, null, Now));
+        Assert.Null(asset.AssignedTo);
+        Assert.Equal(AssetStatus.UnderRepair, asset.Status);
+        Assert.Throws<DomainException>(() => asset.MoveTo(Guid.Empty, null, null, Now));
 
         asset.SetStatus(AssetStatus.Disposed, Now);
         Assert.True(asset.IsDisposed);
         Assert.Throws<DomainException>(() => asset.Update(details, AssetStatus.Disposed, Now));
         Assert.Throws<DomainException>(() => asset.UpdateConfiguration(AssetConfiguration.Empty, Now));
         Assert.Throws<DomainException>(() => asset.SetStatus(AssetStatus.InUse, Now));
-        Assert.Throws<DomainException>(() => asset.MoveTo(department, null, Now));
+        Assert.Throws<DomainException>(() => asset.MoveTo(department, null, null, Now));
+    }
+
+    [Fact]
+    public void Asset_MoveTo_ChangesStatusBetweenWarehouseAndDepartment()
+    {
+        var department = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var asset = Asset.Create("PC-02", Details(department) with { AssignedTo = "Người cũ" }, AssetStatus.InUse, AssetConfiguration.Empty, Now);
+
+        asset.MoveTo(other, " Phòng 2 ", " Điều dưỡng (giả lập) ", Now.AddHours(1));
+        Assert.Equal((other, "Phòng 2", "Điều dưỡng (giả lập)", AssetStatus.InUse), (asset.DepartmentId, asset.Location, asset.AssignedTo, asset.Status));
+        Assert.Equal(Now.AddHours(1), asset.UpdatedAtUtc);
+
+        asset.MoveTo(null, null, null, Now);
+        Assert.Equal((null, null, null, AssetStatus.InStock), (asset.DepartmentId, asset.Location, asset.AssignedTo, asset.Status));
+
+        asset.MoveTo(department, null, null, Now);
+        Assert.Equal(AssetStatus.InUse, asset.Status);
+
+        asset.SetStatus(AssetStatus.Broken, Now);
+        asset.MoveTo(null, null, null, Now);
+        Assert.Equal(AssetStatus.Broken, asset.Status);
+        asset.MoveTo(other, null, null, Now);
+        Assert.Equal(AssetStatus.Broken, asset.Status);
+        Assert.Throws<DomainException>(() => asset.MoveTo(other, null, new string('x', Asset.AssignedToMaxLength + 1), Now));
+        Assert.Throws<DomainException>(() => asset.MoveTo(other, new string('x', Asset.LocationMaxLength + 1), null, Now));
     }
 
     [Fact]

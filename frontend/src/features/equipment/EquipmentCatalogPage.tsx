@@ -159,7 +159,7 @@ function TypesTab() {
   )
 }
 
-type AssetSettingsValues = Pick<EquipmentSettingsValues, 'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays'>
+type AssetSettingsValues = Pick<EquipmentSettingsValues, 'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays' | 'transferDirectorThreshold'>
 
 function SettingsForm({ settings }: { settings: EquipmentSettings }) {
   const [form] = Form.useForm<AssetSettingsValues>()
@@ -174,6 +174,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         assetCodePattern: values.assetCodePattern.trim(),
         autoAssetCode: values.autoAssetCode,
         warrantyWarnDays: values.warrantyWarnDays,
+        transferDirectorThreshold: values.transferDirectorThreshold,
       }),
     onMutate: () => setErrors([]),
     onSuccess: (saved) => {
@@ -193,6 +194,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         assetCodePattern: settings.values.assetCodePattern,
         autoAssetCode: settings.values.autoAssetCode,
         warrantyWarnDays: settings.values.warrantyWarnDays,
+        transferDirectorThreshold: settings.values.transferDirectorThreshold,
       }}
       onFinish={(values) => save.mutate(values)}
     >
@@ -226,6 +228,22 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         rules={[{ required: true, message: 'Nhập số ngày.' }]}
       >
         <InputNumber min={0} max={365} precision={0} />
+      </Form.Item>
+      <Form.Item
+        name="transferDirectorThreshold"
+        label="Điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá (đồng)"
+        extra="QĐ-02: phiếu điều chuyển có tổng nguyên giá từ mức này thêm cấp lãnh đạo duyệt sau Phòng CNTT; 0 là phiếu nào cũng cần."
+        rules={[{ required: true, message: 'Nhập ngưỡng.' }]}
+      >
+        <InputNumber<number>
+          min={0}
+          max={100_000_000_000}
+          precision={0}
+          step={1_000_000}
+          style={{ width: 220 }}
+          formatter={(value) => `${value ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+          parser={(value) => (value ?? '').replace(/\./g, '') as unknown as number}
+        />
       </Form.Item>
       <Button type="primary" htmlType="submit" loading={save.isPending}>
         Lưu tham số

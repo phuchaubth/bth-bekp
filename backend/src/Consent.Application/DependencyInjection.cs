@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<RepairService>();
         services.AddScoped<EquipmentMaintenanceService>();
         services.AddScoped<InventoryService>();
+        services.AddScoped<TransferService>();
         services.AddScoped<MaintenanceService>();
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));
 

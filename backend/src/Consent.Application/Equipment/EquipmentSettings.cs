@@ -27,6 +27,7 @@ namespace Consent.Application.Equipment;
 /// <param name="WorkDays">Các thứ làm việc, cách nhau dấu phẩy: 1 là thứ Hai … 6 là thứ Bảy, 7 là Chủ nhật.</param>
 /// <param name="PauseSlaOnWait">Dừng đồng hồ SLA khi chờ linh kiện, gửi hãng.</param>
 /// <param name="AutoAcceptDays">Phiếu hoàn thành quá bấy nhiêu ngày mà khoa không phản hồi thì tự nghiệm thu; 0 là tắt.</param>
+/// <param name="TransferDirectorThreshold">Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02).</param>
 public sealed record EquipmentSettings(
     string AssetCodePattern,
     bool AutoAssetCode,
@@ -41,7 +42,8 @@ public sealed record EquipmentSettings(
     string WorkdayEnd,
     string WorkDays,
     bool PauseSlaOnWait,
-    int AutoAcceptDays)
+    int AutoAcceptDays,
+    decimal TransferDirectorThreshold)
 {
     public const string KeyPrefix = SettingKeys.EquipmentPrefix;
 
@@ -59,7 +61,8 @@ public sealed record EquipmentSettings(
         WorkdayEnd: "17:00",
         WorkDays: "1,2,3,4,5,6",
         PauseSlaOnWait: true,
-        AutoAcceptDays: 3);
+        AutoAcceptDays: 3,
+        TransferDirectorThreshold: 30_000_000m);
 
     /// <summary>Giới hạn của từng tham số số nguyên (tên khóa, nhỏ nhất, lớn nhất, tên hiển thị).</summary>
     internal static IReadOnlyList<(string Key, int Min, int Max, string Name)> Ranges { get; } =
@@ -76,6 +79,7 @@ public sealed record EquipmentSettings(
         (nameof(SlaMediumHours), 0.25m, 720m, "Hạn xử lý mức Trung bình"),
         (nameof(SlaLowHours), 0.25m, 2160m, "Hạn xử lý mức Thấp"),
         (nameof(SlaCriticalFactor), 0.1m, 1m, "Hệ số khoa trọng yếu"),
+        (nameof(TransferDirectorThreshold), 0m, Asset.MaxCost, "Ngưỡng cần lãnh đạo duyệt điều chuyển"),
     ];
 
     /// <summary>Đọc từ cấu hình hệ thống; khóa thiếu hoặc sai dạng thì dùng mặc định (không chặn làm việc).</summary>
@@ -133,7 +137,8 @@ public sealed record EquipmentSettings(
             end,
             Text(nameof(WorkDays), d.WorkDays, w => ParseWorkDays(w) is not null),
             Bool(nameof(PauseSlaOnWait), d.PauseSlaOnWait),
-            Int(nameof(AutoAcceptDays), d.AutoAcceptDays));
+            Int(nameof(AutoAcceptDays), d.AutoAcceptDays),
+            Dec(nameof(TransferDirectorThreshold), d.TransferDirectorThreshold));
     }
 
     /// <summary>Số giờ xử lý theo mức ưu tiên (tính hạn phiếu sửa chữa).</summary>
@@ -166,6 +171,7 @@ public sealed record EquipmentSettings(
         [nameof(WorkDays)] = WorkDays,
         [nameof(PauseSlaOnWait)] = PauseSlaOnWait ? "true" : "false",
         [nameof(AutoAcceptDays)] = AutoAcceptDays.ToString(CultureInfo.InvariantCulture),
+        [nameof(TransferDirectorThreshold)] = Number(TransferDirectorThreshold),
     };
 
     /// <summary>Chuẩn hóa chữ do người dùng gửi (bỏ khoảng trắng, sắp thứ tự ngày làm việc) trước khi kiểm tra, lưu.</summary>
@@ -202,6 +208,7 @@ public sealed record EquipmentSettings(
             [nameof(SlaMediumHours)] = SlaMediumHours,
             [nameof(SlaLowHours)] = SlaLowHours,
             [nameof(SlaCriticalFactor)] = SlaCriticalFactor,
+            [nameof(TransferDirectorThreshold)] = TransferDirectorThreshold,
         };
         foreach (var (key, min, max, name) in DecimalRanges)
         {
@@ -289,7 +296,8 @@ public sealed record EquipmentSettingsRequest(
     string? WorkdayEnd,
     string? WorkDays,
     bool? PauseSlaOnWait,
-    int? AutoAcceptDays)
+    int? AutoAcceptDays,
+    decimal? TransferDirectorThreshold = null)
 {
     public EquipmentSettings ApplyTo(EquipmentSettings current)
     {
@@ -308,7 +316,8 @@ public sealed record EquipmentSettingsRequest(
             WorkdayEnd ?? current.WorkdayEnd,
             WorkDays ?? current.WorkDays,
             PauseSlaOnWait ?? current.PauseSlaOnWait,
-            AutoAcceptDays ?? current.AutoAcceptDays);
+            AutoAcceptDays ?? current.AutoAcceptDays,
+            TransferDirectorThreshold ?? current.TransferDirectorThreshold);
     }
 }
 

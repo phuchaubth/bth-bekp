@@ -301,12 +301,18 @@ describe('Tài sản CNTT', () => {
     expect(await screen.findByText('Mẫu mã phải có đúng một {STT:n} (n từ 3 đến 8), ví dụ {STT:5}.')).toBeInTheDocument()
 
     await user.type(pattern, '-{{STT:4}')
+    const threshold = screen.getByLabelText('Điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá (đồng)')
+    expect(threshold).toHaveValue('30.000.000')
+    await user.clear(threshold)
+    await user.type(threshold, '50000000')
+    expect(threshold).toHaveValue('50.000.000')
     await user.click(screen.getByRole('button', { name: 'Lưu tham số' }))
     await waitFor(() =>
       expect(lastCall(calls, 'PUT', '/api/v1/equipment/settings')?.body).toEqual({
         assetCodePattern: 'TB-{LOAI}-{STT:4}',
         autoAssetCode: true,
         warrantyWarnDays: 60,
+        transferDirectorThreshold: 50_000_000,
       }),
     )
     expect(await screen.findByText(/Phòng CNTT Demo \(cntt\.demo\)/)).toBeInTheDocument()

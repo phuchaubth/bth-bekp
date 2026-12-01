@@ -31,6 +31,7 @@ export const settings: EquipmentSettings = {
     workDays: '1,2,3,4,5,6',
     pauseSlaOnWait: true,
     autoAcceptDays: 3,
+    transferDirectorThreshold: 30_000_000,
   },
   updatedAtUtc: null,
   updatedBy: null,
@@ -156,6 +157,7 @@ export const equipmentRoutes = {
   'GET /api/v1/departments': departments,
   'GET /api/v1/equipment/repairs': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
   'GET /api/v1/equipment/maintenance': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
+  'GET /api/v1/equipment/transfers': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
 }
 
 export const lastCall = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)

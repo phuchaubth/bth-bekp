@@ -62,6 +62,9 @@ import {
   SettingsPage,
   SigningKioskPage,
   TestAssignmentsPage,
+  TransferDetailPage,
+  TransferReportPage,
+  TransfersPage,
   UsersPage,
 } from './lazyPages'
 import { SIGNING_PATH } from '../features/signing/signingSession'
@@ -93,6 +96,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/thiet-bi/sua-chua': <RepairsPage />,
   '/thiet-bi/bao-tri': <MaintenancePage />,
   '/thiet-bi/kiem-ke': <InventoryPage />,
+  '/thiet-bi/dieu-chuyen': <TransfersPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
@@ -177,6 +181,20 @@ const pageRoutes: RouteObject[] = [
         <RequirePermission permission={Permissions.EquipmentManage}>
           <Lazy>
             <AssetLabelsPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Phiếu điều chuyển, biên bản bàn giao thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/dieu-chuyen/:id/bien-ban',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+          <Lazy>
+            <TransferReportPage />
           </Lazy>
         </RequirePermission>
       </RequireAuth>
@@ -339,6 +357,16 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <MaintenanceOrderPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/dieu-chuyen/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <TransferDetailPage />
             </Lazy>
           </RequirePermission>
         ),

@@ -81,6 +81,9 @@ internal sealed class InMemoryEquipmentRepository(InMemoryStore store) : IEquipm
     public Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Asset>>([.. store.Assets.Where(a => ids.Contains(a.Id))]);
 
+    public Task<IReadOnlyList<Asset>> ListAssetsForUpdateAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ListAssetsAsync(ids, cancellationToken);
+
     public Task<IReadOnlyList<AssetEvent>> ListEventsAsync(Guid assetId, int take, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AssetEvent>>([.. store.AssetEvents
             .Where(e => e.AssetId == assetId)
@@ -344,4 +347,76 @@ internal sealed class InMemoryInventoryRepository(InMemoryStore store) : IInvent
 
     public Task<InventoryAudit?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(store.InventoryAudits.Find(a => a.Id == id));
+
+    public Task<IReadOnlyDictionary<Guid, string>> FindOpenAuditsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(store.InventoryAudits
+            .Where(a => a.Status == InventoryStatus.Open)
+            .SelectMany(a => a.Lines.Where(l => l.Listed && l.AssetId is { } id && assetIds.Contains(id)).Select(l => (AssetId: l.AssetId!.Value, a.Name)))
+            .GroupBy(x => x.AssetId)
+            .ToDictionary(g => g.Key, g => g.First().Name));
+}
+
+/// <summary>Kho phiếu điều chuyển trong bộ nhớ (quyết định 70, phần 70d).</summary>
+internal sealed class InMemoryTransferRepository(InMemoryStore store) : ITransferRepository
+{
+    public void Add(TransferTicket ticket) => store.Transfers.Add(ticket);
+
+    public Task<TransferTicket?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(store.Transfers.Find(t => t.Id == id));
+
+    public Task<PagedResult<TransferTicket>> SearchAsync(TransferSearch search, CancellationToken cancellationToken)
+    {
+        var query = store.Transfers.AsEnumerable();
+        if (search.Scope is { } scope)
+        {
+            query = query.Where(t => (t.FromDepartmentId is { } from && scope.Contains(from))
+                || (t.ToDepartmentId is { } to && scope.Contains(to))
+                || (search.IncludeCreator is { } creator && t.CreatedByUserId == creator));
+        }
+
+        if (search.Statuses is { } statuses)
+        {
+            query = query.Where(t => statuses.Contains(t.Status));
+        }
+
+        if (search.DepartmentId is { } departmentId)
+        {
+            query = query.Where(t => t.FromDepartmentId == departmentId || t.ToDepartmentId == departmentId);
+        }
+
+        if (search.AssetId is { } assetId)
+        {
+            query = query.Where(t => t.Items.Any(i => i.AssetId == assetId));
+        }
+
+        if (search.Text is { } text)
+        {
+            query = query.Where(t => t.Number.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || t.Items.Any(i => i.AssetCode.Contains(text, StringComparison.OrdinalIgnoreCase) || i.AssetName.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var all = query.OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Id).ToList();
+        return Task.FromResult(new PagedResult<TransferTicket>(
+            [.. all.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)], search.Page, search.PageSize, all.Count));
+    }
+
+    public Task<IReadOnlyList<TransferTicket>> ListActiveAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TransferTicket>>([.. store.Transfers.Where(t => t.IsActive)]);
+
+    public Task<IReadOnlyDictionary<Guid, string>> FindActiveAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(store.Transfers
+            .SelectMany(t => t.Items.Where(i => i.Active && assetIds.Contains(i.AssetId)).Select(i => (i.AssetId, t.Number)))
+            .GroupBy(x => x.AssetId)
+            .ToDictionary(g => g.Key, g => g.First().Number));
+}
+
+/// <summary>Số phiếu điều chuyển tăng dần như sequence của SQL Server.</summary>
+internal sealed class SequentialTransferNumbers : ITransferNumberGenerator
+{
+    private int _next;
+
+    public Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        _next++;
+        return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"DC-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
+    }
 }

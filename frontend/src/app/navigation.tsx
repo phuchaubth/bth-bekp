@@ -110,7 +110,8 @@ export const navItems: NavItem[] = [
   {
     // Quyết định 70: thiết bị CNTT. Khoa xem thiết bị, phiếu sửa chữa của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi
     // khoa. Hồ sơ tài sản (/thiet-bi/tai-san/:id), phiếu sửa chữa (/thiet-bi/sua-chua/:id), phiếu bảo trì (/thiet-bi/bao-tri/:id),
-    // đợt kiểm kê (/thiet-bi/kiem-ke/:id), trang tra mã từ tem QR (/thiet-bi/ma), trang in tem, in biên bản kiểm kê nằm ở routes.tsx.
+    // đợt kiểm kê (/thiet-bi/kiem-ke/:id), phiếu điều chuyển (/thiet-bi/dieu-chuyen/:id), trang tra mã từ tem QR (/thiet-bi/ma), trang
+    // in tem, in biên bản kiểm kê, biên bản bàn giao nằm ở routes.tsx.
     path: '/thiet-bi',
     label: 'Thiết bị CNTT',
     shortLabel: 'Thiết bị',
@@ -119,6 +120,7 @@ export const navItems: NavItem[] = [
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/sua-chua', label: 'Sửa chữa', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/bao-tri', label: 'Bảo trì định kỳ', permission: EQUIPMENT_PERMISSIONS },
+      { path: '/thiet-bi/dieu-chuyen', label: 'Điều chuyển', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/kiem-ke', label: 'Kiểm kê', permission: EQUIPMENT_STAFF_PERMISSIONS },
       { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
     ],

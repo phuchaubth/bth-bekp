@@ -145,7 +145,8 @@ public static class SettingKeys
     public static IReadOnlyList<string> EquipmentNames { get; } =
     [
         "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "SlaEmergencyHours", "SlaHighHours", "SlaMediumHours", "SlaLowHours",
-        "SlaCriticalFactor", "SlaCritical24h", "WorkdayStart", "WorkdayEnd", "WorkDays", "PauseSlaOnWait", "AutoAcceptDays", "UpdatedBy",
+        "SlaCriticalFactor", "SlaCritical24h", "WorkdayStart", "WorkdayEnd", "WorkDays", "PauseSlaOnWait", "AutoAcceptDays",
+        "TransferDirectorThreshold", "UpdatedBy",
     ];
 
     public static IReadOnlySet<string> All { get; } =
