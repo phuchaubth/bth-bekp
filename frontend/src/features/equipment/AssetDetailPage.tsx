@@ -1,14 +1,18 @@
-import { ArrowLeftOutlined, EditOutlined, PrinterOutlined, SettingOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Descriptions, Empty, Space, Spin, Tag, Timeline, Typography } from 'antd'
+import { ArrowLeftOutlined, EditOutlined, PrinterOutlined, SettingOutlined, ToolOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Descriptions, Empty, Space, Spin, Table, Tag, Timeline, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   ASSET_EVENT_LABELS,
   ASSET_LABELS_PATH,
+  ASSET_STATUS_LABELS,
   CONFIGURATION_FIELDS,
+  MANUAL_ASSET_STATUSES,
   formatMoney,
   useAsset,
+  useRepairs,
   type AssetDetail,
+  type RepairListItem,
 } from '../../api/equipment'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
@@ -16,8 +20,26 @@ import { errorMessage } from '../../utils/formErrors'
 import { AssetFormModal, ConfigurationModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
 import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { RepairStatusTag } from './RepairParts'
+import { ReportRepairModal } from './RepairModals'
 
 const orDash = (value: string | null | undefined) => (value ? value : '—')
+const REPAIRS_SHOWN = 10
+const isOpen = (repair: RepairListItem) => repair.status !== 'Accepted' && repair.status !== 'Cancelled'
+
+const repairColumns: TableColumnsType<RepairListItem> = [
+  { title: 'Số phiếu', render: (_, row) => <Link to={`/thiet-bi/sua-chua/${row.id}`}>{row.number}</Link> },
+  { title: 'Báo lúc', render: (_, row) => formatDateTime(row.reportedAtUtc) },
+  {
+    title: 'Sự cố',
+    render: (_, row) => (
+      <Typography.Paragraph ellipsis={{ rows: 2 }} style={{ marginBottom: 0, maxWidth: 360 }}>
+        {row.description}
+      </Typography.Paragraph>
+    ),
+  },
+  { title: 'Trạng thái', render: (_, row) => <RepairStatusTag status={row.status} /> },
+]
 
 function UsageText({ asset }: { asset: AssetDetail }) {
   if (asset.ageYears === null) {
@@ -31,15 +53,24 @@ function UsageText({ asset }: { asset: AssetDetail }) {
   )
 }
 
-/** Lý lịch thiết bị: hồ sơ, cấu hình máy, dòng thời gian (lập, sửa, đổi cấu hình; sau này sửa chữa, bảo trì, điều chuyển…). */
+/**
+ * Lý lịch thiết bị: hồ sơ, cấu hình máy, phiếu sửa chữa, dòng thời gian (lập, sửa, đổi cấu hình, báo hỏng, sửa xong…). Mở từ tem
+ * QR với ?baohong=1 (nút Báo hỏng ở trang Phiếu sửa chữa) thì mở ngay hộp báo hỏng.
+ */
 export function AssetDetailPage() {
   const { id = '' } = useParams()
+  const [params, setParams] = useSearchParams()
   const asset = useAsset(id)
+  const repairs = useRepairs({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
   const access = useEquipmentAccess()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [configuring, setConfiguring] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const data = asset.data
+  const repairList = repairs.isPlaceholderData ? undefined : repairs.data
+  const openRepair = repairList?.items.find(isOpen)
+  const wantsReport = params.get('baohong') === '1'
 
   if (asset.isError) {
     return (
@@ -53,6 +84,15 @@ export function AssetDetailPage() {
     return <Spin style={{ display: 'block', padding: 48 }} />
   }
 
+  // Báo hỏng khi thiết bị ở trạng thái nhập tay (trong kho, đang dùng, hỏng) và không có phiếu chưa xong (máy chủ cũng kiểm tra).
+  const canReport = repairList !== undefined && MANUAL_ASSET_STATUSES.includes(data.status) && openRepair === undefined
+  const closeReport = () => {
+    setReporting(false)
+    if (wantsReport) {
+      setParams({}, { replace: true })
+    }
+  }
+
   return (
     <>
       <Link to="/thiet-bi/tai-san">
@@ -62,6 +102,11 @@ export function AssetDetailPage() {
         title={`${data.code} · ${data.name}`}
         extra={
           <Space wrap>
+            {canReport ? (
+              <Button danger icon={<ToolOutlined />} onClick={() => setReporting(true)}>
+                Báo hỏng
+              </Button>
+            ) : null}
             {access.manage ? (
               <Button icon={<PrinterOutlined />} onClick={() => void navigate(ASSET_LABELS_PATH, { state: { ids: [data.id] } })}>
                 In tem QR
@@ -80,6 +125,23 @@ export function AssetDetailPage() {
           </Space>
         }
       />
+      {wantsReport && repairList !== undefined && !canReport ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={
+            openRepair ? (
+              <>
+                Thiết bị đang có phiếu <Link to={`/thiet-bi/sua-chua/${openRepair.id}`}>{openRepair.number}</Link> chưa xong
+                {openRepair.status === 'Completed' ? ' (đã sửa, chờ nghiệm thu: vẫn hỏng thì mở phiếu, bấm Không đồng ý nghiệm thu).' : '.'}
+              </>
+            ) : (
+              `Thiết bị đang ${ASSET_STATUS_LABELS[data.status].toLowerCase()}, không báo hỏng được.`
+            )
+          }
+        />
+      ) : null}
       <Card title="Thông tin tài sản" size="small" style={{ marginBottom: 16 }}>
         <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}>
           <Descriptions.Item label="Mã tài sản">{data.code}</Descriptions.Item>
@@ -122,6 +184,31 @@ export function AssetDetailPage() {
           <Typography.Text type="secondary">Chưa ghi cấu hình máy.</Typography.Text>
         )}
       </Card>
+      <Card
+        title="Phiếu sửa chữa"
+        size="small"
+        style={{ marginBottom: 16 }}
+        extra={
+          (repairList?.totalCount ?? 0) > REPAIRS_SHOWN ? (
+            <Link to={`/thiet-bi/sua-chua?xem=All&q=${encodeURIComponent(data.code)}`}>{`Xem cả ${repairList?.totalCount} phiếu`}</Link>
+          ) : null
+        }
+      >
+        {repairs.isError ? (
+          <Alert type="error" showIcon title={errorMessage(repairs.error)} />
+        ) : (
+          <Table
+            rowKey="id"
+            size="small"
+            columns={repairColumns}
+            dataSource={repairList?.items}
+            loading={repairList === undefined}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'Chưa có phiếu sửa chữa.' }}
+          />
+        )}
+      </Card>
       <Card title="Lý lịch thiết bị" size="small">
         {data.events.length === 0 ? (
           <Empty description="Chưa có sự kiện." />
@@ -146,6 +233,14 @@ export function AssetDetailPage() {
       </Card>
       {editing ? <AssetFormModal asset={data} onClose={() => setEditing(false)} /> : null}
       {configuring ? <ConfigurationModal asset={data} onClose={() => setConfiguring(false)} /> : null}
+      {reporting || (wantsReport && canReport) ? (
+        <ReportRepairModal
+          assetId={data.id}
+          assetLabel={`${data.code} · ${data.name}`}
+          onClose={closeReport}
+          onReported={(repair) => void navigate(`/thiet-bi/sua-chua/${repair.id}`)}
+        />
+      ) : null}
     </>
   )
 }

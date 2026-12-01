@@ -2,165 +2,23 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PagedResult } from '../../api/admin'
+import { assetCodeFromScan, assetCodeUrl } from '../../api/equipment'
 import {
-  assetCodeFromScan,
-  assetCodeUrl,
-  type AssetDetail,
-  type AssetListItem,
-  type EquipmentSettings,
-  type EquipmentType,
-} from '../../api/equipment'
-import { Permissions } from '../../auth/permissions'
-import { baseRoutes, departments, session } from '../../test/fixtures'
+  choose,
+  detail,
+  dialogTitled,
+  equipmentRoutes,
+  item,
+  itSession,
+  lastCall,
+  nurseSession,
+  page,
+  technicianSession,
+} from '../../test/equipmentFixtures'
+import { baseRoutes } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { previewAssetCode } from './equipmentAccess'
-
-// Dữ liệu giả lập cho test (không phải dữ liệu thật).
-const types: EquipmentType[] = [
-  { id: 't-pc', code: 'PC', name: 'Máy tính để bàn', hasStorage: true, lifespanYears: 5, isActive: true, assetCount: 2 },
-  { id: 't-min', code: 'MIN', name: 'Máy in', hasStorage: false, lifespanYears: 5, isActive: true, assetCount: 1 },
-  { id: 't-fax', code: 'FAX', name: 'Máy fax', hasStorage: false, lifespanYears: 5, isActive: false, assetCount: 0 },
-]
-
-const settings: EquipmentSettings = {
-  values: { assetCodePattern: '{LOAI}-{KHOA}-{NAM}-{STT:5}', autoAssetCode: true, warrantyWarnDays: 60 },
-  updatedAtUtc: null,
-  updatedBy: null,
-}
-
-const item = (overrides: Partial<AssetListItem> = {}): AssetListItem => ({
-  id: 'a-1',
-  code: 'DEMO-PC-02',
-  name: 'Máy tính điều dưỡng (giả lập)',
-  typeId: 't-pc',
-  typeName: 'Máy tính để bàn',
-  model: 'Model A (giả lập)',
-  serialNumber: 'SN-0002',
-  departmentId: 'd-noi',
-  departmentName: 'Khoa Nội tổng hợp',
-  location: 'Phòng điều dưỡng',
-  assignedTo: null,
-  status: 'InUse',
-  warrantyUntil: dayjs().add(30, 'day').format('YYYY-MM-DD'),
-  warrantyExpiringSoon: true,
-  hostname: 'NOI-DD-01',
-  ipAddress: '10.20.2.21',
-  ...overrides,
-})
-
-const page = (items: AssetListItem[]): PagedResult<AssetListItem> => ({
-  items,
-  page: 1,
-  pageSize: 20,
-  totalCount: items.length,
-  totalPages: 1,
-})
-
-const detail = (overrides: Partial<AssetDetail> = {}): AssetDetail => ({
-  id: 'a-1',
-  code: 'DEMO-PC-02',
-  name: 'Máy tính điều dưỡng (giả lập)',
-  typeId: 't-pc',
-  typeName: 'Máy tính để bàn',
-  typeHasStorage: true,
-  manufacturer: 'Hãng A (giả lập)',
-  model: 'Model A (giả lập)',
-  serialNumber: 'SN-0002',
-  departmentId: 'd-noi',
-  departmentName: 'Khoa Nội tổng hợp',
-  location: 'Phòng điều dưỡng',
-  assignedTo: null,
-  status: 'InUse',
-  purchaseDate: '2024-03-01',
-  inServiceDate: '2024-03-05',
-  cost: 12_500_000,
-  supplier: null,
-  warrantyUntil: '2027-03-01',
-  underWarranty: true,
-  warrantyExpiringSoon: false,
-  ageYears: 2,
-  lifespanYears: 5,
-  contractNumber: null,
-  notes: null,
-  configuration: {
-    hostname: 'NOI-DD-01',
-    ipAddress: '10.20.2.21',
-    macAddress: null,
-    cpu: 'Core i5',
-    ram: '16 GB',
-    storage: null,
-    operatingSystem: 'Windows 11 Pro',
-    license: null,
-    software: null,
-  },
-  createdAtUtc: '2026-11-01T01:00:00Z',
-  updatedAtUtc: '2026-11-01T01:00:00Z',
-  events: [
-    {
-      id: 'e-1',
-      kind: 'Created',
-      atUtc: '2026-11-01T01:00:00Z',
-      description: 'Lập hồ sơ tài sản: Máy tính điều dưỡng (giả lập) (Máy tính để bàn), Khoa Nội tổng hợp, đang sử dụng.',
-      actorName: 'Phòng CNTT Demo',
-      referenceId: null,
-      referenceNumber: null,
-    },
-  ],
-  canEdit: true,
-  canEditConfiguration: true,
-  ...overrides,
-})
-
-const itSession = () =>
-  session({
-    id: 'u-cntt',
-    userName: 'cntt.demo',
-    fullName: 'Phòng CNTT Demo',
-    departmentId: 'd-cntt',
-    departmentName: 'Phòng Công nghệ thông tin',
-    roles: [{ id: 'r-it', code: 'IT_EQUIPMENT', name: 'Phòng CNTT (thiết bị)' }],
-    permissions: [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport],
-  })
-
-const technicianSession = () =>
-  session({
-    id: 'u-ktv',
-    userName: 'kythuat.demo',
-    fullName: 'Kỹ thuật viên CNTT Demo',
-    departmentId: 'd-cntt',
-    departmentName: 'Phòng Công nghệ thông tin',
-    roles: [{ id: 'r-tech', code: 'IT_TECHNICIAN', name: 'Kỹ thuật viên CNTT' }],
-    permissions: [Permissions.EquipmentRepair, Permissions.EquipmentReport],
-  })
-
-const nurseSession = () =>
-  session({
-    id: 'u-dieuduong',
-    userName: 'dieuduong.demo',
-    fullName: 'Điều dưỡng Demo',
-    roles: [{ id: 'r-nurse', code: 'NURSE', name: 'Điều dưỡng' }],
-    permissions: [Permissions.ConsentsRead, Permissions.EquipmentReport],
-  })
-
-const equipmentRoutes = {
-  'GET /api/v1/equipment/types': types,
-  'GET /api/v1/equipment/settings': settings,
-  'GET /api/v1/departments': departments,
-}
-
-const lastCall = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)
-
-/** Hộp thoại theo tiêu đề (bỏ qua nút cùng chữ nằm ngoài hộp thoại). */
-const dialogTitled = async (title: string) =>
-  (await screen.findAllByText(title)).map((element) => element.closest('[role="dialog"]')).find((dialog) => dialog !== null) as HTMLElement
-
-/** Chọn một mục của ô chọn Ant Design theo nhãn ô và tên mục. */
-const choose = async (user: ReturnType<typeof userEvent.setup>, container: HTMLElement, label: string, option: string) => {
-  await user.click(within(container).getByLabelText(label))
-  await user.click(await screen.findByTitle(option))
-}
 
 describe('Mã QR trên tem và mẫu mã tài sản', () => {
   it('đọc mã từ đường dẫn tem, tem ứng dụng cũ, mã gõ tay; nội dung khác thì không nhận', () => {
@@ -433,7 +291,7 @@ describe('Tài sản CNTT', () => {
       }),
     )
 
-    await user.click(screen.getByRole('tab', { name: 'Tham số' }))
+    await user.click(screen.getByRole('tab', { name: 'Tham số tài sản' }))
     expect(await screen.findByText(`PC-NOI-${dayjs().year()}-00012`)).toBeInTheDocument()
     const pattern = screen.getByLabelText('Mẫu mã tài sản tự sinh')
     await user.clear(pattern)

@@ -17,7 +17,7 @@ import {
   type TableColumnsType,
 } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   equipmentApi,
   equipmentKeys,
@@ -31,6 +31,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { applyFieldErrors, previewAssetCode } from './equipmentAccess'
+import { RepairSettingsTab } from './RepairSettings'
 
 interface TypeFormValues {
   code: string
@@ -158,14 +159,22 @@ function TypesTab() {
   )
 }
 
+type AssetSettingsValues = Pick<EquipmentSettingsValues, 'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays'>
+
 function SettingsForm({ settings }: { settings: EquipmentSettings }) {
-  const [form] = Form.useForm<EquipmentSettingsValues>()
+  const [form] = Form.useForm<AssetSettingsValues>()
   const [errors, setErrors] = useState<string[]>([])
   const pattern = Form.useWatch('assetCodePattern', form) ?? settings.values.assetCodePattern
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const save = useMutation({
-    mutationFn: (values: EquipmentSettingsValues) => equipmentApi.updateSettings({ ...values, assetCodePattern: values.assetCodePattern.trim() }),
+    // Chỉ gửi tham số của tab này: tham số sửa chữa (tab Sửa chữa) giữ nguyên.
+    mutationFn: (values: AssetSettingsValues) =>
+      equipmentApi.updateSettings({
+        assetCodePattern: values.assetCodePattern.trim(),
+        autoAssetCode: values.autoAssetCode,
+        warrantyWarnDays: values.warrantyWarnDays,
+      }),
     onMutate: () => setErrors([]),
     onSuccess: (saved) => {
       queryClient.setQueryData(equipmentKeys.settings, saved)
@@ -180,7 +189,11 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
       layout="vertical"
       requiredMark={false}
       style={{ maxWidth: 640 }}
-      initialValues={settings.values}
+      initialValues={{
+        assetCodePattern: settings.values.assetCodePattern,
+        autoAssetCode: settings.values.autoAssetCode,
+        warrantyWarnDays: settings.values.warrantyWarnDays,
+      }}
       onFinish={(values) => save.mutate(values)}
     >
       {errors.length > 0 ? <Alert type="error" showIcon title={errors.join(' ')} style={{ marginBottom: 16 }} /> : null}
@@ -229,10 +242,13 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
 
 /**
  * Danh mục và tham số thiết bị CNTT (Phòng CNTT, quyết định 70): loại thiết bị (mã loại dùng trong mã tài sản, tuổi thọ, có ổ lưu
- * trữ) và tham số vận hành (mẫu mã tự sinh, báo sắp hết bảo hành). Không xóa loại đã dùng: hết dùng thì ngưng.
+ * trữ), tham số tài sản (mẫu mã tự sinh, báo sắp hết bảo hành) và tham số sửa chữa (hạn xử lý, giờ làm việc, khoa trọng yếu, ngày
+ * nghỉ, tự nghiệm thu). Không xóa loại đã dùng: hết dùng thì ngưng.
  */
 export function EquipmentCatalogPage() {
   const settings = useEquipmentSettings()
+  const settingsTab = (render: (value: EquipmentSettings) => ReactNode) =>
+    settings.isError ? <Alert type="error" showIcon title={errorMessage(settings.error)} /> : settings.data ? render(settings.data) : null
   return (
     <>
       <PageHeader title="Danh mục và tham số thiết bị" />
@@ -240,15 +256,8 @@ export function EquipmentCatalogPage() {
         <Tabs
           items={[
             { key: 'types', label: 'Loại thiết bị', children: <TypesTab /> },
-            {
-              key: 'settings',
-              label: 'Tham số',
-              children: settings.isError ? (
-                <Alert type="error" showIcon title={errorMessage(settings.error)} />
-              ) : settings.data ? (
-                <SettingsForm settings={settings.data} />
-              ) : null,
-            },
+            { key: 'settings', label: 'Tham số tài sản', children: settingsTab((value) => <SettingsForm settings={value} />) },
+            { key: 'repairs', label: 'Sửa chữa', children: settingsTab((value) => <RepairSettingsTab settings={value} />) },
           ]}
         />
       </Card>

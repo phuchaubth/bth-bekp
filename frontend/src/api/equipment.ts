@@ -201,6 +201,24 @@ export interface EquipmentSettingsValues {
   autoAssetCode: boolean
   /** Báo sắp hết bảo hành trước bấy nhiêu ngày; 0 là không báo. */
   warrantyWarnDays: number
+  /** Hạn xử lý phiếu sửa chữa theo mức ưu tiên (giờ làm việc, QĐ-04). */
+  slaEmergencyHours: number
+  slaHighHours: number
+  slaMediumHours: number
+  slaLowHours: number
+  /** Hệ số rút ngắn hạn cho khoa trọng yếu (0,5 là một nửa). */
+  slaCriticalFactor: number
+  /** Khoa trọng yếu tính hạn 24/7. */
+  slaCritical24h: boolean
+  /** Giờ hành chính (HH:mm). */
+  workdayStart: string
+  workdayEnd: string
+  /** Thứ làm việc: "1,2,3,4,5,6" (1 là thứ Hai … 7 là Chủ nhật). */
+  workDays: string
+  /** Dừng đồng hồ SLA khi chờ linh kiện, gửi hãng. */
+  pauseSlaOnWait: boolean
+  /** Tự nghiệm thu sau bấy nhiêu ngày khoa không phản hồi; 0 là tắt. */
+  autoAcceptDays: number
 }
 
 export interface EquipmentSettings {
@@ -218,6 +236,291 @@ export interface AssetListQuery {
   status?: AssetStatus
   page: number
   pageSize: number
+}
+
+/** Phiếu sửa chữa (phần 70b). */
+export type RepairPriority = 'Low' | 'Medium' | 'High' | 'Emergency'
+export type RepairStatus =
+  | 'New'
+  | 'Received'
+  | 'InProgress'
+  | 'WaitingParts'
+  | 'SentToVendor'
+  | 'Completed'
+  | 'Accepted'
+  | 'Cancelled'
+export type RepairMethod = 'InHouse' | 'Warranty' | 'Outsourced'
+export type RepairCause =
+  | 'Hardware'
+  | 'Software'
+  | 'User'
+  | 'Power'
+  | 'Network'
+  | 'Malware'
+  | 'Environment'
+  | 'Consumables'
+  | 'Other'
+export type RepairAction =
+  | 'FixOnSite'
+  | 'ReplacePart'
+  | 'Reinstall'
+  | 'Reconfigure'
+  | 'Clean'
+  | 'Guide'
+  | 'SendToVendor'
+  | 'ReplaceDevice'
+  | 'Other'
+export type RepairEntryKind = 'Reported' | 'Received' | 'Started' | 'Paused' | 'Completed' | 'Accepted' | 'Returned' | 'Cancelled'
+export type RepairView = 'Open' | 'Overdue' | 'AwaitingAcceptance' | 'Closed' | 'All'
+
+export const REPAIR_PRIORITY_LABELS: Record<RepairPriority, string> = {
+  Low: 'Thấp',
+  Medium: 'Trung bình',
+  High: 'Cao',
+  Emergency: 'Khẩn cấp',
+}
+
+export const REPAIR_PRIORITY_COLORS: Record<RepairPriority, string> = {
+  Low: 'default',
+  Medium: 'blue',
+  High: 'orange',
+  Emergency: 'red',
+}
+
+export const REPAIR_STATUS_LABELS: Record<RepairStatus, string> = {
+  New: 'Mới',
+  Received: 'Đã tiếp nhận',
+  InProgress: 'Đang xử lý',
+  WaitingParts: 'Chờ linh kiện',
+  SentToVendor: 'Gửi hãng/bảo hành',
+  Completed: 'Hoàn thành',
+  Accepted: 'Đã nghiệm thu',
+  Cancelled: 'Đã hủy',
+}
+
+export const REPAIR_STATUS_COLORS: Record<RepairStatus, string> = {
+  New: 'blue',
+  Received: 'cyan',
+  InProgress: 'processing',
+  WaitingParts: 'gold',
+  SentToVendor: 'purple',
+  Completed: 'lime',
+  Accepted: 'success',
+  Cancelled: 'default',
+}
+
+export const REPAIR_METHOD_LABELS: Record<RepairMethod, string> = {
+  InHouse: 'Tự sửa (Phòng CNTT)',
+  Warranty: 'Bảo hành hãng',
+  Outsourced: 'Thuê ngoài',
+}
+
+export const REPAIR_CAUSE_LABELS: Record<RepairCause, string> = {
+  Hardware: 'Phần cứng hỏng, hao mòn',
+  Software: 'Phần mềm, hệ điều hành',
+  User: 'Thao tác người dùng',
+  Power: 'Nguồn điện',
+  Network: 'Mạng, kết nối',
+  Malware: 'Virus, mã độc',
+  Environment: 'Môi trường (nhiệt, ẩm, bụi)',
+  Consumables: 'Vật tư tiêu hao (mực, giấy…)',
+  Other: 'Khác, không xác định',
+}
+
+export const REPAIR_ACTION_LABELS: Record<RepairAction, string> = {
+  FixOnSite: 'Sửa, cân chỉnh tại chỗ',
+  ReplacePart: 'Thay linh kiện',
+  Reinstall: 'Cài đặt lại, cập nhật phần mềm',
+  Reconfigure: 'Cấu hình lại',
+  Clean: 'Vệ sinh, bảo dưỡng',
+  Guide: 'Hướng dẫn người dùng',
+  SendToVendor: 'Gửi hãng, bảo hành',
+  ReplaceDevice: 'Thay thiết bị khác',
+  Other: 'Khác',
+}
+
+export const REPAIR_VIEW_LABELS: Record<RepairView, string> = {
+  Open: 'Còn việc',
+  Overdue: 'Quá hạn',
+  AwaitingAcceptance: 'Chờ nghiệm thu',
+  Closed: 'Đã đóng',
+  All: 'Tất cả',
+}
+
+export interface RepairListItem {
+  id: string
+  number: string
+  assetId: string
+  assetCode: string
+  assetName: string
+  departmentId: string | null
+  departmentName: string | null
+  critical: boolean
+  reporterName: string
+  description: string
+  priority: RepairPriority
+  status: RepairStatus
+  reportedAtUtc: string
+  dueAtUtc: string
+  overdue: boolean
+  paused: boolean
+  technicianName: string | null
+  completedAtUtc: string | null
+}
+
+export interface RepairEntry {
+  id: string
+  kind: RepairEntryKind
+  atUtc: string
+  text: string
+  actorName: string
+}
+
+/** Thao tác người xem làm được trên phiếu. */
+export interface RepairActions {
+  receive: boolean
+  assign: boolean
+  start: boolean
+  pause: boolean
+  complete: boolean
+  accept: boolean
+  return: boolean
+  cancel: boolean
+}
+
+export interface RepairDetail {
+  id: string
+  number: string
+  assetId: string
+  assetCode: string
+  assetName: string
+  departmentId: string | null
+  departmentName: string | null
+  critical: boolean
+  reporterName: string
+  contactPhone: string | null
+  description: string
+  priority: RepairPriority
+  status: RepairStatus
+  reportedAtUtc: string
+  dueAtUtc: string
+  overdue: boolean
+  paused: boolean
+  receivedAtUtc: string | null
+  startedAtUtc: string | null
+  completedAtUtc: string | null
+  acceptedAtUtc: string | null
+  cancelledAtUtc: string | null
+  technicianUserId: string | null
+  technicianName: string | null
+  method: RepairMethod | null
+  vendorTicketNumber: string | null
+  vendorPromisedDate: string | null
+  vendorLate: boolean
+  fixed: boolean | null
+  cause: RepairCause | null
+  causeNote: string | null
+  resolution: string | null
+  action: RepairAction | null
+  laborHours: number
+  externalCost: number
+  acceptedByName: string | null
+  autoAccepted: boolean
+  rating: number | null
+  feedback: string | null
+  returnCount: number
+  cancelReason: string | null
+  /** Thời gian xử lý hiệu dụng (giờ), trừ thời gian tạm dừng. */
+  resolutionHours: number | null
+  entries: RepairEntry[]
+  actions: RepairActions
+}
+
+export interface RepairListQuery {
+  search?: string
+  view: RepairView
+  departmentId?: string
+  mine?: boolean
+  assetId?: string
+  priority?: RepairPriority
+  page: number
+  pageSize: number
+}
+
+export interface ReportRepairInput {
+  assetId: string
+  description: string
+  priority: RepairPriority
+  contactPhone: string | null
+}
+
+export interface ReceiveRepairInput {
+  technicianUserId: string | null
+  method: RepairMethod
+  priority: RepairPriority
+}
+
+export interface PauseRepairInput {
+  reason: 'WaitingParts' | 'SentToVendor'
+  vendorTicketNumber: string | null
+  vendorPromisedDate: string | null
+  note: string | null
+}
+
+export interface CompleteRepairInput {
+  fixed: boolean
+  cause: RepairCause | null
+  causeNote: string | null
+  resolution: string
+  action: RepairAction | null
+  laborHours: number | null
+  externalCost: number | null
+}
+
+export interface Technician {
+  id: string
+  fullName: string
+  userName: string
+}
+
+export interface Holiday {
+  date: string
+  name: string
+}
+
+export interface RepairCount {
+  key: string
+  label: string
+  count: number
+}
+
+export interface RepairSummary {
+  from: string
+  to: string
+  open: number
+  overdue: number
+  paused: number
+  awaitingAcceptance: number
+  openByStatus: RepairCount[]
+  reported: number
+  completed: number
+  completedOnTime: number
+  onTimeRate: number | null
+  averageResolutionHours: number | null
+  averageRating: number | null
+  byDepartment: RepairCount[]
+  byCause: RepairCount[]
+  byTechnician: RepairCount[]
+}
+
+function repairQueryString(query: RepairListQuery): string {
+  const params = new URLSearchParams({ view: query.view, page: String(query.page), pageSize: String(query.pageSize) })
+  if (query.search?.trim()) params.set('search', query.search.trim())
+  if (query.departmentId) params.set('departmentId', query.departmentId)
+  if (query.mine) params.set('mine', 'true')
+  if (query.assetId) params.set('assetId', query.assetId)
+  if (query.priority) params.set('priority', query.priority)
+  return params.toString()
 }
 
 const base = '/api/v1/equipment'
@@ -238,7 +541,8 @@ export const equipmentApi = {
   updateType: (id: string, input: SaveEquipmentTypeInput) =>
     apiRequest<EquipmentType>(`${base}/types/${id}`, { method: 'PUT', body: input }),
   settings: (signal?: AbortSignal) => apiRequest<EquipmentSettings>(`${base}/settings`, { signal }),
-  updateSettings: (values: EquipmentSettingsValues) =>
+  /** Lưu một phần tham số (máy chủ giữ nguyên các tham số không gửi). */
+  updateSettings: (values: Partial<EquipmentSettingsValues>) =>
     apiRequest<EquipmentSettings>(`${base}/settings`, { method: 'PUT', body: values }),
   assets: (query: AssetListQuery, signal?: AbortSignal) =>
     apiRequest<PagedResult<AssetListItem>>(`${base}/assets?${assetQueryString(query)}`, { signal }),
@@ -250,6 +554,30 @@ export const equipmentApi = {
   updateConfiguration: (id: string, input: AssetConfiguration) =>
     apiRequest<AssetDetail>(`${base}/assets/${id}/configuration`, { method: 'PUT', body: input }),
   labels: (ids: string[]) => apiRequest<AssetLabel[]>(`${base}/assets/labels`, { method: 'POST', body: { ids } }),
+  repairs: (query: RepairListQuery, signal?: AbortSignal) =>
+    apiRequest<PagedResult<RepairListItem>>(`${base}/repairs?${repairQueryString(query)}`, { signal }),
+  repair: (id: string, signal?: AbortSignal) => apiRequest<RepairDetail>(`${base}/repairs/${id}`, { signal }),
+  repairSummary: (signal?: AbortSignal) => apiRequest<RepairSummary>(`${base}/repairs/summary`, { signal }),
+  report: (input: ReportRepairInput) => apiRequest<RepairDetail>(`${base}/repairs`, { method: 'POST', body: input }),
+  receive: (id: string, input: ReceiveRepairInput) =>
+    apiRequest<RepairDetail>(`${base}/repairs/${id}/receive`, { method: 'POST', body: input }),
+  start: (id: string) => apiRequest<RepairDetail>(`${base}/repairs/${id}/start`, { method: 'POST' }),
+  pause: (id: string, input: PauseRepairInput) => apiRequest<RepairDetail>(`${base}/repairs/${id}/pause`, { method: 'POST', body: input }),
+  complete: (id: string, input: CompleteRepairInput) =>
+    apiRequest<RepairDetail>(`${base}/repairs/${id}/complete`, { method: 'POST', body: input }),
+  accept: (id: string, input: { rating: number | null; feedback: string | null }) =>
+    apiRequest<RepairDetail>(`${base}/repairs/${id}/accept`, { method: 'POST', body: input }),
+  returnRepair: (id: string, reason: string) =>
+    apiRequest<RepairDetail>(`${base}/repairs/${id}/return`, { method: 'POST', body: { reason } }),
+  cancel: (id: string, reason: string) => apiRequest<RepairDetail>(`${base}/repairs/${id}/cancel`, { method: 'POST', body: { reason } }),
+  technicians: (signal?: AbortSignal) => apiRequest<Technician[]>(`${base}/technicians`, { signal }),
+  holidays: (signal?: AbortSignal) => apiRequest<Holiday[]>(`${base}/holidays`, { signal }),
+  addHolidays: (input: { from: string; to: string | null; name: string }) =>
+    apiRequest<Holiday[]>(`${base}/holidays`, { method: 'POST', body: input }),
+  removeHoliday: (date: string) => apiRequest<Holiday[]>(`${base}/holidays/${date}`, { method: 'DELETE' }),
+  criticalDepartments: (signal?: AbortSignal) => apiRequest<string[]>(`${base}/critical-departments`, { signal }),
+  setCriticalDepartments: (departmentIds: string[]) =>
+    apiRequest<string[]>(`${base}/critical-departments`, { method: 'PUT', body: { departmentIds } }),
 }
 
 export const equipmentKeys = {
@@ -263,6 +591,14 @@ export const equipmentKeys = {
   asset: (id: string) => ['equipment', 'assets', 'detail', id] as const,
   lookup: (code: string) => ['equipment', 'assets', 'lookup', code] as const,
   labels: (ids: readonly string[]) => ['equipment', 'assets', 'labels', ...ids] as const,
+  /** Phiếu sửa chữa: đổi phiếu thì tải lại danh sách, dashboard (cùng tiền tố). */
+  repairs: ['equipment', 'repairs'] as const,
+  repairList: (query: RepairListQuery) => ['equipment', 'repairs', 'list', query] as const,
+  repair: (id: string) => ['equipment', 'repairs', 'detail', id] as const,
+  repairSummary: ['equipment', 'repairs', 'summary'] as const,
+  technicians: ['equipment', 'technicians'] as const,
+  holidays: ['equipment', 'holidays'] as const,
+  criticalDepartments: ['equipment', 'critical-departments'] as const,
 }
 
 export function useEquipmentTypes(enabled = true) {
@@ -283,6 +619,39 @@ export function useAssets(query: AssetListQuery) {
 
 export function useAsset(id: string) {
   return useQuery({ queryKey: equipmentKeys.asset(id), queryFn: ({ signal }) => equipmentApi.asset(id, signal) })
+}
+
+export function useRepairs(query: RepairListQuery, enabled = true) {
+  return useQuery({
+    queryKey: equipmentKeys.repairList(query),
+    queryFn: ({ signal }) => equipmentApi.repairs(query, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useRepair(id: string) {
+  return useQuery({ queryKey: equipmentKeys.repair(id), queryFn: ({ signal }) => equipmentApi.repair(id, signal) })
+}
+
+export function useRepairSummary() {
+  return useQuery({ queryKey: equipmentKeys.repairSummary, queryFn: ({ signal }) => equipmentApi.repairSummary(signal) })
+}
+
+export function useTechnicians(enabled = true) {
+  return useQuery({ queryKey: equipmentKeys.technicians, queryFn: ({ signal }) => equipmentApi.technicians(signal), enabled })
+}
+
+export function useHolidays(enabled = true) {
+  return useQuery({ queryKey: equipmentKeys.holidays, queryFn: ({ signal }) => equipmentApi.holidays(signal), enabled })
+}
+
+export function useCriticalDepartments(enabled = true) {
+  return useQuery({
+    queryKey: equipmentKeys.criticalDepartments,
+    queryFn: ({ signal }) => equipmentApi.criticalDepartments(signal),
+    enabled,
+  })
 }
 
 /** Trang mở từ mã QR trên tem: tra mã tài sản rồi chuyển sang hồ sơ (mã có thể chứa "/", nên nằm ở tham số `ma`). */

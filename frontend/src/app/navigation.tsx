@@ -108,14 +108,16 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    // Quyết định 70: thiết bị CNTT. Khoa xem thiết bị của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi khoa. Hồ sơ
-    // tài sản (/thiet-bi/tai-san/:id), trang tra mã từ tem QR (/thiet-bi/ma) và trang in tem nằm ở routes.tsx.
+    // Quyết định 70: thiết bị CNTT. Khoa xem thiết bị, phiếu sửa chữa của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi
+    // khoa. Hồ sơ tài sản (/thiet-bi/tai-san/:id), phiếu sửa chữa (/thiet-bi/sua-chua/:id), trang tra mã từ tem QR (/thiet-bi/ma)
+    // và trang in tem nằm ở routes.tsx.
     path: '/thiet-bi',
     label: 'Thiết bị CNTT',
     shortLabel: 'Thiết bị',
     icon: <LaptopOutlined />,
     children: [
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
+      { path: '/thiet-bi/sua-chua', label: 'Sửa chữa', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
     ],
   },

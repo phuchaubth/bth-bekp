@@ -50,6 +50,8 @@ import {
   QcCatalogPage,
   QcDashboardPage,
   RemoteSigningPage,
+  RepairDetailPage,
+  RepairsPage,
   ReportsPage,
   RolesPage,
   SettingsPage,
@@ -83,6 +85,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/ket-qua-nguy-cap/dashboard': <CriticalDashboardPage />,
   '/ket-qua-nguy-cap/danh-muc': <CriticalSettingsPage />,
   '/thiet-bi/tai-san': <AssetsPage />,
+  '/thiet-bi/sua-chua': <RepairsPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
@@ -295,6 +298,16 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <AssetDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/sua-chua/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <RepairDetailPage />
             </Lazy>
           </RequirePermission>
         ),

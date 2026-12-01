@@ -13,12 +13,14 @@ const BACK = (
 )
 
 /**
- * Trang mở từ mã QR trên tem (…/thiet-bi/ma?ma=MÃ): tra mã rồi chuyển sang hồ sơ tài sản. Chưa đăng nhập thì đăng nhập trước rồi
- * quay lại đây; tài sản của khoa khác thì báo không thuộc khoa của mình.
+ * Trang mở từ mã QR trên tem (…/thiet-bi/ma?ma=MÃ): tra mã rồi chuyển sang hồ sơ tài sản (kèm &baohong=1 khi quét từ nút Báo hỏng
+ * thì hồ sơ mở ngay hộp báo hỏng). Chưa đăng nhập thì đăng nhập trước rồi quay lại đây; tài sản của khoa khác thì báo không thuộc
+ * khoa của mình.
  */
 export function AssetCodePage() {
   const [params] = useSearchParams()
   const code = normalizeAssetCode(params.get('ma'))
+  const report = params.get('baohong') === '1'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const lookup = useQuery({
@@ -31,9 +33,9 @@ export function AssetCodePage() {
   useEffect(() => {
     if (lookup.data) {
       queryClient.setQueryData(equipmentKeys.asset(lookup.data.id), lookup.data)
-      void navigate(`/thiet-bi/tai-san/${lookup.data.id}`, { replace: true })
+      void navigate(`/thiet-bi/tai-san/${lookup.data.id}${report ? '?baohong=1' : ''}`, { replace: true })
     }
-  }, [lookup.data, navigate, queryClient])
+  }, [lookup.data, navigate, queryClient, report])
 
   if (code === null) {
     return <Result status="warning" title="Mã tài sản không hợp lệ" subTitle="Mã QR này không phải tem thiết bị CNTT." extra={BACK} />
