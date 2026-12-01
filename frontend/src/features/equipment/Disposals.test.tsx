@@ -109,7 +109,7 @@ const disk: RecoveredDisk = {
   serial: 'WD-0002',
   removedBy: 'Kỹ thuật viên CNTT Demo',
   removedOn: '2026-12-08',
-  storagePlace: 'Kho Phòng CNTT',
+  storagePlace: 'Kho thiết bị',
   handling: 'Stored',
   destroyedOn: null,
   destructionMinutes: null,
@@ -150,7 +150,7 @@ describe('Thanh lý thiết bị CNTT', () => {
     await user.click(screen.getByRole('button', { name: /Lập hồ sơ thanh lý/ }))
     const dialog = await dialogTitled('Lập hồ sơ thanh lý')
     await user.click(within(dialog).getByLabelText('Tài sản'))
-    expect(await screen.findByTitle('DEMO-LAP-01 · Máy tính xách tay (giả lập) (Kho Phòng CNTT, trong kho)')).toBeInTheDocument()
+    expect(await screen.findByTitle('DEMO-LAP-01 · Máy tính xách tay (giả lập) (Kho thiết bị, trong kho)')).toBeInTheDocument()
     expect(screen.getByTitle('DEMO-SW-01 · Switch tầng 2 (giả lập) (Khoa Nội tổng hợp, đang sửa chữa)').closest('.ant-select-item')).toHaveClass('ant-select-item-option-disabled')
     await user.click(screen.getByTitle('DEMO-PC-02 · Máy tính điều dưỡng (giả lập) (Khoa Nội tổng hợp, đang sử dụng)'))
     await user.type(within(dialog).getByLabelText('Lý do thanh lý'), 'Thử lỗi')
@@ -181,7 +181,7 @@ describe('Thanh lý thiết bị CNTT', () => {
       'GET /api/v1/equipment/disposals/tl-1': disposal({ actions: { recordDisk: true, decide: false, cancel: false, complete: false } }),
       'POST /api/v1/equipment/disposals/tl-1/disks/a-1': disposal({
         missingDisks: 0,
-        items: [printerItem, pcItem({ diskSerial: 'WD-0002', diskRemovedBy: 'Kỹ thuật viên CNTT Demo', diskRemovedOn: today, diskStoragePlace: 'Kho Phòng CNTT', diskHandling: 'Stored' })],
+        items: [printerItem, pcItem({ diskSerial: 'WD-0002', diskRemovedBy: 'Kỹ thuật viên CNTT Demo', diskRemovedOn: today, diskStoragePlace: 'Kho thiết bị', diskHandling: 'Stored' })],
         actions: { recordDisk: true, decide: false, cancel: false, complete: false },
       }),
     })
@@ -216,7 +216,7 @@ describe('Thanh lý thiết bị CNTT', () => {
     )
     expect(await screen.findByText('Serial WD-0002')).toBeInTheDocument()
     expect(screen.getByText(/^Tháo \d{2}\/\d{2}\/\d{4}, Kỹ thuật viên CNTT Demo$/)).toBeInTheDocument()
-    expect(screen.getByText('Lưu kho: Kho Phòng CNTT')).toBeInTheDocument()
+    expect(screen.getByText('Lưu kho: Kho thiết bị')).toBeInTheDocument()
     expect(screen.queryByText(/chưa ghi nhận tháo ổ: chưa ghi giảm được/)).not.toBeInTheDocument()
   })
 
@@ -280,7 +280,7 @@ describe('Thanh lý thiết bị CNTT', () => {
     expect(await screen.findByRole('button', { name: 'Ghi giảm' })).toBeDisabled()
     unmount()
 
-    detail = { ...approved, missingDisks: 0, items: [printerItem, pcItem({ diskSerial: 'WD-0002', diskRemovedBy: 'KTV', diskRemovedOn: '2026-12-02', diskStoragePlace: 'Kho Phòng CNTT', diskHandling: 'Stored' })] }
+    detail = { ...approved, missingDisks: 0, items: [printerItem, pcItem({ diskSerial: 'WD-0002', diskRemovedBy: 'KTV', diskRemovedOn: '2026-12-02', diskStoragePlace: 'Kho thiết bị', diskHandling: 'Stored' })] }
     renderApp('/thiet-bi/thanh-ly/tl-1')
     await user.click(await screen.findByRole('button', { name: 'Ghi giảm' }))
     const dialog = await dialogTitled('Ghi giảm hồ sơ TL-2026-000001')

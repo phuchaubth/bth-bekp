@@ -27,7 +27,7 @@ public sealed class TransferService(
     ICurrentUser currentUser,
     IClock clock)
 {
-    private const string Warehouse = "Kho Phòng CNTT";
+    private const string Warehouse = EquipmentText.Warehouse;
 
     private static readonly TransferStatus[] ActiveStatuses =
         [TransferStatus.PendingSourceHead, TransferStatus.PendingIt, TransferStatus.PendingDirector, TransferStatus.Approved];
@@ -119,7 +119,7 @@ public sealed class TransferService(
         ArgumentNullException.ThrowIfNull(request);
         if (!Manages && !DepartmentHead)
         {
-            return Error.Forbidden("equipment.forbidden", "Phòng CNTT hoặc trưởng khoa lập phiếu điều chuyển.");
+            return Error.Forbidden("equipment.forbidden", "Phòng quản lý thiết bị hoặc trưởng khoa lập phiếu điều chuyển.");
         }
 
         var ids = (request.AssetIds ?? []).Distinct().ToList();
@@ -149,7 +149,7 @@ public sealed class TransferService(
         {
             if (request.ToDepartmentId is not { } toId)
             {
-                return Error.ValidationField("toDepartmentId", "Chọn khoa nhận (hoặc kho Phòng CNTT).");
+                return Error.ValidationField("toDepartmentId", "Chọn khoa nhận (hoặc kho thiết bị).");
             }
 
             var active = await departments.ListAsync(includeInactive: false, cancellationToken).ConfigureAwait(false);
@@ -239,7 +239,7 @@ public sealed class TransferService(
         var ticket = found.Value;
         if (ticket.IsActive && !CanCancel(ticket))
         {
-            return Error.Forbidden("equipment.forbidden", "Người lập phiếu hoặc Phòng CNTT hủy phiếu.");
+            return Error.Forbidden("equipment.forbidden", "Người lập phiếu hoặc phòng quản lý thiết bị hủy phiếu.");
         }
 
         var actor = await ActorAsync(cancellationToken).ConfigureAwait(false);
@@ -261,7 +261,7 @@ public sealed class TransferService(
         ArgumentNullException.ThrowIfNull(request);
         if (!CanWork)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT bàn giao thiết bị.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị bàn giao thiết bị.");
         }
 
         var ticket = await transfers.GetAsync(id, cancellationToken).ConfigureAwait(false);
@@ -527,7 +527,7 @@ public sealed class TransferService(
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
-    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Bạn không có quyền dùng phân hệ thiết bị CNTT.");
+    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Bạn không có quyền dùng phân hệ trang thiết bị.");
 
     private static Error OtherDepartment() => Error.Forbidden("equipment.other_department", "Phiếu điều chuyển không liên quan đến khoa của bạn.");
 

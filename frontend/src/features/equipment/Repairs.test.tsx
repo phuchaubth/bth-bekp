@@ -196,7 +196,7 @@ describe('Phiếu sửa chữa thiết bị CNTT', () => {
       }),
     )
     expect(await screen.findByRole('heading', { name: 'Phiếu SC-2026-000001' })).toBeInTheDocument()
-    expect(screen.getByText('Đã báo hỏng. Phòng CNTT sẽ tiếp nhận.')).toBeInTheDocument()
+    expect(screen.getByText('Đã báo hỏng. Phòng quản lý thiết bị sẽ tiếp nhận.')).toBeInTheDocument()
     expect(screen.getByText('Báo hỏng, mức cao: Máy không lên màn hình (giả lập)')).toBeInTheDocument()
     // Khoa không tiếp nhận, không xử lý phiếu.
     expect(screen.queryByRole('button', { name: 'Tiếp nhận' })).not.toBeInTheDocument()

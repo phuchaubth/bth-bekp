@@ -4,9 +4,9 @@ import {
   DashboardOutlined,
   ExperimentOutlined,
   FileProtectOutlined,
-  LaptopOutlined,
   MedicineBoxOutlined,
   SettingOutlined,
+  ToolOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { Permissions, hasAnyPermission } from '../auth/permissions'
@@ -105,13 +105,13 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    // Quyết định 70: thiết bị CNTT. Khoa xem thiết bị, phiếu sửa chữa của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi
-    // khoa. Hồ sơ tài sản (/thiet-bi/tai-san/:id), phiếu sửa chữa (/thiet-bi/sua-chua/:id), phiếu bảo trì (/thiet-bi/bao-tri/:id),
+    // Quyết định 70: thiết bị CNTT; quyết định 74: cả thiết bị y tế, tên nhóm menu thành "Trang thiết bị". Khoa xem thiết bị, phiếu
+    // sửa chữa của khoa mình; phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem mọi khoa. Hồ sơ tài sản (/thiet-bi/tai-san/:id), phiếu sửa chữa (/thiet-bi/sua-chua/:id), phiếu bảo trì (/thiet-bi/bao-tri/:id),
     // đợt kiểm kê (/thiet-bi/kiem-ke/:id), phiếu điều chuyển (/thiet-bi/dieu-chuyen/:id), hồ sơ thanh lý (/thiet-bi/thanh-ly/:id), trang
     // tra mã từ tem QR (/thiet-bi/ma), trang in tem, in biên bản kiểm kê, biên bản bàn giao, hồ sơ thanh lý nằm ở routes.tsx.
     path: '/thiet-bi',
-    label: 'Thiết bị CNTT',
-    icon: <LaptopOutlined />,
+    label: 'Trang thiết bị',
+    icon: <ToolOutlined />,
     children: [
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/sua-chua', label: 'Sửa chữa', permission: EQUIPMENT_PERMISSIONS },

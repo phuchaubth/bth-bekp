@@ -3,8 +3,9 @@ using Consent.Domain.Common;
 namespace Consent.Domain.Equipment;
 
 /// <summary>
-/// Loại thiết bị CNTT (quyết định 70), Phòng CNTT khai báo: máy tính để bàn, máy in, thiết bị mạng… Mã loại dùng trong mã tài sản
-/// tự sinh. Không xóa: hết dùng thì ngưng sử dụng (tài sản cũ vẫn giữ loại).
+/// Loại thiết bị (quyết định 70), phòng quản lý thiết bị khai báo: máy tính để bàn, máy in, máy thở, monitor theo dõi… Mỗi loại
+/// thuộc một nhóm CNTT hoặc y tế (quyết định 74). Mã loại dùng trong mã tài sản tự sinh. Không xóa: hết dùng thì ngưng sử dụng
+/// (tài sản cũ vẫn giữ loại).
 /// </summary>
 public sealed class EquipmentType : Entity, IAuditableEntity
 {
@@ -24,9 +25,12 @@ public sealed class EquipmentType : Entity, IAuditableEntity
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>Nhóm CNTT hoặc y tế (quyết định 74); loại có từ trước là CNTT.</summary>
+    public EquipmentGroup Group { get; private set; }
+
     /// <summary>
-    /// Thiết bị có ổ lưu trữ dữ liệu (máy tính, máy chủ, máy in có ổ cứng): khi thanh lý phải ghi nhận tháo ổ cứng trước khi
-    /// hoàn tất (QĐ-03 của ứng dụng Quản lý trang thiết bị CNTT).
+    /// Thiết bị có ổ lưu trữ dữ liệu (máy tính, máy chủ, máy in có ổ cứng, máy siêu âm lưu ảnh): khi thanh lý phải ghi nhận tháo ổ
+    /// cứng trước khi hoàn tất (QĐ-03 của ứng dụng Quản lý trang thiết bị CNTT).
     /// </summary>
     public bool HasStorage { get; private set; }
 
@@ -37,25 +41,39 @@ public sealed class EquipmentType : Entity, IAuditableEntity
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    public static EquipmentType Create(string code, string name, bool hasStorage, int lifespanYears, DateTimeOffset nowUtc)
+    public static EquipmentType Create(
+        string code, string name, bool hasStorage, int lifespanYears, DateTimeOffset nowUtc, EquipmentGroup group = EquipmentGroup.It)
     {
         var type = new EquipmentType(Guid.CreateVersion7()) { CreatedAtUtc = nowUtc, IsActive = true };
-        type.Set(code, name, hasStorage, lifespanYears);
+        type.Set(code, name, group, hasStorage, lifespanYears);
         return type;
     }
 
-    public void Update(string code, string name, bool hasStorage, int lifespanYears, bool isActive)
+    /// <summary>Sửa loại; đổi nhóm thì mọi tài sản của loại chuyển theo nhóm mới.</summary>
+    public void Update(string code, string name, EquipmentGroup group, bool hasStorage, int lifespanYears, bool isActive)
     {
-        Set(code, name, hasStorage, lifespanYears);
+        Set(code, name, group, hasStorage, lifespanYears);
         IsActive = isActive;
     }
 
-    private void Set(string code, string name, bool hasStorage, int lifespanYears)
+    public static string GroupLabel(EquipmentGroup group) => group switch
+    {
+        EquipmentGroup.It => "CNTT",
+        EquipmentGroup.Medical => "Y tế",
+        _ => group.ToString(),
+    };
+
+    private void Set(string code, string name, EquipmentGroup group, bool hasStorage, int lifespanYears)
     {
         var normalized = EquipmentText.NormalizeCode(code);
         if (!EquipmentText.IsTypeCode(normalized))
         {
             throw new DomainException($"Mã loại thiết bị: 1 đến {CodeMaxLength} chữ cái không dấu hoặc chữ số.");
+        }
+
+        if (!Enum.IsDefined(group))
+        {
+            throw new DomainException("Chọn nhóm thiết bị CNTT hoặc y tế.");
         }
 
         if (lifespanYears is < MinLifespanYears or > MaxLifespanYears)
@@ -66,6 +84,7 @@ public sealed class EquipmentType : Entity, IAuditableEntity
         var nameText = EquipmentText.Required(name, NameMaxLength, "Tên loại thiết bị");
         Code = normalized;
         Name = nameText;
+        Group = group;
         HasStorage = hasStorage;
         LifespanYears = lifespanYears;
     }

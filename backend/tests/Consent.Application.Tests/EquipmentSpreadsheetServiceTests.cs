@@ -36,7 +36,7 @@ public sealed class EquipmentSpreadsheetServiceTests
         _pc = EquipmentType.Create("PC", "Máy tính để bàn", hasStorage: true, 5, _ctx.Clock.UtcNow);
         _printer = EquipmentType.Create("MIN", "Máy in", hasStorage: false, 6, _ctx.Clock.UtcNow);
         _fax = EquipmentType.Create("FAX", "Máy fax", hasStorage: false, 6, _ctx.Clock.UtcNow);
-        _fax.Update("FAX", "Máy fax", false, 6, isActive: false);
+        _fax.Update("FAX", "Máy fax", EquipmentGroup.It, false, 6, isActive: false);
         _ctx.Store.EquipmentTypes.AddRange([_pc, _printer, _fax]);
     }
 
@@ -127,7 +127,7 @@ public sealed class EquipmentSpreadsheetServiceTests
         Assert.Null(writer.Cell(0, "Khoa sử dụng"));
         Assert.Contains(
             writer.Properties,
-            p => p.Key == "Điều kiện lọc" && p.Value == "Tìm \"kho\"; Kho Phòng CNTT; loại Máy tính để bàn; trạng thái Trong kho");
+            p => p.Key == "Điều kiện lọc" && p.Value == "Tìm \"kho\"; Kho thiết bị; loại Máy tính để bàn; trạng thái Trong kho");
 
         ActAs("ketoan", null);
         var denied = await service.ExportAsync(new AssetListQuery(null, null, false, null, null), CancellationToken.None);

@@ -68,6 +68,11 @@ internal sealed class InMemoryEquipmentRepository(InMemoryStore store) : IEquipm
             query = query.Where(a => a.Status == status);
         }
 
+        if (search.Group is { } group)
+        {
+            query = query.Where(a => store.EquipmentTypes.Exists(t => t.Id == a.TypeId && t.Group == group));
+        }
+
         if (search.Text is { } text)
         {
             query = query.Where(a => Has(a.Code, text) || Has(a.Name, text) || Has(a.SerialNumber, text) || Has(a.Location, text)
@@ -203,6 +208,12 @@ internal sealed class InMemoryRepairRepository(InMemoryStore store) : IRepairRep
         if (search.Priority is { } priority)
         {
             query = query.Where(t => t.Priority == priority);
+        }
+
+        if (search.Group is { } group)
+        {
+            query = query.Where(t => store.Assets.Exists(a => a.Id == t.AssetId
+                && store.EquipmentTypes.Exists(type => type.Id == a.TypeId && type.Group == group)));
         }
 
         if (!string.IsNullOrEmpty(search.Text))

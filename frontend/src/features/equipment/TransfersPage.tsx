@@ -109,7 +109,7 @@ export function TransfersPage() {
         }
       />
       <Typography.Paragraph type="secondary">
-        Phiếu duyệt lần lượt: trưởng khoa đi → Phòng CNTT → lãnh đạo (khi tổng nguyên giá từ ngưỡng tham số). Người lập không tự duyệt,
+        Phiếu duyệt lần lượt: trưởng khoa đi → phòng quản lý thiết bị → lãnh đạo (khi tổng nguyên giá từ ngưỡng tham số). Người lập không tự duyệt,
         mỗi người duyệt một cấp. Duyệt đủ thì kỹ thuật viên bàn giao, khoa và vị trí của tài sản tự cập nhật.
       </Typography.Paragraph>
       {counts.isError ? <Alert type="error" showIcon title={errorMessage(counts.error)} style={{ marginBottom: 16 }} /> : null}

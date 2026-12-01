@@ -14,7 +14,7 @@ export type TransferView = 'Mine' | 'Active' | 'AwaitingHandover' | 'Closed' | '
 
 export const TRANSFER_STATUS_LABELS: Record<TransferStatus, string> = {
   PendingSourceHead: 'Chờ trưởng khoa đi duyệt',
-  PendingIt: 'Chờ Phòng CNTT duyệt',
+  PendingIt: 'Chờ phòng quản lý thiết bị duyệt',
   PendingDirector: 'Chờ lãnh đạo duyệt',
   Approved: 'Đã duyệt, chờ bàn giao',
   Completed: 'Đã bàn giao',
@@ -34,7 +34,7 @@ export const TRANSFER_STATUS_COLORS: Record<TransferStatus, string> = {
 
 export const TRANSFER_STEP_LABELS: Record<TransferStep, string> = {
   SourceHead: 'Trưởng khoa đi',
-  It: 'Phòng CNTT',
+  It: 'Phòng quản lý thiết bị',
   Director: 'Lãnh đạo',
 }
 
@@ -144,7 +144,7 @@ export interface TransferListQuery {
 
 export interface CreateTransferInput {
   assetIds: string[]
-  /** Khoa nhận; trống khi về kho Phòng CNTT. */
+  /** Khoa nhận; trống khi về kho thiết bị. */
   toDepartmentId: string | null
   toWarehouse: boolean
   toLocation: string | null

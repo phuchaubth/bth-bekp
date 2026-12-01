@@ -9,6 +9,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Radio,
   Switch,
   Table,
   Tabs,
@@ -23,6 +24,7 @@ import {
   equipmentKeys,
   useEquipmentSettings,
   useEquipmentTypes,
+  type EquipmentGroup,
   type EquipmentSettings,
   type EquipmentSettingsValues,
   type EquipmentType,
@@ -31,11 +33,14 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { applyFieldErrors, previewAssetCode } from './equipmentAccess'
+import { GROUP_OPTIONS } from './equipmentGroups'
+import { EquipmentGroupTag } from './EquipmentParts'
 import { RepairSettingsTab } from './RepairSettings'
 
 interface TypeFormValues {
   code: string
   name: string
+  group: EquipmentGroup
   hasStorage: boolean
   lifespanYears: number
   isActive: boolean
@@ -52,6 +57,7 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
       const input = {
         code: values.code.trim().toUpperCase(),
         name: values.name.trim(),
+        group: values.group,
         hasStorage: values.hasStorage ?? false,
         lifespanYears: values.lifespanYears,
         isActive: values.isActive ?? true,
@@ -83,8 +89,15 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
         requiredMark={false}
         initialValues={
           type
-            ? { code: type.code, name: type.name, hasStorage: type.hasStorage, lifespanYears: type.lifespanYears, isActive: type.isActive }
-            : { hasStorage: false, lifespanYears: 5, isActive: true }
+            ? {
+                code: type.code,
+                name: type.name,
+                group: type.group,
+                hasStorage: type.hasStorage,
+                lifespanYears: type.lifespanYears,
+                isActive: type.isActive,
+              }
+            : { group: 'It', hasStorage: false, lifespanYears: 5, isActive: true }
         }
         onFinish={(values) => save.mutate(values)}
       >
@@ -101,6 +114,13 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
         </Form.Item>
         <Form.Item name="name" label="Tên loại thiết bị" rules={[{ required: true, whitespace: true, message: 'Nhập tên loại.' }]}>
           <Input maxLength={100} />
+        </Form.Item>
+        <Form.Item
+          name="group"
+          label="Nhóm thiết bị"
+          extra={type && type.assetCount > 0 ? 'Đổi nhóm thì mọi tài sản của loại này chuyển theo nhóm mới.' : 'Thiết bị CNTT hay thiết bị y tế.'}
+        >
+          <Radio.Group options={GROUP_OPTIONS} optionType="button" buttonStyle="solid" />
         </Form.Item>
         <Form.Item
           name="lifespanYears"
@@ -134,6 +154,12 @@ function TypesTab() {
   const columns: TableColumnsType<EquipmentType> = [
     { title: 'Mã', dataIndex: 'code' },
     { title: 'Tên loại thiết bị', dataIndex: 'name' },
+    {
+      title: 'Nhóm',
+      render: (_, row) => <EquipmentGroupTag group={row.group} />,
+      filters: GROUP_OPTIONS.map((g) => ({ text: g.label, value: g.value })),
+      onFilter: (value, row) => row.group === value,
+    },
     { title: 'Tuổi thọ', align: 'right', render: (_, row) => `${row.lifespanYears} năm` },
     { title: 'Ổ lưu trữ', render: (_, row) => (row.hasStorage ? 'Có' : 'Không') },
     { title: 'Số tài sản', dataIndex: 'assetCount', align: 'right' },
@@ -217,7 +243,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         name="autoAssetCode"
         label="Tự sinh mã khi để trống"
         valuePropName="checked"
-        extra="Tắt: Phòng CNTT phải nhập mã khi lập hồ sơ (ví dụ dùng mã của kế toán)."
+        extra="Tắt: phòng quản lý thiết bị phải nhập mã khi lập hồ sơ (ví dụ dùng mã của kế toán)."
       >
         <Switch />
       </Form.Item>
@@ -232,7 +258,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
       <Form.Item
         name="transferDirectorThreshold"
         label="Điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá (đồng)"
-        extra="QĐ-02: phiếu điều chuyển có tổng nguyên giá từ mức này thêm cấp lãnh đạo duyệt sau Phòng CNTT; 0 là phiếu nào cũng cần."
+        extra="QĐ-02: phiếu điều chuyển có tổng nguyên giá từ mức này thêm cấp lãnh đạo duyệt sau phòng quản lý thiết bị; 0 là phiếu nào cũng cần."
         rules={[{ required: true, message: 'Nhập ngưỡng.' }]}
       >
         <InputNumber<number>
@@ -259,8 +285,8 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
 }
 
 /**
- * Danh mục và tham số thiết bị CNTT (Phòng CNTT, quyết định 70): loại thiết bị (mã loại dùng trong mã tài sản, tuổi thọ, có ổ lưu
- * trữ), tham số tài sản (mẫu mã tự sinh, báo sắp hết bảo hành) và tham số sửa chữa (hạn xử lý, giờ làm việc, khoa trọng yếu, ngày
+ * Danh mục và tham số thiết bị (phòng quản lý thiết bị, quyết định 70): loại thiết bị (nhóm CNTT hoặc y tế theo quyết định 74, mã
+ * loại dùng trong mã tài sản, tuổi thọ, có ổ lưu trữ), tham số tài sản (mẫu mã tự sinh, báo sắp hết bảo hành) và tham số sửa chữa (hạn xử lý, giờ làm việc, khoa trọng yếu, ngày
  * nghỉ, tự nghiệm thu). Không xóa loại đã dùng: hết dùng thì ngưng.
  */
 export function EquipmentCatalogPage() {

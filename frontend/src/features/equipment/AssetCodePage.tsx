@@ -38,14 +38,14 @@ export function AssetCodePage() {
   }, [lookup.data, navigate, queryClient, report])
 
   if (code === null) {
-    return <Result status="warning" title="Mã tài sản không hợp lệ" subTitle="Mã QR này không phải tem thiết bị CNTT." extra={BACK} />
+    return <Result status="warning" title="Mã tài sản không hợp lệ" subTitle="Mã QR này không phải tem thiết bị của phần mềm." extra={BACK} />
   }
   if (lookup.isError) {
     const status = lookup.error instanceof ApiError ? lookup.error.status : 0
     return status === 404 ? (
       <Result status="404" title={`Không tìm thấy thiết bị mã ${code}`} subTitle="Tem có thể đã cũ hoặc hồ sơ chưa được lập." extra={BACK} />
     ) : status === 403 ? (
-      <Result status="403" title={`Thiết bị ${code} không thuộc khoa của bạn`} subTitle="Liên hệ Phòng CNTT nếu thiết bị đang đặt ở khoa." extra={BACK} />
+      <Result status="403" title={`Thiết bị ${code} không thuộc khoa của bạn`} subTitle="Liên hệ phòng quản lý thiết bị nếu thiết bị đang đặt ở khoa." extra={BACK} />
     ) : (
       <Result status="error" title="Không tra được mã tài sản" subTitle={errorMessage(lookup.error)} extra={BACK} />
     )

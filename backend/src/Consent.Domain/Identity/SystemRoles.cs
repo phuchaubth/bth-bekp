@@ -37,8 +37,17 @@ public static class SystemRoles
     /// <summary>Kỹ thuật viên Phòng CNTT (quyết định 70): xử lý phiếu sửa chữa được giao, lệnh bảo trì, quét kiểm kê.</summary>
     public const string ItTechnician = "IT_TECHNICIAN";
 
-    /// <summary>Lãnh đạo bệnh viện (quyết định 70): duyệt điều chuyển giá trị lớn, phê duyệt thanh lý thiết bị CNTT.</summary>
+    /// <summary>Lãnh đạo bệnh viện (quyết định 70): duyệt điều chuyển giá trị lớn, phê duyệt thanh lý trang thiết bị.</summary>
     public const string EquipmentDirector = "EQUIPMENT_DIRECTOR";
+
+    /// <summary>
+    /// Phòng Vật tư – Thiết bị y tế (quyết định 74): quản lý thiết bị y tế trong cùng phân hệ, cùng quyền với Phòng CNTT (thiết bị);
+    /// mỗi phòng lọc danh sách theo nhóm thiết bị của mình.
+    /// </summary>
+    public const string MedicalEquipment = "MEDICAL_EQUIPMENT";
+
+    /// <summary>Kỹ thuật viên thiết bị y tế (quyết định 74): cùng quyền với kỹ thuật viên CNTT.</summary>
+    public const string MedicalTechnician = "MEDICAL_TECHNICIAN";
 
     /// <summary>
     /// Máy kiosk cho người bệnh tự làm phiếu (quyết định 24). Chỉ có đúng quyền dùng kiosk (không sửa được), và tài khoản
@@ -92,7 +101,11 @@ public static class SystemRoles
             [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport]),
         new(ItTechnician, "Kỹ thuật viên CNTT", "Xử lý phiếu sửa chữa được giao, lệnh bảo trì, quét kiểm kê, cập nhật cấu hình máy.",
             [Permissions.EquipmentRepair, Permissions.EquipmentReport]),
-        new(EquipmentDirector, "Lãnh đạo (thiết bị CNTT)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
+        new(MedicalEquipment, "Phòng VT-TBYT (thiết bị y tế)", "Phòng Vật tư – Thiết bị y tế: quản lý thiết bị y tế, loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm kê; duyệt điều chuyển; lập thanh lý.",
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(MedicalTechnician, "Kỹ thuật viên thiết bị y tế", "Xử lý phiếu sửa chữa thiết bị y tế được giao, lệnh bảo trì, quét kiểm kê.",
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(EquipmentDirector, "Lãnh đạo (trang thiết bị)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
             [Permissions.EquipmentDirector]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),
     ];

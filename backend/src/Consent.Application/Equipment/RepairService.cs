@@ -169,7 +169,8 @@ public sealed class RepairService(
                 query.AssetId,
                 query.Priority,
                 Math.Max(1, query.Page),
-                pageSize),
+                pageSize,
+                query.Group is { } group && Enum.IsDefined(group) ? group : null),
             cancellationToken).ConfigureAwait(false);
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         return new PagedResult<RepairListItemDto>(
@@ -181,7 +182,7 @@ public sealed class RepairService(
         ArgumentNullException.ThrowIfNull(request);
         if (!CanRepair)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT tiếp nhận phiếu.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị tiếp nhận phiếu.");
         }
 
         if ((request.Method is { } method && !Enum.IsDefined(method)) || (request.Priority is { } p && !Enum.IsDefined(p)))
@@ -210,7 +211,7 @@ public sealed class RepairService(
         {
             if (!Manages)
             {
-                return Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT giao phiếu cho kỹ thuật viên khác.");
+                return Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị giao phiếu cho kỹ thuật viên khác.");
             }
 
             var assignee = (await TechnicianUsersAsync(cancellationToken).ConfigureAwait(false))
@@ -244,7 +245,7 @@ public sealed class RepairService(
     {
         if (!CanRepair)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT xử lý phiếu.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị xử lý phiếu.");
         }
 
         var ticket = await repairs.GetAsync(id, cancellationToken).ConfigureAwait(false);
@@ -264,7 +265,7 @@ public sealed class RepairService(
         ArgumentNullException.ThrowIfNull(request);
         if (!CanRepair)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT xử lý phiếu.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị xử lý phiếu.");
         }
 
         if (request.Reason is not (RepairStatus.WaitingParts or RepairStatus.SentToVendor))
@@ -305,7 +306,7 @@ public sealed class RepairService(
         ArgumentNullException.ThrowIfNull(request);
         if (!CanRepair)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT xử lý phiếu.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị xử lý phiếu.");
         }
 
         if (request.Fixed is not { } fixedIt)
@@ -437,7 +438,7 @@ public sealed class RepairService(
         if (!CanCancel(ticket))
         {
             return Error.Forbidden(
-                "equipment.forbidden", "Phòng CNTT hủy phiếu; người báo tự hủy được khi phiếu còn Mới (chưa tiếp nhận).");
+                "equipment.forbidden", "Phòng quản lý thiết bị hủy phiếu; người báo tự hủy được khi phiếu còn Mới (chưa tiếp nhận).");
         }
 
         if (string.IsNullOrWhiteSpace(request.Reason))
@@ -470,7 +471,7 @@ public sealed class RepairService(
     {
         if (!CanRepair)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT xem danh sách kỹ thuật viên.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị xem danh sách kỹ thuật viên.");
         }
 
         var list = await TechnicianUsersAsync(cancellationToken).ConfigureAwait(false);
@@ -536,7 +537,7 @@ public sealed class RepairService(
             rated.Count == 0 ? null : Math.Round(rated.Average(t => t.Rating!.Value), 1),
             Counts(reported.Select(t => (
                 t.DepartmentId?.ToString() ?? "kho",
-                t.DepartmentId is { } d && names.TryGetValue(d, out var name) ? name : "Kho Phòng CNTT"))),
+                t.DepartmentId is { } d && names.TryGetValue(d, out var name) ? name : EquipmentText.Warehouse))),
             Counts(completed.Select(t => (t.Cause?.ToString() ?? "none", t.Cause is { } c ? RepairLabels.Cause(c) : "Chưa ghi nguyên nhân"))),
             Counts(completed.Select(t => (t.TechnicianUserId?.ToString() ?? "none", t.TechnicianName ?? "Không rõ"))));
     }
@@ -875,9 +876,9 @@ public sealed class RepairService(
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
-    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
 
-    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT sửa lịch làm việc, khoa trọng yếu.");
+    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị sửa lịch làm việc, khoa trọng yếu.");
 
     private static Error OtherDepartment() => Error.Forbidden("equipment.other_department", "Phiếu sửa chữa không thuộc khoa của bạn.");
 

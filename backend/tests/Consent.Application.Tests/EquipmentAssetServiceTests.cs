@@ -96,6 +96,47 @@ public sealed class EquipmentAssetServiceTests
     }
 
     [Fact]
+    public async Task Types_MedicalGroup_ListedWithGroup_GroupKeptWhenNotSent_AssetsFilteredByGroup()
+    {
+        // Quyết định 74: loại thiết bị y tế cùng danh mục; tài sản, hồ sơ mang nhóm của loại; danh sách lọc theo nhóm.
+        ActAsIt();
+        var catalog = _ctx.CreateEquipmentCatalogService();
+        var medical = await catalog.CreateTypeAsync(new("MTH", "Máy thở", false, 10, null, EquipmentGroup.Medical), CancellationToken.None);
+        Assert.Equal(EquipmentGroup.Medical, medical.Value.Group);
+        var it = await catalog.CreateTypeAsync(new("UPS", "Bộ lưu điện", false, 4, null), CancellationToken.None);
+        Assert.Equal(EquipmentGroup.It, it.Value.Group);
+        var badGroup = await catalog.CreateTypeAsync(new("CAM", "Camera", false, 5, null, (EquipmentGroup)7), CancellationToken.None);
+        Assert.Contains("group", badGroup.Error!.FieldErrors!.Keys);
+
+        // Sửa không gửi nhóm thì giữ nhóm cũ; gửi nhóm thì đổi.
+        var renamed = await catalog.UpdateTypeAsync(medical.Value.Id, new("MTH", "Máy thở xâm nhập", false, 10, true), CancellationToken.None);
+        Assert.Equal(("Máy thở xâm nhập", EquipmentGroup.Medical), (renamed.Value.Name, renamed.Value.Group));
+        var listedTypes = await catalog.ListTypesAsync(CancellationToken.None);
+        Assert.Equal(EquipmentGroup.Medical, listedTypes.Value.Single(t => t.Code == "MTH").Group);
+
+        var ventilator = await CreateAsync(Request("Máy thở hồi sức 01 (giả lập)", medical.Value.Id, _ward.Id, code: "MTH-01"));
+        var pc = await CreateAsync(Request("Máy tính trạm điều dưỡng (giả lập)", _pc.Id, _ward.Id, code: "PC-01"));
+        Assert.Equal((EquipmentGroup.Medical, EquipmentGroup.It), (ventilator.Group, pc.Group));
+
+        var service = _ctx.CreateAssetService();
+        var all = await service.ListAsync(new AssetListQuery(null, null, false, null, null), CancellationToken.None);
+        Assert.Equal(["MTH-01", "PC-01"], all.Value.Items.Select(a => a.Code));
+        var medicalOnly = await service.ListAsync(new AssetListQuery(null, null, false, null, null, Group: EquipmentGroup.Medical), CancellationToken.None);
+        Assert.Equal(("MTH-01", EquipmentGroup.Medical), (Assert.Single(medicalOnly.Value.Items).Code, medicalOnly.Value.Items[0].Group));
+        var itOnly = await service.ListAsync(new AssetListQuery(null, null, false, null, null, Group: EquipmentGroup.It), CancellationToken.None);
+        Assert.Equal("PC-01", Assert.Single(itOnly.Value.Items).Code);
+
+        // Nhóm không hợp lệ (gõ tay trên địa chỉ) thì bỏ qua, không lọc.
+        var unknown = await service.ListAsync(new AssetListQuery(null, null, false, null, null, Group: (EquipmentGroup)5), CancellationToken.None);
+        Assert.Equal(2, unknown.Value.TotalCount);
+
+        // Đổi nhóm của loại thì tài sản của loại theo nhóm mới.
+        await catalog.UpdateTypeAsync(medical.Value.Id, new("MTH", "Máy thở xâm nhập", false, 10, true, EquipmentGroup.It), CancellationToken.None);
+        var afterMove = await service.ListAsync(new AssetListQuery(null, null, false, null, null, Group: EquipmentGroup.It), CancellationToken.None);
+        Assert.Equal(2, afterMove.Value.TotalCount);
+    }
+
+    [Fact]
     public async Task CreateAsset_GeneratesCodeFromPattern_UsesWarehouseToken_AndRecordsHistory()
     {
         ActAsIt();
@@ -111,7 +152,7 @@ public sealed class EquipmentAssetServiceTests
         Assert.Equal(AssetEventKind.Created, created.Kind);
         Assert.Equal("Lập hồ sơ tài sản: Máy tính quầy tiếp đón (giả lập) (Máy tính để bàn), Khoa Nội tổng hợp, đang sử dụng.", created.Description);
         Assert.Equal("Người dùng cntt (giả lập)", created.ActorName);
-        Assert.Contains("Kho Phòng CNTT", Assert.Single(inStock.Events).Description, StringComparison.Ordinal);
+        Assert.Contains("Kho thiết bị", Assert.Single(inStock.Events).Description, StringComparison.Ordinal);
 
         // Khoa không có tên viết tắt thì dùng mã khoa.
         var surgery = await CreateAsync(Request("Máy tính phòng mổ (giả lập)", _pc.Id, _surgery.Id));
@@ -164,7 +205,7 @@ public sealed class EquipmentAssetServiceTests
 
         _surgery.Deactivate();
         Assert.Equal("departmentId", await FieldOf(Request("Máy", _pc.Id, _surgery.Id)));
-        _printer.Update("MIN", "Máy in", false, 6, isActive: false);
+        _printer.Update("MIN", "Máy in", EquipmentGroup.It, false, 6, isActive: false);
         Assert.Equal("typeId", await FieldOf(Request("Máy in", _printer.Id, _ward.Id)));
 
         var withConfig = await CreateAsync(Request("Máy chủ HIS phụ (giả lập)", _pc.Id, _ward.Id,
@@ -232,6 +273,8 @@ public sealed class EquipmentAssetServiceTests
         var asset = await CreateAsync(Request("Máy in tầng 2 (giả lập)", _printer.Id, null, AssetStatus.InStock, cost: 10_000_000));
         var service = _ctx.CreateAssetService();
 
+        // Mỗi thao tác một phút sau (sự kiện cùng thời điểm thì thứ tự theo mã ngẫu nhiên, test sẽ chập chờn).
+        _ctx.Clock.UtcNow = _ctx.Clock.UtcNow.AddMinutes(1);
         var moved = await service.UpdateAsync(asset.Id, Request("Máy in tầng 2 (giả lập)", _printer.Id, _ward.Id, AssetStatus.InUse,
             cost: 12_500_000, warrantyUntil: new DateOnly(2027, 1, 15)), CancellationToken.None);
         Assert.True(moved.IsSuccess, moved.IsSuccess ? null : moved.Error!.Message);
@@ -239,13 +282,14 @@ public sealed class EquipmentAssetServiceTests
         var updated = moved.Value.Events.First();
         Assert.Equal(AssetEventKind.Updated, updated.Kind);
         Assert.Equal(
-            "Sửa hồ sơ: Khoa sử dụng: Kho Phòng CNTT → Khoa Nội tổng hợp; Trạng thái: Trong kho → Đang sử dụng; Nguyên giá: 10.000.000 đ → 12.500.000 đ; Hạn bảo hành: (trống) → 15/01/2027.",
+            "Sửa hồ sơ: Khoa sử dụng: Kho thiết bị → Khoa Nội tổng hợp; Trạng thái: Trong kho → Đang sử dụng; Nguyên giá: 10.000.000 đ → 12.500.000 đ; Hạn bảo hành: (trống) → 15/01/2027.",
             updated.Description);
 
         var unchanged = await service.UpdateAsync(asset.Id, Request("Máy in tầng 2 (giả lập)", _printer.Id, _ward.Id, AssetStatus.InUse,
             cost: 12_500_000, warrantyUntil: new DateOnly(2027, 1, 15)), CancellationToken.None);
         Assert.Equal(2, unchanged.Value.Events.Count);
 
+        _ctx.Clock.UtcNow = _ctx.Clock.UtcNow.AddMinutes(1);
         var broken = await service.UpdateAsync(asset.Id, Request("Máy in tầng 2 (giả lập)", _printer.Id, _ward.Id, AssetStatus.Broken,
             cost: 12_500_000, warrantyUntil: new DateOnly(2027, 1, 15)), CancellationToken.None);
         Assert.Equal("Sửa hồ sơ: Trạng thái: Đang sử dụng → Hỏng.", broken.Value.Events.First().Description);
@@ -286,6 +330,7 @@ public sealed class EquipmentAssetServiceTests
 
         ActAs("kythuat", null, Permissions.EquipmentRepair);
         var service = _ctx.CreateAssetService();
+        _ctx.Clock.UtcNow = _ctx.Clock.UtcNow.AddMinutes(1);
         var upgraded = await service.UpdateConfigurationAsync(asset.Id,
             new("HC-01", "10.0.0.6", null, "Core i3", "16 GB", null, "Windows 11", null, null), CancellationToken.None);
         var changed = upgraded.Value.Events.First();

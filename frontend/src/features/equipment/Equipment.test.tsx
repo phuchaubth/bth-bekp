@@ -38,7 +38,7 @@ describe('Mã QR trên tem và mẫu mã tài sản', () => {
   })
 })
 
-describe('Tài sản CNTT', () => {
+describe('Tài sản (CNTT và y tế)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -89,8 +89,8 @@ describe('Tài sản CNTT', () => {
     expect(screen.getByRole('button', { name: /Lập hồ sơ/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /In tem QR/ })).toBeDisabled()
 
-    // Lọc kho Phòng CNTT: gửi warehouse=true, không gửi khoa.
-    await choose(user, document.body, 'Khoa', 'Kho Phòng CNTT')
+    // Lọc kho thiết bị: gửi warehouse=true, không gửi khoa.
+    await choose(user, document.body, 'Khoa', 'Kho thiết bị')
     await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/assets')?.search).toContain('warehouse=true'))
     expect(lastCall(calls, 'GET', '/api/v1/equipment/assets')?.search).not.toContain('departmentId')
 
@@ -101,7 +101,7 @@ describe('Tài sản CNTT', () => {
 
     expect(await screen.findAllByTestId('asset-label')).toHaveLength(2)
     expect(lastCall(calls, 'POST', '/api/v1/equipment/assets/labels')?.body).toEqual({ ids: ['a-1', 'a-2'] })
-    expect(screen.getByText('Kho Phòng CNTT')).toBeInTheDocument()
+    expect(screen.getByText('Kho thiết bị')).toBeInTheDocument()
     expect(document.querySelectorAll('.asset-label svg')).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: /In tem/ }))
     expect(window.print).toHaveBeenCalled()
@@ -287,6 +287,7 @@ describe('Tài sản CNTT', () => {
       expect(lastCall(calls, 'POST', '/api/v1/equipment/types')?.body).toEqual({
         code: 'CAM',
         name: 'Camera',
+        group: 'It',
         hasStorage: true,
         lifespanYears: 5,
         isActive: true,
@@ -318,5 +319,139 @@ describe('Tài sản CNTT', () => {
       }),
     )
     expect(await screen.findByText(/Phòng CNTT Demo \(cntt\.demo\)/)).toBeInTheDocument()
+  })
+})
+
+describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
+  const emptyConfiguration = {
+    hostname: null,
+    ipAddress: null,
+    macAddress: null,
+    cpu: null,
+    ram: null,
+    storage: null,
+    operatingSystem: null,
+    license: null,
+    software: null,
+    detail: null,
+  }
+  const ventilatorItem = item({
+    id: 'a-mth',
+    code: 'DEMO-MTH-01',
+    name: 'Máy thở hồi sức 01 (giả lập)',
+    typeId: 't-mth',
+    typeName: 'Máy thở',
+    group: 'Medical',
+    hostname: null,
+    ipAddress: null,
+  })
+
+  it('danh mục có cột Nhóm; thêm loại thiết bị y tế gửi nhóm Y tế', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'POST /api/v1/equipment/types': {
+        id: 't-btrd',
+        code: 'BTRD',
+        name: 'Bơm truyền dịch',
+        group: 'Medical',
+        hasStorage: false,
+        lifespanYears: 7,
+        isActive: true,
+        assetCount: 0,
+      },
+    })
+    renderApp('/thiet-bi/danh-muc')
+
+    const ventilatorRow = (await screen.findByText('Máy thở')).closest('tr') as HTMLElement
+    expect(within(ventilatorRow).getByText('Y tế')).toBeInTheDocument()
+    expect(within(screen.getByText('Máy in').closest('tr') as HTMLElement).getByText('CNTT')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Thêm loại thiết bị/ }))
+    const dialog = await dialogTitled('Thêm loại thiết bị')
+    // Mặc định CNTT (loại có từ trước cũng là CNTT).
+    expect(within(dialog).getByRole('radio', { name: 'CNTT' })).toBeChecked()
+    await user.type(within(dialog).getByLabelText('Mã loại'), 'btrd')
+    await user.type(within(dialog).getByLabelText('Tên loại thiết bị'), 'Bơm truyền dịch')
+    // Nút chọn kiểu nút bấm: bấm vào chữ (ô chọn thật nằm ẩn dưới nút).
+    await user.click(within(dialog).getByText('Y tế'))
+    expect(within(dialog).getByRole('radio', { name: 'Y tế' })).toBeChecked()
+    const lifespan = within(dialog).getByLabelText('Tuổi thọ (năm)')
+    await user.clear(lifespan)
+    await user.type(lifespan, '7')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/equipment/types')?.body).toEqual({
+        code: 'BTRD',
+        name: 'Bơm truyền dịch',
+        group: 'Medical',
+        hasStorage: false,
+        lifespanYears: 7,
+        isActive: true,
+      }),
+    )
+  })
+
+  it('danh sách tài sản lọc nhóm Y tế (loại chỉ còn loại y tế), nhãn nhóm trên từng dòng', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/assets': page([item(), ventilatorItem]),
+    })
+    renderApp('/thiet-bi/tai-san')
+
+    const ventilatorRow = (await screen.findByRole('link', { name: 'DEMO-MTH-01' })).closest('tr') as HTMLElement
+    expect(within(ventilatorRow).getByText('Y tế')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: 'DEMO-PC-02' }).closest('tr') as HTMLElement).getByText('CNTT')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tài sản' })).toBeInTheDocument()
+
+    await choose(user, document.body, 'Nhóm thiết bị', 'Y tế')
+    await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/assets')?.search).toContain('group=Medical'))
+    await user.click(screen.getByLabelText('Loại thiết bị'))
+    expect(await screen.findByTitle('Máy thở')).toBeInTheDocument()
+    expect(screen.queryByTitle('Máy in')).not.toBeInTheDocument()
+  })
+
+  it('hồ sơ thiết bị y tế: nhãn Y tế, không có thẻ Cấu hình máy khi chưa ghi; thiết bị CNTT vẫn có', { timeout: 30_000 }, async () => {
+    mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/assets/a-mth': detail({
+        id: 'a-mth',
+        code: 'DEMO-MTH-01',
+        name: 'Máy thở hồi sức 01 (giả lập)',
+        typeId: 't-mth',
+        typeName: 'Máy thở',
+        group: 'Medical',
+        typeHasStorage: false,
+        configuration: emptyConfiguration,
+      }),
+      'GET /api/v1/equipment/assets/a-1': detail({ configuration: emptyConfiguration }),
+    })
+    const { unmount } = renderApp('/thiet-bi/tai-san/a-mth')
+    expect(await screen.findByRole('heading', { name: 'DEMO-MTH-01 · Máy thở hồi sức 01 (giả lập)' })).toBeInTheDocument()
+    expect(screen.getByText('Y tế')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa ghi cấu hình máy.')).not.toBeInTheDocument()
+    unmount()
+
+    renderApp('/thiet-bi/tai-san/a-1')
+    expect(await screen.findByText('Chưa ghi cấu hình máy.')).toBeInTheDocument()
+  })
+
+  it('phiếu sửa chữa lọc theo nhóm thiết bị', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      // Không cần số liệu 30 ngày trong test này.
+      'GET /api/v1/equipment/repairs/summary': () => null,
+      'GET /api/v1/equipment/technicians': [],
+    })
+    renderApp('/thiet-bi/sua-chua')
+    await screen.findByLabelText('Nhóm thiết bị')
+    await choose(user, document.body, 'Nhóm thiết bị', 'Y tế')
+    await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/repairs')?.search).toContain('group=Medical'))
   })
 })

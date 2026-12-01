@@ -255,7 +255,7 @@ describe('Bảo trì định kỳ thiết bị CNTT', () => {
     view.unmount()
 
     renderApp('/thiet-bi/bao-tri/m-1')
-    expect(await screen.findByText('Kỹ thuật viên Phòng CNTT ghi kết quả khi bảo trì.')).toBeInTheDocument()
+    expect(await screen.findByText('Kỹ thuật viên ghi kết quả khi bảo trì.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hoàn thành' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Bỏ qua kỳ này' })).not.toBeInTheDocument()
   })

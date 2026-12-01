@@ -91,8 +91,8 @@ describe('Kiểm kê thiết bị CNTT', () => {
 
     await user.type(within(dialog).getByLabelText('Tên đợt'), 'Kiểm kê cuối năm 2026')
     await choose(user, dialog, 'Khoa', 'Khoa Nội tổng hợp')
-    await user.click(within(dialog).getByText('Gồm kho Phòng CNTT'))
-    expect(within(dialog).getByText(/Phạm vi: các khoa đã chọn và kho Phòng CNTT/)).toBeInTheDocument()
+    await user.click(within(dialog).getByText('Gồm kho thiết bị'))
+    expect(within(dialog).getByText(/Phạm vi: các khoa đã chọn và kho thiết bị/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Lập đợt' }))
 
     await waitFor(() =>
@@ -144,7 +144,7 @@ describe('Kiểm kê thiết bị CNTT', () => {
           bookDepartmentName: null,
           bookStatus: null,
           found: true,
-          foundDepartmentName: 'Kho Phòng CNTT',
+          foundDepartmentName: 'Kho thiết bị',
           condition: 'Unused',
           result: 'Extra',
         }),
@@ -201,9 +201,9 @@ describe('Kiểm kê thiết bị CNTT', () => {
     const dialog = await dialogTitled('Ghi tài sản thừa chưa có hồ sơ')
     expect(within(dialog).getByLabelText('Mã trên tem (nếu còn đọc được)')).toHaveValue('KHONG-CO')
     await user.type(within(dialog).getByLabelText('Mô tả tài sản'), 'Máy in cũ (giả lập)')
-    // Ô Nơi thấy của khung quét cũng có mục Kho Phòng CNTT: chọn mục trong danh sách vừa mở của hộp thoại.
+    // Ô Nơi thấy của khung quét cũng có mục Kho thiết bị: chọn mục trong danh sách vừa mở của hộp thoại.
     await user.click(within(dialog).getByLabelText('Nơi thấy'))
-    await user.click((await screen.findAllByTitle('Kho Phòng CNTT')).at(-1) as HTMLElement)
+    await user.click((await screen.findAllByTitle('Kho thiết bị')).at(-1) as HTMLElement)
     await user.click(within(dialog).getByText('Không sử dụng'))
     await user.click(within(dialog).getByRole('button', { name: 'Ghi' }))
     await waitFor(() =>

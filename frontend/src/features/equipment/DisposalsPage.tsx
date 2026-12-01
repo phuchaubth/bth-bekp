@@ -199,8 +199,8 @@ export function DisposalsPage() {
         }
       />
       <Typography.Paragraph type="secondary">
-        Quy trình: Phòng CNTT lập hồ sơ (tài sản chuyển Chờ thanh lý) → kỹ thuật viên tháo ổ lưu trữ của thiết bị có ổ, ghi nhận serial,
-        nơi lưu → lãnh đạo duyệt theo quyết định → Phòng CNTT ghi kết quả và ghi giảm (tài sản Đã thanh lý).
+        Quy trình: phòng quản lý thiết bị lập hồ sơ (tài sản chuyển Chờ thanh lý) → kỹ thuật viên tháo ổ lưu trữ của thiết bị có ổ, ghi nhận serial,
+        nơi lưu → lãnh đạo duyệt theo quyết định → phòng quản lý thiết bị ghi kết quả và ghi giảm (tài sản Đã thanh lý).
       </Typography.Paragraph>
       <Card>
         <Tabs

@@ -7,12 +7,14 @@ import { Permissions } from '../auth/permissions'
 import { departments, session } from './fixtures'
 import type { ApiCall } from './mockApi'
 
-/** Dữ liệu dùng chung cho test phân hệ thiết bị CNTT (quyết định 70). */
+/** Dữ liệu dùng chung cho test phân hệ trang thiết bị (quyết định 70, 74). */
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 export const types: EquipmentType[] = [
-  { id: 't-pc', code: 'PC', name: 'Máy tính để bàn', hasStorage: true, lifespanYears: 5, isActive: true, assetCount: 2 },
-  { id: 't-min', code: 'MIN', name: 'Máy in', hasStorage: false, lifespanYears: 5, isActive: true, assetCount: 1 },
-  { id: 't-fax', code: 'FAX', name: 'Máy fax', hasStorage: false, lifespanYears: 5, isActive: false, assetCount: 0 },
+  { id: 't-pc', code: 'PC', name: 'Máy tính để bàn', group: 'It', hasStorage: true, lifespanYears: 5, isActive: true, assetCount: 2 },
+  { id: 't-min', code: 'MIN', name: 'Máy in', group: 'It', hasStorage: false, lifespanYears: 5, isActive: true, assetCount: 1 },
+  { id: 't-fax', code: 'FAX', name: 'Máy fax', group: 'It', hasStorage: false, lifespanYears: 5, isActive: false, assetCount: 0 },
+  // Thiết bị y tế (quyết định 74).
+  { id: 't-mth', code: 'MTH', name: 'Máy thở', group: 'Medical', hasStorage: false, lifespanYears: 10, isActive: true, assetCount: 1 },
 ]
 
 export const settings: EquipmentSettings = {
@@ -43,6 +45,7 @@ export const item = (overrides: Partial<AssetListItem> = {}): AssetListItem => (
   name: 'Máy tính điều dưỡng (giả lập)',
   typeId: 't-pc',
   typeName: 'Máy tính để bàn',
+  group: 'It',
   model: 'Model A (giả lập)',
   serialNumber: 'SN-0002',
   departmentId: 'd-noi',
@@ -71,6 +74,7 @@ export const detail = (overrides: Partial<AssetDetail> = {}): AssetDetail => ({
   name: 'Máy tính điều dưỡng (giả lập)',
   typeId: 't-pc',
   typeName: 'Máy tính để bàn',
+  group: 'It',
   typeHasStorage: true,
   manufacturer: 'Hãng A (giả lập)',
   model: 'Model A (giả lập)',

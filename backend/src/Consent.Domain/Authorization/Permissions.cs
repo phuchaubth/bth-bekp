@@ -98,8 +98,8 @@ public static class Permissions
     public const string CriticalManage = "critical.manage";
 
     /// <summary>
-    /// Thiết bị CNTT (quyết định 70), nhân viên khoa: xem thiết bị của khoa mình, báo hỏng, nghiệm thu hoặc trả lại phiếu sửa chữa
-    /// do mình báo. Có thêm <see cref="ScopeAllDepartments"/> thì xem thiết bị mọi khoa.
+    /// Trang thiết bị (quyết định 70; CNTT và y tế, quyết định 74), nhân viên khoa: xem thiết bị của khoa mình, báo hỏng, nghiệm thu
+    /// hoặc trả lại phiếu sửa chữa do mình báo. Có thêm <see cref="ScopeAllDepartments"/> thì xem thiết bị mọi khoa.
     /// </summary>
     public const string EquipmentReport = "equipment.report";
 
@@ -107,14 +107,14 @@ public static class Permissions
     public const string EquipmentApprove = "equipment.approve";
 
     /// <summary>
-    /// Kỹ thuật viên Phòng CNTT: xem mọi thiết bị, xử lý phiếu sửa chữa được giao, làm lệnh bảo trì, quét kiểm kê, cập nhật cấu hình
-    /// máy.
+    /// Kỹ thuật viên (CNTT hoặc thiết bị y tế): xem mọi thiết bị, xử lý phiếu sửa chữa được giao, làm lệnh bảo trì, quét kiểm kê,
+    /// cập nhật cấu hình máy.
     /// </summary>
     public const string EquipmentRepair = "equipment.repair";
 
     /// <summary>
-    /// Phòng CNTT: quản lý tài sản, loại thiết bị, tham số; tiếp nhận và giao phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt
-    /// điều chuyển bước Phòng CNTT; lập và hoàn tất thanh lý.
+    /// Phòng quản lý thiết bị (Phòng CNTT, Phòng Vật tư – Thiết bị y tế): quản lý tài sản, loại thiết bị, tham số; tiếp nhận và giao
+    /// phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt điều chuyển bước phòng quản lý; lập và hoàn tất thanh lý.
     /// </summary>
     public const string EquipmentManage = "equipment.manage";
 
@@ -138,7 +138,7 @@ public static class PermissionCatalog
     private const string TestingGroup = "Kiểm thử";
     private const string QcGroup = "Nội kiểm đường huyết";
     private const string CriticalGroup = "Kết quả nguy cấp";
-    private const string EquipmentGroup = "Thiết bị CNTT";
+    private const string EquipmentGroup = "Trang thiết bị";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -178,8 +178,8 @@ public static class PermissionCatalog
         new(Permissions.CriticalManage, "QLCL: danh mục và thông số vận hành kết quả nguy cấp", CriticalGroup),
         new(Permissions.EquipmentReport, "Khoa: xem thiết bị của khoa, báo hỏng, nghiệm thu phiếu sửa chữa do mình báo", EquipmentGroup),
         new(Permissions.EquipmentApprove, "Trưởng khoa: nghiệm thu phiếu sửa chữa của khoa, duyệt điều chuyển tài sản của khoa", EquipmentGroup),
-        new(Permissions.EquipmentRepair, "Kỹ thuật viên CNTT: xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy", EquipmentGroup),
-        new(Permissions.EquipmentManage, "Phòng CNTT: quản lý tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý", EquipmentGroup),
+        new(Permissions.EquipmentRepair, "Kỹ thuật viên (CNTT, thiết bị y tế): xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy", EquipmentGroup),
+        new(Permissions.EquipmentManage, "Phòng quản lý thiết bị (CNTT, VT-TBYT): quản lý tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý", EquipmentGroup),
         new(Permissions.EquipmentDirector, "Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện", EquipmentGroup),
     ];
 

@@ -21,7 +21,7 @@ import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { AssetFormModal, ConfigurationModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
-import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { AssetStatusTag, EquipmentGroupTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
 import { MaintenanceDue, MaintenanceStatusTag } from './MaintenanceParts'
 import { RepairStatusTag } from './RepairParts'
 import { ReportRepairModal } from './RepairModals'
@@ -113,6 +113,7 @@ export function AssetDetailPage() {
     return <Spin style={{ display: 'block', padding: 48 }} />
   }
 
+  const hasConfiguration = CONFIGURATION_FIELDS.some((f) => data.configuration[f.key])
   // Báo hỏng khi thiết bị ở trạng thái nhập tay (trong kho, đang dùng, hỏng) và không có phiếu chưa xong (máy chủ cũng kiểm tra).
   const canReport = repairList !== undefined && MANUAL_ASSET_STATUSES.includes(data.status) && openRepair === undefined
   const closeReport = () => {
@@ -174,7 +175,12 @@ export function AssetDetailPage() {
       <Card title="Thông tin tài sản" size="small" style={{ marginBottom: 16 }}>
         <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}>
           <Descriptions.Item label="Mã tài sản">{data.code}</Descriptions.Item>
-          <Descriptions.Item label="Loại thiết bị">{data.typeName}</Descriptions.Item>
+          <Descriptions.Item label="Loại thiết bị">
+            <Space size={4} wrap>
+              <span>{data.typeName}</span>
+              <EquipmentGroupTag group={data.group} />
+            </Space>
+          </Descriptions.Item>
           <Descriptions.Item label="Trạng thái">
             <AssetStatusTag status={data.status} />
           </Descriptions.Item>
@@ -200,8 +206,10 @@ export function AssetDetailPage() {
           </Descriptions.Item>
         </Descriptions>
       </Card>
+      {/* Thiết bị y tế thường không có cấu hình máy tính: chỉ hiện thẻ khi đã ghi (ví dụ IP của máy nối mạng). */}
+      {data.group === 'It' || hasConfiguration ? (
       <Card title="Cấu hình máy" size="small" style={{ marginBottom: 16 }}>
-        {CONFIGURATION_FIELDS.some((f) => data.configuration[f.key]) ? (
+        {hasConfiguration ? (
           <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}>
             {CONFIGURATION_FIELDS.map((f) => (
               <Descriptions.Item key={f.key} label={f.label} span={f.multiline ? 'filled' : undefined}>
@@ -213,6 +221,7 @@ export function AssetDetailPage() {
           <Typography.Text type="secondary">Chưa ghi cấu hình máy.</Typography.Text>
         )}
       </Card>
+      ) : null}
       <Card
         title="Phiếu sửa chữa"
         size="small"

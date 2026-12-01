@@ -115,7 +115,7 @@ export function CreateTransferModal({ onClose }: { onClose: () => void }) {
       <ErrorList errors={errors} />
       <Typography.Paragraph type="secondary">
         Các tài sản trong một phiếu phải cùng nơi đi. Phiếu duyệt lần lượt: trưởng khoa đi (khi tài sản ở khoa và người lập không phải
-        trưởng khoa đó), Phòng CNTT, lãnh đạo (khi tổng nguyên giá từ ngưỡng tham số). Người lập không tự duyệt.
+        trưởng khoa đó), phòng quản lý thiết bị, lãnh đạo (khi tổng nguyên giá từ ngưỡng tham số). Người lập không tự duyệt.
       </Typography.Paragraph>
       <Form
         form={form}
@@ -147,8 +147,8 @@ export function CreateTransferModal({ onClose }: { onClose: () => void }) {
             aria-label="Tài sản"
           />
         </Form.Item>
-        <Form.Item name="toDepartmentId" label="Nơi đến" rules={[{ required: true, message: 'Chọn khoa nhận (hoặc kho Phòng CNTT).' }]}>
-          <Select showSearch optionFilterProp="label" options={destinations} placeholder="Khoa nhận hoặc kho Phòng CNTT" aria-label="Nơi đến" />
+        <Form.Item name="toDepartmentId" label="Nơi đến" rules={[{ required: true, message: 'Chọn khoa nhận (hoặc kho thiết bị).' }]}>
+          <Select showSearch optionFilterProp="label" options={destinations} placeholder="Khoa nhận hoặc kho thiết bị" aria-label="Nơi đến" />
         </Form.Item>
         <Form.Item name="toLocation" label="Vị trí mới" extra="Phòng, quầy đặt máy ở nơi đến; để trống thì xóa vị trí cũ khi bàn giao.">
           <Input maxLength={200} />

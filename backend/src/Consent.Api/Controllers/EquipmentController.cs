@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Consent.Api.Controllers;
 
 /// <summary>
-/// Phân hệ thiết bị CNTT (quyết định 70): loại thiết bị, tham số, tài sản (hồ sơ, cấu hình, dòng thời gian, tem QR). Phạm vi xem
-/// theo khoa do nghiệp vụ kiểm tra: Phòng CNTT, kỹ thuật viên, lãnh đạo thấy mọi khoa; nhân viên khoa thấy thiết bị của khoa mình.
+/// Phân hệ trang thiết bị (quyết định 70; CNTT và y tế, quyết định 74): loại thiết bị, tham số, tài sản (hồ sơ, cấu hình, dòng thời
+/// gian, tem QR). Phạm vi xem theo khoa do nghiệp vụ kiểm tra: phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo thấy mọi khoa; nhân
+/// viên khoa thấy thiết bị của khoa mình.
 /// </summary>
 [ApiController]
 [Route("api/v1/equipment")]
@@ -43,7 +44,10 @@ public sealed class EquipmentController(
     public async Task<IActionResult> UpdateSettings(EquipmentSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await settings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
-    /// <summary>Tài sản theo phạm vi khoa: tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, địa chỉ IP.</summary>
+    /// <summary>
+    /// Tài sản theo phạm vi khoa: tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, địa chỉ IP; lọc theo khoa, loại, trạng
+    /// thái, nhóm CNTT hoặc y tế (quyết định 74).
+    /// </summary>
     [HttpGet("assets")]
     public async Task<IActionResult> ListAssets(
         [FromQuery] string? search,
@@ -53,9 +57,10 @@ public sealed class EquipmentController(
         [FromQuery] AssetStatus? status,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] EquipmentGroup? group = null,
         CancellationToken cancellationToken = default) =>
         this.ToActionResult(await assets.ListAsync(
-            new AssetListQuery(search, departmentId, warehouse, typeId, status, page, pageSize), cancellationToken).ConfigureAwait(false));
+            new AssetListQuery(search, departmentId, warehouse, typeId, status, page, pageSize, group), cancellationToken).ConfigureAwait(false));
 
     /// <summary>Excel các tài sản theo bộ lọc của danh sách (phạm vi khoa như khi xem), cột như file mẫu nhập (quyết định 72).</summary>
     [HttpGet("assets/export")]
@@ -66,10 +71,11 @@ public sealed class EquipmentController(
         [FromQuery] bool warehouse,
         [FromQuery] Guid? typeId,
         [FromQuery] AssetStatus? status,
+        [FromQuery] EquipmentGroup? group,
         CancellationToken cancellationToken)
     {
         var result = await spreadsheets.ExportAsync(
-            new AssetListQuery(search, departmentId, warehouse, typeId, status), cancellationToken).ConfigureAwait(false);
+            new AssetListQuery(search, departmentId, warehouse, typeId, status, Group: group), cancellationToken).ConfigureAwait(false);
         Response.Headers.CacheControl = "no-store";
         return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
     }

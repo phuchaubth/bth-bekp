@@ -2,7 +2,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { PagedResult } from './admin'
 import { apiGetFile, apiRequest } from './http'
 
-/** Thiết bị CNTT (quyết định 70): hồ sơ tài sản, cấu hình máy, dòng thời gian, tem QR, danh mục loại, tham số. */
+/**
+ * Trang thiết bị (quyết định 70; CNTT và y tế, quyết định 74): hồ sơ tài sản, cấu hình máy, dòng thời gian, tem QR, danh mục loại,
+ * tham số.
+ */
 export type AssetStatus = 'InStock' | 'InUse' | 'Broken' | 'UnderRepair' | 'PendingDisposal' | 'Disposed'
 
 export type AssetEventKind =
@@ -49,10 +52,21 @@ export const ASSET_EVENT_LABELS: Record<AssetEventKind, string> = {
   Inventory: 'Kiểm kê',
 }
 
+/** Nhóm thiết bị (quyết định 74): CNTT do Phòng CNTT quản lý, y tế do Phòng Vật tư – Thiết bị y tế quản lý. */
+export type EquipmentGroup = 'It' | 'Medical'
+
+export const EQUIPMENT_GROUPS: EquipmentGroup[] = ['It', 'Medical']
+
+export const EQUIPMENT_GROUP_LABELS: Record<EquipmentGroup, string> = {
+  It: 'CNTT',
+  Medical: 'Y tế',
+}
+
 export interface EquipmentType {
   id: string
   code: string
   name: string
+  group: EquipmentGroup
   /** Có ổ lưu trữ dữ liệu: thanh lý phải có biên bản tháo, hủy ổ. */
   hasStorage: boolean
   lifespanYears: number
@@ -64,6 +78,7 @@ export interface EquipmentType {
 export interface SaveEquipmentTypeInput {
   code: string
   name: string
+  group: EquipmentGroup
   hasStorage: boolean
   lifespanYears: number
   isActive?: boolean
@@ -103,9 +118,11 @@ export interface AssetListItem {
   name: string
   typeId: string
   typeName: string
+  /** Nhóm của loại thiết bị. */
+  group: EquipmentGroup
   model: string | null
   serialNumber: string | null
-  /** Trống: tài sản trong kho Phòng CNTT. */
+  /** Trống: tài sản trong kho thiết bị. */
   departmentId: string | null
   departmentName: string | null
   location: string | null
@@ -133,6 +150,7 @@ export interface AssetDetail {
   name: string
   typeId: string
   typeName: string
+  group: EquipmentGroup
   typeHasStorage: boolean
   manufacturer: string | null
   model: string | null
@@ -159,9 +177,9 @@ export interface AssetDetail {
   updatedAtUtc: string
   /** Mới nhất trước. */
   events: AssetEvent[]
-  /** Phòng CNTT sửa hồ sơ. */
+  /** Phòng quản lý thiết bị sửa hồ sơ. */
   canEdit: boolean
-  /** Phòng CNTT, kỹ thuật viên sửa cấu hình máy. */
+  /** Phòng quản lý thiết bị, kỹ thuật viên sửa cấu hình máy. */
   canEditConfiguration: boolean
 }
 
@@ -173,7 +191,7 @@ export interface SaveAssetInput {
   manufacturer: string | null
   model: string | null
   serialNumber: string | null
-  /** Trống: trong kho Phòng CNTT. */
+  /** Trống: trong kho thiết bị. */
   departmentId: string | null
   location: string | null
   assignedTo: string | null
@@ -232,13 +250,14 @@ export interface EquipmentSettings {
   updatedBy: string | null
 }
 
-/** Bộ lọc danh sách tài sản; `warehouse` chỉ lấy tài sản trong kho Phòng CNTT. */
+/** Bộ lọc danh sách tài sản; `warehouse` chỉ lấy tài sản trong kho thiết bị; `group` là nhóm CNTT hoặc y tế. */
 export interface AssetFilter {
   search?: string
   departmentId?: string
   warehouse?: boolean
   typeId?: string
   status?: AssetStatus
+  group?: EquipmentGroup
 }
 
 export interface AssetListQuery extends AssetFilter {
@@ -268,7 +287,7 @@ export interface AssetImportRow {
   code: string | null
   name: string
   typeName: string
-  /** Null: kho Phòng CNTT. */
+  /** Null: kho thiết bị. */
   departmentName: string | null
   status: AssetStatus
 }
@@ -355,7 +374,7 @@ export const REPAIR_STATUS_COLORS: Record<RepairStatus, string> = {
 }
 
 export const REPAIR_METHOD_LABELS: Record<RepairMethod, string> = {
-  InHouse: 'Tự sửa (Phòng CNTT)',
+  InHouse: 'Bệnh viện tự sửa',
   Warranty: 'Bảo hành hãng',
   Outsourced: 'Thuê ngoài',
 }
@@ -488,6 +507,8 @@ export interface RepairListQuery {
   mine?: boolean
   assetId?: string
   priority?: RepairPriority
+  /** Nhóm CNTT hoặc y tế của thiết bị (quyết định 74). */
+  group?: EquipmentGroup
   page: number
   pageSize: number
 }
@@ -565,6 +586,7 @@ function repairQueryString(query: RepairListQuery): string {
   if (query.mine) params.set('mine', 'true')
   if (query.assetId) params.set('assetId', query.assetId)
   if (query.priority) params.set('priority', query.priority)
+  if (query.group) params.set('group', query.group)
   return params.toString()
 }
 
@@ -584,6 +606,7 @@ function assetFilterParams(query: AssetFilter): URLSearchParams {
   if (query.warehouse) params.set('warehouse', 'true')
   if (query.typeId) params.set('typeId', query.typeId)
   if (query.status) params.set('status', query.status)
+  if (query.group) params.set('group', query.group)
   return params
 }
 

@@ -110,7 +110,7 @@ public sealed class EquipmentDisposalServiceTests
         Assert.Equal("serial", missingSerial.Error!.FieldErrors!.Keys.Single());
         var recorded = Ok(await _ctx.CreateDisposalService().RecordDiskAsync(created.Id, _pc.Id, Disk(), CancellationToken.None));
         Assert.Equal(0, recorded.MissingDisks);
-        Assert.Equal(("WD-0001", "Kho Phòng CNTT"), (recorded.Items.Single(i => i.AssetId == _pc.Id).DiskSerial, recorded.Items.Single(i => i.AssetId == _pc.Id).DiskStoragePlace));
+        Assert.Equal(("WD-0001", "Kho thiết bị"), (recorded.Items.Single(i => i.AssetId == _pc.Id).DiskSerial, recorded.Items.Single(i => i.AssetId == _pc.Id).DiskStoragePlace));
         Assert.Equal(ErrorType.Forbidden, (await _ctx.CreateDisposalService().ApproveAsync(created.Id, new ApproveDisposalRequest("12/QĐ-BV", new DateOnly(2026, 12, 5)), CancellationToken.None)).Error!.Type);
 
         ActAsDirector();

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
 
-/// <summary>Kho tài sản CNTT (quyết định 70).</summary>
+/// <summary>Kho tài sản (quyết định 70; thiết bị CNTT và y tế, quyết định 74).</summary>
 internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepository
 {
     public void Add(EquipmentType type) => db.EquipmentTypes.Add(type);
@@ -121,6 +121,11 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
         if (search.Status is { } status)
         {
             query = query.Where(a => a.Status == status);
+        }
+
+        if (search.Group is { } group)
+        {
+            query = query.Where(a => db.EquipmentTypes.Any(t => t.Id == a.TypeId && t.Group == group));
         }
 
         if (search.Text is { } text)

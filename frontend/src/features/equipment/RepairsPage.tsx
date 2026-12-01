@@ -10,6 +10,7 @@ import {
   assetCodeFromScan,
   useRepairSummary,
   useRepairs,
+  type EquipmentGroup,
   type RepairListItem,
   type RepairPriority,
   type RepairView,
@@ -23,6 +24,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { useEquipmentAccess } from './equipmentAccess'
 import './equipment.css'
 import { WAREHOUSE_LABEL } from './EquipmentParts'
+import { GROUP_OPTIONS, parseGroup } from './equipmentGroups'
 import { DueText, RankList, RepairPriorityTag, RepairStatusTag } from './RepairParts'
 
 const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
@@ -51,8 +53,9 @@ export function RepairsPage() {
   const rawPriority = params.get('muc') as RepairPriority | null
   const priority = rawPriority && rawPriority in REPAIR_PRIORITY_LABELS ? rawPriority : undefined
   const mine = params.get('cuatoi') === '1'
+  const group = parseGroup(params.get('nhom'))
   const page = Math.max(1, Number(params.get('trang')) || 1)
-  const repairs = useRepairs({ search, view, departmentId, priority, mine, page, pageSize: PAGE_SIZE })
+  const repairs = useRepairs({ search, view, departmentId, priority, mine, group, page, pageSize: PAGE_SIZE })
   const summary = useRepairSummary()
   const departments = useDepartments(true)
 
@@ -192,6 +195,15 @@ export function RepairsPage() {
             onChange={(value: RepairPriority | undefined) => setParam({ muc: value })}
             aria-label="Mức ưu tiên"
           />
+          <Select
+            allowClear
+            placeholder="Mọi nhóm"
+            style={{ minWidth: 130 }}
+            options={GROUP_OPTIONS}
+            value={group}
+            onChange={(value: EquipmentGroup | undefined) => setParam({ nhom: value })}
+            aria-label="Nhóm thiết bị"
+          />
           {technician ? (
             <Checkbox checked={mine} onChange={(e) => setParam({ cuatoi: e.target.checked ? '1' : undefined })}>
               Phiếu của tôi
@@ -245,7 +257,7 @@ export function RepairsPage() {
               if (code) {
                 reportCode(code)
               } else {
-                void message.error('Mã QR này không phải tem thiết bị CNTT.')
+                void message.error('Mã QR này không phải tem thiết bị của phần mềm.')
               }
             }}
           />

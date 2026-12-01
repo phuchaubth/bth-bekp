@@ -29,7 +29,7 @@ public sealed class DisposalService(
     ICurrentUser currentUser,
     IClock clock)
 {
-    private const string Warehouse = "Kho Phòng CNTT";
+    private const string Warehouse = EquipmentText.Warehouse;
 
     private static readonly DisposalStatus[] ActiveStatuses = [DisposalStatus.PendingApproval, DisposalStatus.Approved];
 
@@ -166,7 +166,7 @@ public sealed class DisposalService(
         ArgumentNullException.ThrowIfNull(request);
         if (!CanWork)
         {
-            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT ghi nhận tháo ổ lưu trữ.");
+            return Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị ghi nhận tháo ổ lưu trữ.");
         }
 
         var disposal = await disposals.GetAsync(id, cancellationToken).ConfigureAwait(false);
@@ -437,9 +437,9 @@ public sealed class DisposalService(
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
-    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Thanh lý dành cho Phòng CNTT, kỹ thuật viên, lãnh đạo.");
+    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Thanh lý dành cho phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo.");
 
-    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT lập, hủy hồ sơ và ghi giảm thanh lý.");
+    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị lập, hủy hồ sơ và ghi giảm thanh lý.");
 
     private static Error DirectorOnly() => Error.Forbidden("equipment.forbidden", "Lãnh đạo duyệt hồ sơ thanh lý.");
 

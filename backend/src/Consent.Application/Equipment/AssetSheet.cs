@@ -65,7 +65,7 @@ public static partial class AssetSheet
         new(AssetSheetField.SerialNumber, "Số serial", TabularCellKind.Text, 18, false, false,
             "Không trùng tài sản đã có, không lặp trong file (tránh nhập một máy hai lần). Ghi dạng chữ để Excel không làm tròn số dài."),
         new(AssetSheetField.Department, "Khoa sử dụng", TabularCellKind.Text, 24, false, false,
-            "Mã khoa hoặc tên khoa (xem danh sách khoa bên dưới). Để trống là kho Phòng CNTT."),
+            "Mã khoa hoặc tên khoa (xem danh sách khoa bên dưới). Để trống là kho thiết bị (chưa giao khoa nào)."),
         new(AssetSheetField.Location, "Vị trí đặt", TabularCellKind.Text, 22, false, false, null),
         new(AssetSheetField.AssignedTo, "Người sử dụng", TabularCellKind.Text, 20, false, false, null),
         new(AssetSheetField.Status, "Trạng thái", TabularCellKind.Text, 14, false, false,

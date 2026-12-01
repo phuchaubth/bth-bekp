@@ -97,7 +97,7 @@ public sealed class EquipmentDisposalDomainTests
         Assert.Equal(("WD-0001", "Kỹ thuật viên (giả lập)", DisposalItem.DefaultStoragePlace, DiskHandling.Stored), (item.DiskSerial, item.DiskRemovedBy, item.DiskStoragePlace, item.DiskHandling));
         Assert.Empty(disposal.MissingDiskRecords);
         Assert.Equal(
-            "Tháo ổ lưu trữ của PC-01 (serial WD-0001), người tháo Kỹ thuật viên (giả lập), ngày 02/12/2026, lưu tại Kho Phòng CNTT.",
+            "Tháo ổ lưu trữ của PC-01 (serial WD-0001), người tháo Kỹ thuật viên (giả lập), ngày 02/12/2026, lưu tại Kho thiết bị.",
             disposal.Entries[^1].Text);
 
         disposal.RecordDisk(pc.Id, destroyed with { DestroyedOn = new DateOnly(2026, 12, 3), DestructionMinutes = "BB-01/2026" }, Technician, Now);

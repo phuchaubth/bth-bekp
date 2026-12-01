@@ -149,7 +149,7 @@ describe('Xuất, nhập Excel danh sách thiết bị', () => {
       expect(await within(dialog).findByText('File hợp lệ: 2 thiết bị. Xem lại rồi bấm Nhập 2 thiết bị.')).toBeInTheDocument()
       expect(within(dialog).queryByText(/File có lỗi/)).not.toBeInTheDocument()
       expect(within(dialog).getByText('Tự sinh')).toBeInTheDocument()
-      expect(within(dialog).getByText('Kho Phòng CNTT')).toBeInTheDocument()
+      expect(within(dialog).getByText('Kho thiết bị')).toBeInTheDocument()
       const listCalls = calls.filter((c) => c.path === '/api/v1/equipment/assets').length
 
       await user.click(within(dialog).getByRole('button', { name: 'Nhập 2 thiết bị' }))

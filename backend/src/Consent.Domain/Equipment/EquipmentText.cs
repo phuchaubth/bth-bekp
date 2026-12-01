@@ -6,6 +6,12 @@ namespace Consent.Domain.Equipment;
 /// <summary>Kiểm tra chữ dùng chung của phân hệ thiết bị: bỏ khoảng trắng đầu cuối, giới hạn độ dài, chuẩn hóa mã.</summary>
 public static partial class EquipmentText
 {
+    /// <summary>
+    /// Tên nơi của tài sản chưa giao khoa nào (khoa sử dụng trống): kho của phòng quản lý thiết bị (Phòng CNTT với thiết bị CNTT,
+    /// Phòng Vật tư – Thiết bị y tế với thiết bị y tế; quyết định 74). Trước quyết định 74 gọi là "Kho Phòng CNTT".
+    /// </summary>
+    public const string Warehouse = "Kho thiết bị";
+
     public static string Required(string? value, int maxLength, string name) =>
         Optional(value, maxLength, name) ?? throw new DomainException($"Nhập {LowerFirst(name)}.");
 

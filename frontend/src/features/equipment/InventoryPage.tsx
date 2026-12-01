@@ -62,12 +62,12 @@ function OpenModal({ onClose }: { onClose: () => void }) {
           />
         </Form.Item>
         <Form.Item name="includeWarehouse" valuePropName="checked">
-          <Checkbox>Gồm kho Phòng CNTT</Checkbox>
+          <Checkbox>Gồm kho thiết bị</Checkbox>
         </Form.Item>
         <Typography.Paragraph type="secondary">
           {chosen.length === 0 && !warehouse
-            ? 'Phạm vi: toàn viện (mọi khoa và kho Phòng CNTT).'
-            : 'Phạm vi: các khoa đã chọn' + (warehouse ? ' và kho Phòng CNTT.' : '.')}{' '}
+            ? 'Phạm vi: toàn viện (mọi khoa và kho thiết bị).'
+            : 'Phạm vi: các khoa đã chọn' + (warehouse ? ' và kho thiết bị.' : '.')}{' '}
           Lúc lập đợt, phần mềm chốt danh sách tài sản trên sổ để đối chiếu.
         </Typography.Paragraph>
         <Form.Item name="note" label="Ghi chú" extra="Ví dụ: số quyết định thành lập tổ kiểm kê.">
@@ -127,7 +127,7 @@ export function InventoryPage() {
       />
       <Typography.Paragraph type="secondary">
         Tổ kiểm kê mở đợt, quét tem QR trên thiết bị bằng camera điện thoại, máy tính bảng hoặc máy quét 2D. Kết quả không tự sửa hồ sơ
-        tài sản: Phòng CNTT xử lý chênh lệch sau khi khóa sổ.
+        tài sản: phòng quản lý thiết bị xử lý chênh lệch sau khi khóa sổ.
       </Typography.Paragraph>
       <Card>
         {inventories.isError ? <Alert type="error" showIcon title={errorMessage(inventories.error)} style={{ marginBottom: 16 }} /> : null}

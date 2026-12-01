@@ -10,8 +10,8 @@ using Consent.Shared;
 namespace Consent.Application.Equipment;
 
 /// <summary>
-/// Tham số phân hệ thiết bị CNTT (quyết định 70), Phòng CNTT chỉnh khi vận hành, không gán cứng trong mã (như ứng dụng Quản lý
-/// trang thiết bị CNTT).
+/// Tham số phân hệ trang thiết bị (quyết định 70, 74), phòng quản lý thiết bị chỉnh khi vận hành, không gán cứng trong mã (như ứng
+/// dụng Quản lý trang thiết bị CNTT).
 /// </summary>
 /// <param name="AssetCodePattern">Mẫu mã tài sản tự sinh (<see cref="AssetCodeFormat"/>).</param>
 /// <param name="AutoAssetCode">Để trống mã khi lập hồ sơ thì tự sinh theo mẫu; tắt thì bắt buộc nhập mã.</param>
@@ -28,6 +28,7 @@ namespace Consent.Application.Equipment;
 /// <param name="PauseSlaOnWait">Dừng đồng hồ SLA khi chờ linh kiện, gửi hãng.</param>
 /// <param name="AutoAcceptDays">Phiếu hoàn thành quá bấy nhiêu ngày mà khoa không phản hồi thì tự nghiệm thu; 0 là tắt.</param>
 /// <param name="TransferDirectorThreshold">Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02).</param>
+/// <param name="InspectionWarnDays">Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc khi quá hạn.</param>
 public sealed record EquipmentSettings(
     string AssetCodePattern,
     bool AutoAssetCode,
@@ -43,8 +44,11 @@ public sealed record EquipmentSettings(
     string WorkDays,
     bool PauseSlaOnWait,
     int AutoAcceptDays,
-    decimal TransferDirectorThreshold)
+    decimal TransferDirectorThreshold,
+    int InspectionWarnDays = EquipmentSettings.DefaultInspectionWarnDays)
 {
+    public const int DefaultInspectionWarnDays = 30;
+
     public const string KeyPrefix = SettingKeys.EquipmentPrefix;
 
     public static EquipmentSettings Default { get; } = new(
@@ -62,13 +66,15 @@ public sealed record EquipmentSettings(
         WorkDays: "1,2,3,4,5,6",
         PauseSlaOnWait: true,
         AutoAcceptDays: 3,
-        TransferDirectorThreshold: 30_000_000m);
+        TransferDirectorThreshold: 30_000_000m,
+        InspectionWarnDays: DefaultInspectionWarnDays);
 
     /// <summary>Giới hạn của từng tham số số nguyên (tên khóa, nhỏ nhất, lớn nhất, tên hiển thị).</summary>
     internal static IReadOnlyList<(string Key, int Min, int Max, string Name)> Ranges { get; } =
     [
         (nameof(WarrantyWarnDays), 0, 365, "Báo sắp hết bảo hành trước"),
         (nameof(AutoAcceptDays), 0, 30, "Tự nghiệm thu sau"),
+        (nameof(InspectionWarnDays), 0, 365, "Nhắc kiểm định trước"),
     ];
 
     /// <summary>Giới hạn của từng tham số số thập phân.</summary>
@@ -138,7 +144,8 @@ public sealed record EquipmentSettings(
             Text(nameof(WorkDays), d.WorkDays, w => ParseWorkDays(w) is not null),
             Bool(nameof(PauseSlaOnWait), d.PauseSlaOnWait),
             Int(nameof(AutoAcceptDays), d.AutoAcceptDays),
-            Dec(nameof(TransferDirectorThreshold), d.TransferDirectorThreshold));
+            Dec(nameof(TransferDirectorThreshold), d.TransferDirectorThreshold),
+            Int(nameof(InspectionWarnDays), d.InspectionWarnDays));
     }
 
     /// <summary>Số giờ xử lý theo mức ưu tiên (tính hạn phiếu sửa chữa).</summary>
@@ -172,6 +179,7 @@ public sealed record EquipmentSettings(
         [nameof(PauseSlaOnWait)] = PauseSlaOnWait ? "true" : "false",
         [nameof(AutoAcceptDays)] = AutoAcceptDays.ToString(CultureInfo.InvariantCulture),
         [nameof(TransferDirectorThreshold)] = Number(TransferDirectorThreshold),
+        [nameof(InspectionWarnDays)] = InspectionWarnDays.ToString(CultureInfo.InvariantCulture),
     };
 
     /// <summary>Chuẩn hóa chữ do người dùng gửi (bỏ khoảng trắng, sắp thứ tự ngày làm việc) trước khi kiểm tra, lưu.</summary>
@@ -192,6 +200,7 @@ public sealed record EquipmentSettings(
         {
             [nameof(WarrantyWarnDays)] = WarrantyWarnDays,
             [nameof(AutoAcceptDays)] = AutoAcceptDays,
+            [nameof(InspectionWarnDays)] = InspectionWarnDays,
         };
         foreach (var (key, min, max, name) in Ranges)
         {
@@ -297,7 +306,8 @@ public sealed record EquipmentSettingsRequest(
     string? WorkDays,
     bool? PauseSlaOnWait,
     int? AutoAcceptDays,
-    decimal? TransferDirectorThreshold = null)
+    decimal? TransferDirectorThreshold = null,
+    int? InspectionWarnDays = null)
 {
     public EquipmentSettings ApplyTo(EquipmentSettings current)
     {
@@ -317,14 +327,15 @@ public sealed record EquipmentSettingsRequest(
             WorkDays ?? current.WorkDays,
             PauseSlaOnWait ?? current.PauseSlaOnWait,
             AutoAcceptDays ?? current.AutoAcceptDays,
-            TransferDirectorThreshold ?? current.TransferDirectorThreshold);
+            TransferDirectorThreshold ?? current.TransferDirectorThreshold,
+            InspectionWarnDays ?? current.InspectionWarnDays);
     }
 }
 
 /// <summary>Tham số kèm lần sửa cuối.</summary>
 public sealed record EquipmentSettingsDto(EquipmentSettings Values, DateTimeOffset? UpdatedAtUtc, string? UpdatedBy);
 
-/// <summary>Đọc và sửa tham số thiết bị CNTT; mỗi lần sửa ghi nhật ký giá trị cũ và mới.</summary>
+/// <summary>Đọc và sửa tham số trang thiết bị; mỗi lần sửa ghi nhật ký giá trị cũ và mới.</summary>
 public sealed class EquipmentSettingsService(
     ISystemSettingRepository settings,
     IUserRepository users,
@@ -347,7 +358,7 @@ public sealed class EquipmentSettingsService(
     {
         if (!EquipmentAccess.CanUse(currentUser))
         {
-            return Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+            return Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
         }
 
         return ToDto(await settings.GetAllAsync(cancellationToken).ConfigureAwait(false));
@@ -359,7 +370,7 @@ public sealed class EquipmentSettingsService(
         ArgumentNullException.ThrowIfNull(request);
         if (!currentUser.HasPermission(Permissions.EquipmentManage))
         {
-            return Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT được sửa tham số thiết bị.");
+            return Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị được sửa tham số thiết bị.");
         }
 
         var current = await CurrentAsync(cancellationToken).ConfigureAwait(false);
@@ -371,7 +382,7 @@ public sealed class EquipmentSettingsService(
         ArgumentNullException.ThrowIfNull(request);
         if (!currentUser.HasPermission(Permissions.EquipmentManage))
         {
-            return Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT được sửa tham số thiết bị.");
+            return Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị được sửa tham số thiết bị.");
         }
 
         var cleaned = request.Normalized();

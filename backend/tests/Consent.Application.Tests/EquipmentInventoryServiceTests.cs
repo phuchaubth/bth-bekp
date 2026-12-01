@@ -96,11 +96,11 @@ public sealed class EquipmentInventoryServiceTests
         Assert.Equal(2, ward.Results[InventoryResult.Pending]);
 
         var withWarehouse = await OpenAsync([_ward.Id], warehouse: true);
-        Assert.Equal("Khoa Nội tổng hợp, Kho Phòng CNTT", withWarehouse.ScopeLabel);
+        Assert.Equal("Khoa Nội tổng hợp, Kho thiết bị", withWarehouse.ScopeLabel);
         Assert.Equal(3, withWarehouse.Lines.Count);
 
         var hospital = await OpenAsync();
-        Assert.Equal("Toàn viện (mọi khoa và kho Phòng CNTT)", hospital.ScopeLabel);
+        Assert.Equal("Toàn viện (mọi khoa và kho thiết bị)", hospital.ScopeLabel);
         Assert.Equal(4, hospital.Lines.Count);
         Assert.Equal(new InventoryActionsDto(true, true), hospital.Actions);
 
@@ -125,7 +125,7 @@ public sealed class EquipmentInventoryServiceTests
         Assert.Equal((InventoryResult.WrongLocation, true, true), (moved.Line.Result, moved.Again, moved.Line.WrongCondition));
 
         var stored = await ScanAsync(audit.Id, "MIN-NOI-01", warehouse: true, condition: InventoryCondition.Broken);
-        Assert.Equal(("Kho Phòng CNTT", InventoryResult.WrongLocation), (stored.Line.FoundDepartmentName, stored.Line.Result));
+        Assert.Equal(("Kho thiết bị", InventoryResult.WrongLocation), (stored.Line.FoundDepartmentName, stored.Line.Result));
 
         var outside = await ScanAsync(audit.Id, "PC-NGOAI-01");
         Assert.Equal((false, InventoryResult.Extra, "Khoa Ngoại tổng hợp"), (outside.Line.Listed, outside.Line.Result, outside.Line.FoundDepartmentName));

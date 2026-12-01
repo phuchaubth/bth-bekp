@@ -10,7 +10,7 @@ using Consent.Shared;
 
 namespace Consent.Application.Equipment;
 
-/// <summary>Điều kiện lọc danh sách tài sản trên giao diện.</summary>
+/// <summary>Điều kiện lọc danh sách tài sản trên giao diện; <paramref name="Group"/> là nhóm CNTT hoặc y tế (quyết định 74).</summary>
 public sealed record AssetListQuery(
     string? Search,
     Guid? DepartmentId,
@@ -18,11 +18,12 @@ public sealed record AssetListQuery(
     Guid? TypeId,
     AssetStatus? Status,
     int Page = 1,
-    int PageSize = Paging.DefaultPageSize);
+    int PageSize = Paging.DefaultPageSize,
+    EquipmentGroup? Group = null);
 
 /// <summary>
-/// Tài sản CNTT (quyết định 70): danh sách và hồ sơ theo phạm vi khoa, Phòng CNTT lập và sửa hồ sơ (mã tự sinh theo mẫu), kỹ thuật
-/// viên cập nhật cấu hình, in tem QR. Mọi thay đổi ghi vào dòng thời gian của tài sản và nhật ký hệ thống.
+/// Tài sản (quyết định 70; thiết bị CNTT và y tế, quyết định 74): danh sách và hồ sơ theo phạm vi khoa, phòng quản lý thiết bị lập
+/// và sửa hồ sơ (mã tự sinh theo mẫu), kỹ thuật viên cập nhật cấu hình, in tem QR. Mọi thay đổi ghi vào dòng thời gian của tài sản và nhật ký hệ thống.
 /// </summary>
 public sealed class AssetService(
     IEquipmentRepository equipment,
@@ -40,11 +41,11 @@ public sealed class AssetService(
     /// <summary>Số tem tối đa một lần in.</summary>
     public const int LabelLimit = 200;
 
-    private const string Warehouse = "Kho Phòng CNTT";
+    private const string Warehouse = EquipmentText.Warehouse;
 
-    private static readonly Error NoAccess = Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+    private static readonly Error NoAccess = Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
     private static readonly Error OtherDepartment = Error.Forbidden("equipment.other_department", "Thiết bị thuộc khoa khác, không xem được.");
-    private static readonly Error ManageOnly = Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT được lập, sửa hồ sơ tài sản.");
+    private static readonly Error ManageOnly = Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị được lập, sửa hồ sơ tài sản.");
     private static readonly Error NotFound = Error.NotFound("equipment.asset_not_found", "Không tìm thấy tài sản.");
 
     private bool CanManage => currentUser.HasPermission(Permissions.EquipmentManage);
@@ -74,7 +75,8 @@ public sealed class AssetService(
             query.TypeId,
             query.Status,
             page,
-            pageSize);
+            pageSize,
+            query.Group is { } group && Enum.IsDefined(group) ? group : null);
         var found = await equipment.SearchAssetsAsync(search, cancellationToken).ConfigureAwait(false);
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         var types = (await equipment.ListTypesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id);
@@ -86,6 +88,7 @@ public sealed class AssetService(
                 a.Name,
                 a.TypeId,
                 types.TryGetValue(a.TypeId, out var type) ? type.Name : string.Empty,
+                type?.Group ?? EquipmentGroup.It,
                 a.Model,
                 a.SerialNumber,
                 a.DepartmentId,
@@ -131,13 +134,13 @@ public sealed class AssetService(
             : await ToDetailAsync(asset, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Dữ liệu in tem QR của các tài sản đã chọn (Phòng CNTT), theo thứ tự mã.</summary>
+    /// <summary>Dữ liệu in tem QR của các tài sản đã chọn (phòng quản lý thiết bị), theo thứ tự mã.</summary>
     public async Task<Result<IReadOnlyList<AssetLabelDto>>> LabelsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (!CanManage)
         {
-            return Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT in tem tài sản.");
+            return Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị in tem tài sản.");
         }
 
         if (ids.Count is 0 or > LabelLimit)
@@ -251,13 +254,13 @@ public sealed class AssetService(
         }
     }
 
-    /// <summary>Cập nhật cấu hình máy (Phòng CNTT, kỹ thuật viên), ví dụ sau khi nâng cấp RAM hoặc cài lại hệ điều hành.</summary>
+    /// <summary>Cập nhật cấu hình máy (phòng quản lý thiết bị, kỹ thuật viên), ví dụ sau khi nâng cấp RAM hoặc cài lại hệ điều hành.</summary>
     public async Task<Result<AssetDetailDto>> UpdateConfigurationAsync(Guid id, SaveAssetConfigurationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!CanConfigure)
         {
-            return Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT, kỹ thuật viên cập nhật cấu hình máy.");
+            return Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị, kỹ thuật viên cập nhật cấu hình máy.");
         }
 
         if (await equipment.GetAssetAsync(id, cancellationToken).ConfigureAwait(false) is not { } asset)
@@ -449,6 +452,7 @@ public sealed class AssetService(
             asset.Name,
             asset.TypeId,
             type?.Name ?? string.Empty,
+            type?.Group ?? EquipmentGroup.It,
             type?.HasStorage ?? false,
             asset.Manufacturer,
             asset.Model,

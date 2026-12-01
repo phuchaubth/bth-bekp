@@ -101,7 +101,7 @@ public static class RepairLabels
 
     public static string Method(RepairMethod method) => method switch
     {
-        RepairMethod.InHouse => "Tự sửa (Phòng CNTT)",
+        RepairMethod.InHouse => "Bệnh viện tự sửa",
         RepairMethod.Warranty => "Bảo hành hãng",
         RepairMethod.Outsourced => "Thuê ngoài",
         _ => method.ToString(),

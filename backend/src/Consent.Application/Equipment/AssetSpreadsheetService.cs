@@ -43,15 +43,15 @@ public sealed class AssetSpreadsheetService(
     /// <summary>Dòng tiêu đề tìm trong bấy nhiêu dòng đầu (file tự làm có thể có dòng tên bảng phía trên).</summary>
     private const int HeaderSearchRows = 10;
 
-    private const string Warehouse = "Kho Phòng CNTT";
+    private const string Warehouse = EquipmentText.Warehouse;
 
     /// <summary>Mã tạm hợp lệ để kiểm tra một dòng khi chưa sinh mã thật.</summary>
     private const string CheckCode = "KIEM-TRA";
 
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
-    private static readonly Error NoAccess = Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+    private static readonly Error NoAccess = Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
     private static readonly Error OtherDepartment = Error.Forbidden("equipment.other_department", "Thiết bị thuộc khoa khác, không xem được.");
-    private static readonly Error ManageOnly = Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT nhập danh sách tài sản.");
+    private static readonly Error ManageOnly = Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị nhập danh sách tài sản.");
 
     private bool CanManage => currentUser.HasPermission(Permissions.EquipmentManage);
 
@@ -125,7 +125,7 @@ public sealed class AssetSpreadsheetService(
         };
         guide.AddRange(AssetSheet.Columns.Where(c => c.Guide is not null).Select(c => new KeyValuePair<string, string>(c.Header, c.Guide!)));
         guide.Add(new("LOẠI THIẾT BỊ", types.Count == 0
-            ? "Chưa có loại nào: Phòng CNTT thêm loại ở Thiết bị → Danh mục và tham số trước khi nhập."
+            ? "Chưa có loại nào: phòng quản lý thiết bị thêm loại ở Trang thiết bị → Danh mục và tham số trước khi nhập."
             : "Ghi mã (cột trái) hoặc tên vào cột Loại thiết bị."));
         guide.AddRange(types.Select(t => new KeyValuePair<string, string>(t.Code, t.Name + (t.HasStorage ? " (có ổ lưu trữ)" : string.Empty))));
         guide.Add(new("KHOA", $"Ghi mã (cột trái) hoặc tên vào cột Khoa sử dụng; để trống là {Warehouse}."));

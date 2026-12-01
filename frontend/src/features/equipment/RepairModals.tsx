@@ -71,7 +71,7 @@ export function ReportRepairModal({
     form,
     (values) =>
       equipmentApi.report({ assetId, description: values.description.trim(), priority: values.priority, contactPhone: text(values.contactPhone) }),
-    'Đã báo hỏng. Phòng CNTT sẽ tiếp nhận.',
+    'Đã báo hỏng. Phòng quản lý thiết bị sẽ tiếp nhận.',
     (saved) => {
       onClose()
       onReported(saved)

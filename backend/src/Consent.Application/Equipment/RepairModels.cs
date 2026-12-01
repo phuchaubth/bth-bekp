@@ -79,8 +79,10 @@ public sealed record RepairSearch(
     Guid? AssetId,
     RepairPriority? Priority,
     int Page,
-    int PageSize);
+    int PageSize,
+    EquipmentGroup? Group = null);
 
+/// <summary>Lọc danh sách phiếu; <paramref name="Group"/> là nhóm CNTT hoặc y tế của thiết bị (quyết định 74).</summary>
 public sealed record RepairListQuery(
     string? Search,
     RepairView View = RepairView.Open,
@@ -89,7 +91,8 @@ public sealed record RepairListQuery(
     Guid? AssetId = null,
     RepairPriority? Priority = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    EquipmentGroup? Group = null);
 
 public sealed record ReportRepairRequest(Guid? AssetId, string? Description, RepairPriority? Priority, string? ContactPhone);
 

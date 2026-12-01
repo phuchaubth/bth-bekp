@@ -45,7 +45,7 @@ public sealed class EquipmentInventoryApiTests(SqlServerFixture sql) : IAsyncLif
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/inventories", technician, new { name = "Đợt" })).Status);
         var audit = await OkAsync(HttpMethod.Post, "/api/v1/equipment/inventories", it, new { name = "Kiểm kê cuối năm (giả lập)" });
         var id = audit.GetProperty("id").GetString();
-        Assert.Equal("Toàn viện (mọi khoa và kho Phòng CNTT)", audit.GetProperty("scopeLabel").GetString());
+        Assert.Equal("Toàn viện (mọi khoa và kho thiết bị)", audit.GetProperty("scopeLabel").GetString());
         Assert.Equal(
             ["DEMO-LAP-01", "DEMO-MIN-01", "DEMO-PC-01", "DEMO-PC-02", "DEMO-SW-01", "DEMO-UPS-01"],
             audit.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("code").GetString()));

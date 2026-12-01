@@ -15,6 +15,7 @@ import {
   useEquipmentTypes,
   type AssetListItem,
   type AssetStatus,
+  type EquipmentGroup,
 } from '../../api/equipment'
 import { useAuth } from '../../auth/authContext'
 import { PageHeader } from '../../components/PageHeader'
@@ -23,7 +24,8 @@ import { errorMessage } from '../../utils/formErrors'
 import { AssetImportModal } from './AssetImportModal'
 import { AssetFormModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
-import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { AssetStatusTag, EquipmentGroupTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { GROUP_OPTIONS, parseGroup } from './equipmentGroups'
 
 const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
 
@@ -33,9 +35,10 @@ const LABEL_LIMIT = 200
 const WAREHOUSE = 'kho'
 
 /**
- * Tài sản CNTT (quyết định 70): Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi khoa và kho; khoa xem thiết bị của khoa mình. Tìm theo
- * mã, tên, serial, vị trí, người sử dụng, tên máy, IP; quét mã QR trên tem để mở hồ sơ. Phòng CNTT lập hồ sơ, chọn tài sản để in tem.
- * Xuất Excel theo bộ lọc đang chọn; Phòng CNTT nhập danh sách từ Excel (quyết định 72).
+ * Tài sản (quyết định 70; thiết bị CNTT và y tế, quyết định 74): phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem mọi khoa và
+ * kho; khoa xem thiết bị của khoa mình. Tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, IP; lọc nhóm CNTT hoặc y tế; quét
+ * mã QR trên tem để mở hồ sơ. Phòng quản lý lập hồ sơ, chọn tài sản để in tem. Xuất Excel theo bộ lọc đang chọn; nhập danh sách từ
+ * Excel (quyết định 72).
  */
 export function AssetsPage() {
   const [params, setParams] = useSearchParams()
@@ -51,10 +54,18 @@ export function AssetsPage() {
   const search = params.get('q') ?? ''
   const place = params.get('khoa') ?? undefined
   const typeId = params.get('loai') ?? undefined
+  const group = parseGroup(params.get('nhom'))
   const rawStatus = params.get('tt') as AssetStatus | null
   const status = rawStatus && rawStatus in ASSET_STATUS_LABELS ? rawStatus : undefined
   const page = Math.max(1, Number(params.get('trang')) || 1)
-  const filter = { search, departmentId: place && place !== WAREHOUSE ? place : undefined, warehouse: place === WAREHOUSE, typeId, status }
+  const filter = {
+    search,
+    departmentId: place && place !== WAREHOUSE ? place : undefined,
+    warehouse: place === WAREHOUSE,
+    typeId,
+    status,
+    group,
+  }
   const assets = useAssets({ ...filter, page, pageSize: PAGE_SIZE })
   const exporting = useMutation({
     mutationFn: () => equipmentApi.exportAssets(filter),
@@ -113,7 +124,15 @@ export function AssetsPage() {
         </>
       ),
     },
-    { title: 'Loại', dataIndex: 'typeName' },
+    {
+      title: 'Loại',
+      render: (_, row) => (
+        <Space size={4} wrap>
+          <span>{row.typeName}</span>
+          <EquipmentGroupTag group={row.group} />
+        </Space>
+      ),
+    },
     {
       title: 'Khoa, vị trí',
       render: (_, row) => (
@@ -139,7 +158,7 @@ export function AssetsPage() {
   return (
     <>
       <PageHeader
-        title="Tài sản CNTT"
+        title="Tài sản"
         extra={
           <Space wrap>
             <Button icon={<QrcodeOutlined />} onClick={() => setScanning(true)}>
@@ -194,9 +213,21 @@ export function AssetsPage() {
           ) : null}
           <Select
             allowClear
+            placeholder="Mọi nhóm"
+            style={{ minWidth: 130 }}
+            options={GROUP_OPTIONS}
+            value={group}
+            // Đổi nhóm thì bỏ loại đang chọn nếu loại đó thuộc nhóm khác.
+            onChange={(value: EquipmentGroup | undefined) =>
+              setParam({ nhom: value, loai: value && types.data?.find((t) => t.id === typeId)?.group !== value ? undefined : typeId })
+            }
+            aria-label="Nhóm thiết bị"
+          />
+          <Select
+            allowClear
             placeholder="Mọi loại"
             style={{ minWidth: 180 }}
-            options={(types.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
+            options={(types.data ?? []).filter((t) => !group || t.group === group).map((t) => ({ value: t.id, label: t.name }))}
             value={typeId}
             onChange={(value: string | undefined) => setParam({ loai: value })}
             aria-label="Loại thiết bị"
@@ -255,7 +286,7 @@ export function AssetsPage() {
               if (code) {
                 openCode(code)
               } else {
-                void message.error('Mã QR này không phải tem thiết bị CNTT.')
+                void message.error('Mã QR này không phải tem thiết bị của phần mềm.')
               }
             }}
           />

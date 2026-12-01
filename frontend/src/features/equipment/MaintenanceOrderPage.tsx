@@ -237,7 +237,7 @@ export function MaintenanceOrderPage() {
           <ChecklistForm order={data} />
         ) : open ? (
           <>
-            <Typography.Paragraph type="secondary">Kỹ thuật viên Phòng CNTT ghi kết quả khi bảo trì.</Typography.Paragraph>
+            <Typography.Paragraph type="secondary">Kỹ thuật viên ghi kết quả khi bảo trì.</Typography.Paragraph>
             <ChecklistResult order={data} />
           </>
         ) : (

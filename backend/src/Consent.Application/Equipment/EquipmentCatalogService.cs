@@ -8,18 +8,18 @@ using Consent.Shared;
 namespace Consent.Application.Equipment;
 
 /// <summary>
-/// Danh mục loại thiết bị CNTT (quyết định 70): mọi tài khoản dùng phân hệ xem được (để lọc, chọn); chỉ Phòng CNTT thêm, sửa.
-/// Không xóa: hết dùng thì ngưng sử dụng.
+/// Danh mục loại thiết bị (quyết định 70), nhóm CNTT hoặc y tế (quyết định 74): mọi tài khoản dùng phân hệ xem được (để lọc,
+/// chọn); chỉ phòng quản lý thiết bị thêm, sửa. Không xóa: hết dùng thì ngưng sử dụng.
 /// </summary>
 public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUnitOfWork unitOfWork, ICurrentUser currentUser, IClock clock)
 {
-    private static readonly Error Forbidden = Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT được khai báo loại thiết bị.");
+    private static readonly Error Forbidden = Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị được khai báo loại thiết bị.");
 
     public async Task<Result<IReadOnlyList<EquipmentTypeDto>>> ListTypesAsync(CancellationToken cancellationToken)
     {
         if (!EquipmentAccess.CanUse(currentUser))
         {
-            return Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+            return Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
         }
 
         var counts = await equipment.CountAssetsByTypeAsync(cancellationToken).ConfigureAwait(false);
@@ -45,7 +45,12 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
         }
 
         var type = EquipmentType.Create(
-            request.Code!, request.Name!, request.HasStorage ?? false, request.LifespanYears ?? EquipmentType.DefaultLifespanYears, clock.UtcNow);
+            request.Code!,
+            request.Name!,
+            request.HasStorage ?? false,
+            request.LifespanYears ?? EquipmentType.DefaultLifespanYears,
+            clock.UtcNow,
+            request.Group ?? EquipmentGroup.It);
         equipment.Add(type);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(type, new Dictionary<Guid, int>());
@@ -72,6 +77,7 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
         type.Update(
             request.Code!,
             request.Name!,
+            request.Group ?? type.Group,
             request.HasStorage ?? type.HasStorage,
             request.LifespanYears ?? type.LifespanYears,
             request.IsActive ?? type.IsActive);
@@ -92,6 +98,11 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
             return Error.ValidationField("name", $"Tên loại thiết bị: 1 đến {EquipmentType.NameMaxLength} ký tự.");
         }
 
+        if (request.Group is { } group && !Enum.IsDefined(group))
+        {
+            return Error.ValidationField("group", "Chọn nhóm thiết bị CNTT hoặc y tế.");
+        }
+
         if (request.LifespanYears is < EquipmentType.MinLifespanYears or > EquipmentType.MaxLifespanYears)
         {
             return Error.ValidationField(
@@ -104,7 +115,7 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
     }
 
     private static EquipmentTypeDto ToDto(EquipmentType type, IReadOnlyDictionary<Guid, int> counts) =>
-        new(type.Id, type.Code, type.Name, type.HasStorage, type.LifespanYears, type.IsActive, counts.GetValueOrDefault(type.Id));
+        new(type.Id, type.Code, type.Name, type.Group, type.HasStorage, type.LifespanYears, type.IsActive, counts.GetValueOrDefault(type.Id));
 }
 
 /// <summary>Lỗi quy tắc nghiệp vụ của phân hệ thiết bị từ <see cref="DomainException"/>.</summary>

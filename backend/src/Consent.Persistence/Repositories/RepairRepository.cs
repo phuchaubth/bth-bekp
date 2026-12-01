@@ -86,6 +86,15 @@ internal sealed class RepairRepository(ConsentDbContext db) : IRepairRepository
             query = query.Where(t => t.Priority == priority);
         }
 
+        if (search.Group is { } group)
+        {
+            // Nhóm theo loại hiện tại của thiết bị (quyết định 74): đổi nhóm của loại thì phiếu cũ theo nhóm mới.
+            var assetIds = db.EquipmentAssets
+                .Where(a => db.EquipmentTypes.Any(t => t.Id == a.TypeId && t.Group == group))
+                .Select(a => a.Id);
+            query = query.Where(t => assetIds.Contains(t.AssetId));
+        }
+
         if (!string.IsNullOrEmpty(search.Text))
         {
             var text = search.Text;

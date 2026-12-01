@@ -60,7 +60,7 @@ describe('navigation', () => {
       'Báo cáo điều dưỡng',
       'Nội kiểm đường huyết',
       'Kết quả nguy cấp',
-      'Thiết bị CNTT',
+      'Trang thiết bị',
       'Nhật ký hệ thống',
       'Quản trị',
     ])
@@ -75,7 +75,7 @@ describe('navigation', () => {
     expect(labels('/')).toEqual(['Tổng quan'])
     expect(labels('/mau-phieu')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
     expect(labels('/mau-phieu/m-1/phien-ban')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
-    expect(labels('/thiet-bi/tai-san/a-1')).toEqual(['Thiết bị CNTT', 'Tài sản'])
+    expect(labels('/thiet-bi/tai-san/a-1')).toEqual(['Trang thiết bị', 'Tài sản'])
     expect(labels('/nhat-ky')).toEqual(['Nhật ký hệ thống'])
     expect(labels('/tai-khoan')).toEqual([])
     expect(labels('/bao-cao-x')).toEqual([])
@@ -136,7 +136,7 @@ describe('navigation', () => {
 
   it('thiết bị CNTT: mọi quyền thiết bị thấy Tài sản, Sửa chữa, Bảo trì định kỳ, Điều chuyển; Phòng CNTT, kỹ thuật viên, lãnh đạo thấy Kiểm kê, Thanh lý; chỉ Phòng CNTT thấy Danh mục và tham số (quyết định 70)', () => {
     const equipment = (granted: string[]) =>
-      filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Thiết bị CNTT')?.children?.map((c) => c.label)
+      filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Trang thiết bị')?.children?.map((c) => c.label)
     const everyone = ['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Điều chuyển']
 
     expect(equipment([Permissions.EquipmentReport])).toEqual(everyone)

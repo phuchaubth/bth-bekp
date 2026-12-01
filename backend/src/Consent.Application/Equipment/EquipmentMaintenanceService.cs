@@ -44,7 +44,7 @@ public sealed class EquipmentMaintenanceService(
     {
         if (!EquipmentAccess.SeesAll(currentUser))
         {
-            return Error.Forbidden("equipment.forbidden", "Kế hoạch bảo trì dành cho Phòng CNTT, kỹ thuật viên, lãnh đạo.");
+            return Error.Forbidden("equipment.forbidden", "Kế hoạch bảo trì dành cho phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo.");
         }
 
         var plans = await maintenance.ListPlansAsync(cancellationToken).ConfigureAwait(false);
@@ -319,7 +319,7 @@ public sealed class EquipmentMaintenanceService(
                     .GroupBy(o => o.DepartmentId)
                     .Select(g => new RepairCountDto(
                         g.Key?.ToString() ?? "kho",
-                        DepartmentName(g.Key, names) ?? "Kho Phòng CNTT",
+                        DepartmentName(g.Key, names) ?? EquipmentText.Warehouse,
                         g.Count()))
                     .OrderByDescending(c => c.Count)
                     .ThenBy(c => c.Label, StringComparer.Ordinal)
@@ -540,11 +540,11 @@ public sealed class EquipmentMaintenanceService(
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
-    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ thiết bị CNTT.");
+    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Không có quyền phân hệ trang thiết bị.");
 
-    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT lập, sửa kế hoạch bảo trì.");
+    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị lập, sửa kế hoạch bảo trì.");
 
-    private static Error WorkOnly() => Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT làm phiếu bảo trì.");
+    private static Error WorkOnly() => Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị làm phiếu bảo trì.");
 
     private static Error OtherDepartment() => Error.Forbidden("equipment.other_department", "Phiếu bảo trì không thuộc khoa của bạn.");
 

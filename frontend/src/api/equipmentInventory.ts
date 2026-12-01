@@ -100,7 +100,7 @@ export interface OpenInventoryInput {
   note: string | null
 }
 
-/** Nơi thấy: kho Phòng CNTT, một khoa, hoặc không ghi (thấy đúng nơi trên sổ). */
+/** Nơi thấy: kho thiết bị, một khoa, hoặc không ghi (thấy đúng nơi trên sổ). */
 export interface FoundPlace {
   foundDepartmentId: string | null
   foundInWarehouse: boolean

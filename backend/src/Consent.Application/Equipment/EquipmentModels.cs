@@ -3,7 +3,7 @@ using Consent.Shared;
 
 namespace Consent.Application.Equipment;
 
-/// <summary>Kho dữ liệu tài sản CNTT (quyết định 70): loại thiết bị, tài sản, dòng thời gian.</summary>
+/// <summary>Kho dữ liệu tài sản (quyết định 70): loại thiết bị, tài sản, dòng thời gian.</summary>
 public interface IEquipmentRepository
 {
     void Add(EquipmentType type);
@@ -54,7 +54,7 @@ public interface IEquipmentRepository
     Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tài sản chưa thanh lý trong phạm vi kiểm kê, chỉ đọc: các khoa <paramref name="departmentIds"/> và kho Phòng CNTT nếu
+    /// Tài sản chưa thanh lý trong phạm vi kiểm kê, chỉ đọc: các khoa <paramref name="departmentIds"/> và kho thiết bị nếu
     /// <paramref name="includeWarehouse"/>; <paramref name="departmentIds"/> là <c>null</c> thì mọi khoa và kho.
     /// </summary>
     Task<IReadOnlyList<Asset>> ListForInventoryAsync(
@@ -67,7 +67,10 @@ public interface IAssetNumberGenerator
     Task<long> NextAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Điều kiện tìm tài sản; <paramref name="Scope"/> là các khoa được xem (<c>null</c> là mọi khoa và kho).</summary>
+/// <summary>
+/// Điều kiện tìm tài sản; <paramref name="Scope"/> là các khoa được xem (<c>null</c> là mọi khoa và kho), <paramref name="Group"/>
+/// là nhóm CNTT hoặc y tế của loại (<c>null</c> là cả hai, quyết định 74).
+/// </summary>
 public sealed record AssetSearch(
     string? Text,
     IReadOnlyCollection<Guid>? Scope,
@@ -76,11 +79,15 @@ public sealed record AssetSearch(
     Guid? TypeId,
     AssetStatus? Status,
     int Page,
-    int PageSize);
+    int PageSize,
+    EquipmentGroup? Group = null);
 
-public sealed record EquipmentTypeDto(Guid Id, string Code, string Name, bool HasStorage, int LifespanYears, bool IsActive, int AssetCount);
+public sealed record EquipmentTypeDto(
+    Guid Id, string Code, string Name, EquipmentGroup Group, bool HasStorage, int LifespanYears, bool IsActive, int AssetCount);
 
-public sealed record SaveEquipmentTypeRequest(string? Code, string? Name, bool? HasStorage, int? LifespanYears, bool? IsActive);
+/// <summary>Thêm, sửa loại thiết bị; <paramref name="Group"/> trống: thêm mới là CNTT, sửa thì giữ nhóm cũ.</summary>
+public sealed record SaveEquipmentTypeRequest(
+    string? Code, string? Name, bool? HasStorage, int? LifespanYears, bool? IsActive, EquipmentGroup? Group = null);
 
 public sealed record AssetConfigurationDto(
     string? Hostname,
@@ -134,6 +141,7 @@ public sealed record AssetListItemDto(
     string Name,
     Guid TypeId,
     string TypeName,
+    EquipmentGroup Group,
     string? Model,
     string? SerialNumber,
     Guid? DepartmentId,
@@ -161,6 +169,7 @@ public sealed record AssetDetailDto(
     string Name,
     Guid TypeId,
     string TypeName,
+    EquipmentGroup Group,
     bool TypeHasStorage,
     string? Manufacturer,
     string? Model,

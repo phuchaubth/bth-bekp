@@ -157,17 +157,17 @@ describe('Điều chuyển thiết bị CNTT', () => {
       }),
     )
     expect(await screen.findByRole('heading', { name: 'Phiếu DC-2026-000001' })).toBeInTheDocument()
-    expect(screen.getByText(/Phiếu đang chờ cấp Phòng CNTT duyệt/)).toBeInTheDocument()
+    expect(screen.getByText(/Phiếu đang chờ cấp Phòng quản lý thiết bị duyệt/)).toBeInTheDocument()
   })
 
-  it('trưởng khoa chỉ chọn khoa mình làm nơi đi, đưa tài sản về kho Phòng CNTT', { timeout: 30_000 }, async () => {
+  it('trưởng khoa chỉ chọn khoa mình làm nơi đi, đưa tài sản về kho thiết bị', { timeout: 30_000 }, async () => {
     const user = userEvent.setup()
     const { calls } = mockApi({
       ...routes(headSession()),
       'GET /api/v1/equipment/transfers': transferPage([]),
       'GET /api/v1/equipment/assets': page([item()]),
-      'POST /api/v1/equipment/transfers': transfer({ toDepartmentId: null, toName: 'Kho Phòng CNTT' }),
-      'GET /api/v1/equipment/transfers/dc-1': transfer({ toDepartmentId: null, toName: 'Kho Phòng CNTT', actions: { decide: false, cancel: true, complete: false } }),
+      'POST /api/v1/equipment/transfers': transfer({ toDepartmentId: null, toName: 'Kho thiết bị' }),
+      'GET /api/v1/equipment/transfers/dc-1': transfer({ toDepartmentId: null, toName: 'Kho thiết bị', actions: { decide: false, cancel: true, complete: false } }),
     })
     renderApp('/thiet-bi/dieu-chuyen')
 
@@ -176,10 +176,10 @@ describe('Điều chuyển thiết bị CNTT', () => {
     await user.click(within(dialog).getByLabelText('Nơi đi'))
     const own = (await screen.findAllByTitle('Khoa Nội tổng hợp')).at(-1)!
     expect(screen.queryByTitle('Khoa Khám bệnh')).not.toBeInTheDocument()
-    expect(screen.queryByTitle('Kho Phòng CNTT')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Kho thiết bị')).not.toBeInTheDocument()
     await user.click(own)
     await choose(user, dialog, 'Tài sản', 'DEMO-PC-02 · Máy tính điều dưỡng (giả lập)')
-    await choose(user, dialog, 'Nơi đến', 'Kho Phòng CNTT')
+    await choose(user, dialog, 'Nơi đến', 'Kho thiết bị')
     await user.type(within(dialog).getByLabelText('Lý do điều chuyển'), 'Máy hỏng, chuyển về kho')
     await user.click(within(dialog).getByRole('button', { name: 'Lập phiếu' }))
     await waitFor(() =>
@@ -231,7 +231,7 @@ describe('Điều chuyển thiết bị CNTT', () => {
     const approve = await dialogTitled('Duyệt phiếu DC-2026-000001')
     expect(within(approve).getByText('2 tài sản, tổng nguyên giá 22.000.000 đ, từ Khoa Nội tổng hợp sang Khoa Khám bệnh.')).toBeInTheDocument()
     await user.type(within(approve).getByLabelText('Ý kiến'), 'Đồng ý')
-    await user.click(within(approve).getByRole('button', { name: 'Duyệt (cấp Phòng CNTT)' }))
+    await user.click(within(approve).getByRole('button', { name: 'Duyệt (cấp Phòng quản lý thiết bị)' }))
     await waitFor(() => expect(lastCall(calls, 'POST', '/api/v1/equipment/transfers/dc-1/approve')?.body).toEqual({ comment: 'Đồng ý' }))
     expect(await screen.findByRole('button', { name: 'Bàn giao' })).toBeInTheDocument()
     expect(screen.getAllByText('Đã duyệt, chờ bàn giao').length).toBeGreaterThan(0)
@@ -289,7 +289,7 @@ describe('Điều chuyển thiết bị CNTT', () => {
     })
     renderApp('/thiet-bi/dieu-chuyen/dc-1')
 
-    expect(await screen.findByText(/Phiếu đang chờ cấp Phòng CNTT duyệt/)).toBeInTheDocument()
+    expect(await screen.findByText(/Phiếu đang chờ cấp Phòng quản lý thiết bị duyệt/)).toBeInTheDocument()
     expect(screen.getByText('22.000.000 đ (từ ngưỡng 20.000.000 đ: cần lãnh đạo duyệt)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Hủy phiếu' }))
@@ -317,7 +317,7 @@ describe('Điều chuyển thiết bị CNTT', () => {
     })
     const { unmount } = renderApp('/thiet-bi/dieu-chuyen/dc-1/bien-ban')
     expect(await screen.findByRole('heading', { name: 'PHIẾU ĐIỀU CHUYỂN THIẾT BỊ CÔNG NGHỆ THÔNG TIN' })).toBeInTheDocument()
-    expect(screen.getByText('Trạng thái: chờ Phòng CNTT duyệt; chưa bàn giao.')).toBeInTheDocument()
+    expect(screen.getByText('Trạng thái: chờ phòng quản lý thiết bị duyệt; chưa bàn giao.')).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: 'Các cấp duyệt' })).getByText('Chưa duyệt')).toBeInTheDocument()
     unmount()
 

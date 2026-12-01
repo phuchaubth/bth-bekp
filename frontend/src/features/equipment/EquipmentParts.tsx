@@ -1,10 +1,18 @@
 import { Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
-import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS, type AssetStatus } from '../../api/equipment'
+import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS, EQUIPMENT_GROUP_LABELS, type AssetStatus, type EquipmentGroup } from '../../api/equipment'
 import { formatDate } from '../../utils/format'
 
-/** Tài sản không thuộc khoa nào nằm trong kho Phòng CNTT. */
-export const WAREHOUSE_LABEL = 'Kho Phòng CNTT'
+/**
+ * Tài sản không thuộc khoa nào nằm trong kho của phòng quản lý thiết bị (Phòng CNTT với thiết bị CNTT, Phòng Vật tư – Thiết bị y tế
+ * với thiết bị y tế; quyết định 74, trước đây gọi là "Kho Phòng CNTT").
+ */
+export const WAREHOUSE_LABEL = 'Kho thiết bị'
+
+/** Nhãn nhóm thiết bị: CNTT xanh dương, y tế xanh lá (màu nhãn có sẵn của Ant Design, chữ đủ tương phản). */
+export function EquipmentGroupTag({ group }: { group: EquipmentGroup }) {
+  return <Tag color={group === 'Medical' ? 'green' : 'blue'}>{EQUIPMENT_GROUP_LABELS[group]}</Tag>
+}
 
 export function AssetStatusTag({ status }: { status: AssetStatus }) {
   return <Tag color={ASSET_STATUS_COLORS[status]}>{ASSET_STATUS_LABELS[status]}</Tag>

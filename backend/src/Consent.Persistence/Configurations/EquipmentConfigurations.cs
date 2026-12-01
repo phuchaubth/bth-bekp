@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Consent.Persistence.Configurations;
 
-/// <summary>Loại thiết bị CNTT (quyết định 70).</summary>
+/// <summary>Loại thiết bị (quyết định 70), thuộc nhóm CNTT hoặc y tế (quyết định 74).</summary>
 internal sealed class EquipmentTypeConfiguration : IEntityTypeConfiguration<EquipmentType>
 {
     public void Configure(EntityTypeBuilder<EquipmentType> builder)
@@ -16,6 +16,9 @@ internal sealed class EquipmentTypeConfiguration : IEntityTypeConfiguration<Equi
         builder.Property(t => t.Code).HasMaxLength(EquipmentType.CodeMaxLength).IsRequired();
         builder.HasIndex(t => t.Code).IsUnique();
         builder.Property(t => t.Name).HasMaxLength(EquipmentType.NameMaxLength).IsRequired().UseCollation(Collations.AccentInsensitive);
+
+        // Loại có từ trước quyết định 74 là CNTT (giá trị mặc định đặt trong migration, không đặt ở mô hình để EF luôn ghi giá trị).
+        builder.Property(t => t.Group).HasConversion<string>().HasMaxLength(20);
         builder.HasRowVersion();
     }
 }

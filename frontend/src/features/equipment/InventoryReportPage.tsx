@@ -39,7 +39,7 @@ export function InventoryReportPage() {
         <Button type="primary" icon={<PrinterOutlined />} disabled={!data} onClick={() => window.print()}>
           In biên bản
         </Button>
-        <Typography.Text type="secondary">Khổ A4 dọc. Đại diện khoa, tổ kiểm kê, Phòng CNTT ký sau khi in.</Typography.Text>
+        <Typography.Text type="secondary">Khổ A4 dọc. Đại diện khoa, tổ kiểm kê, phòng quản lý thiết bị ký sau khi in.</Typography.Text>
       </Flex>
       {audit.isError ? (
         <Alert className="asset-labels-toolbar" type="error" showIcon title={errorMessage(audit.error)} />

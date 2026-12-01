@@ -439,7 +439,7 @@ public sealed class DisposalItem : Entity
     public const int MinutesMaxLength = 50;
 
     /// <summary>Nơi lưu ổ mặc định khi không ghi.</summary>
-    public const string DefaultStoragePlace = "Kho Phòng CNTT";
+    public const string DefaultStoragePlace = EquipmentText.Warehouse;
 
     private DisposalItem(Guid id)
         : base(id)

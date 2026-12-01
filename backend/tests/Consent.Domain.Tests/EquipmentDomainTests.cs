@@ -62,9 +62,27 @@ public sealed class EquipmentDomainTests
         Assert.Throws<DomainException>(() => EquipmentType.Create("ABCDEFGHIJK", "Quá dài", false, 5, Now));
         Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", "UPS", false, 0, Now));
         Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", " ", false, 5, Now));
-        type.Update("PC", "Máy tính", false, 6, isActive: false);
+        type.Update("PC", "Máy tính", EquipmentGroup.It, false, 6, isActive: false);
         Assert.False(type.IsActive);
         Assert.False(type.HasStorage);
+    }
+
+    [Fact]
+    public void Type_Group_DefaultsToIt_MedicalKept_InvalidRejected()
+    {
+        // Quyết định 74: loại thiết bị thuộc nhóm CNTT hoặc y tế; không ghi nhóm là CNTT (loại có từ trước).
+        Assert.Equal(EquipmentGroup.It, EquipmentType.Create("PC", "Máy tính để bàn", true, 5, Now).Group);
+        var ventilator = EquipmentType.Create("MTH", "Máy thở", false, 10, Now, EquipmentGroup.Medical);
+        Assert.Equal((EquipmentGroup.Medical, "Y tế"), (ventilator.Group, EquipmentType.GroupLabel(ventilator.Group)));
+        Assert.Equal("CNTT", EquipmentType.GroupLabel(EquipmentGroup.It));
+
+        var error = Assert.Throws<DomainException>(() => EquipmentType.Create("X", "Sai nhóm", false, 5, Now, (EquipmentGroup)9));
+        Assert.Equal("Chọn nhóm thiết bị CNTT hoặc y tế.", error.Message);
+        Assert.Throws<DomainException>(() => ventilator.Update("MTH", "Máy thở", (EquipmentGroup)9, false, 10, isActive: true));
+        Assert.Equal(EquipmentGroup.Medical, ventilator.Group);
+
+        ventilator.Update("MTH", "Máy thở", EquipmentGroup.It, false, 10, isActive: true);
+        Assert.Equal(EquipmentGroup.It, ventilator.Group);
     }
 
     [Theory]

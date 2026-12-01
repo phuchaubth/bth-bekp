@@ -49,6 +49,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { applyFieldErrors } from './equipmentAccess'
 import './equipment.css'
 import { withLine } from './inventoryCache'
+import { WAREHOUSE_LABEL } from './EquipmentParts'
 import { InventoryResultTag } from './InventoryParts'
 
 const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
@@ -146,7 +147,7 @@ function UnknownModal({ audit, code, onClose, onSaved }: { audit: InventoryAudit
             showSearch
             optionFilterProp="label"
             options={[
-              { value: PLACE_WAREHOUSE, label: 'Kho Phòng CNTT' },
+              { value: PLACE_WAREHOUSE, label: WAREHOUSE_LABEL },
               ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name })),
             ]}
           />
@@ -244,7 +245,7 @@ function ScanPanel({ audit }: { audit: InventoryAudit }) {
             aria-label="Nơi thấy"
             options={[
               { value: PLACE_BOOK, label: 'Đúng nơi trên sổ' },
-              { value: PLACE_WAREHOUSE, label: 'Kho Phòng CNTT' },
+              { value: PLACE_WAREHOUSE, label: WAREHOUSE_LABEL },
               ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name })),
             ]}
           />
@@ -437,7 +438,7 @@ export function InventoryAuditPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Đợt đã khóa sổ. Kết quả không tự sửa hồ sơ tài sản: Phòng CNTT sửa khoa, trạng thái ở hồ sơ hoặc làm điều chuyển, thanh lý theo biên bản."
+          title="Đợt đã khóa sổ. Kết quả không tự sửa hồ sơ tài sản: phòng quản lý thiết bị sửa khoa, trạng thái ở hồ sơ hoặc làm điều chuyển, thanh lý theo biên bản."
         />
       ) : null}
       <Card size="small" title="Tiến độ theo khoa (khoa trên sổ)" style={{ marginBottom: 16 }}>

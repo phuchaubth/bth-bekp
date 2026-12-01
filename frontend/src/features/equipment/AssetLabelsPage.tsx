@@ -46,7 +46,7 @@ export function AssetLabelsPage() {
           className="asset-labels-toolbar"
           type="info"
           showIcon
-          title="Chưa chọn tài sản. Vào Tài sản CNTT, đánh dấu các tài sản cần in rồi bấm In tem QR."
+          title="Chưa chọn tài sản. Vào Trang thiết bị → Tài sản, đánh dấu các tài sản cần in rồi bấm In tem QR."
         />
       ) : labels.isError ? (
         <Alert className="asset-labels-toolbar" type="error" showIcon title={errorMessage(labels.error)} />

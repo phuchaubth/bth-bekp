@@ -214,7 +214,7 @@ internal sealed partial class DatabaseSeeder(
     }
 
     /// <summary>
-    /// Thiết bị CNTT demo (quyết định 70): năm loại thiết bị và vài tài sản ở khoa Khám bệnh, khoa Nội, kho Phòng CNTT. Tên có
+    /// Thiết bị CNTT demo (quyết định 70): năm loại thiết bị và vài tài sản ở khoa Khám bệnh, khoa Nội, kho thiết bị. Tên có
     /// "(giả lập)", mã có "DEMO", địa chỉ mạng là địa chỉ nội bộ ví dụ. Chỉ tạo khi chưa có loại thiết bị nào.
     /// </summary>
     private async Task SeedDemoEquipmentAsync(Dictionary<string, Department> departments, CancellationToken cancellationToken)
@@ -237,7 +237,7 @@ internal sealed partial class DatabaseSeeder(
             Asset.Create(
                 code,
                 new AssetDetails(name, type.Id, "Hãng Demo (giả lập)", "Model Demo", $"SN-{code}", departmentCode is null ? null : departments[departmentCode].Id,
-                    departmentCode is null ? "Kho Phòng CNTT" : "Phòng làm việc", null, bought, bought.AddDays(3), cost, "Nhà cung cấp Demo (giả lập)",
+                    departmentCode is null ? EquipmentText.Warehouse : "Phòng làm việc", null, bought, bought.AddDays(3), cost, "Nhà cung cấp Demo (giả lập)",
                     bought.AddYears(3), "HD-DEMO-01", null),
                 status,
                 configuration,

@@ -56,7 +56,7 @@ public static class TransferLabels
     public static string Status(TransferStatus status) => status switch
     {
         TransferStatus.PendingSourceHead => "Chờ trưởng khoa đi duyệt",
-        TransferStatus.PendingIt => "Chờ Phòng CNTT duyệt",
+        TransferStatus.PendingIt => "Chờ phòng quản lý thiết bị duyệt",
         TransferStatus.PendingDirector => "Chờ lãnh đạo duyệt",
         TransferStatus.Approved => "Đã duyệt, chờ bàn giao",
         TransferStatus.Completed => "Đã bàn giao",
@@ -68,7 +68,7 @@ public static class TransferLabels
     public static string Step(TransferStep step) => step switch
     {
         TransferStep.SourceHead => "Trưởng khoa đi",
-        TransferStep.It => "Phòng CNTT",
+        TransferStep.It => "Phòng quản lý thiết bị",
         TransferStep.Director => "Lãnh đạo",
         _ => step.ToString(),
     };
@@ -214,7 +214,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
         var from = assets.First().DepartmentId;
         if (assets.Any(a => a.DepartmentId != from))
         {
-            throw new DomainException("Các tài sản phải cùng nơi đi (cùng một khoa hoặc cùng kho Phòng CNTT): lập mỗi nơi một phiếu.");
+            throw new DomainException("Các tài sản phải cùng nơi đi (cùng một khoa hoặc cùng kho thiết bị): lập mỗi nơi một phiếu.");
         }
 
         if (toDepartmentId == Guid.Empty)
@@ -399,7 +399,7 @@ public sealed class TransferTicket : Entity, IAuditableEntity
 
         if (asset.Status == AssetStatus.UnderRepair && toDepartmentId is not null)
         {
-            throw new DomainException($"Tài sản {asset.Code} đang sửa chữa: chỉ điều chuyển về kho Phòng CNTT.");
+            throw new DomainException($"Tài sản {asset.Code} đang sửa chữa: chỉ điều chuyển về kho thiết bị.");
         }
     }
 

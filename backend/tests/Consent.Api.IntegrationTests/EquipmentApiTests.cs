@@ -45,10 +45,11 @@ public sealed partial class EquipmentApiTests(SqlServerFixture sql) : IAsyncLife
         var reception = (await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword)).AccessToken!;
         var auditor = (await _client.LoginAsync("kiemtra.demo", TestSettings.DemoPassword)).AccessToken!;
 
-        // Danh mục demo: năm loại thiết bị.
+        // Danh mục demo: năm loại thiết bị, đều là thiết bị CNTT (loại có từ trước quyết định 74).
         var (_, types) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/types", nurse);
         var printerType = types.EnumerateArray().Single(t => t.GetProperty("code").GetString() == "MIN");
         Assert.Equal(5, types.GetArrayLength());
+        Assert.All(types.EnumerateArray(), t => Assert.Equal("It", t.GetProperty("group").GetString()));
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/types", auditor)).Status);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/types", nurse, new { code = "CAM", name = "Camera" })).Status);
@@ -129,7 +130,7 @@ public sealed partial class EquipmentApiTests(SqlServerFixture sql) : IAsyncLife
         Assert.Equal("Kỹ thuật viên CNTT Demo", configured.GetProperty("events")[0].GetProperty("actorName").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Put, $"/api/v1/equipment/assets/{pcId}/configuration", nurse, new { ram = "1 GB" })).Status);
 
-        // Lãnh đạo xem toàn viện, cả kho Phòng CNTT.
+        // Lãnh đạo xem toàn viện, cả kho thiết bị.
         var (_, all) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/assets?pageSize=50", director);
         Assert.Equal(7, all.GetProperty("totalCount").GetInt32());
         var (_, stock) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/assets?warehouse=true", director);
@@ -163,5 +164,73 @@ public sealed partial class EquipmentApiTests(SqlServerFixture sql) : IAsyncLife
         Assert.True(await reader.ReadAsync());
         Assert.Equal(2, reader.GetInt32(0));
         Assert.True(reader.GetInt32(1) >= 1, string.Create(CultureInfo.InvariantCulture, $"audit rows: {reader.GetInt32(1)}"));
+    }
+
+    [Fact]
+    public async Task MedicalEquipment_SameModule_TypesHaveGroup_ListsFilterByGroup_MedicalRolesSeeded()
+    {
+        // Quyết định 74: thiết bị y tế dùng chung phân hệ; loại thiết bị có nhóm, danh sách tài sản và phiếu sửa chữa lọc theo nhóm;
+        // hai vai trò hệ thống mới của Phòng VT-TBYT cùng quyền với vai trò CNTT.
+        var it = (await _client.LoginAsync("cntt.demo", TestSettings.DemoPassword)).AccessToken!;
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+        var admin = await _client.LoginAsAdministratorAsync();
+
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        string[] Permissions(string code) =>
+        [
+            .. roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == code)
+                .GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!).Order(StringComparer.Ordinal),
+        ];
+        Assert.Equal(Permissions("IT_EQUIPMENT"), Permissions("MEDICAL_EQUIPMENT"));
+        Assert.Equal(Permissions("IT_TECHNICIAN"), Permissions("MEDICAL_TECHNICIAN"));
+        Assert.Contains("equipment.manage", Permissions("MEDICAL_EQUIPMENT"));
+        var director = roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == "EQUIPMENT_DIRECTOR");
+        Assert.Equal("Lãnh đạo (trang thiết bị)", director.GetProperty("name").GetString());
+
+        // Phòng quản lý thêm loại thiết bị y tế, lập hồ sơ: một máy ở khoa Nội, một máy trong kho.
+        var (typeStatus, ventilatorType) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/types", it,
+            new { code = "MTH", name = "Máy thở", hasStorage = false, lifespanYears = 10, group = "Medical" });
+        Assert.Equal(HttpStatusCode.OK, typeStatus);
+        Assert.Equal("Medical", ventilatorType.GetProperty("group").GetString());
+        var (_, departments) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/departments", it);
+        var ward = departments.EnumerateArray().Single(d => d.GetProperty("code").GetString() == "NOI").GetProperty("id").GetString();
+        async Task<JsonElement> CreateAsync(string code, string name, string? departmentId, string status)
+        {
+            var (createStatus, asset) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/assets", it, new
+            {
+                code,
+                name,
+                typeId = ventilatorType.GetProperty("id").GetString(),
+                departmentId,
+                status,
+            });
+            Assert.True(createStatus == HttpStatusCode.OK, asset.ToString());
+            return asset;
+        }
+
+        var ventilator = await CreateAsync("MTH-NOI-01", "Máy thở hồi sức 01 (giả lập)", ward, "InUse");
+        var spare = await CreateAsync("MTH-KHO-01", "Máy thở dự phòng (giả lập)", null, "InStock");
+        Assert.Equal("Medical", ventilator.GetProperty("group").GetString());
+        Assert.Contains("Kho thiết bị", spare.GetProperty("events")[0].GetProperty("description").GetString(), StringComparison.Ordinal);
+
+        // Khoa Nội thấy thiết bị y tế của khoa; lọc nhóm.
+        var (_, wardMedical) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/assets?group=Medical&pageSize=50", nurse);
+        Assert.Equal(["MTH-NOI-01"], Codes(wardMedical));
+        Assert.Equal("Medical", wardMedical.GetProperty("items")[0].GetProperty("group").GetString());
+        var (_, wardIt) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/assets?group=It&pageSize=50", nurse);
+        Assert.Contains("DEMO-PC-02", Codes(wardIt));
+        Assert.DoesNotContain("MTH-NOI-01", Codes(wardIt));
+        var (_, allMedical) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/assets?group=Medical&pageSize=50", it);
+        Assert.Equal(["MTH-KHO-01", "MTH-NOI-01"], Codes(allMedical));
+
+        // Phiếu sửa chữa lọc theo nhóm của thiết bị.
+        var (reportStatus, ticket) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/repairs", nurse,
+            new { assetId = ventilator.GetProperty("id").GetString(), description = "Báo động áp lực liên tục (giả lập)", priority = "High" });
+        Assert.True(reportStatus == HttpStatusCode.OK, ticket.ToString());
+        var number = ticket.GetProperty("number").GetString();
+        var (_, medicalTickets) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/repairs?view=All&group=Medical", it);
+        Assert.Contains(number, medicalTickets.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("number").GetString()));
+        var (_, itTickets) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/repairs?view=All&group=It", it);
+        Assert.DoesNotContain(number, itTickets.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("number").GetString()));
     }
 }

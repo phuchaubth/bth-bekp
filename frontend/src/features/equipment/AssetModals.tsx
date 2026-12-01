@@ -279,7 +279,7 @@ export function AssetFormModal({
               name="departmentId"
               label="Khoa sử dụng"
               dependencies={['status']}
-              extra="Để trống: tài sản trong kho Phòng CNTT."
+              extra="Để trống: tài sản trong kho thiết bị (chưa giao khoa nào)."
               rules={[
                 ({ getFieldValue }) => ({
                   validator: (_, value) =>

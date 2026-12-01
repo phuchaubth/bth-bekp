@@ -31,7 +31,7 @@ export function TransferReportPage() {
         <Button type="primary" icon={<PrinterOutlined />} disabled={!data} onClick={() => window.print()}>
           {handed ? 'In biên bản' : 'In phiếu'}
         </Button>
-        <Typography.Text type="secondary">Khổ A4 dọc. Bên giao, bên nhận, Phòng CNTT ký sau khi in.</Typography.Text>
+        <Typography.Text type="secondary">Khổ A4 dọc. Bên giao, bên nhận, phòng quản lý thiết bị ký sau khi in.</Typography.Text>
       </Flex>
       {transfer.isError ? (
         <Alert className="asset-labels-toolbar" type="error" showIcon title={errorMessage(transfer.error)} />

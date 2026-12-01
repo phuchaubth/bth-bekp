@@ -173,7 +173,7 @@ export function DiskModal({ disposal, item, defaultRemover, onClose }: { disposa
         <Form.Item name="removedOn" label="Ngày tháo ổ" rules={[{ required: true, message: 'Nhập ngày tháo ổ.' }]}>
           <DatePicker format={SHOW_DATE} />
         </Form.Item>
-        <Form.Item name="storagePlace" label="Nơi lưu ổ" extra="Để trống là Kho Phòng CNTT.">
+        <Form.Item name="storagePlace" label="Nơi lưu ổ" extra="Để trống là Kho thiết bị.">
           <Input maxLength={200} />
         </Form.Item>
         <Form.Item name="handling" label="Xử lý ổ">

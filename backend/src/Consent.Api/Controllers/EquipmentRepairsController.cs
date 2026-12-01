@@ -17,7 +17,10 @@ namespace Consent.Api.Controllers;
 [Produces("application/json")]
 public sealed class EquipmentRepairsController(RepairService repairs) : ControllerBase
 {
-    /// <summary>Phiếu theo nhóm (còn việc, quá hạn, chờ nghiệm thu, đã đóng, tất cả), khoa, thiết bị, mức ưu tiên; <c>mine</c>: phiếu của tôi.</summary>
+    /// <summary>
+    /// Phiếu theo nhóm (còn việc, quá hạn, chờ nghiệm thu, đã đóng, tất cả), khoa, thiết bị, mức ưu tiên, nhóm thiết bị CNTT hoặc y
+    /// tế; <c>mine</c>: phiếu của tôi.
+    /// </summary>
     [HttpGet("repairs")]
     public async Task<IActionResult> List(
         [FromQuery] string? search,
@@ -28,9 +31,10 @@ public sealed class EquipmentRepairsController(RepairService repairs) : Controll
         [FromQuery] RepairPriority? priority = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] EquipmentGroup? group = null,
         CancellationToken cancellationToken = default) =>
         this.ToActionResult(await repairs.ListAsync(
-            new RepairListQuery(search, view, departmentId, mine, assetId, priority, page, pageSize), cancellationToken).ConfigureAwait(false));
+            new RepairListQuery(search, view, departmentId, mine, assetId, priority, page, pageSize, group), cancellationToken).ConfigureAwait(false));
 
     [HttpGet("repairs/summary")]
     public async Task<IActionResult> Summary([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>

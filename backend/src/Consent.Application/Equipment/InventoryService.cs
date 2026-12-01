@@ -23,7 +23,7 @@ public sealed class InventoryService(
     ICurrentUser currentUser,
     IClock clock)
 {
-    private const string Warehouse = "Kho Phòng CNTT";
+    private const string Warehouse = EquipmentText.Warehouse;
 
     private bool CanWork => currentUser.HasPermission(Permissions.EquipmentRepair) || currentUser.HasPermission(Permissions.EquipmentManage);
 
@@ -67,7 +67,7 @@ public sealed class InventoryService(
         var assets = await equipment.ListForInventoryAsync(wholeHospital ? null : chosen, wholeHospital || request.IncludeWarehouse == true, cancellationToken)
             .ConfigureAwait(false);
         var scope = wholeHospital
-            ? "Toàn viện (mọi khoa và kho Phòng CNTT)"
+            ? "Toàn viện (mọi khoa và kho thiết bị)"
             : string.Join(", ", chosen.Select(id => known[id]).Order(StringComparer.Ordinal).Concat(request.IncludeWarehouse == true ? [Warehouse] : []));
         if (scope.Length > InventoryAudit.ScopeMaxLength)
         {
@@ -176,7 +176,7 @@ public sealed class InventoryService(
 
         if (!place.Value.Given)
         {
-            return Error.ValidationField("foundDepartmentId", "Chọn khoa nơi thấy tài sản (hoặc kho Phòng CNTT).");
+            return Error.ValidationField("foundDepartmentId", "Chọn khoa nơi thấy tài sản (hoặc kho thiết bị).");
         }
 
         var code = EquipmentText.NormalizeCode(request.Code);
@@ -358,11 +358,11 @@ public sealed class InventoryService(
         return match.Field is { } field ? Error.ValidationField(field, exception.Message) : EquipmentErrors.Rule(exception);
     }
 
-    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Kiểm kê dành cho Phòng CNTT, kỹ thuật viên, lãnh đạo.");
+    private static Error Forbidden() => Error.Forbidden("equipment.forbidden", "Kiểm kê dành cho phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo.");
 
-    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ Phòng CNTT lập đợt, khóa sổ kiểm kê.");
+    private static Error ManageOnly() => Error.Forbidden("equipment.forbidden", "Chỉ phòng quản lý thiết bị lập đợt, khóa sổ kiểm kê.");
 
-    private static Error WorkOnly() => Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc Phòng CNTT ghi nhận kiểm kê.");
+    private static Error WorkOnly() => Error.Forbidden("equipment.forbidden", "Kỹ thuật viên hoặc phòng quản lý thiết bị ghi nhận kiểm kê.");
 
     private static Error NotFound() => Error.NotFound("equipment.inventory_not_found", "Không tìm thấy đợt kiểm kê.");
 }

@@ -109,7 +109,7 @@ public sealed class EquipmentTransferDomainTests
         Assert.Throws<DomainException>(() => Create([ward], Surgery, threshold: -1));
 
         var repairing = NewAsset("PC-04", Ward, status: AssetStatus.UnderRepair);
-        Assert.Equal("Tài sản PC-04 đang sửa chữa: chỉ điều chuyển về kho Phòng CNTT.", Assert.Throws<DomainException>(() => Create([repairing], Surgery)).Message);
+        Assert.Equal("Tài sản PC-04 đang sửa chữa: chỉ điều chuyển về kho thiết bị.", Assert.Throws<DomainException>(() => Create([repairing], Surgery)).Message);
         Assert.Equal(TransferStatus.PendingSourceHead, Create([repairing], null).Status);
         Assert.Contains("chờ thanh lý", Assert.Throws<DomainException>(() => Create([NewAsset("PC-05", Ward, status: AssetStatus.PendingDisposal)], Surgery)).Message, StringComparison.Ordinal);
         Assert.Contains("đã thanh lý", Assert.Throws<DomainException>(() => Create([NewAsset("PC-06", Ward, status: AssetStatus.Disposed)], Surgery)).Message, StringComparison.Ordinal);
@@ -137,7 +137,7 @@ public sealed class EquipmentTransferDomainTests
 
         ticket.Approve(null, It, Now.AddHours(2));
         Assert.Equal(TransferStatus.PendingDirector, ticket.Status);
-        Assert.Equal("Duyệt cấp Phòng CNTT.", ticket.Entries[^1].Text);
+        Assert.Equal("Duyệt cấp Phòng quản lý thiết bị.", ticket.Entries[^1].Text);
         Assert.Null(ticket.ApprovedAtUtc);
         Assert.False(CanDecide(ticket, It, director: true));
         Assert.True(CanDecide(ticket, Director, director: true));
@@ -202,7 +202,7 @@ public sealed class EquipmentTransferDomainTests
         var printer = NewAsset("MIN-01", Ward, status: AssetStatus.Broken);
         var ticket = Create([pc, printer], Surgery, creatorIsSourceHead: true, by: Head);
         var conditions = new Dictionary<Guid, string?> { [pc.Id] = " Tốt, đủ phụ kiện " };
-        Assert.Equal("Phiếu chờ Phòng CNTT duyệt, chưa bàn giao được.",
+        Assert.Equal("Phiếu chờ phòng quản lý thiết bị duyệt, chưa bàn giao được.",
             Assert.Throws<DomainException>(() => ticket.Complete([pc, printer], conditions, null, Technician, Now)).Message);
         ticket.Approve(null, It, Now);
 
@@ -235,7 +235,7 @@ public sealed class EquipmentTransferDomainTests
         var ticket = Create([pc], Surgery, creatorIsSourceHead: true, by: Head);
         ticket.Approve(null, It, Now);
         pc.SetStatus(AssetStatus.UnderRepair, Now);
-        Assert.Equal("Tài sản PC-01 đang sửa chữa: chỉ điều chuyển về kho Phòng CNTT.", Assert.Throws<DomainException>(() => ticket.Complete([pc], new Dictionary<Guid, string?>(), null, Technician, Now)).Message);
+        Assert.Equal("Tài sản PC-01 đang sửa chữa: chỉ điều chuyển về kho thiết bị.", Assert.Throws<DomainException>(() => ticket.Complete([pc], new Dictionary<Guid, string?>(), null, Technician, Now)).Message);
         pc.SetStatus(AssetStatus.InUse, Now);
         pc.MoveTo(Surgery, null, null, Now);
         Assert.StartsWith("Tài sản PC-01 không còn ở nơi đi của phiếu", Assert.Throws<DomainException>(() => ticket.Complete([pc], new Dictionary<Guid, string?>(), null, Technician, Now)).Message, StringComparison.Ordinal);

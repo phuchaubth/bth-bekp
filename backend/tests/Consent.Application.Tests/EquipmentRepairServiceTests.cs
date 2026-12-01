@@ -64,11 +64,12 @@ public sealed class EquipmentRepairServiceTests
 
     private void ActAsIt() => ActAs("cntt", null, Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport);
 
-    private Asset AddAsset(Department? department, string code = "MIN-NOI-2026-00001", AssetStatus status = AssetStatus.InUse)
+    private Asset AddAsset(
+        Department? department, string code = "MIN-NOI-2026-00001", AssetStatus status = AssetStatus.InUse, EquipmentType? type = null)
     {
         var asset = Asset.Create(
             code,
-            new AssetDetails("Máy in buồng 3 (giả lập)", _printer.Id, null, null, null, department?.Id, null, null, null, null, 0, null, null, null, null),
+            new AssetDetails("Máy in buồng 3 (giả lập)", (type ?? _printer).Id, null, null, null, department?.Id, null, null, null, null, 0, null, null, null, null),
             status,
             AssetConfiguration.Empty,
             _ctx.Clock.UtcNow);
@@ -332,13 +333,36 @@ public sealed class EquipmentRepairServiceTests
         Assert.Equal(3, summary.AverageResolutionHours);
         Assert.Equal("Vật tư tiêu hao (mực, giấy…)", Assert.Single(summary.ByCause).Label);
         Assert.Equal(
-            ["Kho Phòng CNTT", "Khoa Ngoại tổng hợp", "Khoa Nội tổng hợp"],
+            ["Kho thiết bị", "Khoa Ngoại tổng hợp", "Khoa Nội tổng hợp"],
             summary.ByDepartment.Select(d => d.Label).Order(StringComparer.Ordinal));
 
         ActAsNurse();
         var wardSummary = Ok(await _ctx.CreateRepairService().SummaryAsync(null, null, CancellationToken.None));
         Assert.Equal((0, 1), (wardSummary.Open, wardSummary.Reported));
         Assert.Contains("from", (await _ctx.CreateRepairService().SummaryAsync(new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 1), CancellationToken.None)).Error!.FieldErrors!.Keys);
+    }
+
+    [Fact]
+    public async Task List_ByEquipmentGroup_MedicalAndItSeparated()
+    {
+        // Quyết định 74: phòng quản lý thiết bị y tế lọc phiếu sửa chữa thiết bị y tế (theo nhóm của loại thiết bị).
+        var monitorType = EquipmentType.Create("MON", "Monitor theo dõi", hasStorage: false, 8, _ctx.Clock.UtcNow, EquipmentGroup.Medical);
+        _ctx.Store.EquipmentTypes.Add(monitorType);
+        var monitor = AddAsset(_ward, "MON-NOI-2026-00001", type: monitorType);
+
+        ActAsNurse();
+        var printerTicket = await ReportAsync(AddAsset(_ward));
+        var monitorTicket = await ReportAsync(monitor);
+
+        ActAsIt();
+        var service = _ctx.CreateRepairService();
+        Assert.Equal(2, Ok(await service.ListAsync(new(null), CancellationToken.None)).TotalCount);
+        Assert.Equal(
+            [monitorTicket.Number],
+            Ok(await service.ListAsync(new(null, Group: EquipmentGroup.Medical), CancellationToken.None)).Items.Select(i => i.Number));
+        Assert.Equal(
+            [printerTicket.Number],
+            Ok(await service.ListAsync(new(null, Group: EquipmentGroup.It), CancellationToken.None)).Items.Select(i => i.Number));
     }
 
     [Fact]

@@ -200,7 +200,7 @@ public sealed class EquipmentTransferServiceTests
         Assert.Equal("toDepartmentId", (await service.CreateAsync(Request([_wardPc.Id], _lab.Id), CancellationToken.None)).Error!.FieldErrors!.Keys.Single());
 
         var toWarehouse = await CreateAsync([_wardPc.Id], _surgery.Id, warehouse: true);
-        Assert.Equal((null, "Kho Phòng CNTT"), (toWarehouse.ToDepartmentId, toWarehouse.ToName));
+        Assert.Equal((null, "Kho thiết bị"), (toWarehouse.ToDepartmentId, toWarehouse.ToName));
         Assert.Empty(_ctx.Store.AssetEvents);
     }
 
@@ -226,7 +226,7 @@ public sealed class EquipmentTransferServiceTests
 
         _wardServer.SetStatus(AssetStatus.UnderRepair, _ctx.Clock.UtcNow);
         var repairing = await _ctx.CreateTransferService().CreateAsync(Request([_wardServer.Id], _lab.Id), CancellationToken.None);
-        Assert.Equal((ErrorType.BusinessRule, "Tài sản MC-NOI-01 đang sửa chữa: chỉ điều chuyển về kho Phòng CNTT."), (repairing.Error!.Type, repairing.Error.Message));
+        Assert.Equal((ErrorType.BusinessRule, "Tài sản MC-NOI-01 đang sửa chữa: chỉ điều chuyển về kho thiết bị."), (repairing.Error!.Type, repairing.Error.Message));
         var back = await CreateAsync([_wardServer.Id], null, warehouse: true);
         Assert.Equal(TransferStatus.PendingSourceHead, back.Status);
     }
@@ -253,7 +253,7 @@ public sealed class EquipmentTransferServiceTests
         var done = await _ctx.CreateTransferService().CompleteAsync(created.Id, new CompleteTransferRequest(null, null), CancellationToken.None);
         Assert.True(done.IsSuccess, done.IsSuccess ? null : done.Error!.Message);
         Assert.Equal((_ward.Id, AssetStatus.InUse), (_spare.DepartmentId, _spare.Status));
-        Assert.Equal("Điều chuyển từ Kho Phòng CNTT sang Khoa Nội tổng hợp, vị trí Phòng hành chính, người nhận Điều dưỡng trưởng (giả lập).",
+        Assert.Equal("Điều chuyển từ Kho thiết bị sang Khoa Nội tổng hợp, vị trí Phòng hành chính, người nhận Điều dưỡng trưởng (giả lập).",
             _ctx.Store.AssetEvents.Single(e => e.Kind == AssetEventKind.Transfer).Description);
     }
 
