@@ -27,7 +27,7 @@ public sealed record RoleDto(
     {
         ArgumentNullException.ThrowIfNull(role);
         IReadOnlyList<string> permissions = role.IsAdministrator
-            ? [.. PermissionCatalog.AllCodes.Order(StringComparer.Ordinal)]
+            ? [.. PermissionCatalog.AdministratorCodes.Order(StringComparer.Ordinal)]
             : [.. role.PermissionCodes.Order(StringComparer.Ordinal)];
         return new RoleDto(
             role.Id, role.Code, role.Name, role.Description, role.IsSystem, role.IsAdministrator, permissions,

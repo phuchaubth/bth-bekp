@@ -25,7 +25,7 @@
 | 200 / 201 / 204 | Thành công (201 khi tạo mới, kèm header `Location`; 204 khi không có nội dung) |
 | 400 | Dữ liệu không hợp lệ (`code: "validation"`) |
 | 401 | Chưa đăng nhập, token hết hạn/không hợp lệ, hoặc đăng nhập thất bại |
-| 403 | Không có quyền; hoặc thiếu header `X-Requested-With` ở endpoint dùng cookie |
+| 403 | Không có quyền; thiếu header `X-Requested-With` ở endpoint dùng cookie; hoặc ở ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng (`code: "auth.outside_network"`, quyết định 80) |
 | 404 | Không tìm thấy |
 | 409 | Trùng dữ liệu (ví dụ trùng mã khoa, trùng tên đăng nhập) hoặc xung đột cập nhật đồng thời |
 | 422 | Vi phạm quy tắc nghiệp vụ (ví dụ xóa khoa đang có người dùng) |
@@ -58,6 +58,10 @@ Ví dụ lỗi kiểm tra dữ liệu:
 - Đăng nhập sai **5 lần liên tiếp** → tài khoản tạm khóa **15 phút**.
 - Tài khoản mới hoặc vừa được đặt lại mật khẩu (`mustChangePassword: true`) nhận access token **không có quyền nào** cho tới khi đổi mật khẩu.
 - **Đang bảo trì** (quyết định 53, mục 8a): `login` đúng mật khẩu và `refresh` của tài khoản không có quyền `system.maintenance` trả `503 system.maintenance`; `refresh` bị từ chối vì bảo trì **không** thu hồi, không xoay vòng refresh token và không xóa cookie (tắt bảo trì là làm mới phiên được). Sai mật khẩu vẫn trả `401` như thường.
+- **Giới hạn truy cập theo mạng** (quyết định 80, mục 6f): khi quản trị bật, địa chỉ máy gửi yêu cầu (sau `X-Forwarded-For` của reverse proxy tin cậy) ngoài các dải mạng của bệnh viện và tài khoản không có quyền `access.remote` thì:
+  - `login` trả `403 auth.outside_network` với **một câu cho mọi trường hợp** (tài khoản không tồn tại, đã xóa, không được dùng từ ngoài, sai mật khẩu): người dò từ Internet không biết tài khoản nào có thật; tài khoản không được dùng từ ngoài không bị kiểm tra mật khẩu, không bị tính lần sai. Tài khoản có `access.remote` sai mật khẩu từ ngoài cũng nhận câu này nhưng vẫn bị tính lần sai, khóa như thường (`auth.locked_out`). Quyền tính như trong access token: tài khoản còn phải đổi mật khẩu chưa có quyền nào, nên lần đăng nhập đầu phải ở trong bệnh viện;
+  - `refresh` trả `403 auth.outside_network`, **không** thu hồi phiên (vào lại mạng bệnh viện là làm mới được);
+  - mọi endpoint cần đăng nhập (access token hợp lệ) trả `403 auth.outside_network`. Endpoint không cần đăng nhập (`login`, `refresh`, `logout`, trạng thái bảo trì, nhãn môi trường, ảnh nhận diện, mở mã QR ký) và token phiên ký của người bệnh không bị chặn.
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
@@ -114,6 +118,7 @@ Ví dụ lỗi kiểm tra dữ liệu:
 | `auth.session_invalid` | Tài khoản không còn hợp lệ cho phiên hiện tại |
 | `validation` (400) | Ví dụ mật khẩu hiện tại không đúng (`errors.currentPassword`), mật khẩu mới chưa đủ mạnh (`errors.newPassword`) |
 | `request.missing_requested_with` (403) | Thiếu header `X-Requested-With` khi gọi `refresh`/`logout` |
+| `auth.outside_network` (403) | Ở ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng, tài khoản không có quyền `access.remote` (quyết định 80). Giao diện đóng phiên, về trang đăng nhập và hiện câu trong `title` |
 
 **Chính sách mật khẩu**: 10–128 ký tự, có chữ hoa, chữ thường, chữ số, ký tự đặc biệt, không chứa tên đăng nhập.
 
@@ -534,6 +539,8 @@ Mục `GET /exports` trả `ExportJob`: `id`, `requestedAtUtc`, `requestedByName
 | PUT | `/api/v1/settings/form-inheritance` | `settings.manage` | `{ "days": 0–365 }`, có hiệu lực ngay cho phiếu lập sau đó; ngoài khoảng → `400` ở trường `days`. Lưu khóa `Forms.InheritanceDays`, ghi audit |
 | PUT | `/api/v1/settings/encounters` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt, **có hiệu lực ngay** (không cần khởi động lại). HIS lỗi thì tắt để nhân viên hoàn tất tiếp. Bật khi chưa cấu hình API → `422 settings.encounters_unavailable`. Lưu khóa `Encounters.Enabled`, ghi audit |
 | PUT | `/api/v1/settings/kiosk` | `settings.manage` | `{ templateIds: [...] }` theo thứ tự làm, tối đa 10, không trùng; chỉ nhận mẫu đang dùng, đã phát hành, không có trường bảng nhiều dòng/ngày giờ (`400` ở `templateIds`). Danh sách rỗng: bỏ cấu hình. Lưu khóa `Kiosk.TemplateCodes` (mã mẫu), ghi audit |
+| GET | `/api/v1/settings/network-access` | `settings.manage` | Truy cập theo mạng (quyết định 80): `{ enabled, networks[], updatedAtUtc, updatedBy, clientAddress, clientInside }`. `networks`: các dải đã lưu (`192.168.0.0/16`, một máy ghi không có `/32`); `clientAddress`: địa chỉ máy đang gọi theo máy chủ thấy (sau `X-Forwarded-For`), `null` nếu không rõ; `clientInside`: địa chỉ đó thuộc các dải đã lưu. Đọc thẳng từ CSDL |
+| PUT | `/api/v1/settings/network-access` | `settings.manage` | `{ enabled, networks: ["192.168.0.0/16", "10.10.5.7", ...] }`, mỗi phần tử một dòng quản trị nhập (dòng trống bỏ qua, trùng bỏ qua; địa chỉ có phần máy khác 0 hiểu là cả dải chứa nó; IPv4 phải đủ 4 số; IPv6 được). Lỗi theo dòng ở `400 networks` ("Dòng 2 “10.10.5”: …"): không phải địa chỉ, số sau `/` sai, nhiều dải trên một dòng, `/0`, địa chỉ `127.x.x.x`/`::1`; quá 20 dải hoặc quá 500 ký tự khi lưu; bật mà không có dải nào. Bật (hoặc gửi lại khi đang bật) mà địa chỉ máy đang gọi không thuộc các dải vừa gửi (kể cả `127.0.0.1`, không rõ địa chỉ) → `422 settings.network_self_outside`. Tắt thì gọi từ đâu cũng được, các dải vẫn giữ. Có hiệu lực ngay (máy chủ giữ trạng thái trong bộ nhớ 5 giây; sửa thẳng CSDL có hiệu lực sau tối đa 5 giây). Lưu khóa `NetworkAccess.Networks`, `NetworkAccess.Enabled` (có dòng là đang bật), `NetworkAccess.UpdatedBy`; ghi audit `Settings.NetworkAccessUpdated` (bật/tắt, các dải trước và sau, địa chỉ máy) |
 
 Mọi phản hồi của API có `Cache-Control: no-store` (trừ ảnh khung chữ ký bên dưới, không có dữ liệu cá nhân); thân yêu cầu lớn hơn 2 MB bị từ chối.
 

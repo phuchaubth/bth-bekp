@@ -679,7 +679,7 @@ public sealed class RoleServiceTests
         var admin = PermissionResolver.Resolve([ctx.RoleByCode(SystemRoles.Administrator)]);
         var merged = PermissionResolver.Resolve([ctx.RoleByCode(SystemRoles.Doctor), ctx.RoleByCode(SystemRoles.Auditor)]);
 
-        Assert.Equal(PermissionCatalog.AllCodes.Count, admin.Count);
+        Assert.Equal(PermissionCatalog.AdministratorCodes.Count, admin.Count);
         Assert.Contains(Permissions.ConsentsCreate, merged);
         Assert.Contains(Permissions.AuditRead, merged);
         Assert.Equal(merged.Count, merged.Distinct().Count());

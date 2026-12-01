@@ -141,6 +141,11 @@ public static class AuditActions
     /// <summary>Quản trị tắt chế độ bảo trì; chi tiết ghi thời điểm đã bật.</summary>
     public const string MaintenanceDisabled = "Maintenance.Disabled";
 
+    /// <summary>
+    /// Quản trị lưu cấu hình truy cập theo mạng (quyết định 80): chi tiết ghi bật/tắt và các dải trước, sau khi lưu, địa chỉ máy đã lưu.
+    /// </summary>
+    public const string NetworkAccessUpdated = "Settings.NetworkAccessUpdated";
+
     /// <summary>Sửa thông số vận hành kết quả nguy cấp (quyết định 60); chi tiết ghi từng thông số: giá trị cũ, giá trị mới.</summary>
     public const string CriticalSettingsUpdated = "CriticalResults.SettingsUpdated";
 

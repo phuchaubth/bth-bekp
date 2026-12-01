@@ -1,5 +1,6 @@
 import { tokenStore } from '../auth/tokenStore'
 import { MAINTENANCE_ERROR_CODE, maintenanceStore } from './maintenanceStore'
+import { OUTSIDE_NETWORK_ERROR_CODE, networkAccessStore } from './networkAccessStore'
 
 /** Lỗi trả về từ API, đọc từ ProblemDetails (RFC 9457) nếu có. */
 export class ApiError extends Error {
@@ -200,6 +201,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   })
   if (response.status === 503) {
     reportUnavailable(error)
+  }
+  // Ngoài mạng bệnh viện (quyết định 80): phiên đóng lại, trang đăng nhập báo lý do.
+  if (response.status === 403 && error.code === OUTSIDE_NETWORK_ERROR_CODE) {
+    networkAccessStore.report(error.message)
   }
   return error
 }

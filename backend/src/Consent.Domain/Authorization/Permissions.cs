@@ -59,6 +59,13 @@ public static class Permissions
     public const string SystemMaintenance = "system.maintenance";
 
     /// <summary>
+    /// Dùng phần mềm từ ngoài mạng của bệnh viện (quyết định 80): khi quản trị bật giới hạn truy cập theo mạng, tài khoản không có quyền
+    /// này chỉ đăng nhập, thao tác được trên máy dùng mạng của bệnh viện. Là nơi được dùng, không phải việc được làm: vai trò Quản trị hệ
+    /// thống không tự có quyền này (<see cref="PermissionCatalog.AdministratorCodes"/>), ai cần thì gán thêm vai trò có quyền này.
+    /// </summary>
+    public const string AccessRemote = "access.remote";
+
+    /// <summary>
     /// Khoa lâm sàng ghi kết quả nội kiểm đường huyết tại giường vào sổ của khoa mình, ghi điều chỉnh, gửi sổ tháng (quyết định 57);
     /// có thêm <see cref="ScopeAllDepartments"/> thì ghi được cho mọi khoa.
     /// </summary>
@@ -172,6 +179,7 @@ public static class PermissionCatalog
         new(Permissions.AuditRead, "Xem nhật ký hệ thống", SystemGroup),
         new(Permissions.SettingsManage, "Cấu hình hệ thống", SystemGroup),
         new(Permissions.SystemMaintenance, "Bảo trì hệ thống: bật/tắt, vào hệ thống khi đang bảo trì", SystemGroup),
+        new(Permissions.AccessRemote, "Dùng phần mềm từ ngoài mạng bệnh viện (khi đang giới hạn truy cập theo mạng)", SystemGroup),
         new(Permissions.PatientsRead, "Xem người bệnh", PatientGroup),
         new(Permissions.PatientsManage, "Thêm/sửa người bệnh", PatientGroup),
         new(Permissions.TemplatesRead, "Xem mẫu phiếu", TemplateGroup),
@@ -213,7 +221,19 @@ public static class PermissionCatalog
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);
 
+    /// <summary>
+    /// Quyền về nơi được dùng phần mềm, không phải việc được làm: không thuộc "toàn quyền" của vai trò Quản trị hệ thống (quyết định
+    /// 80), để tài khoản quản trị cũng chỉ dùng được trong bệnh viện trừ khi được gán thêm.
+    /// </summary>
+    private static readonly HashSet<string> NotGrantedToAdministrator = new([Permissions.AccessRemote], StringComparer.Ordinal);
+
+    private static readonly HashSet<string> AdministratorSet =
+        new(Codes.Where(code => !NotGrantedToAdministrator.Contains(code)), StringComparer.Ordinal);
+
     public static IReadOnlyCollection<string> AllCodes => Codes;
+
+    /// <summary>Quyền của vai trò Quản trị hệ thống ("toàn quyền"): mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện.</summary>
+    public static IReadOnlyCollection<string> AdministratorCodes => AdministratorSet;
 
     public static bool IsDefined(string code) => Codes.Contains(code);
 }

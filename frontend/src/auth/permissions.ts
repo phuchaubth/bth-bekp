@@ -30,6 +30,8 @@ export const Permissions = {
   TestingManage: 'testing.manage',
   /** Bật/tắt chế độ bảo trì, vẫn vào hệ thống khi đang bảo trì (quyết định 53). */
   SystemMaintenance: 'system.maintenance',
+  /** Dùng phần mềm từ ngoài mạng bệnh viện khi quản trị bật giới hạn truy cập theo mạng (quyết định 80). */
+  AccessRemote: 'access.remote',
   /** Khoa ghi kết quả nội kiểm đường huyết của khoa mình, gửi sổ tháng (quyết định 57). */
   QcRecord: 'qc.record',
   /** Khoa HSH: xem xét kết quả nội kiểm các khoa, xác nhận sổ tháng. */

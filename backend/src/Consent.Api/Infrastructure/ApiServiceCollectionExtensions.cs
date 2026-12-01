@@ -124,6 +124,8 @@ internal static class ApiServiceCollectionExtensions
         app.UseAuthentication();
         // Chế độ bảo trì (quyết định 53): sau xác thực (biết quyền trong token), trước phân quyền.
         app.UseMiddleware<MaintenanceModeMiddleware>();
+        // Giới hạn truy cập theo mạng (quyết định 80): sau xác thực (biết quyền trong token), trước phân quyền.
+        app.UseMiddleware<NetworkAccessMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
 

@@ -113,11 +113,28 @@ internal sealed class AppTestContext
         Hasher,
         Tokens,
         Clock,
-        new FakeRequestContext(),
+        Request,
         Microsoft.Extensions.Options.Options.Create(Options),
         new LoginRequestValidator(),
         new ChangePasswordRequestValidator(),
-        CreateMaintenanceService());
+        CreateMaintenanceService(),
+        CreateNetworkAccessService());
+
+    /// <summary>Yêu cầu đang xử lý dùng chung cho đăng nhập và truy cập theo mạng: đổi địa chỉ máy để giả lập trong/ngoài bệnh viện.</summary>
+    public FakeRequestContext Request { get; } = new();
+
+    /// <summary>Trạng thái giới hạn truy cập theo mạng (quyết định 80) như singleton của ứng dụng; mặc định không giữ trong bộ nhớ.</summary>
+    public NetworkAccessStateCache NetworkCache { get; set; } = new(TimeSpan.Zero);
+
+    public NetworkAccessService CreateNetworkAccessService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        NetworkCache,
+        CurrentUser,
+        Request,
+        Clock);
 
     /// <summary>
     /// Trạng thái bảo trì dùng chung như singleton của ứng dụng (quyết định 53); mặc định không giữ trong bộ nhớ để test thấy ngay

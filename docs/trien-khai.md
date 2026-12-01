@@ -863,6 +863,44 @@ Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng nghỉ phép (sổ của Phòng TCCB, không chứa dữ liệu người bệnh); đơn làm thử thì người làm đơn hoặc Phòng TCCB **Hủy đơn** trên phần mềm.
 
+### 5.26. Truy cập theo mạng: nhân viên chỉ dùng trong bệnh viện (quyết định 80)
+
+Quản trị khai báo các **dải địa chỉ mạng của bệnh viện** và bật giới hạn ở **Quản trị → Cấu hình hệ thống**, thẻ **Truy cập từ ngoài bệnh viện** (hướng dẫn sử dụng, mục 8.8). Khi bật, tài khoản không có quyền `access.remote` (*Dùng phần mềm từ ngoài mạng bệnh viện*) chỉ đăng nhập, làm mới phiên và thao tác được từ máy có địa chỉ trong các dải đó; ở ngoài thì API trả `403` mã `auth.outside_network` và giao diện về trang đăng nhập, báo lý do. Tài khoản có quyền này dùng được từ bất cứ đâu. Không bị giới hạn: trang người bệnh ký qua mã QR (người bệnh dùng 4G được), các trang không cần đăng nhập, `/health`. **Không có migration**: cấu hình lưu ở bảng `SystemSettings` (`NetworkAccess.Networks`, `NetworkAccess.Enabled`, `NetworkAccess.UpdatedBy`). **Mặc định tắt**: cài gói không thay đổi gì cho tới khi quản trị bật.
+
+Quyền mới `access.remote` (nhóm **Hệ thống**) và vai trò hệ thống mới **Truy cập từ ngoài bệnh viện** (mã `REMOTE_ACCESS`, chỉ có quyền này) tự tạo khi khởi động, để gán thêm cho từng người. Vai trò **Quản trị hệ thống** có mọi quyền **trừ** `access.remote`: tài khoản quản trị cần dùng từ ngoài thì cũng gán thêm vai trò này. Tài khoản còn phải đổi mật khẩu lần đầu chưa có quyền nào nên lần đăng nhập đầu phải ở trong bệnh viện.
+
+**Điều kiện: máy chủ phải thấy đúng địa chỉ máy người dùng.** Phần mềm so địa chỉ máy người dùng mà IIS (ARR) chuyển tới API trong header `X-Forwarded-For`:
+
+1. IIS Manager → tên máy chủ → **Application Request Routing Cache** → **Server Proxy Settings**: đánh dấu **Preserve client IP in the following header**, ô bên cạnh ghi `X-Forwarded-For` (thường đã đánh dấu sẵn), bấm **Apply**. Hoặc chạy PowerShell quản trị:
+
+   ```powershell
+   Import-Module WebAdministration
+   Set-WebConfigurationProperty -pspath 'MACHINE/WEBROOT/APPHOST' -filter 'system.webServer/proxy' -name 'xForwardedForHeaderName' -value 'X-Forwarded-For'
+   ```
+
+2. Site API chỉ binding `127.0.0.1` (mục 5.2), không mở cổng API ra mạng: nếu mở, người ngoài gửi thẳng tới API tự ghi `X-Forwarded-For` giả được địa chỉ trong bệnh viện.
+3. Kiểm tra trên một máy tính trong bệnh viện: đăng nhập quản trị, mở **Cấu hình hệ thống**, dòng **Máy bạn đang dùng** phải là địa chỉ của máy đó (so với `ipconfig`). Thấy `127.0.0.1` hoặc `::1` thì IIS chưa chuyển địa chỉ (xem lại bước 1), phần mềm không cho bật.
+4. Kiểm tra từ ngoài: trên điện thoại dùng 4G (tắt Wi-Fi), đăng nhập quản trị, mở **Cấu hình hệ thống**: **Máy bạn đang dùng** phải là địa chỉ Internet của nhà mạng, không phải địa chỉ trong bệnh viện. Thấy địa chỉ trong bệnh viện (ví dụ địa chỉ của tường lửa, thiết bị cân bằng tải đặt trước IIS) thì mọi người từ Internet đều bị coi là ở trong bệnh viện: **chưa bật giới hạn**, báo để điều chỉnh cấu hình reverse proxy.
+
+**Bật giới hạn** (quản trị, trên máy tính trong bệnh viện):
+
+1. Liệt kê các dải mạng bệnh viện dùng: mạng máy tính các khoa, **Wi-Fi nội bộ**, mạng của **kiosk**, **màn hình theo dõi** tại khoa; mạng VPN nếu người dùng VPN được coi là ở trong bệnh viện. Mỗi dòng một dải (`192.168.0.0/16`, `10.10.5.0/24`) hoặc một máy (`10.10.5.7`); tối đa 20 dải. Không nhập `127.x.x.x`, `::1`, `0.0.0.0/0` (phần mềm báo lỗi).
+2. *Người dùng*: gán vai trò **Truy cập từ ngoài bệnh viện** cho người được dùng từ ngoài (lãnh đạo, quản lý theo dõi, giám sát, quản trị nếu cần). Muốn cả một nhóm thì thêm quyền `access.remote` cho vai trò của nhóm ở *Vai trò và quyền*.
+3. *Cấu hình hệ thống* → **Truy cập từ ngoài bệnh viện**: nhập các dải, bật công tắc, bấm **Lưu cấu hình truy cập** → **Bật giới hạn**. Phần mềm chỉ cho bật khi máy đang dùng thuộc các dải vừa nhập.
+4. Thử: điện thoại dùng 4G đăng nhập tài khoản nhân viên (không có vai trò trên) phải bị báo **Đang ở ngoài mạng của bệnh viện**; chuyển sang Wi-Fi bệnh viện thì đăng nhập được; tài khoản có vai trò **Truy cập từ ngoài bệnh viện** đăng nhập được từ 4G.
+
+Nhật ký hệ thống: mỗi lần lưu ghi *Settings.NetworkAccessUpdated* (bật/tắt, các dải trước và sau, địa chỉ máy lưu); đăng nhập bị từ chối vì ở ngoài ghi *Đăng nhập thất bại* lý do `outside_network`, cột IP là địa chỉ máy. Từ ngoài, tài khoản không được dùng từ ngoài không bị kiểm tra mật khẩu, không bị tính lần sai: người ngoài dò mật khẩu không khóa được tài khoản của nhân viên.
+
+**Tắt khẩn cấp bằng SQL** (ví dụ khai báo sai dải mà không còn tài khoản quản trị nào vào được): trên máy chủ SQL chạy
+
+```sql
+-- UAT: USE ConsentManagement_UAT;
+USE ConsentManagement;
+DELETE FROM dbo.SystemSettings WHERE [Key] = N'NetworkAccess.Enabled';
+```
+
+API thấy thay đổi sau tối đa 5 giây, không cần khởi động lại; các dải vẫn giữ để sửa rồi bật lại. Cách này không ghi nhật ký *Settings.NetworkAccessUpdated*: ghi vào biên bản vận hành.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).
@@ -1055,3 +1093,5 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 | PDF không hiển thị trong ứng dụng (trang trắng) | Reverse proxy ghi đè CSP, thiếu `frame-src blob:` | Dùng CSP như `deploy/iis/web.frontend.config` / `frontend/nginx.conf` |
 | 429 "Bạn thao tác quá nhiều lần" | Vượt giới hạn đăng nhập (10 lần/phút/IP), xuất dữ liệu (10 lần/phút/người) hoặc mở mã QR ký trên điện thoại (30 lần/phút/IP) | Chờ 1 phút; nếu nhiều máy chung IP qua NAT, tăng `RateLimiting__AuthPermitLimit` (hoặc `RateLimiting__RemoteSigningPermitLimit` cho Wi-Fi người bệnh) |
 | Nhật ký ghi IP là `127.0.0.1` | Reverse proxy không gửi `X-Forwarded-For` hoặc `ReverseProxy__TrustAllProxies=false` | Cấu hình proxy gửi header và bật biến trên (chỉ khi API không mở cổng ra ngoài) |
+| Nhân viên trong bệnh viện bị báo **Đang ở ngoài mạng của bệnh viện** | Đang giới hạn truy cập theo mạng (mục 5.26) mà mạng của máy đó (Wi-Fi mới, mạng khoa) chưa có trong các dải đã khai báo | Xem địa chỉ máy (`ipconfig`, hoặc *Nhật ký hệ thống*: *Đăng nhập thất bại* lý do `outside_network`, cột IP), thêm dải ở *Cấu hình hệ thống* → **Truy cập từ ngoài bệnh viện**; gấp thì tắt giới hạn |
+| Thẻ **Truy cập từ ngoài bệnh viện** ghi **Máy bạn đang dùng** là `127.0.0.1` hoặc `::1` | IIS (ARR) không gửi `X-Forwarded-For` tới API | Bật *Preserve client IP in the following header* (mục 5.26), mở lại trang từ máy tính khác |

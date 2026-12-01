@@ -58,6 +58,7 @@ export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
+  networkAccess: ['settings', 'network-access'] as const,
 }
 
 /** Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa, 0 là tắt. */
@@ -100,4 +101,35 @@ export const encounterSettingsApi = {
 
 export function useEncounterSettings() {
   return useQuery({ queryKey: settingsKeys.encounters, queryFn: ({ signal }) => encounterSettingsApi.get(signal) })
+}
+
+/**
+ * Truy cập theo mạng (quyết định 80): các dải địa chỉ mạng của bệnh viện; khi bật, tài khoản không có quyền dùng từ ngoài chỉ dùng
+ * được trên máy có địa chỉ trong các dải này.
+ */
+export interface NetworkAccessSettings {
+  enabled: boolean
+  /** Mỗi phần tử một dải (192.168.0.0/16) hoặc một máy (10.10.5.7). */
+  networks: string[]
+  updatedAtUtc: string | null
+  updatedBy: string | null
+  /** Địa chỉ máy đang mở trang, theo máy chủ (sau reverse proxy). */
+  clientAddress: string | null
+  /** Địa chỉ đó thuộc các dải đã lưu. */
+  clientInside: boolean
+}
+
+export interface NetworkAccessInput {
+  enabled: boolean
+  networks: string[]
+}
+
+export const networkAccessApi = {
+  get: (signal?: AbortSignal) => apiRequest<NetworkAccessSettings>('/api/v1/settings/network-access', { signal }),
+  update: (input: NetworkAccessInput) =>
+    apiRequest<NetworkAccessSettings>('/api/v1/settings/network-access', { method: 'PUT', body: input }),
+}
+
+export function useNetworkAccessSettings() {
+  return useQuery({ queryKey: settingsKeys.networkAccess, queryFn: ({ signal }) => networkAccessApi.get(signal) })
 }

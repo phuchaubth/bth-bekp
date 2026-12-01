@@ -1,4 +1,5 @@
 using Consent.Application.Maintenance;
+using Consent.Application.Settings;
 using Consent.Domain.ConsentTemplates;
 using Consent.Persistence;
 using Consent.Tests.Samples;
@@ -65,6 +66,8 @@ public sealed class DatabaseApiFactory(
             services.AddHostedService<SampleTemplateSeeder>();
             // Có CSDL: trạng thái bảo trì đọc từ CSDL như ứng dụng thật.
             services.Replace(ServiceDescriptor.Singleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime)));
+            // Giới hạn truy cập theo mạng (quyết định 80) cũng đọc từ CSDL như ứng dụng thật.
+            services.Replace(ServiceDescriptor.Singleton(new NetworkAccessStateCache(NetworkAccessStateCache.DefaultLifetime)));
             testServices?.Invoke(services);
         });
     }

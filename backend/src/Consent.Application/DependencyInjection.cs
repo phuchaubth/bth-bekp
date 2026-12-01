@@ -78,6 +78,8 @@ public static class DependencyInjection
         services.AddScoped<PersonnelService>();
         services.AddScoped<MaintenanceService>();
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));
+        services.AddScoped<NetworkAccessService>();
+        services.AddSingleton(new NetworkAccessStateCache(NetworkAccessStateCache.DefaultLifetime));
 
         RegisterValidators(services);
         return services;

@@ -5,6 +5,7 @@ import { brandingKeys } from '../api/branding'
 import { environmentKeys } from '../api/environment'
 import { ApiError, setRefreshHandler } from '../api/http'
 import { maintenanceStore } from '../api/maintenanceStore'
+import { networkAccessStore } from '../api/networkAccessStore'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContext'
 import { tokenStore } from './tokenStore'
 
@@ -60,6 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedOutByUser(false)
     // Được vào (kể cả khi đang bảo trì: tài khoản có quyền bảo trì): đóng màn hình bảo trì.
     maintenanceStore.sessionStarted()
+    // Đã vào được (về lại mạng bệnh viện hoặc được dùng từ ngoài): bỏ lý do bị chặn ở trang đăng nhập.
+    networkAccessStore.clear()
     const expiresIn = new Date(session.accessTokenExpiresAtUtc).getTime() - Date.now()
     scheduleRefresh.current(Math.max(MIN_REFRESH_DELAY_MS, expiresIn - REFRESH_MARGIN_MS))
   }, [])
@@ -99,6 +102,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(refreshTimer.current)
     }
   }, [refresh])
+
+  // Đang dùng mà máy chủ báo ở ngoài mạng bệnh viện (quyết định 80): đóng phiên trên trình duyệt, trang đăng nhập báo lý do. Máy chủ
+  // không thu hồi phiên: về lại mạng bệnh viện, mở lại trang là làm tiếp.
+  useEffect(
+    () =>
+      networkAccessStore.subscribe(() => {
+        if (networkAccessStore.get() !== null && tokenStore.get() !== null) {
+          clearSession()
+        }
+      }),
+    [clearSession],
+  )
 
   const login = useCallback(
     async (userName: string, password: string) => {

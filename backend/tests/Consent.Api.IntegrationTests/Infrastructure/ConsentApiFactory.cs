@@ -1,5 +1,6 @@
 using Consent.Application.Abstractions;
 using Consent.Application.Maintenance;
+using Consent.Application.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -46,7 +47,17 @@ public class ConsentApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IStartupFilter>(new ThrowingEndpointStartupFilter());
             // Không có CSDL: chế độ bảo trì (quyết định 53) luôn tắt, không đọc cấu hình trong CSDL ở mỗi yêu cầu.
             services.Replace(ServiceDescriptor.Singleton(AlwaysOffMaintenance()));
+            // Không có CSDL: giới hạn truy cập theo mạng (quyết định 80) luôn tắt.
+            services.Replace(ServiceDescriptor.Singleton(AlwaysOffNetworkAccess()));
         });
+    }
+
+    /// <summary>Trạng thái "không giới hạn truy cập theo mạng" giữ mãi trong bộ nhớ.</summary>
+    private static NetworkAccessStateCache AlwaysOffNetworkAccess()
+    {
+        var cache = new NetworkAccessStateCache(TimeSpan.MaxValue);
+        cache.Set(NetworkAccessState.Off, DateTimeOffset.MinValue);
+        return cache;
     }
 
     /// <summary>Trạng thái "không bảo trì" giữ mãi trong bộ nhớ.</summary>

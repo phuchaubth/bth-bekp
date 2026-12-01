@@ -91,7 +91,8 @@ public sealed class Role : Entity, IAuditableEntity
     }
 
     /// <summary>Bảo đảm vai trò có đủ mọi quyền trong danh mục (dùng cho vai trò Quản trị hệ thống).</summary>
-    public void GrantAllPermissions() => ReplacePermissions(PermissionCatalog.AllCodes);
+    /// <summary>Toàn quyền quản trị: mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện (<see cref="PermissionCatalog.AdministratorCodes"/>).</summary>
+    public void GrantAllPermissions() => ReplacePermissions(PermissionCatalog.AdministratorCodes);
 
     private static string ValidName(string name)
     {

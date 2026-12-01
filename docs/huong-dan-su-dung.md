@@ -13,7 +13,7 @@
 5. [Quản lý mẫu phiếu](#quan-ly-mau-phieu): phiên bản, định nghĩa (JSON), cấu hình ký, phát hành
 6. [Báo cáo / Xuất dữ liệu](#bao-cao): báo cáo thống kê, xuất Excel/CSV, lịch sử xuất
 7. [Kiểm tra](#kiem-tra): nhật ký hệ thống, xem phiếu
-8. [Quản trị hệ thống](#quan-tri): người dùng, vai trò và quyền, khoa/phòng, cấu hình hệ thống, chữ ký mẫu, bảo trì hệ thống
+8. [Quản trị hệ thống](#quan-tri): người dùng, vai trò và quyền, khoa/phòng, cấu hình hệ thống, chữ ký mẫu, bảo trì hệ thống, [truy cập từ ngoài bệnh viện](#truy-cap-ngoai)
 9. [Báo cáo điều dưỡng hằng ngày](#bao-cao-dieu-duong): điều dưỡng khoa lập và gửi báo cáo, ủy quyền khi vắng; Phòng Điều dưỡng tổng hợp, trả lại khoa, in PDF, xuất Excel, dashboard
 10. [Kiểm thử tính năng mới](#kiem-thu): phân công kiểm thử theo người và thời gian, báo cáo kiểm thử, hướng xử lý
 11. [Sổ nội kiểm đường huyết tại giường](#noi-kiem): khoa ghi kết quả từng ngày, Khoa HSH xem xét và xác nhận sổ tháng, in PDF theo mẫu; [dashboard giám sát](#dashboard-noi-kiem)
@@ -63,6 +63,7 @@ Lưu ý:
 - Nhập sai mật khẩu 5 lần thì tài khoản bị tạm khóa (mặc định 15 phút). Chờ hết thời gian, hoặc nhờ quản trị hệ thống mở khóa.
 - Quên mật khẩu: liên hệ bộ phận CNTT để được đặt lại mật khẩu tạm.
 - Khi phiên đăng nhập hết hạn, phần mềm đưa bạn về trang đăng nhập. Đăng nhập lại, phần mềm mở lại đúng trang bạn đang làm.
+- Khung vàng **Đang ở ngoài mạng của bệnh viện** (quyết định 80): bệnh viện đã giới hạn, tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện (kể cả Wi-Fi nội bộ). Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Đang dùng mà mang máy ra ngoài thì phần mềm đóng phiên, về trang đăng nhập; vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở. Cần dùng từ ngoài bệnh viện thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 8.8).
 - Đầu trang có **dải vàng "UAT: môi trường kiểm thử"** (tab trình duyệt ghi `[UAT]`): bạn đang ở **môi trường kiểm thử**, dùng để thử bản mới trước khi đưa vào chạy thật (quyết định 50). Phiếu, báo cáo lập ở đây không có giá trị; không dùng cho người bệnh thật. Môi trường chạy thật không có dải này. Tài khoản và mật khẩu trên hai môi trường là riêng.
 
   ![Trang đăng nhập trên môi trường kiểm thử UAT: dải vàng UAT ở đầu trang](huong-dan-su-dung/uat-dang-nhap.png)
@@ -1103,7 +1104,7 @@ Mã vai trò được tạo tự động từ tên, bắt đầu bằng `VT_` (v
 - vai trò còn gán cho tài khoản nào, kể cả tài khoản đã khóa: bỏ vai trò khỏi các tài khoản đó ở **Quản trị → Người dùng** trước;
 - vai trò đang dùng trong cấu hình ký của mẫu phiếu (bước xác nhận cuối hoặc bước xác nhận trung gian, kể cả phiên bản cũ): chọn vai trò khác cho mẫu đó trước.
 
-Người dùng nhận quyền mới khi phiên đăng nhập được làm mới (tối đa 15 phút). Vai trò **Quản trị hệ thống** luôn có toàn bộ quyền. Vai trò **Kiosk người bệnh** có quyền cố định. Quyền của hai vai trò này không sửa được, và quyền **Dùng kiosk người bệnh tự làm phiếu** chỉ dành cho vai trò Kiosk người bệnh.
+Người dùng nhận quyền mới khi phiên đăng nhập được làm mới (tối đa 15 phút). Vai trò **Quản trị hệ thống** luôn có toàn bộ quyền, trừ quyền **Dùng phần mềm từ ngoài mạng bệnh viện** (mục 8.8). Vai trò **Kiosk người bệnh** có quyền cố định. Quyền của hai vai trò này không sửa được, và quyền **Dùng kiosk người bệnh tự làm phiếu** chỉ dành cho vai trò Kiosk người bệnh.
 
 Quyền **Xem dữ liệu toàn viện** cho phép xem phiếu của mọi khoa. Không có quyền này thì chỉ thấy phiếu của các khoa của mình (khoa chính và khoa khác, mục 8.1) và phiếu mình lập.
 
@@ -1175,6 +1176,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 *Hình 8.9. Công tắc gắn lượt tiếp nhận đang bật; kế thừa phiếu lần trước 30 ngày.*
 
+**Truy cập từ ngoài bệnh viện.** Giới hạn nhân viên chỉ dùng phần mềm trong mạng của bệnh viện: xem mục 8.8.
+
 **Cấu hình triển khai (chỉ đọc).** Thông tin do phòng CNTT đặt trên máy chủ. Không sửa được ở đây.
 
 - **API thông tin người bệnh**: **Đã kết nối** thì có nút **Lấy thông tin**, chọn lượt tiếp nhận, lấy số liệu HIS cho báo cáo điều dưỡng; **Chưa cấu hình** thì các chức năng này ẩn hoặc nhập tay.
@@ -1238,6 +1241,48 @@ Phòng CNTT so gói vừa tải về với bản đang cài trên máy chủ b�
 ![Phiên bản đã cài: giao diện cũ hơn máy chủ](huong-dan-su-dung/bt-05-phien-ban-lech.png)
 
 *Hình 8.15. Máy này chưa tải lại giao diện sau khi cài gói 97: nhấn Ctrl+F5.*
+
+<a id="truy-cap-ngoai"></a>
+
+### 8.8. Truy cập từ ngoài bệnh viện
+
+Bệnh viện có thể giới hạn: **nhân viên chỉ dùng được phần mềm trên máy tính, điện thoại kết nối mạng của bệnh viện**, còn người được giao (lãnh đạo, quản lý theo dõi, giám sát) dùng được cả từ ngoài bệnh viện (quyết định 80). Mặc định chưa giới hạn: ai vào được địa chỉ phần mềm cũng dùng được.
+
+Không bị giới hạn: người bệnh ký trên điện thoại riêng qua mã QR (mục 3.1), kể cả khi dùng 4G; trang đăng nhập; màn hình báo bảo trì.
+
+**Bước 1. Chọn người được dùng từ ngoài.** Vai trò có sẵn **Truy cập từ ngoài bệnh viện** chỉ có một quyền: **Dùng phần mềm từ ngoài mạng bệnh viện**. Bấm **Quản trị → Người dùng**, sửa tài khoản, thêm vai trò này bên cạnh vai trò đang có, bấm **Lưu**. Muốn cả một nhóm (ví dụ mọi trưởng khoa) dùng được từ ngoài thì thêm quyền **Dùng phần mềm từ ngoài mạng bệnh viện** (nhóm **Hệ thống**) cho vai trò của nhóm ở **Vai trò và quyền** (mục 8.3).
+
+- Vai trò **Quản trị hệ thống** không tự có quyền này. Tài khoản quản trị cần dùng từ ngoài cũng gán thêm vai trò **Truy cập từ ngoài bệnh viện**.
+- Tài khoản còn phải đổi mật khẩu lần đầu chưa có quyền nào, nên lần đăng nhập đầu phải ở trong bệnh viện.
+- Gán, bỏ vai trò có hiệu lực khi phiên đăng nhập được làm mới (tối đa 15 phút) hoặc đăng nhập lại.
+
+![Gán thêm vai trò Truy cập từ ngoài bệnh viện](huong-dan-su-dung/ta-04-gan-vai-tro.png)
+
+*Hình 8.16. Trưởng khoa (giả lập) được gán thêm vai trò **Truy cập từ ngoài bệnh viện**.*
+
+**Bước 2. Nhập dải địa chỉ mạng của bệnh viện và bật giới hạn.** Làm trên một máy tính trong bệnh viện:
+
+1. Bấm **Quản trị → Cấu hình hệ thống**, tìm thẻ **Truy cập từ ngoài bệnh viện**.
+2. Xem dòng **Máy bạn đang dùng**: địa chỉ của máy đang mở trang, theo máy chủ thấy (ví dụ 192.168.4.20). Thấy **127.0.0.1** hoặc **::1** thì máy chủ chưa nhận đúng địa chỉ máy người dùng, chưa bật được: báo phòng CNTT (hướng dẫn triển khai, mục 5.26).
+3. Ở ô **Dải địa chỉ mạng của bệnh viện**, nhập mỗi dòng một dải do phòng CNTT cung cấp: cả dải (`192.168.0.0/16` là mọi địa chỉ 192.168.x.x, `10.10.5.0/24` là mọi địa chỉ 10.10.5.x) hoặc một máy (`10.10.5.7`). Nhớ đủ mạng Wi-Fi nội bộ, mạng của kiosk và màn hình theo dõi tại khoa.
+4. Bật công tắc **Chỉ cho dùng trong mạng bệnh viện**, bấm **Lưu cấu hình truy cập**, đọc thông báo rồi bấm **Bật giới hạn**. Có hiệu lực ngay.
+
+Phần mềm không cho bật khi máy đang dùng không thuộc các dải vừa nhập (thêm dải chứa máy này, hoặc bật trên máy khác trong bệnh viện): tránh khóa nhầm cả bệnh viện vì gõ sai dải. Dòng sai (ví dụ thiếu số `192.168.1`) được báo ngay dưới ô nhập, kèm số dòng.
+
+<img src="huong-dan-su-dung/ta-01-cau-hinh-truy-cap.png" alt="Thẻ Truy cập từ ngoài bệnh viện" width="440">
+
+*Hình 8.17. Thẻ **Truy cập từ ngoài bệnh viện**: máy đang dùng 192.168.4.20 thuộc các dải đã nhập; công tắc vừa bật, chờ bấm **Lưu cấu hình truy cập**.*
+
+**Người dùng thấy gì.** Với tài khoản không được dùng từ ngoài:
+
+- Đăng nhập từ ngoài mạng bệnh viện: trang đăng nhập báo **Đang ở ngoài mạng của bệnh viện**. Sai mật khẩu từ ngoài cũng nhận đúng câu này, để người dò mật khẩu từ Internet không biết tài khoản nào có thật; lần thử từ ngoài không làm khóa tài khoản.
+- Đang dùng trong bệnh viện rồi mang máy ra ngoài: ở thao tác kế tiếp, phần mềm đóng phiên, về trang đăng nhập và báo lý do. Vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở.
+
+<img src="huong-dan-su-dung/ta-02-dang-nhap-ngoai-mang.png" alt="Đăng nhập từ ngoài mạng bệnh viện bị từ chối" width="300"> <img src="huong-dan-su-dung/ta-03-ra-ngoai-mang.png" alt="Mang máy ra ngoài mạng bệnh viện" width="300">
+
+*Hình 8.18. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
+
+**Sửa dải, tắt giới hạn.** Sửa các dòng rồi bấm **Lưu cấu hình truy cập** (đang bật thì máy đang dùng vẫn phải thuộc các dải mới). Tắt công tắc rồi bấm **Lưu cấu hình truy cập** để tắt: làm ở đâu cũng được, các dải vẫn giữ để lần sau bật lại. Mọi lần lưu và mọi lần đăng nhập bị từ chối vì ở ngoài (kèm địa chỉ máy) đều ghi **Nhật ký hệ thống**. Không còn tài khoản quản trị nào vào được để tắt thì phòng CNTT tắt bằng SQL (hướng dẫn triển khai, mục 5.26).
 
 ---
 
@@ -2434,6 +2479,9 @@ Do nhập sai mật khẩu 5 lần. Chờ hết thời gian khóa (mặc định
 
 **Màn hình báo "Hệ thống đang bảo trì"?**
 Quản trị đang bảo trì hoặc phòng CNTT đang cài bản mới. Không cần tải lại trang hay đăng nhập lại: chờ đến giờ dự kiến xong, màn hình tự đóng (hoặc tự tải lại trang) khi xong. Dữ liệu đang nhập vẫn giữ trên màn hình. Xem mục 8.7.
+
+**Đăng nhập báo "Đang ở ngoài mạng của bệnh viện"?**
+Bệnh viện đã giới hạn: tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện. Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Ở trong bệnh viện mà vẫn bị báo thì báo phòng CNTT (mạng của khoa có thể chưa có trong các dải đã khai báo). Cần dùng từ ngoài bệnh viện thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 8.8).
 
 **Vừa cài bản mới, bấm sang trang khác thì màn hình "Máy chủ đang tạm dừng" hiện vài giây rồi trang tự tải lại?**
 Bình thường. Máy đang mở phần mềm từ trước khi cài vẫn chạy giao diện cũ, nên khi mở một trang chưa mở lần nào thì phần mềm tự tải lại để lấy giao diện mới. Nếu còn thấy trang **"Đã xảy ra lỗi – Trang không thể hiển thị"**, bấm **Tải lại trang** (hoặc **Ctrl+F5**); vẫn lỗi thì báo bộ phận CNTT.

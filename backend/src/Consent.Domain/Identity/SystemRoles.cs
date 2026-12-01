@@ -68,6 +68,12 @@ public static class SystemRoles
     public const string LeaveDirector = "LEAVE_DIRECTOR";
 
     /// <summary>
+    /// Truy cập từ ngoài bệnh viện (quyết định 80): chỉ có quyền <see cref="Permissions.AccessRemote"/>, gán thêm cho người được dùng phần
+    /// mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát; cả quản trị nếu cần) khi đang giới hạn truy cập theo mạng.
+    /// </summary>
+    public const string RemoteAccess = "REMOTE_ACCESS";
+
+    /// <summary>
     /// Máy kiosk cho người bệnh tự làm phiếu (quyết định 24). Chỉ có đúng quyền dùng kiosk (không sửa được), và tài khoản
     /// mang vai trò này không được có vai trò khác: máy đặt ở nơi công cộng không được xem dữ liệu nào khác.
     /// </summary>
@@ -90,7 +96,7 @@ public static class SystemRoles
 
     public static IReadOnlyList<SystemRoleDefinition> Defaults { get; } =
     [
-        new(Administrator, "Quản trị hệ thống", "Phòng CNTT: toàn quyền quản trị.", [.. PermissionCatalog.AllCodes]),
+        new(Administrator, "Quản trị hệ thống", "Phòng CNTT: toàn quyền quản trị.", [.. PermissionCatalog.AdministratorCodes]),
         new(TemplateManager, "Quản lý mẫu phiếu", "Phòng KHTH/QLCL: quản lý mẫu phiếu.",
             [Permissions.TemplatesRead, Permissions.TemplatesManage, Permissions.ConsentsRead, Permissions.ScopeAllDepartments, Permissions.LeaveRequest]),
         new(Doctor, "Bác sĩ", "Lập phiếu, ký phiếu phía bệnh viện theo cấu hình mẫu; nhận và ghi hướng xử trí kết quả nguy cấp gửi đến khoa.",
@@ -134,6 +140,8 @@ public static class SystemRoles
             [Permissions.LeaveRequest, Permissions.LeaveManage]),
         new(LeaveDirector, "Giám đốc (nghỉ phép)", "Duyệt đơn nghỉ phép trình Giám đốc (lãnh đạo khoa/phòng, Ban Giám đốc, đơn khoa/phòng hoặc Phòng Điều dưỡng không đồng ý); xem đơn nghỉ phép toàn viện.",
             [Permissions.LeaveRequest, Permissions.LeaveDirector]),
+        new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
+            [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),
     ];
 }

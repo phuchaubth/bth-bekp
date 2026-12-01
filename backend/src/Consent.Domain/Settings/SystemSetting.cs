@@ -120,6 +120,24 @@ public static class SettingKeys
     /// <summary>Người bật bảo trì: họ tên và tên đăng nhập.</summary>
     public const string MaintenanceStartedBy = "Maintenance.StartedBy";
 
+    /// <summary>Tiền tố các dòng cấu hình truy cập theo mạng (quyết định 80).</summary>
+    public const string NetworkAccessPrefix = "NetworkAccess.";
+
+    /// <summary>
+    /// Các dải địa chỉ mạng của bệnh viện (quyết định 80), nối bằng dấu phẩy, ví dụ <c>192.168.0.0/16,10.10.5.7</c>
+    /// (<see cref="InternalNetworks"/>). Giữ lại khi tắt giới hạn để bật lại không phải nhập lại.
+    /// </summary>
+    public const string NetworkAccessNetworks = "NetworkAccess.Networks";
+
+    /// <summary>
+    /// Có dòng này (giá trị <c>true</c>) là đang giới hạn truy cập theo mạng: tài khoản không có quyền dùng phần mềm từ ngoài chỉ dùng
+    /// được từ các dải <see cref="NetworkAccessNetworks"/>. Tắt khẩn cấp bằng SQL: xóa dòng này (có hiệu lực sau vài giây).
+    /// </summary>
+    public const string NetworkAccessEnabled = "NetworkAccess.Enabled";
+
+    /// <summary>Người lưu cấu hình truy cập theo mạng lần cuối: họ tên và tên đăng nhập.</summary>
+    public const string NetworkAccessUpdatedBy = "NetworkAccess.UpdatedBy";
+
     /// <summary>
     /// Thông số vận hành kết quả nguy cấp (quyết định 60): khóa <c>Critical.{tên thông số}</c>, mỗi thông số một dòng (thời hạn,
     /// cảnh báo, mục tiêu, mã số sổ) và người sửa cuối (<c>Critical.UpdatedBy</c>).
@@ -155,6 +173,7 @@ public static class SettingKeys
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, EncountersEnabled,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
+                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
             ],

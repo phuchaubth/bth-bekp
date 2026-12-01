@@ -16,8 +16,27 @@ public sealed class SettingsController(
     SettingsService settings,
     KioskSettingsService kioskSettings,
     EncounterSettingsService encounterSettings,
-    FormInheritanceService formInheritance) : ControllerBase
+    FormInheritanceService formInheritance,
+    NetworkAccessService networkAccess) : ControllerBase
 {
+    /// <summary>
+    /// Truy cập theo mạng (quyết định 80): các dải địa chỉ mạng của bệnh viện, đang giới hạn hay không, địa chỉ máy đang mở trang (máy
+    /// chủ thấy) và địa chỉ đó có thuộc các dải không.
+    /// </summary>
+    [HttpGet("network-access")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<NetworkAccessSettingsDto> GetNetworkAccess(CancellationToken cancellationToken) =>
+        networkAccess.GetSettingsAsync(cancellationToken);
+
+    /// <summary>
+    /// Lưu các dải và bật/tắt giới hạn, có hiệu lực ngay. Bật (hoặc sửa dải khi đang bật) phải làm trên máy có địa chỉ thuộc các dải
+    /// vừa nhập.
+    /// </summary>
+    [HttpPut("network-access")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateNetworkAccess(UpdateNetworkAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await networkAccess.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
     /// <summary>Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa (0 = tắt).</summary>
     [HttpGet("form-inheritance")]
     [HasPermission(Permissions.SettingsManage)]

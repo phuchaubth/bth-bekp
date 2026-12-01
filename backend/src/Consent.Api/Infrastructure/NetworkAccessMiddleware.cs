@@ -1,0 +1,35 @@
+using Consent.Application.Settings;
+using Consent.Domain.Authorization;
+using Consent.Infrastructure.Security;
+using Microsoft.AspNetCore.Authorization;
+
+namespace Consent.Api.Infrastructure;
+
+/// <summary>
+/// Giới hạn truy cập theo mạng (quyết định 80): khi quản trị bật, yêu cầu đã đăng nhập (access token hợp lệ) của tài khoản không có quyền
+/// <see cref="Permissions.AccessRemote"/> mà đến từ ngoài các dải mạng của bệnh viện bị trả 403 (mã
+/// <see cref="NetworkAccessService.ErrorCode"/>); giao diện về trang đăng nhập và báo lý do. Không đụng tới endpoint không cần đăng
+/// nhập (đăng nhập, làm mới phiên, đăng xuất, nhãn môi trường, logo, trang người bệnh ký qua mã QR) và token phiên ký của người bệnh:
+/// đăng nhập, làm mới phiên tự chặn tài khoản không được dùng từ ngoài. Chạy sau xác thực (đã biết quyền trong token), trước phân
+/// quyền.
+/// </summary>
+internal sealed class NetworkAccessMiddleware(RequestDelegate next)
+{
+    public async Task InvokeAsync(HttpContext context, NetworkAccessService network)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(network);
+        if (context.User.Identity?.IsAuthenticated != true
+            || context.GetEndpoint() is not { } endpoint
+            || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
+            || context.User.HasClaim(AppClaimTypes.Permission, Permissions.AccessRemote)
+            || !await network.IsOutsideAsync(context.RequestAborted).ConfigureAwait(false))
+        {
+            await next(context).ConfigureAwait(false);
+            return;
+        }
+
+        var details = ProblemDetailsMapping.ToProblemDetails(NetworkAccessService.Blocked(NetworkAccessService.BlockedMessage), context);
+        await TypedResults.Problem(details).ExecuteAsync(context).ConfigureAwait(false);
+    }
+}

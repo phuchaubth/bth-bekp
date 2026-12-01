@@ -72,7 +72,8 @@ internal sealed class FakeTokenService(IClock clock) : ITokenService
 
 internal sealed class FakeRequestContext : IRequestContext
 {
-    public string? IpAddress => "127.0.0.1";
+    /// <summary>Địa chỉ máy gửi yêu cầu (đổi được để giả lập máy trong hoặc ngoài mạng bệnh viện, quyết định 80).</summary>
+    public string? IpAddress { get; set; } = "127.0.0.1";
 
     public string? UserAgent => "unit-test";
 
