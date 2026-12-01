@@ -144,7 +144,8 @@ public static class SettingKeys
     /// <summary>Tên các tham số thiết bị CNTT (không có tiền tố <see cref="EquipmentPrefix"/>).</summary>
     public static IReadOnlyList<string> EquipmentNames { get; } =
     [
-        "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "UpdatedBy",
+        "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "SlaEmergencyHours", "SlaHighHours", "SlaMediumHours", "SlaLowHours",
+        "SlaCriticalFactor", "SlaCritical24h", "WorkdayStart", "WorkdayEnd", "WorkDays", "PauseSlaOnWait", "AutoAcceptDays", "UpdatedBy",
     ];
 
     public static IReadOnlySet<string> All { get; } =

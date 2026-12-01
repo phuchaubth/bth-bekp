@@ -74,6 +74,14 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<AssetEvent> EquipmentAssetEvents => Set<AssetEvent>();
 
+    public DbSet<RepairTicket> EquipmentRepairTickets => Set<RepairTicket>();
+
+    public DbSet<RepairTicketEntry> EquipmentRepairEntries => Set<RepairTicketEntry>();
+
+    public DbSet<EquipmentHoliday> EquipmentHolidays => Set<EquipmentHoliday>();
+
+    public DbSet<EquipmentCriticalDepartment> EquipmentCriticalDepartments => Set<EquipmentCriticalDepartment>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
@@ -101,6 +109,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(ConsentFormNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(CriticalResultNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(AssetNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(RepairNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

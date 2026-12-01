@@ -1,3 +1,4 @@
+using System.Globalization;
 using Consent.Application.Equipment;
 using Consent.Domain.Equipment;
 using Consent.Shared;
@@ -94,4 +95,116 @@ internal sealed class SequentialAssetNumbers : IAssetNumberGenerator
     private long _next;
 
     public Task<long> NextAsync(CancellationToken cancellationToken) => Task.FromResult(++_next);
+}
+
+/// <summary>Kho phiếu sửa chữa và lịch tính hạn trong bộ nhớ (quyết định 70, phần 70b).</summary>
+internal sealed class InMemoryRepairRepository(InMemoryStore store) : IRepairRepository
+{
+    private static readonly RepairStatus[] OpenStatuses =
+    [
+        RepairStatus.New, RepairStatus.Received, RepairStatus.InProgress, RepairStatus.WaitingParts, RepairStatus.SentToVendor,
+    ];
+
+    public void Add(RepairTicket ticket) => store.RepairTickets.Add(ticket);
+
+    public void Add(EquipmentHoliday holiday) => store.EquipmentHolidays.Add(holiday);
+
+    public void Remove(EquipmentHoliday holiday) => store.EquipmentHolidays.Remove(holiday);
+
+    public void Add(EquipmentCriticalDepartment department) => store.CriticalDepartments.Add(department);
+
+    public void Remove(EquipmentCriticalDepartment department) => store.CriticalDepartments.Remove(department);
+
+    public Task<RepairTicket?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.RepairTickets.Find(t => t.Id == id));
+
+    public Task<RepairTicket?> FindOpenForAssetAsync(Guid assetId, CancellationToken cancellationToken) =>
+        Task.FromResult(store.RepairTickets.Find(t => t.AssetId == assetId && t.IsOpen));
+
+    public Task<PagedResult<RepairTicket>> SearchAsync(RepairSearch search, CancellationToken cancellationToken)
+    {
+        static bool Has(string? value, string text) => value is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
+        var query = store.RepairTickets.AsEnumerable();
+        if (search.Scope is { } scope)
+        {
+            query = query.Where(t => (t.DepartmentId is { } d && scope.Contains(d)) || (search.IncludeReporter is { } me && t.ReporterUserId == me));
+        }
+
+        query = search.View switch
+        {
+            RepairView.Open => query.Where(t => OpenStatuses.Contains(t.Status)),
+            RepairView.Overdue => query.Where(t => OpenStatuses.Contains(t.Status) && t.PausedAtUtc is null && t.DueAtUtc < search.NowUtc),
+            RepairView.AwaitingAcceptance => query.Where(t => t.Status == RepairStatus.Completed),
+            RepairView.Closed => query.Where(t => t.Status is RepairStatus.Accepted or RepairStatus.Cancelled),
+            _ => query,
+        };
+        if (search.DepartmentId is { } departmentId)
+        {
+            query = query.Where(t => t.DepartmentId == departmentId);
+        }
+
+        if (search.TechnicianUserId is { } technician)
+        {
+            query = query.Where(t => t.TechnicianUserId == technician);
+        }
+
+        if (search.AssetId is { } assetId)
+        {
+            query = query.Where(t => t.AssetId == assetId);
+        }
+
+        if (search.Priority is { } priority)
+        {
+            query = query.Where(t => t.Priority == priority);
+        }
+
+        if (!string.IsNullOrEmpty(search.Text))
+        {
+            query = query.Where(t => Has(t.Number, search.Text) || Has(t.AssetCode, search.Text) || Has(t.AssetName, search.Text)
+                || Has(t.Description, search.Text) || Has(t.ReporterName, search.Text) || Has(t.TechnicianName, search.Text));
+        }
+
+        var all = (search.View is RepairView.Open or RepairView.Overdue
+            ? query.OrderBy(t => t.DueAtUtc).ThenBy(t => t.Number, StringComparer.Ordinal)
+            : query.OrderByDescending(t => t.ReportedAtUtc).ThenByDescending(t => t.Number, StringComparer.Ordinal)).ToList();
+        return Task.FromResult(new PagedResult<RepairTicket>(
+            [.. all.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)], search.Page, search.PageSize, all.Count));
+    }
+
+    public Task<IReadOnlyList<RepairTicket>> ListCompletedBeforeAsync(DateTimeOffset completedBeforeUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RepairTicket>>(
+            [.. store.RepairTickets.Where(t => t.Status == RepairStatus.Completed && t.CompletedAtUtc <= completedBeforeUtc)]);
+
+    public Task<IReadOnlyList<RepairTicket>> ListForSummaryAsync(
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyCollection<Guid>? scope, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RepairTicket>>(
+        [
+            .. store.RepairTickets
+                .Where(t => (t.ReportedAtUtc >= fromUtc && t.ReportedAtUtc < toUtc)
+                    || (t.CompletedAtUtc is { } c && c >= fromUtc && c < toUtc)
+                    || t.IsOpen)
+                .Where(t => scope is null || (t.DepartmentId is { } d && scope.Contains(d))),
+        ]);
+
+    public Task<IReadOnlyList<RepairTicket>> ListForAssetAsync(Guid assetId, int take, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RepairTicket>>(
+            [.. store.RepairTickets.Where(t => t.AssetId == assetId).OrderByDescending(t => t.ReportedAtUtc).Take(take)]);
+
+    public Task<IReadOnlyList<EquipmentHoliday>> ListHolidaysAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EquipmentHoliday>>([.. store.EquipmentHolidays]);
+
+    public Task<IReadOnlyList<EquipmentCriticalDepartment>> ListCriticalDepartmentsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EquipmentCriticalDepartment>>([.. store.CriticalDepartments]);
+}
+
+/// <summary>Số phiếu sửa chữa tăng dần như sequence của SQL Server.</summary>
+internal sealed class SequentialRepairNumbers : IRepairNumberGenerator
+{
+    private int _next;
+
+    public Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        _next++;
+        return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"SC-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
+    }
 }

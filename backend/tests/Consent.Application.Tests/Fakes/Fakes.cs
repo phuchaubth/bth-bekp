@@ -163,6 +163,12 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<AssetEvent> AssetEvents { get; } = [];
 
+    public List<RepairTicket> RepairTickets { get; } = [];
+
+    public List<EquipmentHoliday> EquipmentHolidays { get; } = [];
+
+    public List<EquipmentCriticalDepartment> CriticalDepartments { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

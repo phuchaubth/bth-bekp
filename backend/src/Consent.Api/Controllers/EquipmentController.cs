@@ -39,7 +39,7 @@ public sealed class EquipmentController(EquipmentCatalogService catalog, Equipme
     /// <summary>Sửa tham số (Phòng CNTT); nhật ký ghi giá trị cũ và mới.</summary>
     [HttpPut("settings")]
     [HasPermission(Permissions.EquipmentManage)]
-    public async Task<IActionResult> UpdateSettings(EquipmentSettings request, CancellationToken cancellationToken) =>
+    public async Task<IActionResult> UpdateSettings(EquipmentSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await settings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Tài sản theo phạm vi khoa: tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, địa chỉ IP.</summary>

@@ -36,6 +36,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Thiết bị CNTT (quyết định 70): danh mục loại và hồ sơ tài sản là sổ tài sản của Phòng CNTT (nhập một lần, dùng tiếp khi
         // chạy thật), lý lịch thiết bị đi theo tài sản. Không tham chiếu bảng bị xóa.
         "EquipmentTypes", "EquipmentAssets", "EquipmentAssetEvents",
+        // Phiếu sửa chữa (phần 70b) là lý lịch sửa chữa của tài sản; lịch tính hạn (ngày nghỉ, khoa trọng yếu) là tham số.
+        "EquipmentRepairTickets", "EquipmentRepairEntries", "EquipmentHolidays", "EquipmentCriticalDepartments",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -74,6 +76,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'EquipmentTypes', COUNT(*) FROM dbo.EquipmentTypes UNION ALL
         SELECT 'EquipmentAssets', COUNT(*) FROM dbo.EquipmentAssets UNION ALL
         SELECT 'EquipmentAssetEvents', COUNT(*) FROM dbo.EquipmentAssetEvents UNION ALL
+        SELECT 'EquipmentRepairTickets', COUNT(*) FROM dbo.EquipmentRepairTickets UNION ALL
+        SELECT 'EquipmentRepairEntries', COUNT(*) FROM dbo.EquipmentRepairEntries UNION ALL
+        SELECT 'EquipmentHolidays', COUNT(*) FROM dbo.EquipmentHolidays UNION ALL
+        SELECT 'EquipmentCriticalDepartments', COUNT(*) FROM dbo.EquipmentCriticalDepartments UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 
