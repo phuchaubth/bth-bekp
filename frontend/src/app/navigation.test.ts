@@ -134,10 +134,10 @@ describe('navigation', () => {
     expect(qc([Permissions.ConsentsRead])).toBeUndefined()
   })
 
-  it('trang thiết bị: mọi quyền thiết bị thấy Tài sản, Sửa chữa, Bảo trì định kỳ, Kiểm định, Điều chuyển; phòng quản lý, kỹ thuật viên, lãnh đạo thấy Kiểm kê, Thanh lý; chỉ phòng quản lý thấy Danh mục và tham số (quyết định 70, 74)', () => {
+  it('trang thiết bị: mọi quyền thiết bị thấy Dashboard, Tài sản, Sửa chữa, Bảo trì định kỳ, Kiểm định, Điều chuyển; phòng quản lý, kỹ thuật viên, lãnh đạo thấy Kiểm kê, Thanh lý; chỉ phòng quản lý thấy Danh mục và tham số (quyết định 70, 74, 75)', () => {
     const equipment = (granted: string[]) =>
       filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Trang thiết bị')?.children?.map((c) => c.label)
-    const everyone = ['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Kiểm định', 'Điều chuyển']
+    const everyone = ['Dashboard', 'Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Kiểm định', 'Điều chuyển']
 
     expect(equipment([Permissions.EquipmentReport])).toEqual(everyone)
     expect(equipment([Permissions.EquipmentApprove])).toEqual(everyone)
@@ -152,6 +152,7 @@ describe('navigation', () => {
     expect(openNavKeys(navItems, '/thiet-bi/dieu-chuyen/dc-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/thanh-ly/tl-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/kiem-dinh')).toEqual(['/thiet-bi'])
+    expect(navTrail(navItems, '/thiet-bi/dashboard').map((i) => i.label)).toEqual(['Trang thiết bị', 'Dashboard'])
   })
 
   it('mục cần một trong nhiều quyền: có một quyền là thấy, không có quyền nào thì ẩn', () => {

@@ -113,6 +113,8 @@ export const navItems: NavItem[] = [
     label: 'Trang thiết bị',
     icon: <ToolOutlined />,
     children: [
+      // Quyết định 75: số liệu thiết bị, sửa chữa, kiểm định, bảo trì theo phạm vi khoa, lọc nhóm CNTT / Y tế.
+      { path: '/thiet-bi/dashboard', label: 'Dashboard', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/sua-chua', label: 'Sửa chữa', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/bao-tri', label: 'Bảo trì định kỳ', permission: EQUIPMENT_PERMISSIONS },

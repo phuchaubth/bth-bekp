@@ -36,7 +36,8 @@ public sealed class RepairService(
 
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
-    private static readonly RepairStatus[] OpenStatuses =
+    /// <summary>Phiếu còn việc (chưa hoàn thành, chưa hủy); dashboard trang thiết bị dùng chung.</summary>
+    internal static readonly RepairStatus[] OpenStatuses =
     [
         RepairStatus.New, RepairStatus.Received, RepairStatus.InProgress, RepairStatus.WaitingParts, RepairStatus.SentToVendor,
     ];
@@ -660,6 +661,9 @@ public sealed class RepairService(
     /// QĐ-01: phiếu hoàn thành quá số ngày (tham số) mà khoa chưa nghiệm thu thì tự nghiệm thu. Chạy khi mở danh sách, phiếu,
     /// dashboard; hai yêu cầu cùng lúc thì một yêu cầu lưu, yêu cầu kia bỏ qua (cột rowversion).
     /// </summary>
+    /// <summary>Tự nghiệm thu phiếu khoa không phản hồi trước khi đếm (dashboard trang thiết bị dùng chung).</summary>
+    internal Task EnsureAutoAcceptedAsync(CancellationToken cancellationToken) => AutoAcceptAsync(clock.UtcNow, cancellationToken);
+
     private async Task AutoAcceptAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var values = await settings.CurrentAsync(cancellationToken).ConfigureAwait(false);

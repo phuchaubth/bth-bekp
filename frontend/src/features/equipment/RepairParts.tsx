@@ -1,4 +1,5 @@
 import { Space, Tag, Typography } from 'antd'
+import { Link } from 'react-router'
 import {
   REPAIR_PRIORITY_COLORS,
   REPAIR_PRIORITY_LABELS,
@@ -28,8 +29,19 @@ export function DueText({ due, overdue, paused, closed }: { due: string; overdue
   )
 }
 
-/** Xếp hạng số phiếu theo nhóm (khoa, nguyên nhân, kỹ thuật viên): thanh ngang dài theo số, số ghi bên phải. */
-export function RankList({ title, items, empty }: { title: string; items: { key: string; label: string; count: number }[]; empty: string }) {
+/**
+ * Xếp hạng số phiếu, số thiết bị theo nhóm (khoa, nguyên nhân, kỹ thuật viên, loại): thanh ngang dài theo số, số ghi bên phải. Dòng có
+ * `to` thì tên là liên kết mở danh sách tương ứng (dashboard trang thiết bị, quyết định 75).
+ */
+export function RankList({
+  title,
+  items,
+  empty,
+}: {
+  title: string
+  items: { key: string; label: string; count: number; to?: string }[]
+  empty: string
+}) {
   const max = Math.max(1, ...items.map((i) => i.count))
   return (
     <div>
@@ -43,7 +55,7 @@ export function RankList({ title, items, empty }: { title: string; items: { key:
           {items.map((item) => (
             <li key={item.key} style={{ marginBottom: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                <span>{item.label}</span>
+                <span>{item.to ? <Link to={item.to}>{item.label}</Link> : item.label}</span>
                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>{item.count}</span>
               </div>
               <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'var(--ant-color-fill-secondary, #f0f0f0)' }}>

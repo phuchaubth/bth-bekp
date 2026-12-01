@@ -90,6 +90,9 @@ export const RepairDetailPage = lazy(() =>
 export const MaintenancePage = lazy(() =>
   import('../features/equipment/MaintenancePage').then((m) => ({ default: m.MaintenancePage })),
 )
+export const EquipmentDashboardPage = lazy(() =>
+  import('../features/equipment/EquipmentDashboardPage').then((m) => ({ default: m.EquipmentDashboardPage })),
+)
 export const InspectionsPage = lazy(() =>
   import('../features/equipment/InspectionsPage').then((m) => ({ default: m.InspectionsPage })),
 )

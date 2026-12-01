@@ -299,7 +299,7 @@ public sealed class AssetService(
     internal static string? DepartmentName(Guid? id, IReadOnlyDictionary<Guid, string> names) =>
         id is { } value ? names.GetValueOrDefault(value) : null;
 
-    private static bool ExpiringSoon(Asset asset, DateOnly today, int warnDays) =>
+    internal static bool ExpiringSoon(Asset asset, DateOnly today, int warnDays) =>
         warnDays > 0 && asset.WarrantyUntil is { } until && until >= today && until <= today.AddDays(warnDays) && !asset.IsDisposed;
 
     private static AssetDetails Details(SaveAssetRequest request) => new(

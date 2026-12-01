@@ -327,6 +327,13 @@ public sealed class EquipmentMaintenanceService(
             ]);
     }
 
+    /// <summary>Sinh phiếu bảo trì đến kỳ trước khi đếm (dashboard trang thiết bị; máy chủ không chạy việc nền).</summary>
+    internal Task EnsureOrdersAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        return GenerateAsync(Today(now), now, cancellationToken);
+    }
+
     /// <summary>
     /// Sinh phiếu đến kỳ cho thiết bị đang sử dụng của các kế hoạch đang dùng. Kỳ đầu của mỗi thiết bị là kỳ kế hoạch gần nhất từ hôm
     /// nay trở đi; kỳ sau là kỳ kế tiếp sau hạn và ngày làm (hoặc bỏ qua) kỳ trước, nên làm trễ không dồn nhiều phiếu. Phiếu sinh khi
