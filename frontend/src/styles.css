@@ -6,8 +6,24 @@ body,
 }
 
 body {
-  background: #f3f7f8;
+  background: #f3f5f8;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Nút trên menu bên trái nền xanh đậm (quyết định 73): chữ sáng, nền sáng lên khi di chuột, viền sáng khi chọn bằng bàn phím. */
+.sidebar-button.ant-btn {
+  color: #e3ebf4;
+}
+
+.sidebar-button.ant-btn:not(:disabled):hover,
+.sidebar-button.ant-btn:not(:disabled):active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-button.ant-btn:focus-visible {
+  outline: 2px solid #8fd3cc;
+  outline-offset: 1px;
 }
 
 /* Mẫu phiếu song ngữ: tiếng Anh màu xanh, chữ nghiêng; tiếng Việt giữ màu chữ thường (giống PDF). */

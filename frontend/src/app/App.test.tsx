@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { Permissions } from '../auth/permissions'
+import { SIDER_COLLAPSED_KEY } from '../components/layout/AppLayout'
 import { adminSession, anonymous, baseRoutes, departments, session } from '../test/fixtures'
 import { mockApi, problem } from '../test/mockApi'
 import { renderApp } from '../test/renderApp'
@@ -30,9 +32,9 @@ describe('Đăng nhập và phiên làm việc', () => {
     await fillLogin('bacsi.demo', 'Mat-Khau-2026!')
 
     expect(await screen.findByText('Xin chào Bác sĩ Demo – Khoa Nội tổng hợp.')).toBeInTheDocument()
-    const nav = screen.getByRole('navigation')
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
     expect(within(nav).queryByText('Quản trị')).not.toBeInTheDocument()
-    // Quyết định 62: các chức năng phiếu đồng thuận nằm chung menu "Phiếu đồng thuận" (mục con trong khung thả xuống).
+    // Quyết định 62: các chức năng phiếu đồng thuận nằm chung menu "Phiếu đồng thuận" (nhóm đóng khi trang đang xem ở ngoài nhóm).
     expect(within(nav).getByText('Phiếu đồng thuận')).toBeInTheDocument()
     expect(within(nav).queryByText('Người bệnh')).not.toBeInTheDocument()
 
@@ -246,5 +248,120 @@ describe('Đăng nhập và phiên làm việc', () => {
     const group = within(nav).getByText('Phiếu đồng thuận').closest('li')!
     expect(group).toHaveClass('ant-menu-submenu-selected')
     expect(within(nav).getByText('Quản trị').closest('li')).not.toHaveClass('ant-menu-submenu-selected')
+  })
+})
+
+describe('Khung trang: menu bên trái, thanh trên (quyết định 73)', () => {
+  it('menu bên trái mở sẵn nhóm của trang đang xem; Nhật ký, Quản trị dưới nhãn Hệ thống; đường dẫn vị trí trên thanh trên', async () => {
+    mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/consent-templates': [] })
+    renderApp('/mau-phieu')
+
+    expect(await screen.findByRole('heading', { name: 'Mẫu phiếu' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(within(nav).getByText('Mẫu phiếu').closest('li')).toHaveClass('ant-menu-item-selected')
+    expect(within(nav).getByText('Danh sách phiếu')).toBeInTheDocument()
+    expect(within(nav).queryByText('Người dùng')).not.toBeInTheDocument()
+    const system = within(nav).getByText('Hệ thống').closest('li')!
+    expect(within(system).getByText('Nhật ký hệ thống')).toBeInTheDocument()
+    expect(within(system).getByText('Quản trị')).toBeInTheDocument()
+
+    const trail = screen.getByRole('navigation', { name: 'Vị trí' })
+    expect(within(trail).getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('href', '/')
+    expect(within(trail).getByText('Phiếu đồng thuận')).toBeInTheDocument()
+    expect(within(trail).getByText('Mẫu phiếu')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('trang con (mẫu phiếu cụ thể): mục menu trên đường dẫn vị trí là liên kết về danh sách', async () => {
+    mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/consent-templates': [] })
+    renderApp('/mau-phieu/m-1')
+
+    const trail = await screen.findByRole('navigation', { name: 'Vị trí' })
+    expect(within(trail).getByRole('link', { name: 'Mẫu phiếu' })).toHaveAttribute('href', '/mau-phieu')
+  })
+
+  it('sang trang của nhóm khác bằng liên kết trong trang: menu tự mở nhóm đó, nhóm đang mở vẫn mở', async () => {
+    mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/consent-templates': [], 'GET /api/v1/departments': departments })
+    const { router } = renderApp('/mau-phieu')
+    await screen.findByRole('heading', { name: 'Mẫu phiếu' })
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(within(nav).queryByText('Khoa/phòng')).not.toBeInTheDocument()
+
+    await act(() => router.navigate('/quan-tri/khoa-phong'))
+
+    expect(await screen.findByRole('heading', { name: 'Khoa/phòng' })).toBeInTheDocument()
+    expect(within(nav).getByText('Khoa/phòng').closest('li')).toHaveClass('ant-menu-item-selected')
+    expect(within(nav).getByText('Mẫu phiếu')).toBeVisible()
+  })
+
+  it('nút Lập phiếu mới: ai lập được phiếu thì thấy ở thanh trên, bấm mở trang lập phiếu; không có quyền lập phiếu thì không có', { timeout: 20_000 }, async () => {
+    mockApi(baseRoutes(session()))
+    const user = userEvent.setup()
+    const { router, unmount } = renderApp('/')
+
+    await user.click(await screen.findByRole('button', { name: /Lập phiếu mới/ }))
+    expect(router.state.location.pathname).toBe('/phieu-dong-thuan/tao-moi')
+    // Trang lập phiếu, trang danh sách phiếu đã có nút riêng.
+    expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
+    await act(() => router.navigate('/phieu-dong-thuan'))
+    expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
+    await act(() => router.navigate('/nguoi-benh'))
+    expect(screen.getByRole('button', { name: /Lập phiếu mới/ })).toBeInTheDocument()
+    unmount()
+
+    mockApi(baseRoutes(session({ permissions: [Permissions.ConsentsRead] })))
+    renderApp('/')
+    expect(await screen.findByText('Xin chào Bác sĩ Demo – Khoa Nội tổng hợp.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
+  })
+
+  it('thu gọn menu bên trái: còn cột biểu tượng, máy nhớ lựa chọn cho lần mở sau; mở rộng lại thì nhóm đang mở vẫn mở', async () => {
+    localStorage.removeItem(SIDER_COLLAPSED_KEY)
+    try {
+      mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/consent-templates': [] })
+      const user = userEvent.setup()
+      const { unmount } = renderApp('/mau-phieu')
+      await screen.findByRole('heading', { name: 'Mẫu phiếu' })
+      const sider = () => document.querySelector('aside.ant-layout-sider')!
+      const menu = () => screen.getByRole('navigation', { name: 'Điều hướng chính' }).querySelector('ul.ant-menu')!
+      expect(sider()).not.toHaveClass('ant-layout-sider-collapsed')
+      expect(within(screen.getByRole('button', { name: 'Tài khoản' })).getByText('Quản trị Demo')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Thu gọn menu' }))
+      expect(sider()).toHaveClass('ant-layout-sider-collapsed')
+      expect(menu()).toHaveClass('ant-menu-inline-collapsed')
+      // Còn logo (liên kết về Tổng quan), ảnh đại diện và nút Đăng xuất; tên phần mềm, tên người dùng ẩn.
+      expect(screen.getByRole('link', { name: 'Phiếu đồng thuận – Tổng quan' })).toHaveAttribute('href', '/')
+      expect(within(screen.getByRole('button', { name: 'Tài khoản' })).queryByText('Quản trị Demo')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
+      expect(localStorage.getItem(SIDER_COLLAPSED_KEY)).toBe('1')
+      unmount()
+
+      renderApp('/mau-phieu')
+      await screen.findByRole('heading', { name: 'Mẫu phiếu' })
+      expect(sider()).toHaveClass('ant-layout-sider-collapsed')
+      await user.click(screen.getByRole('button', { name: 'Mở rộng menu' }))
+      expect(sider()).not.toHaveClass('ant-layout-sider-collapsed')
+      expect(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByText('Mẫu phiếu').closest('li')).toHaveClass(
+        'ant-menu-item-selected',
+      )
+      expect(localStorage.getItem(SIDER_COLLAPSED_KEY)).toBe('0')
+    } finally {
+      localStorage.removeItem(SIDER_COLLAPSED_KEY)
+    }
+  })
+
+  it('cuối menu: tên, vai trò của tài khoản; nút Đăng xuất bên cạnh đăng xuất ngay', async () => {
+    const { calls } = mockApi(baseRoutes(session()))
+    renderApp('/')
+    const user = userEvent.setup()
+
+    const account = await screen.findByRole('button', { name: 'Tài khoản' })
+    expect(within(account).getByText('BD')).toBeInTheDocument()
+    expect(within(account).getByText('Bác sĩ Demo')).toBeInTheDocument()
+    expect(within(account).getByText('Bác sĩ')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/auth/logout')).toBe(true)
   })
 })

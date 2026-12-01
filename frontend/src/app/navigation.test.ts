@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Permissions } from '../auth/permissions'
 import { safeRedirectPath } from '../auth/paths'
-import { filterNavItems, flattenNavItems, matchesNavPath, navItems, openNavKeys, selectedNavKey, type NavItem } from './navigation'
+import { filterNavItems, flattenNavItems, matchesNavPath, navItems, navTrail, openNavKeys, selectedNavKey, type NavItem } from './navigation'
 
 /** Mọi khóa menu, kể cả khóa nhóm. */
 function allKeys(items: NavItem[]): string[] {
@@ -64,6 +64,23 @@ describe('navigation', () => {
       'Nhật ký hệ thống',
       'Quản trị',
     ])
+    // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống".
+    expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị'])
+    expect(navItems.slice(0, -2).some((i) => i.section === 'system')).toBe(false)
+  })
+
+  it('đường dẫn vị trí: nhóm rồi mục menu; trang con thuộc mục menu của nó; trang ngoài menu thì rỗng (quyết định 73)', () => {
+    const labels = (pathname: string, items = navItems) => navTrail(items, pathname).map((i) => i.label)
+
+    expect(labels('/')).toEqual(['Tổng quan'])
+    expect(labels('/mau-phieu')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
+    expect(labels('/mau-phieu/m-1/phien-ban')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
+    expect(labels('/thiet-bi/tai-san/a-1')).toEqual(['Thiết bị CNTT', 'Tài sản'])
+    expect(labels('/nhat-ky')).toEqual(['Nhật ký hệ thống'])
+    expect(labels('/tai-khoan')).toEqual([])
+    expect(labels('/bao-cao-x')).toEqual([])
+    // Theo menu đã lọc quyền: mục không được thấy thì không có trên đường dẫn vị trí.
+    expect(labels('/mau-phieu', filterNavItems(navItems, () => false))).toEqual([])
   })
 
   it('quản lý mẫu phiếu chỉ thấy Mẫu phiếu trong nhóm; báo cáo thấy Báo cáo thống kê, Xuất dữ liệu', () => {

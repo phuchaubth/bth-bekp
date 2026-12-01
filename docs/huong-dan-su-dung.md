@@ -2,7 +2,7 @@
 
 > Dành cho nhân viên bệnh viện: tiếp đón, điều dưỡng, bác sĩ, trưởng khoa, quản lý mẫu phiếu, báo cáo, kiểm tra, Phòng Điều dưỡng và quản trị hệ thống. Phần 1 dành cho mọi người. Các phần sau dành cho từng nhóm người dùng.
 >
-> Ảnh minh họa được chụp trên máy thử nghiệm với **dữ liệu giả lập**: tên người bệnh có chữ "(giả lập)", số CCCD, số điện thoại, số tiếp nhận đều là số thử. Tên đơn vị trên phiếu đang là giá trị mẫu. Màn hình của bạn có thể khác một chút: có logo và khung chữ ký của bệnh viện, hoặc ít mục menu hơn tùy vai trò. Từ quyết định 62, các mục phiếu đồng thuận nằm chung menu **Phiếu đồng thuận** (mục 1.3); một số ảnh chụp trước đó vẫn thấy các mục này nằm riêng trên thanh menu.
+> Ảnh minh họa được chụp trên máy thử nghiệm với **dữ liệu giả lập**: tên người bệnh có chữ "(giả lập)", số CCCD, số điện thoại, số tiếp nhận đều là số thử. Tên đơn vị trên phiếu đang là giá trị mẫu. Màn hình của bạn có thể khác một chút: có logo và khung chữ ký của bệnh viện, hoặc ít mục menu hơn tùy vai trò. Từ quyết định 62, các mục phiếu đồng thuận nằm chung menu **Phiếu đồng thuận** (mục 1.3); một số ảnh chụp trước đó vẫn thấy các mục này nằm riêng trên thanh menu. Từ quyết định 73, menu nằm ở cột bên trái (mục 1.3); phần lớn ảnh chụp trước đó vẫn thấy menu ngang ở trên cùng, phần nội dung trang không đổi.
 
 ## Mục lục
 
@@ -90,21 +90,32 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 
 ### 1.3. Giao diện và menu
 
-Trên máy tính, thanh trên cùng có:
+Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
-- bên trái: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**);
-- ở giữa: menu ngang;
-- bên phải: tên của bạn. Bấm vào tên để mở **Tài khoản của tôi** hoặc **Đăng xuất**.
+- trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Thiết bị CNTT**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống** và **Quản trị**;
+- dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
-Menu ngang có **Tổng quan**, rồi mỗi phân hệ một menu: **Phiếu đồng thuận**, **Điều dưỡng**, **Nội kiểm**, **KQ nguy cấp**, **Thiết bị**; cuối cùng là **Nhật ký** và **Quản trị**. Bấm tên menu để mở các mục con, bấm mục con để mở trang. Menu **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm menu rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
+Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
 
-![Menu ngang của quản trị hệ thống, đang mở menu Phiếu đồng thuận](huong-dan-su-dung/03-menu-ngang.png)
+Thanh trên của trang có:
 
-*Hình 1.3. Menu ngang, đang mở menu **Phiếu đồng thuận**. Menu chứa trang đang mở được gạch chân.*
+- bên trái: nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Phiếu đồng thuận / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách;
+- bên phải: nút **Lập phiếu mới**, chỉ có với tài khoản lập được phiếu (trang danh sách phiếu và trang lập phiếu đã có nút riêng).
 
-<img src="huong-dan-su-dung/04-menu-tai-khoan.png" alt="Menu tài khoản" width="233">
+![Menu bên trái của quản trị hệ thống, đang ở trang Mẫu phiếu](huong-dan-su-dung/03-menu-ben-trai.png)
 
-*Hình 1.4. Bấm vào tên của bạn để mở **Tài khoản của tôi** hoặc **Đăng xuất**.*
+*Hình 1.3. Menu bên trái: nhóm **Phiếu đồng thuận** tự mở, mục **Mẫu phiếu** đang xem có nền xanh ngọc. Thanh trên có đường dẫn vị trí và nút **Lập phiếu mới**.*
+
+Cần màn hình rộng hơn (bảng nhiều cột) thì bấm nút thu gọn menu ở góc trái thanh trên: menu chỉ còn một cột biểu tượng. Di chuột vào biểu tượng để xem tên; di chuột vào biểu tượng của nhóm thì các mục con hiện bên cạnh. Bấm nút lần nữa để mở rộng menu. Máy nhớ lựa chọn này cho lần mở sau (riêng từng máy, từng trình duyệt).
+
+<img src="huong-dan-su-dung/03b-menu-thu-gon.png" alt="Menu thu gọn, đang hiện các mục con của nhóm Phiếu đồng thuận" width="480">
+
+*Hình 1.3b. Menu thu gọn: di chuột vào biểu tượng nhóm **Phiếu đồng thuận** để hiện các mục con.*
+
+<img src="huong-dan-su-dung/04-menu-tai-khoan.png" alt="Menu tài khoản" width="330">
+
+*Hình 1.4. Bấm vào tên của bạn ở cuối menu để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**.*
 
 Mỗi người chỉ thấy các mục menu được phép dùng. Với phân quyền mặc định:
 
@@ -116,22 +127,22 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Phiếu đồng thuận** → **Mẫu phiếu** | chỉ xem | chỉ xem | có | chỉ xem | chỉ xem | có |
 | **Phiếu đồng thuận** → **Xuất dữ liệu** | không | có | không | có | không | có |
 | **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
-| **Điều dưỡng** (Báo cáo điều dưỡng, mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
-| **Thiết bị** (Thiết bị CNTT, mục 13) | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
-| **Nhật ký** (Nhật ký hệ thống) | không | không | không | không | có | có |
+| **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
+| **Thiết bị CNTT** (mục 13) | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
+| **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 
-Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
+Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
 
-Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Lãnh đạo (thiết bị CNTT)** thấy **Thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Thiết bị**.
+Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Lãnh đạo (thiết bị CNTT)** thấy **Thiết bị CNTT** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Thiết bị CNTT**.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
-Trên điện thoại hoặc máy tính bảng, menu được thu gọn. Bấm nút ☰ (**Mở menu**) ở góc trên bên trái để mở danh sách đầy đủ.
+Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở menu**) ở góc trên bên trái. Bấm nút để mở menu (cùng kiểu xanh đậm, tài khoản và **Đăng xuất** ở cuối); chọn một mục thì menu tự đóng. Nút **Lập phiếu mới** trên thanh trên chỉ còn dấu +.
 
 <img src="huong-dan-su-dung/05-menu-dien-thoai.png" alt="Menu trên điện thoại" width="300">
 
-*Hình 1.5. Menu trên điện thoại: bấm ☰ ở góc trên bên trái, chọn mục cần mở.*
+*Hình 1.5. Menu trên điện thoại: bấm ☰ ở góc trên bên trái, chọn mục cần mở. Bấm × hoặc chạm ra ngoài menu để đóng.*
 
 ### 1.4. Trang Tổng quan
 
@@ -139,19 +150,19 @@ Trang **Tổng quan** mở ra ngay sau khi đăng nhập. Muốn quay lại tran
 
 ![Trang Tổng quan của một điều dưỡng](huong-dan-su-dung/06-tong-quan.png)
 
-*Hình 1.6. Trang Tổng quan: bốn ô số liệu, danh sách **Chờ tôi xác nhận**, **Phiếu tôi lập chưa hoàn tất** và biểu đồ 14 ngày.*
+*Hình 1.6. Trang Tổng quan: dải bốn ô số liệu, bảng **Chờ tôi xác nhận**; bên phải là **Phiếu tôi lập chưa hoàn tất** và **Trạng thái hệ thống**; dưới cùng là biểu đồ 14 ngày.*
 
 Trang có:
 
 - **Phiếu nháp**, **Chờ ký**, **Hoàn tất hôm nay**, **Thu hồi 30 ngày qua**: số phiếu trong phạm vi bạn được xem (khoa của bạn và phiếu bạn lập; vai trò toàn viện thì cả bệnh viện).
-- **Chờ tôi xác nhận**: phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối). Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
-- **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký.
-- **14 ngày gần nhất**: số phiếu lập và số phiếu hoàn tất mỗi ngày.
+- **Chờ tôi xác nhận**: bảng các phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối), gồm số phiếu, người bệnh, mẫu phiếu, lúc người bệnh ký; tài khoản làm ở nhiều khoa có thêm cột **Khoa**. Tên mẫu dài được rút gọn bằng dấu "…", di chuột vào để xem đủ. Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
+- **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký. Nhiều phiếu hơn số đang hiện thì bấm **Xem tất cả** để mở danh sách phiếu.
 - **Trạng thái hệ thống**: **Máy chủ đang hoạt động** nghĩa là phần mềm kết nối bình thường.
+- **Phiếu lập và hoàn tất – 14 ngày gần nhất**: số phiếu lập (cột xanh dương) và số phiếu hoàn tất (cột cam) mỗi ngày; tổng của 14 ngày ghi ở góc phải. Di chuột vào cột để xem số.
 
 ### 1.5. Tài khoản của tôi và chữ ký mẫu
 
-Bấm vào tên của bạn ở góc trên bên phải, chọn **Tài khoản của tôi**. Trang có ba phần:
+Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản của tôi**. Trang có ba phần:
 
 - **Thông tin tài khoản**: họ tên, tên đăng nhập, chức danh, khoa/phòng chính (và các khoa/phòng khác nếu bạn làm ở nhiều khoa), vai trò.
 - **Chữ ký mẫu**: chữ ký của bạn, dùng khi ký xác nhận phiếu.
@@ -175,8 +186,7 @@ Khi đã có chữ ký mẫu, mỗi lần ký xác nhận phiếu bạn chỉ c�
 
 ### 1.6. Đăng xuất
 
-1. Bấm vào tên của bạn ở góc trên bên phải.
-2. Chọn **Đăng xuất**.
+Bấm nút **Đăng xuất** (hình cửa ra) cạnh tên của bạn ở cuối menu bên trái. Hoặc bấm vào tên của bạn rồi chọn **Đăng xuất**.
 
 Máy dùng chung (ví dụ điện thoại ký phiếu của khoa): đăng xuất khi đổi ca để người sau đăng nhập bằng tài khoản của mình.
 
@@ -961,7 +971,7 @@ Vai trò Kiểm tra (thanh tra, pháp chế, quản lý chất lượng) chỉ �
 
 ### 7.1. Nhật ký hệ thống
 
-1. Bấm **Nhật ký** trên menu.
+1. Bấm **Nhật ký hệ thống** trên menu.
 2. Lọc theo **Hành động**, **Loại đối tượng**, **Mã đối tượng (Id)**, khoảng thời gian (**Từ thời điểm** – **Đến thời điểm**).
 3. Bấm dấu **+** ở đầu dòng để xem chi tiết: **Mã yêu cầu** và nội dung thay đổi.
 4. Với phiếu và người bệnh, bấm mã đối tượng để mở phiếu hoặc hồ sơ đó.
@@ -994,7 +1004,7 @@ Bấm **Quản trị** → **Người dùng**. Danh sách chia hai thẻ: **Đan
 
 ![Danh sách người dùng](huong-dan-su-dung/90-nguoi-dung.png)
 
-*Hình 8.1. Thẻ **Đang sử dụng**: khoa chính (dưới đó là dòng "Khoa khác: …" nếu có), vai trò, trạng thái, lần đăng nhập gần nhất. Cột **Thao tác** ở bên phải. Màn hình hẹp thì menu **Quản trị** nằm trong nút **···** trên thanh menu.*
+*Hình 8.1. Thẻ **Đang sử dụng**: khoa chính (dưới đó là dòng "Khoa khác: …" nếu có), vai trò, trạng thái, lần đăng nhập gần nhất. Cột **Thao tác** ở bên phải.*
 
 Thêm người dùng:
 
@@ -1235,17 +1245,17 @@ Mỗi khoa lập một **Báo cáo công tác điều dưỡng** mỗi ngày the
 
 | Ai | Làm gì | Menu |
 |---|---|---|
-| Điều dưỡng của khoa | Lập, lưu nháp, gửi báo cáo của khoa mình (mục 9.1). Khi HIS lỗi: nhập số liệu HIS của khoa (mục 9.5). Khi vắng: ủy quyền cho người khác làm thay; được ủy quyền thì làm báo cáo của khoa khác trong thời gian được ủy quyền (mục 9.7) | **Điều dưỡng** → **Báo cáo của khoa**, **Ủy quyền báo cáo** |
-| Khoa được giao nhập số liệu HIS (ví dụ Khoa Khám bệnh, Khoa Chẩn đoán hình ảnh) | Khi HIS lỗi: nhập các chỉ số mục B, D được giao (mục 9.5) | **Điều dưỡng** → **Báo cáo của khoa** |
-| Phòng Điều dưỡng | Xem bảng tổng hợp; xem, in và trả lại báo cáo cho khoa; cài khoa báo cáo, số giường, khoa nhập số liệu HIS; lấy số liệu HIS (mục 9.2–9.5); xem biểu đồ nhiều ngày (mục 9.6); xem và hủy ủy quyền của các khoa (mục 9.7). Mọi việc trên bảng tổng hợp và biểu đồ làm ở một trang **Dashboard**. Không nhập số liệu thay khoa | **Điều dưỡng** → **Dashboard**, **Ủy quyền báo cáo** |
+| Điều dưỡng của khoa | Lập, lưu nháp, gửi báo cáo của khoa mình (mục 9.1). Khi HIS lỗi: nhập số liệu HIS của khoa (mục 9.5). Khi vắng: ủy quyền cho người khác làm thay; được ủy quyền thì làm báo cáo của khoa khác trong thời gian được ủy quyền (mục 9.7) | **Báo cáo điều dưỡng** → **Báo cáo của khoa**, **Ủy quyền báo cáo** |
+| Khoa được giao nhập số liệu HIS (ví dụ Khoa Khám bệnh, Khoa Chẩn đoán hình ảnh) | Khi HIS lỗi: nhập các chỉ số mục B, D được giao (mục 9.5) | **Báo cáo điều dưỡng** → **Báo cáo của khoa** |
+| Phòng Điều dưỡng | Xem bảng tổng hợp; xem, in và trả lại báo cáo cho khoa; cài khoa báo cáo, số giường, khoa nhập số liệu HIS; lấy số liệu HIS (mục 9.2–9.5); xem biểu đồ nhiều ngày (mục 9.6); xem và hủy ủy quyền của các khoa (mục 9.7). Mọi việc trên bảng tổng hợp và biểu đồ làm ở một trang **Dashboard**. Không nhập số liệu thay khoa | **Báo cáo điều dưỡng** → **Dashboard**, **Ủy quyền báo cáo** |
 
 ### 9.1. Lập và gửi báo cáo của khoa (điều dưỡng)
 
-1. Bấm **Điều dưỡng** trên menu, chọn **Báo cáo của khoa**.
+1. Bấm **Báo cáo điều dưỡng** trên menu, chọn **Báo cáo của khoa**.
 
-   ![Menu Điều dưỡng của tài khoản điều dưỡng](huong-dan-su-dung/dd-00-menu.png)
+   <img src="huong-dan-su-dung/dd-00-menu.png" alt="Nhóm Báo cáo điều dưỡng trên menu của tài khoản điều dưỡng" width="420">
 
-   *Hình 9.1. Menu **Điều dưỡng** chỉ hiện với tài khoản được lập hoặc xem báo cáo điều dưỡng.*
+   *Hình 9.1. Nhóm **Báo cáo điều dưỡng** chỉ hiện với tài khoản được lập hoặc xem báo cáo điều dưỡng.*
 
 2. Báo cáo lập cho khoa của tài khoản (ghi dưới tên phần mềm, góc trên bên trái). Tài khoản làm ở nhiều khoa có thêm ô chọn khoa cạnh ô ngày: mặc định khoa chính, chọn khoa khác để lập báo cáo của khoa đó. Ngày báo cáo mặc định là hôm nay. Muốn lập bù cho ngày trước, chọn ngày ở góc trên bên phải. Lập bù được trong vòng một năm; không chọn được ngày sau hôm nay.
 3. Nhập số liệu theo mẫu giấy. Ô nào không có số thì để trống. Mục **I. Nhân sự** và ô **Số NB theo chỉ tiêu** được điền sẵn theo báo cáo khoa đã gửi gần nhất: kiểm tra lại cho đúng ngày hôm nay. Ở mục **VI. Số lượng NB**:
@@ -1297,7 +1307,7 @@ Lưu ý:
 
 Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không còn mục menu **Tổng hợp hằng ngày** riêng; đường dẫn cũ đã lưu trên trình duyệt tự mở Dashboard).
 
-1. Bấm **Điều dưỡng** trên menu, chọn **Dashboard**. Chọn ngày ở ô **Ngày báo cáo**, góc trên bên phải (mặc định hôm nay). Một ô ngày dùng cho cả trang: ô chỉ số, bảng tổng hợp, PDF, Excel và biểu đồ đều theo ngày này.
+1. Bấm **Báo cáo điều dưỡng** trên menu, chọn **Dashboard**. Chọn ngày ở ô **Ngày báo cáo**, góc trên bên phải (mặc định hôm nay). Một ô ngày dùng cho cả trang: ô chỉ số, bảng tổng hợp, PDF, Excel và biểu đồ đều theo ngày này.
 2. Phần trên cùng là **tám ô chỉ số** của ngày đó (mục 9.6), trong đó ô **Khoa đã gửi báo cáo** ghi số khoa đã gửi trên số khoa phải báo cáo, kèm tên viết tắt các khoa chưa gửi để nhắc. Dưới các ô chỉ số có hai thẻ: **Bảng tổng hợp** (mở sẵn) và **Biểu đồ** (mục 9.6).
 3. Ở thẻ **Bảng tổng hợp**, ô đầu tiên ghi:
    - Số liệu HIS lấy lúc nào, bởi ai.
@@ -1387,7 +1397,7 @@ Người nhập số liệu HIS cho một khoa cần tài khoản thuộc đúng
 
 Cách nhập (người của khoa):
 
-1. Bấm **Điều dưỡng** → **Báo cáo của khoa**. Nhập cho ngày trước thì chọn ngày ở góc trên bên phải.
+1. Bấm **Báo cáo điều dưỡng** → **Báo cáo của khoa**. Nhập cho ngày trước thì chọn ngày ở góc trên bên phải.
 2. Kéo xuống thẻ **Số liệu HIS khoa nhập khi HIS lỗi**, dưới báo cáo. Khoa không phải gửi báo cáo (như Khoa Khám bệnh) thì trang chỉ có thẻ này.
 3. Nhập số, bấm **Lưu số liệu HIS**. Dòng cuối thẻ ghi giờ nhập và người nhập. Nhập sai thì sửa rồi lưu lại, kể cả sau khi khoa đã gửi báo cáo.
 
@@ -1415,7 +1425,7 @@ Bảng tổng hợp dùng số như sau:
 
 Trang **Dashboard** là trang làm việc hằng ngày của Phòng Điều dưỡng: bảng tổng hợp của một ngày (thẻ **Bảng tổng hợp**, mục 9.2) và số liệu nhiều ngày bằng các ô chỉ số và biểu đồ (thẻ **Biểu đồ**). Số liệu lấy từ báo cáo các khoa **đã gửi**, như bảng tổng hợp: khoa chưa gửi không được tính. Trang không sửa số liệu; số của khoa nào sai thì trả lại báo cáo cho khoa đó (mục 9.3, hoặc bước 6 dưới đây).
 
-1. Bấm **Điều dưỡng** → **Dashboard**. Chọn ngày ở ô **Ngày báo cáo** (mặc định hôm nay).
+1. Bấm **Báo cáo điều dưỡng** → **Dashboard**. Chọn ngày ở ô **Ngày báo cáo** (mặc định hôm nay).
 2. Phần trên cùng là **tám ô chỉ số của ngày đã chọn**, luôn hiện ở cả hai thẻ:
    - **Khoa đã gửi báo cáo**, kèm tên viết tắt các khoa chưa gửi để nhắc.
    - **Số NB hiện tại**, tăng hay giảm bao nhiêu so với ngày hôm trước (tính trên các báo cáo có Số NB ngày hôm trước).
@@ -1456,7 +1466,7 @@ Khi vắng (nghỉ phép, đi học, đi công tác…), người lập báo cá
 
 **Người ủy quyền (người lập báo cáo của khoa):**
 
-1. Bấm **Điều dưỡng** → **Ủy quyền báo cáo**, rồi bấm **Ủy quyền mới**.
+1. Bấm **Báo cáo điều dưỡng** → **Ủy quyền báo cáo**, rồi bấm **Ủy quyền mới**.
 2. Điền hộp **Ủy quyền báo cáo điều dưỡng**:
    - **Khoa**: khoa của mình (tài khoản thuộc nhiều khoa chọn khoa cần ủy quyền).
    - **Người được ủy quyền**: gõ tên để tìm. Danh sách chỉ có tài khoản đang dùng, thuộc một khoa, được quyền lập báo cáo điều dưỡng (điều dưỡng cùng khoa hoặc khoa khác).
@@ -1473,7 +1483,7 @@ Khi vắng (nghỉ phép, đi học, đi công tác…), người lập báo cá
 
 **Người được ủy quyền:**
 
-1. Bấm **Điều dưỡng** → **Ủy quyền báo cáo**. Bảng **Tôi được ủy quyền** liệt kê các ủy quyền giao cho mình; ủy quyền đang hiệu lực có nút **Mở báo cáo của khoa**.
+1. Bấm **Báo cáo điều dưỡng** → **Ủy quyền báo cáo**. Bảng **Tôi được ủy quyền** liệt kê các ủy quyền giao cho mình; ủy quyền đang hiệu lực có nút **Mở báo cáo của khoa**.
 
    ![Trang Ủy quyền của người được ủy quyền: ủy quyền đang hiệu lực có nút Mở báo cáo của khoa](huong-dan-su-dung/dd-15b-duoc-uy-quyen.png)
 
@@ -1513,7 +1523,7 @@ Mỗi bản cài mới được kiểm thử trên **môi trường kiểm thử
 | Ai | Làm gì | Ở đâu |
 |---|---|---|
 | Người quản lý kiểm thử: vai trò **Quản trị hệ thống**, hoặc vai trò được thêm quyền *Phân công kiểm thử, xem và xử lý báo cáo kiểm thử* (mục 8.3) | Phân công, theo dõi, xem báo cáo, ghi hướng xử lý, xuất Excel | **Quản trị** → **Phân công kiểm thử** |
-| Người được phân công (tài khoản bất kỳ) | Xem việc, kiểm thử, gửi báo cáo | Dòng nhắc trên trang **Tổng quan**, hoặc menu tài khoản (góc phải) → **Việc kiểm thử của tôi** |
+| Người được phân công (tài khoản bất kỳ) | Xem việc, kiểm thử, gửi báo cáo | Dòng nhắc trên trang **Tổng quan**, hoặc menu tài khoản (bấm tên của bạn ở cuối menu bên trái) → **Việc kiểm thử của tôi** |
 
 ### 10.1. Phân công kiểm thử (người quản lý)
 
@@ -1578,9 +1588,9 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 
 | Ai | Làm gì | Ở đâu |
 |---|---|---|
-| Khoa HSH: vai trò **Khoa HSH (nội kiểm)** | Khai báo máy đo, lô que thử, lô dung dịch chứng; xem xét từng ngày; trả lại ngày hoặc sổ; xác nhận sổ tháng; in PDF; giám sát mọi khoa | **Nội kiểm** → **Máy đo và lô vật tư**, **Sổ nội kiểm**, **Dashboard** |
-| Điều dưỡng khoa (vai trò có quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng*, mục 8.3) | Mở sổ tháng, ghi kết quả từng ngày, ghi nguyên nhân và kết quả chạy lại, ghi điều chỉnh, gửi sổ tháng, in PDF; xem dashboard của khoa mình | **Nội kiểm** → **Sổ nội kiểm**, **Dashboard** |
-| Lãnh đạo, Phòng Điều dưỡng, QLCL (vai trò có quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*, mục 8.3) | Xem dashboard của mọi khoa. Không ghi, không xem xét, không mở được sổ | **Nội kiểm** → **Dashboard** |
+| Khoa HSH: vai trò **Khoa HSH (nội kiểm)** | Khai báo máy đo, lô que thử, lô dung dịch chứng; xem xét từng ngày; trả lại ngày hoặc sổ; xác nhận sổ tháng; in PDF; giám sát mọi khoa | **Nội kiểm đường huyết** → **Máy đo và lô vật tư**, **Sổ nội kiểm**, **Dashboard** |
+| Điều dưỡng khoa (vai trò có quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng*, mục 8.3) | Mở sổ tháng, ghi kết quả từng ngày, ghi nguyên nhân và kết quả chạy lại, ghi điều chỉnh, gửi sổ tháng, in PDF; xem dashboard của khoa mình | **Nội kiểm đường huyết** → **Sổ nội kiểm**, **Dashboard** |
+| Lãnh đạo, Phòng Điều dưỡng, QLCL (vai trò có quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*, mục 8.3) | Xem dashboard của mọi khoa. Không ghi, không xem xét, không mở được sổ | **Nội kiểm đường huyết** → **Dashboard** |
 
 **Dữ liệu không bị sửa, có xác nhận giữa hai khoa:**
 
@@ -1593,7 +1603,7 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 
 ### 11.1. Khai báo máy đo và lô vật tư (Khoa HSH, làm trước)
 
-1. Bấm **Nội kiểm** → **Máy đo và lô vật tư**.
+1. Bấm **Nội kiểm đường huyết** → **Máy đo và lô vật tư**.
 2. Tab **Máy đo** → **Thêm máy đo**: chọn **khoa dùng máy**, nhập **loại máy** (hãng, đời máy) và **số seri** (không trùng máy khác). Máy hỏng, thu hồi: bấm **Sửa**, tắt **Đang dùng**. Chuyển máy sang khoa khác: **Sửa**, chọn khoa mới; sổ tháng này của khoa cũ giữ nguyên, khoa mới mở sổ mới.
 3. Tab **Lô que thử, dung dịch chứng** có hai nút:
    - **Thêm lô que thử**: tên vật tư, số lô, hạn dùng. Que thử không có ngưỡng.
@@ -1611,7 +1621,7 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 
 ### 11.2. Mở sổ tháng (khoa)
 
-1. Bấm **Nội kiểm** → **Sổ nội kiểm**. Chọn **tháng** ở đầu trang (mặc định tháng này). Danh sách có máy của khoa mình, trạng thái sổ, số ngày đã ghi, không đạt, Khoa HSH đã xem xét, còn chờ xem xét.
+1. Bấm **Nội kiểm đường huyết** → **Sổ nội kiểm**. Chọn **tháng** ở đầu trang (mặc định tháng này). Danh sách có máy của khoa mình, trạng thái sổ, số ngày đã ghi, không đạt, Khoa HSH đã xem xét, còn chờ xem xét.
 2. Máy chưa có sổ tháng này: bấm **Mở sổ**. Sổ đã có: bấm **Xem sổ**. Mở được sổ của 12 tháng gần đây (ghi bù từ sổ giấy).
 
    ![Danh sách sổ nội kiểm tháng của khoa](huong-dan-su-dung/nk-03-danh-sach-so.png)
@@ -1657,7 +1667,7 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 
 ### 11.5. Xem xét từng ngày (Khoa HSH)
 
-1. Bấm **Nội kiểm** → **Sổ nội kiểm**, chọn tháng (chọn khoa ở ô **Khoa** nếu cần), bấm **Xem sổ** ở dòng có số ngày **Chờ xem xét**.
+1. Bấm **Nội kiểm đường huyết** → **Sổ nội kiểm**, chọn tháng (chọn khoa ở ô **Khoa** nếu cần), bấm **Xem sổ** ở dòng có số ngày **Chờ xem xét**.
 2. Xem xét một ngày: bấm **Xem xét** ở dòng ngày đó. Xem xét nhiều ngày: đánh dấu các ngày (hoặc bấm **Chọn mọi ngày chờ xem xét**: chọn các ngày đã qua và các ngày đã có kết quả, không chọn hôm nay khi khoa chưa ghi), bấm **Xem xét … ngày đã chọn**.
 3. Mỗi ngày chọn kết quả xem xét, như cột cuối của sổ giấy (điền sẵn theo gợi ý của phần mềm, chỉ có các lựa chọn khớp với kết quả khoa đã ghi):
    - **Đã kiểm - ĐẠT**: kết quả đạt, hoặc không đạt nhưng chạy lại đạt.
@@ -1700,7 +1710,7 @@ Bấm **In PDF** ở đầu trang sổ (khoa và Khoa HSH đều in được). P
 
 ### 11.8. Dashboard giám sát nội kiểm
 
-Bấm **Nội kiểm** → **Dashboard** (quyết định 59). Khoa HSH và người có quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)* thấy mọi khoa; khoa thấy khoa của mình. Chọn **tháng** ở góc trên bên phải (mặc định tháng này, xem được 24 tháng gần đây).
+Bấm **Nội kiểm đường huyết** → **Dashboard** (quyết định 59). Khoa HSH và người có quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)* thấy mọi khoa; khoa thấy khoa của mình. Chọn **tháng** ở góc trên bên phải (mặc định tháng này, xem được 24 tháng gần đây).
 
 **Cách tính tỷ lệ thực hiện:** mỗi máy, **mọi ngày** trong tháng (kể cả thứ bảy, chủ nhật) như sổ giấy.
 
@@ -1767,7 +1777,7 @@ Chưa gọi được (máy bận, không ai nghe) thì khoa cận lâm sàng ch�
 
 Mỗi hồ sơ giữ thời hạn áp dụng lúc ghi: sửa thông số sau này không làm đổi hạn của hồ sơ đã có.
 
-| Ai | Làm gì | Ở đâu (menu **KQ nguy cấp**) |
+| Ai | Làm gì | Ở đâu (menu **Kết quả nguy cấp**) |
 |---|---|---|
 | Khoa cận lâm sàng (xét nghiệm, vi sinh, giải phẫu bệnh, chẩn đoán hình ảnh): vai trò **Khoa cận lâm sàng (KQNC)** | Ghi kết quả và lần báo, ghi lần báo cho hồ sơ chưa báo hoặc bị trả lại, **Ghi cuộc gọi** cho hồ sơ đã báo trên phần mềm, hủy hồ sơ báo nhầm, in sổ của khoa, xem dashboard của khoa | **Khoa tôi báo**, **Sổ kết quả nguy cấp**, **Dashboard** |
 | Điều dưỡng khoa điều trị (người nghe máy) | Xem kết quả gửi đến khoa, **Đã nhận cuộc gọi** (báo trên phần mềm: **Đã nhận thông báo**), **Không phải khoa tôi**, in sổ ST02, xem dashboard của khoa | **Gửi đến khoa tôi**, **Sổ kết quả nguy cấp**, **Dashboard** |
@@ -1791,7 +1801,7 @@ Mọi thao tác đều ghi **Nhật ký hệ thống** (mục 7.1). Không có n
 
 ### 12.1. Khoa tôi báo (khoa cận lâm sàng)
 
-Bấm **KQ nguy cấp** → **Khoa tôi báo**. Đây là bàn làm việc của khoa:
+Bấm **Kết quả nguy cấp** → **Khoa tôi báo**. Đây là bàn làm việc của khoa:
 
 - Bốn ô trên cùng:
   - **Chờ gọi báo**, kèm số hồ sơ sắp quá hạn;
@@ -1859,7 +1869,7 @@ Gọi xác nhận được ở bước nào cũng vậy (khoa đã nhận, bác 
 
 ### 12.3. Gửi đến khoa tôi (khoa điều trị)
 
-Bấm **KQ nguy cấp** → **Gửi đến khoa tôi**. Trang có ba cột:
+Bấm **Kết quả nguy cấp** → **Gửi đến khoa tôi**. Trang có ba cột:
 
 - **Chờ khoa xác nhận** (đỏ). Mỗi thẻ ghi người bệnh, kết quả, khoảng nguy cấp, khoa báo, người báo, giờ có kết quả, giờ báo, người nghe máy. Thẻ có đồng hồ **BS xử trí** đếm ngược. Khoa báo đã báo trên phần mềm, chưa gọi: thẻ có nhãn **Chưa gọi xác nhận** và dòng *Báo trên phần mềm: khoa báo sẽ gọi sau để ghi người nhận thông tin*.
 - **Chờ bác sĩ xử trí** (cam). Hồ sơ quá hạn có dòng nhắc: nhắc lại và báo trực tiếp bác sĩ.
@@ -1984,7 +1994,7 @@ Cách mở:
 
 ### 12.8. Sổ kết quả nguy cấp, in PDF
 
-Bấm **KQ nguy cấp** → **Sổ kết quả nguy cấp**:
+Bấm **Kết quả nguy cấp** → **Sổ kết quả nguy cấp**:
 
 1. Chọn **Mẫu sổ**:
    - **ST01**: sổ của khoa cận lâm sàng báo;
@@ -2008,7 +2018,7 @@ Bấm **KQ nguy cấp** → **Sổ kết quả nguy cấp**:
 
 ### 12.9. Dashboard
 
-Bấm **KQ nguy cấp** → **Dashboard**. Chọn **Tháng** hoặc **Quý**.
+Bấm **Kết quả nguy cấp** → **Dashboard**. Chọn **Tháng** hoặc **Quý**.
 
 - **QLCL**: ô **Khoa** để trống là xem **toàn viện**; chọn khoa để xem từng khoa.
 - **Tài khoản của khoa** (khoa báo, khoa nhận; quyết định 65): trang mở sẵn dashboard của khoa mình, không có toàn viện, không xem được khoa khác. Tài khoản thuộc nhiều khoa chọn khoa ở ô **Khoa**; ô này chỉ có các khoa của mình.
@@ -2060,7 +2070,7 @@ Ai xem được dashboard:
 
 ### 12.10. Danh mục và cấu hình (QLCL)
 
-Bấm **KQ nguy cấp** → **Danh mục và cấu hình**. Sửa khi vận hành, không cần cài bản mới. Mỗi lần lưu đều ghi nhật ký hệ thống (giá trị cũ và mới).
+Bấm **Kết quả nguy cấp** → **Danh mục và cấu hình**. Sửa khi vận hành, không cần cài bản mới. Mỗi lần lưu đều ghi nhật ký hệ thống (giá trị cũ và mới).
 
 **Tab Thông số vận hành.** Sửa rồi bấm **Lưu thay đổi**, hoặc bấm **Hoàn tác** để bỏ.
 
@@ -2104,9 +2114,9 @@ Khi cài mới, danh mục **trống**: QLCL nhập danh mục theo phụ lục 
 
 ## 13. Thiết bị CNTT
 
-Menu **Thiết bị** (phân hệ Thiết bị CNTT) quản lý máy tính, máy in, thiết bị mạng… của bệnh viện (quyết định 70, 72): hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
+Menu **Thiết bị CNTT** quản lý máy tính, máy in, thiết bị mạng… của bệnh viện (quyết định 70, 72): hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
 
-| Ai | Làm gì | Ở đâu (menu **Thiết bị**) |
+| Ai | Làm gì | Ở đâu (menu **Thiết bị CNTT**) |
 |---|---|---|
 | Nhân viên khoa (quyền `equipment.report`) | Xem thiết bị, phiếu của khoa mình; **báo hỏng** (quét tem QR); nghiệm thu phiếu mình báo | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** |
 | Trưởng khoa (quyền `equipment.approve`) | Như nhân viên khoa; nghiệm thu phiếu sửa chữa của khoa; lập phiếu điều chuyển tài sản của khoa, duyệt cấp **trưởng khoa đi** | như trên |
@@ -2131,7 +2141,7 @@ Phòng CNTT chỉ chọn được ba trạng thái đầu khi lập, sửa hồ 
 
 ### 13.1. Tài sản, cấu hình, tem QR
 
-Bấm **Thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, loại, trạng thái. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
+Bấm **Thiết bị CNTT** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, loại, trạng thái. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
 
 ![Danh sách tài sản](huong-dan-su-dung/tb-01-tai-san.png)
 
@@ -2251,7 +2261,7 @@ Phòng CNTT **Hủy hồ sơ** khi chưa ghi giảm (tài sản về trạng th�
 
 ### 13.7. Danh mục và tham số (Phòng CNTT)
 
-**Thiết bị** → **Danh mục và tham số**:
+**Thiết bị CNTT** → **Danh mục và tham số**:
 
 - Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng.
 - Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần).
@@ -2359,8 +2369,8 @@ Thẻ chỉ có khi khoa phải gửi báo cáo, hoặc được Phòng Điều 
 **Phiếu mới được điền sẵn câu trả lời cũ, có cần kiểm tra không?**
 Có. Đây là chức năng kế thừa phiếu lần trước (mục 2.7). Kiểm tra lại từng câu trước khi trình ký. Ý kiến Đồng ý/Không đồng ý, lời xác nhận và chữ ký không được điền sẵn.
 
-**Không thấy menu Nội kiểm, hoặc không mở được sổ của khoa?**
-Tài khoản cần quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng* (quản trị thêm cho vai trò ở mục 8.3, ví dụ vai trò Điều dưỡng) và đúng khoa (mục 8.1); đăng xuất rồi đăng nhập lại. Khoa chưa có máy trong danh sách sổ: nhờ Khoa HSH khai báo máy đo của khoa (mục 11.1). Lãnh đạo, Phòng Điều dưỡng, QLCL chỉ cần xem số liệu: quản trị gán quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*; menu **Nội kiểm** khi đó chỉ có **Dashboard** (mục 11.8).
+**Không thấy menu Nội kiểm đường huyết, hoặc không mở được sổ của khoa?**
+Tài khoản cần quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng* (quản trị thêm cho vai trò ở mục 8.3, ví dụ vai trò Điều dưỡng) và đúng khoa (mục 8.1); đăng xuất rồi đăng nhập lại. Khoa chưa có máy trong danh sách sổ: nhờ Khoa HSH khai báo máy đo của khoa (mục 11.1). Lãnh đạo, Phòng Điều dưỡng, QLCL chỉ cần xem số liệu: quản trị gán quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*; menu **Nội kiểm đường huyết** khi đó chỉ có **Dashboard** (mục 11.8).
 
 **Ghi nhầm kết quả nội kiểm mà không còn nút Ghi điều chỉnh?**
 Ngày đó Khoa HSH đã xem xét, hoặc khoa đã gửi sổ tháng. Báo Khoa HSH **trả lại ngày** (hoặc trả lại sổ), rồi ghi điều chỉnh có lý do (mục 11.4). Sổ đã được Khoa HSH xác nhận thì không thay đổi được nữa.
@@ -2378,5 +2388,5 @@ Dải đỏ chớp tắt vẫn hiện dù không có chuông.
 **Màn hình theo dõi tại khoa không đổi, hoặc báo mất kết nối?**
 Màn hình tự cập nhật mỗi 15 giây và ghi giờ cập nhật gần nhất. Giờ đó đứng yên thì kiểm tra mạng của máy, rồi bấm F5. Trang đăng nhập hiện ra thì đăng nhập lại bằng tài khoản màn hình của khoa.
 
-**Không thấy menu KQ nguy cấp, hoặc không thấy hồ sơ gửi đến khoa?**
+**Không thấy menu Kết quả nguy cấp, hoặc không thấy hồ sơ gửi đến khoa?**
 Tài khoản cần quyền trong nhóm **Kết quả nguy cấp** (quản trị thêm cho vai trò ở mục 8.3) và phải được đặt đúng khoa (mục 8.1). Khoa báo chọn nhầm khoa nhận thì hồ sơ nằm ở khoa khác: khoa đó bấm **Không phải khoa tôi** để trả lại.

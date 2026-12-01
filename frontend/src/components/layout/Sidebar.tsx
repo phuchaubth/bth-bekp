@@ -1,0 +1,203 @@
+import { CloseOutlined, ExperimentOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons'
+import { Avatar, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { accountDepartments } from '../../api/auth'
+import { openNavKeys, selectedNavKey, type NavItem } from '../../app/navigation'
+import { SIDEBAR_BG } from '../../app/theme'
+import { useAuth } from '../../auth/authContext'
+import { departmentSummary, nameInitials } from './accountLabels'
+import { BrandMark } from './BrandMark'
+
+export const APP_TITLE = 'Phiếu đồng thuận'
+
+/** Chữ phụ trên nền xanh đậm: đạt 7:1. */
+const ON_DARK_SECONDARY = '#9fb3c8'
+const ON_DARK_DIVIDER = '1px solid #1f3b5c'
+
+type MenuItem = NonNullable<MenuProps['items']>[number]
+
+/**
+ * Mục menu; Nhật ký, Quản trị đứng cuối dưới nhãn "Hệ thống" (quyết định 73). Menu thu gọn chỉ có biểu tượng nên nhãn nhóm
+ * thay bằng đường kẻ.
+ */
+function toMenuItems(items: NavItem[], collapsed: boolean): MenuItem[] {
+  const toItem = (item: NavItem): MenuItem => ({
+    key: item.path,
+    icon: item.icon,
+    label: item.label,
+    children: item.children?.map(toItem),
+  })
+  const main = items.filter((item) => item.section !== 'system').map(toItem)
+  const system = items.filter((item) => item.section === 'system').map(toItem)
+  if (system.length === 0) {
+    return main
+  }
+  if (collapsed) {
+    return [...main, { type: 'divider' }, ...system]
+  }
+  return [
+    ...main,
+    {
+      type: 'group',
+      key: 'he-thong',
+      label: <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Hệ thống</span>,
+      children: system,
+    },
+  ]
+}
+
+interface SidebarProps {
+  /** Mục menu tài khoản được thấy (đã lọc theo quyền). */
+  items: NavItem[]
+  pathname: string
+  onNavigate: (path: string) => void
+  /** Menu thu gọn (máy tính): chỉ còn biểu tượng, di chuột hiện tên, nhóm mở thành danh sách bên cạnh. */
+  collapsed?: boolean
+  /** Có khi menu nằm trong ngăn kéo (điện thoại, máy tính bảng): nút đóng ở góc trên. */
+  onClose?: () => void
+}
+
+/**
+ * Menu bên trái nền xanh đậm (quyết định 73, phương án giao diện 3): tên phần mềm và khoa, menu theo nhóm (nhóm chứa trang đang
+ * xem tự mở, mục đang xem nền xanh ngọc), cuối cùng là tài khoản (menu tài khoản) và nút Đăng xuất. Dùng chung cho máy tính
+ * (cột cố định bên trái, thu gọn được) và điện thoại (ngăn kéo).
+ */
+export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClose }: SidebarProps) {
+  const { user, logout } = useAuth()
+  const departmentNames = accountDepartments(user).map((d) => d.name)
+  const roleNames = (user?.roles ?? []).map((r) => r.name).join(', ')
+
+  // Nhóm đang mở do người dùng chọn; khi sang trang thuộc nhóm khác (bấm liên kết trong trang) thì mở thêm nhóm đó.
+  const [open, setOpen] = useState(() => ({ pathname, keys: openNavKeys(items, pathname) }))
+  let openKeys = open.keys
+  if (open.pathname !== pathname) {
+    openKeys = [...new Set([...open.keys, ...openNavKeys(items, pathname)])]
+    setOpen({ pathname, keys: openKeys })
+  }
+  // Menu thu gọn: nhóm mở thành danh sách bên cạnh, giữ riêng để mở rộng lại thì các nhóm đang mở vẫn như trước.
+  const [popupKeys, setPopupKeys] = useState<string[]>([])
+
+  const accountMenu: MenuProps = {
+    items: [
+      { key: 'account', icon: <UserOutlined />, label: 'Tài khoản của tôi' },
+      { key: 'testing', icon: <ExperimentOutlined />, label: 'Việc kiểm thử của tôi' },
+      { type: 'divider' },
+      { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
+    ],
+    onClick: ({ key }) => {
+      if (key === 'account') {
+        onNavigate('/tai-khoan')
+      } else if (key === 'testing') {
+        onNavigate('/kiem-thu')
+      } else if (key === 'logout') {
+        void logout()
+      }
+    },
+  }
+
+  const avatar = (
+    <Avatar size={32} style={{ flex: 'none', background: '#24476f', color: '#ffffff', fontSize: 12, fontWeight: 600 }} icon={user?.fullName ? undefined : <UserOutlined />}>
+      {nameInitials(user?.fullName)}
+    </Avatar>
+  )
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: SIDEBAR_BG }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: collapsed ? 'center' : undefined,
+          gap: 4,
+          minHeight: 64,
+          padding: collapsed ? '10px 0' : '10px 8px 10px 16px',
+          borderBottom: ON_DARK_DIVIDER,
+        }}
+      >
+        <Link
+          to="/"
+          aria-label={collapsed ? `${APP_TITLE} – Tổng quan` : undefined}
+          onClick={(e) => {
+            e.preventDefault()
+            onNavigate('/')
+          }}
+          style={{ flex: collapsed ? 'none' : '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, color: '#ffffff', textDecoration: 'none' }}
+        >
+          <BrandMark size={32} onDark />
+          {!collapsed && (
+            <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{APP_TITLE}</span>
+              <span
+                title={departmentNames.join(', ') || undefined}
+                style={{ fontSize: 12, color: ON_DARK_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {departmentSummary(departmentNames)}
+              </span>
+            </span>
+          )}
+        </Link>
+        {onClose && <Button type="text" className="sidebar-button" icon={<CloseOutlined />} aria-label="Đóng menu" onClick={onClose} />}
+      </div>
+      <nav
+        aria-label="Điều hướng chính"
+        style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '8px 0 12px', scrollbarColor: '#2c4a6b transparent' }}
+      >
+        <Menu
+          mode="inline"
+          theme="dark"
+          selectedKeys={[selectedNavKey(items, pathname)]}
+          openKeys={collapsed ? popupKeys : openKeys}
+          onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ pathname, keys }))}
+          items={toMenuItems(items, collapsed)}
+          onClick={({ key }) => onNavigate(key)}
+          style={{ borderInlineEnd: 0 }}
+        />
+      </nav>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: collapsed ? 'column' : 'row',
+          alignItems: 'center',
+          gap: 4,
+          padding: collapsed ? '10px 0 12px' : '10px 8px 12px',
+          borderTop: ON_DARK_DIVIDER,
+        }}
+      >
+        <Dropdown menu={accountMenu} trigger={['click']} placement="topLeft">
+          <Button
+            type="text"
+            className="sidebar-button"
+            aria-label="Tài khoản"
+            title={collapsed ? user?.fullName : undefined}
+            style={{
+              flex: collapsed ? 'none' : '1 1 auto',
+              minWidth: 0,
+              height: 'auto',
+              padding: collapsed ? 4 : '6px 8px',
+              justifyContent: 'flex-start',
+              gap: 10,
+            }}
+          >
+            {avatar}
+            {!collapsed && (
+              <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.3 }}>
+                <span style={{ maxWidth: '100%', color: '#ffffff', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user?.fullName}
+                </span>
+                {roleNames && (
+                  <span style={{ maxWidth: '100%', fontSize: 12, color: ON_DARK_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {roleNames}
+                  </span>
+                )}
+              </span>
+            )}
+          </Button>
+        </Dropdown>
+        <Tooltip title="Đăng xuất" placement={collapsed ? 'right' : 'top'}>
+          <Button type="text" className="sidebar-button" icon={<LogoutOutlined />} aria-label="Đăng xuất" onClick={() => void logout()} />
+        </Tooltip>
+      </div>
+    </div>
+  )
+}

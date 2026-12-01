@@ -16,8 +16,8 @@ export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
   path: string
   label: string
-  /** Tên ngắn trên thanh menu ngang (máy tính); menu điện thoại dùng tên đầy đủ. */
-  shortLabel?: string
+  /** Mục chung của hệ thống (Nhật ký, Quản trị): đứng cuối menu, dưới nhãn "Hệ thống" (quyết định 73). */
+  section?: 'system'
   icon?: ReactNode
   /** Sprint dự kiến hoàn thành chức năng (hiển thị trên trang đang phát triển). */
   sprint?: number
@@ -47,7 +47,6 @@ export const navItems: NavItem[] = [
     // Quyết định 31: khoa lập báo cáo hằng ngày, Phòng Điều dưỡng tổng hợp.
     path: '/dieu-duong',
     label: 'Báo cáo điều dưỡng',
-    shortLabel: 'Điều dưỡng',
     icon: <MedicineBoxOutlined />,
     children: [
       { path: '/dieu-duong/bao-cao-khoa', label: 'Báo cáo của khoa', permission: Permissions.NursingReportsSubmit },
@@ -66,7 +65,6 @@ export const navItems: NavItem[] = [
     // Quyết định 57: khoa ghi kết quả nội kiểm đường huyết tại giường, Khoa HSH xem xét và xác nhận sổ tháng.
     path: '/noi-kiem',
     label: 'Nội kiểm đường huyết',
-    shortLabel: 'Nội kiểm',
     icon: <ExperimentOutlined />,
     children: [
       { path: '/noi-kiem/so', label: 'Sổ nội kiểm', permission: [Permissions.QcRecord, Permissions.QcReview] },
@@ -84,7 +82,6 @@ export const navItems: NavItem[] = [
     // dõi tại khoa (TV) mở từ trang "Gửi đến khoa tôi", toàn màn hình (routes.tsx).
     path: '/ket-qua-nguy-cap',
     label: 'Kết quả nguy cấp',
-    shortLabel: 'KQ nguy cấp',
     icon: <AlertOutlined />,
     children: [
       { path: '/ket-qua-nguy-cap/khoa-bao', label: 'Khoa tôi báo', permission: [Permissions.CriticalRecord, Permissions.CriticalMonitor] },
@@ -114,7 +111,6 @@ export const navItems: NavItem[] = [
     // tra mã từ tem QR (/thiet-bi/ma), trang in tem, in biên bản kiểm kê, biên bản bàn giao, hồ sơ thanh lý nằm ở routes.tsx.
     path: '/thiet-bi',
     label: 'Thiết bị CNTT',
-    shortLabel: 'Thiết bị',
     icon: <LaptopOutlined />,
     children: [
       { path: '/thiet-bi/tai-san', label: 'Tài sản', permission: EQUIPMENT_PERMISSIONS },
@@ -126,11 +122,12 @@ export const navItems: NavItem[] = [
       { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
     ],
   },
-  // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62).
-  { path: '/nhat-ky', label: 'Nhật ký hệ thống', shortLabel: 'Nhật ký', icon: <AuditOutlined />, permission: Permissions.AuditRead },
+  // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62), trong nhóm Hệ thống (quyết định 73).
+  { path: '/nhat-ky', label: 'Nhật ký hệ thống', section: 'system', icon: <AuditOutlined />, permission: Permissions.AuditRead },
   {
     path: '/quan-tri',
     label: 'Quản trị',
+    section: 'system',
     icon: <SettingOutlined />,
     children: [
       { path: '/quan-tri/nguoi-dung', label: 'Người dùng', permission: Permissions.UsersRead },
@@ -179,9 +176,27 @@ export function selectedNavKey(items: NavItem[], pathname: string): string {
   )
 }
 
-/** Nhóm mở sẵn trên menu điện thoại: nhóm chứa trang đang mở. */
+/** Nhóm mở sẵn trên menu: nhóm chứa trang đang mở. */
 export function openNavKeys(items: NavItem[], pathname: string): string[] {
   return items
     .filter((item) => item.children?.some((child) => matchesNavPath(child.path, pathname)))
     .map((item) => item.path)
+}
+
+/**
+ * Đường dẫn vị trí trên thanh trên (quyết định 73): nhóm menu (nếu có) rồi mục menu của trang đang mở; trang con (hồ sơ, phiếu…)
+ * thuộc mục menu của nó. Trang không thuộc mục menu nào (tài khoản của tôi, …) thì rỗng.
+ */
+export function navTrail(items: NavItem[], pathname: string): NavItem[] {
+  const key = selectedNavKey(items, pathname)
+  for (const item of items) {
+    if (!item.children && item.path === key) {
+      return [item]
+    }
+    const child = item.children?.find((c) => c.path === key)
+    if (child) {
+      return [item, child]
+    }
+  }
+  return []
 }

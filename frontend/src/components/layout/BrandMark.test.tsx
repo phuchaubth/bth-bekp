@@ -23,13 +23,14 @@ describe('Logo phần mềm trên web (quyết định 61)', () => {
     document.head.querySelectorAll('link[rel="icon"]').forEach((l) => l.remove())
   })
 
-  it('thanh trên và biểu tượng thẻ dùng logo bệnh viện tải lên ở Cấu hình hệ thống', async () => {
+  it('menu bên trái và biểu tượng thẻ dùng logo bệnh viện tải lên ở Cấu hình hệ thống; logo nằm trên ô trắng (nền menu tối)', async () => {
     const link = favicon()
     mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/branding/logo': logo })
     renderApp('/')
 
     await screen.findByRole('navigation', { name: 'Điều hướng chính' })
-    await waitFor(() => expect(document.querySelector(`header img[src="${logoSrc}"]`)).not.toBeNull())
+    await waitFor(() => expect(document.querySelector(`aside img[src="${logoSrc}"]`)).not.toBeNull())
+    expect(document.querySelector<HTMLElement>(`aside img[src="${logoSrc}"]`)!.parentElement).toHaveStyle({ background: '#ffffff' })
     await waitFor(() => expect(link.getAttribute('href')).toBe(logoSrc))
     expect(link.type).toBe('image/png')
   })

@@ -1,173 +1,175 @@
-import { ExperimentOutlined, LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons'
-import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Typography, type MenuProps } from 'antd'
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined } from '@ant-design/icons'
+import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router'
-import { accountDepartments } from '../../api/auth'
-import { filterNavItems, navItems, openNavKeys, selectedNavKey, type NavItem } from '../../app/navigation'
-import { BRAND } from '../../app/theme'
-import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
+import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
+import { Permissions } from '../../auth/permissions'
+import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
+import { APP_TITLE, Sidebar } from './Sidebar'
 
-const { Header, Content, Footer } = Layout
+const { Header, Sider, Content, Footer } = Layout
 
-const APP_TITLE = 'Phiếu đồng thuận'
+const SIDER_WIDTH = 248
+const SIDER_COLLAPSED_WIDTH = 72
+/** Lựa chọn thu gọn menu bên trái, nhớ theo trình duyệt của máy (không phải dữ liệu, mất cũng không sao). */
+export const SIDER_COLLAPSED_KEY = 'menu-trai-thu-gon'
+const CONSENT_LIST_PATH = '/phieu-dong-thuan'
+const CREATE_FORM_PATH = '/phieu-dong-thuan/tao-moi'
 
-/** compact: thanh menu ngang trên máy tính (không biểu tượng, tên ngắn) để đủ chỗ cho mọi mục. */
-function toMenuItems(items: NavItem[], compact = false): MenuProps['items'] {
-  return items.map((item) => ({
-    key: item.path,
-    icon: compact ? undefined : item.icon,
-    label: compact ? (item.shortLabel ?? item.label) : item.label,
-    children: item.children ? toMenuItems(item.children) : undefined,
-  }))
-}
-
-/** Nội dung căn giữa, rộng tối đa 1280 px (giống nhau giữa thanh trên, nội dung và chân trang). */
+/** Nội dung căn giữa, rộng tối đa 1280 px (giống nhau giữa nội dung và chân trang). */
 const CONTAINER: CSSProperties = { maxWidth: 1280, margin: '0 auto', width: '100%', boxSizing: 'border-box' }
 
+/** Đường dẫn vị trí: Tổng quan → nhóm → mục menu; mục menu là liên kết khi đang ở trang con của nó (hồ sơ, phiếu…). */
+function trailItems(trail: NavItem[], pathname: string): NonNullable<BreadcrumbProps['items']> {
+  const home = pathname === '/' ? { title: <span aria-current="page">Tổng quan</span> } : { title: <Link to="/">Tổng quan</Link> }
+  return [
+    home,
+    ...trail
+      .filter((item) => item.path !== '/')
+      .map((item) => {
+        if (item.children) {
+          return { title: item.label }
+        }
+        return pathname === item.path
+          ? { title: <span aria-current="page">{item.label}</span> }
+          : { title: <Link to={item.path}>{item.label}</Link> }
+      }),
+  ]
+}
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDER_COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveCollapsed(collapsed: boolean) {
+  try {
+    localStorage.setItem(SIDER_COLLAPSED_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Trình duyệt chặn lưu: chỉ thu gọn trong lần mở trang này.
+  }
+}
+
 /**
- * Bố cục chung: thanh trên cùng có tên ứng dụng, menu ngang và tài khoản (máy tính); điện thoại/máy tính bảng dùng nút
- * menu mở ngăn kéo. Nội dung căn giữa, rộng tối đa 1280 px.
+ * Bố cục chung (quyết định 73, phương án giao diện 3): menu bên trái nền xanh đậm (máy tính: cột cố định, thu gọn được còn cột
+ * biểu tượng; điện thoại, máy tính bảng: nút ☰ mở ngăn kéo), thanh trên trắng có đường dẫn vị trí và nút Lập phiếu mới. Nội dung
+ * căn giữa, rộng tối đa 1280 px.
  */
 export function AppLayout() {
   const screens = Grid.useBreakpoint()
   const isDesktop = screens.lg ?? true
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed)
+    saveCollapsed(!collapsed)
+  }
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { user, hasPermission, logout } = useAuth()
-  const departmentNames = accountDepartments(user).map((d) => d.name)
+  const { hasPermission } = useAuth()
 
   const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
-  // Mục đang mở: trang hiện tại hoặc trang cha của nó (ví dụ /mau-phieu/... → Mẫu phiếu, nhóm Phiếu đồng thuận gạch chân).
-  const selectedKey = selectedNavKey(visibleItems, pathname)
+  const trail = navTrail(visibleItems, pathname)
+  // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu
+  // đã có nút riêng).
+  const showCreate = hasPermission(Permissions.ConsentsCreate) && pathname !== CONSENT_LIST_PATH && pathname !== CREATE_FORM_PATH
+  const compactCreate = screens.sm === false
 
-  const onNavigate: MenuProps['onClick'] = ({ key }) => {
-    navigate(key)
+  const onNavigate = (path: string) => {
+    navigate(path)
     setDrawerOpen(false)
   }
 
-  const brand = (
-    <a
-      href="/"
-      onClick={(e) => {
-        e.preventDefault()
-        navigate('/')
-      }}
-      style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit', textDecoration: 'none', flex: 'none' }}
-    >
-      <BrandMark />
-      <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-        <Typography.Text strong style={{ fontSize: 15 }}>
-          {APP_TITLE}
-        </Typography.Text>
-        {isDesktop && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }} title={departmentNames.join(', ') || undefined}>
-            {departmentNames.length === 0
-              ? 'Toàn viện'
-              : departmentNames.length === 1
-                ? departmentNames[0]
-                : `${departmentNames[0]} và ${departmentNames.length - 1} khoa khác`}
-          </Typography.Text>
-        )}
-      </span>
-    </a>
-  )
-
-  const userMenu: MenuProps = {
-    items: [
-      { key: 'account', icon: <UserOutlined />, label: 'Tài khoản của tôi' },
-      { key: 'testing', icon: <ExperimentOutlined />, label: 'Việc kiểm thử của tôi' },
-      { type: 'divider' },
-      { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
-    ],
-    onClick: ({ key }) => {
-      if (key === 'account') {
-        navigate('/tai-khoan')
-      } else if (key === 'testing') {
-        navigate('/kiem-thu')
-      } else if (key === 'logout') {
-        void logout()
-      }
-    },
-  }
-
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 20,
-          borderBottom: '1px solid #e1eaeb',
-          paddingInline: isDesktop ? 24 : 12,
-        }}
-      >
-        <div style={{ ...CONTAINER, height: '100%', display: 'flex', alignItems: 'center', gap: isDesktop ? 24 : 8 }}>
-          {!isDesktop && (
-            <Button type="text" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setDrawerOpen(true)} />
-          )}
-          {brand}
-          {isDesktop ? (
-            <nav aria-label="Điều hướng chính" style={{ flex: '1 1 auto', minWidth: 0 }}>
-              <Menu
-                mode="horizontal"
-                // Bấm để mở menu con (máy tính bảng cảm ứng không có thao tác di chuột).
-                triggerSubMenuAction="click"
-                selectedKeys={[selectedKey]}
-                items={toMenuItems(visibleItems, true)}
-                onClick={onNavigate}
-                style={{ borderBottom: 0, background: 'transparent' }}
-              />
-            </nav>
-          ) : (
-            <div style={{ flex: 1 }} />
-          )}
-          <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
-            <Button type="text" aria-label="Tài khoản" style={{ flexShrink: 0, height: 'auto', padding: '4px 8px' }}>
-              <Space size={8}>
-                <Avatar size="small" icon={<UserOutlined />} style={{ background: BRAND }} />
-                {isDesktop && <Typography.Text>{user?.fullName}</Typography.Text>}
-              </Space>
-            </Button>
-          </Dropdown>
-        </div>
-      </Header>
+    <Layout hasSider={isDesktop} style={{ minHeight: '100vh' }}>
+      {isDesktop && (
+        // Cột tối kéo hết chiều cao trang (cả khi trang dài, khi in); menu bên trong bám màn hình khi cuộn.
+        <Sider width={SIDER_WIDTH} collapsedWidth={SIDER_COLLAPSED_WIDTH} collapsible collapsed={collapsed} trigger={null}>
+          <div style={{ position: 'sticky', top: 0, height: '100vh' }}>
+            <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} />
+          </div>
+        </Sider>
+      )}
       {!isDesktop && (
         <Drawer
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           size={280}
-          title={brand}
-          styles={{ body: { padding: 8 } }}
+          closable={false}
+          styles={{ body: { padding: 0, background: SIDEBAR_BG } }}
         >
-          <nav aria-label="Điều hướng chính">
-            <Menu
-              mode="inline"
-              selectedKeys={[selectedKey]}
-              defaultOpenKeys={openNavKeys(visibleItems, pathname)}
-              items={toMenuItems(visibleItems)}
-              onClick={onNavigate}
-              style={{ borderInlineEnd: 0 }}
-            />
-          </nav>
+          <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} onClose={() => setDrawerOpen(false)} />
         </Drawer>
       )}
-      {/* Quyết định 53: tài khoản có quyền bảo trì vẫn làm việc khi đang bảo trì, thấy dải báo này. */}
-      <MaintenanceBanner />
-      {/* Quyết định 60: kết quả nguy cấp gửi đến khoa (dải đỏ chớp tắt, chuông), hồ sơ quá hạn báo của khoa báo. */}
-      <CriticalAlertBanner />
-      <Content style={{ padding: isDesktop ? '28px 24px' : 16 }}>
-        <main style={CONTAINER}>
-          <Outlet />
-        </main>
-      </Content>
-      <Footer style={{ textAlign: 'center', color: '#55706d', fontSize: 12 }}>
-        Dữ liệu minh họa là dữ liệu giả lập. Không nhập thông tin người bệnh thật trên môi trường thử nghiệm.
-      </Footer>
+      <Layout style={{ minWidth: 0 }}>
+        <Header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+            display: 'flex',
+            alignItems: 'center',
+            gap: isDesktop ? 16 : 8,
+            paddingInline: isDesktop ? 24 : 12,
+            lineHeight: 'normal',
+            borderBottom: `1px solid ${BORDER}`,
+          }}
+        >
+          {!isDesktop && (
+            <>
+              <Button type="text" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setDrawerOpen(true)} />
+              <Link to="/" style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'inherit', textDecoration: 'none' }}>
+                <BrandMark size={28} />
+                <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{APP_TITLE}</span>
+              </Link>
+            </>
+          )}
+          {isDesktop && (
+            <Tooltip title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} placement="bottomLeft">
+              <Button
+                type="text"
+                icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+                onClick={toggleCollapsed}
+                style={{ marginInlineStart: -8 }}
+              />
+            </Tooltip>
+          )}
+          {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname)} />}
+          <div style={{ flex: '1 1 auto' }} />
+          {showCreate && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              aria-label={compactCreate ? 'Lập phiếu mới' : undefined}
+              onClick={() => navigate(CREATE_FORM_PATH)}
+            >
+              {compactCreate ? null : 'Lập phiếu mới'}
+            </Button>
+          )}
+        </Header>
+        {/* Quyết định 53: tài khoản có quyền bảo trì vẫn làm việc khi đang bảo trì, thấy dải báo này. */}
+        <MaintenanceBanner />
+        {/* Quyết định 60: kết quả nguy cấp gửi đến khoa (dải đỏ chớp tắt, chuông), hồ sơ quá hạn báo của khoa báo. */}
+        <CriticalAlertBanner />
+        {/* Content là thẻ <main> duy nhất của trang (trước đây có thêm một <main> lồng bên trong). */}
+        <Content style={{ padding: isDesktop ? '20px 24px' : 16 }}>
+          <div style={CONTAINER}>
+            <Outlet />
+          </div>
+        </Content>
+        <Footer style={{ padding: '12px 24px 20px', textAlign: 'center', color: TEXT_SECONDARY, fontSize: 12 }}>
+          Dữ liệu minh họa là dữ liệu giả lập. Không nhập thông tin người bệnh thật trên môi trường thử nghiệm.
+        </Footer>
+      </Layout>
     </Layout>
   )
 }

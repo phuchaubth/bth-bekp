@@ -163,7 +163,8 @@ describe('Thanh lý thiết bị CNTT', () => {
     expect(await screen.findByRole('heading', { name: 'Hồ sơ TL-2026-000001' })).toBeInTheDocument()
     expect(screen.getByText(/Còn 1 thiết bị có ổ lưu trữ chưa ghi nhận tháo ổ/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: /Thanh lý/ }))
+    // Liên kết quay lại của trang hồ sơ (đường dẫn vị trí trên thanh trên cũng có liên kết Thanh lý, quyết định 73).
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: /Thanh lý/ }))
     await user.click(await screen.findByRole('tab', { name: 'Ổ lưu trữ thu hồi' }))
     expect(await screen.findByText('WD-0002')).toBeInTheDocument()
     expect(screen.queryByText('WD-0009')).not.toBeInTheDocument()
