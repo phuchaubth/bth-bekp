@@ -1,4 +1,5 @@
 using System.Globalization;
+using Consent.Application.Abstractions;
 using Consent.Application.Equipment;
 using Consent.Domain.Equipment;
 using Consent.Shared;
@@ -76,6 +77,27 @@ internal sealed class InMemoryEquipmentRepository(InMemoryStore store) : IEquipm
         var all = query.OrderBy(a => a.Code, StringComparer.Ordinal).ToList();
         return Task.FromResult(new PagedResult<Asset>(
             [.. all.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)], search.Page, search.PageSize, all.Count));
+    }
+
+    public async Task<IReadOnlyList<Asset>> ListAssetsForExportAsync(AssetSearch search, int take, CancellationToken cancellationToken) =>
+        (await SearchAssetsAsync(search with { Page = 1, PageSize = take }, cancellationToken).ConfigureAwait(false)).Items;
+
+    public Task<IReadOnlyCollection<string>> FindExistingCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<string>>([.. store.Assets.Where(a => codes.Contains(a.Code)).Select(a => a.Code)]);
+
+    public Task<IReadOnlyDictionary<string, string>> FindCodesBySerialAsync(
+        IReadOnlyCollection<string> serials, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var asset in store.Assets.Where(a => a.SerialNumber is not null).OrderBy(a => a.Code, StringComparer.Ordinal))
+        {
+            if (serials.Contains(asset.SerialNumber!, StringComparer.OrdinalIgnoreCase))
+            {
+                result.TryAdd(asset.SerialNumber!, asset.Code);
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(result);
     }
 
     public Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
@@ -486,3 +508,33 @@ internal sealed class SequentialTransferNumbers : ITransferNumberGenerator
         return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"DC-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
     }
 }
+
+/// <summary>
+/// Bộ đọc Excel giả (quyết định 72): trả về trang tính đã dựng sẵn trong test hoặc ném lỗi định dạng; ghi lại byte và tham số đã
+/// nhận để kiểm tra phần giải mã Base64.
+/// </summary>
+internal sealed class FakeTabularReader : ITabularFileReader
+{
+    public TabularSheet Sheet { get; set; } = new("Thiết bị", []);
+
+    public string? Failure { get; set; }
+
+    public byte[]? LastContent { get; private set; }
+
+    public string? LastSheetName { get; private set; }
+
+    public int LastMaxRows { get; private set; }
+
+    public TabularSheet ReadXlsx(ReadOnlyMemory<byte> content, string? sheetName, int maxRows)
+    {
+        LastContent = content.ToArray();
+        LastSheetName = sheetName;
+        LastMaxRows = maxRows;
+        return Failure is { } failure ? throw new TabularFileException(failure) : Sheet;
+    }
+
+    /// <summary>Dựng trang tính từ các dòng (dòng đầu là dòng 1 của Excel); dòng trống bỏ qua nhưng vẫn giữ số dòng, như bộ đọc thật.</summary>
+    public void Rows(params object?[][] rows) =>
+        Sheet = new TabularSheet("Thiết bị", [.. rows.Select((cells, i) => new TabularSheetRow(i + 1, cells)).Where(r => !r.IsEmpty)]);
+}
+

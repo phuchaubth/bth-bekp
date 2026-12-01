@@ -2104,13 +2104,13 @@ Khi cài mới, danh mục **trống**: QLCL nhập danh mục theo phụ lục 
 
 ## 13. Thiết bị CNTT
 
-Menu **Thiết bị** (phân hệ Thiết bị CNTT) quản lý máy tính, máy in, thiết bị mạng… của bệnh viện (quyết định 70): hồ sơ và cấu hình từng tài sản, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
+Menu **Thiết bị** (phân hệ Thiết bị CNTT) quản lý máy tính, máy in, thiết bị mạng… của bệnh viện (quyết định 70, 72): hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
 
 | Ai | Làm gì | Ở đâu (menu **Thiết bị**) |
 |---|---|---|
 | Nhân viên khoa (quyền `equipment.report`) | Xem thiết bị, phiếu của khoa mình; **báo hỏng** (quét tem QR); nghiệm thu phiếu mình báo | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** |
 | Trưởng khoa (quyền `equipment.approve`) | Như nhân viên khoa; nghiệm thu phiếu sửa chữa của khoa; lập phiếu điều chuyển tài sản của khoa, duyệt cấp **trưởng khoa đi** | như trên |
-| Phòng CNTT: vai trò **Phòng CNTT (thiết bị)** | Lập, sửa hồ sơ tài sản, in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt cấp **Phòng CNTT**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
+| Phòng CNTT: vai trò **Phòng CNTT (thiết bị)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt cấp **Phòng CNTT**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
 | Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
 | Lãnh đạo: vai trò **Lãnh đạo (thiết bị CNTT)** | Xem thiết bị, phiếu toàn viện; duyệt điều chuyển giá trị lớn; duyệt thanh lý | **Điều chuyển**, **Thanh lý** và các trang xem |
 
@@ -2138,12 +2138,40 @@ Bấm **Thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ th�
 *Hình 13.1. Danh sách tài sản trên máy thử (dữ liệu giả lập).*
 
 - **Lập hồ sơ** (Phòng CNTT): tên, loại, hãng, model, serial, khoa sử dụng (để trống là kho Phòng CNTT), vị trí, người sử dụng, trạng thái, ngày mua, ngày đưa vào sử dụng, nguyên giá, nhà cung cấp, hạn bảo hành, số hợp đồng. Để trống **Mã tài sản** thì phần mềm tự sinh theo mẫu (ví dụ `PC-NOI-2026-00012`); mã không đổi sau khi lập.
-- Mở một tài sản: thông tin, **Cấu hình máy** (tên máy, IP, MAC, CPU, RAM, ổ cứng, hệ điều hành, bản quyền, phần mềm; Phòng CNTT và kỹ thuật viên sửa được), các thẻ **Phiếu sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** và **Lý lịch thiết bị** (lập, sửa, đổi cấu hình, báo hỏng, sửa xong, bảo trì, kiểm kê, điều chuyển, thanh lý: ai, lúc nào).
+- Mở một tài sản: thông tin, **Cấu hình máy** (tên máy, IP, MAC, CPU, RAM, ổ cứng, hệ điều hành, bản quyền, phần mềm, chi tiết cấu hình; Phòng CNTT và kỹ thuật viên sửa được, lấy tự động bằng công cụ: xem **Lấy cấu hình từ máy** bên dưới), các thẻ **Phiếu sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** và **Lý lịch thiết bị** (lập, sửa, đổi cấu hình, báo hỏng, sửa xong, bảo trì, kiểm kê, điều chuyển, thanh lý: ai, lúc nào).
 - **In tem QR** (Phòng CNTT): ở danh sách, đánh dấu các tài sản rồi bấm **In tem QR** (ở hồ sơ cũng có nút **In tem QR**), in khổ A4, cắt dán lên máy. Mã QR mở hồ sơ thiết bị: bấm **Quét mã QR** ở danh sách rồi đưa tem vào camera, quét bằng camera điện thoại đã đăng nhập phần mềm, hoặc dùng máy quét 2D vào ô tìm kiếm.
 
 ![Hồ sơ tài sản](huong-dan-su-dung/tb-02-ho-so.png)
 
 *Hình 13.2. Hồ sơ tài sản: thông tin, cấu hình, phiếu và lý lịch thiết bị (giả lập).*
+
+**Xuất Excel** (ai xem được danh sách đều xuất được): chọn bộ lọc (tìm, khoa, loại, trạng thái) rồi bấm **Xuất Excel**. File có mọi tài sản theo bộ lọc (không chia trang), cùng cột với file mẫu nhập; trang thứ hai **Thông tin xuất** ghi người xuất, thời điểm, điều kiện lọc. Khoa chỉ xuất được thiết bị của khoa mình.
+
+**Nhập danh sách từ Excel** (Phòng CNTT), dùng khi nhập sổ tài sản lần đầu hoặc nhận một lô máy mới:
+
+1. Ở **Tài sản** bấm **Nhập Excel** → **Tải file mẫu**. Trang **Thiết bị** của file mẫu có dòng tiêu đề; trang **Hướng dẫn** ghi cách ghi từng cột, mã và tên các loại thiết bị, các khoa đang dùng, các trạng thái. File **Xuất Excel** cũng dùng làm mẫu được (xóa hoặc đổi **Mã tài sản** của các dòng đã có trên phần mềm).
+2. Mỗi dòng ở trang **Thiết bị** là một tài sản mới. Bắt buộc **Tên tài sản** và **Loại thiết bị** (mã loại như `PC` hoặc tên loại). **Khoa sử dụng** ghi mã hoặc tên khoa, để trống là kho Phòng CNTT. **Trạng thái** để trống thì có khoa là Đang sử dụng, không có khoa là Trong kho. Ngày ghi `dd/mm/yyyy` (hoặc ô ngày của Excel). **Mã tài sản** để trống thì phần mềm tự sinh theo mẫu. Thêm, bỏ, đổi thứ tự cột đều được (phần mềm nhận cột theo tên). Tối đa 1.000 dòng mỗi lần, file `.xlsx` không quá 1 MB.
+3. Bấm **Chọn file Excel**: phần mềm kiểm tra cả file. Có lỗi thì hiện bảng lỗi theo **Dòng** và **Cột** (ví dụ loại không có, số serial đã có ở tài sản khác, ngày sai) và **chưa nhập dòng nào**: sửa file rồi chọn lại.
+4. File không lỗi: xem trước các tài sản (mã **Tự sinh** hoặc mã đã ghi, loại, khoa, trạng thái) rồi bấm **Nhập N thiết bị**. Lý lịch của mỗi tài sản ghi "Lập hồ sơ tài sản (nhập từ file Excel, dòng N)".
+
+![Nhập Excel: file có lỗi](huong-dan-su-dung/tb-09-nhap-excel-loi.png)
+
+*Hình 13.3. Nhập Excel: file có lỗi, phần mềm liệt kê lỗi theo dòng, cột và chưa nhập dòng nào (giả lập).*
+
+![Nhập Excel: xem trước](huong-dan-su-dung/tb-10-nhap-excel.png)
+
+*Hình 13.4. File hợp lệ: xem trước các tài sản rồi bấm Nhập (giả lập).*
+
+**Lấy cấu hình từ máy** (Phòng CNTT, kỹ thuật viên): ô **Chi tiết cấu hình** ghi được nhiều dòng (bo mạch chủ, khe RAM, ổ đĩa, card mạng…). Thay vì gõ tay, bấm **Lấy cấu hình từ máy** ở hộp **Cấu hình máy** của hồ sơ (hoặc phần **Cấu hình máy** khi lập hồ sơ):
+
+1. Bấm **Tải công cụ** để tải file `lay-cau-hinh-may.ps1`, chép vào máy cần lấy cấu hình (USB hoặc thư mục dùng chung).
+2. Trên máy đó, bấm chuột phải vào file → **Run with PowerShell**. Công cụ chỉ đọc thông tin phần cứng, hệ điều hành, mạng của máy; không sửa gì, không gửi gì qua mạng. Xong, công cụ chép kết quả vào Clipboard và lưu file `cau-hinh-<tên máy>.txt` trên Desktop.
+3. Dán kết quả vào ô của hộp **Lấy cấu hình từ máy** (Ctrl+V; nếu mở phần mềm ở máy khác thì mở file `.txt`, chép toàn bộ nội dung). Phần mềm hiện các ô sẽ điền: tên máy, IP, MAC, CPU, RAM, ổ cứng, hệ điều hành, **Chi tiết cấu hình** (khi lập hồ sơ thêm hãng, model, số serial nếu ô đang trống).
+4. Bấm **Điền vào hồ sơ**, xem lại rồi bấm **Lưu**. Lý lịch thiết bị ghi các ô đổi; riêng chi tiết cấu hình chỉ ghi "nhập mới", "cập nhật" hoặc "xóa".
+
+![Lấy cấu hình từ máy](huong-dan-su-dung/tb-11-lay-cau-hinh.png)
+
+*Hình 13.5. Dán kết quả của công cụ, xem trước các ô sẽ điền (giả lập).*
 
 ### 13.2. Báo hỏng và sửa chữa
 
@@ -2162,7 +2190,7 @@ Phiếu báo nhầm thì **Hủy phiếu** (ghi lý do). Trang **Sửa chữa** 
 
 ![Phiếu sửa chữa](huong-dan-su-dung/tb-03-phieu-sua-chua.png)
 
-*Hình 13.3. Phiếu sửa chữa: thông tin, xử lý, nhật ký (giả lập).*
+*Hình 13.6. Phiếu sửa chữa: thông tin, xử lý, nhật ký (giả lập).*
 
 ### 13.3. Bảo trì định kỳ
 
@@ -2172,7 +2200,7 @@ Phòng CNTT lập **kế hoạch** ở **Bảo trì định kỳ** → thẻ **K
 
 ![Phiếu bảo trì](huong-dan-su-dung/tb-04-bao-tri.png)
 
-*Hình 13.4. Phiếu bảo trì: các mục kiểm tra Đạt, Không đạt (giả lập).*
+*Hình 13.7. Phiếu bảo trì: các mục kiểm tra Đạt, Không đạt (giả lập).*
 
 ### 13.4. Kiểm kê
 
@@ -2184,7 +2212,7 @@ Phần mềm đối chiếu: **Khớp**, **Sai vị trí**, **Sai tình trạng*
 
 ![Đợt kiểm kê](huong-dan-su-dung/tb-05-kiem-ke.png)
 
-*Hình 13.5. Đợt kiểm kê đang quét tem (giả lập).*
+*Hình 13.8. Đợt kiểm kê đang quét tem (giả lập).*
 
 ### 13.5. Điều chuyển
 
@@ -2204,7 +2232,7 @@ Phần mềm **chặn** tài sản: đang nằm trong phiếu điều chuyển k
 
 ![Phiếu điều chuyển](huong-dan-su-dung/tb-06-dieu-chuyen.png)
 
-*Hình 13.6. Phiếu điều chuyển chờ lãnh đạo duyệt: các cấp duyệt, tài sản, nhật ký. Trưởng khoa đi tự lập phiếu nên không có cấp trưởng khoa; máy thử đặt ngưỡng 10.000.000 đ (giả lập).*
+*Hình 13.9. Phiếu điều chuyển chờ lãnh đạo duyệt: các cấp duyệt, tài sản, nhật ký. Trưởng khoa đi tự lập phiếu nên không có cấp trưởng khoa; máy thử đặt ngưỡng 10.000.000 đ (giả lập).*
 
 ### 13.6. Thanh lý
 
@@ -2219,7 +2247,7 @@ Phòng CNTT **Hủy hồ sơ** khi chưa ghi giảm (tài sản về trạng th�
 
 ![Hồ sơ thanh lý](huong-dan-su-dung/tb-07-thanh-ly.png)
 
-*Hình 13.7. Hồ sơ thanh lý: tài sản, ghi nhận tháo ổ lưu trữ (giả lập).*
+*Hình 13.10. Hồ sơ thanh lý: tài sản, ghi nhận tháo ổ lưu trữ (giả lập).*
 
 ### 13.7. Danh mục và tham số (Phòng CNTT)
 
@@ -2231,7 +2259,7 @@ Phòng CNTT **Hủy hồ sơ** khi chưa ghi giảm (tài sản về trạng th�
 
 ![Tham số tài sản](huong-dan-su-dung/tb-08-tham-so.png)
 
-*Hình 13.8. Tham số tài sản, gồm ngưỡng lãnh đạo duyệt điều chuyển; máy thử đã đổi ngưỡng từ 30.000.000 đ thành 10.000.000 đ (giả lập).*
+*Hình 13.11. Tham số tài sản, gồm ngưỡng lãnh đạo duyệt điều chuyển; máy thử đã đổi ngưỡng từ 30.000.000 đ thành 10.000.000 đ (giả lập).*
 
 ---
 

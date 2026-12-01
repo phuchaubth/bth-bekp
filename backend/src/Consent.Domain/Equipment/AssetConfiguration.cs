@@ -20,6 +20,9 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
     public const int LicenseMaxLength = 100;
     public const int SoftwareMaxLength = 500;
 
+    /// <summary>Chi tiết cấu hình (quyết định 72): vừa cột nvarchar(4000); báo cáo của công cụ lấy cấu hình máy khoảng 1.000–3.000 ký tự.</summary>
+    public const int DetailMaxLength = 4000;
+
     private AssetConfiguration()
     {
     }
@@ -45,6 +48,12 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
     /// <summary>Phần mềm đã cài (ghi tóm tắt).</summary>
     public string? Software { get; private set; }
 
+    /// <summary>
+    /// Chi tiết cấu hình nhiều dòng (quyết định 72): bo mạch, BIOS, từng thanh RAM, từng ổ, card màn hình, các card mạng…, nhập tay
+    /// hoặc dán từ công cụ lấy cấu hình máy.
+    /// </summary>
+    public string? Detail { get; private set; }
+
     /// <summary>Cấu hình trống (mỗi lần một đối tượng mới: EF lưu cấu hình theo từng tài sản).</summary>
     public static AssetConfiguration Empty => new();
 
@@ -60,6 +69,7 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
         (nameof(OperatingSystem), "Hệ điều hành"),
         (nameof(License), "Bản quyền HĐH/Office"),
         (nameof(Software), "Phần mềm cài đặt"),
+        (nameof(Detail), "Chi tiết cấu hình"),
     ];
 
     public static AssetConfiguration Create(
@@ -71,7 +81,8 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
         string? storage,
         string? operatingSystem,
         string? license,
-        string? software)
+        string? software,
+        string? detail = null)
     {
         var ip = EquipmentText.Optional(ipAddress, IpAddressMaxLength, "Địa chỉ IP");
         if (ip is not null && !IsIpAddress(ip))
@@ -90,6 +101,7 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
             OperatingSystem = EquipmentText.Optional(operatingSystem, OperatingSystemMaxLength, "Hệ điều hành"),
             License = EquipmentText.Optional(license, LicenseMaxLength, "Bản quyền"),
             Software = EquipmentText.Multiline(software, SoftwareMaxLength, "Phần mềm cài đặt"),
+            Detail = EquipmentText.Multiline(detail, DetailMaxLength, "Chi tiết cấu hình"),
         };
     }
 
@@ -104,6 +116,7 @@ public sealed class AssetConfiguration : IEquatable<AssetConfiguration>
         nameof(OperatingSystem) => OperatingSystem,
         nameof(License) => License,
         nameof(Software) => Software,
+        nameof(Detail) => Detail,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Trường cấu hình không có."),
     };
 

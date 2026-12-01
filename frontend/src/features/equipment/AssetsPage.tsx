@@ -1,4 +1,5 @@
-import { PlusOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons'
+import { FileExcelOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons'
+import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Flex, Input, Select, Space, Table, Typography, type TableColumnsType } from 'antd'
 import { Suspense, lazy, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -9,6 +10,7 @@ import {
   ASSET_LABELS_PATH,
   ASSET_STATUS_LABELS,
   assetCodeFromScan,
+  equipmentApi,
   useAssets,
   useEquipmentTypes,
   type AssetListItem,
@@ -16,7 +18,9 @@ import {
 } from '../../api/equipment'
 import { useAuth } from '../../auth/authContext'
 import { PageHeader } from '../../components/PageHeader'
+import { saveBlob } from '../../utils/download'
 import { errorMessage } from '../../utils/formErrors'
+import { AssetImportModal } from './AssetImportModal'
 import { AssetFormModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
 import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
@@ -31,6 +35,7 @@ const WAREHOUSE = 'kho'
 /**
  * Tài sản CNTT (quyết định 70): Phòng CNTT, kỹ thuật viên, lãnh đạo xem mọi khoa và kho; khoa xem thiết bị của khoa mình. Tìm theo
  * mã, tên, serial, vị trí, người sử dụng, tên máy, IP; quét mã QR trên tem để mở hồ sơ. Phòng CNTT lập hồ sơ, chọn tài sản để in tem.
+ * Xuất Excel theo bộ lọc đang chọn; Phòng CNTT nhập danh sách từ Excel (quyết định 72).
  */
 export function AssetsPage() {
   const [params, setParams] = useSearchParams()
@@ -39,6 +44,7 @@ export function AssetsPage() {
   const navigate = useNavigate()
   const { message } = App.useApp()
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
 
@@ -48,14 +54,12 @@ export function AssetsPage() {
   const rawStatus = params.get('tt') as AssetStatus | null
   const status = rawStatus && rawStatus in ASSET_STATUS_LABELS ? rawStatus : undefined
   const page = Math.max(1, Number(params.get('trang')) || 1)
-  const assets = useAssets({
-    search,
-    departmentId: place && place !== WAREHOUSE ? place : undefined,
-    warehouse: place === WAREHOUSE,
-    typeId,
-    status,
-    page,
-    pageSize: PAGE_SIZE,
+  const filter = { search, departmentId: place && place !== WAREHOUSE ? place : undefined, warehouse: place === WAREHOUSE, typeId, status }
+  const assets = useAssets({ ...filter, page, pageSize: PAGE_SIZE })
+  const exporting = useMutation({
+    mutationFn: () => equipmentApi.exportAssets(filter),
+    onSuccess: (file) => saveBlob(file.blob, file.fileName),
+    onError: (error) => void message.error(errorMessage(error)),
   })
   const types = useEquipmentTypes()
   const departments = useDepartments(true)
@@ -141,8 +145,14 @@ export function AssetsPage() {
             <Button icon={<QrcodeOutlined />} onClick={() => setScanning(true)}>
               Quét mã QR
             </Button>
+            <Button icon={<FileExcelOutlined />} loading={exporting.isPending} onClick={() => exporting.mutate()}>
+              Xuất Excel
+            </Button>
             {access.manage ? (
               <>
+                <Button icon={<ImportOutlined />} onClick={() => setImporting(true)}>
+                  Nhập Excel
+                </Button>
                 <Button
                   icon={<PrinterOutlined />}
                   disabled={selected.length === 0 || selected.length > LABEL_LIMIT}
@@ -232,6 +242,7 @@ export function AssetsPage() {
       {creating ? (
         <AssetFormModal asset={null} onClose={() => setCreating(false)} onSaved={(saved) => void navigate(`/thiet-bi/tai-san/${saved.id}`)} />
       ) : null}
+      {importing ? <AssetImportModal onClose={() => setImporting(false)} /> : null}
       {scanning ? (
         <Suspense fallback={null}>
           <CameraScannerModal

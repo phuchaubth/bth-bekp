@@ -108,7 +108,15 @@ export interface DownloadedFile {
 
 /** Tải file do máy chủ tạo (POST, ví dụ xuất Excel/CSV); lấy tên file từ Content-Disposition. */
 export async function apiDownload(path: string, body: unknown, signal?: AbortSignal): Promise<DownloadedFile> {
-  const options: RequestOptions = { method: 'POST', body, signal }
+  return downloadFile(path, { method: 'POST', body, signal })
+}
+
+/** Tải file do máy chủ tạo bằng GET (ví dụ danh sách thiết bị theo bộ lọc, file mẫu nhập); lấy tên file từ Content-Disposition. */
+export async function apiGetFile(path: string, signal?: AbortSignal): Promise<DownloadedFile> {
+  return downloadFile(path, { signal })
+}
+
+async function downloadFile(path: string, options: RequestOptions): Promise<DownloadedFile> {
   let response = await send(path, options, true)
   if (response.status === 401 && refreshHandler) {
     const newToken = await refreshHandler()

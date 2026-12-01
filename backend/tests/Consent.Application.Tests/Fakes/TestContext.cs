@@ -305,6 +305,20 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public FakeTabularReader TabularReader { get; } = new();
+
+    public AssetSpreadsheetService CreateAssetSpreadsheetService() => new(
+        new InMemoryEquipmentRepository(Store),
+        AssetNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        TabularReader,
+        [XlsxWriter, CsvWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
     public SequentialRepairNumbers RepairNumbers { get; } = new();
 
     public RepairService CreateRepairService() => new(

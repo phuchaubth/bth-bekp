@@ -43,6 +43,59 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
     public async Task<PagedResult<Asset>> SearchAssetsAsync(AssetSearch search, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);
+        var query = Filter(search);
+        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+        var items = await query
+            .OrderBy(a => a.Code)
+            .Skip((search.Page - 1) * search.PageSize)
+            .Take(search.PageSize)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return new PagedResult<Asset>(items, search.Page, search.PageSize, total);
+    }
+
+    public async Task<IReadOnlyList<Asset>> ListAssetsForExportAsync(AssetSearch search, int take, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        return await Filter(search).OrderBy(a => a.Code).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyCollection<string>> FindExistingCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
+    {
+        var list = codes.Distinct(StringComparer.Ordinal).ToList();
+        return list.Count == 0
+            ? []
+            : await db.EquipmentAssets.Where(a => list.Contains(a.Code)).Select(a => a.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> FindCodesBySerialAsync(
+        IReadOnlyCollection<string> serials, CancellationToken cancellationToken)
+    {
+        var list = serials.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (list.Count == 0)
+        {
+            return result;
+        }
+
+        // Đối chiếu trên SQL Server theo collation của cột (mặc định không phân biệt hoa thường), rồi gom lại không phân biệt hoa thường.
+        var found = await db.EquipmentAssets
+            .Where(a => a.SerialNumber != null && list.Contains(a.SerialNumber))
+            .OrderBy(a => a.Code)
+            .Select(a => new { Serial = a.SerialNumber!, a.Code })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var item in found)
+        {
+            result.TryAdd(item.Serial, item.Code);
+        }
+
+        return result;
+    }
+
+    /// <summary>Điều kiện tìm tài sản dùng chung cho danh sách (chia trang) và xuất Excel.</summary>
+    private IQueryable<Asset> Filter(AssetSearch search)
+    {
         var query = db.EquipmentAssets.AsNoTracking();
         if (search.Scope is { } scope)
         {
@@ -82,14 +135,7 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
                 || (a.Configuration.IpAddress != null && a.Configuration.IpAddress.Contains(text)));
         }
 
-        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var items = await query
-            .OrderBy(a => a.Code)
-            .Skip((search.Page - 1) * search.PageSize)
-            .Take(search.PageSize)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        return new PagedResult<Asset>(items, search.Page, search.PageSize, total);
+        return query;
     }
 
     public async Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)

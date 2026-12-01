@@ -743,7 +743,7 @@ Lỗi:
 
 ---
 
-## 6l. Thiết bị CNTT (`/api/v1/equipment`, quyết định 70)
+## 6l. Thiết bị CNTT (`/api/v1/equipment`, quyết định 70, 72)
 
 Phân hệ quản lý thiết bị CNTT: hồ sơ tài sản và cấu hình, tem QR, báo hỏng và phiếu sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển, thanh lý. Quyền:
 
@@ -760,7 +760,10 @@ Phòng CNTT, kỹ thuật viên, lãnh đạo (và người có `scope.all_depar
 | `GET/POST /types`, `PUT /types/{id}` | xem: mọi quyền thiết bị; sửa: `manage` | Loại thiết bị (mã loại, có ổ lưu trữ, tuổi thọ) |
 | `GET/PUT /settings` | `manage` | Tham số: mẫu mã tài sản, báo hết bảo hành, hạn xử lý sửa chữa, giờ làm việc, tự nghiệm thu, `transferDirectorThreshold` (ngưỡng cần lãnh đạo duyệt điều chuyển, mặc định 30.000.000). `PUT` chỉ đổi khóa gửi lên |
 | `GET /assets`, `GET /assets/{id}`, `GET /assets/lookup?code=` | mọi quyền thiết bị (theo khoa) | Danh sách, hồ sơ (kèm lý lịch), tra mã trên tem QR |
-| `POST /assets`, `PUT /assets/{id}`, `PUT /assets/{id}/configuration`, `POST /assets/labels` | `manage` (cấu hình: `manage` hoặc `repair`) | Lập, sửa hồ sơ, cấu hình máy, dữ liệu in tem |
+| `POST /assets`, `PUT /assets/{id}`, `PUT /assets/{id}/configuration`, `POST /assets/labels` | `manage` (cấu hình: `manage` hoặc `repair`) | Lập, sửa hồ sơ, cấu hình máy (gồm `detail`: chi tiết cấu hình nhiều dòng, tối đa 4.000 ký tự; lý lịch chỉ ghi "nhập mới", "cập nhật", "xóa", không chép nội dung), dữ liệu in tem |
+| `GET /assets/export?search=&departmentId=&warehouse=&typeId=&status=` | mọi quyền thiết bị (theo khoa) | Excel danh sách tài sản theo bộ lọc của danh sách (không chia trang, tối đa 20.000 tài sản), cùng cột với file mẫu nhập (loại, khoa ghi bằng tên); trang 2 "Thông tin xuất": người xuất, thời điểm, điều kiện lọc, số tài sản. Khoa chỉ xuất được khoa mình (`403` khi lọc khoa khác hoặc kho) |
+| `GET /assets/import-template` | `manage` | File mẫu nhập `mau-nhap-thiet-bi.xlsx`: trang "Thiết bị" (dòng tiêu đề), trang "Hướng dẫn" (cách ghi từng cột, mã và tên các loại, các khoa đang dùng, trạng thái, mẫu mã tự sinh) |
+| `POST /assets/import` | `manage` | Nhập tài sản mới từ Excel `{ fileName, contentBase64, commit }` (.xlsx tối đa 1 MB, 1.000 dòng; Base64 có hoặc không có tiền tố `data:…;base64,`). Kiểm tra cả file: cột nhận theo tên (thêm, bỏ, đổi thứ tự được; dòng tiêu đề tìm trong 10 dòng đầu), loại và khoa theo mã hoặc tên, mã và serial không trùng phần mềm và không lặp trong file. `commit=false` chỉ kiểm tra; `commit=true` mà có lỗi thì **không nhập dòng nào**. Trả `{ committed, rowCount, errors: [{ row, column, message }], rows: [{ row, code, name, typeName, departmentName, status }] }` (tối đa 300 lỗi, lỗi xếp theo dòng; `code` null là sẽ tự sinh); lỗi của cả file (không phải .xlsx, quá 1 MB, quá 1.000 dòng, không thấy dòng tiêu đề, không có dòng nào) → `400` `errors.file`. Mỗi tài sản nhập ghi lý lịch "Lập hồ sơ tài sản (nhập từ file Excel, dòng N)" |
 | `GET /repairs`, `GET /repairs/summary`, `GET /repairs/{id}` | mọi quyền thiết bị (theo khoa) | Phiếu sửa chữa, số liệu 30 ngày |
 | `POST /repairs` | mọi quyền thiết bị (thiết bị trong phạm vi) | Báo hỏng |
 | `POST /repairs/{id}/receive|start|pause|complete|cancel` | `repair`, `manage` | Tiếp nhận, giao, xử lý, chờ linh kiện/gửi hãng, hoàn thành, hủy |

@@ -100,6 +100,24 @@ public sealed class EquipmentDomainTests
     }
 
     [Fact]
+    public void Configuration_Detail_IsMultiline_Limited_AndComparedLikeOtherFields()
+    {
+        const string detail = "Bo mạch chủ: H410 (giả lập)\r\nRAM: 2 x 8 GB\tDDR4";
+        var withDetail = AssetConfiguration.Create("PC-01", null, null, null, null, null, null, null, null, detail);
+        Assert.Equal(detail, withDetail.Detail);
+        Assert.Null(AssetConfiguration.Create("PC-01", null, null, null, null, null, null, null, null).Detail);
+
+        var tooLong = Assert.Throws<DomainException>(() =>
+            AssetConfiguration.Create(null, null, null, null, null, null, null, null, null, new string('x', AssetConfiguration.DetailMaxLength + 1)));
+        Assert.Equal("Chi tiết cấu hình tối đa 4000 ký tự.", tooLong.Message);
+        Assert.Throws<DomainException>(() => AssetConfiguration.Create(null, null, null, null, null, null, null, null, null, "ký tự \u0007 lạ"));
+
+        var change = Assert.Single(withDetail.Compare(AssetConfiguration.Create("PC-01", null, null, null, null, null, null, null, null)));
+        Assert.Equal(("Detail", "Chi tiết cấu hình", detail, (string?)null), (change.Key, change.Label, change.Before, change.After));
+        Assert.NotEqual(withDetail, AssetConfiguration.Create("PC-01", null, null, null, null, null, null, null, null, "khác"));
+    }
+
+    [Fact]
     public void Asset_Create_ChecksCodeStatusDepartmentCostDates()
     {
         var department = Guid.NewGuid();

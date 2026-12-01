@@ -165,6 +165,7 @@ describe('Tài sản CNTT', () => {
         operatingSystem: null,
         license: null,
         software: null,
+        detail: null,
       },
     })
     expect(await screen.findByRole('heading', { name: 'MIN-NOI-2026-00002 · Máy in khoa (giả lập)' })).toBeInTheDocument()
@@ -236,6 +237,7 @@ describe('Tài sản CNTT', () => {
       operatingSystem: 'Windows 11 Pro',
       license: null,
       software: null,
+      detail: null,
     })
     expect(await screen.findByText('Đổi cấu hình: RAM: 16 GB → 32 GB.')).toBeInTheDocument()
     expect(screen.getByText('32 GB')).toBeInTheDocument()

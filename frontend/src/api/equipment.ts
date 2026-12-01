@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { PagedResult } from './admin'
-import { apiRequest } from './http'
+import { apiGetFile, apiRequest } from './http'
 
 /** Thiết bị CNTT (quyết định 70): hồ sơ tài sản, cấu hình máy, dòng thời gian, tem QR, danh mục loại, tham số. */
 export type AssetStatus = 'InStock' | 'InUse' | 'Broken' | 'UnderRepair' | 'PendingDisposal' | 'Disposed'
@@ -79,6 +79,8 @@ export interface AssetConfiguration {
   operatingSystem: string | null
   license: string | null
   software: string | null
+  /** Chi tiết cấu hình nhiều dòng (quyết định 72), thường dán từ công cụ lấy cấu hình máy. */
+  detail: string | null
 }
 
 /** Các trường cấu hình theo thứ tự trên màn hình, độ dài tối đa như máy chủ. */
@@ -92,6 +94,7 @@ export const CONFIGURATION_FIELDS: { key: keyof AssetConfiguration; label: strin
   { key: 'operatingSystem', label: 'Hệ điều hành', maxLength: 100 },
   { key: 'license', label: 'Bản quyền HĐH/Office', maxLength: 100 },
   { key: 'software', label: 'Phần mềm cài đặt', maxLength: 500, multiline: true },
+  { key: 'detail', label: 'Chi tiết cấu hình', maxLength: 4000, multiline: true },
 ]
 
 export interface AssetListItem {
@@ -230,14 +233,54 @@ export interface EquipmentSettings {
 }
 
 /** Bộ lọc danh sách tài sản; `warehouse` chỉ lấy tài sản trong kho Phòng CNTT. */
-export interface AssetListQuery {
+export interface AssetFilter {
   search?: string
   departmentId?: string
   warehouse?: boolean
   typeId?: string
   status?: AssetStatus
+}
+
+export interface AssetListQuery extends AssetFilter {
   page: number
   pageSize: number
+}
+
+/** Nhập danh sách tài sản từ Excel (quyết định 72): `commit` sai là chỉ kiểm tra. */
+export interface ImportAssetsInput {
+  fileName: string
+  /** Nội dung file .xlsx dạng data URL (data:…;base64,…) hoặc Base64. */
+  contentBase64: string
+  commit: boolean
+}
+
+export interface AssetImportError {
+  /** Số dòng trên Excel. */
+  row: number
+  /** Tên cột như trên file; null là lỗi chung của dòng. */
+  column: string | null
+  message: string
+}
+
+export interface AssetImportRow {
+  row: number
+  /** Null: mã sẽ tự sinh khi nhập. */
+  code: string | null
+  name: string
+  typeName: string
+  /** Null: kho Phòng CNTT. */
+  departmentName: string | null
+  status: AssetStatus
+}
+
+export interface AssetImportResult {
+  /** Đúng khi đã lưu mọi tài sản (khi đó `rows` có mã đã sinh). */
+  committed: boolean
+  /** Số dòng có dữ liệu dưới dòng tiêu đề. */
+  rowCount: number
+  errors: AssetImportError[]
+  /** Các dòng hợp lệ. */
+  rows: AssetImportRow[]
 }
 
 /** Phiếu sửa chữa (phần 70b). */
@@ -528,13 +571,20 @@ function repairQueryString(query: RepairListQuery): string {
 const base = '/api/v1/equipment'
 
 function assetQueryString(query: AssetListQuery): string {
-  const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
+  const params = assetFilterParams(query)
+  params.set('page', String(query.page))
+  params.set('pageSize', String(query.pageSize))
+  return params.toString()
+}
+
+function assetFilterParams(query: AssetFilter): URLSearchParams {
+  const params = new URLSearchParams()
   if (query.search?.trim()) params.set('search', query.search.trim())
   if (query.departmentId) params.set('departmentId', query.departmentId)
   if (query.warehouse) params.set('warehouse', 'true')
   if (query.typeId) params.set('typeId', query.typeId)
   if (query.status) params.set('status', query.status)
-  return params.toString()
+  return params
 }
 
 export const equipmentApi = {
@@ -556,6 +606,11 @@ export const equipmentApi = {
   updateConfiguration: (id: string, input: AssetConfiguration) =>
     apiRequest<AssetDetail>(`${base}/assets/${id}/configuration`, { method: 'PUT', body: input }),
   labels: (ids: string[]) => apiRequest<AssetLabel[]>(`${base}/assets/labels`, { method: 'POST', body: { ids } }),
+  /** Excel danh sách tài sản theo bộ lọc (không chia trang), cùng cột với file mẫu nhập. */
+  exportAssets: (filter: AssetFilter) => apiGetFile(`${base}/assets/export?${assetFilterParams(filter).toString()}`),
+  importTemplate: () => apiGetFile(`${base}/assets/import-template`),
+  importAssets: (input: ImportAssetsInput) =>
+    apiRequest<AssetImportResult>(`${base}/assets/import`, { method: 'POST', body: input }),
   repairs: (query: RepairListQuery, signal?: AbortSignal) =>
     apiRequest<PagedResult<RepairListItem>>(`${base}/repairs?${repairQueryString(query)}`, { signal }),
   repair: (id: string, signal?: AbortSignal) => apiRequest<RepairDetail>(`${base}/repairs/${id}`, { signal }),

@@ -328,7 +328,8 @@ public sealed class AssetService(
                 request.Storage,
                 request.OperatingSystem,
                 request.License,
-                request.Software);
+                request.Software,
+                request.Detail);
 
     private static Error? ValidateConfiguration(SaveAssetConfigurationRequest? request)
     {
@@ -427,23 +428,11 @@ public sealed class AssetService(
             return (Error.ValidationField("code", "Nhập mã tài sản."), null);
         }
 
-        // Số thứ tự tăng dần nên mã tự sinh không trùng nhau; vẫn thử lại khi trùng mã đã gõ tay trước đó.
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            var number = await numbers.NextAsync(cancellationToken).ConfigureAwait(false);
-            var generated = AssetCodeFormat.Format(
-                current.AssetCodePattern,
-                type.Code,
-                AssetCodeFormat.DepartmentToken(department?.ShortName, department?.Code),
-                Today().Year,
-                number);
-            if (!await equipment.AssetCodeExistsAsync(generated, null, cancellationToken).ConfigureAwait(false))
-            {
-                return (null, generated);
-            }
-        }
-
-        return (Error.Conflict("equipment.code_conflict", "Không sinh được mã tài sản không trùng, hãy nhập mã."), null);
+        var generated = await AssetCodes.GenerateAsync(numbers, equipment, current, type, department, Today().Year, null, cancellationToken)
+            .ConfigureAwait(false);
+        return generated is null
+            ? (Error.Conflict("equipment.code_conflict", "Không sinh được mã tài sản không trùng, hãy nhập mã."), null)
+            : (null, generated);
     }
 
     private async Task<AssetDetailDto> ToDetailAsync(Asset asset, CancellationToken cancellationToken)
@@ -480,7 +469,7 @@ public sealed class AssetService(
             type?.LifespanYears ?? EquipmentType.DefaultLifespanYears,
             asset.ContractNumber,
             asset.Notes,
-            new AssetConfigurationDto(c.Hostname, c.IpAddress, c.MacAddress, c.Cpu, c.Ram, c.Storage, c.OperatingSystem, c.License, c.Software),
+            new AssetConfigurationDto(c.Hostname, c.IpAddress, c.MacAddress, c.Cpu, c.Ram, c.Storage, c.OperatingSystem, c.License, c.Software, c.Detail),
             asset.CreatedAtUtc,
             asset.UpdatedAtUtc,
             [.. events.Select(e => new AssetEventDto(e.Id, e.Kind, e.AtUtc, e.Description, e.ActorName, e.ReferenceId, e.ReferenceNumber))],
@@ -509,8 +498,11 @@ public sealed class AssetService(
                 : $"{c.Label}: {Show(c.Key, c.Before)} → {Show(c.Key, c.After)}")) + ".";
     }
 
-    private static string DescribeConfiguration(IReadOnlyList<FieldChange> changes) =>
-        string.Join("; ", changes.Select(c => $"{c.Label}: {Short(c.Before)} → {Short(c.After)}")) + ".";
+    /// <summary>Các trường cấu hình đổi; chi tiết cấu hình (nhiều dòng, dài) chỉ ghi là nhập mới, cập nhật hay xóa.</summary>
+    internal static string DescribeConfiguration(IReadOnlyList<FieldChange> changes) =>
+        string.Join("; ", changes.Select(c => c.Key == nameof(AssetConfiguration.Detail)
+            ? $"{c.Label}: " + (c.Before is null ? "nhập mới" : c.After is null ? "xóa" : "cập nhật")
+            : $"{c.Label}: {Short(c.Before)} → {Short(c.After)}")) + ".";
 
     private static string Short(string? value) => value is null ? "(trống)" : value.Length <= 80 ? value : value[..79] + "…";
 

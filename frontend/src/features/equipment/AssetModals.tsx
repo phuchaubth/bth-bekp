@@ -1,5 +1,6 @@
+import { DesktopOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Col, Collapse, DatePicker, Form, Input, InputNumber, Modal, Row, Select, Typography } from 'antd'
+import { Alert, App, Button, Col, Collapse, DatePicker, Flex, Form, Input, InputNumber, Modal, Row, Select, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { useDepartments } from '../../api/admin'
@@ -17,6 +18,8 @@ import {
 } from '../../api/equipment'
 import { applyFieldErrors } from './equipmentAccess'
 import { WAREHOUSE_LABEL } from './EquipmentParts'
+import type { MachineReport } from './machineReport'
+import { MachineReportModal } from './MachineReportModal'
 
 const DATE = 'YYYY-MM-DD'
 const SHOW_DATE = 'DD/MM/YYYY'
@@ -52,24 +55,59 @@ function configurationOf(values: ConfigurationValues): AssetConfiguration {
   return Object.fromEntries(CONFIGURATION_FIELDS.map((f) => [f.key, text(values[f.key])])) as unknown as AssetConfiguration
 }
 
-function ConfigurationFields() {
+/**
+ * Các ô cấu hình máy, có nút Lấy cấu hình từ máy (quyết định 72): điền các ô cấu hình và Chi tiết cấu hình từ kết quả công cụ;
+ * khi lập hồ sơ (`withAssetFields`) điền thêm hãng, model, số serial nếu ô đang trống.
+ */
+function ConfigurationFields({ withAssetFields = false }: { withAssetFields?: boolean }) {
+  const form = Form.useFormInstance<AssetFormValues>()
+  const { message } = App.useApp()
+  const [reading, setReading] = useState(false)
+
+  const apply = (report: MachineReport) => {
+    const values: Partial<AssetFormValues> = { ...report.configuration }
+    if (withAssetFields) {
+      for (const [field, value] of Object.entries(report.asset) as [keyof MachineReport['asset'], string][]) {
+        if (!text(form.getFieldValue(field) as string | null | undefined)) {
+          values[field] = value
+        }
+      }
+    }
+    form.setFieldsValue(values)
+    setReading(false)
+    void message.success('Đã điền cấu hình từ kết quả của công cụ; xem lại rồi bấm Lưu.')
+  }
+
   return (
-    <Row gutter={12}>
-      {CONFIGURATION_FIELDS.map((f) => (
-        <Col key={f.key} xs={24} sm={f.multiline ? 24 : 12}>
-          <Form.Item name={f.key} label={f.label}>
-            {f.multiline ? (
-              <Input.TextArea maxLength={f.maxLength} autoSize={{ minRows: 2, maxRows: 5 }} />
-            ) : (
-              <Input
-                maxLength={f.maxLength}
-                placeholder={f.key === 'ipAddress' ? '10.20.2.21' : f.key === 'macAddress' ? 'AA:BB:CC:DD:EE:FF' : undefined}
-              />
-            )}
-          </Form.Item>
-        </Col>
-      ))}
-    </Row>
+    <>
+      <Flex gap={8} align="center" justify="space-between" wrap style={{ marginBottom: 12 }}>
+        <Typography.Text type="secondary">Nhập tay, hoặc lấy tự động bằng công cụ chạy trên chính máy đó.</Typography.Text>
+        <Button icon={<DesktopOutlined />} onClick={() => setReading(true)}>
+          Lấy cấu hình từ máy
+        </Button>
+      </Flex>
+      <Row gutter={12}>
+        {CONFIGURATION_FIELDS.map((f) => (
+          <Col key={f.key} xs={24} sm={f.multiline ? 24 : 12}>
+            <Form.Item
+              name={f.key}
+              label={f.label}
+              extra={f.key === 'detail' ? 'Bo mạch chủ, khe RAM, ổ đĩa, card mạng…; tối đa 4.000 ký tự.' : undefined}
+            >
+              {f.multiline ? (
+                <Input.TextArea maxLength={f.maxLength} autoSize={f.key === 'detail' ? { minRows: 4, maxRows: 14 } : { minRows: 2, maxRows: 5 }} />
+              ) : (
+                <Input
+                  maxLength={f.maxLength}
+                  placeholder={f.key === 'ipAddress' ? '10.20.2.21' : f.key === 'macAddress' ? 'AA:BB:CC:DD:EE:FF' : undefined}
+                />
+              )}
+            </Form.Item>
+          </Col>
+        ))}
+      </Row>
+      {reading ? <MachineReportModal withAssetFields={withAssetFields} onApply={apply} onClose={() => setReading(false)} /> : null}
+    </>
   )
 }
 
@@ -336,7 +374,9 @@ export function AssetFormModal({
         ) : (
           <Collapse
             size="small"
-            items={[{ key: 'configuration', label: 'Cấu hình máy (không bắt buộc)', forceRender: true, children: <ConfigurationFields /> }]}
+            items={[
+              { key: 'configuration', label: 'Cấu hình máy (không bắt buộc)', forceRender: true, children: <ConfigurationFields withAssetFields /> },
+            ]}
           />
         )}
       </Form>
@@ -364,7 +404,7 @@ export function ConfigurationModal({ asset, onClose }: { asset: AssetDetail; onC
   return (
     <Modal
       open
-      width={680}
+      width={760}
       title={`Cấu hình máy ${asset.code}`}
       okText="Lưu"
       onOk={() => form.submit()}

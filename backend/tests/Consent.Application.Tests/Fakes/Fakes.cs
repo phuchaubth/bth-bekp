@@ -677,6 +677,10 @@ internal sealed class RecordingTabularWriter(ExportFormat format) : ITabularFile
 
     public IReadOnlyList<KeyValuePair<string, string>> Properties { get; private set; } = [];
 
+    public string? SheetName { get; private set; }
+
+    public string? InfoSheetName { get; private set; }
+
     public IReadOnlyList<string> Headers => [.. Columns.Select(c => c.Header)];
 
     public object? Cell(int row, string header) => Rows[row][Headers.ToList().IndexOf(header)];
@@ -685,6 +689,8 @@ internal sealed class RecordingTabularWriter(ExportFormat format) : ITabularFile
     {
         Columns = data.Columns;
         Properties = data.Properties;
+        SheetName = data.SheetName;
+        InfoSheetName = data.InfoSheetName;
         Rows.Clear();
         await foreach (var row in data.Rows.WithCancellation(cancellationToken))
         {

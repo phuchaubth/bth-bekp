@@ -101,6 +101,7 @@ export const detail = (overrides: Partial<AssetDetail> = {}): AssetDetail => ({
     operatingSystem: 'Windows 11 Pro',
     license: null,
     software: null,
+    detail: null,
   },
   createdAtUtc: '2026-11-01T01:00:00Z',
   updatedAtUtc: '2026-11-01T01:00:00Z',

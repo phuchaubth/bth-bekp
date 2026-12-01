@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();
+        services.AddSingleton<ITabularFileReader, XlsxTableReader>();
         services.AddOptions<DocumentStorageOptions>()
             .Bind(configuration.GetSection(DocumentStorageOptions.SectionName))
             .Validate(o => !string.IsNullOrWhiteSpace(o.DocumentsPath),

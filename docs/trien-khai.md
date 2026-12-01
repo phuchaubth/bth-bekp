@@ -795,10 +795,20 @@ Menu mới **Thiết bị** (menu trên điện thoại, máy tính bảng ghi �
 
 1. Gán vai trò **Phòng CNTT (thiết bị)** cho cán bộ Phòng CNTT, **Kỹ thuật viên CNTT** cho kỹ thuật viên, **Lãnh đạo (thiết bị CNTT)** cho lãnh đạo duyệt điều chuyển giá trị lớn và thanh lý (*Quản trị → Người dùng*). Nên có **ít nhất hai** tài khoản Phòng CNTT: phiếu điều chuyển do một người Phòng CNTT lập phải do người Phòng CNTT khác duyệt.
 2. Ở *Quản trị → Vai trò và quyền*, nhóm **Thiết bị CNTT**: thêm `equipment.report` cho các vai trò của khoa (Điều dưỡng, Bác sĩ, Tiếp đón…) để khoa xem thiết bị của khoa và báo hỏng; thêm `equipment.approve` cho vai trò **Trưởng khoa** để nghiệm thu phiếu sửa chữa, lập và duyệt điều chuyển tài sản của khoa. Người dùng phải đặt đúng khoa: mỗi khoa chỉ thấy thiết bị, phiếu của khoa mình.
-3. Phòng CNTT vào **Danh mục và tham số** kiểm tra loại thiết bị (mã loại dùng trong mã tài sản, có ổ lưu trữ hay không), mẫu mã tài sản tự sinh, hạn xử lý sửa chữa, giờ làm việc, ngày nghỉ, khoa trọng yếu, ngưỡng cần lãnh đạo duyệt điều chuyển (mặc định 30.000.000 đ).
-4. Nhập hồ sơ tài sản, in tem QR (khổ A4) dán lên thiết bị. Mã QR trên tem là đường dẫn `<địa chỉ phần mềm>/thiet-bi/ma?ma=MÃ`: quét bằng camera điện thoại (đã đăng nhập) hoặc máy quét 2D cắm máy tính là mở hồ sơ thiết bị để báo hỏng, kiểm kê.
+3. Phòng CNTT vào **Danh mục và tham số** thêm loại thiết bị (máy chủ chạy thật bắt đầu với danh mục **trống**; mã loại dùng trong mã tài sản, có ổ lưu trữ hay không), kiểm tra mẫu mã tài sản tự sinh, hạn xử lý sửa chữa, giờ làm việc, ngày nghỉ, khoa trọng yếu, ngưỡng cần lãnh đạo duyệt điều chuyển (mặc định 30.000.000 đ).
+4. Nhập hồ sơ tài sản (từng tài sản, hoặc cả danh sách bằng **Nhập Excel**, mục 5.21), in tem QR (khổ A4) dán lên thiết bị. Mã QR trên tem là đường dẫn `<địa chỉ phần mềm>/thiet-bi/ma?ma=MÃ`: quét bằng camera điện thoại (đã đăng nhập) hoặc máy quét 2D cắm máy tính là mở hồ sơ thiết bị để báo hỏng, kiểm kê.
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** mọi bảng thiết bị (sổ tài sản, lý lịch, phiếu sửa chữa, bảo trì, kiểm kê, điều chuyển, hồ sơ thanh lý không chứa dữ liệu người bệnh); muốn bỏ dữ liệu thiết bị nhập thử thì Phòng CNTT sửa hoặc thanh lý trên phần mềm. Máy chủ mới bật dữ liệu mẫu (`Seed__DemoData`) có thêm vài tài sản `DEMO-…` (giả lập) để tập.
+
+### 5.21. Thiết bị CNTT: xuất, nhập Excel và lấy cấu hình máy (quyết định 72)
+
+Trang **Thiết bị → Tài sản** có thêm nút **Xuất Excel** (theo bộ lọc đang chọn, ai xem được danh sách đều xuất được, khoa chỉ xuất khoa mình) và **Nhập Excel** (Phòng CNTT: tải file mẫu, phần mềm kiểm tra cả file, có lỗi thì không nhập dòng nào). Cấu hình máy có thêm ô **Chi tiết cấu hình** và nút **Lấy cấu hình từ máy** (hướng dẫn sử dụng, mục 13.1). Không cần cấu hình thêm trong `appsettings`, `web.config`.
+
+**Migration** `AddEquipmentConfigurationDetail`: thêm cột `ConfigurationDetail` (`nvarchar(4000)`, cho phép trống) vào bảng `EquipmentAssets`; không đổi dữ liệu cũ. Script cập nhật tự chạy `efbundle.exe` (mục 4.2).
+
+**File nhập**: Excel `.xlsx` tối đa 1 MB và 1.000 dòng mỗi lần (giới hạn yêu cầu gửi lên 2 MB sẵn có của IIS và Kestrel đã đủ). Excel cũ `.xls` thì mở bằng Excel rồi lưu lại dạng `.xlsx`. Phần mềm chỉ đọc giá trị ô (công thức lấy kết quả đã tính, không chạy), chặn file hỏng hoặc độc (giải nén quá lớn, DTD).
+
+**Công cụ lấy cấu hình máy** `lay-cau-hinh-may.ps1` tải từ hộp **Lấy cấu hình từ máy** trên phần mềm (không nằm trong gói cài máy chủ). Phòng CNTT chép công cụ vào máy trạm cần lấy cấu hình, bấm chuột phải → **Run with PowerShell** (Windows 7 trở lên; không cần quyền quản trị). Công cụ chỉ đọc WMI, registry của chính máy đó; không sửa gì, không gửi gì qua mạng, không lấy tên người dùng, mật khẩu, khóa bản quyền. Kết quả chép vào Clipboard và lưu file `cau-hinh-<tên máy>.txt` trên Desktop để dán vào phần mềm. Máy có chính sách nhóm chặn chạy script PowerShell (ví dụ `AllSigned`) thì làm theo quy định ký script của bệnh viện; công cụ là file văn bản, Phòng CNTT đọc được toàn bộ nội dung trước khi dùng. Không chạy được công cụ thì vẫn nhập tay các ô cấu hình như trước.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

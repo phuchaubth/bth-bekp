@@ -52,6 +52,7 @@ internal sealed class AssetConfigurationMapping : IEntityTypeConfiguration<Asset
             c.Property(x => x.OperatingSystem).HasColumnName("OperatingSystem").HasMaxLength(AssetConfiguration.OperatingSystemMaxLength);
             c.Property(x => x.License).HasColumnName("License").HasMaxLength(AssetConfiguration.LicenseMaxLength);
             c.Property(x => x.Software).HasColumnName("Software").HasMaxLength(AssetConfiguration.SoftwareMaxLength);
+            c.Property(x => x.Detail).HasColumnName("ConfigurationDetail").HasMaxLength(AssetConfiguration.DetailMaxLength);
         });
         builder.Ignore(a => a.IsDisposed);
 

@@ -14,7 +14,8 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/equipment")]
 [Produces("application/json")]
-public sealed class EquipmentController(EquipmentCatalogService catalog, EquipmentSettingsService settings, AssetService assets) : ControllerBase
+public sealed class EquipmentController(
+    EquipmentCatalogService catalog, EquipmentSettingsService settings, AssetService assets, AssetSpreadsheetService spreadsheets) : ControllerBase
 {
     /// <summary>Loại thiết bị (kể cả ngưng sử dụng), kèm số tài sản chưa thanh lý của từng loại.</summary>
     [HttpGet("types")]
@@ -55,6 +56,43 @@ public sealed class EquipmentController(EquipmentCatalogService catalog, Equipme
         CancellationToken cancellationToken = default) =>
         this.ToActionResult(await assets.ListAsync(
             new AssetListQuery(search, departmentId, warehouse, typeId, status, page, pageSize), cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Excel các tài sản theo bộ lọc của danh sách (phạm vi khoa như khi xem), cột như file mẫu nhập (quyết định 72).</summary>
+    [HttpGet("assets/export")]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> ExportAssets(
+        [FromQuery] string? search,
+        [FromQuery] Guid? departmentId,
+        [FromQuery] bool warehouse,
+        [FromQuery] Guid? typeId,
+        [FromQuery] AssetStatus? status,
+        CancellationToken cancellationToken)
+    {
+        var result = await spreadsheets.ExportAsync(
+            new AssetListQuery(search, departmentId, warehouse, typeId, status), cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>File mẫu nhập tài sản (Phòng CNTT): trang Thiết bị (tiêu đề cột) và trang Hướng dẫn (cách ghi, các loại, các khoa).</summary>
+    [HttpGet("assets/import-template")]
+    [HasPermission(Permissions.EquipmentManage)]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> ImportTemplate(CancellationToken cancellationToken)
+    {
+        var result = await spreadsheets.TemplateAsync(cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>
+    /// Nhập tài sản từ file Excel (Phòng CNTT): <c>commit</c> sai là chỉ kiểm tra; đúng là kiểm tra rồi nhập tất cả, có lỗi thì không
+    /// nhập dòng nào. Lỗi theo dòng nằm trong kết quả.
+    /// </summary>
+    [HttpPost("assets/import")]
+    [HasPermission(Permissions.EquipmentManage)]
+    public async Task<IActionResult> ImportAssets(ImportAssetsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await spreadsheets.ImportAsync(request, cancellationToken).ConfigureAwait(false));
 
     [HttpGet("assets/{id:guid}")]
     public async Task<IActionResult> GetAsset(Guid id, CancellationToken cancellationToken) =>

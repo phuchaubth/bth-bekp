@@ -952,6 +952,11 @@ namespace Consent.Persistence.Migrations
                                 .HasColumnType("nvarchar(150)")
                                 .HasColumnName("Cpu");
 
+                            b1.Property<string>("Detail")
+                                .HasMaxLength(4000)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("ConfigurationDetail");
+
                             b1.Property<string>("Hostname")
                                 .HasMaxLength(63)
                                 .HasColumnType("nvarchar(63)")

@@ -29,6 +29,18 @@ public interface IEquipmentRepository
 
     Task<PagedResult<Asset>> SearchAssetsAsync(AssetSearch search, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Tài sản theo điều kiện tìm (không chia trang, bỏ qua <see cref="AssetSearch.Page"/>), theo thứ tự mã, tối đa
+    /// <paramref name="take"/> tài sản, chỉ đọc (xuất Excel, quyết định 72).
+    /// </summary>
+    Task<IReadOnlyList<Asset>> ListAssetsForExportAsync(AssetSearch search, int take, CancellationToken cancellationToken);
+
+    /// <summary>Các mã trong <paramref name="codes"/> đã có trên phần mềm (nhập Excel).</summary>
+    Task<IReadOnlyCollection<string>> FindExistingCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
+
+    /// <summary>Tài sản có số serial trong <paramref name="serials"/> (so không phân biệt hoa thường): serial → mã tài sản (nhập Excel).</summary>
+    Task<IReadOnlyDictionary<string, string>> FindCodesBySerialAsync(IReadOnlyCollection<string> serials, CancellationToken cancellationToken);
+
     /// <summary>Các tài sản theo mã (in tem nhiều tài sản một lần), chỉ đọc.</summary>
     Task<IReadOnlyList<Asset>> ListAssetsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
@@ -79,8 +91,10 @@ public sealed record AssetConfigurationDto(
     string? Storage,
     string? OperatingSystem,
     string? License,
-    string? Software);
+    string? Software,
+    string? Detail = null);
 
+/// <summary>Cấu hình máy; <paramref name="Detail"/> là chi tiết cấu hình nhiều dòng (quyết định 72).</summary>
 public sealed record SaveAssetConfigurationRequest(
     string? Hostname,
     string? IpAddress,
@@ -90,7 +104,8 @@ public sealed record SaveAssetConfigurationRequest(
     string? Storage,
     string? OperatingSystem,
     string? License,
-    string? Software);
+    string? Software,
+    string? Detail = null);
 
 /// <summary>Lập hoặc sửa hồ sơ tài sản. Mã để trống thì tự sinh theo mẫu (khi tham số cho phép); khi sửa, mã không đổi.</summary>
 public sealed record SaveAssetRequest(
