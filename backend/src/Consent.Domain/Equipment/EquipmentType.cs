@@ -3,9 +3,9 @@ using Consent.Domain.Common;
 namespace Consent.Domain.Equipment;
 
 /// <summary>
-/// Loại thiết bị (quyết định 70), phòng quản lý thiết bị khai báo: máy tính để bàn, máy in, máy thở, monitor theo dõi… Mỗi loại
-/// thuộc một nhóm CNTT hoặc y tế (quyết định 74). Mã loại dùng trong mã tài sản tự sinh. Không xóa: hết dùng thì ngưng sử dụng
-/// (tài sản cũ vẫn giữ loại).
+/// Loại thiết bị (quyết định 70), phòng quản lý thiết bị khai báo: máy tính để bàn, máy in, máy thở, monitor theo dõi, điều hòa…
+/// Mỗi loại thuộc một nhóm CNTT, y tế (quyết định 74) hoặc HCQT (quyết định 76). Mã loại dùng trong mã tài sản tự sinh. Không xóa:
+/// hết dùng thì ngưng sử dụng (tài sản cũ vẫn giữ loại).
 /// </summary>
 public sealed class EquipmentType : Entity, IAuditableEntity
 {
@@ -14,6 +14,9 @@ public sealed class EquipmentType : Entity, IAuditableEntity
     public const int MinLifespanYears = 1;
     public const int MaxLifespanYears = 30;
     public const int DefaultLifespanYears = 5;
+
+    /// <summary>Câu báo khi nhóm không hợp lệ (dùng chung cho kiểm tra ở tầng nghiệp vụ).</summary>
+    public const string GroupRequiredMessage = "Chọn nhóm thiết bị CNTT, y tế hoặc HCQT.";
 
     private EquipmentType(Guid id)
         : base(id)
@@ -25,7 +28,7 @@ public sealed class EquipmentType : Entity, IAuditableEntity
 
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>Nhóm CNTT hoặc y tế (quyết định 74); loại có từ trước là CNTT.</summary>
+    /// <summary>Nhóm CNTT, y tế (quyết định 74) hoặc HCQT (quyết định 76); loại có từ trước là CNTT.</summary>
     public EquipmentGroup Group { get; private set; }
 
     /// <summary>
@@ -60,6 +63,7 @@ public sealed class EquipmentType : Entity, IAuditableEntity
     {
         EquipmentGroup.It => "CNTT",
         EquipmentGroup.Medical => "Y tế",
+        EquipmentGroup.Facility => "HCQT",
         _ => group.ToString(),
     };
 
@@ -73,7 +77,7 @@ public sealed class EquipmentType : Entity, IAuditableEntity
 
         if (!Enum.IsDefined(group))
         {
-            throw new DomainException("Chọn nhóm thiết bị CNTT hoặc y tế.");
+            throw new DomainException(GroupRequiredMessage);
         }
 
         if (lifespanYears is < MinLifespanYears or > MaxLifespanYears)

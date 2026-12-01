@@ -36,7 +36,7 @@ const WAREHOUSE = 'kho'
 
 /**
  * Tài sản (quyết định 70; thiết bị CNTT và y tế, quyết định 74): phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem mọi khoa và
- * kho; khoa xem thiết bị của khoa mình. Tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, IP; lọc nhóm CNTT hoặc y tế; quét
+ * kho; khoa xem thiết bị của khoa mình. Tìm theo mã, tên, serial, vị trí, người sử dụng, tên máy, IP; lọc nhóm CNTT, y tế, HCQT; quét
  * mã QR trên tem để mở hồ sơ. Phòng quản lý lập hồ sơ, chọn tài sản để in tem. Xuất Excel theo bộ lọc đang chọn; nhập danh sách từ
  * Excel (quyết định 72).
  */

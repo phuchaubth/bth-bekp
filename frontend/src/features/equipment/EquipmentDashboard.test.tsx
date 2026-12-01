@@ -180,6 +180,26 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(within(attention).queryByRole('link', { name: 'Kiểm định quá hạn' })).not.toBeInTheDocument()
   })
 
+  it('mở từ địa chỉ ?nhom=Facility: lọc nhóm HCQT (quyết định 76), nút nhóm có đủ Tất cả, CNTT, Y tế, HCQT', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/dashboard': (call) =>
+        call.search === '?group=Facility'
+          ? dashboard({ group: 'Facility', assets: 12, totalCost: 950_000_000, byGroup: [], byType: [{ key: 't-dh', label: 'Điều hòa', count: 10 }] })
+          : dashboard(),
+    })
+    renderApp('/thiet-bi/dashboard?nhom=Facility')
+
+    await waitFor(() => expect(within(tile('Thiết bị')).getByText('12')).toBeInTheDocument())
+    expect(lastCall(calls, 'GET', '/api/v1/equipment/dashboard')?.search).toBe('?group=Facility')
+    expect(screen.getByText(/Số liệu toàn bệnh viện, nhóm HCQT; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
+    const groups = document.querySelector('.ant-segmented') as HTMLElement
+    expect(within(groups).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['Tất cả', 'CNTT', 'Y tế', 'HCQT'])
+    expect(within(groups).getByRole('radio', { name: 'HCQT' })).toBeChecked()
+    expect(within(list('Theo loại (nhiều nhất)')).getByRole('link', { name: 'Điều hòa' })).toHaveAttribute('href', '/thiet-bi/tai-san?loai=t-dh&nhom=Facility')
+  })
+
   it('máy chủ lỗi: báo lỗi thay cho số liệu', async () => {
     mockApi({
       ...baseRoutes(itSession()),

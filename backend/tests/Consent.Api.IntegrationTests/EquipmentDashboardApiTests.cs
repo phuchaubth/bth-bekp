@@ -91,7 +91,8 @@ public sealed class EquipmentDashboardApiTests(SqlServerFixture sql) : IAsyncLif
         var statusCounts = await StatusCountsAsync(it);
         Assert.Equal(statusCounts, Counts(all, "byStatus"));
         Assert.Equal(statusCounts.Sum(), all.GetProperty("assets").GetInt32());
-        Assert.Equal([(await StatusCountsAsync(it, "&group=It")).Sum(), 1], Counts(all, "byGroup"));
+        // Ba nhóm theo thứ tự CNTT, Y tế, HCQT (quyết định 76); nhóm chưa có thiết bị vẫn có dòng, số 0.
+        Assert.Equal([(await StatusCountsAsync(it, "&group=It")).Sum(), 1, 0], Counts(all, "byGroup"));
         Assert.Equal(JsonValueKind.Null, all.GetProperty("group").ValueKind);
         var months = all.GetProperty("repairsByMonth");
         Assert.Equal(12, months.GetArrayLength());

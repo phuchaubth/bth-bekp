@@ -68,21 +68,29 @@ public sealed class EquipmentDomainTests
     }
 
     [Fact]
-    public void Type_Group_DefaultsToIt_MedicalKept_InvalidRejected()
+    public void Type_Group_DefaultsToIt_MedicalAndFacilityKept_InvalidRejected()
     {
-        // Quyết định 74: loại thiết bị thuộc nhóm CNTT hoặc y tế; không ghi nhóm là CNTT (loại có từ trước).
+        // Quyết định 74: loại thiết bị thuộc nhóm CNTT hoặc y tế; không ghi nhóm là CNTT (loại có từ trước). Quyết định 76: thêm
+        // nhóm tài sản, thiết bị của Phòng Hành chính quản trị (HCQT).
         Assert.Equal(EquipmentGroup.It, EquipmentType.Create("PC", "Máy tính để bàn", true, 5, Now).Group);
         var ventilator = EquipmentType.Create("MTH", "Máy thở", false, 10, Now, EquipmentGroup.Medical);
         Assert.Equal((EquipmentGroup.Medical, "Y tế"), (ventilator.Group, EquipmentType.GroupLabel(ventilator.Group)));
         Assert.Equal("CNTT", EquipmentType.GroupLabel(EquipmentGroup.It));
+        var airConditioner = EquipmentType.Create("DH", "Điều hòa", false, 8, Now, EquipmentGroup.Facility);
+        Assert.Equal((EquipmentGroup.Facility, "HCQT"), (airConditioner.Group, EquipmentType.GroupLabel(airConditioner.Group)));
+        Assert.Equal([EquipmentGroup.It, EquipmentGroup.Medical, EquipmentGroup.Facility], Enum.GetValues<EquipmentGroup>());
 
         var error = Assert.Throws<DomainException>(() => EquipmentType.Create("X", "Sai nhóm", false, 5, Now, (EquipmentGroup)9));
-        Assert.Equal("Chọn nhóm thiết bị CNTT hoặc y tế.", error.Message);
+        Assert.Equal("Chọn nhóm thiết bị CNTT, y tế hoặc HCQT.", error.Message);
         Assert.Throws<DomainException>(() => ventilator.Update("MTH", "Máy thở", (EquipmentGroup)9, false, 10, isActive: true));
         Assert.Equal(EquipmentGroup.Medical, ventilator.Group);
 
         ventilator.Update("MTH", "Máy thở", EquipmentGroup.It, false, 10, isActive: true);
         Assert.Equal(EquipmentGroup.It, ventilator.Group);
+        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Medical, false, 8, isActive: true);
+        Assert.Equal(EquipmentGroup.Medical, airConditioner.Group);
+        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Facility, false, 8, isActive: true);
+        Assert.Equal(EquipmentGroup.Facility, airConditioner.Group);
     }
 
     [Theory]

@@ -829,6 +829,16 @@ Menu **Thiết bị CNTT** đổi tên thành **Trang thiết bị** và quản 
 
 Script xóa dữ liệu chạy thử (mục 5.11) giữ lại hai bảng kiểm định (thuộc lý lịch thiết bị). Dashboard chỉ đọc số liệu; như trang Sửa chữa và Bảo trì, khi mở dashboard phần mềm tự nghiệm thu phiếu quá hạn nghiệm thu và sinh phiếu bảo trì đến kỳ.
 
+### 5.23. Trang thiết bị: tài sản, thiết bị của Phòng HCQT (quyết định 76)
+
+Thêm nhóm thứ ba **HCQT** cho tài sản, thiết bị do Phòng Hành chính quản trị quản lý (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…). Nhóm HCQT dùng đủ các trang của phân hệ như hai nhóm CNTT, Y tế: hồ sơ và tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định (đăng kiểm xe, kiểm định thang máy, bình chịu áp lực), kiểm kê, điều chuyển, thanh lý, dashboard (hướng dẫn sử dụng, mục 13). **Không có migration**: nhóm lưu dạng chữ trong cột `Group` của bảng `EquipmentTypes` (thêm ở mục 5.22), giá trị mới là `Facility`. Không cần cấu hình thêm trong `appsettings`, `web.config`.
+
+**Vai trò.** Khi khởi động, phần mềm tự tạo hai vai trò mới cùng quyền với vai trò CNTT: **Phòng HCQT (tài sản)** (như **Phòng CNTT (thiết bị)**) và **Nhân viên kỹ thuật HCQT** (như **Kỹ thuật viên CNTT**). Vai trò đã có trên máy chủ giữ nguyên tên và quyền. Sau khi cài, quản trị:
+
+1. Gán vai trò **Phòng HCQT (tài sản)** cho cán bộ Phòng HCQT quản lý tài sản (ít nhất 2 người, vì phiếu điều chuyển do người này lập phải do người khác duyệt), **Nhân viên kỹ thuật HCQT** cho tổ điện nước, tổ bảo trì (*Quản trị → Người dùng*). Ba phòng dùng chung quyền của phân hệ (cùng xem, cùng sửa mọi thiết bị); mỗi phòng chọn nhóm **CNTT**, **Y tế** hoặc **HCQT** ở các trang để xem thiết bị của mình.
+2. Phòng HCQT vào **Danh mục và tham số** thêm các loại nhóm **HCQT** (ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc, `TU` Tủ hồ sơ; không đánh dấu **có ổ lưu trữ**), rồi lập hồ sơ hoặc **Nhập Excel** (mục 5.21). Mỗi tài sản một hồ sơ, một tem QR.
+3. Ở **Kiểm định**, thêm lịch loại **Kiểm định** cho thang máy, nồi hơi, bình chịu áp lực, xe ô tô (đăng kiểm); ở **Bảo trì định kỳ**, lập kế hoạch bảo dưỡng điều hòa, máy phát điện, bình chữa cháy.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).

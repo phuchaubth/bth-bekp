@@ -64,7 +64,7 @@ function AttentionList({ rows }: { rows: AttentionRow[] }) {
 
 /**
  * Dashboard trang thiết bị (quyết định 75): số thiết bị, nguyên giá, phiếu sửa chữa đang mở, kiểm định cần xử lý, bảo trì chưa làm;
- * việc cần chú ý; lịch kiểm định sắp đến hạn; sửa chữa 12 tháng; thiết bị theo nhóm, trạng thái, loại, khoa. Lọc nhóm CNTT hoặc y tế;
+ * việc cần chú ý; lịch kiểm định sắp đến hạn; sửa chữa 12 tháng; thiết bị theo nhóm, trạng thái, loại, khoa. Lọc nhóm CNTT, y tế, HCQT;
  * khoa xem thiết bị của khoa mình. Bấm tên dòng để mở danh sách tương ứng.
  */
 export function EquipmentDashboardPage() {

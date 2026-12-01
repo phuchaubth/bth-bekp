@@ -50,6 +50,15 @@ public static class SystemRoles
     public const string MedicalTechnician = "MEDICAL_TECHNICIAN";
 
     /// <summary>
+    /// Phòng Hành chính quản trị (quyết định 76): quản lý tài sản, thiết bị nhóm HCQT trong cùng phân hệ, cùng quyền với Phòng CNTT
+    /// (thiết bị) và Phòng VT-TBYT; lọc danh sách theo nhóm HCQT.
+    /// </summary>
+    public const string FacilityEquipment = "FACILITY_EQUIPMENT";
+
+    /// <summary>Nhân viên kỹ thuật Phòng HCQT (quyết định 76): cùng quyền với kỹ thuật viên CNTT.</summary>
+    public const string FacilityTechnician = "FACILITY_TECHNICIAN";
+
+    /// <summary>
     /// Máy kiosk cho người bệnh tự làm phiếu (quyết định 24). Chỉ có đúng quyền dùng kiosk (không sửa được), và tài khoản
     /// mang vai trò này không được có vai trò khác: máy đặt ở nơi công cộng không được xem dữ liệu nào khác.
     /// </summary>
@@ -104,6 +113,10 @@ public static class SystemRoles
         new(MedicalEquipment, "Phòng VT-TBYT (thiết bị y tế)", "Phòng Vật tư – Thiết bị y tế: quản lý thiết bị y tế, loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm kê; duyệt điều chuyển; lập thanh lý.",
             [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport]),
         new(MedicalTechnician, "Kỹ thuật viên thiết bị y tế", "Xử lý phiếu sửa chữa thiết bị y tế được giao, lệnh bảo trì, quét kiểm kê.",
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(FacilityEquipment, "Phòng HCQT (tài sản)", "Phòng Hành chính quản trị: quản lý tài sản, thiết bị nhóm HCQT (điều hòa, máy phát điện, thang máy, xe, bàn ghế…), loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm định; kiểm kê; duyệt điều chuyển; lập thanh lý.",
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport]),
+        new(FacilityTechnician, "Nhân viên kỹ thuật HCQT", "Xử lý phiếu sửa chữa tài sản, thiết bị nhóm HCQT được giao, lệnh bảo trì, quét kiểm kê.",
             [Permissions.EquipmentRepair, Permissions.EquipmentReport]),
         new(EquipmentDirector, "Lãnh đạo (trang thiết bị)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
             [Permissions.EquipmentDirector]),

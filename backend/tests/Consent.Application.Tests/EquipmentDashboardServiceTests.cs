@@ -138,7 +138,7 @@ public sealed class EquipmentDashboardServiceTests
         Assert.Equal(
             ["InUse:Đang sử dụng:2", "InStock:Trong kho:1", "Broken:Hỏng:1", "UnderRepair:Đang sửa chữa:1", "PendingDisposal:Chờ thanh lý:1"],
             all.ByStatus.Select(Show));
-        Assert.Equal(["It:CNTT:3", "Medical:Y tế:3"], all.ByGroup.Select(Show));
+        Assert.Equal(["It:CNTT:3", "Medical:Y tế:3", "Facility:HCQT:0"], all.ByGroup.Select(Show));
         Assert.Equal([$"{_pc.Id}:Máy tính để bàn:3", $"{_monitor.Id}:Monitor theo dõi:2", $"{_xray.Id}:Máy X-quang:1"], all.ByType.Select(Show));
         Assert.Equal(
             [$"{_ward.Id}:Khoa Nội tổng hợp:3", $"{_imaging.Id}:Khoa Chẩn đoán hình ảnh:2", "kho:Kho thiết bị:1"],
@@ -164,7 +164,38 @@ public sealed class EquipmentDashboardServiceTests
         var ward = await GetAsync();
         Assert.Equal((3, 107_000_000m), (ward.Assets, ward.TotalCost));
         Assert.Equal([$"{_ward.Id}:Khoa Nội tổng hợp:3"], ward.ByDepartment.Select(Show));
-        Assert.Equal(["It:CNTT:2", "Medical:Y tế:1"], ward.ByGroup.Select(Show));
+        Assert.Equal(["It:CNTT:2", "Medical:Y tế:1", "Facility:HCQT:0"], ward.ByGroup.Select(Show));
+    }
+
+    [Fact]
+    public async Task FacilityGroup_Hcqt_CountsOnlyItsAssetsTicketsInspections_ListedInByGroup()
+    {
+        // Quyết định 76: tài sản, thiết bị của Phòng HCQT là nhóm thứ ba; lọc HCQT chỉ đếm tài sản, phiếu, lịch kiểm định của nhóm.
+        var airConditioner = EquipmentType.Create("DH", "Điều hòa", hasStorage: false, 8, _ctx.Clock.UtcNow, EquipmentGroup.Facility);
+        var elevator = EquipmentType.Create("TM", "Thang máy", hasStorage: false, 20, _ctx.Clock.UtcNow, EquipmentGroup.Facility);
+        _ctx.Store.EquipmentTypes.AddRange([airConditioner, elevator]);
+        var wardAc = AddAsset("DH-01", airConditioner, _ward, 18_000_000, new DateOnly(2016, 5, 1));
+        AddAsset("DH-02", airConditioner, null, 18_000_000, status: AssetStatus.InStock);
+        var lift = AddAsset("TM-01", elevator, _imaging, 900_000_000, new DateOnly(2020, 1, 1));
+        var pc = AddAsset("PC-01", _pc, _ward, 15_000_000, new DateOnly(2025, 1, 1));
+        Report(wardAc, At(2026, 11, 28));
+        Report(pc, At(2026, 11, 29));
+        Schedule(lift, InspectionKind.Verification, new DateOnly(2026, 12, 10));
+        Schedule(pc, InspectionKind.Verification, new DateOnly(2026, 12, 11));
+
+        ActAsManager();
+        var facility = await GetAsync(EquipmentGroup.Facility);
+        Assert.Equal((EquipmentGroup.Facility, 3, 936_000_000m), (facility.Group, facility.Assets, facility.TotalCost));
+        Assert.Empty(facility.ByGroup);
+        Assert.Equal([$"{airConditioner.Id}:Điều hòa:2", $"{elevator.Id}:Thang máy:1"], facility.ByType.Select(Show));
+        Assert.Equal((1, 1), (facility.OverLifespan, facility.RepairsOpen));
+        Assert.Equal(["TM-01"], facility.InspectionAttention.Select(i => i.AssetCode));
+        Assert.Equal(["2026-11:1/0"], Busy(facility));
+
+        var all = await GetAsync();
+        Assert.Equal(["It:CNTT:1", "Medical:Y tế:0", "Facility:HCQT:3"], all.ByGroup.Select(Show));
+        Assert.Equal((2, 2), (all.RepairsOpen, all.InspectionAttention.Count));
+        Assert.Equal((1, 1), ((await GetAsync(EquipmentGroup.It)).RepairsOpen, (await GetAsync(EquipmentGroup.It)).InspectionAttention.Count));
     }
 
     [Fact]

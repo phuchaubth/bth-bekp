@@ -1,8 +1,9 @@
 namespace Consent.Domain.Equipment;
 
 /// <summary>
-/// Nhóm thiết bị (quyết định 74): phân hệ quản lý cả thiết bị CNTT (Phòng CNTT) và thiết bị y tế (Phòng Vật tư – Thiết bị y tế).
-/// Mỗi loại thiết bị thuộc một nhóm; tài sản thuộc nhóm của loại.
+/// Nhóm thiết bị (quyết định 74, 76): phân hệ quản lý thiết bị CNTT (Phòng CNTT), thiết bị y tế (Phòng Vật tư – Thiết bị y tế) và
+/// tài sản, thiết bị của Phòng Hành chính quản trị. Mỗi loại thiết bị thuộc một nhóm; tài sản thuộc nhóm của loại. Lưu trong CSDL
+/// theo tên (chuỗi), thêm nhóm không cần migration.
 /// </summary>
 public enum EquipmentGroup
 {
@@ -11,6 +12,12 @@ public enum EquipmentGroup
 
     /// <summary>Thiết bị y tế.</summary>
     Medical,
+
+    /// <summary>
+    /// Tài sản, thiết bị do Phòng Hành chính quản trị (HCQT) quản lý (quyết định 76): điều hòa, máy phát điện, thang máy, xe ô tô,
+    /// bàn ghế, tủ…
+    /// </summary>
+    Facility,
 }
 
 /// <summary>

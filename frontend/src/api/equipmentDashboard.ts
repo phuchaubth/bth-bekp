@@ -11,7 +11,7 @@ export interface DashboardMonth {
 }
 
 /**
- * Dashboard trang thiết bị (quyết định 75), theo phạm vi khoa của người xem, lọc nhóm CNTT hoặc y tế: thiết bị (không tính đã thanh
+ * Dashboard trang thiết bị (quyết định 75), theo phạm vi khoa của người xem, lọc nhóm CNTT, y tế hoặc HCQT: thiết bị (không tính đã thanh
  * lý) theo trạng thái, nhóm, loại, khoa (khóa "kho" là kho thiết bị); nguyên giá; sắp hết bảo hành, quá tuổi thọ; kiểm định cần xử
  * lý; phiếu sửa chữa đang mở, quá hạn, chờ nghiệm thu, 12 tháng gần nhất; bảo trì chưa làm, quá hạn.
  */

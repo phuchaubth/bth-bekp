@@ -5,13 +5,16 @@ import { formatDate } from '../../utils/format'
 
 /**
  * Tài sản không thuộc khoa nào nằm trong kho của phòng quản lý thiết bị (Phòng CNTT với thiết bị CNTT, Phòng Vật tư – Thiết bị y tế
- * với thiết bị y tế; quyết định 74, trước đây gọi là "Kho Phòng CNTT").
+ * với thiết bị y tế, Phòng Hành chính quản trị với tài sản HCQT; quyết định 74, 76, trước đây gọi là "Kho Phòng CNTT").
  */
 export const WAREHOUSE_LABEL = 'Kho thiết bị'
 
-/** Nhãn nhóm thiết bị: CNTT xanh dương, y tế xanh lá (màu nhãn có sẵn của Ant Design, chữ đủ tương phản). */
+/** Màu nhãn nhóm: CNTT xanh dương, y tế xanh lá, HCQT tím (màu nhãn có sẵn của Ant Design, chữ đủ tương phản). */
+const GROUP_TAG_COLORS: Record<EquipmentGroup, string> = { It: 'blue', Medical: 'green', Facility: 'purple' }
+
+/** Nhãn nhóm thiết bị trên danh sách, hồ sơ. */
 export function EquipmentGroupTag({ group }: { group: EquipmentGroup }) {
-  return <Tag color={group === 'Medical' ? 'green' : 'blue'}>{EQUIPMENT_GROUP_LABELS[group]}</Tag>
+  return <Tag color={GROUP_TAG_COLORS[group]}>{EQUIPMENT_GROUP_LABELS[group]}</Tag>
 }
 
 export function AssetStatusTag({ status }: { status: AssetStatus }) {

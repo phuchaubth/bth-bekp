@@ -54,14 +54,18 @@ export const ASSET_EVENT_LABELS: Record<AssetEventKind, string> = {
   Inspection: 'Kiểm định',
 }
 
-/** Nhóm thiết bị (quyết định 74): CNTT do Phòng CNTT quản lý, y tế do Phòng Vật tư – Thiết bị y tế quản lý. */
-export type EquipmentGroup = 'It' | 'Medical'
+/**
+ * Nhóm thiết bị: CNTT do Phòng CNTT quản lý, y tế do Phòng Vật tư – Thiết bị y tế quản lý (quyết định 74); HCQT là tài sản, thiết bị
+ * do Phòng Hành chính quản trị quản lý: điều hòa, máy phát điện, thang máy, xe, bàn ghế… (quyết định 76).
+ */
+export type EquipmentGroup = 'It' | 'Medical' | 'Facility'
 
-export const EQUIPMENT_GROUPS: EquipmentGroup[] = ['It', 'Medical']
+export const EQUIPMENT_GROUPS: EquipmentGroup[] = ['It', 'Medical', 'Facility']
 
 export const EQUIPMENT_GROUP_LABELS: Record<EquipmentGroup, string> = {
   It: 'CNTT',
   Medical: 'Y tế',
+  Facility: 'HCQT',
 }
 
 export interface EquipmentType {
@@ -254,7 +258,7 @@ export interface EquipmentSettings {
   updatedBy: string | null
 }
 
-/** Bộ lọc danh sách tài sản; `warehouse` chỉ lấy tài sản trong kho thiết bị; `group` là nhóm CNTT hoặc y tế. */
+/** Bộ lọc danh sách tài sản; `warehouse` chỉ lấy tài sản trong kho thiết bị; `group` là nhóm CNTT, y tế hoặc HCQT. */
 export interface AssetFilter {
   search?: string
   departmentId?: string
@@ -511,7 +515,7 @@ export interface RepairListQuery {
   mine?: boolean
   assetId?: string
   priority?: RepairPriority
-  /** Nhóm CNTT hoặc y tế của thiết bị (quyết định 74). */
+  /** Nhóm CNTT, y tế (quyết định 74) hoặc HCQT (quyết định 76) của thiết bị. */
   group?: EquipmentGroup
   page: number
   pageSize: number

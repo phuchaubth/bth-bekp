@@ -14,6 +14,7 @@ import {
   nurseSession,
   page,
   technicianSession,
+  types,
 } from '../../test/equipmentFixtures'
 import { baseRoutes } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
@@ -413,6 +414,75 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
     await user.click(screen.getByLabelText('Loại thiết bị'))
     expect(await screen.findByTitle('Máy thở')).toBeInTheDocument()
     expect(screen.queryByTitle('Máy in')).not.toBeInTheDocument()
+  })
+
+  it('tài sản HCQT (quyết định 76): thêm loại nhóm HCQT gửi Facility; danh sách lọc HCQT, nhãn HCQT màu riêng', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const airConditionerType = {
+      id: 't-dh',
+      code: 'DH',
+      name: 'Điều hòa',
+      group: 'Facility' as const,
+      hasStorage: false,
+      lifespanYears: 8,
+      isActive: true,
+      assetCount: 1,
+    }
+    const airConditioner = item({
+      id: 'a-dh',
+      code: 'DEMO-DH-01',
+      name: 'Điều hòa phòng hành chính (giả lập)',
+      typeId: 't-dh',
+      typeName: 'Điều hòa',
+      group: 'Facility',
+      hostname: null,
+      ipAddress: null,
+    })
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/types': [...types, airConditionerType],
+      'GET /api/v1/equipment/assets': page([item(), ventilatorItem, airConditioner]),
+      'POST /api/v1/equipment/types': { ...airConditionerType, id: 't-tm', code: 'TM', name: 'Thang máy', lifespanYears: 20, assetCount: 0 },
+    })
+    const { router } = renderApp('/thiet-bi/tai-san')
+
+    const acRow = (await screen.findByRole('link', { name: 'DEMO-DH-01' })).closest('tr') as HTMLElement
+    const tag = within(acRow).getByText('HCQT')
+    expect(tag).toHaveClass('ant-tag-purple')
+    expect(within(screen.getByRole('link', { name: 'DEMO-MTH-01' }).closest('tr') as HTMLElement).getByText('Y tế')).toHaveClass('ant-tag-green')
+
+    await choose(user, document.body, 'Nhóm thiết bị', 'HCQT')
+    await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/assets')?.search).toContain('group=Facility'))
+    await user.click(screen.getByLabelText('Loại thiết bị'))
+    expect(await screen.findByTitle('Điều hòa')).toBeInTheDocument()
+    expect(screen.queryByTitle('Máy thở')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Máy in')).not.toBeInTheDocument()
+
+    // Danh mục: cột Nhóm ghi HCQT; thêm loại Thang máy chọn nhóm HCQT gửi Facility.
+    await router.navigate('/thiet-bi/danh-muc')
+    expect(within((await screen.findByText('Điều hòa')).closest('tr') as HTMLElement).getByText('HCQT')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Thêm loại thiết bị/ }))
+    const dialog = await dialogTitled('Thêm loại thiết bị')
+    expect(within(dialog).getByText(/tài sản, thiết bị do Phòng HCQT quản lý/)).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Mã loại'), 'tm')
+    await user.type(within(dialog).getByLabelText('Tên loại thiết bị'), 'Thang máy')
+    await user.click(within(dialog).getByText('HCQT'))
+    expect(within(dialog).getByRole('radio', { name: 'HCQT' })).toBeChecked()
+    const lifespan = within(dialog).getByLabelText('Tuổi thọ (năm)')
+    await user.clear(lifespan)
+    await user.type(lifespan, '20')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/equipment/types')?.body).toEqual({
+        code: 'TM',
+        name: 'Thang máy',
+        group: 'Facility',
+        hasStorage: false,
+        lifespanYears: 20,
+        isActive: true,
+      }),
+    )
   })
 
   it('hồ sơ thiết bị y tế: nhãn Y tế, không có thẻ Cấu hình máy khi chưa ghi; thiết bị CNTT vẫn có', { timeout: 30_000 }, async () => {

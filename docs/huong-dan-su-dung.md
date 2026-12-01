@@ -18,7 +18,7 @@
 10. [Kiểm thử tính năng mới](#kiem-thu): phân công kiểm thử theo người và thời gian, báo cáo kiểm thử, hướng xử lý
 11. [Sổ nội kiểm đường huyết tại giường](#noi-kiem): khoa ghi kết quả từng ngày, Khoa HSH xem xét và xác nhận sổ tháng, in PDF theo mẫu; [dashboard giám sát](#dashboard-noi-kiem)
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
-13. [Trang thiết bị](#thiet-bi): thiết bị CNTT và thiết bị y tế; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
+13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
@@ -134,7 +134,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 
 Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
 
-Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
+Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
@@ -2114,16 +2114,16 @@ Khi cài mới, danh mục **trống**: QLCL nhập danh mục theo phụ lục 
 
 ## 13. Trang thiết bị
 
-Menu **Trang thiết bị** quản lý thiết bị CNTT (máy tính, máy in, thiết bị mạng…) và thiết bị y tế (máy X-quang, monitor theo dõi, máy thở…) của bệnh viện (quyết định 70, 72, 74, 75): dashboard, hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
+Menu **Trang thiết bị** quản lý thiết bị CNTT (máy tính, máy in, thiết bị mạng…), thiết bị y tế (máy X-quang, monitor theo dõi, máy thở…) và tài sản, thiết bị do Phòng Hành chính quản trị quản lý (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…) của bệnh viện (quyết định 70, 72, 74, 75, 76): dashboard, hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
 
-Mỗi loại thiết bị thuộc nhóm **CNTT** hoặc **Y tế** (mục 13.7). **Phòng quản lý thiết bị** trong mục này là Phòng CNTT (thiết bị CNTT) hoặc Phòng Vật tư – Thiết bị y tế (Phòng VT-TBYT, thiết bị y tế): hai phòng dùng chung các trang và quyền của phân hệ, mỗi phòng chọn ô **Nhóm thiết bị** (hoặc nút **CNTT**, **Y tế** ở Dashboard) để xem thiết bị của mình.
+Mỗi loại thiết bị thuộc nhóm **CNTT**, **Y tế** hoặc **HCQT** (mục 13.7). **Phòng quản lý thiết bị** trong mục này là Phòng CNTT (thiết bị CNTT), Phòng Vật tư – Thiết bị y tế (Phòng VT-TBYT, thiết bị y tế) hoặc Phòng Hành chính quản trị (Phòng HCQT, tài sản và thiết bị nhóm HCQT): ba phòng dùng chung các trang và quyền của phân hệ, mỗi phòng chọn ô **Nhóm thiết bị** (hoặc nút **CNTT**, **Y tế**, **HCQT** ở Dashboard) để xem thiết bị của mình. Khoa báo hỏng điều hòa, thang máy… cũng bằng nút **Báo hỏng** như máy tính (mục 13.2); phiếu thuộc nhóm của thiết bị nên Phòng HCQT lọc nhóm **HCQT** là thấy.
 
 | Ai | Làm gì | Ở đâu (menu **Trang thiết bị**) |
 |---|---|---|
 | Nhân viên khoa (quyền `equipment.report`) | Xem thiết bị, phiếu, lịch kiểm định của khoa mình; **báo hỏng** (quét tem QR); nghiệm thu phiếu mình báo | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển** |
 | Trưởng khoa (quyền `equipment.approve`) | Như nhân viên khoa; nghiệm thu phiếu sửa chữa của khoa; lập phiếu điều chuyển tài sản của khoa, duyệt cấp **trưởng khoa đi** | như trên |
-| Phòng quản lý thiết bị: vai trò **Phòng CNTT (thiết bị)** hoặc **Phòng VT-TBYT (thiết bị y tế)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; lịch kiểm định và ghi kết quả; đợt kiểm kê; duyệt cấp **phòng quản lý thiết bị**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
-| Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT** hoặc **Kỹ thuật viên thiết bị y tế** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; ghi kết quả kiểm định; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
+| Phòng quản lý thiết bị: vai trò **Phòng CNTT (thiết bị)**, **Phòng VT-TBYT (thiết bị y tế)** hoặc **Phòng HCQT (tài sản)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; lịch kiểm định và ghi kết quả; đợt kiểm kê; duyệt cấp **phòng quản lý thiết bị**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
+| Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT**, **Kỹ thuật viên thiết bị y tế** hoặc **Nhân viên kỹ thuật HCQT** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; ghi kết quả kiểm định; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
 | Lãnh đạo: vai trò **Lãnh đạo (trang thiết bị)** | Xem dashboard, thiết bị, phiếu toàn viện; duyệt điều chuyển giá trị lớn; duyệt thanh lý | **Dashboard**, **Điều chuyển**, **Thanh lý** và các trang xem |
 
 Quyền do quản trị gán ở *Vai trò và quyền* (mục 8.3), nhóm **Trang thiết bị**. Người dùng phải đặt đúng khoa: khoa chỉ thấy thiết bị, phiếu của khoa mình; phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo thấy mọi khoa và **Kho thiết bị**.
@@ -2143,7 +2143,7 @@ Phòng quản lý thiết bị chỉ chọn được ba trạng thái đầu khi
 
 ### 13.1. Tài sản, cấu hình, tem QR
 
-Bấm **Trang thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, nhóm thiết bị (CNTT, Y tế), loại, trạng thái. Cột **Loại** có nhãn nhóm **CNTT** hoặc **Y tế**. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
+Bấm **Trang thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, nhóm thiết bị (CNTT, Y tế, HCQT), loại, trạng thái. Cột **Loại** có nhãn nhóm **CNTT** (xanh dương), **Y tế** (xanh lá) hoặc **HCQT** (tím). Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
 
 ![Danh sách tài sản](huong-dan-su-dung/tb-01-tai-san.png)
 
@@ -2265,7 +2265,7 @@ Phòng quản lý thiết bị **Hủy hồ sơ** khi chưa ghi giảm (tài s�
 
 **Trang thiết bị** → **Danh mục và tham số**:
 
-- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **nhóm** (**CNTT** hoặc **Y tế**; loại có từ trước là CNTT, phòng quản lý sửa nhóm ở đây), **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng. Thêm thiết bị y tế: thêm các loại nhóm **Y tế** (ví dụ `XQ` Máy X-quang, `MON` Monitor theo dõi, `MTH` Máy thở) rồi lập hồ sơ hoặc nhập Excel như thiết bị CNTT.
+- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **nhóm** (**CNTT**, **Y tế** hoặc **HCQT**; loại có từ trước là CNTT, phòng quản lý sửa nhóm ở đây), **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng. Thêm thiết bị y tế: thêm các loại nhóm **Y tế** (ví dụ `XQ` Máy X-quang, `MON` Monitor theo dõi, `MTH` Máy thở) rồi lập hồ sơ hoặc nhập Excel như thiết bị CNTT. Tài sản của Phòng HCQT: thêm các loại nhóm **HCQT** (ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc, `TU` Tủ hồ sơ), mỗi cái một hồ sơ, một tem QR (bàn ghế cùng loại cũng lập từng cái, nhập nhanh bằng Excel).
 - Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần), **nhắc kiểm định, hiệu chuẩn trước** bao nhiêu ngày (mặc định 30; 0 là chỉ nhắc từ ngày đến hạn).
 - Thẻ **Sửa chữa**: hạn xử lý theo mức ưu tiên, hệ số và cách tính cho khoa trọng yếu, giờ làm việc, thứ làm việc, dừng đồng hồ khi chờ linh kiện, số ngày tự nghiệm thu; danh sách **khoa trọng yếu**, **ngày nghỉ**.
 
@@ -2275,7 +2275,7 @@ Phòng quản lý thiết bị **Hủy hồ sơ** khi chưa ghi giảm (tài s�
 
 ### 13.8. Kiểm định, hiệu chuẩn, kiểm xạ
 
-Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định kỳ (nhất là thiết bị y tế) có **lịch** theo từng thiết bị: loại (**Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**; mỗi thiết bị một lịch mỗi loại), chu kỳ (tháng), **hạn tiếp theo** (ngày hết hiệu lực của giấy chứng nhận đang có). Bấm **Trang thiết bị** → **Kiểm định**:
+Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định kỳ (nhất là thiết bị y tế; tài sản HCQT như thang máy, nồi hơi, bình chịu áp lực, xe ô tô) có **lịch** theo từng thiết bị: loại (**Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**; mỗi thiết bị một lịch mỗi loại), chu kỳ (tháng), **hạn tiếp theo** (ngày hết hiệu lực của giấy chứng nhận đang có). Bấm **Trang thiết bị** → **Kiểm định**:
 
 - Ô số liệu: **Quá hạn**, **Không đạt** (sửa rồi kiểm định lại), **Sắp đến hạn** (trong số ngày nhắc trước ở tham số, mặc định 30), **Đang theo dõi**.
 - Các nhóm **Cần xử lý** (quá hạn, không đạt, sắp đến hạn; hạn sớm nhất trước), **Đang theo dõi**, **Tạm ngưng**, **Tất cả**; tìm theo mã, tên, serial, số giấy chứng nhận; lọc khoa, nhóm thiết bị, loại kiểm định.
@@ -2286,6 +2286,8 @@ Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định k�
 *Hình 13.12. Lịch kiểm định cần xử lý: quá hạn, không đạt, sắp đến hạn (giả lập).*
 
 **Thêm lịch** (phòng quản lý thiết bị): bấm **Thêm lịch kiểm định**, chọn một hoặc nhiều thiết bị (gõ mã, tên để tìm), loại, chu kỳ, hạn kiểm định tiếp theo (theo tem, giấy chứng nhận đang có), ghi chú. Ở hồ sơ thiết bị, thẻ **Kiểm định, hiệu chuẩn** cũng có nút **Thêm lịch**. Phần mềm không lập trùng loại cho một thiết bị, không lập cho thiết bị đã thanh lý.
+
+Tài sản HCQT: đăng kiểm xe ô tô, kiểm định an toàn thang máy, nồi hơi, bình chịu áp lực đều chọn loại **Kiểm định**, hạn tiếp theo theo tem kiểm định hoặc giấy chứng nhận đăng kiểm. Việc bảo dưỡng định kỳ (vệ sinh điều hòa, chạy thử máy phát điện, kiểm tra bình chữa cháy) lập ở **Bảo trì định kỳ** (mục 13.3).
 
 **Ghi kết quả** (phòng quản lý thiết bị, kỹ thuật viên), khi có giấy chứng nhận hoặc biên bản: bấm **Ghi kết quả** ở dòng lịch (hoặc ở thẻ trên hồ sơ thiết bị), ghi ngày kiểm định, **Đạt** hoặc **Không đạt**, **hiệu lực đến** (phần mềm gợi ý ngày kiểm định cộng chu kỳ, sửa theo giấy chứng nhận), đơn vị thực hiện, số giấy chứng nhận hoặc số tem, ghi chú.
 
@@ -2301,7 +2303,7 @@ Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định k�
 
 ### 13.9. Dashboard trang thiết bị
 
-Bấm **Trang thiết bị** → **Dashboard** (mọi tài khoản có quyền phân hệ; khoa xem số liệu thiết bị của khoa mình, phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem toàn viện). Nút **Tất cả**, **CNTT**, **Y tế** ở góc trên chọn nhóm thiết bị. Số liệu không tính thiết bị đã thanh lý.
+Bấm **Trang thiết bị** → **Dashboard** (mọi tài khoản có quyền phân hệ; khoa xem số liệu thiết bị của khoa mình, phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem toàn viện). Nút **Tất cả**, **CNTT**, **Y tế**, **HCQT** ở góc trên chọn nhóm thiết bị. Số liệu không tính thiết bị đã thanh lý.
 
 - Bốn ô: **Thiết bị** (kèm tổng nguyên giá), **Sửa chữa đang mở** (số quá hạn, chờ nghiệm thu), **Kiểm định cần xử lý** (quá hạn, không đạt, sắp đến hạn), **Bảo trì chưa làm** (số quá hạn).
 - **Kiểm định, hiệu chuẩn cần xử lý**: 8 lịch có hạn sớm nhất; **Xem tất cả** mở trang Kiểm định.
@@ -2312,6 +2314,20 @@ Bấm **Trang thiết bị** → **Dashboard** (mọi tài khoản có quyền p
 ![Dashboard trang thiết bị](huong-dan-su-dung/tb-14-dashboard.png)
 
 *Hình 13.14. Dashboard trang thiết bị, tất cả các nhóm (giả lập).*
+
+### 13.10. Tài sản, thiết bị của Phòng HCQT
+
+Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQT** (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…) trên cùng các trang như thiết bị CNTT và thiết bị y tế (quyết định 76). Vai trò **Phòng HCQT (tài sản)** làm việc của phòng quản lý thiết bị, **Nhân viên kỹ thuật HCQT** làm việc của kỹ thuật viên (bảng đầu mục 13).
+
+1. **Danh mục và tham số** → **Thêm loại thiết bị**: nhóm **HCQT**, ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc (không bật **Có ổ lưu trữ dữ liệu**).
+2. **Tài sản** → **Lập hồ sơ** hoặc **Nhập Excel**, mỗi tài sản một hồ sơ, rồi **In tem QR** dán lên tài sản. Ô **Nhóm thiết bị** chọn **HCQT** để chỉ xem tài sản của phòng.
+3. Khoa quét tem, bấm **Báo hỏng** khi điều hòa, thang máy… hỏng (mục 13.2); Phòng HCQT xem ở **Sửa chữa**, lọc nhóm **HCQT**, giao nhân viên kỹ thuật.
+4. **Kiểm định**: đăng kiểm xe, kiểm định thang máy, nồi hơi, bình chịu áp lực (mục 13.8). **Bảo trì định kỳ**: bảo dưỡng điều hòa, máy phát điện, bình chữa cháy (mục 13.3).
+5. **Dashboard** bấm nút **HCQT** để xem số liệu của nhóm.
+
+![Tài sản nhóm HCQT](huong-dan-su-dung/tb-15-tai-san-hcqt.png)
+
+*Hình 13.15. Danh sách tài sản lọc nhóm HCQT, nhãn nhóm màu tím (giả lập).*
 
 ---
 

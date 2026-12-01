@@ -100,7 +100,7 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
 
         if (request.Group is { } group && !Enum.IsDefined(group))
         {
-            return Error.ValidationField("group", "Chọn nhóm thiết bị CNTT hoặc y tế.");
+            return Error.ValidationField("group", EquipmentType.GroupRequiredMessage);
         }
 
         if (request.LifespanYears is < EquipmentType.MinLifespanYears or > EquipmentType.MaxLifespanYears)

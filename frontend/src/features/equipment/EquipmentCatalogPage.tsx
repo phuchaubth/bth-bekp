@@ -118,7 +118,11 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
         <Form.Item
           name="group"
           label="Nhóm thiết bị"
-          extra={type && type.assetCount > 0 ? 'Đổi nhóm thì mọi tài sản của loại này chuyển theo nhóm mới.' : 'Thiết bị CNTT hay thiết bị y tế.'}
+          extra={
+            type && type.assetCount > 0
+              ? 'Đổi nhóm thì mọi tài sản của loại này chuyển theo nhóm mới.'
+              : 'Thiết bị CNTT, thiết bị y tế hay tài sản, thiết bị do Phòng HCQT quản lý (điều hòa, máy phát điện, thang máy, xe, bàn ghế…).'
+          }
         >
           <Radio.Group options={GROUP_OPTIONS} optionType="button" buttonStyle="solid" />
         </Form.Item>
@@ -298,7 +302,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
 }
 
 /**
- * Danh mục và tham số thiết bị (phòng quản lý thiết bị, quyết định 70): loại thiết bị (nhóm CNTT hoặc y tế theo quyết định 74, mã
+ * Danh mục và tham số thiết bị (phòng quản lý thiết bị, quyết định 70): loại thiết bị (nhóm CNTT, y tế theo quyết định 74, HCQT theo quyết định 76, mã
  * loại dùng trong mã tài sản, tuổi thọ, có ổ lưu trữ), tham số tài sản (mẫu mã tự sinh, báo sắp hết bảo hành) và tham số sửa chữa (hạn xử lý, giờ làm việc, khoa trọng yếu, ngày
  * nghỉ, tự nghiệm thu). Không xóa loại đã dùng: hết dùng thì ngưng.
  */
