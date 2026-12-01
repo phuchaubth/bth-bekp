@@ -45,11 +45,18 @@ function directorNote(t: Transfer): string {
 }
 
 const itemColumns: TableColumnsType<TransferItem> = [
-  { title: 'Mã', render: (_, i) => <Link to={`/thiet-bi/tai-san/${i.assetId}`}>{i.assetCode}</Link> },
+  {
+    title: 'Mã',
+    render: (_, i) => (
+      <Link to={`/thiet-bi/tai-san/${i.assetId}`} style={{ whiteSpace: 'nowrap' }}>
+        {i.assetCode}
+      </Link>
+    ),
+  },
   { title: 'Tên tài sản', dataIndex: 'assetName' },
-  { title: 'Số serial', render: (_, i) => orDash(i.serialNumber) },
+  { title: 'Số serial', render: (_, i) => <span style={{ whiteSpace: 'nowrap' }}>{orDash(i.serialNumber)}</span> },
   { title: 'Vị trí cũ', render: (_, i) => orDash(i.fromLocation) },
-  { title: 'Nguyên giá', align: 'right', render: (_, i) => formatMoney(i.cost) },
+  { title: 'Nguyên giá', align: 'right', render: (_, i) => <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(i.cost)}</span> },
   { title: 'Tình trạng khi giao', render: (_, i) => orDash(i.condition) },
 ]
 
@@ -165,7 +172,8 @@ export function TransferDetailPage() {
         ) : null}
       </Card>
       <Card size="small" title={`Tài sản (${data.items.length})`} style={{ marginBottom: 16 }}>
-        <Table rowKey="assetId" size="small" columns={itemColumns} dataSource={data.items} pagination={false} scroll={{ x: 'max-content' }} />
+        {/* Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái (quyết định 77); hẹp hơn 720 px mới cuộn ngang. */}
+        <Table rowKey="assetId" size="small" columns={itemColumns} dataSource={data.items} pagination={false} scroll={{ x: 720 }} />
       </Card>
       <Card size="small" title="Nhật ký phiếu">
         <Timeline

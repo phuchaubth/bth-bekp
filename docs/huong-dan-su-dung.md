@@ -2143,7 +2143,7 @@ Phòng quản lý thiết bị chỉ chọn được ba trạng thái đầu khi
 
 ### 13.1. Tài sản, cấu hình, tem QR
 
-Bấm **Trang thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, nhóm thiết bị (CNTT, Y tế, HCQT), loại, trạng thái. Cột **Loại** có nhãn nhóm **CNTT** (xanh dương), **Y tế** (xanh lá) hoặc **HCQT** (tím). Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
+Bấm **Trang thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, nhóm thiết bị (CNTT, Y tế, HCQT), loại, trạng thái. Cột **Tài sản** ghi mã (bấm để mở hồ sơ) kèm nhãn nhóm **CNTT** (xanh dương), **Y tế** (xanh lá) hoặc **HCQT** (tím), dưới là tên, loại, model, serial; cột **Người dùng, tên máy, IP** ghi người sử dụng, dưới là tên máy và địa chỉ IP. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7). Ở màn hình 1366 px có menu bên trái, các bảng của mục 13 hiện đủ cột (chữ dài xuống dòng, quyết định 77); màn hình hẹp hơn như máy tính bảng, điện thoại thì kéo bảng sang ngang.
 
 ![Danh sách tài sản](huong-dan-su-dung/tb-01-tai-san.png)
 

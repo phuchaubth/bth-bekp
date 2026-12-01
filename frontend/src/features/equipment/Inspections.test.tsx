@@ -3,7 +3,19 @@ import userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AssetInspections, InspectionListItem, InspectionSummary } from '../../api/equipmentInspections'
-import { choose, detail, dialogTitled, equipmentRoutes, item, itSession, lastCall, nurseSession, page, technicianSession } from '../../test/equipmentFixtures'
+import {
+  choose,
+  detail,
+  dialogTitled,
+  equipmentRoutes,
+  expectTableFitsLaptop,
+  item,
+  itSession,
+  lastCall,
+  nurseSession,
+  page,
+  technicianSession,
+} from '../../test/equipmentFixtures'
 import { baseRoutes } from '../../test/fixtures'
 import { mockApi, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -90,6 +102,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
 
     const xrayRow = (await screen.findByRole('link', { name: 'DEMO-XQ-01' })).closest('tr') as HTMLElement
     expect(within(xrayRow).getByText('Quá hạn')).toBeInTheDocument()
+    expectTableFitsLaptop(xrayRow)
     expect(within(xrayRow).getByText('quá hạn 3 ngày')).toBeInTheDocument()
     expect(within(xrayRow).getByText('Số GCN-01/2025')).toBeInTheDocument()
     expect(within(xrayRow).getByText('12 tháng (1 năm)')).toBeInTheDocument()
@@ -267,6 +280,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     expect(within(card).getByText('Sắp đến hạn')).toBeInTheDocument()
     expect(within(card).getByText('Các lần đã ghi')).toBeInTheDocument()
     expect(within(card).getByText('Trung tâm kiểm định (giả lập)')).toBeInTheDocument()
+    expectTableFitsLaptop(within(card).getByText('Trung tâm kiểm định (giả lập)'))
 
     await user.click(within(card).getByRole('button', { name: /Thêm lịch/ }))
     let dialog = await dialogTitled('Thêm lịch kiểm định')

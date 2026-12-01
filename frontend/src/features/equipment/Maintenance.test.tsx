@@ -3,7 +3,16 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PagedResult } from '../../api/admin'
 import type { MaintenanceListItem, MaintenanceOrder, MaintenancePlan, MaintenanceSummary } from '../../api/equipmentMaintenance'
-import { choose, dialogTitled, equipmentRoutes, itSession, lastCall, nurseSession, technicianSession } from '../../test/equipmentFixtures'
+import {
+  choose,
+  dialogTitled,
+  equipmentRoutes,
+  expectTableFitsLaptop,
+  itSession,
+  lastCall,
+  nurseSession,
+  technicianSession,
+} from '../../test/equipmentFixtures'
 import { baseRoutes } from '../../test/fixtures'
 import { mockApi, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -274,7 +283,10 @@ describe('Bảo trì định kỳ thiết bị CNTT', () => {
 
     expect(await screen.findByText('Vệ sinh máy tính hằng quý')).toBeInTheDocument()
     expect(screen.getByText('Hằng quý')).toBeInTheDocument()
+    // Bảng vừa màn hình 1366 px (quyết định 77): khoa ghi dưới loại thiết bị, số ngày sinh phiếu trước ghi dưới chu kỳ.
     expect(screen.getByText('Mọi khoa')).toBeInTheDocument()
+    expect(screen.getByText('Từ 05/01/2027, sinh phiếu trước 7 ngày')).toBeInTheDocument()
+    expectTableFitsLaptop(screen.getByText('Mọi khoa'))
 
     await user.click(screen.getByRole('button', { name: /Thêm kế hoạch/ }))
     let dialog = await dialogTitled('Thêm kế hoạch bảo trì')
@@ -347,6 +359,7 @@ describe('Bảo trì định kỳ thiết bị CNTT', () => {
 
     const lateRow = (await screen.findByRole('link', { name: 'BT-2026-000002' })).closest('tr') as HTMLElement
     expect(within(lateRow).getByText('Quá hạn')).toBeInTheDocument()
+    expectTableFitsLaptop(lateRow)
     expect(screen.getByText('75%')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/equipment/maintenance')?.search).toBe('?view=Open&page=1&pageSize=20')
 

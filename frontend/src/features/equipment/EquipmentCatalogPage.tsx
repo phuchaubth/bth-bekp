@@ -182,7 +182,8 @@ function TypesTab() {
         dataSource={types.data}
         loading={types.isPending}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        // Tên loại dài xuống dòng thay vì kéo rộng bảng (quyết định 77); màn hình hẹp hơn 720 px mới cuộn ngang.
+        scroll={{ x: 720 }}
       />
       {editing !== undefined ? <TypeModal type={editing} onClose={() => setEditing(undefined)} /> : null}
     </>

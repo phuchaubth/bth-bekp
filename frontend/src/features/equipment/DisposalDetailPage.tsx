@@ -28,7 +28,7 @@ function DiskCell({ item }: { item: DisposalItem }) {
   // Mỗi ý một dòng ngắn: cột không dài ra đẩy nút Tháo ổ khuất khỏi khung (màn hình 1366px).
   return (
     <>
-      <div>{`Serial ${item.diskSerial}`}</div>
+      <div style={{ whiteSpace: 'nowrap' }}>{`Serial ${item.diskSerial}`}</div>
       <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
         {`Tháo ${item.diskRemovedOn ? formatDate(item.diskRemovedOn) : ''}, ${item.diskRemovedBy ?? ''}`}
       </Typography.Text>
@@ -66,11 +66,25 @@ export function DisposalDetailPage() {
   const close = () => setDialog(null)
   const active = data.status === 'PendingApproval' || data.status === 'Approved'
   const columns: TableColumnsType<DisposalItem> = [
-    { title: 'Mã', render: (_, i) => <Link to={`/thiet-bi/tai-san/${i.assetId}`}>{i.assetCode}</Link> },
+    {
+      title: 'Mã',
+      render: (_, i) => (
+        <Link to={`/thiet-bi/tai-san/${i.assetId}`} style={{ whiteSpace: 'nowrap' }}>
+          {i.assetCode}
+        </Link>
+      ),
+    },
     { title: 'Tên tài sản', dataIndex: 'assetName' },
     { title: 'Khoa', render: (_, i) => orDash(i.departmentName) },
-    { title: 'Nguyên giá', align: 'right', render: (_, i) => formatMoney(i.cost) },
-    { title: 'Trạng thái trước', render: (_, i) => ASSET_STATUS_LABELS[i.previousStatus] },
+    { title: 'Nguyên giá', align: 'right', render: (_, i) => <span style={{ whiteSpace: 'nowrap' }}>{formatMoney(i.cost)}</span> },
+    {
+      title: (
+        <>
+          <span style={{ whiteSpace: 'nowrap' }}>Trạng thái</span> trước
+        </>
+      ),
+      render: (_, i) => ASSET_STATUS_LABELS[i.previousStatus],
+    },
     { title: 'Ổ lưu trữ (QĐ-03)', render: (_, i) => <DiskCell item={i} /> },
     {
       title: '',
@@ -163,7 +177,17 @@ export function DisposalDetailPage() {
         </Descriptions>
       </Card>
       <Card size="small" title={`Tài sản (${data.items.length})`} style={{ marginBottom: 16 }}>
-        <Table rowKey="assetId" size="small" columns={columns} dataSource={data.items} pagination={false} scroll={{ x: 'max-content' }} />
+        {/* Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái (quyết định 77); hẹp hơn 760 px mới cuộn ngang. Có cột
+            ghim mép phải nên phải ghi rõ tableLayout auto (mặc định là fixed: các cột chia đều, không theo nội dung). */}
+        <Table
+          rowKey="assetId"
+          size="small"
+          columns={columns}
+          dataSource={data.items}
+          pagination={false}
+          scroll={{ x: 760 }}
+          tableLayout="auto"
+        />
       </Card>
       <Card size="small" title="Nhật ký hồ sơ">
         <Timeline

@@ -3,7 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Transfer, TransferListItem } from '../../api/equipmentTransfers'
 import { Permissions } from '../../auth/permissions'
-import { choose, dialogTitled, equipmentRoutes, item, itSession, lastCall, nurseSession, page, technicianSession } from '../../test/equipmentFixtures'
+import {
+  choose,
+  dialogTitled,
+  equipmentRoutes,
+  expectTableFitsLaptop,
+  item,
+  itSession,
+  lastCall,
+  nurseSession,
+  page,
+  technicianSession,
+} from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -116,8 +127,15 @@ describe('Điều chuyển thiết bị CNTT', () => {
     })
     renderApp('/thiet-bi/dieu-chuyen')
 
-    expect(await screen.findByText('DC-2026-000001')).toBeInTheDocument()
+    const transferRow = (await screen.findByText('DC-2026-000001')).closest('tr') as HTMLElement
     expect(screen.getByText('Cần bạn duyệt')).toBeInTheDocument()
+    // Bảng vừa màn hình 1366 px (quyết định 77): người lập ghi dưới số phiếu, nơi đi và nơi đến chung một cột, ngày dự kiến dưới
+    // trạng thái.
+    expect(within(transferRow).getByText('Trưởng khoa Demo')).toBeInTheDocument()
+    expect(within(transferRow).getByText('Khoa Nội tổng hợp')).toBeInTheDocument()
+    expect(within(transferRow).getByText('Khoa Khám bệnh')).toBeInTheDocument()
+    expect(within(transferRow).getByText('Dự kiến 05/12/2026')).toBeInTheDocument()
+    expectTableFitsLaptop(transferRow)
     expect(within(screen.getByRole('group', { name: 'Chờ tôi duyệt' })).getByText('1')).toBeInTheDocument()
     expect(screen.getByText('2 tài sản, 22.000.000 đ')).toBeInTheDocument()
     // Thanh chọn nhóm cuộn ngang trong khung trên điện thoại (đo thật trên Chromium 390px; jsdom không dàn trang).
@@ -218,6 +236,7 @@ describe('Điều chuyển thiết bị CNTT', () => {
 
     expect(await screen.findByRole('heading', { name: 'Phiếu DC-2026-000001' })).toBeInTheDocument()
     expect(screen.getByText('22.000.000 đ (dưới ngưỡng 30.000.000 đ: không cần lãnh đạo duyệt)')).toBeInTheDocument()
+    expectTableFitsLaptop(within(screen.getByText('Tài sản (2)').closest('.ant-card') as HTMLElement).getByRole('link', { name: 'DEMO-PC-02' }))
     expect(screen.getByText('Đang chờ duyệt')).toBeInTheDocument()
     expect(screen.queryByText(/Phiếu đang chờ cấp/)).not.toBeInTheDocument()
 

@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import type userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
+import { expect } from 'vitest'
 import type { PagedResult } from '../api/admin'
 import type { AssetDetail, AssetListItem, EquipmentSettings, EquipmentType } from '../api/equipment'
 import { Permissions } from '../auth/permissions'
@@ -170,6 +171,23 @@ export const equipmentRoutes = {
 }
 
 export const lastCall = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)
+
+/**
+ * Bề ngang tối đa của bảng để vừa vùng nội dung ở màn hình 1366 px có menu bên trái mở rộng (quyết định 73, 77): 1366 − 17 (thanh
+ * cuộn dọc trên Windows) − 248 (menu) − 2 × 24 (lề trang) − 2 × 24 (lề thẻ) − 2 (viền thẻ) = 1003 px.
+ */
+export const LAPTOP_TABLE_WIDTH = 1003
+
+/**
+ * Bảng chứa phần tử `inside` khai báo bề ngang tối thiểu (scroll.x) là số, không phải max-content, và vừa màn hình 1366 px (quyết định
+ * 75, 77): chữ dài xuống dòng thay vì kéo rộng bảng, màn hình hẹp hơn thì cuộn ngang. jsdom không dàn trang nên chỉ kiểm tra được bề
+ * ngang khai báo; bảng có tràn thật hay không đã đo trên Chromium.
+ */
+export function expectTableFitsLaptop(inside: HTMLElement) {
+  const table = inside.closest('table') as HTMLTableElement
+  expect(table.style.width).toMatch(/^\d+px$/)
+  expect(Number.parseFloat(table.style.width)).toBeLessThanOrEqual(LAPTOP_TABLE_WIDTH)
+}
 
 /** Hộp thoại theo tiêu đề (bỏ qua nút cùng chữ nằm ngoài hộp thoại). */
 export const dialogTitled = async (title: string) =>

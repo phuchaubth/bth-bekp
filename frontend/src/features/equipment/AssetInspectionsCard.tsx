@@ -63,11 +63,11 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
 
   const recordColumns: TableColumnsType<InspectionRecordItem> = [
     { title: 'Ngày', render: (_, row) => formatDate(row.performedOn) },
-    { title: 'Loại', render: (_, row) => INSPECTION_KIND_LABELS[row.kind] },
+    { title: 'Loại', render: (_, row) => <span style={{ whiteSpace: 'nowrap' }}>{INSPECTION_KIND_LABELS[row.kind]}</span> },
     { title: 'Kết quả', render: (_, row) => <InspectionResultTag result={row.result} /> },
     { title: 'Hiệu lực đến', render: (_, row) => (row.validUntil ? formatDate(row.validUntil) : '—') },
     { title: 'Đơn vị thực hiện', dataIndex: 'organization' },
-    { title: 'Số GCN/tem', render: (_, row) => row.certificateNumber ?? '—' },
+    { title: 'Số GCN/tem', render: (_, row) => <span style={{ whiteSpace: 'nowrap' }}>{row.certificateNumber ?? '—'}</span> },
     {
       title: 'Ghi chú',
       render: (_, row) =>
@@ -114,7 +114,8 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
               <Typography.Title level={5} style={{ marginTop: 16 }}>
                 Các lần đã ghi
               </Typography.Title>
-              <Table rowKey="id" size="small" columns={recordColumns} dataSource={data.records} pagination={false} scroll={{ x: 'max-content' }} />
+              {/* Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái (quyết định 77); hẹp hơn 760 px mới cuộn ngang. */}
+              <Table rowKey="id" size="small" columns={recordColumns} dataSource={data.records} pagination={false} scroll={{ x: 760 }} />
             </>
           ) : null}
         </>

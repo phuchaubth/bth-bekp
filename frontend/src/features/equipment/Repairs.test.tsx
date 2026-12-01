@@ -9,6 +9,7 @@ import {
   detail,
   dialogTitled,
   equipmentRoutes,
+  expectTableFitsLaptop,
   itSession,
   lastCall,
   nurseSession,
@@ -386,6 +387,10 @@ describe('Phiếu sửa chữa thiết bị CNTT', () => {
 
     const lateRow = (await screen.findByRole('link', { name: 'SC-2026-000002' })).closest('tr') as HTMLElement
     expect(within(lateRow).getByText('Quá hạn')).toBeInTheDocument()
+    // Bảng vừa màn hình 1366 px (quyết định 77): khoa ghi dưới thiết bị, kỹ thuật viên dưới trạng thái.
+    expect(within(lateRow).getByText('Khoa Nội tổng hợp')).toBeInTheDocument()
+    expect(within(lateRow).getByText('Kỹ thuật viên CNTT Demo')).toBeInTheDocument()
+    expectTableFitsLaptop(lateRow)
     expect(lastCall(calls, 'GET', '/api/v1/equipment/repairs')?.search).toBe('?view=Open&page=1&pageSize=20')
     expect(await screen.findByText('Đúng hạn 75%, xử lý trung bình 5,5 giờ')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Phiếu báo theo khoa' })).getByText('Khoa Khám bệnh')).toBeInTheDocument()

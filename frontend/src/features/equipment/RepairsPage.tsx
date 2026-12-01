@@ -82,20 +82,36 @@ export function RepairsPage() {
     }
   }
 
+  // Bảng vừa màn hình 1366 px có menu bên trái mà cột Sự cố vẫn đủ rộng (quyết định 77): giờ báo ghi dưới số phiếu, khoa dưới thiết
+  // bị, mức ưu tiên cùng hạn xử lý (hạn tính theo mức), kỹ thuật viên dưới trạng thái.
   const columns: TableColumnsType<RepairListItem> = [
-    { title: 'Số phiếu', dataIndex: 'number', render: (number: string, row) => <Link to={`/thiet-bi/sua-chua/${row.id}`}>{number}</Link> },
     {
-      title: 'Thiết bị',
+      title: 'Số phiếu, báo lúc',
       render: (_, row) => (
         <>
-          <div>{row.assetCode}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {row.assetName}
-          </Typography.Text>
+          <Link to={`/thiet-bi/sua-chua/${row.id}`} style={{ whiteSpace: 'nowrap' }}>
+            {row.number}
+          </Link>
+          <div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {formatDateTime(row.reportedAtUtc)}
+            </Typography.Text>
+          </div>
         </>
       ),
     },
-    { title: 'Khoa', render: (_, row) => row.departmentName ?? WAREHOUSE_LABEL },
+    {
+      title: 'Thiết bị, khoa',
+      render: (_, row) => (
+        <>
+          <div style={{ whiteSpace: 'nowrap' }}>{row.assetCode}</div>
+          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+            {row.assetName}
+          </Typography.Text>
+          <div>{row.departmentName ?? WAREHOUSE_LABEL}</div>
+        </>
+      ),
+    },
     {
       title: 'Sự cố',
       render: (_, row) => (
@@ -104,14 +120,34 @@ export function RepairsPage() {
         </Typography.Paragraph>
       ),
     },
-    { title: 'Mức', render: (_, row) => <RepairPriorityTag priority={row.priority} /> },
-    { title: 'Trạng thái', render: (_, row) => <RepairStatusTag status={row.status} /> },
     {
-      title: 'Hạn xử lý',
-      render: (_, row) => <DueText due={row.dueAtUtc} overdue={row.overdue} paused={row.paused} closed={isClosed(row) || row.status === 'Completed'} />,
+      title: 'Mức, hạn xử lý',
+      // Ngày giờ và nhãn xếp dưới nhau: không nhận thêm bề ngang (để dành cho cột Sự cố).
+      width: 170,
+      render: (_, row) => (
+        <Flex vertical gap={4} align="start">
+          <RepairPriorityTag priority={row.priority} />
+          <DueText due={row.dueAtUtc} overdue={row.overdue} paused={row.paused} closed={isClosed(row) || row.status === 'Completed'} />
+        </Flex>
+      ),
     },
-    { title: 'Kỹ thuật viên', render: (_, row) => row.technicianName ?? '—' },
-    { title: 'Báo lúc', render: (_, row) => formatDateTime(row.reportedAtUtc) },
+    {
+      title: (
+        <>
+          Trạng thái, <span style={{ whiteSpace: 'nowrap' }}>kỹ thuật viên</span>
+        </>
+      ),
+      render: (_, row) => (
+        <Flex vertical gap={4} align="start">
+          <RepairStatusTag status={row.status} />
+          {row.technicianName ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {row.technicianName}
+            </Typography.Text>
+          ) : null}
+        </Flex>
+      ),
+    },
   ]
 
   const s = summary.data
@@ -216,7 +252,8 @@ export function RepairsPage() {
           columns={columns}
           dataSource={repairs.data?.items}
           loading={repairs.isFetching}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 900 px mới cuộn ngang.
+          scroll={{ x: 900 }}
           pagination={{
             current: page,
             pageSize: PAGE_SIZE,

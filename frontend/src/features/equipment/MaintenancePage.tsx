@@ -46,13 +46,21 @@ function OrdersTab() {
     setParams(next, { replace: true })
   }
 
+  // Bảng vừa màn hình 1366 px có menu bên trái (quyết định 77): người làm, lúc làm ghi dưới trạng thái.
   const columns: TableColumnsType<MaintenanceListItem> = [
-    { title: 'Số phiếu', render: (_, row) => <Link to={`/thiet-bi/bao-tri/${row.id}`}>{row.number}</Link> },
+    {
+      title: 'Số phiếu',
+      render: (_, row) => (
+        <Link to={`/thiet-bi/bao-tri/${row.id}`} style={{ whiteSpace: 'nowrap' }}>
+          {row.number}
+        </Link>
+      ),
+    },
     {
       title: 'Thiết bị',
       render: (_, row) => (
         <>
-          <div>{row.assetCode}</div>
+          <div style={{ whiteSpace: 'nowrap' }}>{row.assetCode}</div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {row.assetName}
           </Typography.Text>
@@ -63,27 +71,23 @@ function OrdersTab() {
     { title: 'Kế hoạch', dataIndex: 'planName' },
     { title: 'Hạn', render: (_, row) => <MaintenanceDue due={row.dueDate} overdue={row.overdue} /> },
     {
-      title: 'Trạng thái',
+      title: 'Trạng thái, người làm',
       render: (_, row) => (
-        <Space size={4} wrap>
-          <MaintenanceStatusTag status={row.status} />
-          {row.failedItems > 0 ? <Tag color="warning">{`${row.failedItems} mục không đạt`}</Tag> : null}
-        </Space>
+        <>
+          <Space size={4} wrap>
+            <MaintenanceStatusTag status={row.status} />
+            {row.failedItems > 0 ? <Tag color="warning">{`${row.failedItems} mục không đạt`}</Tag> : null}
+          </Space>
+          {row.closedByName ? (
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {`${row.closedByName}, `}
+                <span style={{ whiteSpace: 'nowrap' }}>{formatDateTime(row.closedAtUtc)}</span>
+              </Typography.Text>
+            </div>
+          ) : null}
+        </>
       ),
-    },
-    {
-      title: 'Người làm',
-      render: (_, row) =>
-        row.closedByName ? (
-          <>
-            <div>{row.closedByName}</div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {formatDateTime(row.closedAtUtc)}
-            </Typography.Text>
-          </>
-        ) : (
-          '—'
-        ),
     },
   ]
 
@@ -164,7 +168,8 @@ function OrdersTab() {
         columns={columns}
         dataSource={orders.data?.items}
         loading={orders.isFetching}
-        scroll={{ x: 'max-content' }}
+        // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+        scroll={{ x: 860 }}
         pagination={{
           current: page,
           pageSize: PAGE_SIZE,

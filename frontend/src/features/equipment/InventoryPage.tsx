@@ -90,7 +90,7 @@ export function InventoryPage() {
       title: 'Lập',
       render: (_, row) => (
         <>
-          <div>{formatDateTime(row.createdAtUtc)}</div>
+          <div style={{ whiteSpace: 'nowrap' }}>{formatDateTime(row.createdAtUtc)}</div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {row.createdByName}
           </Typography.Text>
@@ -100,7 +100,19 @@ export function InventoryPage() {
     {
       title: 'Trạng thái',
       render: (_, row) =>
-        row.status === 'Open' ? <Tag color="processing">Đang kiểm kê</Tag> : <Tag>{`Đã khóa sổ ${formatDateTime(row.closedAtUtc)}`}</Tag>,
+        row.status === 'Open' ? (
+          <Tag color="processing">Đang kiểm kê</Tag>
+        ) : (
+          // Giờ khóa sổ ghi dưới nhãn (nhãn không xuống dòng, để cả giờ trong nhãn thì cột quá rộng).
+          <>
+            <Tag>Đã khóa sổ</Tag>
+            <div style={{ whiteSpace: 'nowrap' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {formatDateTime(row.closedAtUtc)}
+              </Typography.Text>
+            </div>
+          </>
+        ),
     },
     {
       title: 'Đã kiểm',
@@ -137,7 +149,8 @@ export function InventoryPage() {
           dataSource={inventories.data}
           loading={inventories.isPending}
           pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 800 px mới cuộn ngang.
+          scroll={{ x: 800 }}
           locale={{ emptyText: 'Chưa có đợt kiểm kê.' }}
         />
       </Card>

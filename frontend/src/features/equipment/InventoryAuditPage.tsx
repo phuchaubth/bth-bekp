@@ -299,7 +299,9 @@ const lineColumns: TableColumnsType<InventoryLine> = [
     title: 'Tài sản',
     render: (_, row) => (
       <>
-        <div>{row.assetId ? <Link to={`/thiet-bi/tai-san/${row.assetId}`}>{row.code}</Link> : (row.code ?? '(không mã)')}</div>
+        <div style={{ whiteSpace: 'nowrap' }}>
+          {row.assetId ? <Link to={`/thiet-bi/tai-san/${row.assetId}`}>{row.code}</Link> : (row.code ?? '(không mã)')}
+        </div>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {row.name}
         </Typography.Text>
@@ -308,7 +310,10 @@ const lineColumns: TableColumnsType<InventoryLine> = [
   },
   { title: 'Khoa trên sổ', render: (_, row) => row.bookDepartmentName ?? '—' },
   { title: 'Nơi thấy', render: (_, row) => row.foundDepartmentName ?? '—' },
-  { title: 'Tình trạng', render: (_, row) => (row.condition ? INVENTORY_CONDITION_LABELS[row.condition] : '—') },
+  {
+    title: <span style={{ whiteSpace: 'nowrap' }}>Tình trạng</span>,
+    render: (_, row) => (row.condition ? INVENTORY_CONDITION_LABELS[row.condition] : '—'),
+  },
   {
     title: 'Kết quả',
     render: (_, row) => (
@@ -325,7 +330,7 @@ const lineColumns: TableColumnsType<InventoryLine> = [
       row.foundByName ? (
         <>
           <div>{row.foundByName}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
             {formatDateTime(row.foundAtUtc)}
           </Typography.Text>
         </>
@@ -468,7 +473,8 @@ export function InventoryAuditPage() {
           columns={lineColumns}
           dataSource={shown}
           pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false, showTotal: (total) => `${total} tài sản` }}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái (quyết định 77); hẹp hơn 760 px mới cuộn ngang.
+          scroll={{ x: 760 }}
           locale={{ emptyText: 'Không có tài sản nào.' }}
         />
       </Card>

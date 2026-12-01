@@ -24,7 +24,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { AssetImportModal } from './AssetImportModal'
 import { AssetFormModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
-import { AssetStatusTag, EquipmentGroupTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { AssetStatusTag, BreakAtSpaces, EquipmentGroupTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
 import { GROUP_OPTIONS, parseGroup } from './equipmentGroups'
 
 const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
@@ -105,32 +105,24 @@ export function AssetsPage() {
       ]
     : own.map((d) => ({ value: d.id, label: d.name }))
 
+  // Bảng vừa màn hình 1366 px có menu bên trái mà vẫn thấy khoa, người sử dụng, tên máy, bảo hành, trạng thái (quyết định 77): mã,
+  // nhóm, tên, loại gộp một cột (như trang Kiểm định); tên máy, IP (thiết bị y tế, HCQT thường không có) ghi dưới người sử dụng.
   const columns: TableColumnsType<AssetListItem> = [
     {
-      title: 'Mã tài sản',
-      dataIndex: 'code',
-      render: (code: string, row) => <Link to={`/thiet-bi/tai-san/${row.id}`}>{code}</Link>,
-    },
-    {
-      title: 'Tên tài sản',
+      title: 'Tài sản',
       render: (_, row) => (
         <>
+          <Space size={4} wrap>
+            <Link to={`/thiet-bi/tai-san/${row.id}`} style={{ whiteSpace: 'nowrap' }}>
+              {row.code}
+            </Link>
+            <EquipmentGroupTag group={row.group} />
+          </Space>
           <div>{row.name}</div>
-          {row.model || row.serialNumber ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {[row.model, row.serialNumber && `SN ${row.serialNumber}`].filter(Boolean).join(' · ')}
-            </Typography.Text>
-          ) : null}
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <BreakAtSpaces text={[row.typeName, row.model, row.serialNumber && `SN ${row.serialNumber}`].filter(Boolean).join(' · ')} />
+          </Typography.Text>
         </>
-      ),
-    },
-    {
-      title: 'Loại',
-      render: (_, row) => (
-        <Space size={4} wrap>
-          <span>{row.typeName}</span>
-          <EquipmentGroupTag group={row.group} />
-        </Space>
       ),
     },
     {
@@ -146,10 +138,28 @@ export function AssetsPage() {
         </>
       ),
     },
-    { title: 'Người sử dụng', dataIndex: 'assignedTo', render: (value: string | null) => value ?? '—' },
     {
-      title: 'Tên máy, IP',
-      render: (_, row) => [row.hostname, row.ipAddress].filter(Boolean).join(' · ') || '—',
+      title: (
+        <>
+          Người dùng, <span style={{ whiteSpace: 'nowrap' }}>tên máy, IP</span>
+        </>
+      ),
+      render: (_, row) =>
+        row.assignedTo || row.hostname || row.ipAddress ? (
+          <>
+            {row.assignedTo ? <div>{row.assignedTo}</div> : null}
+            {row.hostname || row.ipAddress ? (
+              // Chỉ xuống dòng ở dấu "·", không ngắt giữa tên máy, IP (ở dấu "-", ".").
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {row.hostname ? <span style={{ whiteSpace: 'nowrap' }}>{row.hostname}</span> : null}
+                {row.hostname && row.ipAddress ? ' · ' : null}
+                {row.ipAddress ? <span style={{ whiteSpace: 'nowrap' }}>{row.ipAddress}</span> : null}
+              </Typography.Text>
+            ) : null}
+          </>
+        ) : (
+          '—'
+        ),
     },
     { title: 'Bảo hành đến', render: (_, row) => <WarrantyText until={row.warrantyUntil} expiringSoon={row.warrantyExpiringSoon} /> },
     { title: 'Trạng thái', render: (_, row) => <AssetStatusTag status={row.status} /> },
@@ -251,7 +261,8 @@ export function AssetsPage() {
           columns={columns}
           dataSource={assets.data?.items}
           loading={assets.isFetching}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 900 px mới cuộn ngang.
+          scroll={{ x: 900 }}
           rowSelection={
             access.manage
               ? { selectedRowKeys: selected, preserveSelectedRowKeys: true, onChange: (keys) => setSelected(keys.map(String)) }

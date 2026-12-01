@@ -8,6 +8,7 @@ import {
   detail,
   dialogTitled,
   equipmentRoutes,
+  expectTableFitsLaptop,
   item,
   itSession,
   lastCall,
@@ -55,9 +56,13 @@ describe('Tài sản (CNTT và y tế)', () => {
     })
     renderApp('/thiet-bi/tai-san')
 
-    expect(await screen.findByRole('link', { name: 'DEMO-PC-02' })).toBeInTheDocument()
-    expect(screen.getByText('NOI-DD-01 · 10.20.2.21')).toBeInTheDocument()
-    expect(screen.getByText('Sắp hết bảo hành')).toBeInTheDocument()
+    // Bảng vừa màn hình 1366 px có menu bên trái (quyết định 77): loại, model, serial ghi dưới tên; tên máy, IP dưới người sử dụng.
+    const row = (await screen.findByRole('link', { name: 'DEMO-PC-02' })).closest('tr') as HTMLElement
+    expect(row).toHaveTextContent('Máy tính để bàn · Model A (giả lập) · SN SN-0002')
+    expect(row).toHaveTextContent('NOI-DD-01 · 10.20.2.21')
+    expect(within(row).getByText('Sắp hết bảo hành')).toBeInTheDocument()
+    expect(within(row).getByText('Đang sử dụng')).toBeInTheDocument()
+    expectTableFitsLaptop(row)
     expect(screen.queryByRole('button', { name: /Lập hồ sơ/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /In tem QR/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -278,6 +283,7 @@ describe('Tài sản (CNTT và y tế)', () => {
 
     expect(await screen.findByText('Máy tính để bàn')).toBeInTheDocument()
     expect(screen.getByText('Ngưng dùng')).toBeInTheDocument()
+    expectTableFitsLaptop(screen.getByText('Máy tính để bàn'))
     await user.click(screen.getByRole('button', { name: /Thêm loại thiết bị/ }))
     const dialog = await dialogTitled('Thêm loại thiết bị')
     await user.type(within(dialog).getByLabelText('Mã loại'), 'cam')
@@ -461,7 +467,8 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
 
     // Danh mục: cột Nhóm ghi HCQT; thêm loại Thang máy chọn nhóm HCQT gửi Facility.
     await router.navigate('/thiet-bi/danh-muc')
-    expect(within((await screen.findByText('Điều hòa')).closest('tr') as HTMLElement).getByText('HCQT')).toBeInTheDocument()
+    // Ô của bảng Loại thiết bị (không nhầm mục "Điều hòa" của ô chọn loại ở trang Tài sản vừa rời).
+    expect(within((await screen.findByRole('cell', { name: 'Điều hòa' })).closest('tr') as HTMLElement).getByText('HCQT')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Thêm loại thiết bị/ }))
     const dialog = await dialogTitled('Thêm loại thiết bị')
     expect(within(dialog).getByText(/tài sản, thiết bị do Phòng HCQT quản lý/)).toBeInTheDocument()

@@ -19,17 +19,39 @@ import { useEquipmentAccess } from './equipmentAccess'
 import './equipment.css'
 import { CreateDisposalModal } from './DisposalModals'
 import { DisposalStatusTag } from './DisposalParts'
+import { BreakAtSpaces } from './EquipmentParts'
 
 const PAGE_SIZE = 20
 const VIEWS = Object.keys(DISPOSAL_VIEW_LABELS) as DisposalView[]
 
+// Bảng vừa màn hình 1366 px có menu bên trái (quyết định 77): lúc lập, người lập ghi dưới số hồ sơ; số quyết định dưới trạng thái;
+// ngày, người tháo ổ dưới serial ổ.
 const columns: TableColumnsType<DisposalListItem> = [
-  { title: 'Số hồ sơ', render: (_, row) => <Link to={`/thiet-bi/thanh-ly/${row.id}`}>{row.number}</Link> },
   {
-    title: 'Tài sản',
+    title: 'Số hồ sơ, lập hồ sơ',
     render: (_, row) => (
       <>
-        <div>{row.assetSummary}</div>
+        <Link to={`/thiet-bi/thanh-ly/${row.id}`} style={{ whiteSpace: 'nowrap' }}>
+          {row.number}
+        </Link>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, whiteSpace: 'nowrap' }}>
+          {formatDateTime(row.createdAtUtc)}
+        </Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+          {row.createdByName}
+        </Typography.Text>
+      </>
+    ),
+  },
+  {
+    title: 'Tài sản',
+    // Danh sách mã xuống dòng, không lấy bề ngang của cột lý do.
+    width: 230,
+    render: (_, row) => (
+      <>
+        <div>
+          <BreakAtSpaces text={row.assetSummary} />
+        </div>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {row.assetCount} tài sản, {formatMoney(row.totalCost)}
         </Typography.Text>
@@ -45,45 +67,58 @@ const columns: TableColumnsType<DisposalListItem> = [
     ),
   },
   {
-    title: 'Trạng thái',
-    render: (_, row) => (
-      <Space size={4} wrap>
-        <DisposalStatusTag status={row.status} />
-        {row.missingDisks > 0 && (row.status === 'PendingApproval' || row.status === 'Approved') ? (
-          <Tag color="warning">{`${row.missingDisks} thiết bị chưa tháo ổ`}</Tag>
-        ) : null}
-      </Space>
-    ),
-  },
-  { title: 'Quyết định', render: (_, row) => row.decisionNumber ?? '—' },
-  {
-    title: 'Lập hồ sơ',
+    title: 'Trạng thái, quyết định',
     render: (_, row) => (
       <>
-        <div>{formatDateTime(row.createdAtUtc)}</div>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {row.createdByName}
-        </Typography.Text>
+        <Space size={4} wrap>
+          <DisposalStatusTag status={row.status} />
+          {row.missingDisks > 0 && (row.status === 'PendingApproval' || row.status === 'Approved') ? (
+            <Tag color="warning">{`${row.missingDisks} thiết bị chưa tháo ổ`}</Tag>
+          ) : null}
+        </Space>
+        {row.decisionNumber ? (
+          <div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <BreakAtSpaces text={`Quyết định ${row.decisionNumber}`} />
+            </Typography.Text>
+          </div>
+        ) : null}
       </>
     ),
   },
 ]
 
 const diskColumns: TableColumnsType<RecoveredDisk> = [
-  { title: 'Serial ổ', dataIndex: 'serial' },
+  {
+    title: 'Serial ổ, tháo',
+    render: (_, row) => (
+      <>
+        <div style={{ whiteSpace: 'nowrap' }}>{row.serial}</div>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {`${formatDate(row.removedOn)}, ${row.removedBy}`}
+        </Typography.Text>
+      </>
+    ),
+  },
   {
     title: 'Tài sản',
     render: (_, row) => (
       <>
-        <div>{row.assetCode}</div>
+        <div style={{ whiteSpace: 'nowrap' }}>{row.assetCode}</div>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {row.assetName}
         </Typography.Text>
       </>
     ),
   },
-  { title: 'Hồ sơ', render: (_, row) => <Link to={`/thiet-bi/thanh-ly/${row.disposalId}`}>{row.disposalNumber}</Link> },
-  { title: 'Tháo', render: (_, row) => `${formatDate(row.removedOn)}, ${row.removedBy}` },
+  {
+    title: 'Hồ sơ',
+    render: (_, row) => (
+      <Link to={`/thiet-bi/thanh-ly/${row.disposalId}`} style={{ whiteSpace: 'nowrap' }}>
+        {row.disposalNumber}
+      </Link>
+    ),
+  },
   { title: 'Nơi lưu', dataIndex: 'storagePlace' },
   {
     title: 'Xử lý',
@@ -115,7 +150,8 @@ function DisksTab() {
         dataSource={disks.data}
         loading={disks.isFetching}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+        scroll={{ x: 860 }}
         locale={{ emptyText: storedOnly ? 'Không có ổ nào đang lưu kho.' : 'Chưa có ổ nào được tháo.' }}
       />
     </>
@@ -172,7 +208,8 @@ export function DisposalsPage() {
         columns={columns}
         dataSource={disposals.data?.items}
         loading={disposals.isFetching}
-        scroll={{ x: 'max-content' }}
+        // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+        scroll={{ x: 860 }}
         pagination={{
           current: page,
           pageSize: PAGE_SIZE,

@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { InventoryAudit, InventoryAuditListItem, InventoryLine } from '../../api/equipmentInventory'
-import { choose, dialogTitled, equipmentRoutes, itSession, lastCall, technicianSession } from '../../test/equipmentFixtures'
+import { choose, dialogTitled, equipmentRoutes, expectTableFitsLaptop, itSession, lastCall, technicianSession } from '../../test/equipmentFixtures'
 import { baseRoutes } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
+import { formatDateTime } from '../../utils/format'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 const line = (overrides: Partial<InventoryLine> = {}): InventoryLine => ({
@@ -107,6 +108,39 @@ describe('Kiểm kê thiết bị CNTT', () => {
     expect(screen.getByText('Đã lập đợt kiểm kê: 2 tài sản trên sổ.')).toBeInTheDocument()
   })
 
+  it('danh sách đợt: đang kiểm kê, đã khóa sổ (giờ khóa ghi dưới nhãn); bảng vừa màn hình 1366 px', { timeout: 30_000 }, async () => {
+    const listItem = (overrides: Partial<InventoryAuditListItem>): InventoryAuditListItem => ({
+      id: 'k-1',
+      name: 'Kiểm kê cuối năm 2026',
+      scopeLabel: 'Toàn viện (mọi khoa và kho thiết bị)',
+      status: 'Open',
+      createdAtUtc: '2026-12-01T01:00:00Z',
+      createdByName: 'Phòng CNTT Demo',
+      closedAtUtc: null,
+      listed: 2,
+      found: 1,
+      extra: 0,
+      ...overrides,
+    })
+    mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/inventories': [
+        listItem({}),
+        listItem({ id: 'k-0', name: 'Kiểm kê giữa năm 2026', status: 'Closed', closedAtUtc: '2026-06-30T09:00:00Z', found: 2 }),
+      ],
+    })
+    renderApp('/thiet-bi/kiem-ke')
+
+    const openRow = (await screen.findByRole('link', { name: 'Kiểm kê cuối năm 2026' })).closest('tr') as HTMLElement
+    expect(within(openRow).getByText('Đang kiểm kê')).toBeInTheDocument()
+    // Nhãn không xuống dòng nên giờ khóa sổ ghi dưới nhãn, không nằm trong nhãn (quyết định 77).
+    const closedRow = screen.getByRole('link', { name: 'Kiểm kê giữa năm 2026' }).closest('tr') as HTMLElement
+    expect(within(closedRow).getByText('Đã khóa sổ')).toBeInTheDocument()
+    expect(within(closedRow).getByText(formatDateTime('2026-06-30T09:00:00Z'))).toBeInTheDocument()
+    expectTableFitsLaptop(closedRow)
+  })
+
   it('kỹ thuật viên quét tem: khớp, sai vị trí (nơi thấy, tình trạng giữ lại), mã lạ thì ghi tài sản thừa', { timeout: 30_000 }, async () => {
     const user = userEvent.setup()
     const { calls } = mockApi({
@@ -154,6 +188,7 @@ describe('Kiểm kê thiết bị CNTT', () => {
     renderApp('/thiet-bi/kiem-ke/k-1')
 
     const input = await screen.findByLabelText('Mã tài sản')
+    expectTableFitsLaptop(screen.getByRole('link', { name: 'MIN-NOI-01' }))
     await user.type(input, 'https://pm.example/thiet-bi/ma?ma=demo-pc-02{Enter}')
     await waitFor(() =>
       expect(lastCall(calls, 'POST', '/api/v1/equipment/inventories/k-1/scan')?.body).toEqual({

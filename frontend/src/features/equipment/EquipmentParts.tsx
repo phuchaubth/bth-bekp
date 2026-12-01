@@ -1,5 +1,6 @@
 import { Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
+import { Fragment } from 'react'
 import { ASSET_STATUS_COLORS, ASSET_STATUS_LABELS, EQUIPMENT_GROUP_LABELS, type AssetStatus, type EquipmentGroup } from '../../api/equipment'
 import { formatDate } from '../../utils/format'
 
@@ -19,6 +20,24 @@ export function EquipmentGroupTag({ group }: { group: EquipmentGroup }) {
 
 export function AssetStatusTag({ status }: { status: AssetStatus }) {
   return <Tag color={ASSET_STATUS_COLORS[status]}>{ASSET_STATUS_LABELS[status]}</Tag>
+}
+
+/**
+ * Chữ chỉ xuống dòng ở dấu cách (quyết định 77): trình duyệt còn ngắt dòng sau dấu "-", "/", nên khi cột hẹp, mã tài sản, số serial
+ * nằm trong chữ ("PC-NOI-2026-00001, PC-NOI-2026-00002 và 3 tài sản khác") bị tách đôi.
+ */
+export function BreakAtSpaces({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' ').map((word, index) => (
+        // Các từ lấy từ cùng một chữ, thứ tự không đổi: dùng vị trí làm khóa.
+        <Fragment key={index}>
+          {index > 0 ? ' ' : null}
+          {/[-/]/.test(word) ? <span style={{ whiteSpace: 'nowrap' }}>{word}</span> : word}
+        </Fragment>
+      ))}
+    </>
+  )
 }
 
 /** Hạn bảo hành: sắp hết (theo tham số số ngày báo trước) hoặc đã hết thì có nhãn. */

@@ -13,6 +13,7 @@ import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { useEquipmentAccess } from './equipmentAccess'
 import './equipment.css'
+import { BreakAtSpaces } from './EquipmentParts'
 import { CreateTransferModal } from './TransferModals'
 import { TransferStatusTag } from './TransferParts'
 
@@ -50,47 +51,68 @@ export function TransfersPage() {
     setParams(next, { replace: true })
   }
 
+  // Bảng vừa màn hình 1366 px có menu bên trái (quyết định 77): lúc lập, người lập ghi dưới số phiếu; nơi đi, nơi đến chung một
+  // cột; ngày dự kiến ghi dưới trạng thái.
   const columns: TableColumnsType<TransferListItem> = [
     {
-      title: 'Số phiếu',
+      title: 'Số phiếu, lập phiếu',
       render: (_, row) => (
         <Space orientation="vertical" size={0}>
-          <Link to={`/thiet-bi/dieu-chuyen/${row.id}`}>{row.number}</Link>
+          <Link to={`/thiet-bi/dieu-chuyen/${row.id}`} style={{ whiteSpace: 'nowrap' }}>
+            {row.number}
+          </Link>
           {row.canDecide ? <Tag color="gold">Cần bạn duyệt</Tag> : null}
+          <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+            {formatDateTime(row.createdAtUtc)}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {row.createdByName}
+          </Typography.Text>
         </Space>
       ),
     },
     {
       title: 'Tài sản',
+      // Danh sách mã xuống dòng, không lấy bề ngang của cột nơi đi, nơi đến.
+      width: 230,
       render: (_, row) => (
         <>
-          <div>{row.assetSummary}</div>
+          <div>
+            <BreakAtSpaces text={row.assetSummary} />
+          </div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {row.assetCount} tài sản, {formatMoney(row.totalCost)}
           </Typography.Text>
         </>
       ),
     },
-    { title: 'Từ', dataIndex: 'fromName' },
-    { title: 'Đến', dataIndex: 'toName' },
+    {
+      title: 'Nơi đi, nơi đến',
+      render: (_, row) => (
+        <>
+          <div>{row.fromName}</div>
+          <div>
+            <span aria-hidden="true">→ </span>
+            {row.toName}
+          </div>
+        </>
+      ),
+    },
     {
       title: 'Trạng thái',
       render: (_, row) => (
-        <Space size={4} wrap>
-          <TransferStatusTag status={row.status} />
-          {row.needsDirector ? <Tag>Cần lãnh đạo duyệt</Tag> : null}
-        </Space>
-      ),
-    },
-    { title: 'Dự kiến', render: (_, row) => (row.expectedDate ? formatDate(row.expectedDate) : '—') },
-    {
-      title: 'Lập phiếu',
-      render: (_, row) => (
         <>
-          <div>{formatDateTime(row.createdAtUtc)}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {row.createdByName}
-          </Typography.Text>
+          <Space size={4} wrap>
+            <TransferStatusTag status={row.status} />
+            {row.needsDirector ? <Tag>Cần lãnh đạo duyệt</Tag> : null}
+          </Space>
+          {row.expectedDate ? (
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {`Dự kiến ${formatDate(row.expectedDate)}`}
+              </Typography.Text>
+            </div>
+          ) : null}
         </>
       ),
     },
@@ -169,7 +191,8 @@ export function TransfersPage() {
           columns={columns}
           dataSource={transfers.data?.items}
           loading={transfers.isFetching}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+          scroll={{ x: 860 }}
           pagination={{
             current: page,
             pageSize: PAGE_SIZE,

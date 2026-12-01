@@ -4,7 +4,17 @@ import dayjs from 'dayjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Disposal, DisposalItem, DisposalListItem, RecoveredDisk } from '../../api/equipmentDisposals'
 import { Permissions } from '../../auth/permissions'
-import { choose, dialogTitled, equipmentRoutes, item, itSession, lastCall, page, technicianSession } from '../../test/equipmentFixtures'
+import {
+  choose,
+  dialogTitled,
+  equipmentRoutes,
+  expectTableFitsLaptop,
+  item,
+  itSession,
+  lastCall,
+  page,
+  technicianSession,
+} from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -142,10 +152,13 @@ describe('Thanh lý thiết bị CNTT', () => {
     })
     renderApp('/thiet-bi/thanh-ly')
 
-    expect(await screen.findByText('TL-2026-000001')).toBeInTheDocument()
+    const disposalRow = (await screen.findByText('TL-2026-000001')).closest('tr') as HTMLElement
     expect(screen.getByRole('radio', { name: 'Đang xử lý' }).closest('.ant-segmented')).toHaveClass('equipment-views')
     expect(screen.getByText('1 thiết bị chưa tháo ổ')).toBeInTheDocument()
     expect(screen.getByText('2 tài sản, 22.000.000 đ')).toBeInTheDocument()
+    // Bảng vừa màn hình 1366 px (quyết định 77): người lập ghi dưới số hồ sơ.
+    expect(within(disposalRow).getByText('Phòng CNTT Demo')).toBeInTheDocument()
+    expectTableFitsLaptop(disposalRow)
 
     await user.click(screen.getByRole('button', { name: /Lập hồ sơ thanh lý/ }))
     const dialog = await dialogTitled('Lập hồ sơ thanh lý')
@@ -167,6 +180,7 @@ describe('Thanh lý thiết bị CNTT', () => {
     await user.click(within(screen.getByRole('main')).getByRole('link', { name: /Thanh lý/ }))
     await user.click(await screen.findByRole('tab', { name: 'Ổ lưu trữ thu hồi' }))
     expect(await screen.findByText('WD-0002')).toBeInTheDocument()
+    expectTableFitsLaptop(screen.getByText('WD-0002'))
     expect(screen.queryByText('WD-0009')).not.toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Chỉ ổ còn lưu kho' }))
     expect(await screen.findByText('WD-0009')).toBeInTheDocument()
@@ -192,6 +206,10 @@ describe('Thanh lý thiết bị CNTT', () => {
     expect(screen.queryByRole('button', { name: 'Tháo ổ DEMO-MIN-01' })).not.toBeInTheDocument()
     // Cột nút ghim mép phải: bảng cuộn ngang vẫn thấy nút.
     expect(screen.getByRole('button', { name: 'Tháo ổ DEMO-PC-02' }).closest('td')?.className).toMatch(/ant-table-cell-fix/)
+    // Có cột ghim mà bảng vẫn dàn theo nội dung (không chia đều các cột), vừa màn hình 1366 px (quyết định 77).
+    const itemTable = screen.getByText('Không có ổ lưu trữ').closest('table') as HTMLTableElement
+    expect(itemTable.style.tableLayout).toBe('auto')
+    expectTableFitsLaptop(itemTable)
     await user.click(screen.getByRole('button', { name: 'Tháo ổ DEMO-PC-02' }))
     const dialog = await dialogTitled('Tháo ổ lưu trữ: DEMO-PC-02')
     expect(within(dialog).getByLabelText('Người tháo ổ')).toHaveValue('Kỹ thuật viên CNTT Demo')

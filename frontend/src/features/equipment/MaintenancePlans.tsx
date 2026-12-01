@@ -210,15 +210,34 @@ export function MaintenancePlansTab({ manage }: { manage: boolean }) {
         </>
       ),
     },
-    { title: 'Loại thiết bị', dataIndex: 'typeName' },
-    { title: 'Khoa', render: (_, row) => row.departmentName ?? 'Mọi khoa' },
-    { title: 'Chu kỳ', render: (_, row) => intervalLabel(row.intervalMonths) },
+    // Bảng vừa màn hình 1366 px có menu bên trái (quyết định 77): khoa ghi dưới loại thiết bị; thời gian, số ngày sinh phiếu trước
+    // ghi dưới chu kỳ.
     {
-      title: 'Thời gian',
-      render: (_, row) => (row.endDate ? `${formatDate(row.startDate)} – ${formatDate(row.endDate)}` : `Từ ${formatDate(row.startDate)}`),
+      title: 'Loại thiết bị, khoa',
+      render: (_, row) => (
+        <>
+          <div>{row.typeName}</div>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {row.departmentName ?? 'Mọi khoa'}
+          </Typography.Text>
+        </>
+      ),
     },
-    { title: 'Sinh trước', render: (_, row) => `${row.leadDays} ngày` },
-    { title: 'Thiết bị', dataIndex: 'assetCount', align: 'right' },
+    {
+      title: 'Chu kỳ, thời gian',
+      render: (_, row) => {
+        const period = row.endDate ? `${formatDate(row.startDate)} – ${formatDate(row.endDate)}` : `Từ ${formatDate(row.startDate)}`
+        return (
+          <>
+            <div>{intervalLabel(row.intervalMonths)}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {`${period}, sinh phiếu trước ${row.leadDays} ngày`}
+            </Typography.Text>
+          </>
+        )
+      },
+    },
+    { title: <span style={{ whiteSpace: 'nowrap' }}>Thiết bị</span>, dataIndex: 'assetCount', align: 'right' },
     { title: 'Phiếu chưa làm', dataIndex: 'openOrders', align: 'right' },
     { title: 'Trạng thái', render: (_, row) => (row.isActive ? <Tag color="success">Đang dùng</Tag> : <Tag>Ngưng</Tag>) },
     ...(manage
@@ -248,7 +267,8 @@ export function MaintenancePlansTab({ manage }: { manage: boolean }) {
         dataSource={plans.data}
         loading={plans.isPending}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+        scroll={{ x: 860 }}
         locale={{ emptyText: 'Chưa có kế hoạch bảo trì.' }}
       />
       {editing !== undefined ? <PlanModal plan={editing} onClose={() => setEditing(undefined)} /> : null}

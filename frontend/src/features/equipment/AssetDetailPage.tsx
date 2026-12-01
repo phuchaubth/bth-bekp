@@ -244,7 +244,8 @@ export function AssetDetailPage() {
             dataSource={repairList?.items}
             loading={repairList === undefined}
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            // Chữ dài xuống dòng thay vì kéo rộng bảng (quyết định 77); màn hình hẹp hơn 560 px mới cuộn ngang.
+            scroll={{ x: 560 }}
             locale={{ emptyText: 'Chưa có phiếu sửa chữa.' }}
           />
         )}
@@ -260,7 +261,7 @@ export function AssetDetailPage() {
             dataSource={maintenance.isPlaceholderData ? undefined : maintenance.data?.items}
             loading={maintenance.isPending || maintenance.isPlaceholderData}
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: 560 }}
             locale={{ emptyText: 'Chưa có phiếu bảo trì.' }}
           />
         )}
@@ -276,7 +277,7 @@ export function AssetDetailPage() {
             dataSource={transfers.isPlaceholderData ? undefined : transfers.data?.items}
             loading={transfers.isPending || transfers.isPlaceholderData}
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: 640 }}
             locale={{ emptyText: 'Chưa có phiếu điều chuyển.' }}
           />
         )}
