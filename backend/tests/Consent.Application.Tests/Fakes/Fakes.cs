@@ -177,6 +177,8 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<TransferTicket> Transfers { get; } = [];
 
+    public List<DisposalCase> Disposals { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

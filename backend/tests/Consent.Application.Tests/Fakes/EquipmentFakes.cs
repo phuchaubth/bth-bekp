@@ -140,6 +140,12 @@ internal sealed class InMemoryRepairRepository(InMemoryStore store) : IRepairRep
     public Task<RepairTicket?> FindOpenForAssetAsync(Guid assetId, CancellationToken cancellationToken) =>
         Task.FromResult(store.RepairTickets.Find(t => t.AssetId == assetId && t.IsOpen));
 
+    public Task<IReadOnlyDictionary<Guid, string>> FindOpenNumbersAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(store.RepairTickets
+            .Where(t => t.IsOpen && assetIds.Contains(t.AssetId))
+            .GroupBy(t => t.AssetId)
+            .ToDictionary(g => g.Key, g => g.First().Number));
+
     public Task<PagedResult<RepairTicket>> SearchAsync(RepairSearch search, CancellationToken cancellationToken)
     {
         static bool Has(string? value, string text) => value is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
@@ -318,6 +324,10 @@ internal sealed class InMemoryMaintenanceRepository(InMemoryStore store) : IMain
             .Where(o => o.Status == MaintenanceStatus.Open)
             .GroupBy(o => o.PlanId)
             .ToDictionary(g => g.Key, g => g.Count()));
+
+    public Task<IReadOnlyList<MaintenanceOrder>> ListOpenForAssetsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MaintenanceOrder>>(
+            [.. store.MaintenanceOrders.Where(o => o.Status == MaintenanceStatus.Open && assetIds.Contains(o.AssetId))]);
 }
 
 /// <summary>Số phiếu bảo trì tăng dần như sequence của SQL Server.</summary>
@@ -407,6 +417,62 @@ internal sealed class InMemoryTransferRepository(InMemoryStore store) : ITransfe
             .SelectMany(t => t.Items.Where(i => i.Active && assetIds.Contains(i.AssetId)).Select(i => (i.AssetId, t.Number)))
             .GroupBy(x => x.AssetId)
             .ToDictionary(g => g.Key, g => g.First().Number));
+}
+
+/// <summary>Kho hồ sơ thanh lý trong bộ nhớ (quyết định 70, phần 70d).</summary>
+internal sealed class InMemoryDisposalRepository(InMemoryStore store) : IDisposalRepository
+{
+    public void Add(DisposalCase disposal) => store.Disposals.Add(disposal);
+
+    public Task<DisposalCase?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(store.Disposals.Find(d => d.Id == id));
+
+    public Task<PagedResult<DisposalCase>> SearchAsync(DisposalSearch search, CancellationToken cancellationToken)
+    {
+        var query = store.Disposals.AsEnumerable();
+        if (search.Statuses is { } statuses)
+        {
+            query = query.Where(d => statuses.Contains(d.Status));
+        }
+
+        if (search.AssetId is { } assetId)
+        {
+            query = query.Where(d => d.Items.Any(i => i.AssetId == assetId));
+        }
+
+        if (search.Text is { } text)
+        {
+            query = query.Where(d => d.Number.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || d.Items.Any(i => i.AssetCode.Contains(text, StringComparison.OrdinalIgnoreCase) || i.AssetName.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        var all = query.OrderByDescending(d => d.CreatedAtUtc).ThenByDescending(d => d.Id).ToList();
+        return Task.FromResult(new PagedResult<DisposalCase>(
+            [.. all.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)], search.Page, search.PageSize, all.Count));
+    }
+
+    public Task<IReadOnlyList<RecoveredDisk>> ListDisksAsync(bool storedOnly, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RecoveredDisk>>(
+        [
+            .. store.Disposals
+                .SelectMany(d => d.Items.Where(i => i.DiskRecorded && (!storedOnly || i.DiskHandling == DiskHandling.Stored)).Select(i => (d, i)))
+                .OrderByDescending(x => x.i.DiskRemovedOn)
+                .ThenBy(x => x.i.AssetCode, StringComparer.Ordinal)
+                .Select(x => new RecoveredDisk(
+                    x.d.Id, x.d.Number, x.d.Status, x.i.AssetId, x.i.AssetCode, x.i.AssetName, x.i.DiskSerial!, x.i.DiskRemovedBy!, x.i.DiskRemovedOn!.Value,
+                    x.i.DiskStoragePlace!, x.i.DiskHandling!.Value, x.i.DestroyedOn, x.i.DestructionMinutes)),
+        ]);
+}
+
+/// <summary>Số hồ sơ thanh lý tăng dần như sequence của SQL Server.</summary>
+internal sealed class SequentialDisposalNumbers : IDisposalNumberGenerator
+{
+    private int _next;
+
+    public Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        _next++;
+        return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"TL-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
+    }
 }
 
 /// <summary>Số phiếu điều chuyển tăng dần như sequence của SQL Server.</summary>

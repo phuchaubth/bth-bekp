@@ -98,6 +98,12 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<TransferEntry> EquipmentTransferEntries => Set<TransferEntry>();
 
+    public DbSet<DisposalCase> EquipmentDisposals => Set<DisposalCase>();
+
+    public DbSet<DisposalItem> EquipmentDisposalItems => Set<DisposalItem>();
+
+    public DbSet<DisposalEntry> EquipmentDisposalEntries => Set<DisposalEntry>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
@@ -128,6 +134,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(RepairNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(MaintenanceNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(TransferNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(DisposalNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

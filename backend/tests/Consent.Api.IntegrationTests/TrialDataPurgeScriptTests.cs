@@ -44,6 +44,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "EquipmentInventories", "EquipmentInventoryLines",
         // Điều chuyển (phần 70d): phiếu điều chuyển là lý lịch nơi sử dụng của tài sản.
         "EquipmentTransfers", "EquipmentTransferItems", "EquipmentTransferEntries",
+        // Thanh lý (phần 70d): hồ sơ thanh lý, ghi nhận tháo ổ lưu trữ lưu vĩnh viễn (BR-TL-03).
+        "EquipmentDisposals", "EquipmentDisposalItems", "EquipmentDisposalEntries",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -94,6 +96,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'EquipmentTransfers', COUNT(*) FROM dbo.EquipmentTransfers UNION ALL
         SELECT 'EquipmentTransferItems', COUNT(*) FROM dbo.EquipmentTransferItems UNION ALL
         SELECT 'EquipmentTransferEntries', COUNT(*) FROM dbo.EquipmentTransferEntries UNION ALL
+        SELECT 'EquipmentDisposals', COUNT(*) FROM dbo.EquipmentDisposals UNION ALL
+        SELECT 'EquipmentDisposalItems', COUNT(*) FROM dbo.EquipmentDisposalItems UNION ALL
+        SELECT 'EquipmentDisposalEntries', COUNT(*) FROM dbo.EquipmentDisposalEntries UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

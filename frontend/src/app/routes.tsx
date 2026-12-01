@@ -33,6 +33,9 @@ import {
   CriticalSentPage,
   CriticalSettingsPage,
   DepartmentsPage,
+  DisposalDetailPage,
+  DisposalReportPage,
+  DisposalsPage,
   EquipmentCatalogPage,
   InventoryAuditPage,
   InventoryPage,
@@ -97,6 +100,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/thiet-bi/bao-tri': <MaintenancePage />,
   '/thiet-bi/kiem-ke': <InventoryPage />,
   '/thiet-bi/dieu-chuyen': <TransfersPage />,
+  '/thiet-bi/thanh-ly': <DisposalsPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
@@ -181,6 +185,20 @@ const pageRoutes: RouteObject[] = [
         <RequirePermission permission={Permissions.EquipmentManage}>
           <Lazy>
             <AssetLabelsPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Hồ sơ thanh lý thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/thanh-ly/:id/ho-so',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+          <Lazy>
+            <DisposalReportPage />
           </Lazy>
         </RequirePermission>
       </RequireAuth>
@@ -357,6 +375,16 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <MaintenanceOrderPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/thanh-ly/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+            <Lazy>
+              <DisposalDetailPage />
             </Lazy>
           </RequirePermission>
         ),

@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<ITransferRepository, TransferRepository>();
         services.AddScoped<ITransferNumberGenerator, TransferNumberGenerator>();
+        services.AddScoped<IDisposalRepository, DisposalRepository>();
+        services.AddScoped<IDisposalNumberGenerator, DisposalNumberGenerator>();
 
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DatabaseSeeder>();

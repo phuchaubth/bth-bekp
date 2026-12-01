@@ -117,22 +117,23 @@ describe('navigation', () => {
     expect(qc([Permissions.ConsentsRead])).toBeUndefined()
   })
 
-  it('thiết bị CNTT: mọi quyền thiết bị thấy Tài sản, Sửa chữa, Bảo trì định kỳ, Điều chuyển; Phòng CNTT, kỹ thuật viên, lãnh đạo thấy Kiểm kê; chỉ Phòng CNTT thấy Danh mục và tham số (quyết định 70)', () => {
+  it('thiết bị CNTT: mọi quyền thiết bị thấy Tài sản, Sửa chữa, Bảo trì định kỳ, Điều chuyển; Phòng CNTT, kỹ thuật viên, lãnh đạo thấy Kiểm kê, Thanh lý; chỉ Phòng CNTT thấy Danh mục và tham số (quyết định 70)', () => {
     const equipment = (granted: string[]) =>
       filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Thiết bị CNTT')?.children?.map((c) => c.label)
     const everyone = ['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Điều chuyển']
 
     expect(equipment([Permissions.EquipmentReport])).toEqual(everyone)
     expect(equipment([Permissions.EquipmentApprove])).toEqual(everyone)
-    expect(equipment([Permissions.EquipmentRepair])).toEqual([...everyone, 'Kiểm kê'])
-    expect(equipment([Permissions.EquipmentDirector])).toEqual([...everyone, 'Kiểm kê'])
-    expect(equipment([Permissions.EquipmentManage])).toEqual([...everyone, 'Kiểm kê', 'Danh mục và tham số'])
+    expect(equipment([Permissions.EquipmentRepair])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý'])
+    expect(equipment([Permissions.EquipmentDirector])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý'])
+    expect(equipment([Permissions.EquipmentManage])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý', 'Danh mục và tham số'])
     expect(equipment([Permissions.ConsentsRead])).toBeUndefined()
     expect(openNavKeys(navItems, '/thiet-bi/tai-san/a-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/sua-chua/r-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/bao-tri/m-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/kiem-ke/k-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/dieu-chuyen/dc-1')).toEqual(['/thiet-bi'])
+    expect(openNavKeys(navItems, '/thiet-bi/thanh-ly/tl-1')).toEqual(['/thiet-bi'])
   })
 
   it('mục cần một trong nhiều quyền: có một quyền là thấy, không có quyền nào thì ẩn', () => {

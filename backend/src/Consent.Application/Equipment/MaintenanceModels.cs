@@ -28,6 +28,9 @@ public interface IMaintenanceRepository
 
     /// <summary>Số phiếu chưa làm của từng kế hoạch.</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountOpenByPlanAsync(CancellationToken cancellationToken);
+
+    /// <summary>Phiếu chưa làm của các thiết bị (bỏ qua khi thiết bị thanh lý), thay đổi được lưu khi ghi.</summary>
+    Task<IReadOnlyList<MaintenanceOrder>> ListOpenForAssetsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Số phiếu bảo trì <c>BT-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence, không trùng kể cả khi sinh đồng thời.</summary>

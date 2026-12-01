@@ -22,6 +22,9 @@ public interface IRepairRepository
     /// <summary>Phiếu còn việc (chưa nghiệm thu, chưa hủy) của một thiết bị.</summary>
     Task<RepairTicket?> FindOpenForAssetAsync(Guid assetId, CancellationToken cancellationToken);
 
+    /// <summary>Các thiết bị đang có phiếu còn việc (chưa nghiệm thu, chưa hủy): mã thiết bị → số phiếu.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> FindOpenNumbersAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken);
+
     Task<PagedResult<RepairTicket>> SearchAsync(RepairSearch search, CancellationToken cancellationToken);
 
     /// <summary>Phiếu hoàn thành trước <paramref name="completedBeforeUtc"/> chưa nghiệm thu (tự nghiệm thu).</summary>

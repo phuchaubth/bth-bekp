@@ -121,6 +121,15 @@ internal sealed class MaintenanceRepository(ConsentDbContext db) : IMaintenanceR
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken)
             .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<MaintenanceOrder>> ListOpenForAssetsAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        var ids = assetIds.ToList();
+        return await db.EquipmentMaintenanceOrders
+            .Where(o => o.Status == MaintenanceStatus.Open && ids.Contains(o.AssetId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }
 
 /// <summary>Số phiếu bảo trì <c>BT-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>

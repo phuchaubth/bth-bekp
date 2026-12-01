@@ -32,6 +32,18 @@ internal sealed class RepairRepository(ConsentDbContext db) : IRepairRepository
             t => t.AssetId == assetId && t.Status != RepairStatus.Accepted && t.Status != RepairStatus.Cancelled,
             cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> FindOpenNumbersAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        var ids = assetIds.ToList();
+        var rows = await db.EquipmentRepairTickets
+            .AsNoTracking()
+            .Where(t => ids.Contains(t.AssetId) && t.Status != RepairStatus.Accepted && t.Status != RepairStatus.Cancelled)
+            .Select(t => new { t.AssetId, t.Number })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return rows.GroupBy(r => r.AssetId).ToDictionary(g => g.Key, g => g.First().Number);
+    }
+
     public async Task<PagedResult<RepairTicket>> SearchAsync(RepairSearch search, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);

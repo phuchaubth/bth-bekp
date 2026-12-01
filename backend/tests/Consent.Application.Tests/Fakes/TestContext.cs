@@ -344,6 +344,22 @@ internal sealed class AppTestContext
 
     public SequentialTransferNumbers TransferNumbers { get; } = new();
 
+    public SequentialDisposalNumbers DisposalNumbers { get; } = new();
+
+    public DisposalService CreateDisposalService() => new(
+        new InMemoryDisposalRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryRepairRepository(Store),
+        new InMemoryTransferRepository(Store),
+        new InMemoryInventoryRepository(Store),
+        new InMemoryMaintenanceRepository(Store),
+        DisposalNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
     public TransferService CreateTransferService() => new(
         new InMemoryTransferRepository(Store),
         new InMemoryEquipmentRepository(Store),
