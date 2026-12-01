@@ -333,6 +333,15 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public InventoryService CreateInventoryService() => new(
+        new InMemoryInventoryRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingCriticalLogbookPdf CriticalPdf { get; } = new();
 
     public SequentialCriticalNumbers CriticalNumbers { get; } = new();

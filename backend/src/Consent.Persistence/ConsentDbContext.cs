@@ -88,6 +88,10 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<MaintenanceOrderItem> EquipmentMaintenanceOrderItems => Set<MaintenanceOrderItem>();
 
+    public DbSet<InventoryAudit> EquipmentInventories => Set<InventoryAudit>();
+
+    public DbSet<InventoryLine> EquipmentInventoryLines => Set<InventoryLine>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();

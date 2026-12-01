@@ -93,6 +93,13 @@ export const MaintenancePage = lazy(() =>
 export const MaintenanceOrderPage = lazy(() =>
   import('../features/equipment/MaintenanceOrderPage').then((m) => ({ default: m.MaintenanceOrderPage })),
 )
+export const InventoryPage = lazy(() => import('../features/equipment/InventoryPage').then((m) => ({ default: m.InventoryPage })))
+export const InventoryAuditPage = lazy(() =>
+  import('../features/equipment/InventoryAuditPage').then((m) => ({ default: m.InventoryAuditPage })),
+)
+export const InventoryReportPage = lazy(() =>
+  import('../features/equipment/InventoryReportPage').then((m) => ({ default: m.InventoryReportPage })),
+)
 export const EquipmentCatalogPage = lazy(() =>
   import('../features/equipment/EquipmentCatalogPage').then((m) => ({ default: m.EquipmentCatalogPage })),
 )

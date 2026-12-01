@@ -91,6 +91,18 @@ internal sealed class InMemoryEquipmentRepository(InMemoryStore store) : IEquipm
     public Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Asset>>(
             [.. store.Assets.Where(a => typeIds.Contains(a.TypeId) && a.Status == AssetStatus.InUse).OrderBy(a => a.Code, StringComparer.Ordinal)]);
+
+    public Task<IReadOnlyList<Asset>> ListForInventoryAsync(
+        IReadOnlyCollection<Guid>? departmentIds, bool includeWarehouse, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Asset>>(
+        [
+            .. store.Assets
+                .Where(a => a.Status != AssetStatus.Disposed)
+                .Where(a => departmentIds is null
+                    || (a.DepartmentId is { } d && departmentIds.Contains(d))
+                    || (includeWarehouse && a.DepartmentId is null))
+                .OrderBy(a => a.Code, StringComparer.Ordinal),
+        ]);
 }
 
 /// <summary>Số thứ tự mã tài sản tăng dần như sequence của SQL Server.</summary>
@@ -315,4 +327,21 @@ internal sealed class SequentialMaintenanceNumbers : IMaintenanceNumberGenerator
         _next++;
         return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"BT-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
     }
+}
+
+/// <summary>Kho đợt kiểm kê trong bộ nhớ (quyết định 70, phần 70c).</summary>
+internal sealed class InMemoryInventoryRepository(InMemoryStore store) : IInventoryRepository
+{
+    public void Add(InventoryAudit audit) => store.InventoryAudits.Add(audit);
+
+    public Task<IReadOnlyList<InventoryAudit>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<InventoryAudit>>([.. store.InventoryAudits.OrderByDescending(a => a.CreatedAtUtc)]);
+
+    public Task<IReadOnlyDictionary<Guid, InventoryCounts>> CountLinesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, InventoryCounts>>(store.InventoryAudits.ToDictionary(
+            a => a.Id,
+            a => new InventoryCounts(a.Lines.Count(l => l.Listed), a.Lines.Count(l => l.Listed && l.Found), a.Lines.Count(l => !l.Listed))));
+
+    public Task<InventoryAudit?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.InventoryAudits.Find(a => a.Id == id));
 }

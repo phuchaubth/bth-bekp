@@ -34,6 +34,9 @@ import {
   CriticalSettingsPage,
   DepartmentsPage,
   EquipmentCatalogPage,
+  InventoryAuditPage,
+  InventoryPage,
+  InventoryReportPage,
   ExportsPage,
   KioskPage,
   Lazy,
@@ -65,7 +68,7 @@ import { SIGNING_PATH } from '../features/signing/signingSession'
 import { REMOTE_SIGNING_PATH } from '../api/remoteSigning'
 import { SCREEN_PATH, SCREEN_PERMISSIONS } from '../features/critical/criticalUtils'
 import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
-import { EQUIPMENT_PERMISSIONS } from '../features/equipment/equipmentAccess'
+import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -89,6 +92,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/thiet-bi/tai-san': <AssetsPage />,
   '/thiet-bi/sua-chua': <RepairsPage />,
   '/thiet-bi/bao-tri': <MaintenancePage />,
+  '/thiet-bi/kiem-ke': <InventoryPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
@@ -173,6 +177,20 @@ const pageRoutes: RouteObject[] = [
         <RequirePermission permission={Permissions.EquipmentManage}>
           <Lazy>
             <AssetLabelsPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Biên bản kiểm kê thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/kiem-ke/:id/bien-ban',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+          <Lazy>
+            <InventoryReportPage />
           </Lazy>
         </RequirePermission>
       </RequireAuth>
@@ -321,6 +339,16 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <MaintenanceOrderPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/kiem-ke/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+            <Lazy>
+              <InventoryAuditPage />
             </Lazy>
           </RequirePermission>
         ),

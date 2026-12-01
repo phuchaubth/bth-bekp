@@ -13,6 +13,9 @@ export const EQUIPMENT_PERMISSIONS = [
   Permissions.EquipmentDirector,
 ] as const
 
+/** Kiểm kê, kế hoạch: Phòng CNTT, kỹ thuật viên, lãnh đạo (khoa không tham gia trên phần mềm). */
+export const EQUIPMENT_STAFF_PERMISSIONS = [Permissions.EquipmentRepair, Permissions.EquipmentManage, Permissions.EquipmentDirector] as const
+
 export interface EquipmentAccess {
   /** Phòng CNTT: lập, sửa hồ sơ, danh mục, tham số, in tem. */
   manage: boolean

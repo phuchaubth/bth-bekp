@@ -37,6 +37,13 @@ public interface IEquipmentRepository
 
     /// <summary>Tài sản đang sử dụng thuộc các loại (sinh phiếu bảo trì định kỳ), chỉ đọc.</summary>
     Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tài sản chưa thanh lý trong phạm vi kiểm kê, chỉ đọc: các khoa <paramref name="departmentIds"/> và kho Phòng CNTT nếu
+    /// <paramref name="includeWarehouse"/>; <paramref name="departmentIds"/> là <c>null</c> thì mọi khoa và kho.
+    /// </summary>
+    Task<IReadOnlyList<Asset>> ListForInventoryAsync(
+        IReadOnlyCollection<Guid>? departmentIds, bool includeWarehouse, CancellationToken cancellationToken);
 }
 
 /// <summary>Số thứ tự của mã tài sản tự sinh, tăng dần, không trùng kể cả khi lập đồng thời.</summary>

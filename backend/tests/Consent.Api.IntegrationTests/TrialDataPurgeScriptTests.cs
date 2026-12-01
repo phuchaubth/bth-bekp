@@ -40,6 +40,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "EquipmentRepairTickets", "EquipmentRepairEntries", "EquipmentHolidays", "EquipmentCriticalDepartments",
         // Bảo trì định kỳ (phần 70c): kế hoạch là tham số; phiếu bảo trì là lý lịch bảo trì của tài sản.
         "EquipmentMaintenancePlans", "EquipmentMaintenanceOrders", "EquipmentMaintenanceOrderItems",
+        // Kiểm kê (phần 70c): biên bản kiểm kê tài sản.
+        "EquipmentInventories", "EquipmentInventoryLines",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -85,6 +87,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'EquipmentMaintenancePlans', COUNT(*) FROM dbo.EquipmentMaintenancePlans UNION ALL
         SELECT 'EquipmentMaintenanceOrders', COUNT(*) FROM dbo.EquipmentMaintenanceOrders UNION ALL
         SELECT 'EquipmentMaintenanceOrderItems', COUNT(*) FROM dbo.EquipmentMaintenanceOrderItems UNION ALL
+        SELECT 'EquipmentInventories', COUNT(*) FROM dbo.EquipmentInventories UNION ALL
+        SELECT 'EquipmentInventoryLines', COUNT(*) FROM dbo.EquipmentInventoryLines UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

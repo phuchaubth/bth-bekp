@@ -1112,6 +1112,139 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("EquipmentTypes", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.Equipment.InventoryAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ClosedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ClosedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AI");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("ScopeLabel")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.ToTable("EquipmentInventories", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Equipment.InventoryLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuditId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BookDepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BookLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("BookStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Condition")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("Found")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("FoundAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FoundByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("FoundByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FoundDepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Listed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(750)
+                        .HasColumnType("nvarchar(750)")
+                        .UseCollation("Latin1_General_100_CI_AI");
+
+                    b.Property<bool>("NeedsRelabel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("AuditId", "AssetId")
+                        .IsUnique()
+                        .HasFilter("[AssetId] IS NOT NULL");
+
+                    b.HasIndex("AuditId", "Code");
+
+                    b.ToTable("EquipmentInventoryLines", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.Equipment.MaintenanceOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2878,6 +3011,20 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.Equipment.InventoryLine", b =>
+                {
+                    b.HasOne("Consent.Domain.Equipment.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Consent.Domain.Equipment.InventoryAudit", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("AuditId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.Equipment.MaintenanceOrder", b =>
                 {
                     b.HasOne("Consent.Domain.Equipment.Asset", null)
@@ -3129,6 +3276,11 @@ namespace Consent.Persistence.Migrations
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResult", b =>
                 {
                     b.Navigation("Notifications");
+                });
+
+            modelBuilder.Entity("Consent.Domain.Equipment.InventoryAudit", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Consent.Domain.Equipment.MaintenanceOrder", b =>

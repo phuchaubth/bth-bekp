@@ -124,6 +124,19 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyList<Asset>> ListForInventoryAsync(
+        IReadOnlyCollection<Guid>? departmentIds, bool includeWarehouse, CancellationToken cancellationToken)
+    {
+        var query = db.EquipmentAssets.AsNoTracking().Where(a => a.Status != AssetStatus.Disposed);
+        if (departmentIds is not null)
+        {
+            var ids = departmentIds.ToList();
+            query = query.Where(a => (a.DepartmentId != null && ids.Contains(a.DepartmentId.Value)) || (includeWarehouse && a.DepartmentId == null));
+        }
+
+        return await query.OrderBy(a => a.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>Số thứ tự mã tài sản tự sinh từ sequence của SQL Server (không trùng khi lập đồng thời).</summary>
