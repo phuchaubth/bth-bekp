@@ -810,6 +810,25 @@ Trang **Thiết bị → Tài sản** có thêm nút **Xuất Excel** (theo bộ
 
 **Công cụ lấy cấu hình máy** `lay-cau-hinh-may.ps1` tải từ hộp **Lấy cấu hình từ máy** trên phần mềm (không nằm trong gói cài máy chủ). Phòng CNTT chép công cụ vào máy trạm cần lấy cấu hình, bấm chuột phải → **Run with PowerShell** (Windows 7 trở lên; không cần quyền quản trị). Công cụ chỉ đọc WMI, registry của chính máy đó; không sửa gì, không gửi gì qua mạng, không lấy tên người dùng, mật khẩu, khóa bản quyền. Kết quả chép vào Clipboard và lưu file `cau-hinh-<tên máy>.txt` trên Desktop để dán vào phần mềm. Máy có chính sách nhóm chặn chạy script PowerShell (ví dụ `AllSigned`) thì làm theo quy định ký script của bệnh viện; công cụ là file văn bản, Phòng CNTT đọc được toàn bộ nội dung trước khi dùng. Không chạy được công cụ thì vẫn nhập tay các ô cấu hình như trước.
 
+### 5.22. Trang thiết bị: thiết bị y tế, kiểm định, dashboard (quyết định 74, 75)
+
+Menu **Thiết bị CNTT** đổi tên thành **Trang thiết bị** và quản lý cả thiết bị y tế: mỗi loại thiết bị có nhóm **CNTT** hoặc **Y tế**; thêm trang **Kiểm định** (lịch kiểm định, hiệu chuẩn, kiểm xạ; ghi kết quả; nhắc quá hạn, không đạt, sắp đến hạn; dải nhắc ở trang Tổng quan) và **Dashboard** (hướng dẫn sử dụng, mục 13.8, 13.9). "Kho Phòng CNTT" đổi thành **Kho thiết bị**; nhóm quyền trên trang *Vai trò và quyền* đổi tên **Trang thiết bị** (mục 5.20 ghi tên cũ). Không cần cấu hình thêm trong `appsettings`, `web.config`.
+
+**Migration** (script cập nhật tự chạy `efbundle.exe`, mục 4.2):
+
+| Migration | Thay đổi |
+|---|---|
+| `AddEquipmentGroups` | Thêm cột `Group` (`nvarchar(20)`, mặc định `It`) vào bảng `EquipmentTypes`: mọi loại đã có là nhóm CNTT. Đổi tên vai trò `EQUIPMENT_DIRECTOR` từ "Lãnh đạo (thiết bị CNTT)" thành "Lãnh đạo (trang thiết bị)" (chỉ khi quản trị chưa đổi tên) |
+| `AddEquipmentInspections` | Thêm bảng `EquipmentInspectionSchedules` (lịch kiểm định; một thiết bị một lịch mỗi loại), `EquipmentInspectionRecords` (các lần kiểm định theo giấy chứng nhận) |
+
+**Vai trò.** Khi khởi động, phần mềm tự tạo hai vai trò mới cùng quyền với vai trò CNTT: **Phòng VT-TBYT (thiết bị y tế)** (như **Phòng CNTT (thiết bị)**) và **Kỹ thuật viên thiết bị y tế** (như **Kỹ thuật viên CNTT**). Vai trò đã có trên máy chủ giữ nguyên quyền. Sau khi cài, quản trị:
+
+1. Gán vai trò **Phòng VT-TBYT (thiết bị y tế)** cho cán bộ Phòng Vật tư – Thiết bị y tế, **Kỹ thuật viên thiết bị y tế** cho kỹ thuật viên thiết bị y tế (*Quản trị → Người dùng*). Phòng CNTT và Phòng VT-TBYT dùng chung quyền của phân hệ (cùng xem, cùng sửa mọi thiết bị); mỗi phòng chọn nhóm **CNTT** hoặc **Y tế** ở các trang để xem thiết bị của mình.
+2. Phòng VT-TBYT vào **Danh mục và tham số** thêm các loại thiết bị nhóm **Y tế** (ví dụ máy X-quang, monitor theo dõi, máy thở), rồi lập hồ sơ hoặc **Nhập Excel** (mục 5.21) thiết bị y tế như thiết bị CNTT; xem tham số **Nhắc kiểm định, hiệu chuẩn trước** (mặc định 30 ngày) ở thẻ **Tham số tài sản**.
+3. Ở **Kiểm định**, bấm **Thêm lịch kiểm định** cho các thiết bị phải kiểm định, hiệu chuẩn, kiểm xạ; hạn tiếp theo lấy theo tem hoặc giấy chứng nhận đang có.
+
+Script xóa dữ liệu chạy thử (mục 5.11) giữ lại hai bảng kiểm định (thuộc lý lịch thiết bị). Dashboard chỉ đọc số liệu; như trang Sửa chữa và Bảo trì, khi mở dashboard phần mềm tự nghiệm thu phiếu quá hạn nghiệm thu và sinh phiếu bảo trì đến kỳ.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).

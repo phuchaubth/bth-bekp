@@ -121,12 +121,12 @@ export function InspectionsPage() {
     {
       title: 'Loại, chu kỳ',
       render: (_, row) => (
-        <>
+        <div style={{ whiteSpace: 'nowrap' }}>
           <div>{INSPECTION_KIND_LABELS[row.kind]}</div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             <IntervalText months={row.intervalMonths} />
           </Typography.Text>
-        </>
+        </div>
       ),
     },
     {
@@ -146,15 +146,22 @@ export function InspectionsPage() {
           <Typography.Text type="secondary">Chưa ghi</Typography.Text>
         ),
     },
-    { title: 'Hạn', render: (_, row) => <InspectionDue dueDate={row.dueDate} daysLeft={row.daysLeft} state={row.state} /> },
-    { title: 'Tình trạng', render: (_, row) => <InspectionStateTag state={row.state} /> },
+    {
+      title: 'Hạn, tình trạng',
+      render: (_, row) => (
+        <Flex vertical gap={4} align="start">
+          <InspectionStateTag state={row.state} />
+          <InspectionDue dueDate={row.dueDate} daysLeft={row.daysLeft} state={row.state} />
+        </Flex>
+      ),
+    },
     ...(canRecord || access.manage
       ? [
           {
             title: '',
             key: 'actions',
             render: (_: unknown, row: InspectionListItem) => (
-              <Space size={4}>
+              <Flex vertical gap={4} align="start">
                 {canRecord && row.state !== 'Paused' ? (
                   <Button size="small" onClick={() => setRecording(row)} aria-label={`Ghi kết quả ${row.assetCode}`}>
                     Ghi kết quả
@@ -165,7 +172,7 @@ export function InspectionsPage() {
                     Sửa
                   </Button>
                 ) : null}
-              </Space>
+              </Flex>
             ),
           },
         ]
@@ -269,7 +276,8 @@ export function InspectionsPage() {
           columns={columns}
           dataSource={list.data?.items}
           loading={list.isFetching}
-          scroll={{ x: 'max-content' }}
+          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+          scroll={{ x: 860 }}
           pagination={{
             current: page,
             pageSize: PAGE_SIZE,

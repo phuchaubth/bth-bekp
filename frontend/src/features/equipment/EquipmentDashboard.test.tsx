@@ -146,7 +146,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     await waitFor(() => expect(within(tile('Thiết bị')).getByText('32')).toBeInTheDocument())
     expect(router.state.location.search).toBe('?nhom=Medical')
     expect(screen.getByText(/Số liệu toàn bệnh viện, nhóm Y tế; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Theo nhóm' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Theo nhóm')).not.toBeInTheDocument()
     expect(within(list('Cần chú ý')).getByRole('link', { name: 'Kiểm định quá hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
     await user.click(within(list('Theo trạng thái')).getByRole('link', { name: 'Đang sử dụng' }))

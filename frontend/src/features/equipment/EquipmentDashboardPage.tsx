@@ -141,9 +141,16 @@ export function EquipmentDashboardPage() {
       ),
     },
     { title: 'Khoa', render: (_, row) => row.departmentName ?? WAREHOUSE_LABEL },
-    { title: 'Loại', render: (_, row) => INSPECTION_KIND_LABELS[row.kind] },
-    { title: 'Hạn', render: (_, row) => <InspectionDue dueDate={row.dueDate} daysLeft={row.daysLeft} state={row.state} /> },
-    { title: 'Tình trạng', render: (_, row) => <InspectionStateTag state={row.state} /> },
+    { title: 'Loại', render: (_, row) => <span style={{ whiteSpace: 'nowrap' }}>{INSPECTION_KIND_LABELS[row.kind]}</span> },
+    {
+      title: 'Hạn, tình trạng',
+      render: (_, row) => (
+        <Flex vertical gap={4} align="start">
+          <InspectionStateTag state={row.state} />
+          <InspectionDue dueDate={row.dueDate} daysLeft={row.daysLeft} state={row.state} />
+        </Flex>
+      ),
+    },
   ]
 
   const ranks: { title: string; items: { key: string; label: string; count: number; to?: string }[]; empty: string }[] = [
@@ -214,7 +221,8 @@ export function EquipmentDashboardPage() {
                 columns={columns}
                 dataSource={d.inspectionAttention}
                 pagination={false}
-                scroll={{ x: 'max-content' }}
+                // Chữ dài xuống dòng để bảng vừa thẻ hai phần ba bề ngang (màn hình 1366 px); hẹp hơn 520 px mới cuộn ngang.
+                scroll={{ x: 520 }}
                 locale={{ emptyText: 'Không có lịch nào quá hạn, không đạt hay sắp đến hạn.' }}
               />
             </Card>

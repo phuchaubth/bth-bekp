@@ -129,7 +129,7 @@ public sealed class EquipmentDashboardServiceTests
         AddAsset("PC-03", _pc, null, 10_000_000, warrantyUntil: new DateOnly(2026, 11, 30), status: AssetStatus.InStock);
         AddAsset("XQ-01", _xray, _imaging, 2_000_000_000, new DateOnly(2015, 6, 1));
         AddAsset("MON-01", _monitor, _ward, 80_000_000, new DateOnly(2022, 1, 1), new DateOnly(2027, 1, 15), AssetStatus.UnderRepair);
-        AddAsset("MON-02", _monitor, _imaging, 50_000_000, status: AssetStatus.PendingDisposal);
+        AddAsset("MON-02", _monitor, _imaging, 50_000_000, new DateOnly(2018, 11, 1), status: AssetStatus.PendingDisposal);
         AddAsset("MON-CU", _monitor, _ward, 99_000_000, new DateOnly(2010, 1, 1), new DateOnly(2026, 12, 2), AssetStatus.Disposed);
 
         ActAsManager();
@@ -144,14 +144,15 @@ public sealed class EquipmentDashboardServiceTests
             [$"{_ward.Id}:Khoa Nội tổng hợp:3", $"{_imaging.Id}:Khoa Chẩn đoán hình ảnh:2", "kho:Kho thiết bị:1"],
             all.ByDepartment.Select(Show));
 
-        // Sắp hết bảo hành trong 60 ngày (PC-01, MON-01; PC-03 hết hôm qua); quá tuổi thọ của loại (PC-01 6/5 năm, XQ-01 11/10 năm).
-        Assert.Equal((2, 60, 2), (all.WarrantyExpiringSoon, all.WarrantyWarnDays, all.OverLifespan));
+        // Sắp hết bảo hành trong 60 ngày (PC-01, MON-01; PC-03 hết hôm qua); dùng từ tuổi thọ của loại trở lên (PC-01 6/5 năm,
+        // XQ-01 11/10 năm, MON-02 đúng 8/8 năm).
+        Assert.Equal((2, 60, 3), (all.WarrantyExpiringSoon, all.WarrantyWarnDays, all.OverLifespan));
 
         var medical = await GetAsync(EquipmentGroup.Medical);
         Assert.Equal((EquipmentGroup.Medical, 3, 2_130_000_000m), (medical.Group, medical.Assets, medical.TotalCost));
         Assert.Empty(medical.ByGroup);
         Assert.Equal([$"{_monitor.Id}:Monitor theo dõi:2", $"{_xray.Id}:Máy X-quang:1"], medical.ByType.Select(Show));
-        Assert.Equal((1, 1), (medical.WarrantyExpiringSoon, medical.OverLifespan));
+        Assert.Equal((1, 2), (medical.WarrantyExpiringSoon, medical.OverLifespan));
         Assert.Equal((3, 15_000_000m + 12_000_000m + 10_000_000m), ((await GetAsync(EquipmentGroup.It)).Assets, (await GetAsync(EquipmentGroup.It)).TotalCost));
 
         // Tham số 0 ngày: không báo sắp hết bảo hành.
@@ -175,6 +176,8 @@ public sealed class EquipmentDashboardServiceTests
         var monitor = AddAsset("MON-01", _monitor, _ward);
         var moved = AddAsset("MON-03", _monitor, _ward);
 
+        // 03:00 ngày 01/01 giờ bệnh viện (31/12 theo UTC): vẫn là tháng đầu của biểu đồ.
+        Report(pc2, At(2026, 1, 1, 3)).Cancel("Báo nhầm (giả lập)", _reporter, At(2026, 1, 1, 4));
         var first = Report(xray, At(2026, 1, 10));
         Complete(first, At(2026, 1, 12));
         first.Accept(_reporter, 5, null, At(2026, 1, 13));
@@ -191,8 +194,9 @@ public sealed class EquipmentDashboardServiceTests
         Complete(movedTicket, At(2026, 10, 16));
         movedTicket.Accept(_reporter, 4, null, At(2026, 10, 17));
         moved.MoveTo(_imaging.Id, null, null, At(2026, 11, 1));
-        Report(monitor, At(2026, 12, 1, 8));
-        monitor.SetStatus(AssetStatus.UnderRepair, At(2026, 12, 1, 8));
+        // 06:00 ngày 01/12 giờ bệnh viện (30/11 theo UTC): tính vào tháng 12.
+        Report(monitor, At(2026, 12, 1, 6));
+        monitor.SetStatus(AssetStatus.UnderRepair, At(2026, 12, 1, 6));
 
         ActAsManager();
         var all = await GetAsync();
@@ -203,21 +207,21 @@ public sealed class EquipmentDashboardServiceTests
         Assert.Equal(12, all.RepairsByMonth.Count);
         Assert.Equal(("2026-01", "2026-12"), (all.RepairsByMonth[0].Month, all.RepairsByMonth[^1].Month));
 
-        // Báo theo ngày báo (cả phiếu đã hủy), hoàn thành theo ngày hoàn thành (cả phiếu báo trước 12 tháng).
-        Assert.Equal(["2026-01:1/2", "2026-10:1/1", "2026-11:4/2", "2026-12:1/0"], Busy(all));
+        // Báo theo ngày báo (cả phiếu đã hủy), hoàn thành theo ngày hoàn thành (cả phiếu báo trước 12 tháng); tháng theo giờ bệnh viện.
+        Assert.Equal(["2026-01:2/2", "2026-10:1/1", "2026-11:4/2", "2026-12:1/0"], Busy(all));
 
         var medical = await GetAsync(EquipmentGroup.Medical);
         Assert.Equal((1, 0, 1), (medical.RepairsOpen, medical.RepairsOverdue, medical.RepairsAwaitingAcceptance));
         Assert.Equal(["2026-01:1/1", "2026-10:1/1", "2026-11:2/1", "2026-12:1/0"], Busy(medical));
         var it = await GetAsync(EquipmentGroup.It);
         Assert.Equal((1, 1, 0), (it.RepairsOpen, it.RepairsOverdue, it.RepairsAwaitingAcceptance));
-        Assert.Equal(["2026-01:0/1", "2026-11:2/1"], Busy(it));
+        Assert.Equal(["2026-01:1/1", "2026-11:2/1"], Busy(it));
 
         // Khoa Nội: phiếu khoa mình báo, kể cả thiết bị nay đã chuyển sang khoa khác (lọc nhóm theo thiết bị của phiếu).
         ActAsNurse();
         var ward = await GetAsync();
         Assert.Equal((2, 1, 0), (ward.RepairsOpen, ward.RepairsOverdue, ward.RepairsAwaitingAcceptance));
-        Assert.Equal(["2026-01:0/1", "2026-10:1/1", "2026-11:2/1", "2026-12:1/0"], Busy(ward));
+        Assert.Equal(["2026-01:1/1", "2026-10:1/1", "2026-11:2/1", "2026-12:1/0"], Busy(ward));
         var wardMedical = await GetAsync(EquipmentGroup.Medical);
         Assert.Equal(1, wardMedical.Assets);
         Assert.Equal((1, 0, 0), (wardMedical.RepairsOpen, wardMedical.RepairsOverdue, wardMedical.RepairsAwaitingAcceptance));

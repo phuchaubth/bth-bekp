@@ -18,7 +18,7 @@
 10. [Kiểm thử tính năng mới](#kiem-thu): phân công kiểm thử theo người và thời gian, báo cáo kiểm thử, hướng xử lý
 11. [Sổ nội kiểm đường huyết tại giường](#noi-kiem): khoa ghi kết quả từng ngày, Khoa HSH xem xét và xác nhận sổ tháng, in PDF theo mẫu; [dashboard giám sát](#dashboard-noi-kiem)
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
-13. [Thiết bị CNTT](#thiet-bi): tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
+13. [Trang thiết bị](#thiet-bi): thiết bị CNTT và thiết bị y tế; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
@@ -93,7 +93,7 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
 - trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
-- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Thiết bị CNTT**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống** và **Quản trị**;
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống** và **Quản trị**;
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
 Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
@@ -128,13 +128,13 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Phiếu đồng thuận** → **Xuất dữ liệu** | không | có | không | có | không | có |
 | **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
-| **Thiết bị CNTT** (mục 13) | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
+| **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 
 Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
 
-Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Lãnh đạo (thiết bị CNTT)** thấy **Thiết bị CNTT** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Thiết bị CNTT**.
+Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
@@ -2112,44 +2112,46 @@ Khi cài mới, danh mục **trống**: QLCL nhập danh mục theo phụ lục 
 
 <a id="thiet-bi"></a>
 
-## 13. Thiết bị CNTT
+## 13. Trang thiết bị
 
-Menu **Thiết bị CNTT** quản lý máy tính, máy in, thiết bị mạng… của bệnh viện (quyết định 70, 72): hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
+Menu **Trang thiết bị** quản lý thiết bị CNTT (máy tính, máy in, thiết bị mạng…) và thiết bị y tế (máy X-quang, monitor theo dõi, máy thở…) của bệnh viện (quyết định 70, 72, 74, 75): dashboard, hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định và hiệu chuẩn, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
 
-| Ai | Làm gì | Ở đâu (menu **Thiết bị CNTT**) |
+Mỗi loại thiết bị thuộc nhóm **CNTT** hoặc **Y tế** (mục 13.7). **Phòng quản lý thiết bị** trong mục này là Phòng CNTT (thiết bị CNTT) hoặc Phòng Vật tư – Thiết bị y tế (Phòng VT-TBYT, thiết bị y tế): hai phòng dùng chung các trang và quyền của phân hệ, mỗi phòng chọn ô **Nhóm thiết bị** (hoặc nút **CNTT**, **Y tế** ở Dashboard) để xem thiết bị của mình.
+
+| Ai | Làm gì | Ở đâu (menu **Trang thiết bị**) |
 |---|---|---|
-| Nhân viên khoa (quyền `equipment.report`) | Xem thiết bị, phiếu của khoa mình; **báo hỏng** (quét tem QR); nghiệm thu phiếu mình báo | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** |
+| Nhân viên khoa (quyền `equipment.report`) | Xem thiết bị, phiếu, lịch kiểm định của khoa mình; **báo hỏng** (quét tem QR); nghiệm thu phiếu mình báo | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển** |
 | Trưởng khoa (quyền `equipment.approve`) | Như nhân viên khoa; nghiệm thu phiếu sửa chữa của khoa; lập phiếu điều chuyển tài sản của khoa, duyệt cấp **trưởng khoa đi** | như trên |
-| Phòng CNTT: vai trò **Phòng CNTT (thiết bị)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; đợt kiểm kê; duyệt cấp **Phòng CNTT**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
-| Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
-| Lãnh đạo: vai trò **Lãnh đạo (thiết bị CNTT)** | Xem thiết bị, phiếu toàn viện; duyệt điều chuyển giá trị lớn; duyệt thanh lý | **Điều chuyển**, **Thanh lý** và các trang xem |
+| Phòng quản lý thiết bị: vai trò **Phòng CNTT (thiết bị)** hoặc **Phòng VT-TBYT (thiết bị y tế)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; lịch kiểm định và ghi kết quả; đợt kiểm kê; duyệt cấp **phòng quản lý thiết bị**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
+| Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT** hoặc **Kỹ thuật viên thiết bị y tế** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; ghi kết quả kiểm định; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
+| Lãnh đạo: vai trò **Lãnh đạo (trang thiết bị)** | Xem dashboard, thiết bị, phiếu toàn viện; duyệt điều chuyển giá trị lớn; duyệt thanh lý | **Dashboard**, **Điều chuyển**, **Thanh lý** và các trang xem |
 
-Quyền do quản trị gán ở *Vai trò và quyền* (mục 8.3), nhóm **Thiết bị CNTT**. Người dùng phải đặt đúng khoa: khoa chỉ thấy thiết bị, phiếu của khoa mình; Phòng CNTT, kỹ thuật viên, lãnh đạo thấy mọi khoa và **kho Phòng CNTT**.
+Quyền do quản trị gán ở *Vai trò và quyền* (mục 8.3), nhóm **Trang thiết bị**. Người dùng phải đặt đúng khoa: khoa chỉ thấy thiết bị, phiếu của khoa mình; phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo thấy mọi khoa và **Kho thiết bị**.
 
 **Trạng thái tài sản:**
 
 | Trạng thái | Ý nghĩa |
 |---|---|
-| **Trong kho** | Ở kho Phòng CNTT (hoặc khoa cất, chưa dùng) |
+| **Trong kho** | Ở Kho thiết bị (hoặc khoa cất, chưa dùng) |
 | **Đang sử dụng** | Đang dùng tại khoa |
 | **Hỏng** | Hỏng, chưa sửa hoặc không sửa được |
 | **Đang sửa chữa** | Có phiếu sửa chữa đang xử lý |
 | **Chờ thanh lý** | Nằm trong hồ sơ thanh lý chưa xong |
 | **Đã thanh lý** | Đã ghi giảm; không sửa, không điều chuyển được nữa |
 
-Phòng CNTT chỉ chọn được ba trạng thái đầu khi lập, sửa hồ sơ; ba trạng thái sau do phiếu sửa chữa, hồ sơ thanh lý tự đặt.
+Phòng quản lý thiết bị chỉ chọn được ba trạng thái đầu khi lập, sửa hồ sơ; ba trạng thái sau do phiếu sửa chữa, hồ sơ thanh lý tự đặt.
 
 ### 13.1. Tài sản, cấu hình, tem QR
 
-Bấm **Thiết bị CNTT** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, loại, trạng thái. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
+Bấm **Trang thiết bị** → **Tài sản**: danh sách tài sản (khoa chỉ thấy của khoa mình), tìm theo mã, tên, serial, vị trí, người dùng, tên máy, IP; lọc theo khoa, kho, nhóm thiết bị (CNTT, Y tế), loại, trạng thái. Cột **Loại** có nhãn nhóm **CNTT** hoặc **Y tế**. Nhãn **Sắp hết bảo hành** hiện trước hạn bảo hành số ngày ở tham số (mục 13.7).
 
 ![Danh sách tài sản](huong-dan-su-dung/tb-01-tai-san.png)
 
 *Hình 13.1. Danh sách tài sản trên máy thử (dữ liệu giả lập).*
 
-- **Lập hồ sơ** (Phòng CNTT): tên, loại, hãng, model, serial, khoa sử dụng (để trống là kho Phòng CNTT), vị trí, người sử dụng, trạng thái, ngày mua, ngày đưa vào sử dụng, nguyên giá, nhà cung cấp, hạn bảo hành, số hợp đồng. Để trống **Mã tài sản** thì phần mềm tự sinh theo mẫu (ví dụ `PC-NOI-2026-00012`); mã không đổi sau khi lập.
-- Mở một tài sản: thông tin, **Cấu hình máy** (tên máy, IP, MAC, CPU, RAM, ổ cứng, hệ điều hành, bản quyền, phần mềm, chi tiết cấu hình; Phòng CNTT và kỹ thuật viên sửa được, lấy tự động bằng công cụ: xem **Lấy cấu hình từ máy** bên dưới), các thẻ **Phiếu sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** và **Lý lịch thiết bị** (lập, sửa, đổi cấu hình, báo hỏng, sửa xong, bảo trì, kiểm kê, điều chuyển, thanh lý: ai, lúc nào).
-- **In tem QR** (Phòng CNTT): ở danh sách, đánh dấu các tài sản rồi bấm **In tem QR** (ở hồ sơ cũng có nút **In tem QR**), in khổ A4, cắt dán lên máy. Mã QR mở hồ sơ thiết bị: bấm **Quét mã QR** ở danh sách rồi đưa tem vào camera, quét bằng camera điện thoại đã đăng nhập phần mềm, hoặc dùng máy quét 2D vào ô tìm kiếm.
+- **Lập hồ sơ** (phòng quản lý thiết bị): tên, loại, hãng, model, serial, khoa sử dụng (để trống là **Kho thiết bị**), vị trí, người sử dụng, trạng thái, ngày mua, ngày đưa vào sử dụng, nguyên giá, nhà cung cấp, hạn bảo hành, số hợp đồng. Để trống **Mã tài sản** thì phần mềm tự sinh theo mẫu (ví dụ `PC-NOI-2026-00012`); mã không đổi sau khi lập.
+- Mở một tài sản: thông tin, **Cấu hình máy** (tên máy, IP, MAC, CPU, RAM, ổ cứng, hệ điều hành, bản quyền, phần mềm, chi tiết cấu hình; phòng quản lý thiết bị và kỹ thuật viên sửa được, lấy tự động bằng công cụ: xem **Lấy cấu hình từ máy** bên dưới), các thẻ **Kiểm định, hiệu chuẩn** (mục 13.8), **Phiếu sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển** và **Lý lịch thiết bị** (lập, sửa, đổi cấu hình, báo hỏng, sửa xong, bảo trì, kiểm định, kiểm kê, điều chuyển, thanh lý: ai, lúc nào). Thiết bị y tế chưa ghi cấu hình thì không hiện hộp **Cấu hình máy**.
+- **In tem QR** (phòng quản lý thiết bị): ở danh sách, đánh dấu các tài sản rồi bấm **In tem QR** (ở hồ sơ cũng có nút **In tem QR**), in khổ A4, cắt dán lên máy. Mã QR mở hồ sơ thiết bị: bấm **Quét mã QR** ở danh sách rồi đưa tem vào camera, quét bằng camera điện thoại đã đăng nhập phần mềm, hoặc dùng máy quét 2D vào ô tìm kiếm.
 
 ![Hồ sơ tài sản](huong-dan-su-dung/tb-02-ho-so.png)
 
@@ -2157,10 +2159,10 @@ Bấm **Thiết bị CNTT** → **Tài sản**: danh sách tài sản (khoa ch�
 
 **Xuất Excel** (ai xem được danh sách đều xuất được): chọn bộ lọc (tìm, khoa, loại, trạng thái) rồi bấm **Xuất Excel**. File có mọi tài sản theo bộ lọc (không chia trang), cùng cột với file mẫu nhập; trang thứ hai **Thông tin xuất** ghi người xuất, thời điểm, điều kiện lọc. Khoa chỉ xuất được thiết bị của khoa mình.
 
-**Nhập danh sách từ Excel** (Phòng CNTT), dùng khi nhập sổ tài sản lần đầu hoặc nhận một lô máy mới:
+**Nhập danh sách từ Excel** (phòng quản lý thiết bị), dùng khi nhập sổ tài sản lần đầu hoặc nhận một lô máy mới:
 
 1. Ở **Tài sản** bấm **Nhập Excel** → **Tải file mẫu**. Trang **Thiết bị** của file mẫu có dòng tiêu đề; trang **Hướng dẫn** ghi cách ghi từng cột, mã và tên các loại thiết bị, các khoa đang dùng, các trạng thái. File **Xuất Excel** cũng dùng làm mẫu được (xóa hoặc đổi **Mã tài sản** của các dòng đã có trên phần mềm).
-2. Mỗi dòng ở trang **Thiết bị** là một tài sản mới. Bắt buộc **Tên tài sản** và **Loại thiết bị** (mã loại như `PC` hoặc tên loại). **Khoa sử dụng** ghi mã hoặc tên khoa, để trống là kho Phòng CNTT. **Trạng thái** để trống thì có khoa là Đang sử dụng, không có khoa là Trong kho. Ngày ghi `dd/mm/yyyy` (hoặc ô ngày của Excel). **Mã tài sản** để trống thì phần mềm tự sinh theo mẫu. Thêm, bỏ, đổi thứ tự cột đều được (phần mềm nhận cột theo tên). Tối đa 1.000 dòng mỗi lần, file `.xlsx` không quá 1 MB.
+2. Mỗi dòng ở trang **Thiết bị** là một tài sản mới. Bắt buộc **Tên tài sản** và **Loại thiết bị** (mã loại như `PC` hoặc tên loại). **Khoa sử dụng** ghi mã hoặc tên khoa, để trống là Kho thiết bị. **Trạng thái** để trống thì có khoa là Đang sử dụng, không có khoa là Trong kho. Ngày ghi `dd/mm/yyyy` (hoặc ô ngày của Excel). **Mã tài sản** để trống thì phần mềm tự sinh theo mẫu. Thêm, bỏ, đổi thứ tự cột đều được (phần mềm nhận cột theo tên). Tối đa 1.000 dòng mỗi lần, file `.xlsx` không quá 1 MB.
 3. Bấm **Chọn file Excel**: phần mềm kiểm tra cả file. Có lỗi thì hiện bảng lỗi theo **Dòng** và **Cột** (ví dụ loại không có, số serial đã có ở tài sản khác, ngày sai) và **chưa nhập dòng nào**: sửa file rồi chọn lại.
 4. File không lỗi: xem trước các tài sản (mã **Tự sinh** hoặc mã đã ghi, loại, khoa, trạng thái) rồi bấm **Nhập N thiết bị**. Lý lịch của mỗi tài sản ghi "Lập hồ sơ tài sản (nhập từ file Excel, dòng N)".
 
@@ -2172,7 +2174,7 @@ Bấm **Thiết bị CNTT** → **Tài sản**: danh sách tài sản (khoa ch�
 
 *Hình 13.4. File hợp lệ: xem trước các tài sản rồi bấm Nhập (giả lập).*
 
-**Lấy cấu hình từ máy** (Phòng CNTT, kỹ thuật viên): ô **Chi tiết cấu hình** ghi được nhiều dòng (bo mạch chủ, khe RAM, ổ đĩa, card mạng…). Thay vì gõ tay, bấm **Lấy cấu hình từ máy** ở hộp **Cấu hình máy** của hồ sơ (hoặc phần **Cấu hình máy** khi lập hồ sơ):
+**Lấy cấu hình từ máy** (phòng quản lý thiết bị, kỹ thuật viên; dùng cho máy tính Windows): ô **Chi tiết cấu hình** ghi được nhiều dòng (bo mạch chủ, khe RAM, ổ đĩa, card mạng…). Thay vì gõ tay, bấm **Lấy cấu hình từ máy** ở hộp **Cấu hình máy** của hồ sơ (hoặc phần **Cấu hình máy** khi lập hồ sơ):
 
 1. Bấm **Tải công cụ** để tải file `lay-cau-hinh-may.ps1`, chép vào máy cần lấy cấu hình (USB hoặc thư mục dùng chung).
 2. Trên máy đó, bấm chuột phải vào file → **Run with PowerShell**. Công cụ chỉ đọc thông tin phần cứng, hệ điều hành, mạng của máy; không sửa gì, không gửi gì qua mạng. Xong, công cụ chép kết quả vào Clipboard và lưu file `cau-hinh-<tên máy>.txt` trên Desktop.
@@ -2191,12 +2193,12 @@ Bấm **Thiết bị CNTT** → **Tài sản**: danh sách tài sản (khoa ch�
 
 Các bước trên phiếu (nút hiện theo quyền):
 
-1. **Tiếp nhận** (kỹ thuật viên nhận cho mình) hoặc **Giao kỹ thuật viên** (Phòng CNTT), chọn hình thức (tự sửa, bảo hành hãng, thuê ngoài), có thể đổi mức ưu tiên.
+1. **Tiếp nhận** (kỹ thuật viên nhận cho mình) hoặc **Giao kỹ thuật viên** (phòng quản lý thiết bị), chọn hình thức (bệnh viện tự sửa, bảo hành hãng, thuê ngoài), có thể đổi mức ưu tiên.
 2. **Bắt đầu xử lý**. Chờ linh kiện hoặc gửi hãng thì bấm **Chờ linh kiện / gửi hãng**: đồng hồ hạn xử lý dừng, làm tiếp (**Làm tiếp**) thì hạn dời theo phần còn lại.
 3. **Hoàn thành**: sửa được hay không, nhóm nguyên nhân, biện pháp khắc phục, giờ công, chi phí thuê ngoài. Sửa được thì thiết bị về trạng thái trước; không sửa được thì chuyển **Hỏng**.
 4. **Nghiệm thu**: người báo hỏng hoặc trưởng khoa của thiết bị chấm 1–5 sao, ghi ý kiến (kỹ thuật viên không tự nghiệm thu). Chưa đạt thì **Không đồng ý nghiệm thu**, phiếu trả lại kỹ thuật viên. Khoa không phản hồi sau 3 ngày (tham số) thì phần mềm tự nghiệm thu.
 
-Phiếu báo nhầm thì **Hủy phiếu** (ghi lý do). Trang **Sửa chữa** có các ô số liệu (đang mở, quá hạn, chờ nghiệm thu, hoàn thành 30 ngày và tỷ lệ đúng hạn), các nhóm **Còn việc**, **Quá hạn**, **Chờ nghiệm thu**…, xếp hạng 30 ngày theo khoa, nguyên nhân, kỹ thuật viên.
+Phiếu báo nhầm thì **Hủy phiếu** (ghi lý do). Trang **Sửa chữa** có các ô số liệu (đang mở, quá hạn, chờ nghiệm thu, hoàn thành 30 ngày và tỷ lệ đúng hạn), các nhóm **Còn việc**, **Quá hạn**, **Chờ nghiệm thu**…, ô lọc **Nhóm thiết bị**, xếp hạng 30 ngày theo khoa, nguyên nhân, kỹ thuật viên.
 
 ![Phiếu sửa chữa](huong-dan-su-dung/tb-03-phieu-sua-chua.png)
 
@@ -2204,7 +2206,7 @@ Phiếu báo nhầm thì **Hủy phiếu** (ghi lý do). Trang **Sửa chữa** 
 
 ### 13.3. Bảo trì định kỳ
 
-Phòng CNTT lập **kế hoạch** ở **Bảo trì định kỳ** → thẻ **Kế hoạch**: tên, loại thiết bị (có thể chỉ một khoa), chu kỳ tháng (1 hằng tháng, 3 hằng quý, 12 hằng năm), kỳ đầu đến hạn, ngày kết thúc, sinh phiếu trước bấy nhiêu ngày, các **mục kiểm tra** (**Thêm mục**).
+Phòng quản lý thiết bị lập **kế hoạch** ở **Bảo trì định kỳ** → thẻ **Kế hoạch**: tên, loại thiết bị (có thể chỉ một khoa), chu kỳ tháng (1 hằng tháng, 3 hằng quý, 12 hằng năm), kỳ đầu đến hạn, ngày kết thúc, sinh phiếu trước bấy nhiêu ngày, các **mục kiểm tra** (**Thêm mục**).
 
 Đến kỳ, phần mềm tự sinh **phiếu bảo trì** `BT-năm-6 số` cho từng thiết bị đang sử dụng thuộc kế hoạch. Kỹ thuật viên mở phiếu, chọn **Đạt** hoặc **Không đạt** cho từng mục (ghi chú nếu cần), giờ công, bấm **Hoàn thành**. Có mục không đạt thì có thể lập ngay phiếu sửa chữa (thiết bị đang có phiếu sửa chữa chưa xong thì gắn phiếu đó). Không làm được kỳ này (máy cất kho, khoa nghỉ…) thì **Bỏ qua kỳ này**, ghi lý do. Ô **Tuân thủ 90 ngày** là tỷ lệ phiếu làm đúng hạn.
 
@@ -2214,11 +2216,11 @@ Phòng CNTT lập **kế hoạch** ở **Bảo trì định kỳ** → thẻ **K
 
 ### 13.4. Kiểm kê
 
-Ở **Kiểm kê** (Phòng CNTT, kỹ thuật viên, lãnh đạo), Phòng CNTT bấm **Lập đợt kiểm kê**: tên đợt, các khoa, có kho Phòng CNTT không (không chọn gì là toàn viện). Lúc lập, phần mềm **chốt danh sách tài sản trên sổ**.
+Ở **Kiểm kê** (phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo), phòng quản lý thiết bị bấm **Lập đợt kiểm kê**: tên đợt, các khoa, có Kho thiết bị không (không chọn gì là toàn viện). Lúc lập, phần mềm **chốt danh sách tài sản trên sổ**.
 
 Tổ kiểm kê mở đợt, quét tem bằng camera (**Quét bằng camera**) hoặc máy quét 2D vào ô quét tem (gõ mã rồi bấm **Ghi nhận**), chọn **Nơi thấy** (mặc định đúng nơi trên sổ), **Tình trạng** (tốt, hỏng, không sử dụng), đánh dấu **Cần in lại tem** nếu tem mờ. Quét lại cùng tài sản thì cập nhật kết quả. Mã không có trong phần mềm thì bấm **Ghi tài sản thừa**, mô tả tài sản.
 
-Phần mềm đối chiếu: **Khớp**, **Sai vị trí**, **Sai tình trạng**, **Thừa**, chưa kiểm; tiến độ theo khoa. Xong thì Phòng CNTT **Khóa sổ**: tài sản chưa thấy là **Thiếu**, kết quả ghi vào lý lịch từng thiết bị. **In biên bản** khổ A4 để các bên ký. Kết quả kiểm kê **không tự sửa** hồ sơ tài sản: Phòng CNTT sửa khoa, trạng thái hoặc làm điều chuyển, thanh lý theo biên bản. Trong lúc đợt còn mở, tài sản thuộc đợt không điều chuyển, thanh lý được.
+Phần mềm đối chiếu: **Khớp**, **Sai vị trí**, **Sai tình trạng**, **Thừa**, chưa kiểm; tiến độ theo khoa. Xong thì phòng quản lý thiết bị **Khóa sổ**: tài sản chưa thấy là **Thiếu**, kết quả ghi vào lý lịch từng thiết bị. **In biên bản** khổ A4 để các bên ký. Kết quả kiểm kê **không tự sửa** hồ sơ tài sản: phòng quản lý thiết bị sửa khoa, trạng thái hoặc làm điều chuyển, thanh lý theo biên bản. Trong lúc đợt còn mở, tài sản thuộc đợt không điều chuyển, thanh lý được.
 
 ![Đợt kiểm kê](huong-dan-su-dung/tb-05-kiem-ke.png)
 
@@ -2226,19 +2228,19 @@ Phần mềm đối chiếu: **Khớp**, **Sai vị trí**, **Sai tình trạng*
 
 ### 13.5. Điều chuyển
 
-Ở **Điều chuyển**, Phòng CNTT (mọi tài sản) hoặc trưởng khoa (tài sản đang ở khoa mình) bấm **Lập phiếu điều chuyển**: **Nơi đi** (một khoa hoặc kho Phòng CNTT), các **Tài sản** ở nơi đó (gõ mã, tên để tìm), **Nơi đến**, **Vị trí mới**, **Người nhận**, **Lý do điều chuyển**, ngày dự kiến. Phiếu có số `DC-năm-6 số`.
+Ở **Điều chuyển**, phòng quản lý thiết bị (mọi tài sản) hoặc trưởng khoa (tài sản đang ở khoa mình) bấm **Lập phiếu điều chuyển**: **Nơi đi** (một khoa hoặc Kho thiết bị), các **Tài sản** ở nơi đó (gõ mã, tên để tìm), **Nơi đến**, **Vị trí mới**, **Người nhận**, **Lý do điều chuyển**, ngày dự kiến. Phiếu có số `DC-năm-6 số`.
 
 Phiếu duyệt **lần lượt** (QĐ-02):
 
 1. **Trưởng khoa đi**: khi tài sản ở một khoa và người lập không phải trưởng khoa đó (trưởng khoa tự lập phiếu thì bỏ qua cấp này).
-2. **Phòng CNTT**.
+2. **Phòng quản lý thiết bị**.
 3. **Lãnh đạo**: khi tổng nguyên giá các tài sản **từ 30.000.000 đ** trở lên (tham số, mục 13.7).
 
-**Người lập phiếu không tự duyệt**, mỗi người chỉ duyệt một cấp: phiếu do một cán bộ Phòng CNTT lập phải do người Phòng CNTT khác duyệt. Người đến lượt duyệt thấy phiếu ở nhóm **Chờ tôi duyệt** (kèm số phiếu), bấm **Duyệt** (ý kiến không bắt buộc) hoặc **Từ chối** (ghi lý do; từ chối là kết thúc phiếu, cần thì lập phiếu mới). Người lập hoặc Phòng CNTT **Hủy phiếu** khi chưa bàn giao.
+**Người lập phiếu không tự duyệt**, mỗi người chỉ duyệt một cấp: phiếu do một cán bộ phòng quản lý thiết bị lập phải do người khác của phòng duyệt. Người đến lượt duyệt thấy phiếu ở nhóm **Chờ tôi duyệt** (kèm số phiếu), bấm **Duyệt** (ý kiến không bắt buộc) hoặc **Từ chối** (ghi lý do; từ chối là kết thúc phiếu, cần thì lập phiếu mới). Người lập hoặc phòng quản lý thiết bị **Hủy phiếu** khi chưa bàn giao.
 
-Duyệt đủ thì kỹ thuật viên hoặc Phòng CNTT bấm **Bàn giao**, ghi tình trạng từng tài sản lúc giao: khoa, vị trí, người sử dụng của tài sản tự cập nhật theo phiếu (về kho thì Đang sử dụng chuyển Trong kho; từ kho ra khoa thì Trong kho chuyển Đang sử dụng), lý lịch thiết bị ghi điều chuyển. **In phiếu** (chưa bàn giao) hoặc **In biên bản bàn giao** khổ A4 để bên giao, bên nhận, Phòng CNTT ký.
+Duyệt đủ thì kỹ thuật viên hoặc phòng quản lý thiết bị bấm **Bàn giao**, ghi tình trạng từng tài sản lúc giao: khoa, vị trí, người sử dụng của tài sản tự cập nhật theo phiếu (về kho thì Đang sử dụng chuyển Trong kho; từ kho ra khoa thì Trong kho chuyển Đang sử dụng), lý lịch thiết bị ghi điều chuyển. **In phiếu** (chưa bàn giao) hoặc **In biên bản bàn giao** khổ A4 để bên giao, bên nhận, phòng quản lý thiết bị ký.
 
-Phần mềm **chặn** tài sản: đang nằm trong phiếu điều chuyển khác chưa xong; đang sửa chữa (chỉ điều chuyển về kho Phòng CNTT); thuộc đợt kiểm kê đang mở; chờ thanh lý hoặc đã thanh lý.
+Phần mềm **chặn** tài sản: đang nằm trong phiếu điều chuyển khác chưa xong; đang sửa chữa (chỉ điều chuyển về Kho thiết bị); thuộc đợt kiểm kê đang mở; chờ thanh lý hoặc đã thanh lý.
 
 ![Phiếu điều chuyển](huong-dan-su-dung/tb-06-dieu-chuyen.png)
 
@@ -2246,30 +2248,70 @@ Phần mềm **chặn** tài sản: đang nằm trong phiếu điều chuyển k
 
 ### 13.6. Thanh lý
 
-Ở **Thanh lý** (Phòng CNTT, kỹ thuật viên, lãnh đạo):
+Ở **Thanh lý** (phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo):
 
-1. Phòng CNTT bấm **Lập hồ sơ thanh lý**, chọn tài sản (mọi khoa và kho), ghi lý do. Hồ sơ có số `TL-năm-6 số`, tài sản chuyển **Chờ thanh lý** (không điều chuyển, báo hỏng được). Tài sản đang có phiếu sửa chữa chưa xong, đang trong phiếu điều chuyển hoặc đợt kiểm kê đang mở thì chưa thanh lý được.
-2. Thiết bị thuộc loại **có ổ lưu trữ** (máy tính, máy chủ…): kỹ thuật viên tháo ổ, bấm **Tháo ổ** ở dòng thiết bị, ghi **serial ổ**, người tháo, ngày tháo, nơi lưu (để trống là Kho Phòng CNTT), xử lý **Lưu kho** hoặc **Hủy vật lý** (có ngày hủy và số biên bản) (QĐ-03).
+1. Phòng quản lý thiết bị bấm **Lập hồ sơ thanh lý**, chọn tài sản (mọi khoa và kho), ghi lý do. Hồ sơ có số `TL-năm-6 số`, tài sản chuyển **Chờ thanh lý** (không điều chuyển, báo hỏng được). Tài sản đang có phiếu sửa chữa chưa xong, đang trong phiếu điều chuyển hoặc đợt kiểm kê đang mở thì chưa thanh lý được.
+2. Thiết bị thuộc loại **có ổ lưu trữ** (máy tính, máy chủ…): kỹ thuật viên tháo ổ, bấm **Tháo ổ** ở dòng thiết bị, ghi **serial ổ**, người tháo, ngày tháo, nơi lưu (để trống là Kho thiết bị), xử lý **Lưu kho** hoặc **Hủy vật lý** (có ngày hủy và số biên bản) (QĐ-03).
 3. Lãnh đạo bấm **Duyệt**, ghi **số quyết định**, **ngày quyết định**; hoặc **Không duyệt** (ghi lý do; tài sản về trạng thái trước).
-4. Phòng CNTT bấm **Ghi giảm**: hình thức (bán, tiêu hủy, chuyển giao, khác), ngày thực hiện, đơn vị mua hoặc tiếp nhận, giá trị thu về. Tài sản chuyển **Đã thanh lý**, phiếu bảo trì chưa làm của tài sản tự bỏ qua. Nút **Ghi giảm** bị khóa khi còn thiết bị có ổ lưu trữ chưa ghi nhận tháo ổ.
+4. Phòng quản lý thiết bị bấm **Ghi giảm**: hình thức (bán, tiêu hủy, chuyển giao, khác), ngày thực hiện, đơn vị mua hoặc tiếp nhận, giá trị thu về. Tài sản chuyển **Đã thanh lý**, phiếu bảo trì chưa làm của tài sản tự bỏ qua. Nút **Ghi giảm** bị khóa khi còn thiết bị có ổ lưu trữ chưa ghi nhận tháo ổ.
 
-Phòng CNTT **Hủy hồ sơ** khi chưa ghi giảm (tài sản về trạng thái trước). Thẻ **Ổ lưu trữ thu hồi** liệt kê các ổ đã tháo; ổ còn **Lưu kho** thì theo dõi đến khi hủy: mở hồ sơ, bấm **Ghi hủy ổ** ở dòng thiết bị (ghi được cả sau khi ghi giảm). **In hồ sơ** khổ A4 để ký.
+Phòng quản lý thiết bị **Hủy hồ sơ** khi chưa ghi giảm (tài sản về trạng thái trước). Thẻ **Ổ lưu trữ thu hồi** liệt kê các ổ đã tháo; ổ còn **Lưu kho** thì theo dõi đến khi hủy: mở hồ sơ, bấm **Ghi hủy ổ** ở dòng thiết bị (ghi được cả sau khi ghi giảm). **In hồ sơ** khổ A4 để ký.
 
 ![Hồ sơ thanh lý](huong-dan-su-dung/tb-07-thanh-ly.png)
 
 *Hình 13.10. Hồ sơ thanh lý: tài sản, ghi nhận tháo ổ lưu trữ (giả lập).*
 
-### 13.7. Danh mục và tham số (Phòng CNTT)
+### 13.7. Danh mục và tham số (phòng quản lý thiết bị)
 
-**Thiết bị CNTT** → **Danh mục và tham số**:
+**Trang thiết bị** → **Danh mục và tham số**:
 
-- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng.
-- Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần).
+- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **nhóm** (**CNTT** hoặc **Y tế**; loại có từ trước là CNTT, phòng quản lý sửa nhóm ở đây), **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng. Thêm thiết bị y tế: thêm các loại nhóm **Y tế** (ví dụ `XQ` Máy X-quang, `MON` Monitor theo dõi, `MTH` Máy thở) rồi lập hồ sơ hoặc nhập Excel như thiết bị CNTT.
+- Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần), **nhắc kiểm định, hiệu chuẩn trước** bao nhiêu ngày (mặc định 30; 0 là chỉ nhắc từ ngày đến hạn).
 - Thẻ **Sửa chữa**: hạn xử lý theo mức ưu tiên, hệ số và cách tính cho khoa trọng yếu, giờ làm việc, thứ làm việc, dừng đồng hồ khi chờ linh kiện, số ngày tự nghiệm thu; danh sách **khoa trọng yếu**, **ngày nghỉ**.
 
 ![Tham số tài sản](huong-dan-su-dung/tb-08-tham-so.png)
 
 *Hình 13.11. Tham số tài sản, gồm ngưỡng lãnh đạo duyệt điều chuyển; máy thử đã đổi ngưỡng từ 30.000.000 đ thành 10.000.000 đ (giả lập).*
+
+### 13.8. Kiểm định, hiệu chuẩn, kiểm xạ
+
+Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định kỳ (nhất là thiết bị y tế) có **lịch** theo từng thiết bị: loại (**Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**; mỗi thiết bị một lịch mỗi loại), chu kỳ (tháng), **hạn tiếp theo** (ngày hết hiệu lực của giấy chứng nhận đang có). Bấm **Trang thiết bị** → **Kiểm định**:
+
+- Ô số liệu: **Quá hạn**, **Không đạt** (sửa rồi kiểm định lại), **Sắp đến hạn** (trong số ngày nhắc trước ở tham số, mặc định 30), **Đang theo dõi**.
+- Các nhóm **Cần xử lý** (quá hạn, không đạt, sắp đến hạn; hạn sớm nhất trước), **Đang theo dõi**, **Tạm ngưng**, **Tất cả**; tìm theo mã, tên, serial, số giấy chứng nhận; lọc khoa, nhóm thiết bị, loại kiểm định.
+- Trang **Tổng quan** của tài khoản có quyền phân hệ hiện dải nhắc khi có lịch quá hạn, không đạt hoặc sắp đến hạn, bấm **Xem danh sách** để mở trang này. Khoa thấy lịch của thiết bị khoa mình.
+
+![Kiểm định, hiệu chuẩn](huong-dan-su-dung/tb-12-kiem-dinh.png)
+
+*Hình 13.12. Lịch kiểm định cần xử lý: quá hạn, không đạt, sắp đến hạn (giả lập).*
+
+**Thêm lịch** (phòng quản lý thiết bị): bấm **Thêm lịch kiểm định**, chọn một hoặc nhiều thiết bị (gõ mã, tên để tìm), loại, chu kỳ, hạn kiểm định tiếp theo (theo tem, giấy chứng nhận đang có), ghi chú. Ở hồ sơ thiết bị, thẻ **Kiểm định, hiệu chuẩn** cũng có nút **Thêm lịch**. Phần mềm không lập trùng loại cho một thiết bị, không lập cho thiết bị đã thanh lý.
+
+**Ghi kết quả** (phòng quản lý thiết bị, kỹ thuật viên), khi có giấy chứng nhận hoặc biên bản: bấm **Ghi kết quả** ở dòng lịch (hoặc ở thẻ trên hồ sơ thiết bị), ghi ngày kiểm định, **Đạt** hoặc **Không đạt**, **hiệu lực đến** (phần mềm gợi ý ngày kiểm định cộng chu kỳ, sửa theo giấy chứng nhận), đơn vị thực hiện, số giấy chứng nhận hoặc số tem, ghi chú.
+
+- **Đạt**: hạn tiếp theo là ngày hiệu lực.
+- **Không đạt**: lịch ở trạng thái **Không đạt** cho đến lần ghi đạt sau; ô **Chuyển thiết bị sang Hỏng** được chọn sẵn với thiết bị đang sử dụng hoặc trong kho (bỏ chọn nếu thiết bị vẫn dùng được trong lúc chờ xử lý).
+- Ngày kiểm định không được sau hôm nay, không trước lần đã ghi gần nhất.
+
+![Ghi kết quả kiểm định](huong-dan-su-dung/tb-13-ghi-ket-qua-kiem-dinh.png)
+
+*Hình 13.13. Ghi kết quả theo giấy chứng nhận, hiệu lực gợi ý theo chu kỳ (giả lập).*
+
+**Sửa lịch** (phòng quản lý thiết bị): đổi chu kỳ, hạn, ghi chú; **tạm ngưng theo dõi** khi thiết bị không dùng (cất kho dài ngày, gửi hãng) để không bị nhắc, dùng lại thì bật theo dõi. Lịch lập nhầm (chưa ghi lần nào) thì **Xóa** được; lịch đã có kết quả thì giữ để tra lại. Mọi thao tác ghi vào lý lịch thiết bị (sự kiện **Kiểm định**) và nhật ký hệ thống.
+
+### 13.9. Dashboard trang thiết bị
+
+Bấm **Trang thiết bị** → **Dashboard** (mọi tài khoản có quyền phân hệ; khoa xem số liệu thiết bị của khoa mình, phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem toàn viện). Nút **Tất cả**, **CNTT**, **Y tế** ở góc trên chọn nhóm thiết bị. Số liệu không tính thiết bị đã thanh lý.
+
+- Bốn ô: **Thiết bị** (kèm tổng nguyên giá), **Sửa chữa đang mở** (số quá hạn, chờ nghiệm thu), **Kiểm định cần xử lý** (quá hạn, không đạt, sắp đến hạn), **Bảo trì chưa làm** (số quá hạn).
+- **Kiểm định, hiệu chuẩn cần xử lý**: 8 lịch có hạn sớm nhất; **Xem tất cả** mở trang Kiểm định.
+- **Cần chú ý**: phiếu sửa chữa quá hạn, sửa xong chờ khoa nghiệm thu, kiểm định quá hạn, không đạt, bảo trì quá hạn, thiết bị hỏng chưa sửa, hết bảo hành trong số ngày ở tham số, đã quá tuổi thọ dự kiến của loại, chờ thanh lý. Bấm tên dòng (khi số lớn hơn 0) để mở danh sách đã lọc sẵn.
+- **Sửa chữa 12 tháng gần đây**: số phiếu báo hỏng (theo tháng báo) và hoàn thành (theo tháng báo hoàn thành) từng tháng; di chuột lên cột để xem số.
+- **Thiết bị** theo nhóm, trạng thái, loại, khoa (loại, khoa: 10 dòng nhiều nhất); bấm tên dòng mở danh sách tài sản đã lọc.
+
+![Dashboard trang thiết bị](huong-dan-su-dung/tb-14-dashboard.png)
+
+*Hình 13.14. Dashboard trang thiết bị, tất cả các nhóm (giả lập).*
 
 ---
 
