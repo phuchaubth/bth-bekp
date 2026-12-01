@@ -1,6 +1,7 @@
 using Consent.Application.Abstractions;
 using Consent.Application.CriticalResults;
 using Consent.Application.Equipment;
+using Consent.Application.Personnel;
 using Consent.Persistence.Auditing;
 using Consent.Persistence.Repositories;
 using Consent.Persistence.Seeding;
@@ -69,6 +70,8 @@ public static class DependencyInjection
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<ITransferRepository, TransferRepository>();
         services.AddScoped<ITransferNumberGenerator, TransferNumberGenerator>();
+        services.AddScoped<IPersonnelRepository, PersonnelRepository>();
+        services.AddScoped<ILeaveNumberGenerator, LeaveNumberGenerator>();
         services.AddScoped<IDisposalRepository, DisposalRepository>();
         services.AddScoped<IDisposalNumberGenerator, DisposalNumberGenerator>();
 

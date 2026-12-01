@@ -48,6 +48,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "EquipmentDisposals", "EquipmentDisposalItems", "EquipmentDisposalEntries",
         // Kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74): lịch và các lần kiểm định theo giấy chứng nhận là lý lịch của tài sản.
         "EquipmentInspectionSchedules", "EquipmentInspectionRecords",
+        // Nghỉ phép năm (quyết định 78): hồ sơ nhân viên, số phép năm và đơn nghỉ phép là sổ của Phòng TCCB, không phải phiếu chạy
+        // thử; chỉ tham chiếu Users, Departments.
+        "EmployeeProfiles", "LeaveEntitlements", "LeaveRequests", "LeaveRequestEntries",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -103,6 +106,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'EquipmentDisposalEntries', COUNT(*) FROM dbo.EquipmentDisposalEntries UNION ALL
         SELECT 'EquipmentInspectionSchedules', COUNT(*) FROM dbo.EquipmentInspectionSchedules UNION ALL
         SELECT 'EquipmentInspectionRecords', COUNT(*) FROM dbo.EquipmentInspectionRecords UNION ALL
+        SELECT 'EmployeeProfiles', COUNT(*) FROM dbo.EmployeeProfiles UNION ALL
+        SELECT 'LeaveEntitlements', COUNT(*) FROM dbo.LeaveEntitlements UNION ALL
+        SELECT 'LeaveRequests', COUNT(*) FROM dbo.LeaveRequests UNION ALL
+        SELECT 'LeaveRequestEntries', COUNT(*) FROM dbo.LeaveRequestEntries UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

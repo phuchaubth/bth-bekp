@@ -61,9 +61,21 @@ describe('navigation', () => {
       'Nội kiểm đường huyết',
       'Kết quả nguy cấp',
       'Trang thiết bị',
+      'Nghỉ phép',
       'Nhật ký hệ thống',
       'Quản trị',
     ])
+    // Quyết định 78: nghỉ phép năm; nhân viên thấy Đơn của tôi, các cấp duyệt thấy Duyệt nghỉ phép, Phòng TCCB và Giám đốc thấy Phép năm.
+    const leave = navItems.find((i) => i.label === 'Nghỉ phép')!
+    expect(leave.children!.map((c) => [c.label, c.path])).toEqual([
+      ['Đơn của tôi', '/nghi-phep/don-cua-toi'],
+      ['Duyệt nghỉ phép', '/nghi-phep/duyet'],
+      ['Phép năm', '/nghi-phep/phep-nam'],
+    ])
+    const staffMenu = filterNavItems(navItems, (p) => p === Permissions.LeaveRequest).find((i) => i.label === 'Nghỉ phép')!
+    expect(staffMenu.children!.map((c) => c.label)).toEqual(['Đơn của tôi'])
+    const hrMenu = filterNavItems(navItems, (p) => p === Permissions.LeaveManage).find((i) => i.label === 'Nghỉ phép')!
+    expect(hrMenu.children!.map((c) => c.label)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])
     // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống".
     expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị'])
     expect(navItems.slice(0, -2).some((i) => i.section === 'system')).toBe(false)

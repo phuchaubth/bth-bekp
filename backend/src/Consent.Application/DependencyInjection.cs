@@ -12,6 +12,7 @@ using Consent.Application.NursingReports;
 using Consent.Application.QualityControl;
 using Consent.Application.Testing;
 using Consent.Application.Patients;
+using Consent.Application.Personnel;
 using Consent.Application.Reports;
 using Consent.Application.Roles;
 using Consent.Application.Settings;
@@ -73,6 +74,8 @@ public static class DependencyInjection
         services.AddScoped<InventoryService>();
         services.AddScoped<TransferService>();
         services.AddScoped<DisposalService>();
+        services.AddScoped<LeaveService>();
+        services.AddScoped<PersonnelService>();
         services.AddScoped<MaintenanceService>();
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));
 

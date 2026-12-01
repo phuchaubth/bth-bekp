@@ -849,6 +849,20 @@ Sau khi cài, Phòng HCQT (hoặc người quản lý xe):
 2. Ở **Kiểm định, bảo hiểm** → **Thêm lịch**: chọn các xe, loại **Bảo hiểm bắt buộc** (và **Bảo hiểm tự nguyện** nếu xe có mua), thời hạn (tháng), ngày hết hạn theo giấy chứng nhận đang có. Đăng kiểm xe ô tô vẫn là loại **Kiểm định**.
 3. Khi mua bảo hiểm mới: bấm **Ghi gia hạn** ở dòng lịch hoặc thẻ **Kiểm định, bảo hiểm** trên hồ sơ xe.
 
+### 5.25. Nghỉ phép năm (quyết định 78)
+
+Menu mới **Nghỉ phép** (hướng dẫn sử dụng, mục 14): nhân viên làm đơn nghỉ phép năm bằng tài khoản của mình, Ban phụ trách khoa/phòng, Phòng Điều dưỡng (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng), Phòng TCCB, Giám đốc duyệt theo cấp; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu (tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**, như PDF phiếu). **Có migration `AddLeaveRequests`**: chỉ thêm 4 bảng (`EmployeeProfiles`, `LeaveEntitlements`, `LeaveRequests`, `LeaveRequestEntries`) và sequence `LeaveRequestNumbers` (số đơn `NP-<năm>-<số thứ tự>`), không sửa, không xóa dữ liệu cũ.
+
+Quyền mới (nhóm **Nghỉ phép** ở *Vai trò và quyền*): `leave.request` (làm đơn của mình), `leave.approve` (Ban phụ trách khoa/phòng duyệt đơn của khoa/phòng mình), `leave.nursing` (Phòng Điều dưỡng), `leave.manage` (Phòng TCCB), `leave.director` (Giám đốc). Hai vai trò hệ thống mới **Phòng TCCB (nghỉ phép)** (`leave.request`, `leave.manage`) và **Giám đốc (nghỉ phép)** (`leave.request`, `leave.director`) tự tạo khi khởi động. Cài đặt mới thì các vai trò nhân viên có sẵn `leave.request`, **Trưởng khoa** có `leave.approve`, **Phòng Điều dưỡng** có `leave.nursing`; **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới.
+
+Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
+
+1. *Vai trò và quyền*: thêm quyền **Làm đơn nghỉ phép năm của mình** (`leave.request`) cho mọi vai trò của nhân viên (Bác sĩ, Điều dưỡng, Tiếp đón, Trưởng khoa, các vai trò phòng ban…; không thêm cho Kiosk, màn hình theo dõi); thêm **Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng** (`leave.approve`) cho **Trưởng khoa** (và vai trò của phó khoa nếu phó khoa cũng duyệt); thêm `leave.nursing` cho **Phòng Điều dưỡng**.
+2. *Người dùng*: gán **Phòng TCCB (nghỉ phép)** cho cán bộ Phòng TCCB, **Giám đốc (nghỉ phép)** cho Giám đốc (và người được ủy quyền duyệt khi Giám đốc vắng). Mỗi nhân viên phải có **khoa/phòng chính** đúng (Ban phụ trách của khoa/phòng đó duyệt đơn).
+3. Phòng TCCB mở **Nghỉ phép → Phép năm**, ghi hồ sơ từng người (mã nhân viên, vị trí, chức vụ, ngày vào làm, số ngày phép cơ bản, đối tượng duyệt: lãnh đạo khoa/phòng, Ban Giám đốc, điều dưỡng trưởng, kỹ thuật viên trưởng), chốt số phép năm khi cần (phép năm trước chuyển sang…). Chưa ghi hồ sơ thì phần mềm tạm tính 12 ngày, duyệt theo cấp viên chức, người lao động.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng nghỉ phép (sổ của Phòng TCCB, không chứa dữ liệu người bệnh); đơn làm thử thì người làm đơn hoặc Phòng TCCB **Hủy đơn** trên phần mềm.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).

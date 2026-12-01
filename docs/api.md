@@ -792,6 +792,25 @@ Phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo (và người c
 
 Quy tắc chính: tài sản đang trong phiếu điều chuyển còn hiệu lực không vào phiếu khác (chỉ mục duy nhất có lọc trên `EquipmentTransferItems`); tài sản đang sửa chữa chỉ điều chuyển về kho; tài sản thuộc đợt kiểm kê đang mở không điều chuyển, thanh lý; ghi giảm thanh lý bị chặn khi còn thiết bị có ổ lưu trữ chưa ghi nhận tháo ổ; thanh lý xong thì phiếu bảo trì chưa làm của tài sản tự bỏ qua. Mỗi thao tác ghi vào lý lịch thiết bị (`events` của hồ sơ tài sản).
 
+## 6m. Nghỉ phép năm (`/api/v1/leave`, quyết định 78)
+
+Quyền chi tiết do nghiệp vụ kiểm tra: `leave.request` (đơn của mình), `leave.approve` (Ban phụ trách các khoa/phòng của mình), `leave.nursing` (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng), `leave.manage` (Phòng TCCB: mọi đơn, hồ sơ, số phép), `leave.director` (Giám đốc: mọi đơn). Người làm đơn không tự quyết định đơn của mình.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/leave/me?year=` | Hồ sơ, số phép (`entitlement`, `suggestedDays`, `overridden`, `usedDays`, `pendingDays`, `remainingDays`), các đơn của người đăng nhập trong năm |
+| GET | `/leave/requests?view=AwaitingMe\|All&year=&departmentId=&status=&search=&page=&pageSize=` | Đơn chờ người xem quyết định, hoặc mọi đơn trong phạm vi được xem |
+| GET | `/leave/requests/counts` | `{ awaitingMe }` |
+| GET | `/leave/requests/{id}` | Chi tiết: các cấp (`steps`: `Department`, `Nursing`, `Hr`, `Director` với `Waiting`/`Current`/`Approved`/`Declined`), nhật ký, thao tác được phép, số phép của người làm đơn |
+| POST | `/leave/requests` | Làm đơn `{ fromDate, toDate, days, reason }` (`leave.request`); số ngày theo nửa ngày, không quá số ngày của khoảng, cùng một năm; trùng ngày với đơn đang chờ hoặc đã duyệt trả 400 ở `fromDate` |
+| POST | `/leave/requests/{id}/decision` | `{ approve, note }`: quyết định ở cấp đang chờ; không đồng ý bắt buộc `note` |
+| POST | `/leave/requests/{id}/escalate` | Người làm đơn trình Giám đốc khi Ban phụ trách khoa/phòng không đồng ý (một lần) |
+| POST | `/leave/requests/{id}/cancel` | `{ reason }`: người làm đơn rút đơn đang chờ (lý do không bắt buộc) hoặc hủy đơn đã duyệt chưa đến ngày nghỉ; Phòng TCCB hủy đơn đang chờ, đã duyệt (bắt buộc lý do) |
+| GET | `/leave/staff?year=&departmentId=&search=&page=&pageSize=` | Phòng TCCB, Giám đốc: nhân viên có quyền làm đơn, hồ sơ, số phép |
+| PUT | `/leave/staff/{userId}/profile?year=` | `{ employeeCode, position, jobTitle, hireDate, annualLeaveDays, leaveTrack }` (`leave.manage`); `leaveTrack`: `Staff`, `HeadNurse`, `DepartmentLeader`, `BoardMember`; mã nhân viên không trùng |
+| PUT | `/leave/staff/{userId}/entitlements/{year}` | `{ days, note }` (`leave.manage`): chốt số phép năm (nửa ngày, 0–99,5); `days` null thì dùng lại số tạm tính |
+| POST | `/leave/forms/export` | `{ year, userIds }` (tối đa 100): file Excel Đơn xin nghỉ phép năm theo mẫu, mỗi người một trang tính; nhân viên chỉ xuất đơn của mình |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

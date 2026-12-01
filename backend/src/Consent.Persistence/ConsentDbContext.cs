@@ -9,6 +9,7 @@ using Consent.Domain.Exports;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
+using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
 using Consent.Domain.Settings;
 using Consent.Domain.Testing;
@@ -110,6 +111,17 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<DisposalEntry> EquipmentDisposalEntries => Set<DisposalEntry>();
 
+    /// <summary>Hồ sơ nhân viên do Phòng TCCB ghi (quyết định 78).</summary>
+    public DbSet<EmployeeProfile> EmployeeProfiles => Set<EmployeeProfile>();
+
+    /// <summary>Số phép năm Phòng TCCB chốt cho từng người, từng năm.</summary>
+    public DbSet<LeaveEntitlement> LeaveEntitlements => Set<LeaveEntitlement>();
+
+    /// <summary>Đơn nghỉ phép năm.</summary>
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<LeaveEntry> LeaveRequestEntries => Set<LeaveEntry>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
@@ -141,6 +153,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(MaintenanceNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(TransferNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(DisposalNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(LeaveNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

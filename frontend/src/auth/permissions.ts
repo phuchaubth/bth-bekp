@@ -60,6 +60,16 @@ export const Permissions = {
   EquipmentManage: 'equipment.manage',
   /** Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện. */
   EquipmentDirector: 'equipment.director',
+  /** Nghỉ phép năm (quyết định 78): làm đơn nghỉ phép của mình. */
+  LeaveRequest: 'leave.request',
+  /** Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng mình. */
+  LeaveApprove: 'leave.approve',
+  /** Phòng Điều dưỡng: ý kiến về đơn của điều dưỡng trưởng, kỹ thuật viên trưởng. */
+  LeaveNursing: 'leave.nursing',
+  /** Phòng TCCB: xác nhận đơn, hồ sơ nhân viên, số phép năm, xuất đơn. */
+  LeaveManage: 'leave.manage',
+  /** Giám đốc: duyệt đơn trình Giám đốc, xem toàn viện. */
+  LeaveDirector: 'leave.director',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

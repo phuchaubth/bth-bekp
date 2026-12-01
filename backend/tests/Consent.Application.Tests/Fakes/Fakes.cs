@@ -16,6 +16,7 @@ using Consent.Domain.Departments;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
+using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
 using Consent.Shared;
 using Consent.Application.ConsentForms;
@@ -182,6 +183,12 @@ internal sealed class InMemoryStore : IUnitOfWork
     public List<InspectionSchedule> InspectionSchedules { get; } = [];
 
     public List<InspectionRecord> InspectionRecords { get; } = [];
+
+    public List<EmployeeProfile> EmployeeProfiles { get; } = [];
+
+    public List<LeaveEntitlement> LeaveEntitlements { get; } = [];
+
+    public List<LeaveRequest> LeaveRequests { get; } = [];
 
     public int SaveCount { get; private set; }
 

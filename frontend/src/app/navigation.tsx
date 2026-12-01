@@ -1,6 +1,7 @@
 import {
   AlertOutlined,
   AuditOutlined,
+  CalendarOutlined,
   DashboardOutlined,
   ExperimentOutlined,
   FileProtectOutlined,
@@ -25,6 +26,15 @@ export interface NavItem {
   permission?: string | readonly string[]
   children?: NavItem[]
 }
+
+/** Quyền mở trang chi tiết đơn nghỉ phép (quyết định 78): người làm đơn và các cấp duyệt. */
+export const LEAVE_PERMISSIONS = [
+  Permissions.LeaveRequest,
+  Permissions.LeaveApprove,
+  Permissions.LeaveNursing,
+  Permissions.LeaveManage,
+  Permissions.LeaveDirector,
+] as const
 
 /** Menu chính. Dùng chung cho thanh điều hướng và định nghĩa route. */
 export const navItems: NavItem[] = [
@@ -125,6 +135,21 @@ export const navItems: NavItem[] = [
       { path: '/thiet-bi/kiem-ke', label: 'Kiểm kê', permission: EQUIPMENT_STAFF_PERMISSIONS },
       { path: '/thiet-bi/thanh-ly', label: 'Thanh lý', permission: EQUIPMENT_STAFF_PERMISSIONS },
       { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
+    ],
+  },
+  {
+    // Quyết định 78: nghỉ phép năm theo mẫu Đơn xin nghỉ phép năm. Đơn chi tiết (/nghi-phep/don/:id) nằm ở routes.tsx.
+    path: '/nghi-phep',
+    label: 'Nghỉ phép',
+    icon: <CalendarOutlined />,
+    children: [
+      { path: '/nghi-phep/don-cua-toi', label: 'Đơn của tôi', permission: Permissions.LeaveRequest },
+      {
+        path: '/nghi-phep/duyet',
+        label: 'Duyệt nghỉ phép',
+        permission: [Permissions.LeaveApprove, Permissions.LeaveNursing, Permissions.LeaveManage, Permissions.LeaveDirector],
+      },
+      { path: '/nghi-phep/phep-nam', label: 'Phép năm', permission: [Permissions.LeaveManage, Permissions.LeaveDirector] },
     ],
   },
   // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62), trong nhóm Hệ thống (quyết định 73).

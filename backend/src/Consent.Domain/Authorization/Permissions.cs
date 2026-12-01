@@ -121,6 +121,27 @@ public static class Permissions
 
     /// <summary>Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện (chỉ xem).</summary>
     public const string EquipmentDirector = "equipment.director";
+
+    /// <summary>
+    /// Nghỉ phép năm (quyết định 78), mọi nhân viên: làm đơn nghỉ phép của mình, rút đơn, trình Giám đốc khi Ban phụ trách khoa/phòng
+    /// không đồng ý, xem số phép còn lại, xuất đơn của mình.
+    /// </summary>
+    public const string LeaveRequest = "leave.request";
+
+    /// <summary>Ban phụ trách khoa/phòng: đồng ý hoặc không đồng ý đơn nghỉ phép của nhân viên các khoa/phòng của mình.</summary>
+    public const string LeaveApprove = "leave.approve";
+
+    /// <summary>Phòng Điều dưỡng: ý kiến về đơn nghỉ phép của điều dưỡng trưởng, kỹ thuật viên trưởng (chú thích (*) của mẫu).</summary>
+    public const string LeaveNursing = "leave.nursing";
+
+    /// <summary>
+    /// Phòng Tổ chức cán bộ: xác nhận đơn (tham mưu với đơn trình Giám đốc), hồ sơ nhân viên, số phép năm, xem và xuất đơn của mọi người,
+    /// hủy đơn.
+    /// </summary>
+    public const string LeaveManage = "leave.manage";
+
+    /// <summary>Giám đốc: duyệt đơn nghỉ phép trình Giám đốc; xem đơn nghỉ phép toàn viện.</summary>
+    public const string LeaveDirector = "leave.director";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -140,6 +161,7 @@ public static class PermissionCatalog
     private const string QcGroup = "Nội kiểm đường huyết";
     private const string CriticalGroup = "Kết quả nguy cấp";
     private const string EquipmentGroup = "Trang thiết bị";
+    private const string LeaveGroup = "Nghỉ phép";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -182,6 +204,11 @@ public static class PermissionCatalog
         new(Permissions.EquipmentRepair, "Kỹ thuật viên (CNTT, thiết bị y tế, HCQT): xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy", EquipmentGroup),
         new(Permissions.EquipmentManage, "Phòng quản lý thiết bị (CNTT, VT-TBYT, HCQT): quản lý tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý", EquipmentGroup),
         new(Permissions.EquipmentDirector, "Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện", EquipmentGroup),
+        new(Permissions.LeaveRequest, "Làm đơn nghỉ phép năm của mình", LeaveGroup),
+        new(Permissions.LeaveApprove, "Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng", LeaveGroup),
+        new(Permissions.LeaveNursing, "Phòng Điều dưỡng: ý kiến về đơn nghỉ phép của điều dưỡng trưởng, KTV trưởng", LeaveGroup),
+        new(Permissions.LeaveManage, "Phòng TCCB: xác nhận đơn, hồ sơ nhân viên, số phép năm, xem và xuất đơn mọi người", LeaveGroup),
+        new(Permissions.LeaveDirector, "Giám đốc: duyệt đơn nghỉ phép trình Giám đốc, xem đơn toàn viện", LeaveGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

@@ -11,6 +11,7 @@ using Consent.Application.NursingReports;
 using Consent.Application.QualityControl;
 using Consent.Application.Testing;
 using Consent.Application.Patients;
+using Consent.Application.Personnel;
 using Consent.Application.Reports;
 using Consent.Application.Roles;
 using Consent.Application.Settings;
@@ -404,6 +405,27 @@ internal sealed class AppTestContext
         CreateEquipmentSettingsService(),
         new InMemoryDepartmentRepository(Store),
         new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public SequentialLeaveNumbers LeaveNumbers { get; } = new();
+
+    public CapturingLeaveFormWriter LeaveForms { get; } = new();
+
+    public LeaveService CreateLeaveService() => new(
+        new InMemoryPersonnelRepository(Store),
+        LeaveNumbers,
+        new InMemoryUserRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public PersonnelService CreatePersonnelService() => new(
+        new InMemoryPersonnelRepository(Store),
+        CreateSettingsService(),
+        LeaveForms,
         Store,
         CurrentUser,
         Clock);

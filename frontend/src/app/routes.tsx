@@ -10,7 +10,7 @@ import { ErrorPage } from '../pages/ErrorPage'
 import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { flattenNavItems } from './navigation'
+import { LEAVE_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
@@ -44,10 +44,14 @@ import {
   InventoryReportPage,
   ExportsPage,
   KioskPage,
+  LeaveApprovalsPage,
+  LeaveRequestPage,
+  LeaveStaffPage,
   Lazy,
   MaintenanceOrderPage,
   MaintenancePage,
   MaintenanceSettingsPage,
+  MyLeavePage,
   MyTestAssignmentsPage,
   NursingDashboardPage,
   NursingDelegationsPage,
@@ -106,6 +110,9 @@ const implementedPages: Record<string, ReactNode> = {
   '/thiet-bi/dieu-chuyen': <TransfersPage />,
   '/thiet-bi/thanh-ly': <DisposalsPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
+  '/nghi-phep/don-cua-toi': <MyLeavePage />,
+  '/nghi-phep/duyet': <LeaveApprovalsPage />,
+  '/nghi-phep/phep-nam': <LeaveStaffPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
   '/quan-tri/khoa-phong': <DepartmentsPage />,
@@ -420,6 +427,17 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <AssetCodePage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Đơn nghỉ phép (quyết định 78): người làm đơn, các cấp duyệt, Phòng TCCB, Giám đốc; máy chủ kiểm tra người xem được đơn nào.
+      {
+        path: 'nghi-phep/don/:id',
+        element: (
+          <RequirePermission permission={LEAVE_PERMISSIONS}>
+            <Lazy>
+              <LeaveRequestPage />
             </Lazy>
           </RequirePermission>
         ),

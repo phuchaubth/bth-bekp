@@ -19,7 +19,8 @@
 11. [Sổ nội kiểm đường huyết tại giường](#noi-kiem): khoa ghi kết quả từng ngày, Khoa HSH xem xét và xác nhận sổ tháng, in PDF theo mẫu; [dashboard giám sát](#dashboard-noi-kiem)
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
-14. [Câu hỏi thường gặp](#hoi-dap)
+14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
+15. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
 
@@ -129,12 +130,15 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
+| **Nghỉ phép** (mục 14) | **Đơn của tôi** | **Đơn của tôi**, **Duyệt nghỉ phép** (khoa mình) | **Đơn của tôi** | **Đơn của tôi** | **Đơn của tôi** | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 
 Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
 
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
+
+Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Nghỉ phép** → **Đơn của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Máy đã cài trước khi có nghỉ phép: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Nghỉ phép**.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
@@ -2345,9 +2349,82 @@ Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQ
 
 ---
 
+<a id="nghi-phep"></a>
+
+## 14. Nghỉ phép năm
+
+Menu **Nghỉ phép** (quyết định 78) thay cho Đơn xin nghỉ phép năm viết tay: mỗi lần nghỉ là một đơn, làm bằng tài khoản của chính người nghỉ, các cấp duyệt trên phần mềm; Phòng TCCB xuất đơn ra Excel đúng mẫu **ĐƠN XIN NGHỈ PHÉP NĂM** (13 cột, mỗi người một trang tính, ô ký ghi người quyết định và ngày) để in, lưu hồ sơ.
+
+| Ai | Làm gì | Ở đâu (menu **Nghỉ phép**) |
+|---|---|---|
+| Mọi nhân viên (quyền `leave.request`) | Xem số phép năm; làm đơn; rút đơn đang chờ; trình Giám đốc khi khoa không đồng ý; xuất đơn của mình | **Đơn của tôi** |
+| Ban phụ trách khoa/phòng (quyền `leave.approve`, vai trò **Trưởng khoa**) | Đồng ý hoặc không đồng ý đơn của nhân viên các khoa/phòng của mình | **Duyệt nghỉ phép** |
+| Phòng Điều dưỡng (quyền `leave.nursing`, vai trò **Phòng Điều dưỡng**) | Ý kiến về đơn của điều dưỡng trưởng, kỹ thuật viên trưởng | **Duyệt nghỉ phép** |
+| Phòng TCCB (vai trò **Phòng TCCB (nghỉ phép)**) | Xác nhận đơn (tham mưu với đơn trình Giám đốc); hồ sơ nhân viên; chốt số phép năm; xem, xuất đơn của mọi người; hủy đơn | **Duyệt nghỉ phép**, **Phép năm** |
+| Giám đốc (vai trò **Giám đốc (nghỉ phép)**) | Phê duyệt đơn trình Giám đốc; xem đơn, phép năm toàn viện | **Duyệt nghỉ phép**, **Phép năm** |
+
+**Các cấp duyệt** theo đối tượng ghi trong hồ sơ nhân viên (theo chú thích (*), (**) của mẫu):
+
+| Đối tượng | Các cấp |
+|---|---|
+| Viên chức, người lao động | Ban phụ trách khoa/phòng → Phòng TCCB xác nhận |
+| Điều dưỡng trưởng, kỹ thuật viên trưởng | Ban phụ trách khoa/phòng → Phòng Điều dưỡng → Phòng TCCB xác nhận. Phòng Điều dưỡng không đồng ý thì đơn sang Phòng TCCB tham mưu, trình Giám đốc quyết định |
+| Lãnh đạo khoa/phòng | Phòng TCCB xác nhận → Giám đốc duyệt (kèm giấy ủy quyền như hiện nay) |
+| Ban Giám đốc | Phòng TCCB xác nhận → Giám đốc duyệt |
+
+Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi chú lý do không đồng ý* của mẫu). Ban phụ trách khoa/phòng không đồng ý do yêu cầu công việc thì người làm đơn bấm **Trình Giám đốc** (một lần): Phòng TCCB ghi ý kiến tham mưu, Giám đốc quyết định. Người làm đơn không tự duyệt đơn của mình.
+
+### 14.1. Làm đơn nghỉ phép (nhân viên)
+
+1. Bấm **Nghỉ phép → Đơn của tôi**. Bốn ô đầu trang: **Số phép năm** (tạm tính theo hồ sơ hoặc Phòng TCCB đã chốt), **Đã nghỉ** (đơn đã duyệt), **Đang chờ duyệt**, **Còn lại**; dưới là hồ sơ (mã nhân viên, vị trí, chức vụ, ngày vào làm, đối tượng) và các đơn trong năm.
+2. Bấm **Làm đơn nghỉ phép**, chọn **Từ ngày**, **Đến ngày**. Phần mềm gợi ý **Tổng số ngày nghỉ** là số ngày thứ Hai đến thứ Sáu; người làm theo ca sửa lại theo lịch của mình, nghỉ nửa ngày ghi **0,5**. Ghi **Lý do nghỉ phép**, bấm **Gửi đơn**.
+3. Đơn trùng ngày với đơn đang chờ hoặc đã duyệt thì phần mềm báo, không gửi được. Nghỉ qua năm mới thì làm hai đơn (mỗi năm một đơn). Số ngày vượt số phép còn có thể xin thì phần mềm cảnh báo, đơn vẫn gửi được; Phòng TCCB xem xét khi xác nhận.
+4. Mở đơn để xem các cấp duyệt, ý kiến, nhật ký. Đơn đang chờ: bấm **Hủy đơn** để rút. Đơn đã duyệt mà chưa đến ngày nghỉ: **Hủy đơn** kèm lý do; đã đến ngày nghỉ thì nhờ Phòng TCCB hủy. Khoa không đồng ý: bấm **Trình Giám đốc** nếu cần.
+5. Bấm **Xuất đơn (Excel)** để tải Đơn xin nghỉ phép năm của mình theo mẫu.
+
+![Đơn nghỉ phép của tôi](huong-dan-su-dung/nl-01-don-cua-toi.png)
+
+*Hình 14.1. Đơn của tôi: số phép năm Phòng TCCB đã chốt, đã nghỉ, đang chờ, còn lại; hồ sơ; các đơn trong năm (giả lập).*
+
+![Làm đơn nghỉ phép](huong-dan-su-dung/nl-02-lam-don.png)
+
+*Hình 14.2. Làm đơn: chọn ngày thì phần mềm gợi ý số ngày thứ Hai đến thứ Sáu, ghi số phép còn có thể xin (giả lập).*
+
+### 14.2. Duyệt đơn (các cấp)
+
+1. Bấm **Nghỉ phép → Duyệt nghỉ phép**. Nhóm **Chờ tôi quyết định** chỉ có đơn đang chờ đúng cấp của bạn (Ban phụ trách khoa/phòng: đơn của khoa/phòng mình; Phòng Điều dưỡng: đơn của điều dưỡng trưởng, kỹ thuật viên trưởng; Phòng TCCB; Giám đốc). Nhóm **Tất cả đơn** có mọi đơn bạn được xem, lọc theo năm, trạng thái, khoa/phòng (Phòng TCCB, Giám đốc), tìm theo số đơn, họ tên, lý do.
+2. Bấm số đơn để mở. Phần **Số phép năm** cho biết số phép, đã nghỉ, còn lại của người làm đơn trong năm.
+3. Bấm nút quyết định của cấp mình: **Đồng ý** / **Không đồng ý** (Ban phụ trách khoa/phòng, Phòng Điều dưỡng), **Xác nhận** / **Không xác nhận** (Phòng TCCB), **Phê duyệt** / **Không phê duyệt** (Giám đốc). Không đồng ý phải ghi lý do.
+4. Phòng TCCB hủy được đơn đang chờ hoặc đã duyệt (ví dụ không nghỉ nữa), ghi lý do.
+
+![Duyệt nghỉ phép](huong-dan-su-dung/nl-03-duyet-nghi-phep.png)
+
+*Hình 14.3. Duyệt nghỉ phép của Ban phụ trách khoa/phòng: đơn chờ quyết định (giả lập).*
+
+![Chi tiết đơn nghỉ phép](huong-dan-su-dung/nl-04-chi-tiet-don.png)
+
+*Hình 14.4. Đơn đang chờ khoa/phòng duyệt: nút Đồng ý, Không đồng ý; số phép của người làm đơn; các cấp duyệt; nhật ký (giả lập).*
+
+### 14.3. Hồ sơ nhân viên, số phép năm, xuất đơn (Phòng TCCB)
+
+1. Bấm **Nghỉ phép → Phép năm**, chọn năm. Danh sách có mọi tài khoản đang sử dụng có quyền làm đơn nghỉ phép, kèm số phép (tạm tính hoặc đã chốt), đã nghỉ, đang chờ, còn lại. Lọc theo khoa/phòng, tìm theo họ tên, tài khoản, mã nhân viên.
+2. Bấm **Hồ sơ** để ghi **Mã nhân viên** (không trùng), **Vị trí**, **Chức vụ**, **Ngày vào làm** (in lên đơn), **Số ngày phép năm cơ bản** (12 ngày; 14, 16 ngày với công việc nặng nhọc, độc hại, nguy hiểm) và **Đối tượng duyệt nghỉ phép**. Đơn đang chờ giữ đối tượng lúc làm đơn; đơn làm sau theo hồ sơ mới.
+3. **Số phép tạm tính** = số ngày phép cơ bản + 1 ngày cho mỗi đủ 5 năm làm việc (tính đến 31/12); năm vào làm tính theo số tháng làm việc (vào làm từ ngày 15 trở về trước được tính cả tháng), làm tròn 0,5 lên 1 ngày. Bấm **Số phép** để chốt số khác (cộng phép năm trước chuyển sang, trừ nghỉ không lương dài…) kèm ghi chú; để trống thì dùng lại số tạm tính.
+4. Tích chọn nhân viên (tối đa 100 người mỗi lần), bấm **Xuất đơn (Excel)**: mỗi người một trang tính theo mẫu, tên đơn vị lấy từ *Cấu hình hệ thống*, ít nhất 24 dòng đơn (dòng trống để ghi tay), mỗi đơn (trừ đơn đã hủy) một dòng, ô ký ghi người quyết định và ngày, cột ghi chú ghi lý do không đồng ý và cấp đang chờ; in khổ A4 ngang, dòng tiêu đề bảng lặp lại ở mỗi trang. Giám đốc cũng xem và xuất được.
+
+![Phép năm](huong-dan-su-dung/nl-05-phep-nam.png)
+
+*Hình 14.5. Phép năm của Phòng TCCB: hồ sơ, số phép tạm tính hoặc đã chốt, đã nghỉ, còn lại; chọn người để xuất đơn (giả lập).*
+
+![Hồ sơ nhân viên](huong-dan-su-dung/nl-06-ho-so-nhan-vien.png)
+
+*Hình 14.6. Hồ sơ nhân viên: mã nhân viên, vị trí, chức vụ, ngày vào làm, số ngày phép cơ bản, đối tượng duyệt (giả lập).*
+
+---
+
 <a id="hoi-dap"></a>
 
-## 14. Câu hỏi thường gặp
+## 15. Câu hỏi thường gặp
 
 **Tôi quên mật khẩu thì làm sao?**
 Liên hệ bộ phận CNTT. Quản trị đặt lại mật khẩu tạm (mục 8.1). Bạn đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu mới.
