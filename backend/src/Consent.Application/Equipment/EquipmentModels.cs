@@ -34,6 +34,9 @@ public interface IEquipmentRepository
 
     /// <summary>Sự kiện mới nhất trước của một tài sản.</summary>
     Task<IReadOnlyList<AssetEvent>> ListEventsAsync(Guid assetId, int take, CancellationToken cancellationToken);
+
+    /// <summary>Tài sản đang sử dụng thuộc các loại (sinh phiếu bảo trì định kỳ), chỉ đọc.</summary>
+    Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Số thứ tự của mã tài sản tự sinh, tăng dần, không trùng kể cả khi lập đồng thời.</summary>

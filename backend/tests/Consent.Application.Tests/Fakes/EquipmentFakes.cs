@@ -87,6 +87,10 @@ internal sealed class InMemoryEquipmentRepository(InMemoryStore store) : IEquipm
             .OrderByDescending(e => e.AtUtc)
             .ThenByDescending(e => e.Id)
             .Take(take)]);
+
+    public Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Asset>>(
+            [.. store.Assets.Where(a => typeIds.Contains(a.TypeId) && a.Status == AssetStatus.InUse).OrderBy(a => a.Code, StringComparer.Ordinal)]);
 }
 
 /// <summary>Số thứ tự mã tài sản tăng dần như sequence của SQL Server.</summary>
@@ -206,5 +210,109 @@ internal sealed class SequentialRepairNumbers : IRepairNumberGenerator
     {
         _next++;
         return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"SC-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
+    }
+}
+
+/// <summary>Kho kế hoạch và phiếu bảo trì định kỳ trong bộ nhớ (quyết định 70, phần 70c).</summary>
+internal sealed class InMemoryMaintenanceRepository(InMemoryStore store) : IMaintenanceRepository
+{
+    public void Add(MaintenancePlan plan) => store.MaintenancePlans.Add(plan);
+
+    public void Add(MaintenanceOrder order) => store.MaintenanceOrders.Add(order);
+
+    public Task<IReadOnlyList<MaintenancePlan>> ListPlansAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MaintenancePlan>>([.. store.MaintenancePlans]);
+
+    public Task<MaintenancePlan?> GetPlanAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.MaintenancePlans.Find(p => p.Id == id));
+
+    public Task<MaintenanceOrder?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.MaintenanceOrders.Find(o => o.Id == id));
+
+    public Task<PagedResult<MaintenanceOrder>> SearchAsync(MaintenanceSearch search, CancellationToken cancellationToken)
+    {
+        static bool Has(string? value, string text) => value is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
+        var query = store.MaintenanceOrders.AsEnumerable();
+        if (search.Scope is { } scope)
+        {
+            query = query.Where(o => o.DepartmentId is { } d && scope.Contains(d));
+        }
+
+        query = search.View switch
+        {
+            MaintenanceView.Open => query.Where(o => o.Status == MaintenanceStatus.Open),
+            MaintenanceView.Overdue => query.Where(o => o.Status == MaintenanceStatus.Open && o.DueDate < search.Today),
+            MaintenanceView.Closed => query.Where(o => o.Status != MaintenanceStatus.Open),
+            _ => query,
+        };
+        if (search.DepartmentId is { } departmentId)
+        {
+            query = query.Where(o => o.DepartmentId == departmentId);
+        }
+
+        if (search.PlanId is { } planId)
+        {
+            query = query.Where(o => o.PlanId == planId);
+        }
+
+        if (search.AssetId is { } assetId)
+        {
+            query = query.Where(o => o.AssetId == assetId);
+        }
+
+        if (!string.IsNullOrEmpty(search.Text))
+        {
+            query = query.Where(o => Has(o.Number, search.Text) || Has(o.AssetCode, search.Text) || Has(o.AssetName, search.Text)
+                || Has(o.PlanName, search.Text));
+        }
+
+        var all = (search.View is MaintenanceView.Open or MaintenanceView.Overdue
+            ? query.OrderBy(o => o.DueDate).ThenBy(o => o.Number, StringComparer.Ordinal)
+            : query.OrderByDescending(o => o.DueDate).ThenByDescending(o => o.Number, StringComparer.Ordinal)).ToList();
+        return Task.FromResult(new PagedResult<MaintenanceOrder>(
+            [.. all.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)], search.Page, search.PageSize, all.Count));
+    }
+
+    public Task<IReadOnlyList<MaintenanceHistory>> ListHistoryAsync(IReadOnlyCollection<Guid> planIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MaintenanceHistory>>(
+        [
+            .. store.MaintenanceOrders
+                .Where(o => planIds.Contains(o.PlanId))
+                .GroupBy(o => (o.PlanId, o.AssetId))
+                .Select(g => new MaintenanceHistory(
+                    g.Key.PlanId,
+                    g.Key.AssetId,
+                    g.Max(o => o.DueDate),
+                    g.Max(o => o.ClosedOn),
+                    g.Any(o => o.Status == MaintenanceStatus.Open))),
+        ]);
+
+    public Task<IReadOnlyList<MaintenanceOrder>> ListForSummaryAsync(
+        DateOnly from, DateOnly to, IReadOnlyCollection<Guid>? scope, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MaintenanceOrder>>(
+        [
+            .. store.MaintenanceOrders
+                .Where(o => (o.DueDate >= from && o.DueDate <= to)
+                    || (o.ClosedOn is { } c && c >= from && c <= to)
+                    || o.Status == MaintenanceStatus.Open)
+                .Where(o => scope is null || (o.DepartmentId is { } d && scope.Contains(d))),
+        ]);
+
+    public Task<IReadOnlyDictionary<Guid, int>> CountOpenByPlanAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, int>>(store.MaintenanceOrders
+            .Where(o => o.Status == MaintenanceStatus.Open)
+            .GroupBy(o => o.PlanId)
+            .ToDictionary(g => g.Key, g => g.Count()));
+}
+
+/// <summary>Số phiếu bảo trì tăng dần như sequence của SQL Server.</summary>
+internal sealed class SequentialMaintenanceNumbers : IMaintenanceNumberGenerator
+{
+    private int _next;
+
+    public Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        _next++;
+        return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"BT-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{_next:000000}"));
     }
 }

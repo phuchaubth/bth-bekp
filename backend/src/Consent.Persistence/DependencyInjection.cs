@@ -63,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<IAssetNumberGenerator, AssetNumberGenerator>();
         services.AddScoped<IRepairRepository, RepairRepository>();
         services.AddScoped<IRepairNumberGenerator, RepairNumberGenerator>();
+        services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
+        services.AddScoped<IMaintenanceNumberGenerator, MaintenanceNumberGenerator>();
 
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DatabaseSeeder>();

@@ -169,6 +169,10 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<EquipmentCriticalDepartment> CriticalDepartments { get; } = [];
 
+    public List<MaintenancePlan> MaintenancePlans { get; } = [];
+
+    public List<MaintenanceOrder> MaintenanceOrders { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

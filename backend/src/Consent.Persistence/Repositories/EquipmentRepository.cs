@@ -107,6 +107,23 @@ internal sealed class EquipmentRepository(ConsentDbContext db) : IEquipmentRepos
             .Take(take)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Asset>> ListInUseByTypesAsync(IReadOnlyCollection<Guid> typeIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typeIds);
+        if (typeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = typeIds.ToList();
+        return await db.EquipmentAssets
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.TypeId) && a.Status == AssetStatus.InUse)
+            .OrderBy(a => a.Code)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }
 
 /// <summary>Số thứ tự mã tài sản tự sinh từ sequence của SQL Server (không trùng khi lập đồng thời).</summary>

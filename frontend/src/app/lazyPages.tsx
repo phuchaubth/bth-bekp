@@ -87,6 +87,12 @@ export const RepairsPage = lazy(() => import('../features/equipment/RepairsPage'
 export const RepairDetailPage = lazy(() =>
   import('../features/equipment/RepairDetailPage').then((m) => ({ default: m.RepairDetailPage })),
 )
+export const MaintenancePage = lazy(() =>
+  import('../features/equipment/MaintenancePage').then((m) => ({ default: m.MaintenancePage })),
+)
+export const MaintenanceOrderPage = lazy(() =>
+  import('../features/equipment/MaintenanceOrderPage').then((m) => ({ default: m.MaintenanceOrderPage })),
+)
 export const EquipmentCatalogPage = lazy(() =>
   import('../features/equipment/EquipmentCatalogPage').then((m) => ({ default: m.EquipmentCatalogPage })),
 )

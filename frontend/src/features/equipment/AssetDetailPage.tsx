@@ -14,12 +14,14 @@ import {
   type AssetDetail,
   type RepairListItem,
 } from '../../api/equipment'
+import { useMaintenanceOrders, type MaintenanceListItem } from '../../api/equipmentMaintenance'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { AssetFormModal, ConfigurationModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
 import { AssetStatusTag, WAREHOUSE_LABEL, WarrantyText } from './EquipmentParts'
+import { MaintenanceDue, MaintenanceStatusTag } from './MaintenanceParts'
 import { RepairStatusTag } from './RepairParts'
 import { ReportRepairModal } from './RepairModals'
 
@@ -39,6 +41,21 @@ const repairColumns: TableColumnsType<RepairListItem> = [
     ),
   },
   { title: 'Trạng thái', render: (_, row) => <RepairStatusTag status={row.status} /> },
+]
+
+const maintenanceColumns: TableColumnsType<MaintenanceListItem> = [
+  { title: 'Số phiếu', render: (_, row) => <Link to={`/thiet-bi/bao-tri/${row.id}`}>{row.number}</Link> },
+  { title: 'Kế hoạch', dataIndex: 'planName' },
+  { title: 'Hạn', render: (_, row) => <MaintenanceDue due={row.dueDate} overdue={row.overdue} /> },
+  {
+    title: 'Kết quả',
+    render: (_, row) => (
+      <Space size={4} wrap>
+        <MaintenanceStatusTag status={row.status} />
+        {row.failedItems > 0 ? <Tag color="warning">{`${row.failedItems} mục không đạt`}</Tag> : null}
+      </Space>
+    ),
+  },
 ]
 
 function UsageText({ asset }: { asset: AssetDetail }) {
@@ -62,6 +79,7 @@ export function AssetDetailPage() {
   const [params, setParams] = useSearchParams()
   const asset = useAsset(id)
   const repairs = useRepairs({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
+  const maintenance = useMaintenanceOrders({ assetId: id, view: 'All', page: 1, pageSize: REPAIRS_SHOWN }, id !== '')
   const access = useEquipmentAccess()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
@@ -206,6 +224,22 @@ export function AssetDetailPage() {
             pagination={false}
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có phiếu sửa chữa.' }}
+          />
+        )}
+      </Card>
+      <Card title="Bảo trì định kỳ" size="small" style={{ marginBottom: 16 }}>
+        {maintenance.isError ? (
+          <Alert type="error" showIcon title={errorMessage(maintenance.error)} />
+        ) : (
+          <Table
+            rowKey="id"
+            size="small"
+            columns={maintenanceColumns}
+            dataSource={maintenance.isPlaceholderData ? undefined : maintenance.data?.items}
+            loading={maintenance.isPending || maintenance.isPlaceholderData}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'Chưa có phiếu bảo trì.' }}
           />
         )}
       </Card>

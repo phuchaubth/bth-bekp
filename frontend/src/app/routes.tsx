@@ -37,6 +37,8 @@ import {
   ExportsPage,
   KioskPage,
   Lazy,
+  MaintenanceOrderPage,
+  MaintenancePage,
   MaintenanceSettingsPage,
   MyTestAssignmentsPage,
   NursingDashboardPage,
@@ -86,6 +88,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/ket-qua-nguy-cap/danh-muc': <CriticalSettingsPage />,
   '/thiet-bi/tai-san': <AssetsPage />,
   '/thiet-bi/sua-chua': <RepairsPage />,
+  '/thiet-bi/bao-tri': <MaintenancePage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
@@ -308,6 +311,16 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
             <Lazy>
               <RepairDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/bao-tri/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <MaintenanceOrderPage />
             </Lazy>
           </RequirePermission>
         ),

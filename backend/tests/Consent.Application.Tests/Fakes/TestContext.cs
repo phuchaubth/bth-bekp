@@ -319,6 +319,20 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public SequentialMaintenanceNumbers MaintenanceNumbers { get; } = new();
+
+    public EquipmentMaintenanceService CreateEquipmentMaintenanceService() => new(
+        new InMemoryMaintenanceRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        MaintenanceNumbers,
+        new InMemoryRepairRepository(Store),
+        CreateRepairService(),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingCriticalLogbookPdf CriticalPdf { get; } = new();
 
     public SequentialCriticalNumbers CriticalNumbers { get; } = new();

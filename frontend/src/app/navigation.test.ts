@@ -117,18 +117,19 @@ describe('navigation', () => {
     expect(qc([Permissions.ConsentsRead])).toBeUndefined()
   })
 
-  it('thiết bị CNTT: mọi quyền thiết bị thấy Tài sản, Sửa chữa; chỉ Phòng CNTT thấy Danh mục và tham số (quyết định 70)', () => {
+  it('thiết bị CNTT: mọi quyền thiết bị thấy Tài sản, Sửa chữa, Bảo trì định kỳ; chỉ Phòng CNTT thấy Danh mục và tham số (quyết định 70)', () => {
     const equipment = (granted: string[]) =>
       filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Thiết bị CNTT')?.children?.map((c) => c.label)
 
-    expect(equipment([Permissions.EquipmentReport])).toEqual(['Tài sản', 'Sửa chữa'])
-    expect(equipment([Permissions.EquipmentApprove])).toEqual(['Tài sản', 'Sửa chữa'])
-    expect(equipment([Permissions.EquipmentRepair])).toEqual(['Tài sản', 'Sửa chữa'])
-    expect(equipment([Permissions.EquipmentDirector])).toEqual(['Tài sản', 'Sửa chữa'])
-    expect(equipment([Permissions.EquipmentManage])).toEqual(['Tài sản', 'Sửa chữa', 'Danh mục và tham số'])
+    expect(equipment([Permissions.EquipmentReport])).toEqual(['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ'])
+    expect(equipment([Permissions.EquipmentApprove])).toEqual(['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ'])
+    expect(equipment([Permissions.EquipmentRepair])).toEqual(['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ'])
+    expect(equipment([Permissions.EquipmentDirector])).toEqual(['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ'])
+    expect(equipment([Permissions.EquipmentManage])).toEqual(['Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Danh mục và tham số'])
     expect(equipment([Permissions.ConsentsRead])).toBeUndefined()
     expect(openNavKeys(navItems, '/thiet-bi/tai-san/a-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/sua-chua/r-1')).toEqual(['/thiet-bi'])
+    expect(openNavKeys(navItems, '/thiet-bi/bao-tri/m-1')).toEqual(['/thiet-bi'])
   })
 
   it('mục cần một trong nhiều quyền: có một quyền là thấy, không có quyền nào thì ẩn', () => {
