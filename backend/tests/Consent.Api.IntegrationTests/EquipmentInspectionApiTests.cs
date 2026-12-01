@@ -128,4 +128,63 @@ public sealed class EquipmentInspectionApiTests(SqlServerFixture sql) : IAsyncLi
         Assert.Equal((3, 2), (reader.GetInt32(0), reader.GetInt32(1)));
         Assert.True(reader.GetInt32(2) >= 2, string.Create(CultureInfo.InvariantCulture, $"audit rows: {reader.GetInt32(2)}"));
     }
+
+    [Fact]
+    public async Task VehicleInsurance_ScheduleRenewWithoutResult_FailRejected_StoredKindAndCountedInReminders()
+    {
+        // Quyết định 77: bảo hiểm xe (bắt buộc, tự nguyện) là loại lịch mới, lưu tên loại trong cột Kind sẵn có (không migration).
+        var it = (await _client.LoginAsync("cntt.demo", TestSettings.DemoPassword)).AccessToken!;
+        var technician = (await _client.LoginAsync("kythuat.demo", TestSettings.DemoPassword)).AccessToken!;
+        var (typeStatus, carType) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/types", it,
+            new { code = "OTO", name = "Xe ô tô", hasStorage = false, lifespanYears = 15, group = "Facility" });
+        Assert.True(typeStatus == HttpStatusCode.OK, carType.ToString());
+        var (assetStatus, car) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/assets", it,
+            new { code = "OTO-KHO-01", name = "Xe ô tô 7 chỗ (giả lập)", typeId = carType.GetProperty("id").GetString(), departmentId = (string?)null, status = "InStock" });
+        Assert.True(assetStatus == HttpStatusCode.OK, car.ToString());
+        var carId = car.GetProperty("id").GetString();
+
+        var (createStatus, created) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/inspections", it,
+            new { assetIds = new[] { carId }, kind = "CompulsoryInsurance", intervalMonths = 12, dueDate = Day(10) });
+        Assert.True(createStatus == HttpStatusCode.OK, created.ToString());
+        var (_, voluntary) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/inspections", it,
+            new { assetIds = new[] { carId }, kind = "VoluntaryInsurance", intervalMonths = 12, dueDate = Day(-1) });
+        Assert.Equal(1, voluntary.GetProperty("created").GetInt32());
+
+        var (_, list) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/inspections?kind=CompulsoryInsurance", it);
+        var row = Assert.Single(list.GetProperty("items").EnumerateArray());
+        Assert.Equal(("OTO-KHO-01", "DueSoon", "Facility"), (row.GetProperty("assetCode").GetString(), row.GetProperty("state").GetString(), row.GetProperty("group").GetString()));
+        var (_, summary) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/inspections/summary?group=Facility", it);
+        Assert.Equal((1, 0, 1, 2), Counts(summary));
+
+        // Ghi gia hạn không gửi kết quả; gửi Không đạt thì bị từ chối ở ô kết quả.
+        var scheduleId = row.GetProperty("id").GetString();
+        var (failStatus, fail) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/equipment/inspections/{scheduleId}/results", technician,
+            new { performedOn = Day(0), result = "Fail", organization = "Công ty bảo hiểm (giả lập)" });
+        Assert.Equal(HttpStatusCode.BadRequest, failStatus);
+        Assert.Contains("result", fail.GetProperty("errors").EnumerateObject().Select(p => p.Name));
+        var (renewStatus, renewed) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/equipment/inspections/{scheduleId}/results", technician,
+            new { performedOn = Day(0), validUntil = Day(375), organization = "Công ty bảo hiểm (giả lập)", certificateNumber = "BH-0001" });
+        Assert.True(renewStatus == HttpStatusCode.OK, renewed.ToString());
+        var schedule = renewed.GetProperty("schedules").EnumerateArray().Single(s => s.GetProperty("kind").GetString() == "CompulsoryInsurance");
+        Assert.Equal((Day(375), "Valid", "Pass"), (schedule.GetProperty("dueDate").GetString(), schedule.GetProperty("state").GetString(), schedule.GetProperty("lastResult").GetString()));
+
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT s.Kind FROM dbo.EquipmentInspectionSchedules s WHERE s.AssetId = @id ORDER BY s.Kind; " +
+            "SELECT TOP (1) e.Description FROM dbo.EquipmentAssetEvents e WHERE e.AssetId = @id AND e.Kind = 'Inspection' ORDER BY e.AtUtc DESC";
+        command.Parameters.AddWithValue("@id", Guid.Parse(carId!));
+        await using var reader = await command.ExecuteReaderAsync();
+        var kinds = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            kinds.Add(reader.GetString(0));
+        }
+
+        Assert.Equal(["CompulsoryInsurance", "VoluntaryInsurance"], kinds);
+        Assert.True(await reader.NextResultAsync());
+        Assert.True(await reader.ReadAsync());
+        Assert.StartsWith("Bảo hiểm bắt buộc: cấp ngày", reader.GetString(0), StringComparison.Ordinal);
+    }
 }

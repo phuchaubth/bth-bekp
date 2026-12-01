@@ -12,10 +12,11 @@ import { formatDate } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { AddInspectionModal, EditInspectionModal, RecordInspectionModal } from './InspectionModals'
 import { InspectionDue, InspectionResultTag, InspectionStateTag, IntervalText } from './InspectionParts'
+import { inspectionTerms } from './inspectionTerms'
 
 /**
- * Kiểm định trên hồ sơ thiết bị (quyết định 74): các lịch (loại, chu kỳ, hạn, tình trạng), nút ghi kết quả, sửa, thêm lịch; các lần
- * kiểm định đã ghi (mới nhất trước) để tra giấy chứng nhận.
+ * Kiểm định, bảo hiểm trên hồ sơ thiết bị (quyết định 74, 77): các lịch (loại, chu kỳ, hạn, tình trạng), nút ghi kết quả (bảo hiểm:
+ * ghi gia hạn), sửa, thêm lịch; các lần đã ghi (mới nhất trước) để tra giấy chứng nhận.
  */
 export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { assetId: string; assetLabel: string; assetStatus: AssetStatus }) {
   const inspections = useAssetInspections(assetId)
@@ -35,7 +36,7 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
         row.lastPerformedOn && row.lastResult ? (
           <Space size={4} wrap>
             <span>{formatDate(row.lastPerformedOn)}</span>
-            <InspectionResultTag result={row.lastResult} />
+            {inspectionTerms(row.kind).insurance ? null : <InspectionResultTag result={row.lastResult} />}
           </Space>
         ) : (
           <Typography.Text type="secondary">Chưa ghi</Typography.Text>
@@ -47,8 +48,12 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
       render: (_, row) => (
         <Space size={4}>
           {data?.canRecord && row.isActive ? (
-            <Button size="small" onClick={() => setRecording(row)} aria-label={`Ghi kết quả ${INSPECTION_KIND_LABELS[row.kind].toLowerCase()}`}>
-              Ghi kết quả
+            <Button
+              size="small"
+              onClick={() => setRecording(row)}
+              aria-label={`${inspectionTerms(row.kind).record} ${INSPECTION_KIND_LABELS[row.kind].toLowerCase()}`}
+            >
+              {inspectionTerms(row.kind).record}
             </Button>
           ) : null}
           {data?.canManage ? (
@@ -64,9 +69,12 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
   const recordColumns: TableColumnsType<InspectionRecordItem> = [
     { title: 'Ngày', render: (_, row) => formatDate(row.performedOn) },
     { title: 'Loại', render: (_, row) => INSPECTION_KIND_LABELS[row.kind] },
-    { title: 'Kết quả', render: (_, row) => <InspectionResultTag result={row.result} /> },
+    {
+      title: 'Kết quả',
+      render: (_, row) => (inspectionTerms(row.kind).insurance ? 'Cấp mới, gia hạn' : <InspectionResultTag result={row.result} />),
+    },
     { title: 'Hiệu lực đến', render: (_, row) => (row.validUntil ? formatDate(row.validUntil) : '—') },
-    { title: 'Đơn vị thực hiện', dataIndex: 'organization' },
+    { title: 'Đơn vị, công ty bảo hiểm', dataIndex: 'organization' },
     { title: 'Số GCN/tem', render: (_, row) => row.certificateNumber ?? '—' },
     {
       title: 'Ghi chú',
@@ -84,7 +92,7 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
 
   return (
     <Card
-      title="Kiểm định, hiệu chuẩn"
+      title="Kiểm định, bảo hiểm"
       size="small"
       style={{ marginBottom: 16 }}
       extra={
@@ -107,7 +115,7 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
             loading={inspections.isPending}
             pagination={false}
             scroll={{ x: 'max-content' }}
-            locale={{ emptyText: 'Chưa có lịch kiểm định, hiệu chuẩn.' }}
+            locale={{ emptyText: 'Chưa có lịch kiểm định, bảo hiểm.' }}
           />
           {data && data.records.length > 0 ? (
             <>

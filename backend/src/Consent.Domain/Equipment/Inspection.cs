@@ -4,12 +4,13 @@ using Consent.Domain.Common;
 namespace Consent.Domain.Equipment;
 
 /// <summary>
-/// Loại kiểm tra định kỳ bắt buộc của thiết bị (quyết định 74), do đơn vị có thẩm quyền thực hiện và cấp giấy chứng nhận hoặc tem có
-/// thời hạn. Mỗi thiết bị có tối đa một lịch cho mỗi loại.
+/// Loại lịch có thời hạn của thiết bị: kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74) do đơn vị có thẩm quyền thực hiện và cấp giấy
+/// chứng nhận hoặc tem có thời hạn; bảo hiểm xe máy, xe ô tô (quyết định 77) do công ty bảo hiểm cấp giấy chứng nhận có thời hạn.
+/// Mỗi thiết bị có tối đa một lịch cho mỗi loại. Lưu trong CSDL theo tên (chuỗi), thêm loại không cần migration.
 /// </summary>
 public enum InspectionKind
 {
-    /// <summary>Kiểm định (an toàn, tính năng kỹ thuật; phương tiện đo; thiết bị áp lực…).</summary>
+    /// <summary>Kiểm định (an toàn, tính năng kỹ thuật; phương tiện đo; thiết bị áp lực; đăng kiểm xe…).</summary>
     Verification,
 
     /// <summary>Hiệu chuẩn.</summary>
@@ -17,6 +18,12 @@ public enum InspectionKind
 
     /// <summary>Kiểm xạ: đo kiểm tra an toàn bức xạ (thiết bị X-quang, CT…).</summary>
     RadiationSafety,
+
+    /// <summary>Bảo hiểm bắt buộc trách nhiệm dân sự của chủ xe cơ giới (xe máy, xe ô tô; quyết định 77).</summary>
+    CompulsoryInsurance,
+
+    /// <summary>Bảo hiểm tự nguyện của xe: vật chất xe, tai nạn người ngồi trên xe… (quyết định 77).</summary>
+    VoluntaryInsurance,
 }
 
 /// <summary>Kết luận của một lần kiểm định.</summary>
@@ -124,12 +131,14 @@ public sealed class InspectionSchedule : Entity, IAuditableEntity
     /// <summary>
     /// Ghi kết quả một lần kiểm định: ngày không sau hôm nay và không trước lần đã ghi; Đạt thì bắt buộc hiệu lực đến (sau ngày kiểm
     /// định, tối đa 10 năm) và đó là hạn tiếp theo; Không đạt thì hạn là chính ngày kiểm định. Lịch đang tạm ngưng phải theo dõi lại
-    /// trước.
+    /// trước. Bảo hiểm (quyết định 77): ghi lần cấp mới, gia hạn theo giấy chứng nhận (ngày cấp, hiệu lực đến), không có Không đạt.
     /// </summary>
     public InspectionRecord Record(InspectionRecordDetails details, RepairActor by, DateOnly today, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(details);
         ArgumentNullException.ThrowIfNull(by);
+        var insurance = IsInsurance(Kind);
+        var dateName = insurance ? "Ngày cấp" : "Ngày kiểm định";
         if (!IsActive)
         {
             throw new DomainException("Lịch kiểm định đang tạm ngưng: bật theo dõi lại trước khi ghi kết quả.");
@@ -140,14 +149,19 @@ public sealed class InspectionSchedule : Entity, IAuditableEntity
             throw new DomainException("Chọn kết quả Đạt hoặc Không đạt.");
         }
 
+        if (insurance && details.Result != InspectionResult.Pass)
+        {
+            throw new DomainException("Bảo hiểm chỉ ghi lần cấp mới, gia hạn (không có kết quả Không đạt).");
+        }
+
         if (details.PerformedOn > today)
         {
-            throw new DomainException("Ngày kiểm định không được sau hôm nay.");
+            throw new DomainException($"{dateName} không được sau hôm nay.");
         }
 
         if (LastPerformedOn is { } last && details.PerformedOn < last)
         {
-            throw new DomainException($"Ngày kiểm định không được trước lần đã ghi gần nhất ({Format(last)}).");
+            throw new DomainException($"{dateName} không được trước lần đã ghi gần nhất ({Format(last)}).");
         }
 
         DateOnly? validUntil = null;
@@ -160,7 +174,7 @@ public sealed class InspectionSchedule : Entity, IAuditableEntity
 
             if (until <= details.PerformedOn || until > details.PerformedOn.AddYears(MaxValidityYears))
             {
-                throw new DomainException($"Hiệu lực đến phải sau ngày kiểm định, tối đa {MaxValidityYears} năm.");
+                throw new DomainException($"Hiệu lực đến phải sau {EquipmentText.LowerFirst(dateName)}, tối đa {MaxValidityYears} năm.");
             }
 
             validUntil = until;
@@ -196,8 +210,13 @@ public sealed class InspectionSchedule : Entity, IAuditableEntity
         InspectionKind.Verification => "Kiểm định",
         InspectionKind.Calibration => "Hiệu chuẩn",
         InspectionKind.RadiationSafety => "Kiểm xạ",
+        InspectionKind.CompulsoryInsurance => "Bảo hiểm bắt buộc",
+        InspectionKind.VoluntaryInsurance => "Bảo hiểm tự nguyện",
         _ => kind.ToString(),
     };
+
+    /// <summary>Loại bảo hiểm (quyết định 77): ghi lần cấp mới, gia hạn, không có kết quả Không đạt.</summary>
+    public static bool IsInsurance(InspectionKind kind) => kind is InspectionKind.CompulsoryInsurance or InspectionKind.VoluntaryInsurance;
 
     public static string ResultLabel(InspectionResult result) => result == InspectionResult.Pass ? "Đạt" : "Không đạt";
 
@@ -262,7 +281,8 @@ public sealed class InspectionRecord : Entity, IAuditableEntity
 
     internal static InspectionRecord Create(InspectionSchedule schedule, InspectionRecordDetails details, RepairActor by, DateTimeOffset nowUtc)
     {
-        var organization = EquipmentText.Required(details.Organization, OrganizationMaxLength, "Đơn vị thực hiện");
+        var organization = EquipmentText.Required(
+            details.Organization, OrganizationMaxLength, InspectionSchedule.IsInsurance(schedule.Kind) ? "Công ty bảo hiểm" : "Đơn vị thực hiện");
         var certificate = EquipmentText.Optional(details.CertificateNumber, CertificateMaxLength, "Số giấy chứng nhận/tem");
         var note = EquipmentText.Multiline(details.Note, NoteMaxLength, "Ghi chú");
         var name = by.Name.Trim();

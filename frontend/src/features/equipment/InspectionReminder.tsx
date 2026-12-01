@@ -5,8 +5,8 @@ import { useAuth } from '../../auth/authContext'
 import { EQUIPMENT_PERMISSIONS } from './equipmentAccess'
 
 /**
- * Nhắc kiểm định ở trang Tổng quan (quyết định 74): tài khoản có quyền phân hệ trang thiết bị thấy số lịch quá hạn, không đạt, sắp
- * đến hạn trong phạm vi khoa của mình; không có lịch nào cần xử lý thì không hiện.
+ * Nhắc kiểm định, bảo hiểm ở trang Tổng quan (quyết định 74, 77): tài khoản có quyền phân hệ trang thiết bị thấy số lịch quá hạn,
+ * không đạt, sắp đến hạn trong phạm vi khoa của mình; không có lịch nào cần xử lý thì không hiện.
  */
 export function InspectionReminder() {
   const { hasPermission } = useAuth()
@@ -26,7 +26,7 @@ export function InspectionReminder() {
     <Alert
       type={s.overdue + s.failed > 0 ? 'warning' : 'info'}
       showIcon
-      title={`Kiểm định, hiệu chuẩn thiết bị: ${parts.join(', ')}.`}
+      title={`Kiểm định, bảo hiểm thiết bị: ${parts.join(', ')}.`}
       action={<Link to="/thiet-bi/kiem-dinh">Xem danh sách</Link>}
     />
   )

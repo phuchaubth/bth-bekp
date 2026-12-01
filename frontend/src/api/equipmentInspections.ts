@@ -4,20 +4,27 @@ import type { AssetStatus, EquipmentGroup } from './equipment'
 import { apiRequest } from './http'
 
 /**
- * Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74): lịch theo thiết bị (loại, chu kỳ, hạn tiếp theo), các lần kiểm định
- * theo giấy chứng nhận, nhắc quá hạn, không đạt, sắp đến hạn.
+ * Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74) và bảo hiểm xe máy, xe ô tô (quyết định 77): lịch theo thiết bị (loại, chu
+ * kỳ, hạn tiếp theo), các lần ghi theo giấy chứng nhận, nhắc quá hạn, không đạt, sắp đến hạn.
  */
-export type InspectionKind = 'Verification' | 'Calibration' | 'RadiationSafety'
+export type InspectionKind = 'Verification' | 'Calibration' | 'RadiationSafety' | 'CompulsoryInsurance' | 'VoluntaryInsurance'
 export type InspectionResult = 'Pass' | 'Fail'
 export type InspectionState = 'Valid' | 'DueSoon' | 'Overdue' | 'Failed' | 'Paused'
 export type InspectionView = 'Attention' | 'Active' | 'Paused' | 'All'
 
-export const INSPECTION_KINDS: InspectionKind[] = ['Verification', 'Calibration', 'RadiationSafety']
+export const INSPECTION_KINDS: InspectionKind[] = ['Verification', 'Calibration', 'RadiationSafety', 'CompulsoryInsurance', 'VoluntaryInsurance']
 
 export const INSPECTION_KIND_LABELS: Record<InspectionKind, string> = {
   Verification: 'Kiểm định',
   Calibration: 'Hiệu chuẩn',
   RadiationSafety: 'Kiểm xạ',
+  CompulsoryInsurance: 'Bảo hiểm bắt buộc',
+  VoluntaryInsurance: 'Bảo hiểm tự nguyện',
+}
+
+/** Bảo hiểm xe (quyết định 77): mỗi lần ghi là một lần cấp mới, gia hạn; không có kết quả Đạt/Không đạt. */
+export function isInsurance(kind: InspectionKind): boolean {
+  return kind === 'CompulsoryInsurance' || kind === 'VoluntaryInsurance'
 }
 
 export const INSPECTION_RESULT_LABELS: Record<InspectionResult, string> = {

@@ -266,7 +266,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
       </Form.Item>
       <Form.Item
         name="inspectionWarnDays"
-        label="Nhắc kiểm định, hiệu chuẩn trước (ngày)"
+        label="Nhắc kiểm định, bảo hiểm trước (ngày)"
         extra="Lịch có hạn trong bấy nhiêu ngày tới hiện ở mục Cần xử lý và được nhắc ở trang Tổng quan; 0 là chỉ nhắc từ ngày đến hạn."
         rules={[{ required: true, message: 'Nhập số ngày.' }]}
       >

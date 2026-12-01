@@ -109,7 +109,45 @@ public sealed class EquipmentInspectionDomainTests
     [Fact]
     public void Labels()
     {
-        Assert.Equal(["Kiểm định", "Hiệu chuẩn", "Kiểm xạ"], Enum.GetValues<InspectionKind>().Select(InspectionSchedule.KindLabel));
+        Assert.Equal(
+            ["Kiểm định", "Hiệu chuẩn", "Kiểm xạ", "Bảo hiểm bắt buộc", "Bảo hiểm tự nguyện"],
+            Enum.GetValues<InspectionKind>().Select(InspectionSchedule.KindLabel));
         Assert.Equal(("Đạt", "Không đạt"), (InspectionSchedule.ResultLabel(InspectionResult.Pass), InspectionSchedule.ResultLabel(InspectionResult.Fail)));
+        Assert.Equal(
+            [false, false, false, true, true],
+            Enum.GetValues<InspectionKind>().Select(InspectionSchedule.IsInsurance));
+    }
+
+    [Fact]
+    public void Insurance_RecordsRenewal_ValidityIsNextDue_NoFail_TermsOfIssueDateAndInsurer()
+    {
+        // Quyết định 77: bảo hiểm xe (bắt buộc, tự nguyện) dùng chung lịch; mỗi lần ghi là một lần cấp mới, gia hạn theo giấy chứng nhận.
+        var schedule = InspectionSchedule.Create(Guid.NewGuid(), InspectionKind.CompulsoryInsurance, 12, Today.AddDays(14), null, Now);
+        Assert.Equal(InspectionState.DueSoon, schedule.State(Today, 30));
+        string Error(InspectionRecordDetails details) => Assert.Throws<DomainException>(() => schedule.Record(details, Recorder, Today, Now)).Message;
+        InspectionRecordDetails Renewal(DateOnly issuedOn, DateOnly? until, string? insurer = "Công ty bảo hiểm (giả lập)") =>
+            new(issuedOn, InspectionResult.Pass, until, insurer, "BH-0001/2026", null);
+
+        Assert.Equal(
+            "Bảo hiểm chỉ ghi lần cấp mới, gia hạn (không có kết quả Không đạt).",
+            Error(new(Today, InspectionResult.Fail, null, "Công ty bảo hiểm (giả lập)", null, null)));
+        Assert.Equal("Ngày cấp không được sau hôm nay.", Error(Renewal(Today.AddDays(1), Today.AddYears(1))));
+        Assert.Equal("Hiệu lực đến phải sau ngày cấp, tối đa 10 năm.", Error(Renewal(Today, Today)));
+        Assert.Equal("Nhập công ty bảo hiểm.", Error(Renewal(Today, Today.AddYears(1), " ")));
+        Assert.Null(schedule.LastResult);
+
+        // Mua gia hạn sớm: hiệu lực mới nối tiếp hạn cũ (15/12/2026 → 15/12/2027) và là hạn tiếp theo.
+        var record = schedule.Record(Renewal(Today, Today.AddDays(14).AddYears(1)), Recorder, Today, Now);
+        Assert.Equal(
+            (InspectionKind.CompulsoryInsurance, InspectionResult.Pass, (DateOnly?)new DateOnly(2027, 12, 15), "Công ty bảo hiểm (giả lập)", "BH-0001/2026"),
+            (record.Kind, record.Result, record.ValidUntil, record.Organization, record.CertificateNumber));
+        Assert.Equal((new DateOnly(2027, 12, 15), InspectionState.Valid), (schedule.DueDate, schedule.State(Today, 30)));
+        Assert.Equal("Ngày cấp không được trước lần đã ghi gần nhất (01/12/2026).", Error(Renewal(Today.AddDays(-1), Today.AddYears(2))));
+
+        // Bảo hiểm tự nguyện cũng không ghi Không đạt.
+        var voluntary = InspectionSchedule.Create(Guid.NewGuid(), InspectionKind.VoluntaryInsurance, 12, Today.AddDays(-3), null, Now);
+        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30));
+        Assert.Throws<DomainException>(() => voluntary.Record(new(Today, InspectionResult.Fail, null, "Công ty (giả lập)", null, null), Recorder, Today, Now));
+        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30));
     }
 }

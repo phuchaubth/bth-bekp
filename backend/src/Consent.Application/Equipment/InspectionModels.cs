@@ -3,7 +3,7 @@ using Consent.Shared;
 
 namespace Consent.Application.Equipment;
 
-/// <summary>Kho lịch kiểm định và các lần kiểm định (quyết định 74).</summary>
+/// <summary>Kho lịch kiểm định, bảo hiểm (quyết định 74, 77) và các lần ghi.</summary>
 public interface IInspectionRepository
 {
     void Add(InspectionSchedule schedule);
@@ -146,7 +146,8 @@ public sealed record UpdateInspectionScheduleRequest(int? IntervalMonths, DateOn
 
 /// <summary>
 /// Ghi kết quả một lần kiểm định; <paramref name="MarkBroken"/>: không đạt thì chuyển thiết bị sang Hỏng (thiết bị đang sử dụng
-/// hoặc trong kho) để khoa ngừng dùng.
+/// hoặc trong kho) để khoa ngừng dùng. Bảo hiểm (quyết định 77): ghi lần cấp mới, gia hạn; <paramref name="PerformedOn"/> là ngày
+/// cấp giấy chứng nhận, <paramref name="Organization"/> là công ty bảo hiểm, <paramref name="Result"/> không cần gửi (không có Không đạt).
 /// </summary>
 public sealed record RecordInspectionRequest(
     DateOnly? PerformedOn,

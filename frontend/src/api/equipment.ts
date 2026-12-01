@@ -51,7 +51,7 @@ export const ASSET_EVENT_LABELS: Record<AssetEventKind, string> = {
   Transfer: 'Điều chuyển',
   Disposal: 'Thanh lý',
   Inventory: 'Kiểm kê',
-  Inspection: 'Kiểm định',
+  Inspection: 'Kiểm định, bảo hiểm',
 }
 
 /**

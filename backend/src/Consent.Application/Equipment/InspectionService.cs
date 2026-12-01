@@ -13,7 +13,8 @@ namespace Consent.Application.Equipment;
 /// Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74): phòng quản lý thiết bị lập lịch cho một hoặc nhiều thiết bị (loại, chu kỳ,
 /// hạn tiếp theo), sửa, tạm ngưng; phòng quản lý hoặc kỹ thuật viên ghi kết quả theo giấy chứng nhận (đạt thì hạn mới là ngày hiệu
 /// lực đến; không đạt thì có thể chuyển thiết bị sang Hỏng). Phần mềm nhắc lịch quá hạn, không đạt, sắp đến hạn (số ngày nhắc trước
-/// trong tham số) trên trang Kiểm định, hồ sơ thiết bị, dashboard và trang Tổng quan. Khoa xem lịch của thiết bị khoa mình.
+/// trong tham số) trên trang Kiểm định, hồ sơ thiết bị, dashboard và trang Tổng quan. Khoa xem lịch của thiết bị khoa mình. Bảo hiểm
+/// xe máy, xe ô tô (quyết định 77) dùng chung lịch: ghi lần cấp mới, gia hạn theo giấy chứng nhận (không có kết quả Không đạt).
 /// </summary>
 public sealed class InspectionService(
     IInspectionRepository inspections,
@@ -153,7 +154,11 @@ public sealed class InspectionService(
 
         if (request.DueDate is not { } due)
         {
-            return Error.ValidationField("dueDate", "Nhập hạn kiểm định tiếp theo (ngày hết hiệu lực của giấy chứng nhận đang có).");
+            return Error.ValidationField(
+                "dueDate",
+                InspectionSchedule.IsInsurance(kind)
+                    ? "Nhập ngày hết hạn bảo hiểm (theo giấy chứng nhận đang có)."
+                    : "Nhập hạn kiểm định tiếp theo (ngày hết hiệu lực của giấy chứng nhận đang có).");
         }
 
         var assets = await equipment.ListAssetsAsync(ids, cancellationToken).ConfigureAwait(false);
@@ -333,19 +338,21 @@ public sealed class InspectionService(
             return Error.BusinessRule("equipment.rule", "Thiết bị đã thanh lý, không ghi kết quả kiểm định được nữa.");
         }
 
+        // Bảo hiểm (quyết định 77): không chọn kết quả, mỗi lần ghi là một lần cấp mới, gia hạn.
+        var insurance = InspectionSchedule.IsInsurance(schedule.Kind);
         if (request.PerformedOn is not { } performedOn)
         {
-            return Error.ValidationField("performedOn", "Nhập ngày kiểm định.");
+            return Error.ValidationField("performedOn", insurance ? "Nhập ngày cấp giấy chứng nhận bảo hiểm." : "Nhập ngày kiểm định.");
         }
 
-        if (request.Result is not { } result || !Enum.IsDefined(result))
+        if ((request.Result ?? (insurance ? InspectionResult.Pass : null)) is not { } result || !Enum.IsDefined(result))
         {
             return Error.ValidationField("result", "Chọn kết quả Đạt hoặc Không đạt.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Organization))
         {
-            return Error.ValidationField("organization", "Nhập đơn vị thực hiện.");
+            return Error.ValidationField("organization", insurance ? "Nhập công ty bảo hiểm." : "Nhập đơn vị thực hiện.");
         }
 
         var now = clock.UtcNow;
@@ -366,9 +373,11 @@ public sealed class InspectionService(
         }
 
         inspections.Add(record);
-        var text = $"{InspectionLabels.Kind(record.Kind)}: {EquipmentText.LowerFirst(InspectionLabels.Result(record.Result))} ngày {Format(record.PerformedOn)}"
+        var text = (insurance
+                ? $"{InspectionLabels.Kind(record.Kind)}: cấp ngày {Format(record.PerformedOn)}"
+                : $"{InspectionLabels.Kind(record.Kind)}: {EquipmentText.LowerFirst(InspectionLabels.Result(record.Result))} ngày {Format(record.PerformedOn)}")
             + (record.ValidUntil is { } until ? $", hiệu lực đến {Format(until)}" : string.Empty)
-            + $"; đơn vị {record.Organization}"
+            + (insurance ? $"; công ty {record.Organization}" : $"; đơn vị {record.Organization}")
             + (record.CertificateNumber is { } number ? $"; số {number}" : string.Empty)
             + ".";
         if (result == InspectionResult.Fail && request.MarkBroken == true && asset.Status is AssetStatus.InUse or AssetStatus.InStock)
@@ -394,11 +403,12 @@ public sealed class InspectionService(
 
     /// <summary>Ô của lỗi quy tắc khi ghi kết quả (để giao diện báo đúng ô).</summary>
     private static string FieldOf(string message) =>
-        message.StartsWith("Ngày kiểm định", StringComparison.Ordinal) ? "performedOn"
+        message.StartsWith("Ngày kiểm định", StringComparison.Ordinal) || message.StartsWith("Ngày cấp", StringComparison.Ordinal) ? "performedOn"
         : message.StartsWith("Hiệu lực", StringComparison.Ordinal) || message.StartsWith("Nhập ngày hiệu lực", StringComparison.Ordinal) ? "validUntil"
-        : message.StartsWith("Đơn vị", StringComparison.Ordinal) || message.StartsWith("Nhập đơn vị", StringComparison.Ordinal) ? "organization"
+        : message.StartsWith("Đơn vị", StringComparison.Ordinal) || message.StartsWith("Nhập đơn vị", StringComparison.Ordinal)
+            || message.StartsWith("Công ty bảo hiểm", StringComparison.Ordinal) || message.StartsWith("Nhập công ty", StringComparison.Ordinal) ? "organization"
         : message.StartsWith("Số giấy", StringComparison.Ordinal) ? "certificateNumber"
-        : message.StartsWith("Chọn kết quả", StringComparison.Ordinal) ? "result"
+        : message.StartsWith("Chọn kết quả", StringComparison.Ordinal) || message.StartsWith("Bảo hiểm chỉ ghi", StringComparison.Ordinal) ? "result"
         : message.StartsWith("Lịch kiểm định đang tạm ngưng", StringComparison.Ordinal) ? "performedOn"
         : "note";
 

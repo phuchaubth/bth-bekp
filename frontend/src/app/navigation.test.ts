@@ -137,7 +137,7 @@ describe('navigation', () => {
   it('trang thiết bị: mọi quyền thiết bị thấy Dashboard, Tài sản, Sửa chữa, Bảo trì định kỳ, Kiểm định, Điều chuyển; phòng quản lý, kỹ thuật viên, lãnh đạo thấy Kiểm kê, Thanh lý; chỉ phòng quản lý thấy Danh mục và tham số (quyết định 70, 74, 75)', () => {
     const equipment = (granted: string[]) =>
       filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Trang thiết bị')?.children?.map((c) => c.label)
-    const everyone = ['Dashboard', 'Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Kiểm định', 'Điều chuyển']
+    const everyone = ['Dashboard', 'Tài sản', 'Sửa chữa', 'Bảo trì định kỳ', 'Kiểm định, bảo hiểm', 'Điều chuyển']
 
     expect(equipment([Permissions.EquipmentReport])).toEqual(everyone)
     expect(equipment([Permissions.EquipmentApprove])).toEqual(everyone)

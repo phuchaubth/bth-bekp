@@ -839,6 +839,16 @@ Thêm nhóm thứ ba **HCQT** cho tài sản, thiết bị do Phòng Hành chín
 2. Phòng HCQT vào **Danh mục và tham số** thêm các loại nhóm **HCQT** (ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc, `TU` Tủ hồ sơ; không đánh dấu **có ổ lưu trữ**), rồi lập hồ sơ hoặc **Nhập Excel** (mục 5.21). Mỗi tài sản một hồ sơ, một tem QR.
 3. Ở **Kiểm định**, thêm lịch loại **Kiểm định** cho thang máy, nồi hơi, bình chịu áp lực, xe ô tô (đăng kiểm); ở **Bảo trì định kỳ**, lập kế hoạch bảo dưỡng điều hòa, máy phát điện, bình chữa cháy.
 
+### 5.24. Trang thiết bị: hạn bảo hiểm xe máy, xe ô tô (quyết định 77)
+
+Trang **Kiểm định** đổi tên **Kiểm định, bảo hiểm** và có thêm hai loại lịch **Bảo hiểm bắt buộc** (trách nhiệm dân sự của chủ xe), **Bảo hiểm tự nguyện** (vật chất xe, tai nạn người ngồi trên xe…). Bảo hiểm dùng chung lịch, nhắc, dashboard, dải nhắc ở trang Tổng quan và tham số **Nhắc kiểm định, bảo hiểm trước** (mặc định 30 ngày) với kiểm định; ghi **Ghi gia hạn** (ngày cấp, hiệu lực đến, công ty bảo hiểm, số giấy chứng nhận), không có Đạt/Không đạt (hướng dẫn sử dụng, mục 13.8). **Không có migration**: loại lịch lưu dạng chữ trong cột `Kind` của bảng `EquipmentInspectionSchedules`, `EquipmentInspectionRecords` (thêm ở mục 5.22), giá trị mới là `CompulsoryInsurance`, `VoluntaryInsurance`. Không cần cấu hình thêm, không có vai trò mới.
+
+Sau khi cài, Phòng HCQT (hoặc người quản lý xe):
+
+1. Lập hồ sơ các xe nếu chưa có (loại nhóm **HCQT**, ví dụ `OTO` Xe ô tô, `XM` Xe máy; mục 5.23).
+2. Ở **Kiểm định, bảo hiểm** → **Thêm lịch**: chọn các xe, loại **Bảo hiểm bắt buộc** (và **Bảo hiểm tự nguyện** nếu xe có mua), thời hạn (tháng), ngày hết hạn theo giấy chứng nhận đang có. Đăng kiểm xe ô tô vẫn là loại **Kiểm định**.
+3. Khi mua bảo hiểm mới: bấm **Ghi gia hạn** ở dòng lịch hoặc thẻ **Kiểm định, bảo hiểm** trên hồ sơ xe.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).

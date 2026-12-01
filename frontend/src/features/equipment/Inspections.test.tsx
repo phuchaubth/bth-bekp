@@ -45,7 +45,7 @@ const summary = (overrides: Partial<InspectionSummary> = {}): InspectionSummary 
 
 const listOf = (items: InspectionListItem[]) => ({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
 
-describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
+describe('Kiểm định, bảo hiểm (quyết định 74, 77)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -82,7 +82,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     })
     renderApp('/thiet-bi/kiem-dinh')
 
-    expect(await screen.findByRole('heading', { name: 'Kiểm định, hiệu chuẩn' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Kiểm định, bảo hiểm' })).toBeInTheDocument()
     const tile = (label: string) => screen.getByRole('group', { name: label })
     await waitFor(() => expect(within(tile('Quá hạn')).getByText('1')).toBeInTheDocument())
     expect(within(tile('Không đạt')).getByText('1')).toBeInTheDocument()
@@ -105,12 +105,12 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     await choose(user, document.body, 'Nhóm thiết bị', 'Y tế')
     await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/inspections')?.search).toContain('group=Medical'))
     expect(lastCall(calls, 'GET', '/api/v1/equipment/inspections/summary')?.search).toBe('?group=Medical')
-    await choose(user, document.body, 'Loại kiểm định', 'Hiệu chuẩn')
+    await choose(user, document.body, 'Loại lịch', 'Hiệu chuẩn')
     await waitFor(() => expect(lastCall(calls, 'GET', '/api/v1/equipment/inspections')?.search).toContain('kind=Calibration'))
 
     // Thêm lịch cho hai thiết bị cùng loại, chu kỳ, hạn.
-    await user.click(screen.getByRole('button', { name: /Thêm lịch kiểm định/ }))
-    const dialog = await dialogTitled('Thêm lịch kiểm định')
+    await user.click(screen.getByRole('button', { name: /Thêm lịch$/ }))
+    const dialog = await dialogTitled('Thêm lịch kiểm định, bảo hiểm')
     await user.click(within(dialog).getByLabelText('Thiết bị'))
     await user.click(await screen.findByTitle('DEMO-PC-02 · Máy tính điều dưỡng (giả lập) (Khoa Nội tổng hợp)'))
     await user.click(await screen.findByTitle('DEMO-MTH-01 · Máy thở 01 (giả lập) (Khoa Nội tổng hợp)'))
@@ -129,7 +129,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
         note: null,
       }),
     )
-    expect(await screen.findByText('Đã thêm 2 lịch kiểm định.')).toBeInTheDocument()
+    expect(await screen.findByText('Đã thêm 2 lịch kiểm xạ.')).toBeInTheDocument()
   })
 
   it('kỹ thuật viên ghi kết quả từ danh sách: đạt gợi ý hiệu lực theo chu kỳ; không đạt mặc định chuyển Hỏng', { timeout: 30_000 }, async () => {
@@ -145,7 +145,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
 
     // Kỹ thuật viên không thêm, không sửa lịch.
     await screen.findByRole('link', { name: 'DEMO-XQ-01' })
-    expect(screen.queryByRole('button', { name: /Thêm lịch kiểm định/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Thêm lịch$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sửa lịch DEMO-XQ-01' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Ghi kết quả DEMO-XQ-01' }))
@@ -186,6 +186,91 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     )
   })
 
+  it('bảo hiểm xe (quyết định 77): thêm lịch bảo hiểm bắt buộc, chữ theo bảo hiểm; ghi gia hạn không có Đạt/Không đạt, hiệu lực nối tiếp hạn cũ', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const car = row({
+      id: 'i-oto',
+      assetId: 'a-oto',
+      assetCode: 'DEMO-OTO-01',
+      assetName: 'Xe ô tô 7 chỗ (giả lập)',
+      typeName: 'Xe ô tô',
+      group: 'Facility',
+      departmentId: null,
+      departmentName: null,
+      assetStatus: 'InStock',
+      kind: 'CompulsoryInsurance',
+      intervalMonths: 12,
+      dueDate: day(14),
+      daysLeft: 14,
+      state: 'DueSoon',
+      lastPerformedOn: day(-351),
+      lastResult: 'Pass',
+      lastCertificateNumber: 'BH-01/2025',
+    })
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'GET /api/v1/equipment/inspections': listOf([car]),
+      'GET /api/v1/equipment/inspections/summary': summary({ overdue: 0, failed: 0, dueSoon: 1, active: 1 }),
+      'GET /api/v1/equipment/assets': page([item({ id: 'a-oto', code: 'DEMO-OTO-01', name: 'Xe ô tô 7 chỗ (giả lập)', group: 'Facility', typeName: 'Xe ô tô' })]),
+      'POST /api/v1/equipment/inspections': { created: 1 },
+      'POST /api/v1/equipment/inspections/i-oto/results': { assetId: 'a-oto', schedules: [], records: [], canManage: true, canRecord: true, warnDays: 30 },
+    })
+    renderApp('/thiet-bi/kiem-dinh')
+
+    // Dòng bảo hiểm: loại Bảo hiểm bắt buộc, lần gần nhất không có nhãn Đạt, nút Ghi gia hạn.
+    const carRow = (await screen.findByRole('link', { name: 'DEMO-OTO-01' })).closest('tr') as HTMLElement
+    expect(within(carRow).getByText('Bảo hiểm bắt buộc')).toBeInTheDocument()
+    expect(within(carRow).getByText('Số BH-01/2025')).toBeInTheDocument()
+    expect(within(carRow).queryByText('Đạt')).not.toBeInTheDocument()
+    expect(within(carRow).queryByRole('button', { name: 'Ghi kết quả DEMO-OTO-01' })).not.toBeInTheDocument()
+
+    // Thêm lịch: chọn Bảo hiểm bắt buộc thì nhãn đổi theo bảo hiểm.
+    await user.click(screen.getByRole('button', { name: /Thêm lịch$/ }))
+    let dialog = await dialogTitled('Thêm lịch kiểm định, bảo hiểm')
+    expect(within(dialog).getByLabelText('Hạn kiểm định tiếp theo')).toBeInTheDocument()
+    await user.click(within(dialog).getByText('Bảo hiểm bắt buộc'))
+    expect(within(dialog).getByText(/trách nhiệm dân sự của chủ xe máy, xe ô tô/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Thời hạn bảo hiểm (tháng)')).toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText('Thiết bị'))
+    await user.click(await screen.findByTitle('DEMO-OTO-01 · Xe ô tô 7 chỗ (giả lập) (Khoa Nội tổng hợp)'))
+    await user.type(within(dialog).getByLabelText('Ngày hết hạn bảo hiểm'), `${show(14)}{Enter}`)
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm lịch' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/equipment/inspections')?.body).toEqual({
+        assetIds: ['a-oto'],
+        kind: 'CompulsoryInsurance',
+        intervalMonths: 12,
+        dueDate: day(14),
+        note: null,
+      }),
+    )
+    expect(await screen.findByText('Đã thêm 1 lịch bảo hiểm bắt buộc.')).toBeInTheDocument()
+
+    // Ghi gia hạn: không có Kết quả; mua sớm thì hiệu lực gợi ý nối tiếp hạn cũ (hạn cũ cộng 12 tháng).
+    await user.click(within(carRow).getByRole('button', { name: 'Ghi gia hạn DEMO-OTO-01' }))
+    dialog = await dialogTitled('Ghi gia hạn bảo hiểm bắt buộc')
+    expect(within(dialog).queryByText('Không đạt')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: /Chuyển thiết bị sang Hỏng/ })).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Ngày cấp giấy chứng nhận')).toBeInTheDocument()
+    expect(within(dialog).getByDisplayValue(dayjs().add(14, 'day').add(12, 'month').format('DD/MM/YYYY'))).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Công ty bảo hiểm'), 'Công ty bảo hiểm (giả lập)')
+    await user.type(within(dialog).getByLabelText('Số giấy chứng nhận bảo hiểm'), 'BH-02/2026')
+    await user.click(within(dialog).getByRole('button', { name: 'Ghi gia hạn' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/equipment/inspections/i-oto/results')?.body).toEqual({
+        performedOn: day(0),
+        result: 'Pass',
+        validUntil: dayjs().add(14, 'day').add(12, 'month').format('YYYY-MM-DD'),
+        organization: 'Công ty bảo hiểm (giả lập)',
+        certificateNumber: 'BH-02/2026',
+        note: null,
+        markBroken: false,
+      }),
+    )
+    expect(await screen.findByText('Đã ghi gia hạn bảo hiểm.')).toBeInTheDocument()
+  })
+
   it('khoa xem lịch của khoa, không có nút thao tác; danh sách trống có lời nhắn', { timeout: 30_000 }, async () => {
     mockApi({
       ...baseRoutes(nurseSession()),
@@ -194,7 +279,7 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     })
     renderApp('/thiet-bi/kiem-dinh')
     expect(await screen.findByText('Không có lịch nào quá hạn, không đạt hay sắp đến hạn.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Thêm lịch kiểm định/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Thêm lịch$/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Khoa')).not.toBeInTheDocument()
   })
 
@@ -262,14 +347,19 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     })
     renderApp('/thiet-bi/tai-san/a-1')
 
-    const card = (await screen.findByText('Kiểm định, hiệu chuẩn')).closest('.ant-card') as HTMLElement
+    // Menu bên trái cũng có chữ "Kiểm định, bảo hiểm": chờ thẻ trên hồ sơ hiện rồi lấy đúng thẻ đó.
+    const card = await waitFor(() => {
+      const found = screen.getAllByText('Kiểm định, bảo hiểm').map((el) => el.closest('.ant-card')).find((el) => el !== null)
+      if (!found) throw new Error('Chưa có thẻ Kiểm định, bảo hiểm trên hồ sơ.')
+      return found as HTMLElement
+    })
     expect(await within(card).findByText('còn 15 ngày')).toBeInTheDocument()
     expect(within(card).getByText('Sắp đến hạn')).toBeInTheDocument()
     expect(within(card).getByText('Các lần đã ghi')).toBeInTheDocument()
     expect(within(card).getByText('Trung tâm kiểm định (giả lập)')).toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: /Thêm lịch/ }))
-    let dialog = await dialogTitled('Thêm lịch kiểm định')
+    let dialog = await dialogTitled('Thêm lịch kiểm định, bảo hiểm')
     expect(within(dialog).getByText('DEMO-PC-02 · Máy tính điều dưỡng (giả lập)')).toBeInTheDocument()
     expect(within(dialog).queryByLabelText('Thiết bị')).not.toBeInTheDocument()
     await user.type(within(dialog).getByLabelText('Hạn kiểm định tiếp theo'), `${show(60)}{Enter}`)
@@ -293,14 +383,14 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     await waitFor(() => expect(lastCall(calls, 'DELETE', '/api/v1/equipment/inspections/s-hc')).toBeDefined())
   })
 
-  it('trang Tổng quan nhắc kiểm định khi có lịch cần xử lý; không có thì không hiện', { timeout: 30_000 }, async () => {
+  it('trang Tổng quan nhắc kiểm định, bảo hiểm khi có lịch cần xử lý; không có thì không hiện', { timeout: 30_000 }, async () => {
     mockApi({
       ...baseRoutes(technicianSession()),
       ...equipmentRoutes,
       'GET /api/v1/equipment/inspections/summary': summary({ overdue: 2, failed: 0, dueSoon: 3 }),
     })
     const { unmount } = renderApp('/')
-    expect(await screen.findByText('Kiểm định, hiệu chuẩn thiết bị: 2 quá hạn, 3 sắp đến hạn (trong 30 ngày tới).')).toBeInTheDocument()
+    expect(await screen.findByText('Kiểm định, bảo hiểm thiết bị: 2 quá hạn, 3 sắp đến hạn (trong 30 ngày tới).')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem danh sách' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh')
     unmount()
     vi.restoreAllMocks()
@@ -308,6 +398,6 @@ describe('Kiểm định, hiệu chuẩn (quyết định 74)', () => {
     mockApi({ ...baseRoutes(technicianSession()), ...equipmentRoutes })
     renderApp('/')
     expect(await screen.findByRole('heading', { name: 'Tổng quan' })).toBeInTheDocument()
-    expect(screen.queryByText(/Kiểm định, hiệu chuẩn thiết bị/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Kiểm định, bảo hiểm thiết bị/)).not.toBeInTheDocument()
   })
 })

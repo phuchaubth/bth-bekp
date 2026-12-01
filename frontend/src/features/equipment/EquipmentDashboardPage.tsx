@@ -114,7 +114,8 @@ export function EquipmentDashboardPage() {
       count: d.repairsAwaitingAcceptance,
       to: href('/thiet-bi/sua-chua', { xem: 'AwaitingAcceptance', nhom: group }),
     },
-    { key: 'inspections-overdue', label: 'Kiểm định quá hạn', count: inspections.overdue, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
+    // Quyết định 77: lịch gồm cả hạn bảo hiểm xe (bảo hiểm không có Không đạt).
+    { key: 'inspections-overdue', label: 'Kiểm định, bảo hiểm quá hạn', count: inspections.overdue, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
     { key: 'inspections-failed', label: 'Kiểm định không đạt', count: inspections.failed, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
     { key: 'maintenance-overdue', label: 'Bảo trì quá hạn', count: d.maintenanceOverdue, to: href('/thiet-bi/bao-tri', { xem: 'Overdue' }) },
     { key: 'broken', label: 'Thiết bị hỏng, chưa sửa', count: status('Broken'), to: href('/thiet-bi/tai-san', { tt: 'Broken', nhom: group }) },
@@ -201,7 +202,7 @@ export function EquipmentDashboardPage() {
           {tile('Thiết bị', d.assets, `Nguyên giá ${formatMoney(d.totalCost)}`)}
           {tile('Sửa chữa đang mở', d.repairsOpen, `${d.repairsOverdue} quá hạn, ${d.repairsAwaitingAcceptance} chờ nghiệm thu`)}
           {tile(
-            'Kiểm định cần xử lý',
+            'Kiểm định, bảo hiểm cần xử lý',
             inspections.overdue + inspections.failed + inspections.dueSoon,
             `${inspections.overdue} quá hạn, ${inspections.failed} không đạt, ${inspections.dueSoon} sắp đến hạn (${inspections.warnDays} ngày)`,
           )}
@@ -210,7 +211,7 @@ export function EquipmentDashboardPage() {
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
           <Col xs={24} xl={16}>
             <Card
-              title="Kiểm định, hiệu chuẩn cần xử lý"
+              title="Kiểm định, bảo hiểm cần xử lý"
               size="small"
               extra={<Link to={href('/thiet-bi/kiem-dinh', { nhom: group })}>Xem tất cả</Link>}
               style={{ height: '100%' }}

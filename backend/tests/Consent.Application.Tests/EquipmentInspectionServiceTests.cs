@@ -257,6 +257,67 @@ public sealed class EquipmentInspectionServiceTests
     }
 
     [Fact]
+    public async Task Insurance_VehicleRenewal_NoResultNeeded_FailRejected_InsurerTerms_ListedAndCountedWithInspections()
+    {
+        // Quyết định 77: bảo hiểm xe máy, xe ô tô dùng chung lịch; ghi gia hạn không chọn kết quả; nhắc như kiểm định.
+        var car = EquipmentType.Create("OTO", "Xe ô tô", hasStorage: false, 15, _ctx.Clock.UtcNow, EquipmentGroup.Facility);
+        var motorbike = EquipmentType.Create("XM", "Xe máy", hasStorage: false, 10, _ctx.Clock.UtcNow, EquipmentGroup.Facility);
+        _ctx.Store.EquipmentTypes.AddRange([car, motorbike]);
+        var van = AddAsset("OTO-01", car, null, AssetStatus.InStock);
+        var scooter = AddAsset("XM-01", motorbike, null, AssetStatus.InStock);
+        var xray = AddAsset("XQ-01", _xray, _imaging);
+
+        ActAsManager();
+        var service = _ctx.CreateInspectionService();
+        var missingDue = (await service.CreateAsync(new([van.Id], InspectionKind.CompulsoryInsurance, 12, null, null), CancellationToken.None)).Error!;
+        Assert.Equal("Nhập ngày hết hạn bảo hiểm (theo giấy chứng nhận đang có).", Assert.Single(missingDue.FieldErrors!["dueDate"]));
+        Ok(await service.CreateAsync(new([van.Id, scooter.Id], InspectionKind.CompulsoryInsurance, 12, Today.AddDays(14), null), CancellationToken.None));
+        Ok(await service.CreateAsync(new([van.Id], InspectionKind.VoluntaryInsurance, 12, Today.AddDays(-2), null), CancellationToken.None));
+        Ok(await service.CreateAsync(new([xray.Id], InspectionKind.Verification, 12, Today.AddDays(5), null), CancellationToken.None));
+        Assert.Contains(
+            "Thêm lịch bảo hiểm bắt buộc: chu kỳ 12 tháng, hạn 15/12/2026.",
+            _ctx.Store.AssetEvents.Where(e => e.AssetId == van.Id).Select(e => e.Description));
+
+        // Danh sách cần xử lý gồm cả bảo hiểm (hết hạn, sắp hết hạn) và kiểm định; lọc theo loại; số liệu đếm chung.
+        Assert.Equal(
+            ["OTO-01:VoluntaryInsurance", "XQ-01:Verification", "OTO-01:CompulsoryInsurance", "XM-01:CompulsoryInsurance"],
+            Ok(await service.ListAsync(new(null), CancellationToken.None)).Items.Select(i => $"{i.AssetCode}:{i.Kind}"));
+        Assert.Equal(
+            ["OTO-01", "XM-01"],
+            Ok(await service.ListAsync(new(null, Kind: InspectionKind.CompulsoryInsurance), CancellationToken.None)).Items.Select(i => i.AssetCode).Order(StringComparer.Ordinal));
+        Assert.Equal((1, 0, 3, 4), Counts(Ok(await service.SummaryAsync(null, CancellationToken.None))));
+        Assert.Equal((1, 0, 2, 3), Counts(Ok(await service.SummaryAsync(EquipmentGroup.Facility, CancellationToken.None))));
+
+        // Ghi gia hạn: không cần kết quả; chữ báo lỗi theo bảo hiểm; không đạt bị từ chối.
+        var compulsory = Ok(await service.ForAssetAsync(van.Id, CancellationToken.None)).Schedules.Single(x => x.Kind == InspectionKind.CompulsoryInsurance);
+        RecordInspectionRequest Renewal(DateOnly? issuedOn, DateOnly? until, string? insurer = "Công ty bảo hiểm (giả lập)") =>
+            new(issuedOn, null, until, insurer, "BH-0001/2026", null, null);
+        Assert.Equal(
+            "Nhập ngày cấp giấy chứng nhận bảo hiểm.",
+            Assert.Single((await service.RecordAsync(compulsory.Id, Renewal(null, Today.AddYears(1)), CancellationToken.None)).Error!.FieldErrors!["performedOn"]));
+        Assert.Equal(
+            "Nhập công ty bảo hiểm.",
+            Assert.Single((await service.RecordAsync(compulsory.Id, Renewal(Today, Today.AddYears(1), " "), CancellationToken.None)).Error!.FieldErrors!["organization"]));
+        Assert.Equal(
+            "Ngày cấp không được sau hôm nay.",
+            Assert.Single((await service.RecordAsync(compulsory.Id, Renewal(Today.AddDays(1), Today.AddYears(1)), CancellationToken.None)).Error!.FieldErrors!["performedOn"]));
+        Assert.Equal(
+            "Bảo hiểm chỉ ghi lần cấp mới, gia hạn (không có kết quả Không đạt).",
+            Assert.Single((await service.RecordAsync(
+                compulsory.Id, Renewal(Today, null) with { Result = InspectionResult.Fail, MarkBroken = true }, CancellationToken.None)).Error!.FieldErrors!["result"]));
+        Assert.Equal(AssetStatus.InStock, _ctx.Store.Assets.Single(a => a.Id == van.Id).Status);
+        Assert.Empty(_ctx.Store.InspectionRecords);
+
+        var renewed = Ok(await service.RecordAsync(compulsory.Id, Renewal(Today, new DateOnly(2027, 12, 15)), CancellationToken.None));
+        var schedule = renewed.Schedules.Single(x => x.Kind == InspectionKind.CompulsoryInsurance);
+        Assert.Equal((new DateOnly(2027, 12, 15), InspectionState.Valid, InspectionResult.Pass), (schedule.DueDate, schedule.State, schedule.LastResult));
+        Assert.Equal(
+            "Bảo hiểm bắt buộc: cấp ngày 01/12/2026, hiệu lực đến 15/12/2027; công ty Công ty bảo hiểm (giả lập); số BH-0001/2026.",
+            _ctx.Store.AssetEvents.Where(e => e.AssetId == van.Id).OrderBy(e => e.AtUtc).Last().Description);
+        Assert.Equal((1, 0, 2, 4), Counts(Ok(await service.SummaryAsync(null, CancellationToken.None))));
+    }
+
+    [Fact]
     public async Task Record_Fail_WithoutMarkBroken_KeepsStatus_UnderRepairNeverChanged()
     {
         var monitor = AddAsset("MON-01", _monitor, _ward);

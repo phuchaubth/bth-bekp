@@ -25,6 +25,7 @@ import { GROUP_OPTIONS, parseGroup } from './equipmentGroups'
 import { EquipmentGroupTag, WAREHOUSE_LABEL } from './EquipmentParts'
 import { AddInspectionModal, EditInspectionModal, RecordInspectionModal } from './InspectionModals'
 import { InspectionDue, InspectionResultTag, InspectionStateTag, IntervalText } from './InspectionParts'
+import { inspectionTerms } from './inspectionTerms'
 
 const PAGE_SIZE = 20
 const VIEWS: InspectionView[] = ['Attention', 'Active', 'Paused', 'All']
@@ -49,9 +50,10 @@ function asSchedule(row: InspectionListItem): InspectionScheduleItem {
 }
 
 /**
- * Kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74): số lịch quá hạn, không đạt, sắp đến hạn (theo tham số số ngày nhắc trước), danh
- * sách cần xử lý theo hạn; lọc khoa, nhóm thiết bị, loại kiểm định. Phòng quản lý thiết bị thêm lịch cho nhiều thiết bị, sửa, tạm
- * ngưng; phòng quản lý, kỹ thuật viên ghi kết quả. Khoa xem lịch của thiết bị khoa mình.
+ * Kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74) và bảo hiểm xe máy, xe ô tô (quyết định 77): số lịch quá hạn, không đạt, sắp đến
+ * hạn (theo tham số số ngày nhắc trước), danh sách cần xử lý theo hạn; lọc khoa, nhóm thiết bị, loại lịch. Phòng quản lý thiết bị
+ * thêm lịch cho nhiều thiết bị, sửa, tạm ngưng; phòng quản lý, kỹ thuật viên ghi kết quả (bảo hiểm: ghi gia hạn). Khoa xem lịch của
+ * thiết bị khoa mình.
  */
 export function InspectionsPage() {
   const [params, setParams] = useSearchParams()
@@ -135,7 +137,8 @@ export function InspectionsPage() {
         row.lastPerformedOn && row.lastResult ? (
           <Space size={4} wrap>
             <span>{formatDate(row.lastPerformedOn)}</span>
-            <InspectionResultTag result={row.lastResult} />
+            {/* Bảo hiểm: lần ghi là lần cấp mới, gia hạn (không có Đạt/Không đạt). */}
+            {inspectionTerms(row.kind).insurance ? null : <InspectionResultTag result={row.lastResult} />}
             {row.lastCertificateNumber ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {`Số ${row.lastCertificateNumber}`}
@@ -163,8 +166,8 @@ export function InspectionsPage() {
             render: (_: unknown, row: InspectionListItem) => (
               <Flex vertical gap={4} align="start">
                 {canRecord && row.state !== 'Paused' ? (
-                  <Button size="small" onClick={() => setRecording(row)} aria-label={`Ghi kết quả ${row.assetCode}`}>
-                    Ghi kết quả
+                  <Button size="small" onClick={() => setRecording(row)} aria-label={`${inspectionTerms(row.kind).record} ${row.assetCode}`}>
+                    {inspectionTerms(row.kind).record}
                   </Button>
                 ) : null}
                 {access.manage ? (
@@ -184,18 +187,19 @@ export function InspectionsPage() {
   return (
     <>
       <PageHeader
-        title="Kiểm định, hiệu chuẩn"
+        title="Kiểm định, bảo hiểm"
         extra={
           access.manage ? (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
-              Thêm lịch kiểm định
+              Thêm lịch
             </Button>
           ) : null
         }
       />
       <Typography.Paragraph type="secondary">
-        Lịch kiểm định, hiệu chuẩn, kiểm xạ của từng thiết bị: phần mềm nhắc lịch quá hạn, không đạt và sắp đến hạn
-        {s ? ` (trong ${s.warnDays} ngày tới)` : ''}. Ghi kết quả theo giấy chứng nhận thì hạn mới tự tính theo ngày hiệu lực.
+        Lịch kiểm định, hiệu chuẩn, kiểm xạ và hạn bảo hiểm xe (bắt buộc, tự nguyện) của từng thiết bị: phần mềm nhắc lịch quá hạn,
+        không đạt và sắp đến hạn{s ? ` (trong ${s.warnDays} ngày tới)` : ''}. Ghi kết quả, ghi gia hạn theo giấy chứng nhận thì hạn mới
+        tự tính theo ngày hiệu lực.
       </Typography.Paragraph>
       {summary.isError ? <Alert type="error" showIcon title={errorMessage(summary.error)} style={{ marginBottom: 16 }} /> : null}
       <Busy busy={summary.isFetching}>
@@ -236,7 +240,7 @@ export function InspectionsPage() {
             placeholder="Mã, tên, serial, số giấy chứng nhận"
             style={{ width: 300, maxWidth: '100%' }}
             onSearch={(value) => setParam({ q: value.trim() || undefined })}
-            aria-label="Tìm lịch kiểm định"
+            aria-label="Tìm lịch kiểm định, bảo hiểm"
           />
           {placeOptions.length > 1 ? (
             <Select
@@ -263,11 +267,11 @@ export function InspectionsPage() {
           <Select
             allowClear
             placeholder="Mọi loại"
-            style={{ minWidth: 140 }}
+            style={{ minWidth: 170 }}
             options={INSPECTION_KINDS.map((k) => ({ value: k, label: INSPECTION_KIND_LABELS[k] }))}
             value={kind}
             onChange={(value: string | undefined) => setParam({ loai: value })}
-            aria-label="Loại kiểm định"
+            aria-label="Loại lịch"
           />
         </Flex>
         {list.isError ? <Alert type="error" showIcon title={errorMessage(list.error)} style={{ marginBottom: 16 }} /> : null}
@@ -291,7 +295,7 @@ export function InspectionsPage() {
               view === 'Attention'
                 ? 'Không có lịch nào quá hạn, không đạt hay sắp đến hạn.'
                 : access.manage
-                  ? 'Chưa có lịch nào khớp bộ lọc. Bấm Thêm lịch kiểm định để lập.'
+                  ? 'Chưa có lịch nào khớp bộ lọc. Bấm Thêm lịch để lập.'
                   : 'Không có lịch nào khớp bộ lọc.',
           }}
         />

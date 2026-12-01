@@ -100,8 +100,8 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(within(tile('Thiết bị')).getByText('Nguyên giá 2.167.000.000 đ')).toBeInTheDocument()
     expect(within(tile('Sửa chữa đang mở')).getByText('6')).toBeInTheDocument()
     expect(within(tile('Sửa chữa đang mở')).getByText('3 quá hạn, 2 chờ nghiệm thu')).toBeInTheDocument()
-    expect(within(tile('Kiểm định cần xử lý')).getByText('4')).toBeInTheDocument()
-    expect(within(tile('Kiểm định cần xử lý')).getByText('1 quá hạn, 1 không đạt, 2 sắp đến hạn (30 ngày)')).toBeInTheDocument()
+    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('4')).toBeInTheDocument()
+    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('1 quá hạn, 1 không đạt, 2 sắp đến hạn (30 ngày)')).toBeInTheDocument()
     expect(within(tile('Bảo trì chưa làm')).getByText('1 quá hạn')).toBeInTheDocument()
     expect(screen.getByText(/Số liệu toàn bệnh viện; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
 
@@ -147,7 +147,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(router.state.location.search).toBe('?nhom=Medical')
     expect(screen.getByText(/Số liệu toàn bệnh viện, nhóm Y tế; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
     expect(screen.queryByText('Theo nhóm')).not.toBeInTheDocument()
-    expect(within(list('Cần chú ý')).getByRole('link', { name: 'Kiểm định quá hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
+    expect(within(list('Cần chú ý')).getByRole('link', { name: 'Kiểm định, bảo hiểm quá hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
     await user.click(within(list('Theo trạng thái')).getByRole('link', { name: 'Đang sử dụng' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/thiet-bi/tai-san'))
@@ -177,7 +177,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(within(attention).queryByText(/Hết bảo hành trong/)).not.toBeInTheDocument()
     expect(within(attention).getByText('Phiếu sửa chữa quá hạn')).toBeInTheDocument()
     expect(within(attention).queryByRole('link', { name: 'Phiếu sửa chữa quá hạn' })).not.toBeInTheDocument()
-    expect(within(attention).queryByRole('link', { name: 'Kiểm định quá hạn' })).not.toBeInTheDocument()
+    expect(within(attention).queryByRole('link', { name: 'Kiểm định, bảo hiểm quá hạn' })).not.toBeInTheDocument()
   })
 
   it('mở từ địa chỉ ?nhom=Facility: lọc nhóm HCQT (quyết định 76), nút nhóm có đủ Tất cả, CNTT, Y tế, HCQT', async () => {
