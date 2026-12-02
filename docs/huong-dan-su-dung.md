@@ -2207,7 +2207,7 @@ Khi cài mới, danh mục **trống**: QLCL nhập danh mục theo phụ lục 
 
 ## 13. Trang thiết bị
 
-Menu **Trang thiết bị** quản lý thiết bị CNTT (máy tính, máy in, thiết bị mạng…), thiết bị y tế (máy X-quang, monitor theo dõi, máy thở…) và tài sản, thiết bị do Phòng Hành chính quản trị quản lý (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…) của bệnh viện (quyết định 70, 72, 74, 75, 76, 77): dashboard, hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
+Menu **Trang thiết bị** quản lý thiết bị CNTT (máy tính, máy in, thiết bị mạng…), thiết bị y tế (máy X-quang, monitor theo dõi, máy thở…) và tài sản, thiết bị do Phòng Hành chính quản trị quản lý (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…) của bệnh viện (quyết định 70, 72, 74, 75, 76, 77, 82): dashboard, hồ sơ và cấu hình từng tài sản, xuất và nhập danh sách bằng Excel, tem QR dán trên máy, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển giữa các khoa, thanh lý. Mọi việc trên một thiết bị đều ghi vào **lý lịch thiết bị** (mục 13.1).
 
 Mỗi loại thiết bị thuộc nhóm **CNTT**, **Y tế** hoặc **HCQT** (mục 13.7). **Phòng quản lý thiết bị** trong mục này là Phòng CNTT (thiết bị CNTT), Phòng Vật tư – Thiết bị y tế (Phòng VT-TBYT, thiết bị y tế) hoặc Phòng Hành chính quản trị (Phòng HCQT, tài sản và thiết bị nhóm HCQT): ba phòng dùng chung các trang và quyền của phân hệ, mỗi phòng chọn ô **Nhóm thiết bị** (hoặc nút **CNTT**, **Y tế**, **HCQT** ở Dashboard) để xem thiết bị của mình. Khoa báo hỏng điều hòa, thang máy… cũng bằng nút **Báo hỏng** như máy tính (mục 13.2); phiếu thuộc nhóm của thiết bị nên Phòng HCQT lọc nhóm **HCQT** là thấy.
 
@@ -2358,35 +2358,79 @@ Phòng quản lý thiết bị **Hủy hồ sơ** khi chưa ghi giảm (tài s�
 
 **Trang thiết bị** → **Danh mục và tham số**:
 
-- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **nhóm** (**CNTT**, **Y tế** hoặc **HCQT**; loại có từ trước là CNTT, phòng quản lý sửa nhóm ở đây), **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ. Loại đã dùng thì không xóa, hết dùng thì ngưng. Thêm thiết bị y tế: thêm các loại nhóm **Y tế** (ví dụ `XQ` Máy X-quang, `MON` Monitor theo dõi, `MTH` Máy thở) rồi lập hồ sơ hoặc nhập Excel như thiết bị CNTT. Tài sản của Phòng HCQT: thêm các loại nhóm **HCQT** (ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc, `TU` Tủ hồ sơ), mỗi cái một hồ sơ, một tem QR (bàn ghế cùng loại cũng lập từng cái, nhập nhanh bằng Excel).
-- Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần), **nhắc kiểm định, bảo hiểm trước** bao nhiêu ngày (mặc định 30; 0 là chỉ nhắc từ ngày đến hạn).
+- Thẻ **Loại thiết bị**: mã loại (dùng trong mã tài sản tự sinh), tên, **nhóm** (**CNTT**, **Y tế** hoặc **HCQT**; loại có từ trước là CNTT, phòng quản lý sửa nhóm ở đây), **có ổ lưu trữ** (bắt buộc tháo ổ khi thanh lý), tuổi thọ, **cần theo dõi** (các lịch kiểm định, bảo hiểm mà thiết bị của loại phải có, xem dưới). Loại đã dùng thì không xóa, hết dùng thì ngưng. Thêm thiết bị y tế: thêm các loại nhóm **Y tế** (ví dụ `XQ` Máy X-quang, `MON` Monitor theo dõi, `MTH` Máy thở) rồi lập hồ sơ hoặc nhập Excel như thiết bị CNTT. Tài sản của Phòng HCQT: thêm các loại nhóm **HCQT** (ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc, `TU` Tủ hồ sơ), mỗi cái một hồ sơ, một tem QR (bàn ghế cùng loại cũng lập từng cái, nhập nhanh bằng Excel).
+- Thẻ **Tham số tài sản**: mẫu mã tự sinh (`{LOAI}` mã loại, `{KHOA}` tên viết tắt khoa, trong kho là `KHO`, `{NAM}`, `{NAM2}`, `{STT:n}` số thứ tự n chữ số), tự sinh mã khi để trống, báo sắp hết bảo hành trước bao nhiêu ngày, **điều chuyển cần lãnh đạo duyệt từ tổng nguyên giá** (mặc định 30.000.000 đ; 0 là phiếu nào cũng cần), **nhắc kiểm định, bảo hiểm trước** bao nhiêu ngày (mặc định 30: lịch có hạn trong bấy nhiêu ngày tới là **Gần hạn**; 0 là chỉ nhắc từ ngày đến hạn), **báo đến hạn trước** bao nhiêu ngày (mặc định 7: lịch có hạn trong bấy nhiêu ngày tới, kể cả hôm nay, là **Đến hạn**, mức nhắc cao hơn; không được nhiều hơn số ngày nhắc trước; 0 là chỉ ngày hết hạn).
 - Thẻ **Sửa chữa**: hạn xử lý theo mức ưu tiên, hệ số và cách tính cho khoa trọng yếu, giờ làm việc, thứ làm việc, dừng đồng hồ khi chờ linh kiện, số ngày tự nghiệm thu; danh sách **khoa trọng yếu**, **ngày nghỉ**.
+
+**Cần theo dõi (kiểm định, bảo hiểm)** (quyết định 82): ở hộp **Thêm loại thiết bị** hoặc **Sửa** loại, đánh dấu các lịch mà mọi thiết bị thuộc loại này phải có: **Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**, **Bảo hiểm bắt buộc**, **Bảo hiểm tự nguyện**. Ví dụ máy X-quang: Kiểm định, Kiểm xạ; máy thở: Kiểm định; bơm tiêm điện, monitor theo dõi: Hiệu chuẩn; thang máy: Kiểm định; xe máy: Bảo hiểm bắt buộc; xe ô tô: Kiểm định (đăng kiểm), Bảo hiểm bắt buộc, Bảo hiểm tự nguyện. Loại không cần (máy tính, bàn ghế…) để trống.
+
+- Chỉ lập được lịch loại đã đánh dấu (mục 13.8): khi **Thêm lịch**, ô chọn thiết bị chỉ có thiết bị thuộc loại cần lịch đó mà chưa có lịch.
+- Thiết bị thuộc loại đã đánh dấu mà chưa có lịch hiện ở **Kiểm định, bảo hiểm** → **Chưa lập lịch** để phòng quản lý thiết bị lập.
+- Bỏ đánh dấu: lịch đã lập vẫn theo dõi, nhắc như cũ (không cần nữa thì tạm ngưng ở hồ sơ thiết bị); chỉ không lập thêm được lịch loại đó, thiết bị không còn ở **Chưa lập lịch**.
+- Cột **Cần theo dõi** của bảng loại thiết bị ghi các lịch đã đánh dấu (**Không cần** khi để trống); bấm biểu tượng lọc ở đầu cột để xem riêng các loại có lịch cần theo dõi.
+- Máy đã dùng từ trước gói có quyết định 82: khi cài, phần mềm tự đánh dấu cho mỗi loại các lịch mà thiết bị của loại đó đang có (kể cả lịch tạm ngưng), nên lịch cũ và việc lập lịch như trước không bị ảnh hưởng. Phòng quản lý thiết bị rà lại cột **Cần theo dõi**, đánh dấu thêm loại còn thiếu.
+
+![Thẻ Loại thiết bị](huong-dan-su-dung/tb-18-loai-thiet-bi.png)
+
+*Hình 13.11. Thẻ Loại thiết bị, cột Cần theo dõi: xe ô tô cần kiểm định và hai loại bảo hiểm, máy X-quang cần kiểm định và kiểm xạ, máy tính không cần (giả lập).*
+
+![Sửa loại thiết bị](huong-dan-su-dung/tb-19-sua-loai-thiet-bi.png)
+
+*Hình 13.12. Sửa loại Bơm tiêm điện: đánh dấu Hiệu chuẩn ở Cần theo dõi (giả lập).*
 
 ![Tham số tài sản](huong-dan-su-dung/tb-08-tham-so.png)
 
-*Hình 13.11. Tham số tài sản, gồm ngưỡng lãnh đạo duyệt điều chuyển; máy thử đã đổi ngưỡng từ 30.000.000 đ thành 10.000.000 đ (giả lập).*
+*Hình 13.13. Tham số tài sản: nhắc kiểm định, bảo hiểm trước 30 ngày (Gần hạn), báo đến hạn trước 7 ngày (Đến hạn), ngưỡng lãnh đạo duyệt điều chuyển (giả lập).*
 
 ### 13.8. Kiểm định, hiệu chuẩn, kiểm xạ, bảo hiểm xe
 
-Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định kỳ (nhất là thiết bị y tế; tài sản HCQT như thang máy, nồi hơi, bình chịu áp lực, xe ô tô) có **lịch** theo từng thiết bị: loại (**Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**; xe máy, xe ô tô còn có **Bảo hiểm bắt buộc**, **Bảo hiểm tự nguyện**, quyết định 77; mỗi thiết bị một lịch mỗi loại), chu kỳ (tháng), **hạn tiếp theo** (ngày hết hiệu lực của giấy chứng nhận đang có). Bấm **Trang thiết bị** → **Kiểm định, bảo hiểm**:
+Thiết bị phải kiểm định, hiệu chuẩn hoặc kiểm xạ định kỳ (nhất là thiết bị y tế; tài sản HCQT như thang máy, nồi hơi, bình chịu áp lực, xe ô tô) có **lịch** theo từng thiết bị: loại (**Kiểm định**, **Hiệu chuẩn**, **Kiểm xạ**; xe máy, xe ô tô còn có **Bảo hiểm bắt buộc**, **Bảo hiểm tự nguyện**, quyết định 77; mỗi thiết bị một lịch mỗi loại), chu kỳ (tháng), **hạn tiếp theo** (ngày hết hiệu lực của giấy chứng nhận đang có). Lịch chỉ lập cho thiết bị thuộc loại đã ghi **cần theo dõi** loại lịch đó ở **Danh mục và tham số** (mục 13.7, quyết định 82). Bấm **Trang thiết bị** → **Kiểm định, bảo hiểm**.
 
-- Ô số liệu: **Quá hạn**, **Không đạt** (sửa rồi kiểm định lại), **Sắp đến hạn** (trong số ngày nhắc trước ở tham số, mặc định 30), **Đang theo dõi**.
-- Các nhóm **Cần xử lý** (quá hạn, không đạt, sắp đến hạn; hạn sớm nhất trước), **Đang theo dõi**, **Tạm ngưng**, **Tất cả**; tìm theo mã, tên, serial, số giấy chứng nhận; lọc khoa, nhóm thiết bị, loại kiểm định.
-- Trang **Tổng quan** của tài khoản có quyền phân hệ hiện dải nhắc khi có lịch quá hạn, không đạt hoặc sắp đến hạn, bấm **Xem danh sách** để mở trang này. Khoa thấy lịch của thiết bị khoa mình.
+Phần mềm chia lịch đang theo dõi thành các mức theo hạn (quyết định 82); số ngày theo tham số ở mục 13.7:
+
+| Mức (màu nhãn) | Khi nào | Việc cần làm |
+|---|---|---|
+| **Hết hạn** (đỏ) | Đã qua hạn mà chưa ghi lần mới | Kiểm định, mua bảo hiểm ngay, rồi ghi kết quả hoặc ghi gia hạn |
+| **Đến hạn** (cam) | Hạn trong 7 ngày tới, kể cả hôm nay (tham số **Báo đến hạn trước**) | Liên hệ đơn vị kiểm định, công ty bảo hiểm, làm ngay trong tuần |
+| **Gần hạn** (vàng) | Hạn trong 30 ngày tới (tham số **Nhắc kiểm định, bảo hiểm trước**) | Chuẩn bị, đặt lịch với đơn vị kiểm định, công ty bảo hiểm |
+| **Không đạt** (đỏ) | Lần ghi gần nhất không đạt | Sửa rồi kiểm định lại |
+| **Còn hạn** (xanh) | Hạn còn xa hơn số ngày nhắc trước | Không cần làm gì |
+
+Lịch **Tạm ngưng** không bị nhắc.
+
+- Ô số liệu: **Hết hạn**, **Đến hạn**, **Gần hạn**, **Không đạt**, **Chưa lập lịch** (thiết bị cần mà chưa có lịch), **Đang theo dõi** (lịch chưa tạm ngưng).
+- Các mục **Cần xử lý** (hết hạn, đến hạn, gần hạn, không đạt; hạn sớm nhất trước), **Chưa lập lịch**, **Đang theo dõi**, **Tạm ngưng**, **Tất cả**; tìm theo mã, tên, serial, số giấy chứng nhận; lọc khoa, nhóm thiết bị, loại lịch.
+- Trang **Tổng quan** của tài khoản có quyền phân hệ hiện dải nhắc khi có lịch hết hạn, đến hạn, gần hạn hoặc không đạt, ví dụ *Kiểm định, bảo hiểm thiết bị: 5 hết hạn, 1 đến hạn (trong 7 ngày tới), 5 gần hạn (trong 30 ngày tới), 1 không đạt, 2 chưa lập lịch.* Bấm **Xem danh sách** để mở trang này. Số lịch chưa lập chỉ nhắc tài khoản phòng quản lý thiết bị (người lập lịch). Khoa thấy lịch của thiết bị khoa mình.
 
 ![Kiểm định, hiệu chuẩn](huong-dan-su-dung/tb-12-kiem-dinh.png)
 
-*Hình 13.12. Lịch kiểm định cần xử lý: quá hạn, không đạt, sắp đến hạn (giả lập).*
+*Hình 13.14. Mục Cần xử lý: sáu ô số liệu; lịch hết hạn, không đạt (đỏ), đến hạn trong 7 ngày (cam), gần hạn (vàng), hạn sớm nhất trước (giả lập).*
 
-**Thêm lịch** (phòng quản lý thiết bị): bấm **Thêm lịch**, chọn một hoặc nhiều thiết bị (gõ mã, tên để tìm), loại, chu kỳ, hạn kiểm định tiếp theo (theo tem, giấy chứng nhận đang có), ghi chú. Ở hồ sơ thiết bị, thẻ **Kiểm định, bảo hiểm** cũng có nút **Thêm lịch**. Phần mềm không lập trùng loại cho một thiết bị, không lập cho thiết bị đã thanh lý.
+**Chưa lập lịch**: thiết bị (chưa thanh lý) thuộc loại đã ghi cần theo dõi mà chưa có lịch loại đó, mỗi dòng một thiết bị và một lịch còn thiếu (cột **Cần lập lịch**), xếp theo mã thiết bị; lọc khoa, nhóm thiết bị, loại lịch, tìm theo mã, tên, serial. Phòng quản lý thiết bị bấm **Lập lịch** ở dòng: hộp **Thêm lịch** mở với thiết bị và loại lịch chọn sẵn, nhập chu kỳ và hạn theo giấy chứng nhận đang có (thiết bị mới: ngày phải kiểm định lần đầu). Khoa xem được thiết bị của khoa mình và báo phòng quản lý thiết bị lập lịch. Lịch tạm ngưng vẫn tính là đã lập.
+
+![Chưa lập lịch](huong-dan-su-dung/tb-21-chua-lap-lich.png)
+
+*Hình 13.15. Mục Chưa lập lịch: hai thiết bị thuộc loại cần hiệu chuẩn chưa có lịch, nút Lập lịch ở từng dòng (giả lập).*
+
+**Thêm lịch** (phòng quản lý thiết bị): bấm **Thêm lịch**, chọn **Loại** trước rồi chọn một hoặc nhiều thiết bị ở ô **Thiết bị** (gõ mã, tên, serial để tìm): ô này chỉ có thiết bị thuộc loại đã ghi cần loại lịch đang chọn mà chưa có lịch đó (đổi loại thì chọn lại thiết bị). Nhập chu kỳ, hạn kiểm định tiếp theo (theo tem, giấy chứng nhận đang có), ghi chú. Phần mềm không lập trùng loại cho một thiết bị, không lập cho thiết bị đã thanh lý, không lập loại lịch mà loại thiết bị chưa ghi cần (báo mã loại cần đánh dấu ở **Danh mục và tham số**).
+
+![Thêm lịch](huong-dan-su-dung/tb-20-them-lich.png)
+
+*Hình 13.16. Thêm lịch: chọn Hiệu chuẩn, ô Thiết bị chỉ có thiết bị thuộc loại cần hiệu chuẩn mà chưa có lịch hiệu chuẩn (giả lập).*
+
+Trên hồ sơ thiết bị, thẻ **Kiểm định, bảo hiểm** ghi các lịch mà loại thiết bị cần theo dõi. Thiếu lịch nào thì có khung vàng **Chưa lập lịch …**; phòng quản lý thiết bị bấm **Thêm lịch** ở thẻ (nút chỉ có khi còn thiếu lịch, chỉ chọn được loại còn thiếu). Loại chưa ghi cần lịch nào thì thẻ ghi *Loại thiết bị này chưa ghi cần kiểm định, bảo hiểm*.
+
+![Thẻ Kiểm định, bảo hiểm trên hồ sơ thiết bị](huong-dan-su-dung/tb-22-ho-so-kiem-dinh.png)
+
+*Hình 13.17. Hồ sơ bơm tiêm điện: loại thiết bị cần hiệu chuẩn, chưa lập lịch hiệu chuẩn (giả lập).*
 
 Tài sản HCQT: đăng kiểm xe ô tô, kiểm định an toàn thang máy, nồi hơi, bình chịu áp lực đều chọn loại **Kiểm định**, hạn tiếp theo theo tem kiểm định hoặc giấy chứng nhận đăng kiểm. Việc bảo dưỡng định kỳ (vệ sinh điều hòa, chạy thử máy phát điện, kiểm tra bình chữa cháy) lập ở **Bảo trì định kỳ** (mục 13.3).
 
 **Bảo hiểm xe máy, xe ô tô** (quyết định 77) dùng chung trang này:
 
-- **Thêm lịch**: chọn loại **Bảo hiểm bắt buộc** (trách nhiệm dân sự của chủ xe, xe nào cũng phải có) hoặc **Bảo hiểm tự nguyện** (vật chất xe, tai nạn người ngồi trên xe…), **thời hạn bảo hiểm** (tháng; thường 12, bảo hiểm bắt buộc xe máy có thể 24, 36), **ngày hết hạn bảo hiểm** theo giấy chứng nhận đang có. Chọn nhiều xe cùng lúc được nếu cùng thời hạn, cùng ngày hết hạn.
+- **Thêm lịch** (loại xe máy, xe ô tô đã ghi cần các loại bảo hiểm này, mục 13.7): chọn loại **Bảo hiểm bắt buộc** (trách nhiệm dân sự của chủ xe, xe nào cũng phải có) hoặc **Bảo hiểm tự nguyện** (vật chất xe, tai nạn người ngồi trên xe…), **thời hạn bảo hiểm** (tháng; thường 12, bảo hiểm bắt buộc xe máy có thể 24, 36), **ngày hết hạn bảo hiểm** theo giấy chứng nhận đang có. Chọn nhiều xe cùng lúc được nếu cùng thời hạn, cùng ngày hết hạn.
 - **Ghi gia hạn** (thay cho Ghi kết quả) khi đã mua bảo hiểm mới: **ngày cấp giấy chứng nhận** (không sau hôm nay), **hiệu lực đến**, **công ty bảo hiểm**, **số giấy chứng nhận bảo hiểm**. Bảo hiểm không có Đạt, Không đạt. Mua gia hạn trước khi hết hạn thì phần mềm gợi ý hiệu lực nối tiếp hạn cũ (hạn cũ cộng thời hạn); sửa theo giấy chứng nhận.
-- Phần mềm nhắc **sắp đến hạn**, **quá hạn** như kiểm định (cùng số ngày nhắc trước ở tham số, ô số liệu, trang Tổng quan, Dashboard). Lọc **Loại lịch** để chỉ xem bảo hiểm, lọc **Nhóm thiết bị** HCQT để xem mọi hạn của Phòng HCQT (hình 13.16, 13.17 ở mục 13.10).
+- Phần mềm nhắc **gần hạn**, **đến hạn**, **hết hạn** như kiểm định (cùng tham số, ô số liệu, trang Tổng quan, Dashboard). Lọc **Loại lịch** để chỉ xem bảo hiểm, lọc **Nhóm thiết bị** HCQT để xem mọi hạn của Phòng HCQT (hình 13.21, 13.22 ở mục 13.10).
 
 **Ghi kết quả** (phòng quản lý thiết bị, kỹ thuật viên), khi có giấy chứng nhận hoặc biên bản: bấm **Ghi kết quả** ở dòng lịch (hoặc ở thẻ trên hồ sơ thiết bị), ghi ngày kiểm định, **Đạt** hoặc **Không đạt**, **hiệu lực đến** (phần mềm gợi ý ngày kiểm định cộng chu kỳ, sửa theo giấy chứng nhận), đơn vị thực hiện, số giấy chứng nhận hoặc số tem, ghi chú.
 
@@ -2396,29 +2440,29 @@ Tài sản HCQT: đăng kiểm xe ô tô, kiểm định an toàn thang máy, n�
 
 ![Ghi kết quả kiểm định](huong-dan-su-dung/tb-13-ghi-ket-qua-kiem-dinh.png)
 
-*Hình 13.13. Ghi kết quả theo giấy chứng nhận, hiệu lực gợi ý theo chu kỳ (giả lập).*
+*Hình 13.18. Ghi kết quả theo giấy chứng nhận, hiệu lực gợi ý theo chu kỳ (giả lập).*
 
-**Sửa lịch** (phòng quản lý thiết bị): đổi chu kỳ, hạn, ghi chú; **tạm ngưng theo dõi** khi thiết bị không dùng (cất kho dài ngày, gửi hãng) để không bị nhắc, dùng lại thì bật theo dõi. Lịch lập nhầm (chưa ghi lần nào) thì **Xóa** được; lịch đã có kết quả thì giữ để tra lại. Mọi thao tác ghi vào lý lịch thiết bị (sự kiện **Kiểm định, bảo hiểm**) và nhật ký hệ thống.
+**Sửa lịch** (phòng quản lý thiết bị): đổi chu kỳ, hạn, ghi chú; **tạm ngưng theo dõi** khi thiết bị không dùng (cất kho dài ngày, gửi hãng) để không bị nhắc (lịch tạm ngưng vẫn tính là đã lập, thiết bị không hiện ở **Chưa lập lịch**), dùng lại thì bật theo dõi. Lịch lập nhầm (chưa ghi lần nào) thì **Xóa** được; lịch đã có kết quả thì giữ để tra lại. Mọi thao tác ghi vào lý lịch thiết bị (sự kiện **Kiểm định, bảo hiểm**) và nhật ký hệ thống.
 
 ### 13.9. Dashboard trang thiết bị
 
 Bấm **Trang thiết bị** → **Dashboard** (mọi tài khoản có quyền phân hệ; khoa xem số liệu thiết bị của khoa mình, phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo xem toàn viện). Nút **Tất cả**, **CNTT**, **Y tế**, **HCQT** ở góc trên chọn nhóm thiết bị. Số liệu không tính thiết bị đã thanh lý.
 
-- Bốn ô: **Thiết bị** (kèm tổng nguyên giá), **Sửa chữa đang mở** (số quá hạn, chờ nghiệm thu), **Kiểm định, bảo hiểm cần xử lý** (quá hạn, không đạt, sắp đến hạn), **Bảo trì chưa làm** (số quá hạn).
+- Bốn ô: **Thiết bị** (kèm tổng nguyên giá), **Sửa chữa đang mở** (số quá hạn, chờ nghiệm thu), **Kiểm định, bảo hiểm cần xử lý** (số lịch hết hạn, đến hạn, gần hạn, không đạt; có thiết bị cần mà chưa lập lịch thì ghi thêm số lịch chưa lập), **Bảo trì chưa làm** (số quá hạn).
 - **Kiểm định, bảo hiểm cần xử lý**: 8 lịch có hạn sớm nhất; **Xem tất cả** mở trang Kiểm định, bảo hiểm.
-- **Cần chú ý**: phiếu sửa chữa quá hạn, sửa xong chờ khoa nghiệm thu, kiểm định, bảo hiểm quá hạn, kiểm định không đạt, bảo trì quá hạn, thiết bị hỏng chưa sửa, hết bảo hành trong số ngày ở tham số, đã quá tuổi thọ dự kiến của loại, chờ thanh lý. Bấm tên dòng (khi số lớn hơn 0) để mở danh sách đã lọc sẵn.
+- **Cần chú ý**: phiếu sửa chữa quá hạn, sửa xong chờ khoa nghiệm thu, kiểm định, bảo hiểm hết hạn, đến hạn, kiểm định không đạt, thiết bị cần kiểm định, bảo hiểm chưa lập lịch, bảo trì quá hạn, thiết bị hỏng chưa sửa, hết bảo hành trong số ngày ở tham số, đã quá tuổi thọ dự kiến của loại, chờ thanh lý. Bấm tên dòng (khi số lớn hơn 0) để mở danh sách đã lọc sẵn.
 - **Sửa chữa 12 tháng gần đây**: số phiếu báo hỏng (theo tháng báo) và hoàn thành (theo tháng báo hoàn thành) từng tháng; di chuột lên cột để xem số.
 - **Thiết bị** theo nhóm, trạng thái, loại, khoa (loại, khoa: 10 dòng nhiều nhất); bấm tên dòng mở danh sách tài sản đã lọc.
 
 ![Dashboard trang thiết bị](huong-dan-su-dung/tb-14-dashboard.png)
 
-*Hình 13.14. Dashboard trang thiết bị, tất cả các nhóm (giả lập).*
+*Hình 13.19. Dashboard trang thiết bị, tất cả các nhóm: ô Kiểm định, bảo hiểm cần xử lý ghi số hết hạn, đến hạn, gần hạn, không đạt và số chưa lập lịch (giả lập).*
 
 ### 13.10. Tài sản, thiết bị của Phòng HCQT
 
 Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQT** (điều hòa, máy phát điện, thang máy, xe ô tô, bàn ghế, tủ…) trên cùng các trang như thiết bị CNTT và thiết bị y tế (quyết định 76). Vai trò **Phòng HCQT (tài sản)** làm việc của phòng quản lý thiết bị, **Nhân viên kỹ thuật HCQT** làm việc của kỹ thuật viên (bảng đầu mục 13).
 
-1. **Danh mục và tham số** → **Thêm loại thiết bị**: nhóm **HCQT**, ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc (không bật **Có ổ lưu trữ dữ liệu**).
+1. **Danh mục và tham số** → **Thêm loại thiết bị**: nhóm **HCQT**, ví dụ `DH` Điều hòa, `MPD` Máy phát điện, `TM` Thang máy, `OTO` Xe ô tô, `BAN` Bàn làm việc (không bật **Có ổ lưu trữ dữ liệu**). Ô **Cần theo dõi**: thang máy đánh dấu **Kiểm định**; xe máy **Bảo hiểm bắt buộc**; xe ô tô **Kiểm định** (đăng kiểm), **Bảo hiểm bắt buộc**, **Bảo hiểm tự nguyện** (nếu xe có mua).
 2. **Tài sản** → **Lập hồ sơ** hoặc **Nhập Excel**, mỗi tài sản một hồ sơ, rồi **In tem QR** dán lên tài sản. Ô **Nhóm thiết bị** chọn **HCQT** để chỉ xem tài sản của phòng.
 3. Khoa quét tem, bấm **Báo hỏng** khi điều hòa, thang máy… hỏng (mục 13.2); Phòng HCQT xem ở **Sửa chữa**, lọc nhóm **HCQT**, giao nhân viên kỹ thuật.
 4. **Kiểm định, bảo hiểm**: đăng kiểm xe, kiểm định thang máy, nồi hơi, bình chịu áp lực; hạn **bảo hiểm bắt buộc**, **bảo hiểm tự nguyện** của xe máy, xe ô tô, bấm **Ghi gia hạn** khi mua bảo hiểm mới (mục 13.8). **Bảo trì định kỳ**: bảo dưỡng điều hòa, máy phát điện, bình chữa cháy (mục 13.3).
@@ -2426,15 +2470,15 @@ Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQ
 
 ![Tài sản nhóm HCQT](huong-dan-su-dung/tb-15-tai-san-hcqt.png)
 
-*Hình 13.15. Danh sách tài sản lọc nhóm HCQT, nhãn nhóm màu tím (giả lập).*
+*Hình 13.20. Danh sách tài sản lọc nhóm HCQT, nhãn nhóm màu tím (giả lập).*
 
 ![Kiểm định, bảo hiểm nhóm HCQT](huong-dan-su-dung/tb-16-bao-hiem-xe.png)
 
-*Hình 13.16. Trang Kiểm định, bảo hiểm lọc nhóm HCQT: bảo hiểm tự nguyện quá hạn, bảo hiểm bắt buộc và kiểm định sắp đến hạn (giả lập).*
+*Hình 13.21. Trang Kiểm định, bảo hiểm lọc nhóm HCQT: đăng kiểm và bảo hiểm tự nguyện xe ô tô hết hạn, kiểm định thang máy gần hạn (giả lập).*
 
 ![Ghi gia hạn bảo hiểm](huong-dan-su-dung/tb-17-ghi-gia-han-bao-hiem.png)
 
-*Hình 13.17. Ghi gia hạn bảo hiểm bắt buộc: mua trước khi hết hạn nên hiệu lực gợi ý nối tiếp hạn cũ (giả lập).*
+*Hình 13.22. Ghi gia hạn bảo hiểm bắt buộc: mua trước khi hết hạn nên hiệu lực gợi ý nối tiếp hạn cũ (giả lập).*
 
 ---
 
@@ -2634,3 +2678,9 @@ Màn hình tự cập nhật mỗi 15 giây và ghi giờ cập nhật gần nh�
 
 **Không thấy menu Kết quả nguy cấp, hoặc không thấy hồ sơ gửi đến khoa?**
 Tài khoản cần quyền trong nhóm **Kết quả nguy cấp** (quản trị thêm cho vai trò ở mục 8.3) và phải được đặt đúng khoa (mục 8.1). Khoa báo chọn nhầm khoa nhận thì hồ sơ nằm ở khoa khác: khoa đó bấm **Không phải khoa tôi** để trả lại.
+
+**Thêm lịch kiểm định, bảo hiểm mà ô Thiết bị không có máy cần chọn?**
+Ô **Thiết bị** chỉ có thiết bị thuộc loại đã ghi cần loại lịch đang chọn mà chưa có lịch đó (mục 13.8). Kiểm tra: loại của thiết bị đã đánh dấu loại lịch này ở **Cần theo dõi** chưa (phòng quản lý thiết bị: **Danh mục và tham số** → **Loại thiết bị** → **Sửa**, mục 13.7); thiết bị đã có lịch loại này chưa, kể cả lịch tạm ngưng (xem thẻ **Kiểm định, bảo hiểm** trên hồ sơ thiết bị; lịch tạm ngưng thì bấm **Sửa** bật theo dõi lại); thiết bị đã thanh lý thì không lập lịch.
+
+**Một thiết bị không cần kiểm định mà vẫn hiện ở "Chưa lập lịch"?**
+Loại của thiết bị đã được đánh dấu cần loại lịch đó. Cả loại không cần thì phòng quản lý thiết bị bỏ đánh dấu ở **Danh mục và tham số** (lịch đã lập vẫn theo dõi tiếp). Chỉ một vài máy không cần (ví dụ máy dự phòng cất kho lâu ngày): lập lịch rồi **tạm ngưng theo dõi** (mục 13.8); lịch tạm ngưng không bị nhắc và thiết bị không còn ở **Chưa lập lịch**.

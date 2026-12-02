@@ -1,3 +1,4 @@
+import type { InspectionKind } from './equipmentInspections'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { PagedResult } from './admin'
 import { apiGetFile, apiRequest } from './http'
@@ -79,6 +80,11 @@ export interface EquipmentType {
   isActive: boolean
   /** Số tài sản chưa thanh lý thuộc loại này. */
   assetCount: number
+  /**
+   * Các lịch kiểm định, bảo hiểm cần theo dõi (quyết định 82): thiết bị thuộc loại này mới lập được lịch đó; thiết bị chưa có lịch
+   * hiện ở Kiểm định, bảo hiểm → Chưa lập lịch. Rỗng: không cần lịch nào.
+   */
+  inspectionKinds: InspectionKind[]
 }
 
 export interface SaveEquipmentTypeInput {
@@ -88,6 +94,7 @@ export interface SaveEquipmentTypeInput {
   hasStorage: boolean
   lifespanYears: number
   isActive?: boolean
+  inspectionKinds: InspectionKind[]
 }
 
 export interface AssetConfiguration {
@@ -248,8 +255,10 @@ export interface EquipmentSettingsValues {
   autoAcceptDays: number
   /** Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02). */
   transferDirectorThreshold: number
-  /** Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc từ ngày đến hạn. */
+  /** Nhắc kiểm định, hiệu chuẩn, kiểm xạ, bảo hiểm trước hạn bấy nhiêu ngày (quyết định 74): mức gần hạn; 0 là chỉ nhắc từ ngày đến hạn. */
   inspectionWarnDays: number
+  /** Báo đến hạn trước bấy nhiêu ngày (quyết định 82), kể cả hôm nay; không lớn hơn `inspectionWarnDays`; 0 là chỉ ngày hết hạn. */
+  inspectionDueDays: number
 }
 
 export interface EquipmentSettings {

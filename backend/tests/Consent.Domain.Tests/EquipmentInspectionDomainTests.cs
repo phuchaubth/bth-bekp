@@ -35,30 +35,45 @@ public sealed class EquipmentInspectionDomainTests
     }
 
     [Theory]
+    [InlineData(-30, InspectionState.Overdue)]
     [InlineData(-1, InspectionState.Overdue)]
-    [InlineData(0, InspectionState.DueSoon)]
+    [InlineData(0, InspectionState.Due)]
+    [InlineData(7, InspectionState.Due)]
+    [InlineData(8, InspectionState.DueSoon)]
     [InlineData(30, InspectionState.DueSoon)]
     [InlineData(31, InspectionState.Valid)]
-    public void State_ByDaysLeft_WarnDays30(int daysLeft, InspectionState expected)
+    public void State_ByDaysLeft_WarnDays30_DueDays7(int daysLeft, InspectionState expected)
     {
+        // Quyết định 82: ba mức nhắc theo hạn: hết hạn (đã qua ngày hết hạn), đến hạn (trong 7 ngày, kể cả hôm nay), gần hạn (trong 30 ngày).
         var schedule = Schedule(Today.AddDays(daysLeft));
-        Assert.Equal(expected, schedule.State(Today, 30));
+        Assert.Equal(expected, schedule.State(Today, 30, 7));
         Assert.Equal(daysLeft, schedule.DaysLeft(Today));
+    }
+
+    [Fact]
+    public void State_ZeroDays_DueOnlyOnDueDate_NegativeTreatedAsZero()
+    {
+        Assert.Equal(InspectionState.Due, Schedule(Today).State(Today, 0, 0));
+        Assert.Equal(InspectionState.Valid, Schedule(Today.AddDays(1)).State(Today, 0, 0));
+        Assert.Equal(InspectionState.DueSoon, Schedule(Today.AddDays(1)).State(Today, 1, 0));
+        Assert.Equal(InspectionState.Due, Schedule(Today).State(Today, -3, -3));
+        Assert.Equal(InspectionState.Valid, Schedule(Today.AddDays(1)).State(Today, -3, -3));
     }
 
     [Fact]
     public void State_PausedWins_FailedBeforeDates_ZeroWarnOnlyOverdue()
     {
         var schedule = Schedule(Today.AddDays(10));
-        Assert.Equal(InspectionState.Valid, schedule.State(Today, 0));
-        Assert.Equal(InspectionState.DueSoon, schedule.State(Today, 10));
+        Assert.Equal(InspectionState.Valid, schedule.State(Today, 0, 0));
+        Assert.Equal(InspectionState.DueSoon, schedule.State(Today, 10, 9));
+        Assert.Equal(InspectionState.Due, schedule.State(Today, 10, 10));
 
         schedule.Record(new(Today, InspectionResult.Fail, null, "Trung tâm (giả lập)", null, "Sai số vượt mức"), Recorder, Today, Now);
-        Assert.Equal(InspectionState.Failed, schedule.State(Today, 30));
-        Assert.Equal(InspectionState.Failed, schedule.State(Today.AddDays(400), 30));
+        Assert.Equal(InspectionState.Failed, schedule.State(Today, 30, 7));
+        Assert.Equal(InspectionState.Failed, schedule.State(Today.AddDays(400), 30, 7));
 
         schedule.Update(12, Today.AddYears(1), isActive: false, null, Now);
-        Assert.Equal(InspectionState.Paused, schedule.State(Today, 30));
+        Assert.Equal(InspectionState.Paused, schedule.State(Today, 30, 7));
     }
 
     [Fact]
@@ -72,7 +87,7 @@ public sealed class EquipmentInspectionDomainTests
         Assert.Equal((schedule.Id, schedule.AssetId, InspectionKind.Verification), (record.ScheduleId, record.AssetId, record.Kind));
         Assert.Equal((Today.AddDays(-2).AddMonths(12), Today.AddDays(-2), InspectionResult.Pass, "GCN-01/2026"),
             (schedule.DueDate, schedule.LastPerformedOn, schedule.LastResult, schedule.LastCertificateNumber));
-        Assert.Equal(InspectionState.Valid, schedule.State(Today, 30));
+        Assert.Equal(InspectionState.Valid, schedule.State(Today, 30, 7));
 
         // Không đạt: bỏ qua ngày hiệu lực gửi kèm; hạn là ngày kiểm định.
         var failed = schedule.Record(new(Today, InspectionResult.Fail, Today.AddYears(1), "Trung tâm (giả lập)", null, null), Recorder, Today, Now);
@@ -81,7 +96,7 @@ public sealed class EquipmentInspectionDomainTests
 
         // Đạt lại sau khi sửa: hết nhắc.
         schedule.Record(Pass(Today, Today.AddMonths(12)), Recorder, Today, Now);
-        Assert.Equal(InspectionState.Valid, schedule.State(Today, 30));
+        Assert.Equal(InspectionState.Valid, schedule.State(Today, 30, 7));
     }
 
     [Fact]
@@ -123,7 +138,7 @@ public sealed class EquipmentInspectionDomainTests
     {
         // Quyết định 77: bảo hiểm xe (bắt buộc, tự nguyện) dùng chung lịch; mỗi lần ghi là một lần cấp mới, gia hạn theo giấy chứng nhận.
         var schedule = InspectionSchedule.Create(Guid.NewGuid(), InspectionKind.CompulsoryInsurance, 12, Today.AddDays(14), null, Now);
-        Assert.Equal(InspectionState.DueSoon, schedule.State(Today, 30));
+        Assert.Equal(InspectionState.DueSoon, schedule.State(Today, 30, 7));
         string Error(InspectionRecordDetails details) => Assert.Throws<DomainException>(() => schedule.Record(details, Recorder, Today, Now)).Message;
         InspectionRecordDetails Renewal(DateOnly issuedOn, DateOnly? until, string? insurer = "Công ty bảo hiểm (giả lập)") =>
             new(issuedOn, InspectionResult.Pass, until, insurer, "BH-0001/2026", null);
@@ -141,13 +156,13 @@ public sealed class EquipmentInspectionDomainTests
         Assert.Equal(
             (InspectionKind.CompulsoryInsurance, InspectionResult.Pass, (DateOnly?)new DateOnly(2027, 12, 15), "Công ty bảo hiểm (giả lập)", "BH-0001/2026"),
             (record.Kind, record.Result, record.ValidUntil, record.Organization, record.CertificateNumber));
-        Assert.Equal((new DateOnly(2027, 12, 15), InspectionState.Valid), (schedule.DueDate, schedule.State(Today, 30)));
+        Assert.Equal((new DateOnly(2027, 12, 15), InspectionState.Valid), (schedule.DueDate, schedule.State(Today, 30, 7)));
         Assert.Equal("Ngày cấp không được trước lần đã ghi gần nhất (01/12/2026).", Error(Renewal(Today.AddDays(-1), Today.AddYears(2))));
 
         // Bảo hiểm tự nguyện cũng không ghi Không đạt.
         var voluntary = InspectionSchedule.Create(Guid.NewGuid(), InspectionKind.VoluntaryInsurance, 12, Today.AddDays(-3), null, Now);
-        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30));
+        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30, 7));
         Assert.Throws<DomainException>(() => voluntary.Record(new(Today, InspectionResult.Fail, null, "Công ty (giả lập)", null, null), Recorder, Today, Now));
-        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30));
+        Assert.Equal(InspectionState.Overdue, voluntary.State(Today, 30, 7));
     }
 }

@@ -31,8 +31,11 @@ public sealed class EquipmentDashboardServiceTests
     {
         _ctx.Clock.UtcNow = At(2026, 12, 1);
         _ctx.Store.Departments.AddRange([_ward, _imaging]);
-        _xray = EquipmentType.Create("XQ", "Máy X-quang", hasStorage: true, 10, _ctx.Clock.UtcNow, EquipmentGroup.Medical);
-        _monitor = EquipmentType.Create("MON", "Monitor theo dõi", hasStorage: false, 8, _ctx.Clock.UtcNow, EquipmentGroup.Medical);
+        _xray = EquipmentType.Create(
+            "XQ", "Máy X-quang", hasStorage: true, 10, _ctx.Clock.UtcNow, EquipmentGroup.Medical,
+            [InspectionKind.Verification, InspectionKind.Calibration, InspectionKind.RadiationSafety]);
+        _monitor = EquipmentType.Create(
+            "MON", "Monitor theo dõi", hasStorage: false, 8, _ctx.Clock.UtcNow, EquipmentGroup.Medical, [InspectionKind.Verification, InspectionKind.Calibration]);
         _pc = EquipmentType.Create("PC", "Máy tính để bàn", hasStorage: true, 5, _ctx.Clock.UtcNow);
         _ctx.Store.EquipmentTypes.AddRange([_xray, _monitor, _pc]);
     }
@@ -282,8 +285,10 @@ public sealed class EquipmentDashboardServiceTests
         skipped.Skip("Máy đang gửi hãng (giả lập)", _technician, new DateOnly(2026, 12, 1), _ctx.Clock.UtcNow);
         _ctx.Store.MaintenanceOrders.Add(skipped);
 
-        // Lịch kiểm định: quá hạn, không đạt, sắp đến hạn (30 ngày), còn hạn, tạm ngưng, của thiết bị đã thanh lý.
+        // Lịch kiểm định: hết hạn, không đạt, đến hạn (7 ngày), gần hạn (30 ngày), còn hạn, tạm ngưng, của thiết bị đã thanh lý. MON-02
+        // chưa lập lịch hiệu chuẩn mà loại monitor cần (quyết định 82); lịch tạm ngưng vẫn tính là đã lập.
         Schedule(xray, InspectionKind.Verification, new DateOnly(2026, 11, 25));
+        Schedule(xray, InspectionKind.Calibration, new DateOnly(2026, 12, 5));
         Schedule(monitor, InspectionKind.Calibration, new DateOnly(2026, 12, 20));
         Schedule(monitor2, InspectionKind.Verification, new DateOnly(2026, 12, 10)).Record(
             new InspectionRecordDetails(new DateOnly(2026, 11, 28), InspectionResult.Fail, null, "Trung tâm kiểm định (giả lập)", null, null),
@@ -300,29 +305,33 @@ public sealed class EquipmentDashboardServiceTests
         var generated = Assert.Single(_ctx.Store.MaintenanceOrders, o => o.AssetId == pc.Id);
         Assert.Equal(new DateOnly(2026, 12, 1), generated.DueDate);
         Assert.Equal((2, 1), (all.MaintenanceOpen, all.MaintenanceOverdue));
-        Assert.Equal(new InspectionSummaryDto(1, 1, 1, 4, 30), all.Inspections);
+        Assert.Equal(new InspectionSummaryDto(1, 1, 1, 1, 1, 5, 30, 7), all.Inspections);
         Assert.Equal(
-            ["XQ-01:Verification:Overdue:-6", "MON-02:Verification:Failed:-3", "MON-01:Calibration:DueSoon:19"],
+            ["XQ-01:Verification:Overdue:-6", "MON-02:Verification:Failed:-3", "XQ-01:Calibration:Due:4", "MON-01:Calibration:DueSoon:19"],
             all.InspectionAttention.Select(i => $"{i.AssetCode}:{i.Kind}:{i.State}:{i.DaysLeft}"));
         Assert.Equal(("Khoa Chẩn đoán hình ảnh", "Máy X-quang", EquipmentGroup.Medical), (all.InspectionAttention[0].DepartmentName, all.InspectionAttention[0].TypeName, all.InspectionAttention[0].Group));
 
         var it = await GetAsync(EquipmentGroup.It);
         Assert.Equal((1, 0), (it.MaintenanceOpen, it.MaintenanceOverdue));
-        Assert.Equal(new InspectionSummaryDto(0, 0, 0, 0, 30), it.Inspections);
+        Assert.Equal(new InspectionSummaryDto(0, 0, 0, 0, 0, 0, 30, 7), it.Inspections);
         Assert.Empty(it.InspectionAttention);
         var medical = await GetAsync(EquipmentGroup.Medical);
         Assert.Equal((1, 1), (medical.MaintenanceOpen, medical.MaintenanceOverdue));
-        Assert.Equal(3, medical.InspectionAttention.Count);
+        Assert.Equal(4, medical.InspectionAttention.Count);
+        Assert.Equal(1, medical.Inspections.Missing);
 
-        // Tham số nhắc 10 ngày: lịch hạn 20/12 chưa vào diện sắp đến hạn.
-        Ok(await _ctx.CreateEquipmentSettingsService().UpdateAsync(new EquipmentSettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, InspectionWarnDays: 10), CancellationToken.None));
-        Assert.Equal(new InspectionSummaryDto(1, 1, 0, 4, 10), (await GetAsync()).Inspections);
+        // Tham số nhắc 10 ngày: lịch hạn 20/12 chưa vào diện gần hạn; báo đến hạn 0 ngày: lịch hạn 05/12 chỉ là gần hạn.
+        var settings = _ctx.CreateEquipmentSettingsService();
+        Ok(await settings.UpdateAsync(new EquipmentSettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, InspectionWarnDays: 10), CancellationToken.None));
+        Assert.Equal(new InspectionSummaryDto(1, 1, 0, 1, 1, 5, 10, 7), (await GetAsync()).Inspections);
+        Ok(await settings.UpdateAsync(new EquipmentSettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, InspectionDueDays: 0), CancellationToken.None));
+        Assert.Equal(new InspectionSummaryDto(1, 0, 1, 1, 1, 5, 10, 0), (await GetAsync()).Inspections);
 
-        // Khoa Nội: lịch, phiếu bảo trì của thiết bị khoa mình.
+        // Khoa Nội: lịch, phiếu bảo trì của thiết bị khoa mình (MON-02 thiếu lịch ở khoa khác).
         ActAsNurse();
         var ward = await GetAsync();
         Assert.Equal((2, 1), (ward.MaintenanceOpen, ward.MaintenanceOverdue));
-        Assert.Equal(new InspectionSummaryDto(0, 0, 0, 2, 10), ward.Inspections);
+        Assert.Equal(new InspectionSummaryDto(0, 0, 0, 0, 0, 2, 10, 0), ward.Inspections);
         Assert.Empty(ward.InspectionAttention);
     }
 

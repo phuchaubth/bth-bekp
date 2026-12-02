@@ -911,6 +911,18 @@ Docker (hình thức B, mục 6): `docker compose` đưa thư mục `docs` vào 
 
 Sửa hướng dẫn: sửa `docs/huong-dan-su-dung.md` và ảnh trong `docs/huong-dan-su-dung/` rồi đóng gói lại. Đổi số mục thì sửa bảng trang → mục trong `frontend/src/features/help/helpTopics.ts`; test tự động báo mục không còn trong hướng dẫn và trang mới chưa có mục.
 
+### 5.28. Trang thiết bị: loại thiết bị ghi lịch cần theo dõi, nhắc gần hạn, đến hạn, hết hạn (quyết định 82)
+
+Loại thiết bị có thêm ô **Cần theo dõi (kiểm định, bảo hiểm)**: chỉ thiết bị thuộc loại đã đánh dấu mới lập được lịch loại đó; thiết bị cần mà chưa có lịch hiện ở **Kiểm định, bảo hiểm** → **Chưa lập lịch** (thiết bị đã thanh lý không tính, lịch tạm ngưng tính là đã lập). Lịch đang theo dõi chia mức theo hạn: **Gần hạn** (trong số ngày **Nhắc kiểm định, bảo hiểm trước**, mặc định 30), **Đến hạn** (trong số ngày của tham số mới **Báo đến hạn trước**, mặc định 7, kể cả hôm nay), **Hết hạn** (đã qua hạn; trước đây gọi là Quá hạn). Ô số liệu, dải nhắc ở trang Tổng quan, Dashboard theo các mức này; số lịch chưa lập chỉ nhắc ở trang Tổng quan của phòng quản lý thiết bị (hướng dẫn sử dụng, mục 13.7, 13.8).
+
+**Có migration `EquipmentTypeInspectionKinds`**: thêm cột `InspectionKinds` (`varchar(200)`, không rỗng, mặc định chuỗi rỗng) vào bảng `EquipmentTypes` rồi ghi sẵn cho mỗi loại các loại lịch mà thiết bị của loại đó đang có trong `EquipmentInspectionSchedules` (kể cả lịch tạm ngưng; theo thứ tự `Verification`, `Calibration`, `RadiationSafety`, `CompulsoryInsurance`, `VoluntaryInsurance`, cách nhau dấu phẩy). Nhờ vậy lịch cũ vẫn theo dõi, nhắc như trước, lập thêm lịch cho loại đã có lịch không bị chặn; loại chưa có lịch nào để trống. Không xóa, không sửa dữ liệu khác. Tham số mới lưu ở bảng `SystemSettings` (khóa `Equipment.InspectionDueDays`), chưa lưu thì dùng 7 (không nhiều hơn số ngày nhắc trước). Không có quyền, vai trò mới, không cần cấu hình thêm.
+
+Sau khi cài, phòng quản lý thiết bị (Phòng CNTT, Phòng VT-TBYT, Phòng HCQT):
+
+1. **Trang thiết bị** → **Danh mục và tham số** → **Loại thiết bị**: xem cột **Cần theo dõi** (đã ghi sẵn theo lịch đang có); **Sửa** để đánh dấu thêm cho loại cần mà chưa có lịch nào, ví dụ máy X-quang: Kiểm định, Kiểm xạ; bơm tiêm điện, monitor: Hiệu chuẩn; thang máy: Kiểm định; xe máy: Bảo hiểm bắt buộc; xe ô tô: Kiểm định, Bảo hiểm bắt buộc, Bảo hiểm tự nguyện.
+2. Thẻ **Tham số tài sản**: kiểm tra **Nhắc kiểm định, bảo hiểm trước** (Gần hạn, mặc định 30) và **Báo đến hạn trước** (Đến hạn, mặc định 7), sửa theo quy định của bệnh viện rồi **Lưu tham số**.
+3. **Kiểm định, bảo hiểm** → **Chưa lập lịch**: bấm **Lập lịch** ở từng dòng, nhập hạn theo giấy chứng nhận đang có. Thiết bị không cần (máy dự phòng cất kho lâu ngày) thì lập lịch rồi tạm ngưng theo dõi.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

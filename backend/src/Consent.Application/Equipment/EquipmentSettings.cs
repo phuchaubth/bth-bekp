@@ -28,7 +28,14 @@ namespace Consent.Application.Equipment;
 /// <param name="PauseSlaOnWait">Dừng đồng hồ SLA khi chờ linh kiện, gửi hãng.</param>
 /// <param name="AutoAcceptDays">Phiếu hoàn thành quá bấy nhiêu ngày mà khoa không phản hồi thì tự nghiệm thu; 0 là tắt.</param>
 /// <param name="TransferDirectorThreshold">Phiếu điều chuyển có tổng nguyên giá từ mức này (đồng) phải thêm cấp lãnh đạo duyệt (QĐ-02).</param>
-/// <param name="InspectionWarnDays">Nhắc kiểm định, hiệu chuẩn, kiểm xạ trước hạn bấy nhiêu ngày (quyết định 74); 0 là chỉ nhắc từ ngày đến hạn.</param>
+/// <param name="InspectionWarnDays">
+/// Nhắc kiểm định, hiệu chuẩn, kiểm xạ, bảo hiểm trước hạn bấy nhiêu ngày (quyết định 74): lịch có hạn trong bấy nhiêu ngày tới là gần
+/// hạn; 0 là chỉ nhắc từ ngày đến hạn.
+/// </param>
+/// <param name="InspectionDueDays">
+/// Báo đến hạn trước bấy nhiêu ngày (quyết định 82): lịch có hạn trong bấy nhiêu ngày tới (kể cả hôm nay) là đến hạn, mức nhắc cao hơn
+/// gần hạn; không lớn hơn <paramref name="InspectionWarnDays"/>; 0 là chỉ ngày hết hạn.
+/// </param>
 public sealed record EquipmentSettings(
     string AssetCodePattern,
     bool AutoAssetCode,
@@ -45,9 +52,12 @@ public sealed record EquipmentSettings(
     bool PauseSlaOnWait,
     int AutoAcceptDays,
     decimal TransferDirectorThreshold,
-    int InspectionWarnDays = EquipmentSettings.DefaultInspectionWarnDays)
+    int InspectionWarnDays = EquipmentSettings.DefaultInspectionWarnDays,
+    int InspectionDueDays = EquipmentSettings.DefaultInspectionDueDays)
 {
     public const int DefaultInspectionWarnDays = 30;
+
+    public const int DefaultInspectionDueDays = 7;
 
     public const string KeyPrefix = SettingKeys.EquipmentPrefix;
 
@@ -67,7 +77,8 @@ public sealed record EquipmentSettings(
         PauseSlaOnWait: true,
         AutoAcceptDays: 3,
         TransferDirectorThreshold: 30_000_000m,
-        InspectionWarnDays: DefaultInspectionWarnDays);
+        InspectionWarnDays: DefaultInspectionWarnDays,
+        InspectionDueDays: DefaultInspectionDueDays);
 
     /// <summary>Giới hạn của từng tham số số nguyên (tên khóa, nhỏ nhất, lớn nhất, tên hiển thị).</summary>
     internal static IReadOnlyList<(string Key, int Min, int Max, string Name)> Ranges { get; } =
@@ -75,6 +86,7 @@ public sealed record EquipmentSettings(
         (nameof(WarrantyWarnDays), 0, 365, "Báo sắp hết bảo hành trước"),
         (nameof(AutoAcceptDays), 0, 30, "Tự nghiệm thu sau"),
         (nameof(InspectionWarnDays), 0, 365, "Nhắc kiểm định trước"),
+        (nameof(InspectionDueDays), 0, 365, "Báo đến hạn trước"),
     ];
 
     /// <summary>Giới hạn của từng tham số số thập phân.</summary>
@@ -122,6 +134,9 @@ public sealed record EquipmentSettings(
             values.TryGetValue(key, out var raw) && valid(raw) ? raw : fallback;
 
         var pattern = Text(nameof(AssetCodePattern), d.AssetCodePattern, p => AssetCodeFormat.Validate(p) is null);
+
+        // Mức đến hạn nằm trong mức gần hạn: số ngày nhắc trước đặt từ trước quyết định 82 nhỏ hơn 7 thì báo đến hạn theo số đó.
+        var warnDays = Int(nameof(InspectionWarnDays), d.InspectionWarnDays);
         var start = Text(nameof(WorkdayStart), d.WorkdayStart, t => ParseTime(t) is not null);
         var end = Text(nameof(WorkdayEnd), d.WorkdayEnd, t => ParseTime(t) is not null);
         if (ParseTime(end) <= ParseTime(start))
@@ -145,7 +160,8 @@ public sealed record EquipmentSettings(
             Bool(nameof(PauseSlaOnWait), d.PauseSlaOnWait),
             Int(nameof(AutoAcceptDays), d.AutoAcceptDays),
             Dec(nameof(TransferDirectorThreshold), d.TransferDirectorThreshold),
-            Int(nameof(InspectionWarnDays), d.InspectionWarnDays));
+            warnDays,
+            Math.Min(Int(nameof(InspectionDueDays), d.InspectionDueDays), warnDays));
     }
 
     /// <summary>Số giờ xử lý theo mức ưu tiên (tính hạn phiếu sửa chữa).</summary>
@@ -180,6 +196,7 @@ public sealed record EquipmentSettings(
         [nameof(AutoAcceptDays)] = AutoAcceptDays.ToString(CultureInfo.InvariantCulture),
         [nameof(TransferDirectorThreshold)] = Number(TransferDirectorThreshold),
         [nameof(InspectionWarnDays)] = InspectionWarnDays.ToString(CultureInfo.InvariantCulture),
+        [nameof(InspectionDueDays)] = InspectionDueDays.ToString(CultureInfo.InvariantCulture),
     };
 
     /// <summary>Chuẩn hóa chữ do người dùng gửi (bỏ khoảng trắng, sắp thứ tự ngày làm việc) trước khi kiểm tra, lưu.</summary>
@@ -201,6 +218,7 @@ public sealed record EquipmentSettings(
             [nameof(WarrantyWarnDays)] = WarrantyWarnDays,
             [nameof(AutoAcceptDays)] = AutoAcceptDays,
             [nameof(InspectionWarnDays)] = InspectionWarnDays,
+            [nameof(InspectionDueDays)] = InspectionDueDays,
         };
         foreach (var (key, min, max, name) in Ranges)
         {
@@ -208,6 +226,11 @@ public sealed record EquipmentSettings(
             {
                 errors[Camel(key)] = [$"{name}: từ {min} đến {max}."];
             }
+        }
+
+        if (!errors.ContainsKey(Camel(nameof(InspectionDueDays))) && InspectionDueDays > InspectionWarnDays)
+        {
+            errors[Camel(nameof(InspectionDueDays))] = ["Báo đến hạn trước không được nhiều ngày hơn nhắc kiểm định trước."];
         }
 
         var decimals = new Dictionary<string, decimal>(StringComparer.Ordinal)
@@ -307,7 +330,8 @@ public sealed record EquipmentSettingsRequest(
     bool? PauseSlaOnWait,
     int? AutoAcceptDays,
     decimal? TransferDirectorThreshold = null,
-    int? InspectionWarnDays = null)
+    int? InspectionWarnDays = null,
+    int? InspectionDueDays = null)
 {
     public EquipmentSettings ApplyTo(EquipmentSettings current)
     {
@@ -328,7 +352,8 @@ public sealed record EquipmentSettingsRequest(
             PauseSlaOnWait ?? current.PauseSlaOnWait,
             AutoAcceptDays ?? current.AutoAcceptDays,
             TransferDirectorThreshold ?? current.TransferDirectorThreshold,
-            InspectionWarnDays ?? current.InspectionWarnDays);
+            InspectionWarnDays ?? current.InspectionWarnDays,
+            InspectionDueDays ?? current.InspectionDueDays);
     }
 }
 

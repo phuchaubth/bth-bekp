@@ -62,7 +62,7 @@ const dashboard = (overrides: Partial<EquipmentDashboard> = {}): EquipmentDashbo
   warrantyExpiringSoon: 5,
   warrantyWarnDays: 60,
   overLifespan: 12,
-  inspections: { overdue: 1, failed: 1, dueSoon: 2, active: 9, warnDays: 30 },
+  inspections: { overdue: 1, due: 1, dueSoon: 2, failed: 1, missing: 3, active: 9, warnDays: 30, dueDays: 7 },
   inspectionAttention: [overdueXray],
   repairsOpen: 6,
   repairsOverdue: 3,
@@ -100,8 +100,8 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(within(tile('Thiết bị')).getByText('Nguyên giá 2.167.000.000 đ')).toBeInTheDocument()
     expect(within(tile('Sửa chữa đang mở')).getByText('6')).toBeInTheDocument()
     expect(within(tile('Sửa chữa đang mở')).getByText('3 quá hạn, 2 chờ nghiệm thu')).toBeInTheDocument()
-    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('4')).toBeInTheDocument()
-    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('1 quá hạn, 1 không đạt, 2 sắp đến hạn (30 ngày)')).toBeInTheDocument()
+    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('5')).toBeInTheDocument()
+    expect(within(tile('Kiểm định, bảo hiểm cần xử lý')).getByText('1 hết hạn, 1 đến hạn, 2 gần hạn, 1 không đạt; 3 chưa lập lịch')).toBeInTheDocument()
     expect(within(tile('Bảo trì chưa làm')).getByText('1 quá hạn')).toBeInTheDocument()
     expect(screen.getByText(/Số liệu toàn bệnh viện; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
 
@@ -113,6 +113,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
       '/thiet-bi/sua-chua?xem=AwaitingAcceptance',
     )
     expect(within(attention).getByRole('link', { name: 'Kiểm định không đạt' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh')
+    expect(within(attention).getByRole('link', { name: 'Kiểm định, bảo hiểm đến hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh')
     expect(within(attention).getByRole('link', { name: 'Bảo trì quá hạn' })).toHaveAttribute('href', '/thiet-bi/bao-tri?xem=Overdue')
     expect(within(attention).getByRole('link', { name: 'Thiết bị hỏng, chưa sửa' })).toHaveAttribute('href', '/thiet-bi/tai-san?tt=Broken')
     expect(within(attention).getByRole('link', { name: 'Chờ thanh lý' })).toHaveAttribute('href', '/thiet-bi/tai-san?tt=PendingDisposal')
@@ -124,7 +125,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     const xray = screen.getByRole('link', { name: 'DEMO-XQ-01' }).closest('tr') as HTMLElement
     expect(within(xray).getByText('Khoa Khám bệnh')).toBeInTheDocument()
     expect(within(xray).getByText('quá hạn 3 ngày')).toBeInTheDocument()
-    expect(within(xray).getByText('Quá hạn')).toBeInTheDocument()
+    expect(within(xray).getByText('Hết hạn')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh')
 
     // Sửa chữa 12 tháng: bảng số liệu của biểu đồ cho trình đọc màn hình.
@@ -147,7 +148,11 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(router.state.location.search).toBe('?nhom=Medical')
     expect(screen.getByText(/Số liệu toàn bệnh viện, nhóm Y tế; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
     expect(screen.queryByText('Theo nhóm')).not.toBeInTheDocument()
-    expect(within(list('Cần chú ý')).getByRole('link', { name: 'Kiểm định, bảo hiểm quá hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
+    expect(within(list('Cần chú ý')).getByRole('link', { name: 'Kiểm định, bảo hiểm hết hạn' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
+    expect(within(list('Cần chú ý')).getByRole('link', { name: 'Thiết bị cần kiểm định, bảo hiểm chưa lập lịch' })).toHaveAttribute(
+      'href',
+      '/thiet-bi/kiem-dinh?xem=Missing&nhom=Medical',
+    )
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/thiet-bi/kiem-dinh?nhom=Medical')
     await user.click(within(list('Theo trạng thái')).getByRole('link', { name: 'Đang sử dụng' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/thiet-bi/tai-san'))
@@ -163,7 +168,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
         byDepartment: [{ key: 'd-noi', label: 'Khoa Nội tổng hợp', count: 40 }],
         warrantyExpiringSoon: 0,
         warrantyWarnDays: 0,
-        inspections: { overdue: 0, failed: 0, dueSoon: 0, active: 3, warnDays: 30 },
+        inspections: { overdue: 0, due: 0, dueSoon: 0, failed: 0, missing: 0, active: 3, warnDays: 30, dueDays: 7 },
         inspectionAttention: [],
         repairsOverdue: 0,
       }),
@@ -172,7 +177,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
 
     expect(await screen.findByText(/Số liệu thiết bị của khoa bạn; không tính thiết bị đã thanh lý/)).toBeInTheDocument()
     expect(within(list('Theo khoa')).getByRole('link', { name: 'Khoa Nội tổng hợp' })).toHaveAttribute('href', '/thiet-bi/tai-san?khoa=d-noi')
-    expect(screen.getByText('Không có lịch nào quá hạn, không đạt hay sắp đến hạn.')).toBeInTheDocument()
+    expect(screen.getByText('Không có lịch nào hết hạn, đến hạn, gần hạn hay không đạt.')).toBeInTheDocument()
     const attention = list('Cần chú ý')
     expect(within(attention).queryByText(/Hết bảo hành trong/)).not.toBeInTheDocument()
     expect(within(attention).getByText('Phiếu sửa chữa quá hạn')).toBeInTheDocument()

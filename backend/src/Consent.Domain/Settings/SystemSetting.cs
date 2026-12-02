@@ -159,12 +159,15 @@ public static class SettingKeys
     /// </summary>
     public const string EquipmentPrefix = "Equipment.";
 
-    /// <summary>Tên các tham số trang thiết bị (không có tiền tố <see cref="EquipmentPrefix"/>; nhắc kiểm định: quyết định 74).</summary>
+    /// <summary>
+    /// Tên các tham số trang thiết bị (không có tiền tố <see cref="EquipmentPrefix"/>; nhắc kiểm định: quyết định 74; báo đến hạn: quyết
+    /// định 82).
+    /// </summary>
     public static IReadOnlyList<string> EquipmentNames { get; } =
     [
         "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "SlaEmergencyHours", "SlaHighHours", "SlaMediumHours", "SlaLowHours",
         "SlaCriticalFactor", "SlaCritical24h", "WorkdayStart", "WorkdayEnd", "WorkDays", "PauseSlaOnWait", "AutoAcceptDays",
-        "TransferDirectorThreshold", "InspectionWarnDays", "UpdatedBy",
+        "TransferDirectorThreshold", "InspectionWarnDays", "InspectionDueDays", "UpdatedBy",
     ];
 
     public static IReadOnlySet<string> All { get; } =

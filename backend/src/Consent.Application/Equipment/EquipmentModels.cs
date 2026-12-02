@@ -82,12 +82,30 @@ public sealed record AssetSearch(
     int PageSize,
     EquipmentGroup? Group = null);
 
+/// <summary>Loại thiết bị; <paramref name="InspectionKinds"/>: các lịch kiểm định, bảo hiểm cần theo dõi (quyết định 82).</summary>
 public sealed record EquipmentTypeDto(
-    Guid Id, string Code, string Name, EquipmentGroup Group, bool HasStorage, int LifespanYears, bool IsActive, int AssetCount);
+    Guid Id,
+    string Code,
+    string Name,
+    EquipmentGroup Group,
+    bool HasStorage,
+    int LifespanYears,
+    bool IsActive,
+    int AssetCount,
+    IReadOnlyList<InspectionKind> InspectionKinds);
 
-/// <summary>Thêm, sửa loại thiết bị; <paramref name="Group"/> trống: thêm mới là CNTT, sửa thì giữ nhóm cũ.</summary>
+/// <summary>
+/// Thêm, sửa loại thiết bị; <paramref name="Group"/> trống: thêm mới là CNTT, sửa thì giữ nhóm cũ. <paramref name="InspectionKinds"/>
+/// (quyết định 82): các lịch cần theo dõi; trống: thêm mới là không cần lịch nào, sửa thì giữ như cũ.
+/// </summary>
 public sealed record SaveEquipmentTypeRequest(
-    string? Code, string? Name, bool? HasStorage, int? LifespanYears, bool? IsActive, EquipmentGroup? Group = null);
+    string? Code,
+    string? Name,
+    bool? HasStorage,
+    int? LifespanYears,
+    bool? IsActive,
+    EquipmentGroup? Group = null,
+    IReadOnlyList<InspectionKind>? InspectionKinds = null);
 
 public sealed record AssetConfigurationDto(
     string? Hostname,

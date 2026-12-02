@@ -18,12 +18,13 @@ import {
 } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState, type ReactNode } from 'react'
-import { ASSET_STATUS_LABELS, equipmentKeys, useAssets, type AssetStatus } from '../../api/equipment'
+import { ASSET_STATUS_LABELS, equipmentKeys, type AssetStatus } from '../../api/equipment'
 import {
   INSPECTION_KIND_LABELS,
   INSPECTION_KINDS,
   inspectionApi,
   inspectionKeys,
+  useMissingInspections,
   type InspectionKind,
   type InspectionResult,
   type InspectionScheduleItem,
@@ -33,7 +34,9 @@ import { WAREHOUSE_LABEL } from './EquipmentParts'
 import { inspectionTerms } from './inspectionTerms'
 
 const SHOW_DATE = 'DD/MM/YYYY'
-const KIND_OPTIONS = INSPECTION_KINDS.map((k) => ({ value: k, label: INSPECTION_KIND_LABELS[k] }))
+
+/** Số thiết bị hiện trong ô chọn mỗi lần tìm. */
+const PICKER_SIZE = 50
 
 function ErrorList({ errors }: { errors: string[] }) {
   return errors.length > 0 ? <Alert type="error" showIcon title={errors.join(' ')} style={{ marginBottom: 16 }} /> : null
@@ -72,19 +75,31 @@ interface AddValues {
 }
 
 /**
- * Thêm lịch kiểm định, bảo hiểm: cho thiết bị đang xem (<paramref name="asset"/>), hoặc chọn nhiều thiết bị cùng loại lịch, chu kỳ,
- * hạn (ví dụ mọi máy X-quang cùng kỳ kiểm định, các xe cùng kỳ bảo hiểm). Hạn tiếp theo là ngày hết hiệu lực trên giấy chứng nhận
- * hoặc tem đang có.
+ * Thêm lịch kiểm định, bảo hiểm: cho một thiết bị (`asset`, chỉ các loại lịch `asset.kinds` mà loại thiết bị cần và thiết bị chưa
+ * có), hoặc chọn loại lịch rồi chọn nhiều thiết bị cùng chu kỳ, hạn (ví dụ mọi máy X-quang cùng kỳ kiểm định, các xe cùng kỳ bảo
+ * hiểm). Quyết định 82: ô chọn chỉ có thiết bị thuộc loại đã ghi cần lịch đó (Danh mục và tham số) mà chưa có lịch này. Hạn tiếp
+ * theo là ngày hết hiệu lực trên giấy chứng nhận hoặc tem đang có.
  */
-export function AddInspectionModal({ asset, onClose }: { asset?: { id: string; label: string }; onClose: () => void }) {
+export function AddInspectionModal({
+  asset,
+  kind: initialKind,
+  onClose,
+}: {
+  asset?: { id: string; label: string; kinds: InspectionKind[] }
+  kind?: InspectionKind
+  onClose: () => void
+}) {
   const [form] = Form.useForm<AddValues>()
-  const kind: InspectionKind = Form.useWatch('kind', form) ?? 'Verification'
+  const kinds = asset ? INSPECTION_KINDS.filter((k) => asset.kinds.includes(k)) : INSPECTION_KINDS
+  const kind: InspectionKind = Form.useWatch('kind', form) ?? initialKind ?? kinds[0] ?? 'Verification'
   const terms = inspectionTerms(kind)
+  const kindName = INSPECTION_KIND_LABELS[kind].toLowerCase()
   const [search, setSearch] = useState('')
-  const assets = useAssets({ search: search.trim() || undefined, page: 1, pageSize: 50 }, asset === undefined)
-  const options = (assets.data?.items ?? [])
-    .filter((a) => a.status !== 'Disposed')
-    .map((a) => ({ value: a.id, label: `${a.code} · ${a.name} (${a.departmentName ?? WAREHOUSE_LABEL})` }))
+  const assets = useMissingInspections({ search: search.trim() || undefined, kind, page: 1, pageSize: PICKER_SIZE }, asset === undefined)
+  const options = (assets.data?.items ?? []).map((a) => ({
+    value: a.assetId,
+    label: `${a.assetCode} · ${a.assetName} (${a.departmentName ?? WAREHOUSE_LABEL})`,
+  }))
   const { mutation, errors } = useInspectionMutation<AddValues, { created: number }>(
     form,
     (v) =>
@@ -114,18 +129,37 @@ export function AddInspectionModal({ asset, onClose }: { asset?: { id: string; l
         form={form}
         layout="vertical"
         requiredMark={false}
-        initialValues={{ kind: 'Verification', intervalMonths: 12 }}
+        initialValues={{ kind: initialKind ?? kinds[0] ?? 'Verification', intervalMonths: 12 }}
+        // Đổi loại lịch thì danh sách thiết bị cần lịch đó đổi theo: bỏ các thiết bị đã chọn.
+        onValuesChange={(changed: Partial<AddValues>) => {
+          if ('kind' in changed && !asset) {
+            form.setFieldValue('assetIds', undefined)
+          }
+        }}
         onFinish={(values) => mutation.mutate(values)}
       >
         {asset ? (
           <Typography.Paragraph>
             Thiết bị: <Typography.Text strong>{asset.label}</Typography.Text>
           </Typography.Paragraph>
-        ) : (
+        ) : null}
+        <Form.Item
+          name="kind"
+          label="Loại"
+          extra={
+            terms.insurance
+              ? 'Bảo hiểm bắt buộc: trách nhiệm dân sự của chủ xe máy, xe ô tô. Bảo hiểm tự nguyện: vật chất xe, tai nạn người ngồi trên xe…'
+              : undefined
+          }
+        >
+          {/* Năm loại: nút chọn thường (tự xuống dòng) thay cho kiểu nút bấm liền nhau. */}
+          <Radio.Group options={kinds.map((k) => ({ value: k, label: INSPECTION_KIND_LABELS[k] }))} />
+        </Form.Item>
+        {asset ? null : (
           <Form.Item
             name="assetIds"
             label="Thiết bị"
-            extra="Chọn được nhiều thiết bị cùng loại lịch, chu kỳ và hạn."
+            extra={`Chỉ có thiết bị thuộc loại đã ghi cần ${kindName} (Danh mục và tham số) mà chưa có lịch này. Chọn được nhiều thiết bị cùng chu kỳ và hạn.`}
             rules={[{ required: true, message: 'Chọn thiết bị.' }]}
           >
             <Select
@@ -137,23 +171,11 @@ export function AddInspectionModal({ asset, onClose }: { asset?: { id: string; l
               options={options}
               loading={assets.isFetching}
               placeholder="Gõ mã, tên hoặc serial để tìm"
-              notFoundContent="Không có thiết bị phù hợp."
+              notFoundContent={`Không có thiết bị nào cần ${kindName} mà chưa có lịch.`}
               aria-label="Thiết bị"
             />
           </Form.Item>
         )}
-        <Form.Item
-          name="kind"
-          label="Loại"
-          extra={
-            terms.insurance
-              ? 'Bảo hiểm bắt buộc: trách nhiệm dân sự của chủ xe máy, xe ô tô. Bảo hiểm tự nguyện: vật chất xe, tai nạn người ngồi trên xe…'
-              : undefined
-          }
-        >
-          {/* Năm loại: nút chọn thường (tự xuống dòng) thay cho kiểu nút bấm liền nhau. */}
-          <Radio.Group options={KIND_OPTIONS} />
-        </Form.Item>
         <Form.Item name="intervalMonths" label={terms.interval} extra={terms.intervalHint} rules={[{ required: true, message: 'Nhập chu kỳ.' }]}>
           <InputNumber min={1} max={120} precision={0} />
         </Form.Item>

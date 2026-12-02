@@ -64,9 +64,10 @@ public sealed class EquipmentDashboardApiTests(SqlServerFixture sql) : IAsyncLif
         var auditor = (await _client.LoginAsync("kiemtra.demo", TestSettings.DemoPassword)).AccessToken!;
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/equipment/dashboard", auditor)).Status);
 
-        // Thiết bị y tế: máy thở ở khoa Nội, lịch kiểm định đã quá hạn 3 ngày; khoa báo hỏng.
+        // Thiết bị y tế: máy thở (loại cần kiểm định, hiệu chuẩn) ở khoa Nội, lịch kiểm định đã hết hạn 3 ngày, chưa lập lịch hiệu
+        // chuẩn (quyết định 82); khoa báo hỏng.
         var (_, type) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/types", it,
-            new { code = "MTH", name = "Máy thở", hasStorage = false, lifespanYears = 10, group = "Medical" });
+            new { code = "MTH", name = "Máy thở", hasStorage = false, lifespanYears = 10, group = "Medical", inspectionKinds = new[] { "Verification", "Calibration" } });
         var (_, departments) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/departments", it);
         var ward = departments.EnumerateArray().Single(d => d.GetProperty("code").GetString() == "NOI");
         var (assetStatus, ventilator) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/assets", it, new
@@ -105,8 +106,9 @@ public sealed class EquipmentDashboardApiTests(SqlServerFixture sql) : IAsyncLif
         Assert.Equal(0, medical.GetProperty("byGroup").GetArrayLength());
         var byType = Assert.Single(medical.GetProperty("byType").EnumerateArray());
         Assert.Equal(("Máy thở", 1), (byType.GetProperty("label").GetString(), byType.GetProperty("count").GetInt32()));
-        Assert.Equal((1, 0, 1), (medical.GetProperty("inspections").GetProperty("overdue").GetInt32(),
-            medical.GetProperty("inspections").GetProperty("dueSoon").GetInt32(), medical.GetProperty("inspections").GetProperty("active").GetInt32()));
+        var inspections = medical.GetProperty("inspections");
+        Assert.Equal((1, 0, 0, 1, 1), (inspections.GetProperty("overdue").GetInt32(), inspections.GetProperty("due").GetInt32(),
+            inspections.GetProperty("dueSoon").GetInt32(), inspections.GetProperty("missing").GetInt32(), inspections.GetProperty("active").GetInt32()));
         var attention = Assert.Single(medical.GetProperty("inspectionAttention").EnumerateArray());
         Assert.Equal(("MTH-NOI-01", "Overdue", -3), (attention.GetProperty("assetCode").GetString(), attention.GetProperty("state").GetString(), attention.GetProperty("daysLeft").GetInt32()));
         Assert.Equal((1, 1), (medical.GetProperty("repairsOpen").GetInt32(), medical.GetProperty("repairsByMonth")[11].GetProperty("reported").GetInt32()));

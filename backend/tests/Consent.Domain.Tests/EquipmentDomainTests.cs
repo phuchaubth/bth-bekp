@@ -62,7 +62,7 @@ public sealed class EquipmentDomainTests
         Assert.Throws<DomainException>(() => EquipmentType.Create("ABCDEFGHIJK", "Quá dài", false, 5, Now));
         Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", "UPS", false, 0, Now));
         Assert.Throws<DomainException>(() => EquipmentType.Create("UPS", " ", false, 5, Now));
-        type.Update("PC", "Máy tính", EquipmentGroup.It, false, 6, isActive: false);
+        type.Update("PC", "Máy tính", EquipmentGroup.It, false, 6, isActive: false, []);
         Assert.False(type.IsActive);
         Assert.False(type.HasStorage);
     }
@@ -82,15 +82,44 @@ public sealed class EquipmentDomainTests
 
         var error = Assert.Throws<DomainException>(() => EquipmentType.Create("X", "Sai nhóm", false, 5, Now, (EquipmentGroup)9));
         Assert.Equal("Chọn nhóm thiết bị CNTT, y tế hoặc HCQT.", error.Message);
-        Assert.Throws<DomainException>(() => ventilator.Update("MTH", "Máy thở", (EquipmentGroup)9, false, 10, isActive: true));
+        Assert.Throws<DomainException>(() => ventilator.Update("MTH", "Máy thở", (EquipmentGroup)9, false, 10, isActive: true, []));
         Assert.Equal(EquipmentGroup.Medical, ventilator.Group);
 
-        ventilator.Update("MTH", "Máy thở", EquipmentGroup.It, false, 10, isActive: true);
+        ventilator.Update("MTH", "Máy thở", EquipmentGroup.It, false, 10, isActive: true, []);
         Assert.Equal(EquipmentGroup.It, ventilator.Group);
-        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Medical, false, 8, isActive: true);
+        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Medical, false, 8, isActive: true, []);
         Assert.Equal(EquipmentGroup.Medical, airConditioner.Group);
-        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Facility, false, 8, isActive: true);
+        airConditioner.Update("DH", "Điều hòa", EquipmentGroup.Facility, false, 8, isActive: true, []);
         Assert.Equal(EquipmentGroup.Facility, airConditioner.Group);
+    }
+
+    [Fact]
+    public void Type_InspectionKinds_NormalizedRequiredKeptOnUpdate_InvalidRejected()
+    {
+        // Quyết định 82: loại thiết bị ghi các lịch cần theo dõi; không trùng, theo thứ tự loại lịch; không ghi là không cần lịch nào.
+        Assert.Empty(EquipmentType.Create("PC", "Máy tính để bàn", true, 5, Now).InspectionKinds);
+        var xray = EquipmentType.Create(
+            "XQ", "Máy X-quang", false, 10, Now, EquipmentGroup.Medical,
+            [InspectionKind.RadiationSafety, InspectionKind.Verification, InspectionKind.RadiationSafety]);
+        Assert.Equal([InspectionKind.Verification, InspectionKind.RadiationSafety], xray.InspectionKinds);
+        Assert.True(xray.Requires(InspectionKind.Verification));
+        Assert.True(xray.Requires(InspectionKind.RadiationSafety));
+        Assert.False(xray.Requires(InspectionKind.Calibration));
+
+        var error = Assert.Throws<DomainException>(() => xray.Update(
+            "XQ", "Máy X-quang", EquipmentGroup.Medical, false, 10, isActive: true, [InspectionKind.Calibration, (InspectionKind)9]));
+        Assert.Equal("Lịch cần theo dõi chỉ gồm kiểm định, hiệu chuẩn, kiểm xạ, bảo hiểm bắt buộc, bảo hiểm tự nguyện.", error.Message);
+        Assert.Equal([InspectionKind.Verification, InspectionKind.RadiationSafety], xray.InspectionKinds);
+        Assert.Throws<DomainException>(() => EquipmentType.Create("XQ2", "Sai", false, 10, Now, EquipmentGroup.Medical, [(InspectionKind)(-1)]));
+
+        xray.Update("XQ", "Máy X-quang", EquipmentGroup.Medical, false, 10, isActive: true, [InspectionKind.Calibration]);
+        Assert.Equal([InspectionKind.Calibration], xray.InspectionKinds);
+        xray.Update("XQ", "Máy X-quang", EquipmentGroup.Medical, false, 10, isActive: true, []);
+        Assert.Empty(xray.InspectionKinds);
+        Assert.Equal(
+            [InspectionKind.Verification, InspectionKind.CompulsoryInsurance],
+            EquipmentType.NormalizeKinds([InspectionKind.CompulsoryInsurance, InspectionKind.Verification]));
+        Assert.Null(EquipmentType.NormalizeKinds([(InspectionKind)5]));
     }
 
     [Theory]

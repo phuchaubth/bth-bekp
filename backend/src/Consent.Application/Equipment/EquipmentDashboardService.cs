@@ -101,16 +101,23 @@ public sealed class EquipmentDashboardService(
         var expiring = assets.Count(a => AssetService.ExpiringSoon(a, today, warn));
         var overLifespan = assets.Count(a => a.AgeYears(today) is { } age && types.TryGetValue(a.TypeId, out var type) && age >= type.LifespanYears);
 
-        // Kiểm định: số liệu nhắc và các lịch cần xử lý sớm nhất.
+        // Kiểm định: số liệu nhắc (cả lịch còn thiếu, quyết định 82) và các lịch cần xử lý sớm nhất.
         var schedules = await inspections.ListActiveAsync(scope, group, cancellationToken).ConfigureAwait(false);
-        var warnDays = current.InspectionWarnDays;
+        var (warnDays, dueDays) = (current.InspectionWarnDays, current.InspectionDueDays);
         var attention = schedules
-            .Where(r => r.Schedule.State(today, warnDays) is InspectionState.Overdue or InspectionState.Failed or InspectionState.DueSoon)
+            .Where(r => r.Schedule.State(today, warnDays, dueDays)
+                is InspectionState.Overdue or InspectionState.Due or InspectionState.DueSoon or InspectionState.Failed)
             .OrderBy(r => r.Schedule.DueDate)
             .ThenBy(r => r.Asset.Code, StringComparer.Ordinal)
             .Take(AttentionCount)
-            .Select(r => InspectionService.ToListItem(r, names, types, today, warnDays))
+            .Select(r => InspectionService.ToListItem(r, names, types, today, warnDays, dueDays))
             .ToList();
+        var needing = InspectionService.TypesNeeding(types.Values, group);
+        var missing = needing.Count == 0 ? 0
+            : InspectionService.Missing(
+                await inspections.ListCoverageAsync(new InspectionCoverageSearch(needing, null, scope, null, false), cancellationToken)
+                    .ConfigureAwait(false),
+                types).Count();
 
         // Sửa chữa: phiếu còn mở và phiếu báo từ đầu tháng thứ 12 trở lại (giờ Việt Nam).
         var firstMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-(Months - 1));
@@ -147,7 +154,7 @@ public sealed class EquipmentDashboardService(
             expiring,
             warn,
             overLifespan,
-            InspectionService.Summarize(schedules.Select(r => r.Schedule), today, warnDays),
+            InspectionService.Summarize(schedules.Select(r => r.Schedule), today, current, missing),
             attention,
             open.Count,
             open.Count(t => t.IsOverdue(now)),

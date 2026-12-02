@@ -205,7 +205,7 @@ public sealed class EquipmentAssetServiceTests
 
         _surgery.Deactivate();
         Assert.Equal("departmentId", await FieldOf(Request("Máy", _pc.Id, _surgery.Id)));
-        _printer.Update("MIN", "Máy in", EquipmentGroup.It, false, 6, isActive: false);
+        _printer.Update("MIN", "Máy in", EquipmentGroup.It, false, 6, isActive: false, []);
         Assert.Equal("typeId", await FieldOf(Request("Máy in", _printer.Id, _ward.Id)));
 
         var withConfig = await CreateAsync(Request("Máy chủ HIS phụ (giả lập)", _pc.Id, _ward.Id,

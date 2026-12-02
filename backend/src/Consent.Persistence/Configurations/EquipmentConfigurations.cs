@@ -1,7 +1,9 @@
 using Consent.Domain.Departments;
 using Consent.Domain.Equipment;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Consent.Persistence.Configurations;
 
@@ -19,8 +21,38 @@ internal sealed class EquipmentTypeConfiguration : IEntityTypeConfiguration<Equi
 
         // Loại có từ trước quyết định 74 là CNTT (giá trị mặc định đặt trong migration, không đặt ở mô hình để EF luôn ghi giá trị).
         builder.Property(t => t.Group).HasConversion<string>().HasMaxLength(20);
+
+        // Lịch cần theo dõi (quyết định 82): tên các loại lịch cách nhau dấu phẩy, ví dụ "Verification,RadiationSafety"; rỗng là không
+        // cần lịch nào. Nghiệp vụ đọc cả danh mục loại (ít dòng) rồi lọc trong bộ nhớ, không truy vấn theo cột này.
+        builder.Property(t => t.InspectionKinds)
+            .HasConversion(InspectionKindList.Converter, InspectionKindList.Comparer)
+            .HasMaxLength(InspectionKindList.MaxLength)
+            .IsUnicode(false)
+            .IsRequired();
         builder.HasRowVersion();
     }
+}
+
+/// <summary>Chuyển danh sách loại lịch kiểm định thành chuỗi tên cách nhau dấu phẩy và ngược lại (bỏ tên không còn trong mã).</summary>
+internal static class InspectionKindList
+{
+    public const int MaxLength = 200;
+
+    public static ValueConverter<IReadOnlyList<InspectionKind>, string> Converter { get; } = new(
+        kinds => string.Join(",", kinds),
+        text => Parse(text));
+
+    public static ValueComparer<IReadOnlyList<InspectionKind>> Comparer { get; } = new(
+        (left, right) => (left == null && right == null) || (left != null && right != null && left.SequenceEqual(right)),
+        kinds => kinds.Aggregate(0, (hash, kind) => HashCode.Combine(hash, kind)),
+        kinds => kinds.ToArray());
+
+    private static InspectionKind[] Parse(string text) =>
+        [.. text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => Enum.TryParse<InspectionKind>(name, ignoreCase: false, out var kind) && Enum.IsDefined(kind) ? kind : (InspectionKind?)null)
+            .OfType<InspectionKind>()
+            .Distinct()
+            .Order()];
 }
 
 /// <summary>Tài sản CNTT (quyết định 70): cấu hình máy nằm cùng bảng (kiểu phức hợp, không có bảng riêng).</summary>

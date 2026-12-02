@@ -114,9 +114,16 @@ export function EquipmentDashboardPage() {
       count: d.repairsAwaitingAcceptance,
       to: href('/thiet-bi/sua-chua', { xem: 'AwaitingAcceptance', nhom: group }),
     },
-    // Quyết định 77: lịch gồm cả hạn bảo hiểm xe (bảo hiểm không có Không đạt).
-    { key: 'inspections-overdue', label: 'Kiểm định, bảo hiểm quá hạn', count: inspections.overdue, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
+    // Quyết định 77: lịch gồm cả hạn bảo hiểm xe (bảo hiểm không có Không đạt). Quyết định 82: hết hạn, đến hạn, chưa lập lịch.
+    { key: 'inspections-overdue', label: 'Kiểm định, bảo hiểm hết hạn', count: inspections.overdue, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
+    { key: 'inspections-due', label: 'Kiểm định, bảo hiểm đến hạn', count: inspections.due, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
     { key: 'inspections-failed', label: 'Kiểm định không đạt', count: inspections.failed, to: href('/thiet-bi/kiem-dinh', { nhom: group }) },
+    {
+      key: 'inspections-missing',
+      label: 'Thiết bị cần kiểm định, bảo hiểm chưa lập lịch',
+      count: inspections.missing,
+      to: href('/thiet-bi/kiem-dinh', { xem: 'Missing', nhom: group }),
+    },
     { key: 'maintenance-overdue', label: 'Bảo trì quá hạn', count: d.maintenanceOverdue, to: href('/thiet-bi/bao-tri', { xem: 'Overdue' }) },
     { key: 'broken', label: 'Thiết bị hỏng, chưa sửa', count: status('Broken'), to: href('/thiet-bi/tai-san', { tt: 'Broken', nhom: group }) },
     ...(d.warrantyWarnDays > 0
@@ -203,8 +210,9 @@ export function EquipmentDashboardPage() {
           {tile('Sửa chữa đang mở', d.repairsOpen, `${d.repairsOverdue} quá hạn, ${d.repairsAwaitingAcceptance} chờ nghiệm thu`)}
           {tile(
             'Kiểm định, bảo hiểm cần xử lý',
-            inspections.overdue + inspections.failed + inspections.dueSoon,
-            `${inspections.overdue} quá hạn, ${inspections.failed} không đạt, ${inspections.dueSoon} sắp đến hạn (${inspections.warnDays} ngày)`,
+            inspections.overdue + inspections.due + inspections.dueSoon + inspections.failed,
+            `${inspections.overdue} hết hạn, ${inspections.due} đến hạn, ${inspections.dueSoon} gần hạn, ${inspections.failed} không đạt` +
+              (inspections.missing > 0 ? `; ${inspections.missing} chưa lập lịch` : ''),
           )}
           {tile('Bảo trì chưa làm', d.maintenanceOpen, `${d.maintenanceOverdue} quá hạn`)}
         </Row>
@@ -224,7 +232,7 @@ export function EquipmentDashboardPage() {
                 pagination={false}
                 // Chữ dài xuống dòng để bảng vừa thẻ hai phần ba bề ngang (màn hình 1366 px); hẹp hơn 520 px mới cuộn ngang.
                 scroll={{ x: 520 }}
-                locale={{ emptyText: 'Không có lịch nào quá hạn, không đạt hay sắp đến hạn.' }}
+                locale={{ emptyText: 'Không có lịch nào hết hạn, đến hạn, gần hạn hay không đạt.' }}
               />
             </Card>
           </Col>

@@ -75,6 +75,34 @@ internal sealed class InMemoryInspectionRepository(InMemoryStore store) : IInspe
         IReadOnlyCollection<Guid>? scope, EquipmentGroup? group, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<InspectionRow>>([.. Rows(scope, group).Where(r => r.Schedule.IsActive)]);
 
+    public Task<IReadOnlyList<InspectionCoverageRow>> ListCoverageAsync(InspectionCoverageSearch search, CancellationToken cancellationToken)
+    {
+        static bool Has(string? value, string text) => value is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
+        var assets = store.Assets.Where(a => a.Status != AssetStatus.Disposed && search.TypeIds.Contains(a.TypeId));
+        if (search.Scope is not null)
+        {
+            assets = assets.Where(a => a.DepartmentId is { } d && search.Scope.Contains(d));
+        }
+
+        if (search.DepartmentId is { } departmentId)
+        {
+            assets = assets.Where(a => a.DepartmentId == departmentId);
+        }
+
+        if (search.WarehouseOnly)
+        {
+            assets = assets.Where(a => a.DepartmentId is null);
+        }
+
+        if (search.Text is { } text)
+        {
+            assets = assets.Where(a => Has(a.Code, text) || Has(a.Name, text) || Has(a.SerialNumber, text));
+        }
+
+        return Task.FromResult<IReadOnlyList<InspectionCoverageRow>>(
+            [.. assets.Select(a => new InspectionCoverageRow(a, [.. store.InspectionSchedules.Where(s => s.AssetId == a.Id).Select(s => s.Kind)]))]);
+    }
+
     private IEnumerable<InspectionRow> Rows(IReadOnlyCollection<Guid>? scope, EquipmentGroup? group)
     {
         var rows = store.InspectionSchedules

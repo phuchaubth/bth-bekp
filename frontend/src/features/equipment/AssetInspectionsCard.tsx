@@ -5,6 +5,7 @@ import type { AssetStatus } from '../../api/equipment'
 import {
   INSPECTION_KIND_LABELS,
   useAssetInspections,
+  type InspectionKind,
   type InspectionRecordItem,
   type InspectionScheduleItem,
 } from '../../api/equipmentInspections'
@@ -14,9 +15,13 @@ import { AddInspectionModal, EditInspectionModal, RecordInspectionModal } from '
 import { InspectionDue, InspectionResultTag, InspectionStateTag, IntervalText } from './InspectionParts'
 import { inspectionTerms } from './inspectionTerms'
 
+/** Tên các loại lịch, viết thường sau chữ đầu câu: "kiểm định, kiểm xạ". */
+const kindList = (kinds: InspectionKind[]) => kinds.map((k) => INSPECTION_KIND_LABELS[k].toLowerCase()).join(', ')
+
 /**
  * Kiểm định, bảo hiểm trên hồ sơ thiết bị (quyết định 74, 77): các lịch (loại, chu kỳ, hạn, tình trạng), nút ghi kết quả (bảo hiểm:
- * ghi gia hạn), sửa, thêm lịch; các lần đã ghi (mới nhất trước) để tra giấy chứng nhận.
+ * ghi gia hạn), sửa, thêm lịch; các lần đã ghi (mới nhất trước) để tra giấy chứng nhận. Quyết định 82: ghi các lịch loại thiết bị
+ * cần theo dõi, nhắc lịch còn thiếu; chỉ thêm được lịch loại thiết bị cần mà thiết bị chưa có.
  */
 export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { assetId: string; assetLabel: string; assetStatus: AssetStatus }) {
   const inspections = useAssetInspections(assetId)
@@ -24,6 +29,9 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
   const [editing, setEditing] = useState<InspectionScheduleItem | null>(null)
   const [recording, setRecording] = useState<InspectionScheduleItem | null>(null)
   const data = inspections.data
+  // Thiết bị đã thanh lý không còn phải lập lịch.
+  const missingKinds =
+    data && assetStatus !== 'Disposed' ? data.requiredKinds.filter((k) => !data.schedules.some((s) => s.kind === k)) : []
 
   const scheduleColumns: TableColumnsType<InspectionScheduleItem> = [
     { title: 'Loại', render: (_, row) => INSPECTION_KIND_LABELS[row.kind] },
@@ -96,7 +104,7 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
       size="small"
       style={{ marginBottom: 16 }}
       extra={
-        data?.canManage ? (
+        data?.canManage && missingKinds.length > 0 ? (
           <Button size="small" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
             Thêm lịch
           </Button>
@@ -107,6 +115,26 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
         <Alert type="error" showIcon title={errorMessage(inspections.error)} />
       ) : (
         <>
+          {data ? (
+            data.requiredKinds.length > 0 ? (
+              <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                Loại thiết bị cần theo dõi: {kindList(data.requiredKinds)}.
+              </Typography.Paragraph>
+            ) : (
+              <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                Loại thiết bị này chưa ghi cần kiểm định, bảo hiểm: phòng quản lý thiết bị đánh dấu ở Danh mục và tham số nếu cần.
+              </Typography.Paragraph>
+            )
+          ) : null}
+          {data && missingKinds.length > 0 ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              title={`Chưa lập lịch ${kindList(missingKinds)}.`}
+              description={data.canManage ? 'Bấm Thêm lịch, nhập hạn theo giấy chứng nhận đang có.' : 'Báo phòng quản lý thiết bị lập lịch.'}
+            />
+          ) : null}
           <Table
             rowKey="id"
             size="small"
@@ -127,7 +155,7 @@ export function AssetInspectionsCard({ assetId, assetLabel, assetStatus }: { ass
           ) : null}
         </>
       )}
-      {adding ? <AddInspectionModal asset={{ id: assetId, label: assetLabel }} onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddInspectionModal asset={{ id: assetId, label: assetLabel, kinds: missingKinds }} onClose={() => setAdding(false)} /> : null}
       {editing ? <EditInspectionModal schedule={editing} assetLabel={assetLabel} onClose={() => setEditing(null)} /> : null}
       {recording ? (
         <RecordInspectionModal schedule={recording} assetLabel={assetLabel} assetStatus={assetStatus} onClose={() => setRecording(null)} />

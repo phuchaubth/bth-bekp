@@ -10,10 +10,12 @@ import {
   INSPECTION_VIEW_LABELS,
   useInspectionSummary,
   useInspections,
+  useMissingInspections,
   type InspectionKind,
   type InspectionListItem,
   type InspectionScheduleItem,
   type InspectionView,
+  type MissingInspectionItem,
 } from '../../api/equipmentInspections'
 import { useAuth } from '../../auth/authContext'
 import { Busy, StatTile } from '../../components/DashboardCards'
@@ -28,8 +30,18 @@ import { InspectionDue, InspectionResultTag, InspectionStateTag, IntervalText } 
 import { inspectionTerms } from './inspectionTerms'
 
 const PAGE_SIZE = 20
-const VIEWS: InspectionView[] = ['Attention', 'Active', 'Paused', 'All']
+
+/** Các mục của trang: các nhóm lịch và thiết bị chưa lập lịch cần theo dõi (quyết định 82). */
+type PageView = InspectionView | 'Missing'
+const VIEWS: PageView[] = ['Attention', 'Missing', 'Active', 'Paused', 'All']
+const VIEW_LABELS: Record<PageView, string> = { ...INSPECTION_VIEW_LABELS, Missing: 'Chưa lập lịch' }
 const WAREHOUSE = 'kho'
+
+/** Thêm lịch: chọn thiết bị trong hộp, hoặc cho một thiết bị và một loại lịch còn thiếu. */
+interface Adding {
+  asset?: { id: string; label: string; kinds: InspectionKind[] }
+  kind?: InspectionKind
+}
 
 /** Dòng danh sách dưới dạng lịch (cho hộp sửa, ghi kết quả). */
 function asSchedule(row: InspectionListItem): InspectionScheduleItem {
@@ -50,38 +62,40 @@ function asSchedule(row: InspectionListItem): InspectionScheduleItem {
 }
 
 /**
- * Kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74) và bảo hiểm xe máy, xe ô tô (quyết định 77): số lịch quá hạn, không đạt, sắp đến
- * hạn (theo tham số số ngày nhắc trước), danh sách cần xử lý theo hạn; lọc khoa, nhóm thiết bị, loại lịch. Phòng quản lý thiết bị
- * thêm lịch cho nhiều thiết bị, sửa, tạm ngưng; phòng quản lý, kỹ thuật viên ghi kết quả (bảo hiểm: ghi gia hạn). Khoa xem lịch của
- * thiết bị khoa mình.
+ * Kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74) và bảo hiểm xe máy, xe ô tô (quyết định 77): số lịch hết hạn, đến hạn, gần hạn
+ * (theo tham số, quyết định 82), không đạt, chưa lập lịch; danh sách cần xử lý theo hạn; thiết bị thuộc loại cần lịch mà chưa có
+ * (mục Chưa lập lịch); lọc khoa, nhóm thiết bị, loại lịch. Phòng quản lý thiết bị thêm lịch cho nhiều thiết bị, sửa, tạm ngưng;
+ * phòng quản lý, kỹ thuật viên ghi kết quả (bảo hiểm: ghi gia hạn). Khoa xem lịch của thiết bị khoa mình.
  */
 export function InspectionsPage() {
   const [params, setParams] = useSearchParams()
   const { user } = useAuth()
   const access = useEquipmentAccess()
   const canRecord = access.manage || access.repair
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<Adding | null>(null)
   const [editing, setEditing] = useState<InspectionListItem | null>(null)
   const [recording, setRecording] = useState<InspectionListItem | null>(null)
 
-  const rawView = params.get('xem') as InspectionView | null
-  const view: InspectionView = rawView && VIEWS.includes(rawView) ? rawView : 'Attention'
+  const rawView = params.get('xem') as PageView | null
+  const view: PageView = rawView && VIEWS.includes(rawView) ? rawView : 'Attention'
+  const missingView = view === 'Missing'
   const search = params.get('q') ?? ''
   const place = params.get('khoa') ?? undefined
   const group = parseGroup(params.get('nhom'))
   const rawKind = params.get('loai') as InspectionKind | null
   const kind = rawKind && INSPECTION_KINDS.includes(rawKind) ? rawKind : undefined
   const page = Math.max(1, Number(params.get('trang')) || 1)
-  const list = useInspections({
+  const filter = {
     search,
-    view,
     departmentId: place && place !== WAREHOUSE ? place : undefined,
     warehouse: place === WAREHOUSE,
     group,
     kind,
     page,
     pageSize: PAGE_SIZE,
-  })
+  }
+  const list = useInspections({ ...filter, view: missingView ? 'Attention' : view }, !missingView)
+  const missing = useMissingInspections(filter, missingView)
   const summary = useInspectionSummary(true, group)
   const departments = useDepartments(true)
   const own = accountDepartments(user)
@@ -182,44 +196,101 @@ export function InspectionsPage() {
       : []),
   ]
 
+  const missingColumns: TableColumnsType<MissingInspectionItem> = [
+    {
+      title: 'Thiết bị',
+      render: (_, row) => (
+        <>
+          <Link to={`/thiet-bi/tai-san/${row.assetId}`}>{row.assetCode}</Link>
+          <div>{row.assetName}</div>
+          <Space size={4} wrap>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {row.typeName}
+            </Typography.Text>
+            <EquipmentGroupTag group={row.group} />
+          </Space>
+        </>
+      ),
+    },
+    { title: 'Khoa', render: (_, row) => row.departmentName ?? WAREHOUSE_LABEL },
+    { title: 'Cần lập lịch', render: (_, row) => INSPECTION_KIND_LABELS[row.kind] },
+    ...(access.manage
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            render: (_: unknown, row: MissingInspectionItem) => (
+              <Button
+                size="small"
+                onClick={() => setAdding({ asset: { id: row.assetId, label: `${row.assetCode} · ${row.assetName}`, kinds: [row.kind] }, kind: row.kind })}
+                aria-label={`Lập lịch ${INSPECTION_KIND_LABELS[row.kind].toLowerCase()} ${row.assetCode}`}
+              >
+                Lập lịch
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ]
+
   const s = summary.data
   const label = (row: InspectionListItem) => `${row.assetCode} · ${row.assetName}`
+  const pagination = (total: number | undefined, unit: string) => ({
+    current: page,
+    pageSize: PAGE_SIZE,
+    total: total ?? 0,
+    showSizeChanger: false,
+    showTotal: (count: number) => `${count} ${unit}`,
+    onChange: (next: number) => setParam({ trang: next > 1 ? String(next) : undefined }),
+  })
   return (
     <>
       <PageHeader
         title="Kiểm định, bảo hiểm"
         extra={
           access.manage ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding({})}>
               Thêm lịch
             </Button>
           ) : null
         }
       />
       <Typography.Paragraph type="secondary">
-        Lịch kiểm định, hiệu chuẩn, kiểm xạ và hạn bảo hiểm xe (bắt buộc, tự nguyện) của từng thiết bị: phần mềm nhắc lịch quá hạn,
-        không đạt và sắp đến hạn{s ? ` (trong ${s.warnDays} ngày tới)` : ''}. Ghi kết quả, ghi gia hạn theo giấy chứng nhận thì hạn mới
-        tự tính theo ngày hiệu lực.
+        Lịch kiểm định, hiệu chuẩn, kiểm xạ và hạn bảo hiểm xe (bắt buộc, tự nguyện) của thiết bị thuộc loại đã ghi cần theo dõi ở{' '}
+        <strong>Danh mục và tham số</strong>: phần mềm nhắc lịch <strong>hết hạn</strong>, <strong>đến hạn</strong>
+        {s ? ` (trong ${s.dueDays} ngày tới)` : ''}, <strong>gần hạn</strong>
+        {s ? ` (trong ${s.warnDays} ngày tới)` : ''}, không đạt; thiết bị cần mà chưa có lịch ở mục <strong>Chưa lập lịch</strong>. Ghi
+        kết quả, ghi gia hạn theo giấy chứng nhận thì hạn mới tự tính theo ngày hiệu lực.
       </Typography.Paragraph>
       {summary.isError ? <Alert type="error" showIcon title={errorMessage(summary.error)} style={{ marginBottom: 16 }} /> : null}
       <Busy busy={summary.isFetching}>
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-          <Col xs={12} md={6}>
-            <StatTile label="Quá hạn" value={s?.overdue ?? '—'}>
+          <Col xs={12} md={8} xl={4}>
+            <StatTile label="Hết hạn" value={s?.overdue ?? '—'}>
               Đã qua hạn, chưa ghi lần mới
             </StatTile>
           </Col>
-          <Col xs={12} md={6}>
+          <Col xs={12} md={8} xl={4}>
+            <StatTile label="Đến hạn" value={s?.due ?? '—'}>
+              {s ? (s.dueDays > 0 ? `Trong ${s.dueDays} ngày tới` : 'Hết hạn hôm nay') : ' '}
+            </StatTile>
+          </Col>
+          <Col xs={12} md={8} xl={4}>
+            <StatTile label="Gần hạn" value={s?.dueSoon ?? '—'}>
+              {s ? `Trong ${s.warnDays} ngày tới` : ' '}
+            </StatTile>
+          </Col>
+          <Col xs={12} md={8} xl={4}>
             <StatTile label="Không đạt" value={s?.failed ?? '—'}>
               Sửa rồi kiểm định lại
             </StatTile>
           </Col>
-          <Col xs={12} md={6}>
-            <StatTile label="Sắp đến hạn" value={s?.dueSoon ?? '—'}>
-              {s ? `Trong ${s.warnDays} ngày tới` : ' '}
+          <Col xs={12} md={8} xl={4}>
+            <StatTile label="Chưa lập lịch" value={s?.missing ?? '—'}>
+              Thiết bị cần mà chưa có lịch
             </StatTile>
           </Col>
-          <Col xs={12} md={6}>
+          <Col xs={12} md={8} xl={4}>
             <StatTile label="Đang theo dõi" value={s?.active ?? '—'}>
               Lịch chưa tạm ngưng
             </StatTile>
@@ -228,16 +299,19 @@ export function InspectionsPage() {
       </Busy>
       <Card>
         <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-          <Segmented<InspectionView>
-            options={VIEWS.map((v) => ({ value: v, label: INSPECTION_VIEW_LABELS[v] }))}
-            value={view}
-            onChange={(value) => setParam({ xem: value === 'Attention' ? undefined : value })}
-          />
+          {/* Năm mục: điện thoại không đủ bề ngang thì cuộn ngang trong khung, không đẩy cả trang rộng ra. */}
+          <div style={{ maxWidth: '100%', minWidth: 0, overflowX: 'auto' }}>
+            <Segmented<PageView>
+              options={VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v] }))}
+              value={view}
+              onChange={(value) => setParam({ xem: value === 'Attention' ? undefined : value })}
+            />
+          </div>
           <Input.Search
             key={search}
             allowClear
             defaultValue={search}
-            placeholder="Mã, tên, serial, số giấy chứng nhận"
+            placeholder={missingView ? 'Mã, tên, serial' : 'Mã, tên, serial, số giấy chứng nhận'}
             style={{ width: 300, maxWidth: '100%' }}
             onSearch={(value) => setParam({ q: value.trim() || undefined })}
             aria-label="Tìm lịch kiểm định, bảo hiểm"
@@ -274,33 +348,46 @@ export function InspectionsPage() {
             aria-label="Loại lịch"
           />
         </Flex>
-        {list.isError ? <Alert type="error" showIcon title={errorMessage(list.error)} style={{ marginBottom: 16 }} /> : null}
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={list.data?.items}
-          loading={list.isFetching}
-          // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
-          scroll={{ x: 860 }}
-          pagination={{
-            current: page,
-            pageSize: PAGE_SIZE,
-            total: list.data?.totalCount ?? 0,
-            showSizeChanger: false,
-            showTotal: (total) => `${total} lịch`,
-            onChange: (next) => setParam({ trang: next > 1 ? String(next) : undefined }),
-          }}
-          locale={{
-            emptyText:
-              view === 'Attention'
-                ? 'Không có lịch nào quá hạn, không đạt hay sắp đến hạn.'
-                : access.manage
-                  ? 'Chưa có lịch nào khớp bộ lọc. Bấm Thêm lịch để lập.'
-                  : 'Không có lịch nào khớp bộ lọc.',
-          }}
-        />
+        {missingView ? (
+          <>
+            {missing.isError ? <Alert type="error" showIcon title={errorMessage(missing.error)} style={{ marginBottom: 16 }} /> : null}
+            <Table
+              rowKey={(row) => `${row.assetId}:${row.kind}`}
+              columns={missingColumns}
+              dataSource={missing.data?.items}
+              loading={missing.isFetching}
+              scroll={{ x: 640 }}
+              pagination={pagination(missing.data?.totalCount, 'lịch chưa lập')}
+              locale={{
+                emptyText:
+                  'Thiết bị thuộc loại cần kiểm định, bảo hiểm đều đã có lịch (loại thiết bị nào cần lịch nào: Danh mục và tham số, thẻ Loại thiết bị).',
+              }}
+            />
+          </>
+        ) : (
+          <>
+            {list.isError ? <Alert type="error" showIcon title={errorMessage(list.error)} style={{ marginBottom: 16 }} /> : null}
+            <Table
+              rowKey="id"
+              columns={columns}
+              dataSource={list.data?.items}
+              loading={list.isFetching}
+              // Chữ dài xuống dòng để bảng vừa màn hình 1366 px có menu bên trái; màn hình hẹp hơn 860 px mới cuộn ngang.
+              scroll={{ x: 860 }}
+              pagination={pagination(list.data?.totalCount, 'lịch')}
+              locale={{
+                emptyText:
+                  view === 'Attention'
+                    ? 'Không có lịch nào hết hạn, đến hạn, gần hạn hay không đạt.'
+                    : access.manage
+                      ? 'Chưa có lịch nào khớp bộ lọc. Bấm Thêm lịch để lập.'
+                      : 'Không có lịch nào khớp bộ lọc.',
+              }}
+            />
+          </>
+        )}
       </Card>
-      {adding ? <AddInspectionModal onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddInspectionModal asset={adding.asset} kind={adding.kind} onClose={() => setAdding(null)} /> : null}
       {editing ? <EditInspectionModal schedule={asSchedule(editing)} assetLabel={label(editing)} onClose={() => setEditing(null)} /> : null}
       {recording ? (
         <RecordInspectionModal

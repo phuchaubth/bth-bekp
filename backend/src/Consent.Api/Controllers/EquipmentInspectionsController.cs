@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Consent.Api.Controllers;
 
 /// <summary>
-/// Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74): danh sách nhắc (quá hạn, không đạt, sắp đến hạn), số liệu nhắc, lịch của
-/// một thiết bị, lập và sửa lịch (phòng quản lý thiết bị), ghi kết quả (phòng quản lý, kỹ thuật viên). Phạm vi khoa do nghiệp vụ
-/// kiểm tra như hồ sơ tài sản.
+/// Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74): danh sách nhắc (hết hạn, đến hạn, gần hạn, không đạt), thiết bị chưa lập
+/// lịch cần theo dõi (quyết định 82), số liệu nhắc, lịch của một thiết bị, lập và sửa lịch (phòng quản lý thiết bị), ghi kết quả
+/// (phòng quản lý, kỹ thuật viên). Phạm vi khoa do nghiệp vụ kiểm tra như hồ sơ tài sản.
 /// </summary>
 [ApiController]
 [Route("api/v1/equipment")]
@@ -32,7 +32,23 @@ public sealed class EquipmentInspectionsController(InspectionService inspections
         this.ToActionResult(await inspections.ListAsync(
             new InspectionListQuery(search, view, departmentId, warehouse, group, kind, page, pageSize), cancellationToken).ConfigureAwait(false));
 
-    /// <summary>Số lịch quá hạn, không đạt, sắp đến hạn trong phạm vi người xem (nhắc ở trang Tổng quan).</summary>
+    /// <summary>
+    /// Thiết bị chưa lập lịch mà loại thiết bị đã ghi cần theo dõi (quyết định 82): mỗi dòng một thiết bị và một loại lịch còn thiếu.
+    /// </summary>
+    [HttpGet("inspections/missing")]
+    public async Task<IActionResult> Missing(
+        [FromQuery] string? search,
+        [FromQuery] Guid? departmentId = null,
+        [FromQuery] bool warehouse = false,
+        [FromQuery] EquipmentGroup? group = null,
+        [FromQuery] InspectionKind? kind = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        this.ToActionResult(await inspections.MissingAsync(
+            new MissingInspectionQuery(search, departmentId, warehouse, group, kind, page, pageSize), cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Số lịch hết hạn, đến hạn, gần hạn, không đạt, còn thiếu trong phạm vi người xem (nhắc ở trang Tổng quan).</summary>
     [HttpGet("inspections/summary")]
     public async Task<IActionResult> Summary([FromQuery] EquipmentGroup? group, CancellationToken cancellationToken) =>
         this.ToActionResult(await inspections.SummaryAsync(group, cancellationToken).ConfigureAwait(false));

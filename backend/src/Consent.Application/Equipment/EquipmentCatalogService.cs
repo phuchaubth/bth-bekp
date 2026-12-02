@@ -8,8 +8,8 @@ using Consent.Shared;
 namespace Consent.Application.Equipment;
 
 /// <summary>
-/// Danh mục loại thiết bị (quyết định 70), nhóm CNTT hoặc y tế (quyết định 74): mọi tài khoản dùng phân hệ xem được (để lọc,
-/// chọn); chỉ phòng quản lý thiết bị thêm, sửa. Không xóa: hết dùng thì ngưng sử dụng.
+/// Danh mục loại thiết bị (quyết định 70), nhóm CNTT hoặc y tế (quyết định 74), lịch kiểm định, bảo hiểm cần theo dõi (quyết định
+/// 82): mọi tài khoản dùng phân hệ xem được (để lọc, chọn); chỉ phòng quản lý thiết bị thêm, sửa. Không xóa: hết dùng thì ngưng sử dụng.
 /// </summary>
 public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUnitOfWork unitOfWork, ICurrentUser currentUser, IClock clock)
 {
@@ -50,7 +50,8 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
             request.HasStorage ?? false,
             request.LifespanYears ?? EquipmentType.DefaultLifespanYears,
             clock.UtcNow,
-            request.Group ?? EquipmentGroup.It);
+            request.Group ?? EquipmentGroup.It,
+            request.InspectionKinds ?? []);
         equipment.Add(type);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(type, new Dictionary<Guid, int>());
@@ -80,7 +81,8 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
             request.Group ?? type.Group,
             request.HasStorage ?? type.HasStorage,
             request.LifespanYears ?? type.LifespanYears,
-            request.IsActive ?? type.IsActive);
+            request.IsActive ?? type.IsActive,
+            request.InspectionKinds ?? type.InspectionKinds);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(type, await equipment.CountAssetsByTypeAsync(cancellationToken).ConfigureAwait(false));
     }
@@ -109,13 +111,27 @@ public sealed class EquipmentCatalogService(IEquipmentRepository equipment, IUni
                 "lifespanYears", $"Tuổi thọ dự kiến từ {EquipmentType.MinLifespanYears} đến {EquipmentType.MaxLifespanYears} năm.");
         }
 
+        if (request.InspectionKinds is { } kinds && EquipmentType.NormalizeKinds(kinds) is null)
+        {
+            return Error.ValidationField("inspectionKinds", EquipmentType.InspectionKindsInvalidMessage);
+        }
+
         return await equipment.TypeCodeExistsAsync(code, id, cancellationToken).ConfigureAwait(false)
             ? Error.ValidationField("code", "Mã loại thiết bị đã có.")
             : null;
     }
 
     private static EquipmentTypeDto ToDto(EquipmentType type, IReadOnlyDictionary<Guid, int> counts) =>
-        new(type.Id, type.Code, type.Name, type.Group, type.HasStorage, type.LifespanYears, type.IsActive, counts.GetValueOrDefault(type.Id));
+        new(
+            type.Id,
+            type.Code,
+            type.Name,
+            type.Group,
+            type.HasStorage,
+            type.LifespanYears,
+            type.IsActive,
+            counts.GetValueOrDefault(type.Id),
+            type.InspectionKinds);
 }
 
 /// <summary>Lỗi quy tắc nghiệp vụ của phân hệ thiết bị từ <see cref="DomainException"/>.</summary>

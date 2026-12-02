@@ -32,15 +32,31 @@ public interface IInspectionRepository
     /// <summary>Mọi lịch đang theo dõi kèm thiết bị trong phạm vi (số liệu nhắc, dashboard), chỉ đọc.</summary>
     Task<IReadOnlyList<InspectionRow>> ListActiveAsync(
         IReadOnlyCollection<Guid>? scope, EquipmentGroup? group, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Thiết bị chưa thanh lý thuộc các loại thiết bị đã cho (loại cần lịch, quyết định 82) theo điều kiện, kèm các loại lịch đã lập
+    /// của từng thiết bị (cả lịch tạm ngưng), chỉ đọc: để tìm thiết bị chưa lập lịch cần theo dõi.
+    /// </summary>
+    Task<IReadOnlyList<InspectionCoverageRow>> ListCoverageAsync(InspectionCoverageSearch search, CancellationToken cancellationToken);
 }
 
 /// <summary>Một lịch kiểm định và thiết bị của lịch (danh sách, xuất Excel).</summary>
 public sealed record InspectionRow(InspectionSchedule Schedule, Asset Asset);
 
+/// <summary>Một thiết bị và các loại lịch đã lập cho thiết bị (cả lịch tạm ngưng).</summary>
+public sealed record InspectionCoverageRow(Asset Asset, IReadOnlyCollection<InspectionKind> ScheduledKinds);
+
+/// <summary>
+/// Điều kiện tìm thiết bị theo loại thiết bị: <paramref name="TypeIds"/> các loại cần lịch, <paramref name="Scope"/> các khoa được xem
+/// (<c>null</c> là mọi khoa và kho), <paramref name="Text"/> tìm theo mã, tên, serial.
+/// </summary>
+public sealed record InspectionCoverageSearch(
+    IReadOnlyCollection<Guid> TypeIds, string? Text, IReadOnlyCollection<Guid>? Scope, Guid? DepartmentId, bool WarehouseOnly);
+
 /// <summary>Nhóm lịch trên danh sách kiểm định.</summary>
 public enum InspectionView
 {
-    /// <summary>Cần xử lý: quá hạn, không đạt, sắp đến hạn (theo số ngày nhắc).</summary>
+    /// <summary>Cần xử lý: hết hạn, đến hạn, gần hạn (theo số ngày nhắc), không đạt.</summary>
     Attention,
 
     /// <summary>Mọi lịch đang theo dõi.</summary>
@@ -54,7 +70,7 @@ public enum InspectionView
 
 /// <summary>
 /// Điều kiện tìm lịch; <paramref name="Scope"/> là các khoa được xem (<c>null</c> là mọi khoa và kho), <paramref name="AttentionUntil"/>
-/// là ngày cuối của "sắp đến hạn" (hôm nay cộng số ngày nhắc).
+/// là ngày cuối của "gần hạn" (hôm nay cộng số ngày nhắc).
 /// </summary>
 public sealed record InspectionSearch(
     string? Text,
@@ -99,8 +115,34 @@ public sealed record InspectionListItemDto(
     string? LastCertificateNumber,
     string? Note);
 
-/// <summary>Số lịch cần nhắc trong phạm vi người xem: quá hạn, không đạt, sắp đến hạn, đang theo dõi; kèm số ngày nhắc trước.</summary>
-public sealed record InspectionSummaryDto(int Overdue, int Failed, int DueSoon, int Active, int WarnDays);
+/// <summary>
+/// Số lịch cần nhắc trong phạm vi người xem: hết hạn, đến hạn, gần hạn, không đạt (quyết định 74, 82), đang theo dõi; số lịch còn
+/// thiếu (thiết bị thuộc loại cần lịch mà chưa lập lịch đó, quyết định 82); kèm số ngày nhắc trước của mức gần hạn, đến hạn.
+/// </summary>
+public sealed record InspectionSummaryDto(
+    int Overdue, int Due, int DueSoon, int Failed, int Missing, int Active, int WarnDays, int DueDays);
+
+/// <summary>Tìm thiết bị chưa lập lịch cần theo dõi (quyết định 82); <paramref name="Kind"/> chỉ một loại lịch.</summary>
+public sealed record MissingInspectionQuery(
+    string? Search,
+    Guid? DepartmentId = null,
+    bool WarehouseOnly = false,
+    EquipmentGroup? Group = null,
+    InspectionKind? Kind = null,
+    int Page = 1,
+    int PageSize = 20);
+
+/// <summary>Một lịch còn thiếu: thiết bị thuộc loại cần lịch <paramref name="Kind"/> mà chưa lập lịch đó.</summary>
+public sealed record MissingInspectionDto(
+    Guid AssetId,
+    string AssetCode,
+    string AssetName,
+    string TypeName,
+    EquipmentGroup Group,
+    Guid? DepartmentId,
+    string? DepartmentName,
+    AssetStatus AssetStatus,
+    InspectionKind Kind);
 
 public sealed record InspectionRecordDto(
     Guid Id,
@@ -129,14 +171,19 @@ public sealed record InspectionScheduleDto(
     string? LastCertificateNumber,
     bool HasRecords);
 
-/// <summary>Kiểm định của một thiết bị (thẻ trên hồ sơ): các lịch, các lần đã ghi, thao tác người xem làm được.</summary>
+/// <summary>
+/// Kiểm định của một thiết bị (thẻ trên hồ sơ): các lịch, các lần đã ghi, thao tác người xem làm được; <paramref name="RequiredKinds"/>
+/// là các lịch loại thiết bị cần theo dõi (quyết định 82): chỉ lập được lịch các loại này, loại chưa có lịch là còn thiếu.
+/// </summary>
 public sealed record AssetInspectionsDto(
     Guid AssetId,
     IReadOnlyList<InspectionScheduleDto> Schedules,
     IReadOnlyList<InspectionRecordDto> Records,
     bool CanManage,
     bool CanRecord,
-    int WarnDays);
+    int WarnDays,
+    IReadOnlyList<InspectionKind> RequiredKinds,
+    int DueDays);
 
 /// <summary>Thêm lịch cùng loại, chu kỳ, hạn cho một hoặc nhiều thiết bị (ví dụ mọi máy X-quang cùng kỳ kiểm định).</summary>
 public sealed record CreateInspectionSchedulesRequest(
@@ -171,8 +218,9 @@ public static class InspectionLabels
     public static string State(InspectionState state) => state switch
     {
         InspectionState.Valid => "Còn hạn",
-        InspectionState.DueSoon => "Sắp đến hạn",
-        InspectionState.Overdue => "Quá hạn",
+        InspectionState.DueSoon => "Gần hạn",
+        InspectionState.Due => "Đến hạn",
+        InspectionState.Overdue => "Hết hạn",
         InspectionState.Failed => "Không đạt",
         InspectionState.Paused => "Tạm ngưng",
         _ => state.ToString(),

@@ -12,9 +12,11 @@ namespace Consent.Application.Equipment;
 /// <summary>
 /// Kiểm định, hiệu chuẩn, kiểm xạ thiết bị (quyết định 74): phòng quản lý thiết bị lập lịch cho một hoặc nhiều thiết bị (loại, chu kỳ,
 /// hạn tiếp theo), sửa, tạm ngưng; phòng quản lý hoặc kỹ thuật viên ghi kết quả theo giấy chứng nhận (đạt thì hạn mới là ngày hiệu
-/// lực đến; không đạt thì có thể chuyển thiết bị sang Hỏng). Phần mềm nhắc lịch quá hạn, không đạt, sắp đến hạn (số ngày nhắc trước
-/// trong tham số) trên trang Kiểm định, hồ sơ thiết bị, dashboard và trang Tổng quan. Khoa xem lịch của thiết bị khoa mình. Bảo hiểm
-/// xe máy, xe ô tô (quyết định 77) dùng chung lịch: ghi lần cấp mới, gia hạn theo giấy chứng nhận (không có kết quả Không đạt).
+/// lực đến; không đạt thì có thể chuyển thiết bị sang Hỏng). Chỉ lập được lịch loại mà loại thiết bị đã ghi cần theo dõi ở danh mục
+/// (quyết định 82); thiết bị thuộc loại cần lịch mà chưa lập lịch đó là "chưa lập lịch". Phần mềm nhắc lịch hết hạn, đến hạn, gần hạn
+/// (số ngày báo trước trong tham số), không đạt và lịch còn thiếu trên trang Kiểm định, hồ sơ thiết bị, dashboard và trang Tổng quan.
+/// Khoa xem lịch của thiết bị khoa mình. Bảo hiểm xe máy, xe ô tô (quyết định 77) dùng chung lịch: ghi lần cấp mới, gia hạn theo giấy
+/// chứng nhận (không có kết quả Không đạt).
 /// </summary>
 public sealed class InspectionService(
     IInspectionRepository inspections,
@@ -54,7 +56,8 @@ public sealed class InspectionService(
             return Error.Forbidden("equipment.other_department", "Thiết bị thuộc khoa khác, không xem được.");
         }
 
-        var warnDays = (await settings.CurrentAsync(cancellationToken).ConfigureAwait(false)).InspectionWarnDays;
+        var current = await settings.CurrentAsync(cancellationToken).ConfigureAwait(false);
+        var (warnDays, dueDays) = (current.InspectionWarnDays, current.InspectionDueDays);
         var today = Today();
         var (page, pageSize) = Paging.Normalize(query.Page, query.PageSize);
         var found = await inspections.SearchAsync(
@@ -73,10 +76,87 @@ public sealed class InspectionService(
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         var types = (await equipment.ListTypesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id);
         return new PagedResult<InspectionListItemDto>(
-            [.. found.Items.Select(row => ToListItem(row, names, types, today, warnDays))], found.Page, found.PageSize, found.TotalCount);
+            [.. found.Items.Select(row => ToListItem(row, names, types, today, warnDays, dueDays))], found.Page, found.PageSize, found.TotalCount);
     }
 
-    /// <summary>Số lịch cần nhắc (quá hạn, không đạt, sắp đến hạn) trong phạm vi người xem, lọc nhóm thiết bị nếu có.</summary>
+    /// <summary>
+    /// Thiết bị chưa lập lịch cần theo dõi (quyết định 82): thiết bị chưa thanh lý thuộc loại đã ghi cần lịch mà chưa có lịch loại đó
+    /// (lịch tạm ngưng vẫn tính là đã có), theo phạm vi khoa như danh sách lịch; xếp theo mã thiết bị rồi loại lịch.
+    /// </summary>
+    public async Task<Result<PagedResult<MissingInspectionDto>>> MissingAsync(MissingInspectionQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!EquipmentAccess.CanUse(currentUser))
+        {
+            return NoAccess;
+        }
+
+        var scope = EquipmentAccess.Scope(currentUser);
+        if ((query.DepartmentId is { } department && scope is not null && !scope.Contains(department)) || (query.WarehouseOnly && scope is not null))
+        {
+            return Error.Forbidden("equipment.other_department", "Thiết bị thuộc khoa khác, không xem được.");
+        }
+
+        var group = query.Group is { } g && Enum.IsDefined(g) ? g : (EquipmentGroup?)null;
+        var kind = query.Kind is { } k && Enum.IsDefined(k) ? k : (InspectionKind?)null;
+        var types = (await equipment.ListTypesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id);
+        var rows = await inspections.ListCoverageAsync(
+            new InspectionCoverageSearch(
+                TypesNeeding(types.Values, group, kind),
+                string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
+                scope,
+                query.DepartmentId,
+                query.WarehouseOnly),
+            cancellationToken).ConfigureAwait(false);
+        var missing = Missing(rows, types, kind).ToList();
+        var (page, pageSize) = Paging.Normalize(query.Page, query.PageSize);
+        var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
+        return new PagedResult<MissingInspectionDto>(
+            [
+                .. missing.Skip((page - 1) * pageSize).Take(pageSize).Select(m =>
+                {
+                    var type = types[m.Asset.TypeId];
+                    return new MissingInspectionDto(
+                        m.Asset.Id,
+                        m.Asset.Code,
+                        m.Asset.Name,
+                        type.Name,
+                        type.Group,
+                        m.Asset.DepartmentId,
+                        AssetService.DepartmentName(m.Asset.DepartmentId, names),
+                        m.Asset.Status,
+                        m.Kind);
+                }),
+            ],
+            page,
+            pageSize,
+            missing.Count);
+    }
+
+    /// <summary>Các loại thiết bị cần ít nhất một lịch (lọc nhóm; có <paramref name="kind"/> thì chỉ loại cần lịch đó).</summary>
+    internal static IReadOnlyCollection<Guid> TypesNeeding(IEnumerable<EquipmentType> types, EquipmentGroup? group, InspectionKind? kind = null) =>
+        [
+            .. types
+                .Where(t => (group is not { } g || t.Group == g) && (kind is { } k ? t.Requires(k) : t.InspectionKinds.Count > 0))
+                .Select(t => t.Id),
+        ];
+
+    /// <summary>
+    /// Các lịch còn thiếu: mỗi thiết bị, mỗi loại lịch loại thiết bị cần mà thiết bị chưa có (có <paramref name="only"/> thì chỉ loại
+    /// đó); xếp theo mã thiết bị rồi loại lịch.
+    /// </summary>
+    internal static IEnumerable<(Asset Asset, InspectionKind Kind)> Missing(
+        IEnumerable<InspectionCoverageRow> rows, IReadOnlyDictionary<Guid, EquipmentType> types, InspectionKind? only = null) =>
+        rows
+            .OrderBy(r => r.Asset.Code, StringComparer.Ordinal)
+            .SelectMany(r => (types.TryGetValue(r.Asset.TypeId, out var type) ? type.InspectionKinds : [])
+                .Where(k => (only is not { } o || k == o) && !r.ScheduledKinds.Contains(k))
+                .Select(k => (r.Asset, k)));
+
+    /// <summary>
+    /// Số lịch cần nhắc (hết hạn, đến hạn, gần hạn, không đạt) và số lịch còn thiếu (quyết định 82) trong phạm vi người xem, lọc nhóm
+    /// thiết bị nếu có.
+    /// </summary>
     public async Task<Result<InspectionSummaryDto>> SummaryAsync(EquipmentGroup? group, CancellationToken cancellationToken)
     {
         if (!EquipmentAccess.CanUse(currentUser))
@@ -84,22 +164,43 @@ public sealed class InspectionService(
             return NoAccess;
         }
 
-        var warnDays = (await settings.CurrentAsync(cancellationToken).ConfigureAwait(false)).InspectionWarnDays;
-        var rows = await inspections.ListActiveAsync(
-            EquipmentAccess.Scope(currentUser), group is { } g && Enum.IsDefined(g) ? g : null, cancellationToken).ConfigureAwait(false);
-        return Summarize(rows.Select(r => r.Schedule), Today(), warnDays);
+        var current = await settings.CurrentAsync(cancellationToken).ConfigureAwait(false);
+        var scope = EquipmentAccess.Scope(currentUser);
+        var selected = group is { } g && Enum.IsDefined(g) ? g : (EquipmentGroup?)null;
+        var rows = await inspections.ListActiveAsync(scope, selected, cancellationToken).ConfigureAwait(false);
+        var missing = await CountMissingAsync(scope, selected, cancellationToken).ConfigureAwait(false);
+        return Summarize(rows.Select(r => r.Schedule), Today(), current, missing);
+    }
+
+    /// <summary>Số lịch còn thiếu trong phạm vi, lọc nhóm (trang Tổng quan, trang Kiểm định, dashboard).</summary>
+    internal async Task<int> CountMissingAsync(IReadOnlyCollection<Guid>? scope, EquipmentGroup? group, CancellationToken cancellationToken)
+    {
+        var types = (await equipment.ListTypesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id);
+        var needing = TypesNeeding(types.Values, group);
+        if (needing.Count == 0)
+        {
+            return 0;
+        }
+
+        var rows = await inspections.ListCoverageAsync(new InspectionCoverageSearch(needing, null, scope, null, false), cancellationToken)
+            .ConfigureAwait(false);
+        return Missing(rows, types).Count();
     }
 
     /// <summary>Đếm lịch đang theo dõi theo tình trạng (dùng chung với dashboard trang thiết bị).</summary>
-    internal static InspectionSummaryDto Summarize(IEnumerable<InspectionSchedule> schedules, DateOnly today, int warnDays)
+    internal static InspectionSummaryDto Summarize(IEnumerable<InspectionSchedule> schedules, DateOnly today, EquipmentSettings current, int missing)
     {
-        var states = schedules.Select(s => s.State(today, warnDays)).ToList();
+        var (warnDays, dueDays) = (current.InspectionWarnDays, current.InspectionDueDays);
+        var states = schedules.Select(s => s.State(today, warnDays, dueDays)).ToList();
         return new InspectionSummaryDto(
             states.Count(s => s == InspectionState.Overdue),
-            states.Count(s => s == InspectionState.Failed),
+            states.Count(s => s == InspectionState.Due),
             states.Count(s => s == InspectionState.DueSoon),
+            states.Count(s => s == InspectionState.Failed),
+            missing,
             states.Count(s => s != InspectionState.Paused),
-            warnDays);
+            warnDays,
+            dueDays);
     }
 
     /// <summary>Lịch và các lần kiểm định của một thiết bị (theo phạm vi khoa như hồ sơ).</summary>
@@ -172,6 +273,21 @@ public sealed class InspectionService(
         if (disposed.Count > 0)
         {
             return Error.ValidationField("assetIds", $"Thiết bị đã thanh lý: {string.Join(", ", disposed)}.");
+        }
+
+        // Quyết định 82: loại thiết bị phải ghi cần lịch này ở danh mục thì mới lập lịch, ghi kết quả được.
+        var types = (await equipment.ListTypesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id);
+        var notNeeded = assets
+            .Where(a => !(types.TryGetValue(a.TypeId, out var type) && type.Requires(kind)))
+            .Select(a => a.Code)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (notNeeded.Count > 0)
+        {
+            return Error.ValidationField(
+                "assetIds",
+                $"Loại thiết bị chưa ghi cần {EquipmentText.LowerFirst(InspectionLabels.Kind(kind))}: {string.Join(", ", notNeeded)}. "
+                + "Phòng quản lý thiết bị đánh dấu ở Danh mục và tham số, thẻ Loại thiết bị, rồi lập lịch.");
         }
 
         var existing = await inspections.AssetsWithKindAsync(ids, kind, cancellationToken).ConfigureAwait(false);
@@ -413,7 +529,12 @@ public sealed class InspectionService(
         : "note";
 
     internal static InspectionListItemDto ToListItem(
-        InspectionRow row, IReadOnlyDictionary<Guid, string> names, IReadOnlyDictionary<Guid, EquipmentType> types, DateOnly today, int warnDays)
+        InspectionRow row,
+        IReadOnlyDictionary<Guid, string> names,
+        IReadOnlyDictionary<Guid, EquipmentType> types,
+        DateOnly today,
+        int warnDays,
+        int dueDays)
     {
         var (schedule, asset) = (row.Schedule, row.Asset);
         types.TryGetValue(asset.TypeId, out var type);
@@ -431,7 +552,7 @@ public sealed class InspectionService(
             schedule.IntervalMonths,
             schedule.DueDate,
             schedule.DaysLeft(today),
-            schedule.State(today, warnDays),
+            schedule.State(today, warnDays, dueDays),
             schedule.LastPerformedOn,
             schedule.LastResult,
             schedule.LastCertificateNumber,
@@ -440,7 +561,9 @@ public sealed class InspectionService(
 
     private async Task<AssetInspectionsDto> ToAssetDtoAsync(Asset asset, CancellationToken cancellationToken)
     {
-        var warnDays = (await settings.CurrentAsync(cancellationToken).ConfigureAwait(false)).InspectionWarnDays;
+        var current = await settings.CurrentAsync(cancellationToken).ConfigureAwait(false);
+        var (warnDays, dueDays) = (current.InspectionWarnDays, current.InspectionDueDays);
+        var type = await equipment.GetTypeAsync(asset.TypeId, cancellationToken).ConfigureAwait(false);
         var today = Today();
         var schedules = await inspections.ListForAssetAsync(asset.Id, cancellationToken).ConfigureAwait(false);
         var records = await inspections.ListRecordsAsync(asset.Id, RecordLimit, cancellationToken).ConfigureAwait(false);
@@ -456,7 +579,7 @@ public sealed class InspectionService(
                         s.IntervalMonths,
                         s.DueDate,
                         s.DaysLeft(today),
-                        s.State(today, warnDays),
+                        s.State(today, warnDays, dueDays),
                         s.IsActive,
                         s.Note,
                         s.LastPerformedOn,
@@ -470,7 +593,9 @@ public sealed class InspectionService(
             ],
             Manages && !asset.IsDisposed,
             CanRecord && !asset.IsDisposed,
-            warnDays);
+            warnDays,
+            type?.InspectionKinds ?? [],
+            dueDays);
     }
 
     private async Task<IReadOnlyDictionary<Guid, string>> DepartmentNamesAsync(CancellationToken cancellationToken) =>

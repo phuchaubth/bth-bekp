@@ -1322,6 +1322,12 @@ namespace Consent.Persistence.Migrations
                     b.Property<bool>("HasStorage")
                         .HasColumnType("bit");
 
+                    b.Property<string>("InspectionKinds")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 

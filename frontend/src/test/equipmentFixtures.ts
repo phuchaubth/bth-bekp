@@ -7,14 +7,24 @@ import { Permissions } from '../auth/permissions'
 import { departments, session } from './fixtures'
 import type { ApiCall } from './mockApi'
 
-/** Dữ liệu dùng chung cho test phân hệ trang thiết bị (quyết định 70, 74). */
+/** Dữ liệu dùng chung cho test phân hệ trang thiết bị (quyết định 70, 74, 82). */
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 export const types: EquipmentType[] = [
-  { id: 't-pc', code: 'PC', name: 'Máy tính để bàn', group: 'It', hasStorage: true, lifespanYears: 5, isActive: true, assetCount: 2 },
-  { id: 't-min', code: 'MIN', name: 'Máy in', group: 'It', hasStorage: false, lifespanYears: 5, isActive: true, assetCount: 1 },
-  { id: 't-fax', code: 'FAX', name: 'Máy fax', group: 'It', hasStorage: false, lifespanYears: 5, isActive: false, assetCount: 0 },
-  // Thiết bị y tế (quyết định 74).
-  { id: 't-mth', code: 'MTH', name: 'Máy thở', group: 'Medical', hasStorage: false, lifespanYears: 10, isActive: true, assetCount: 1 },
+  { id: 't-pc', code: 'PC', name: 'Máy tính để bàn', group: 'It', hasStorage: true, lifespanYears: 5, isActive: true, assetCount: 2, inspectionKinds: [] },
+  { id: 't-min', code: 'MIN', name: 'Máy in', group: 'It', hasStorage: false, lifespanYears: 5, isActive: true, assetCount: 1, inspectionKinds: [] },
+  { id: 't-fax', code: 'FAX', name: 'Máy fax', group: 'It', hasStorage: false, lifespanYears: 5, isActive: false, assetCount: 0, inspectionKinds: [] },
+  // Thiết bị y tế (quyết định 74), cần kiểm định, hiệu chuẩn (quyết định 82).
+  {
+    id: 't-mth',
+    code: 'MTH',
+    name: 'Máy thở',
+    group: 'Medical',
+    hasStorage: false,
+    lifespanYears: 10,
+    isActive: true,
+    assetCount: 1,
+    inspectionKinds: ['Verification', 'Calibration'],
+  },
 ]
 
 export const settings: EquipmentSettings = {
@@ -35,6 +45,7 @@ export const settings: EquipmentSettings = {
     autoAcceptDays: 3,
     transferDirectorThreshold: 30_000_000,
     inspectionWarnDays: 30,
+    inspectionDueDays: 7,
   },
   updatedAtUtc: null,
   updatedBy: null,
@@ -164,9 +175,18 @@ export const equipmentRoutes = {
   'GET /api/v1/equipment/repairs': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
   'GET /api/v1/equipment/maintenance': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
   'GET /api/v1/equipment/transfers': { items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 },
-  // Kiểm định (quyết định 74): chưa có lịch nào.
-  'GET /api/v1/equipment/inspections/summary': { overdue: 0, failed: 0, dueSoon: 0, active: 0, warnDays: 30 },
-  'GET /api/v1/equipment/assets/a-1/inspections': { assetId: 'a-1', schedules: [], records: [], canManage: false, canRecord: false, warnDays: 30 },
+  // Kiểm định (quyết định 74): chưa có lịch nào, không thiếu lịch nào (quyết định 82).
+  'GET /api/v1/equipment/inspections/summary': { overdue: 0, due: 0, dueSoon: 0, failed: 0, missing: 0, active: 0, warnDays: 30, dueDays: 7 },
+  'GET /api/v1/equipment/assets/a-1/inspections': {
+    assetId: 'a-1',
+    schedules: [],
+    records: [],
+    canManage: false,
+    canRecord: false,
+    warnDays: 30,
+    requiredKinds: [],
+    dueDays: 7,
+  },
 }
 
 export const lastCall = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)

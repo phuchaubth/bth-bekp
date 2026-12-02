@@ -87,7 +87,7 @@ public sealed class EquipmentFacilityApiTests(SqlServerFixture sql) : IAsyncLife
         // Nhân viên Phòng HCQT (vai trò mới) thêm loại tài sản nhóm HCQT, lập hồ sơ: một máy ở khoa Nội, một máy trong kho.
         var hcqt = await CreateUserAndLoginAsync(admin, roles, "hcqt.thu", "FACILITY_EQUIPMENT");
         var (typeStatus, airConditionerType) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/equipment/types", hcqt,
-            new { code = "DH", name = "Điều hòa", hasStorage = false, lifespanYears = 8, group = "Facility" });
+            new { code = "DH", name = "Điều hòa", hasStorage = false, lifespanYears = 8, group = "Facility", inspectionKinds = new[] { "Verification" } });
         Assert.True(typeStatus == HttpStatusCode.OK, airConditionerType.ToString());
         Assert.Equal("Facility", airConditionerType.GetProperty("group").GetString());
         var (_, departments) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/departments", hcqt);

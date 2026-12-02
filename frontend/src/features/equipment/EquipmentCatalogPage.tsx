@@ -5,6 +5,7 @@ import {
   App,
   Button,
   Card,
+  Checkbox,
   Form,
   Input,
   InputNumber,
@@ -29,6 +30,7 @@ import {
   type EquipmentSettingsValues,
   type EquipmentType,
 } from '../../api/equipment'
+import { INSPECTION_KIND_LABELS, INSPECTION_KINDS, type InspectionKind } from '../../api/equipmentInspections'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
@@ -44,7 +46,10 @@ interface TypeFormValues {
   hasStorage: boolean
   lifespanYears: number
   isActive: boolean
+  inspectionKinds: InspectionKind[]
 }
+
+const KIND_OPTIONS = INSPECTION_KINDS.map((k) => ({ value: k, label: INSPECTION_KIND_LABELS[k] }))
 
 function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () => void }) {
   const [form] = Form.useForm<TypeFormValues>()
@@ -61,6 +66,7 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
         hasStorage: values.hasStorage ?? false,
         lifespanYears: values.lifespanYears,
         isActive: values.isActive ?? true,
+        inspectionKinds: values.inspectionKinds ?? [],
       }
       return type ? equipmentApi.updateType(type.id, input) : equipmentApi.createType(input)
     },
@@ -96,8 +102,9 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
                 hasStorage: type.hasStorage,
                 lifespanYears: type.lifespanYears,
                 isActive: type.isActive,
+                inspectionKinds: type.inspectionKinds,
               }
-            : { group: 'It', hasStorage: false, lifespanYears: 5, isActive: true }
+            : { group: 'It', hasStorage: false, lifespanYears: 5, isActive: true, inspectionKinds: [] }
         }
         onFinish={(values) => save.mutate(values)}
       >
@@ -135,6 +142,19 @@ function TypeModal({ type, onClose }: { type: EquipmentType | null; onClose: () 
           <InputNumber min={1} max={30} precision={0} />
         </Form.Item>
         <Form.Item
+          name="inspectionKinds"
+          label="Cần theo dõi (kiểm định, bảo hiểm)"
+          extra={
+            <>
+              Chỉ thiết bị thuộc loại này mới lập được lịch đã chọn; thiết bị chưa có lịch hiện ở <strong>Kiểm định, bảo hiểm</strong> →{' '}
+              <strong>Chưa lập lịch</strong>. Bỏ chọn: không lập thêm lịch đó, lịch đã lập vẫn theo dõi (không cần nữa thì tạm ngưng ở hồ
+              sơ thiết bị).
+            </>
+          }
+        >
+          <Checkbox.Group options={KIND_OPTIONS} />
+        </Form.Item>
+        <Form.Item
           name="hasStorage"
           label="Có ổ lưu trữ dữ liệu"
           valuePropName="checked"
@@ -164,6 +184,19 @@ function TypesTab() {
       filters: GROUP_OPTIONS.map((g) => ({ text: g.label, value: g.value })),
       onFilter: (value, row) => row.group === value,
     },
+    {
+      title: 'Cần theo dõi',
+      // Chữ thường, cột rộng cố định để xuống dòng: xe ô tô có ba loại lịch mà bảng vẫn vừa màn hình 1366 px.
+      width: 180,
+      render: (_, row) =>
+        row.inspectionKinds.length > 0 ? (
+          row.inspectionKinds.map((k) => INSPECTION_KIND_LABELS[k]).join(', ')
+        ) : (
+          <Typography.Text type="secondary">Không cần</Typography.Text>
+        ),
+      filters: [{ text: 'Có lịch cần theo dõi', value: 'yes' }, { text: 'Không cần', value: 'no' }],
+      onFilter: (value, row) => (value === 'yes') === (row.inspectionKinds.length > 0),
+    },
     { title: 'Tuổi thọ', align: 'right', render: (_, row) => `${row.lifespanYears} năm` },
     { title: 'Ổ lưu trữ', render: (_, row) => (row.hasStorage ? 'Có' : 'Không') },
     { title: 'Số tài sản', dataIndex: 'assetCount', align: 'right' },
@@ -191,7 +224,7 @@ function TypesTab() {
 
 type AssetSettingsValues = Pick<
   EquipmentSettingsValues,
-  'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays' | 'transferDirectorThreshold' | 'inspectionWarnDays'
+  'assetCodePattern' | 'autoAssetCode' | 'warrantyWarnDays' | 'transferDirectorThreshold' | 'inspectionWarnDays' | 'inspectionDueDays'
 >
 
 function SettingsForm({ settings }: { settings: EquipmentSettings }) {
@@ -209,6 +242,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         warrantyWarnDays: values.warrantyWarnDays,
         transferDirectorThreshold: values.transferDirectorThreshold,
         inspectionWarnDays: values.inspectionWarnDays,
+        inspectionDueDays: values.inspectionDueDays,
       }),
     onMutate: () => setErrors([]),
     onSuccess: (saved) => {
@@ -230,6 +264,7 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
         warrantyWarnDays: settings.values.warrantyWarnDays,
         transferDirectorThreshold: settings.values.transferDirectorThreshold,
         inspectionWarnDays: settings.values.inspectionWarnDays,
+        inspectionDueDays: settings.values.inspectionDueDays,
       }}
       onFinish={(values) => save.mutate(values)}
     >
@@ -267,8 +302,25 @@ function SettingsForm({ settings }: { settings: EquipmentSettings }) {
       <Form.Item
         name="inspectionWarnDays"
         label="Nhắc kiểm định, bảo hiểm trước (ngày)"
-        extra="Lịch có hạn trong bấy nhiêu ngày tới hiện ở mục Cần xử lý và được nhắc ở trang Tổng quan; 0 là chỉ nhắc từ ngày đến hạn."
+        extra="Lịch có hạn trong bấy nhiêu ngày tới là Gần hạn: hiện ở mục Cần xử lý và được nhắc ở trang Tổng quan; 0 là chỉ nhắc từ ngày đến hạn."
         rules={[{ required: true, message: 'Nhập số ngày.' }]}
+      >
+        <InputNumber min={0} max={365} precision={0} />
+      </Form.Item>
+      <Form.Item
+        name="inspectionDueDays"
+        label="Báo đến hạn trước (ngày)"
+        extra="Lịch có hạn trong bấy nhiêu ngày tới (kể cả hôm nay) là Đến hạn, mức nhắc cao hơn Gần hạn; không nhiều hơn số ngày nhắc trước; 0 là chỉ ngày hết hạn."
+        dependencies={['inspectionWarnDays']}
+        rules={[
+          { required: true, message: 'Nhập số ngày.' },
+          ({ getFieldValue }) => ({
+            validator: (_, value: number | null) =>
+              value == null || value <= (getFieldValue('inspectionWarnDays') as number)
+                ? Promise.resolve()
+                : Promise.reject(new Error('Không được nhiều ngày hơn số ngày nhắc trước.')),
+          }),
+        ]}
       >
         <InputNumber min={0} max={365} precision={0} />
       </Form.Item>

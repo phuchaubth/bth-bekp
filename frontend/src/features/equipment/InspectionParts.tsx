@@ -8,7 +8,7 @@ import {
 } from '../../api/equipmentInspections'
 import { formatDate } from '../../utils/format'
 
-/** Tình trạng lịch kiểm định: còn hạn, sắp đến hạn, quá hạn, không đạt, tạm ngưng (luôn có chữ, không dùng màu một mình). */
+/** Tình trạng lịch kiểm định: còn hạn, gần hạn, đến hạn, hết hạn, không đạt, tạm ngưng (luôn có chữ, không dùng màu một mình). */
 export function InspectionStateTag({ state }: { state: InspectionState }) {
   return <Tag color={INSPECTION_STATE_COLORS[state]}>{INSPECTION_STATE_LABELS[state]}</Tag>
 }

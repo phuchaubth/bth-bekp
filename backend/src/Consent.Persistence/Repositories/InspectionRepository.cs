@@ -101,6 +101,48 @@ internal sealed class InspectionRepository(ConsentDbContext db) : IInspectionRep
         return [.. items.Select(x => new InspectionRow(x.Schedule, x.Asset))];
     }
 
+    public async Task<IReadOnlyList<InspectionCoverageRow>> ListCoverageAsync(InspectionCoverageSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var typeIds = search.TypeIds.ToList();
+        if (typeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var assets = db.EquipmentAssets.AsNoTracking().Where(a => a.Status != AssetStatus.Disposed && typeIds.Contains(a.TypeId));
+        if (search.Scope is not null)
+        {
+            var ids = search.Scope.ToList();
+            assets = assets.Where(a => a.DepartmentId != null && ids.Contains(a.DepartmentId.Value));
+        }
+
+        if (search.DepartmentId is { } departmentId)
+        {
+            assets = assets.Where(a => a.DepartmentId == departmentId);
+        }
+
+        if (search.WarehouseOnly)
+        {
+            assets = assets.Where(a => a.DepartmentId == null);
+        }
+
+        if (search.Text is { } text)
+        {
+            assets = assets.Where(a => a.Code.Contains(text) || a.Name.Contains(text) || (a.SerialNumber != null && a.SerialNumber.Contains(text)));
+        }
+
+        var list = await assets.ToListAsync(cancellationToken).ConfigureAwait(false);
+        var scheduled = await (
+                from schedule in db.EquipmentInspectionSchedules.AsNoTracking()
+                join asset in assets on schedule.AssetId equals asset.Id
+                select new { schedule.AssetId, schedule.Kind })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var kinds = scheduled.ToLookup(x => x.AssetId, x => x.Kind);
+        return [.. list.Select(a => new InspectionCoverageRow(a, [.. kinds[a.Id]]))];
+    }
+
     /// <summary>Lịch kèm thiết bị chưa thanh lý, theo phạm vi khoa và nhóm của loại thiết bị, chỉ đọc.</summary>
     private IQueryable<ScheduleAsset> Rows(IReadOnlyCollection<Guid>? scope, EquipmentGroup? group)
     {

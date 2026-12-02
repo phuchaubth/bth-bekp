@@ -13,6 +13,7 @@ import {
   lastCall,
   nurseSession,
   page,
+  settings,
   technicianSession,
   types,
 } from '../../test/equipmentFixtures'
@@ -292,6 +293,7 @@ describe('Tài sản (CNTT và y tế)', () => {
         hasStorage: true,
         lifespanYears: 5,
         isActive: true,
+        inspectionKinds: [],
       }),
     )
 
@@ -318,6 +320,7 @@ describe('Tài sản (CNTT và y tế)', () => {
         warrantyWarnDays: 60,
         transferDirectorThreshold: 50_000_000,
         inspectionWarnDays: 30,
+        inspectionDueDays: 7,
       }),
     )
     expect(await screen.findByText(/Phòng CNTT Demo \(cntt\.demo\)/)).toBeInTheDocument()
@@ -382,6 +385,9 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
     const lifespan = within(dialog).getByLabelText('Tuổi thọ (năm)')
     await user.clear(lifespan)
     await user.type(lifespan, '7')
+    // Quyết định 82: ghi loại cần hiệu chuẩn, kiểm định (bấm theo thứ tự nào thì gửi cũng theo thứ tự loại lịch).
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Hiệu chuẩn' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Kiểm định' }))
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
     await waitFor(() =>
       expect(lastCall(calls, 'POST', '/api/v1/equipment/types')?.body).toEqual({
@@ -391,8 +397,49 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
         hasStorage: false,
         lifespanYears: 7,
         isActive: true,
+        inspectionKinds: ['Verification', 'Calibration'],
       }),
     )
+  })
+
+  it('danh mục ghi lịch cần theo dõi của loại (quyết định 82); sửa bỏ một lịch; báo đến hạn không nhiều hơn nhắc trước', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(itSession()),
+      ...equipmentRoutes,
+      'PUT /api/v1/equipment/types/t-mth': (call: ApiCall) => ({ ...types[3], ...(call.body as object) }),
+      'PUT /api/v1/equipment/settings': (call: ApiCall) => ({ values: { ...settings.values, ...(call.body as object) }, updatedAtUtc: null, updatedBy: null }),
+    })
+    renderApp('/thiet-bi/danh-muc')
+
+    const ventilatorRow = (await screen.findByText('Máy thở')).closest('tr') as HTMLElement
+    expect(within(ventilatorRow).getByText('Kiểm định, Hiệu chuẩn')).toBeInTheDocument()
+    expect(within(screen.getByText('Máy in').closest('tr') as HTMLElement).getByText('Không cần')).toBeInTheDocument()
+
+    await user.click(within(ventilatorRow).getByRole('button', { name: 'Sửa' }))
+    const dialog = await dialogTitled('Sửa loại MTH')
+    expect(within(dialog).getByRole('checkbox', { name: 'Kiểm định' })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'Hiệu chuẩn' })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'Kiểm xạ' })).not.toBeChecked()
+    expect(within(dialog).getByText(/lịch đã lập vẫn theo dõi/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Hiệu chuẩn' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(lastCall(calls, 'PUT', '/api/v1/equipment/types/t-mth')?.body).toMatchObject({ code: 'MTH', inspectionKinds: ['Verification'] }))
+
+    // Tham số: báo đến hạn trước 40 ngày khi nhắc trước 30 ngày thì báo ngay ở ô, không gửi.
+    await user.click(screen.getByRole('tab', { name: 'Tham số tài sản' }))
+    const dueDays = await screen.findByLabelText('Báo đến hạn trước (ngày)')
+    expect(dueDays).toHaveValue('7')
+    await user.clear(dueDays)
+    await user.type(dueDays, '40')
+    await user.click(screen.getByRole('button', { name: 'Lưu tham số' }))
+    expect(await screen.findByText('Không được nhiều ngày hơn số ngày nhắc trước.')).toBeInTheDocument()
+    expect(lastCall(calls, 'PUT', '/api/v1/equipment/settings')).toBeUndefined()
+    // Bằng số ngày nhắc trước thì được.
+    await user.clear(dueDays)
+    await user.type(dueDays, '30')
+    await user.click(screen.getByRole('button', { name: 'Lưu tham số' }))
+    await waitFor(() => expect(lastCall(calls, 'PUT', '/api/v1/equipment/settings')?.body).toMatchObject({ inspectionWarnDays: 30, inspectionDueDays: 30 }))
   })
 
   it('danh sách tài sản lọc nhóm Y tế (loại chỉ còn loại y tế), nhãn nhóm trên từng dòng', { timeout: 30_000 }, async () => {
@@ -427,6 +474,7 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
       lifespanYears: 8,
       isActive: true,
       assetCount: 1,
+      inspectionKinds: [],
     }
     const airConditioner = item({
       id: 'a-dh',
@@ -481,6 +529,7 @@ describe('Thiết bị y tế cùng phân hệ (quyết định 74)', () => {
         hasStorage: false,
         lifespanYears: 20,
         isActive: true,
+        inspectionKinds: [],
       }),
     )
   })

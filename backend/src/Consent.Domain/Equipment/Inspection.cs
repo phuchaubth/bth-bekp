@@ -6,7 +6,8 @@ namespace Consent.Domain.Equipment;
 /// <summary>
 /// Loại lịch có thời hạn của thiết bị: kiểm định, hiệu chuẩn, kiểm xạ (quyết định 74) do đơn vị có thẩm quyền thực hiện và cấp giấy
 /// chứng nhận hoặc tem có thời hạn; bảo hiểm xe máy, xe ô tô (quyết định 77) do công ty bảo hiểm cấp giấy chứng nhận có thời hạn.
-/// Mỗi thiết bị có tối đa một lịch cho mỗi loại. Lưu trong CSDL theo tên (chuỗi), thêm loại không cần migration.
+/// Mỗi thiết bị có tối đa một lịch cho mỗi loại; chỉ lập được lịch loại mà loại thiết bị đã ghi cần theo dõi (quyết định 82). Lưu
+/// trong CSDL theo tên (chuỗi), thêm loại không cần migration.
 /// </summary>
 public enum InspectionKind
 {
@@ -33,16 +34,22 @@ public enum InspectionResult
     Fail,
 }
 
-/// <summary>Tình trạng của lịch kiểm định so với hôm nay (để nhắc).</summary>
+/// <summary>
+/// Tình trạng của lịch kiểm định so với hôm nay (để nhắc). Ba mức nhắc theo hạn (quyết định 82): gần hạn, đến hạn, hết hạn; số ngày
+/// báo trước của mức gần hạn và đến hạn là tham số. Không lưu trong CSDL (tính khi đọc), gửi ra API theo tên.
+/// </summary>
 public enum InspectionState
 {
     /// <summary>Còn hạn, chưa tới lúc nhắc.</summary>
     Valid,
 
-    /// <summary>Sắp đến hạn: hạn nằm trong số ngày nhắc trước (tham số).</summary>
+    /// <summary>Gần hạn: hạn nằm trong số ngày nhắc trước (tham số, mặc định 30 ngày) nhưng chưa tới mức đến hạn.</summary>
     DueSoon,
 
-    /// <summary>Quá hạn: đã qua ngày hết hạn mà chưa ghi lần kiểm định mới.</summary>
+    /// <summary>Đến hạn (quyết định 82): hạn nằm trong số ngày báo đến hạn (tham số, mặc định 7 ngày), kể cả hôm nay là ngày hết hạn.</summary>
+    Due,
+
+    /// <summary>Hết hạn: đã qua ngày hết hạn mà chưa ghi lần kiểm định mới.</summary>
     Overdue,
 
     /// <summary>Lần gần nhất không đạt: sửa rồi kiểm định lại.</summary>
@@ -194,11 +201,15 @@ public sealed class InspectionSchedule : Entity, IAuditableEntity
         return record;
     }
 
-    /// <summary>Tình trạng để nhắc: tạm ngưng, không đạt, quá hạn, sắp đến hạn (trong <paramref name="warnDays"/> ngày) hoặc còn hạn.</summary>
-    public InspectionState State(DateOnly today, int warnDays) =>
+    /// <summary>
+    /// Tình trạng để nhắc: tạm ngưng, không đạt, hết hạn (đã qua ngày hết hạn), đến hạn (hạn trong <paramref name="dueDays"/> ngày tới,
+    /// kể cả hôm nay), gần hạn (trong <paramref name="warnDays"/> ngày tới) hoặc còn hạn.
+    /// </summary>
+    public InspectionState State(DateOnly today, int warnDays, int dueDays) =>
         !IsActive ? InspectionState.Paused
         : LastResult == InspectionResult.Fail ? InspectionState.Failed
         : DueDate < today ? InspectionState.Overdue
+        : DueDate <= today.AddDays(Math.Max(0, dueDays)) ? InspectionState.Due
         : DueDate <= today.AddDays(Math.Max(0, warnDays)) ? InspectionState.DueSoon
         : InspectionState.Valid;
 
