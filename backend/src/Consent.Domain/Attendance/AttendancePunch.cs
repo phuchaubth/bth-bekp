@@ -128,7 +128,8 @@ public sealed record AttendanceMemberPlan(AttendanceWorkSchedule Schedule, bool 
 /// Điểm danh của một người trong một ngày (quyết định 81b). Giờ vào là lần điểm danh đầu, giờ ra là lần cuối (cần ít nhất hai lần).
 /// Một buổi phải làm được tính công khi vào trước giờ kết thúc buổi và ra sau giờ bắt đầu buổi. Đi trễ tính từ giờ bắt đầu buổi đầu
 /// được tính công, về sớm tính đến giờ kết thúc buổi cuối được tính công (phút tròn xuống); trễ, sớm quá số phút cho phép thì vẫn tính
-/// công nhưng phải giải trình. Ngày đã qua chỉ có một lần điểm danh thì chưa tính công: nhân viên đề nghị sửa công.
+/// công nhưng phải giải trình. Ngày đã qua chỉ có một lần điểm danh thì chưa tính công: nhân viên đề nghị sửa công. Chưa đủ hai lần
+/// (hôm nay mới vào, quên điểm danh ra hoặc vào) thì trễ, sớm tính theo lần đã có để nhân viên giải trình được ngay.
 /// </summary>
 public sealed record AttendancePunchDay(
     DateOnly Date,
@@ -171,8 +172,13 @@ public sealed record AttendancePunchDay(
         var hours = schedule.Hours;
         var first = sorted.Count > 0 ? sorted[0] : (TimeOnly?)null;
         var last = sorted.Count > 1 ? sorted[^1] : (TimeOnly?)null;
-        AttendancePunchDay Result(AttendancePunchDayStatus status, TimeOnly? inTime, TimeOnly? outTime) =>
-            new(date, status, required, inTime, outTime, false, false, 0, 0, hours.GraceMinutes);
+
+        // Chưa đủ giờ vào và giờ ra: trễ tính từ giờ bắt đầu buổi đầu chưa kết thúc lúc vào; sớm tính đến giờ kết thúc buổi cuối đã
+        // bắt đầu lúc ra.
+        int LateFrom(TimeOnly at) => required.Where(h => at < hours.Half(h).End).Select(h => Minutes(hours.Half(h).Start, at)).FirstOrDefault();
+        int EarlyTo(TimeOnly at) => required.Where(h => at > hours.Half(h).Start).Select(h => Minutes(at, hours.Half(h).End)).LastOrDefault();
+        AttendancePunchDay Result(AttendancePunchDayStatus status, TimeOnly? inTime, TimeOnly? outTime, int late = 0, int early = 0) =>
+            new(date, status, required, inTime, outTime, false, false, late, early, hours.GraceMinutes);
 
         if (!applies || required.Count == 0)
         {
@@ -188,7 +194,7 @@ public sealed record AttendancePunchDay(
         {
             if (date == today)
             {
-                return Result(AttendancePunchDayStatus.InProgress, first, null);
+                return Result(AttendancePunchDayStatus.InProgress, first, null, first is { } at ? LateFrom(at) : 0);
             }
 
             if (first is not { } only)
@@ -200,8 +206,8 @@ public sealed record AttendancePunchDay(
             var start = hours.Half(required[0]).Start;
             var middle = start.Add((hours.Half(required[^1]).End - start) / 2);
             return only < middle
-                ? Result(AttendancePunchDayStatus.MissingOut, only, null)
-                : Result(AttendancePunchDayStatus.MissingIn, null, only);
+                ? Result(AttendancePunchDayStatus.MissingOut, only, null, late: LateFrom(only))
+                : Result(AttendancePunchDayStatus.MissingIn, null, only, early: EarlyTo(only));
         }
 
         var inAt = sorted[0];

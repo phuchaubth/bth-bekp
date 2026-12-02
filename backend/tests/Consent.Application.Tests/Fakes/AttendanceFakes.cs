@@ -41,7 +41,7 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
     public Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken)
     {
         var deviceRoles = store.Roles
-            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay))
+            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay or Permissions.AttendanceStation))
             .Select(r => r.Id)
             .ToHashSet();
         return Task.FromResult<IReadOnlyList<AttendanceStaff>>(
@@ -56,7 +56,7 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
     public Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken)
     {
         var deviceRoles = store.Roles
-            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay))
+            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay or Permissions.AttendanceStation))
             .Select(r => r.Id)
             .ToHashSet();
         var term = text?.Trim() ?? string.Empty;
@@ -125,4 +125,76 @@ internal sealed class CapturingAttendanceWorkbookWriter : IAttendanceWorkbookWri
         Last = workbook;
         return [0x50, 0x4B];
     }
+}
+
+/// <summary>Kho điểm danh vào/ra trong bộ nhớ (quyết định 81b), cùng thứ tự và điều kiện lọc với kho thật.</summary>
+internal sealed class InMemoryAttendancePunchRepository(InMemoryStore store) : IAttendancePunchRepository
+{
+    public Task<IReadOnlyList<AttendanceCampus>> ListCampusesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceCampus>>([.. store.AttendanceCampuses.OrderBy(c => c.SortOrder).ThenBy(c => c.Name, StringComparer.Ordinal)]);
+
+    public void AddCampus(AttendanceCampus campus) => store.AttendanceCampuses.Add(campus);
+
+    public void RemoveCampus(AttendanceCampus campus) => store.AttendanceCampuses.Remove(campus);
+
+    public Task<IReadOnlyList<AttendanceDepartmentRule>> ListDepartmentRulesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceDepartmentRule>>([.. store.AttendanceDepartmentRules]);
+
+    public void AddDepartmentRule(AttendanceDepartmentRule rule) => store.AttendanceDepartmentRules.Add(rule);
+
+    public Task<IReadOnlyList<AttendanceExemption>> ListExemptionsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceExemption>>([.. store.AttendanceExemptions]);
+
+    public void AddExemption(AttendanceExemption exemption) => store.AttendanceExemptions.Add(exemption);
+
+    public void RemoveExemption(AttendanceExemption exemption) => store.AttendanceExemptions.Remove(exemption);
+
+    public Task<IReadOnlyList<AttendanceDevice>> ListDevicesAsync(AttendanceDeviceSearch search, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceDevice>>(
+        [
+            .. store.AttendanceDevices
+                .Where(d => (search.UserId is not { } userId || d.UserId == userId) && (search.Statuses is not { } statuses || statuses.Contains(d.Status)))
+                .OrderByDescending(d => d.RegisteredAtUtc),
+        ]);
+
+    public Task<AttendanceDevice?> GetDeviceAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceDevices.FirstOrDefault(d => d.Id == id));
+
+    public Task<AttendanceDevice?> FindDeviceAsync(string tokenHash, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceDevices.FirstOrDefault(d => d.TokenHash == tokenHash));
+
+    public void AddDevice(AttendanceDevice device) => store.AttendanceDevices.Add(device);
+
+    public Task<IReadOnlyList<AttendancePunch>> ListPunchesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendancePunch>>(
+            [.. store.AttendancePunches.Where(p => userIds.Contains(p.UserId) && p.Date >= from && p.Date <= to).OrderBy(p => p.OccurredAtUtc)]);
+
+    public void AddPunch(AttendancePunch punch) => store.AttendancePunches.Add(punch);
+
+    public Task<IReadOnlyList<AttendanceExplanation>> ListExplanationsAsync(AttendanceExplanationSearch search, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceExplanation>>(
+        [
+            .. store.AttendanceExplanations
+                .Where(e => (search.UserIds is not { } userIds || userIds.Contains(e.UserId))
+                    && (search.DepartmentIds is not { } departmentIds || departmentIds.Contains(e.DepartmentId))
+                    && (search.Status is not { } status || e.Status == status)
+                    && (search.From is not { } from || e.Date >= from)
+                    && (search.To is not { } to || e.Date <= to))
+                .OrderByDescending(e => e.CreatedAtUtc),
+        ]);
+
+    public Task<AttendanceExplanation?> GetExplanationAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceExplanations.FirstOrDefault(e => e.Id == id));
+
+    public void AddExplanation(AttendanceExplanation explanation) => store.AttendanceExplanations.Add(explanation);
+}
+
+/// <summary>HMAC-SHA256 với khóa thử nghiệm cố định (như chỉ mục mù thật: chữ thường hex).</summary>
+internal sealed class FakeBlindIndexer : Consent.Application.Abstractions.IBlindIndexer
+{
+    private static readonly byte[] Key = System.Text.Encoding.ASCII.GetBytes("khoa-thu-nghiem-khong-dung-that-0001");
+
+    public string Compute(string value) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key, System.Text.Encoding.UTF8.GetBytes(value.Trim())));
 }

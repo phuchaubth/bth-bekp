@@ -62,7 +62,9 @@ public sealed record AttendanceSheetDto(
     bool CanEdit,
     bool CanSubmit,
     bool CanApprove,
-    bool CanReturn);
+    bool CanReturn,
+    DateOnly? PunchFromDate,
+    IReadOnlyList<AttendancePunchSummaryDto> PunchSummaries);
 
 /// <summary>Một khoa/phòng trong danh sách bảng chấm công của tháng (chưa có bảng thì mã bảng, trạng thái để trống).</summary>
 public sealed record AttendanceSheetListItemDto(
@@ -105,7 +107,8 @@ public sealed record AttendanceMeDayDto(
     bool NeedsConfirmation,
     DateOnly Deadline,
     DateTimeOffset? ConfirmedAtUtc,
-    bool Late);
+    bool Late,
+    AttendancePunchDayDto? Punch);
 
 /// <summary>Công của tôi trong một kỳ: ô hai buổi từng ngày theo bảng chấm công của khoa, xác nhận, đề nghị sửa công, tổng ngày công.</summary>
 public sealed record AttendanceMeDto(
@@ -118,7 +121,9 @@ public sealed record AttendanceMeDto(
     AttendanceSheetStatus? SheetStatus,
     IReadOnlyList<AttendanceMeDayDto> Days,
     AttendanceTotals Totals,
-    IReadOnlyList<AttendanceCorrectionDto> Corrections);
+    IReadOnlyList<AttendanceCorrectionDto> Corrections,
+    DateOnly? PunchFromDate,
+    IReadOnlyList<AttendanceExplanationDto> Explanations);
 
 public sealed record AttendanceCorrectionDto(
     Guid Id,

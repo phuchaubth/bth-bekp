@@ -128,3 +128,107 @@ internal sealed class AttendanceCorrectionConfiguration : IEntityTypeConfigurati
         builder.HasRowVersion();
     }
 }
+
+/// <summary>Cơ sở của bệnh viện và giờ làm việc (quyết định 81b): tên không trùng.</summary>
+internal sealed class AttendanceCampusConfiguration : IEntityTypeConfiguration<AttendanceCampus>
+{
+    public void Configure(EntityTypeBuilder<AttendanceCampus> builder)
+    {
+        builder.ToTable("AttendanceCampuses");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Name).HasMaxLength(AttendanceCampus.NameMaxLength).IsRequired();
+        builder.HasIndex(c => c.Name).IsUnique();
+        builder.Ignore(c => c.Hours);
+        builder.HasRowVersion();
+    }
+}
+
+/// <summary>Cài đặt chấm công của khoa/phòng: mỗi khoa/phòng một dòng (khoa/phòng lưu theo mã, như bảng chấm công).</summary>
+internal sealed class AttendanceDepartmentRuleConfiguration : IEntityTypeConfiguration<AttendanceDepartmentRule>
+{
+    public void Configure(EntityTypeBuilder<AttendanceDepartmentRule> builder)
+    {
+        builder.ToTable("AttendanceDepartmentRules");
+        builder.HasKey(r => r.DepartmentId);
+        builder.Property(r => r.DepartmentId).ValueGeneratedNever();
+        builder.Property(r => r.Saturday).HasConversion<string>().HasMaxLength(10);
+        builder.HasOne<AttendanceCampus>().WithMany().HasForeignKey(r => r.CampusId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasRowVersion();
+    }
+}
+
+/// <summary>Người được miễn điểm danh: mỗi người một dòng.</summary>
+internal sealed class AttendanceExemptionConfiguration : IEntityTypeConfiguration<AttendanceExemption>
+{
+    public void Configure(EntityTypeBuilder<AttendanceExemption> builder)
+    {
+        builder.ToTable("AttendanceExemptions");
+        builder.HasKey(e => e.UserId);
+        builder.Property(e => e.UserId).ValueGeneratedNever();
+        builder.Property(e => e.Note).HasMaxLength(AttendanceExemption.NoteMaxLength);
+        builder.Property(e => e.CreatedByName).HasMaxLength(AttendanceDevice.ActorNameMaxLength).IsRequired();
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Điện thoại đăng ký điểm danh: tìm theo mã băm khóa (không trùng), theo người và trạng thái.</summary>
+internal sealed class AttendanceDeviceConfiguration : IEntityTypeConfiguration<AttendanceDevice>
+{
+    public void Configure(EntityTypeBuilder<AttendanceDevice> builder)
+    {
+        builder.ToTable("AttendanceDevices");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.Name).HasMaxLength(AttendanceDevice.NameMaxLength).IsRequired();
+        builder.Property(d => d.TokenHash).HasMaxLength(AttendanceDevice.HashLength).IsFixedLength().IsUnicode(false).IsRequired();
+        builder.HasIndex(d => d.TokenHash).IsUnique();
+        builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.RegisteredFromAddress).HasMaxLength(AttendanceDevice.AddressMaxLength);
+        builder.Property(d => d.DecidedByName).HasMaxLength(AttendanceDevice.ActorNameMaxLength);
+        builder.Property(d => d.DecisionNote).HasMaxLength(AttendanceDevice.NoteMaxLength);
+        builder.Ignore(d => d.IsApproved);
+        builder.Ignore(d => d.IsOpen);
+        builder.HasIndex(d => new { d.UserId, d.Status });
+        builder.HasIndex(d => new { d.Status, d.RegisteredAtUtc });
+        builder.HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasRowVersion();
+    }
+}
+
+/// <summary>Lượt điểm danh: tìm theo người và ngày (giờ bệnh viện). Khoa đặt màn hình mã QR lưu theo mã.</summary>
+internal sealed class AttendancePunchConfiguration : IEntityTypeConfiguration<AttendancePunch>
+{
+    public void Configure(EntityTypeBuilder<AttendancePunch> builder)
+    {
+        builder.ToTable("AttendancePunches");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Method).HasConversion<string>().HasMaxLength(10);
+        builder.Property(p => p.ClientAddress).HasMaxLength(AttendancePunch.AddressMaxLength);
+        builder.HasIndex(p => new { p.UserId, p.Date });
+        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AttendanceDevice>().WithMany().HasForeignKey(p => p.DeviceId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Giải trình đi trễ, về sớm: mỗi người mỗi ngày mỗi loại một lần; khoa xem giải trình chờ duyệt.</summary>
+internal sealed class AttendanceExplanationConfiguration : IEntityTypeConfiguration<AttendanceExplanation>
+{
+    public void Configure(EntityTypeBuilder<AttendanceExplanation> builder)
+    {
+        builder.ToTable("AttendanceExplanations");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.RequestedByName).HasMaxLength(AttendanceExplanation.ActorNameMaxLength).IsRequired();
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(10);
+        builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Reason).HasMaxLength(AttendanceExplanation.ReasonMaxLength).IsRequired();
+        builder.Property(e => e.DecidedByName).HasMaxLength(AttendanceExplanation.ActorNameMaxLength);
+        builder.Property(e => e.DecisionNote).HasMaxLength(AttendanceExplanation.ReasonMaxLength);
+        builder.HasIndex(e => new { e.UserId, e.Date, e.Kind }).IsUnique();
+        builder.HasIndex(e => new { e.DepartmentId, e.Status });
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasRowVersion();
+    }
+}

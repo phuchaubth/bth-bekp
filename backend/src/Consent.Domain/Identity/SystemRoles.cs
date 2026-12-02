@@ -79,6 +79,12 @@ public static class SystemRoles
     public const string AttendanceKeeper = "ATTENDANCE_KEEPER";
 
     /// <summary>
+    /// Tài khoản của màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh của khoa/phòng chính của tài khoản;
+    /// không phải nhân viên (không có trên bảng chấm công).
+    /// </summary>
+    public const string AttendanceStation = "ATTENDANCE_STATION";
+
+    /// <summary>
     /// Truy cập từ ngoài bệnh viện (quyết định 80): chỉ có quyền <see cref="Permissions.AccessRemote"/>, gán thêm cho người được dùng phần
     /// mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát; cả quản trị nếu cần) khi đang giới hạn truy cập theo mạng.
     /// </summary>
@@ -156,6 +162,8 @@ public static class SystemRoles
             [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.AttendanceManage]),
         new(AttendanceKeeper, "Người chấm công khoa/phòng", "Người được phân công chấm công của khoa/phòng: ghi bảng chấm công, nhân viên trên bảng, duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa/phòng.",
             [Permissions.AttendanceSelf, Permissions.AttendanceDepartment]),
+        new(AttendanceStation, "Màn hình điểm danh", "Tài khoản của màn hình (máy tính bảng, TV) đặt tại khoa/phòng: chỉ hiện mã QR điểm danh của khoa/phòng chính của tài khoản, đổi mỗi 30 giây; nhân viên quét mã bằng điện thoại đã đăng ký.",
+            [Permissions.AttendanceStation]),
         new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
             [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),

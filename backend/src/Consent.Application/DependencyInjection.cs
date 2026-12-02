@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<LeaveService>();
         services.AddScoped<Attendance.AttendanceService>();
         services.AddScoped<Attendance.AttendanceExportService>();
+        services.AddScoped<Attendance.AttendancePunchService>();
         services.AddScoped<PersonnelService>();
         services.AddScoped<MaintenanceService>();
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));

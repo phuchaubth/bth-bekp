@@ -167,6 +167,12 @@ public static class Permissions
     /// bảng chấm công toàn viện.
     /// </summary>
     public const string AttendanceManage = "attendance.manage";
+
+    /// <summary>
+    /// Màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh của khoa/phòng chính của tài khoản, đổi mỗi 30
+    /// giây; không xem, không sửa dữ liệu nào khác.
+    /// </summary>
+    public const string AttendanceStation = "attendance.station";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -239,6 +245,7 @@ public static class PermissionCatalog
         new(Permissions.AttendanceSelf, "Xem công của mình, xác nhận công hằng ngày, đề nghị sửa công", AttendanceGroup),
         new(Permissions.AttendanceDepartment, "Người chấm công khoa/phòng: bảng chấm công của khoa/phòng, duyệt đề nghị sửa công, gửi Phòng TCCB", AttendanceGroup),
         new(Permissions.AttendanceManage, "Phòng TCCB: danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công mọi khoa, xuất toàn viện", AttendanceGroup),
+        new(Permissions.AttendanceStation, "Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh", AttendanceGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

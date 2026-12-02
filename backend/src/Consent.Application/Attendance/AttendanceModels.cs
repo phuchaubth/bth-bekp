@@ -33,13 +33,13 @@ public interface IAttendanceRepository
     void AddSheet(AttendanceSheet sheet);
 
     /// <summary>
-    /// Nhân viên mặc định của bảng chấm công khoa: tài khoản đang sử dụng có khoa/phòng chính là khoa này, trừ tài khoản kiosk và
-    /// màn hình theo dõi; xếp theo họ tên.
+    /// Nhân viên mặc định của bảng chấm công khoa: tài khoản đang sử dụng có khoa/phòng chính là khoa này, trừ tài khoản kiosk,
+    /// màn hình theo dõi, màn hình điểm danh; xếp theo họ tên.
     /// </summary>
     Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tìm nhân viên để thêm vào bảng chấm công: tài khoản đang sử dụng (trừ kiosk, màn hình theo dõi) có họ tên hoặc tên đăng nhập chứa
+    /// Tìm nhân viên để thêm vào bảng chấm công: tài khoản đang sử dụng (trừ kiosk, màn hình theo dõi, màn hình điểm danh) có họ tên hoặc tên đăng nhập chứa
     /// <paramref name="text"/> (để trống: mọi người), theo họ tên, tối đa <paramref name="take"/> người.
     /// </summary>
     Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken);
@@ -87,14 +87,22 @@ public sealed record AttendanceSheetSummary(
     DateTimeOffset? ApprovedAtUtc,
     string? ReturnReason);
 
-/// <summary>Tham số chấm công (Cấu hình hệ thống, khóa <c>Attendance.*</c>).</summary>
-public sealed record AttendanceSettings(int PeriodStartDay)
+/// <summary>
+/// Tham số chấm công (Cấu hình hệ thống, khóa <c>Attendance.*</c>): ngày bắt đầu kỳ; ngày bắt đầu tính công theo điểm danh vào/ra
+/// (quyết định 81b, trống là chưa dùng điểm danh).
+/// </summary>
+public sealed record AttendanceSettings(int PeriodStartDay, DateOnly? PunchFromDate = null)
 {
     public const string KeyPrefix = SettingKeys.AttendancePrefix;
 
     public const string PeriodStartDayKey = KeyPrefix + "PeriodStartDay";
 
+    public const string PunchFromDateKey = KeyPrefix + "PunchFromDate";
+
     public const string UpdatedByKey = KeyPrefix + "UpdatedBy";
+
+    /// <summary>Dạng lưu ngày bắt đầu tính công theo điểm danh.</summary>
+    public const string DateFormat = "yyyy-MM-dd";
 
     public static AttendanceSettings Default { get; } = new(AttendanceCalendar.DefaultPeriodStartDay);
 
@@ -102,10 +110,16 @@ public sealed record AttendanceSettings(int PeriodStartDay)
     public static AttendanceSettings Read(IEnumerable<SystemSetting> stored)
     {
         ArgumentNullException.ThrowIfNull(stored);
-        var raw = stored.FirstOrDefault(s => s.Key == PeriodStartDayKey)?.Value;
-        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var day)
+        var all = stored.ToList();
+        var raw = all.FirstOrDefault(s => s.Key == PeriodStartDayKey)?.Value;
+        var startDay = int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var day)
             && day is >= AttendanceCalendar.MinPeriodStartDay and <= AttendanceCalendar.MaxPeriodStartDay
-            ? new AttendanceSettings(day)
-            : Default;
+            ? day
+            : Default.PeriodStartDay;
+        var punchFrom = DateOnly.TryParseExact(
+            all.FirstOrDefault(s => s.Key == PunchFromDateKey)?.Value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : (DateOnly?)null;
+        return new AttendanceSettings(startDay, punchFrom);
     }
 }

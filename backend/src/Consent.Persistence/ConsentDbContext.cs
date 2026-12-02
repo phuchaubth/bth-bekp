@@ -142,6 +142,24 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Đề nghị sửa công.</summary>
     public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
 
+    /// <summary>Cơ sở và giờ làm việc (quyết định 81b).</summary>
+    public DbSet<AttendanceCampus> AttendanceCampuses => Set<AttendanceCampus>();
+
+    /// <summary>Cơ sở, thứ Bảy của từng khoa/phòng.</summary>
+    public DbSet<AttendanceDepartmentRule> AttendanceDepartmentRules => Set<AttendanceDepartmentRule>();
+
+    /// <summary>Người được miễn điểm danh.</summary>
+    public DbSet<AttendanceExemption> AttendanceExemptions => Set<AttendanceExemption>();
+
+    /// <summary>Điện thoại đăng ký điểm danh.</summary>
+    public DbSet<AttendanceDevice> AttendanceDevices => Set<AttendanceDevice>();
+
+    /// <summary>Lượt điểm danh vào/ra.</summary>
+    public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
+
+    /// <summary>Giải trình đi trễ, về sớm.</summary>
+    public DbSet<AttendanceExplanation> AttendanceExplanations => Set<AttendanceExplanation>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();

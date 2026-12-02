@@ -286,6 +286,21 @@ public sealed class AttendancePunchDomainTests
 
         var none = Evaluate(D(10, 15));
         Assert.Equal((AttendancePunchDayStatus.NoPunch, (TimeOnly?)null, (TimeOnly?)null), (none.Status, none.In, none.Out));
+        Assert.Equal((0, 0), (none.LateMinutes, none.EarlyMinutes));
+
+        // Quên điểm danh ra nhưng vào trễ 40 phút; quên điểm danh vào nhưng về sớm 60 phút: vẫn phải giải trình.
+        var lateIn = Evaluate(D(10, 15), T(8, 10));
+        Assert.Equal((AttendancePunchDayStatus.MissingOut, 40, 0, true), (lateIn.Status, lateIn.LateMinutes, lateIn.EarlyMinutes, lateIn.LateBeyondGrace));
+        var earlyOut = Evaluate(D(10, 15), T(16, 0));
+        Assert.Equal((AttendancePunchDayStatus.MissingIn, 0, 60, true), (earlyOut.Status, earlyOut.LateMinutes, earlyOut.EarlyMinutes, earlyOut.EarlyBeyondGrace));
+
+        // Một lần trước giữa giờ nhưng trong giờ nghỉ trưa: tính theo buổi chiều (chưa trễ). Một lần sau giữa giờ: sớm tính đến giờ ra
+        // chiều; ra trong giờ nghỉ trưa thì tính theo buổi sáng (không sớm).
+        var lunchIn = Evaluate(D(10, 15), T(11, 45));
+        Assert.Equal((AttendancePunchDayStatus.MissingOut, 0), (lunchIn.Status, lunchIn.LateMinutes));
+        var afternoonOut = Evaluate(D(10, 15), T(13, 45));
+        Assert.Equal((AttendancePunchDayStatus.MissingIn, 0, 195), (afternoonOut.Status, afternoonOut.LateMinutes, afternoonOut.EarlyMinutes));
+        Assert.Equal((AttendancePunchDayStatus.MissingIn, 0), (missingIn.Status, missingIn.EarlyMinutes));
     }
 
     [Fact]
@@ -295,6 +310,13 @@ public sealed class AttendancePunchDomainTests
         var started = Evaluate(D(10, 16), T(7, 25));
         Assert.Equal((AttendancePunchDayStatus.InProgress, (TimeOnly?)T(7, 25), (TimeOnly?)null), (started.Status, started.In, started.Out));
         Assert.False(started.MorningPresent);
+        Assert.Equal(0, started.LateMinutes);
+
+        // Hôm nay vào trễ: biết ngay số phút trễ để giải trình trong ngày; vào sau giờ ra sáng thì tính theo buổi chiều.
+        var late = Evaluate(D(10, 16), T(7, 50, 30));
+        Assert.Equal((AttendancePunchDayStatus.InProgress, 20, true, 0), (late.Status, late.LateMinutes, late.LateBeyondGrace, late.EarlyMinutes));
+        Assert.Equal(10, Evaluate(D(10, 16), T(13, 40)).LateMinutes);
+        Assert.Equal(0, Evaluate(D(10, 16), T(11, 45)).LateMinutes);
 
         var done = Evaluate(D(10, 16), T(7, 25), T(17, 5));
         Assert.Equal((AttendancePunchDayStatus.Complete, true, true), (done.Status, done.MorningPresent, done.AfternoonPresent));

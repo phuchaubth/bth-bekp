@@ -177,7 +177,7 @@ public static class SettingKeys
     public const string AttendancePrefix = "Attendance.";
 
     /// <summary>Tên các tham số chấm công (không có tiền tố <see cref="AttendancePrefix"/>).</summary>
-    public static IReadOnlyList<string> AttendanceNames { get; } = ["PeriodStartDay", "UpdatedBy"];
+    public static IReadOnlyList<string> AttendanceNames { get; } = ["PeriodStartDay", "PunchFromDate", "UpdatedBy"];
 
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(

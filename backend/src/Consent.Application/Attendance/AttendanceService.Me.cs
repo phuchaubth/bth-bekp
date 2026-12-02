@@ -46,11 +46,19 @@ public sealed partial class AttendanceService
         var catalog = new AttendanceSymbolCatalog(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
         var deadlines = await CalendarAsync(mine.From, mine.To.AddDays(31), cancellationToken).ConfigureAwait(false);
         var today = Today;
+        var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
+        var explanations = (await punches.ListExplanationsAsync(
+                new AttendanceExplanationSearch([me], From: mine.From, To: mine.To), cancellationToken).ConfigureAwait(false))
+            .Select(e => ToDto(e, names))
+            .ToList();
         var days = AttendanceCalendar.Days(mine.From, mine.To).Select((date, i) =>
         {
             var morning = mine.Cells[i * 2];
             var afternoon = mine.Cells[(i * 2) + 1];
             var confirmed = confirmations.GetValueOrDefault(date);
+            var punch = mine.Punches.FromDate is not null || mine.Punches.TimesOf(me, date).Count > 0
+                ? AttendancePunchService.DayDto(mine.Punches.Day(me, date, mine.Calendar), explanations)
+                : null;
             return new AttendanceMeDayDto(
                 date,
                 mine.Calendar.DayKind(date),
@@ -60,9 +68,9 @@ public sealed partial class AttendanceService
                 confirmed is null && date <= today && NeedsConfirmation(morning, afternoon),
                 deadlines.NextWorkingDay(date),
                 confirmed?.ConfirmedAtUtc,
-                confirmed?.Late ?? false);
+                confirmed?.Late ?? false,
+                punch);
         }).ToList();
-        var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         return new AttendanceMeDto(
             y,
             m,
@@ -73,7 +81,9 @@ public sealed partial class AttendanceService
             mine.Sheet?.Status,
             days,
             catalog.Totals(mine.Cells.Select(c => c.Code)),
-            [.. corrections.Select(c => ToDto(c, names))]);
+            [.. corrections.Select(c => ToDto(c, names))],
+            mine.Punches.FromDate,
+            explanations);
     }
 
     /// <summary>Xác nhận công một ngày (hôm nay hoặc ngày đã qua), lưu ký hiệu hai buổi lúc xác nhận.</summary>
@@ -431,25 +441,30 @@ public sealed partial class AttendanceService
         ];
     }
 
-    private sealed record MyMonth(DateOnly From, DateOnly To, AttendanceCalendar Calendar, AttendanceSheet? Sheet, AttendanceCell[] Cells);
+    private sealed record MyMonth(
+        DateOnly From, DateOnly To, AttendanceCalendar Calendar, AttendanceSheet? Sheet, AttendanceCell[] Cells, AttendancePunchBook Punches);
 
-    /// <summary>Ô của một người trong kỳ theo bảng chấm công của khoa/phòng (chưa có bảng hoặc không có trên bảng thì ô mặc định).</summary>
+    /// <summary>
+    /// Ô của một người trong kỳ theo bảng chấm công của khoa/phòng (chưa có bảng hoặc không có trên bảng thì ô mặc định, theo điểm danh
+    /// từ ngày tính công theo điểm danh), kèm điểm danh trong kỳ (giờ làm việc theo khoa/phòng chính).
+    /// </summary>
     private async Task<MyMonth> MyMonthAsync(Guid userId, Guid? departmentId, int year, int month, CancellationToken cancellationToken)
     {
         var sheet = departmentId is { } d ? await attendance.GetSheetAsync(d, year, month, cancellationToken).ConfigureAwait(false) : null;
         var startDay = (await ReadSettingsAsync(cancellationToken).ConfigureAwait(false)).PeriodStartDay;
         var (from, to) = sheet is not null ? (sheet.FromDate, sheet.ToDate) : AttendanceCalendar.Period(year, month, startDay);
         var calendar = await CalendarAsync(from, to, cancellationToken).ConfigureAwait(false);
+        var book = await PunchBookAsync([new AttendanceStaff(userId, string.Empty, null, departmentId)], from, to, cancellationToken).ConfigureAwait(false);
         if (sheet is { Status: AttendanceSheetStatus.Approved, LockedGrid: { } locked }
             && System.Text.Json.JsonSerializer.Deserialize<List<AttendanceRowDto>>(locked, GridJson)?.FirstOrDefault(r => r.UserId == userId) is { } row)
         {
-            return new MyMonth(from, to, calendar, sheet, [.. row.Cells.Select(c => new AttendanceCell(c.Code, c.Source, c.Locked))]);
+            return new MyMonth(from, to, calendar, sheet, [.. row.Cells.Select(c => new AttendanceCell(c.Code, c.Source, c.Locked))], book);
         }
 
         var marks = sheet is not null && sheet.HasMember(userId) ? sheet.Marks.Where(m => m.UserId == userId) : [];
         var leaves = await attendance.ListApprovedLeavesAsync([userId], from, to, cancellationToken).ConfigureAwait(false);
-        var cells = AttendanceGrid.Build(from, to, [userId], marks, calendar, leaves, DefaultCodes)[userId];
-        return new MyMonth(from, to, calendar, sheet, cells);
+        var cells = AttendanceGrid.Build(from, to, [userId], marks, calendar, leaves, DefaultCodes, book)[userId];
+        return new MyMonth(from, to, calendar, sheet, cells, book);
     }
 
     private async Task<(AttendanceCell Morning, AttendanceCell Afternoon)> MyDayAsync(
@@ -469,6 +484,24 @@ public sealed partial class AttendanceService
         AttendanceCorrectionPart.Afternoon => [AttendanceHalf.Afternoon],
         _ => [AttendanceHalf.Morning, AttendanceHalf.Afternoon],
     };
+
+    private AttendanceExplanationDto ToDto(AttendanceExplanation e, IReadOnlyDictionary<Guid, string> names) =>
+        new(
+            e.Id,
+            e.UserId,
+            e.RequestedByName,
+            e.DepartmentId,
+            names.GetValueOrDefault(e.DepartmentId) ?? string.Empty,
+            e.Date,
+            e.Kind,
+            e.Minutes,
+            e.Reason,
+            e.Status,
+            e.CreatedAtUtc,
+            e.DecidedByName,
+            e.DecisionNote,
+            e.DecidedAtUtc,
+            CanDecide: e.Status == AttendanceExplanationStatus.Pending && Keeps(e.DepartmentId));
 
     private AttendanceCorrectionDto ToDto(AttendanceCorrection c, IReadOnlyDictionary<Guid, string> names)
     {

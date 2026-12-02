@@ -146,10 +146,12 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
 
     public void AddCorrection(AttendanceCorrection correction) => db.AttendanceCorrections.Add(correction);
 
-    /// <summary>Vai trò của tài khoản kiosk, màn hình theo dõi: không phải nhân viên.</summary>
+    /// <summary>Vai trò của tài khoản kiosk, màn hình theo dõi, màn hình điểm danh: không phải nhân viên.</summary>
     private IQueryable<Guid> DeviceRoleIds() =>
         db.Roles
-            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse || p.PermissionCode == Permissions.CriticalDisplay))
+            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse
+                || p.PermissionCode == Permissions.CriticalDisplay
+                || p.PermissionCode == Permissions.AttendanceStation))
             .Select(r => r.Id);
 
     private IQueryable<AttendanceSheet> Sheets() => db.AttendanceSheets.Include(s => s.Members).Include(s => s.Marks).AsSplitQuery();

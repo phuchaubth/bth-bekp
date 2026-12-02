@@ -442,9 +442,23 @@ internal sealed class AppTestContext
 
     public AttendanceService CreateAttendanceService() => new(
         new InMemoryAttendanceRepository(Store),
+        new InMemoryAttendancePunchRepository(Store),
         new InMemoryDepartmentRepository(Store),
         new InMemoryUserRepository(Store),
         new InMemorySystemSettingRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    /// <summary>Điểm danh vào/ra (quyết định 81b): địa chỉ máy giả lập ở <see cref="Request"/>, mã QR tính bằng khóa thử nghiệm.</summary>
+    public AttendancePunchService CreateAttendancePunchService() => new(
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CreateNetworkAccessService(),
+        new FakeBlindIndexer(),
         Store,
         CurrentUser,
         Clock);

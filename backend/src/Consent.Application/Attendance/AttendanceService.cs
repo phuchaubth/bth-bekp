@@ -18,6 +18,7 @@ namespace Consent.Application.Attendance;
 /// </summary>
 public sealed partial class AttendanceService(
     IAttendanceRepository attendance,
+    IAttendancePunchRepository punches,
     IDepartmentRepository departments,
     IUserRepository users,
     ISystemSettingRepository settings,
@@ -561,9 +562,11 @@ public sealed partial class AttendanceService(
     {
         var department = await departments.GetByIdAsync(sheet.DepartmentId, cancellationToken).ConfigureAwait(false);
         var calendar = await CalendarAsync(sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
+        var staff = await attendance.ListStaffAsync(sheet.MemberIds, cancellationToken).ConfigureAwait(false);
+        var book = await PunchBookAsync(staff, sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<AttendanceRowDto> rows = sheet.Status == AttendanceSheetStatus.Approved && sheet.LockedGrid is { } locked
             ? JsonSerializer.Deserialize<List<AttendanceRowDto>>(locked, GridJson) ?? []
-            : await RowsAsync(sheet, cancellationToken).ConfigureAwait(false);
+            : await RowsAsync(sheet, staff, book, cancellationToken).ConfigureAwait(false);
         var keeps = Keeps(sheet.DepartmentId);
         return new AttendanceSheetDto(
             sheet.Id,
@@ -587,17 +590,27 @@ public sealed partial class AttendanceService(
             CanEdit: keeps && sheet.IsEditable,
             CanSubmit: keeps && sheet.Status == AttendanceSheetStatus.Draft,
             CanApprove: Manager && sheet.Status == AttendanceSheetStatus.Submitted,
-            CanReturn: Manager && sheet.Status != AttendanceSheetStatus.Draft);
+            CanReturn: Manager && sheet.Status != AttendanceSheetStatus.Draft,
+            book.FromDate,
+            await PunchSummariesAsync(sheet, rows, book, calendar, cancellationToken).ConfigureAwait(false));
     }
 
     private async Task<IReadOnlyList<AttendanceRowDto>> RowsAsync(AttendanceSheet sheet, CancellationToken cancellationToken)
+    {
+        var staff = await attendance.ListStaffAsync(sheet.MemberIds, cancellationToken).ConfigureAwait(false);
+        var book = await PunchBookAsync(staff, sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
+        return await RowsAsync(sheet, staff, book, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<AttendanceRowDto>> RowsAsync(
+        AttendanceSheet sheet, IReadOnlyList<AttendanceStaff> staffList, AttendancePunchBook book, CancellationToken cancellationToken)
     {
         var members = sheet.MemberIds;
         var calendar = await CalendarAsync(sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
         var catalog = new AttendanceSymbolCatalog(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
         var leaves = await attendance.ListApprovedLeavesAsync(members, sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
-        var staff = (await attendance.ListStaffAsync(members, cancellationToken).ConfigureAwait(false)).ToDictionary(s => s.UserId);
-        var grid = AttendanceGrid.Build(sheet.FromDate, sheet.ToDate, members, sheet.Marks, calendar, leaves, DefaultCodes);
+        var staff = staffList.ToDictionary(s => s.UserId);
+        var grid = AttendanceGrid.Build(sheet.FromDate, sheet.ToDate, members, sheet.Marks, calendar, leaves, DefaultCodes, book);
         return
         [
             .. members.Select(userId =>
@@ -616,6 +629,73 @@ public sealed partial class AttendanceService(
 
     private async Task<AttendanceCalendar> CalendarAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         new((await attendance.ListHolidaysAsync(from, to, cancellationToken).ConfigureAwait(false)).Select(h => h.Date));
+
+    /// <summary>Điểm danh vào/ra (quyết định 81b) của các nhân viên trong khoảng ngày, theo tham số đang lưu.</summary>
+    private async Task<AttendancePunchBook> PunchBookAsync(
+        IReadOnlyCollection<AttendanceStaff> staff, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var current = await ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        return await AttendancePunchPlans.BookAsync(punches, current.PunchFromDate, staff, from, to, Today, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Điểm danh trong kỳ của từng người trên bảng (từ ngày tính công theo điểm danh đến hôm nay): ngày đi trễ, về sớm quá số phút cho
+    /// phép, số lần chưa được chấp nhận giải trình, số ngày thiếu điểm danh mà ô vẫn tính theo điểm danh (chưa được sửa công, không nghỉ
+    /// phép).
+    /// </summary>
+    private async Task<IReadOnlyList<AttendancePunchSummaryDto>> PunchSummariesAsync(
+        AttendanceSheet sheet, IReadOnlyList<AttendanceRowDto> rows, AttendancePunchBook book, AttendanceCalendar calendar, CancellationToken cancellationToken)
+    {
+        var to = Today < sheet.ToDate ? Today : sheet.ToDate;
+        var from = book.FromDate is { } start && start > sheet.FromDate ? start : sheet.FromDate;
+        if (book.FromDate is null || to < from || rows.Count == 0)
+        {
+            return [.. rows.Select(r => new AttendancePunchSummaryDto(r.UserId, 0, 0, 0, 0))];
+        }
+
+        var accepted = (await punches.ListExplanationsAsync(
+                new AttendanceExplanationSearch([.. rows.Select(r => r.UserId)], Status: AttendanceExplanationStatus.Accepted, From: from, To: to),
+                cancellationToken).ConfigureAwait(false))
+            .Select(e => (e.UserId, e.Date, e.Kind))
+            .ToHashSet();
+        return
+        [
+            .. rows.Select(row =>
+            {
+                int late = 0, early = 0, unaccepted = 0, incomplete = 0;
+                foreach (var date in AttendanceCalendar.Days(from, to))
+                {
+                    if (!book.Applies(row.UserId, date))
+                    {
+                        continue;
+                    }
+
+                    var day = book.Day(row.UserId, date, calendar);
+                    var index = AttendanceGrid.Index(sheet.FromDate, date, AttendanceHalf.Morning);
+                    var byPunch = index + 1 < row.Cells.Count
+                        && (row.Cells[index].Source == AttendanceCellSource.Punch || row.Cells[index + 1].Source == AttendanceCellSource.Punch);
+                    if (byPunch && day.Status is AttendancePunchDayStatus.NoPunch or AttendancePunchDayStatus.MissingIn or AttendancePunchDayStatus.MissingOut)
+                    {
+                        incomplete++;
+                    }
+
+                    if (day.LateBeyondGrace)
+                    {
+                        late++;
+                        unaccepted += accepted.Contains((row.UserId, date, AttendanceExplanationKind.Late)) ? 0 : 1;
+                    }
+
+                    if (day.EarlyBeyondGrace)
+                    {
+                        early++;
+                        unaccepted += accepted.Contains((row.UserId, date, AttendanceExplanationKind.Early)) ? 0 : 1;
+                    }
+                }
+
+                return new AttendancePunchSummaryDto(row.UserId, late, early, unaccepted, incomplete);
+            }),
+        ];
+    }
 
     private async Task<Result<(DateOnly From, DateOnly To)>> PeriodAsync(int year, int month, CancellationToken cancellationToken)
     {
