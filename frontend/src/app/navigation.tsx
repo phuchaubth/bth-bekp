@@ -139,12 +139,21 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    // Quyết định 78: nghỉ phép năm theo mẫu Đơn xin nghỉ phép năm. Đơn chi tiết (/nghi-phep/don/:id) nằm ở routes.tsx.
-    path: '/nghi-phep',
-    label: 'Nghỉ phép',
+    // Quyết định 81a: chấm công và nghỉ phép chung một menu (anh yêu cầu 02/12/2026). "/cham-cong" chỉ là khóa của nhóm. Nghỉ phép năm
+    // (quyết định 78) giữ đường dẫn /nghi-phep/... (liên kết đã lưu vẫn mở được); đơn chi tiết (/nghi-phep/don/:id) nằm ở routes.tsx.
+    path: '/cham-cong',
+    label: 'Chấm công, nghỉ phép',
     icon: <CalendarOutlined />,
     children: [
-      { path: '/nghi-phep/don-cua-toi', label: 'Đơn của tôi', permission: Permissions.LeaveRequest },
+      { path: '/cham-cong/cua-toi', label: 'Công của tôi', permission: Permissions.AttendanceSelf },
+      {
+        path: '/cham-cong/bang',
+        label: 'Bảng chấm công',
+        permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage],
+      },
+      { path: '/cham-cong/tong-hop', label: 'Tổng hợp chấm công', permission: Permissions.AttendanceManage },
+      { path: '/cham-cong/danh-muc', label: 'Danh mục chấm công', permission: Permissions.AttendanceManage },
+      { path: '/nghi-phep/don-cua-toi', label: 'Đơn nghỉ phép của tôi', permission: Permissions.LeaveRequest },
       {
         path: '/nghi-phep/duyet',
         label: 'Duyệt nghỉ phép',

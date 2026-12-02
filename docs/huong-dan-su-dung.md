@@ -20,7 +20,8 @@
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
-15. [Câu hỏi thường gặp](#hoi-dap)
+15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công
+16. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
 
@@ -95,7 +96,7 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
 - trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
-- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Nghỉ phép**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
 Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
@@ -131,7 +132,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
-| **Nghỉ phép** (mục 14) | **Đơn của tôi** | **Đơn của tôi**, **Duyệt nghỉ phép** (khoa mình) | **Đơn của tôi** | **Đơn của tôi** | **Đơn của tôi** | có |
+| **Chấm công, nghỉ phép** (mục 14, 15) | **Công của tôi**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình) | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 | **Hỗ trợ** (mục 1.7) | có | có | có | có | có | có |
@@ -140,7 +141,7 @@ Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo đi�
 
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
-Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Nghỉ phép** → **Đơn của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Máy đã cài trước khi có nghỉ phép: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Nghỉ phép**.
+Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15). Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
@@ -2486,11 +2487,11 @@ Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQ
 
 ## 14. Nghỉ phép năm
 
-Menu **Nghỉ phép** (quyết định 78) thay cho Đơn xin nghỉ phép năm viết tay: mỗi lần nghỉ là một đơn, làm bằng tài khoản của chính người nghỉ, các cấp duyệt trên phần mềm; Phòng TCCB xuất đơn ra Excel đúng mẫu **ĐƠN XIN NGHỈ PHÉP NĂM** (13 cột, mỗi người một trang tính, ô ký ghi người quyết định và ngày) để in, lưu hồ sơ.
+Các mục nghỉ phép trong menu **Chấm công, nghỉ phép** (quyết định 78; từ quyết định 81a chung menu với chấm công, mục 15) thay cho Đơn xin nghỉ phép năm viết tay: mỗi lần nghỉ là một đơn, làm bằng tài khoản của chính người nghỉ, các cấp duyệt trên phần mềm; Phòng TCCB xuất đơn ra Excel đúng mẫu **ĐƠN XIN NGHỈ PHÉP NĂM** (13 cột, mỗi người một trang tính, ô ký ghi người quyết định và ngày) để in, lưu hồ sơ.
 
-| Ai | Làm gì | Ở đâu (menu **Nghỉ phép**) |
+| Ai | Làm gì | Ở đâu (menu **Chấm công, nghỉ phép**) |
 |---|---|---|
-| Mọi nhân viên (quyền `leave.request`) | Xem số phép năm; làm đơn; rút đơn đang chờ; trình Giám đốc khi khoa không đồng ý; xuất đơn của mình | **Đơn của tôi** |
+| Mọi nhân viên (quyền `leave.request`) | Xem số phép năm; làm đơn; rút đơn đang chờ; trình Giám đốc khi khoa không đồng ý; xuất đơn của mình | **Đơn nghỉ phép của tôi** |
 | Ban phụ trách khoa/phòng (quyền `leave.approve`, vai trò **Trưởng khoa**) | Đồng ý hoặc không đồng ý đơn của nhân viên các khoa/phòng của mình | **Duyệt nghỉ phép** |
 | Phòng Điều dưỡng (quyền `leave.nursing`, vai trò **Phòng Điều dưỡng**) | Ý kiến về đơn của điều dưỡng trưởng, kỹ thuật viên trưởng | **Duyệt nghỉ phép** |
 | Phòng TCCB (vai trò **Phòng TCCB (nghỉ phép)**) | Xác nhận đơn (tham mưu với đơn trình Giám đốc); hồ sơ nhân viên; chốt số phép năm; xem, xuất đơn của mọi người; hủy đơn | **Duyệt nghỉ phép**, **Phép năm** |
@@ -2509,7 +2510,7 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 
 ### 14.1. Làm đơn nghỉ phép (nhân viên)
 
-1. Bấm **Nghỉ phép → Đơn của tôi**. Bốn ô đầu trang: **Số phép năm** (tạm tính theo hồ sơ hoặc Phòng TCCB đã chốt), **Đã nghỉ** (đơn đã duyệt), **Đang chờ duyệt**, **Còn lại**; dưới là hồ sơ (mã nhân viên, vị trí, chức vụ, ngày vào làm, đối tượng) và các đơn trong năm.
+1. Bấm **Chấm công, nghỉ phép → Đơn nghỉ phép của tôi**. Bốn ô đầu trang: **Số phép năm** (tạm tính theo hồ sơ hoặc Phòng TCCB đã chốt), **Đã nghỉ** (đơn đã duyệt), **Đang chờ duyệt**, **Còn lại**; dưới là hồ sơ (mã nhân viên, vị trí, chức vụ, ngày vào làm, đối tượng) và các đơn trong năm.
 2. Bấm **Làm đơn nghỉ phép**, chọn **Từ ngày**, **Đến ngày**. Phần mềm gợi ý **Tổng số ngày nghỉ** là số ngày thứ Hai đến thứ Sáu; người làm theo ca sửa lại theo lịch của mình, nghỉ nửa ngày ghi **0,5**. Ghi **Lý do nghỉ phép**, bấm **Gửi đơn**.
 3. Đơn trùng ngày với đơn đang chờ hoặc đã duyệt thì phần mềm báo, không gửi được. Nghỉ qua năm mới thì làm hai đơn (mỗi năm một đơn). Số ngày vượt số phép còn có thể xin thì phần mềm cảnh báo, đơn vẫn gửi được; Phòng TCCB xem xét khi xác nhận.
 4. Mở đơn để xem các cấp duyệt, ý kiến, nhật ký. Đơn đang chờ: bấm **Hủy đơn** để rút. Đơn đã duyệt mà chưa đến ngày nghỉ: **Hủy đơn** kèm lý do; đã đến ngày nghỉ thì nhờ Phòng TCCB hủy. Khoa không đồng ý: bấm **Trình Giám đốc** nếu cần.
@@ -2517,7 +2518,7 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 
 ![Đơn nghỉ phép của tôi](huong-dan-su-dung/nl-01-don-cua-toi.png)
 
-*Hình 14.1. Đơn của tôi: số phép năm Phòng TCCB đã chốt, đã nghỉ, đang chờ, còn lại; hồ sơ; các đơn trong năm (giả lập).*
+*Hình 14.1. Đơn nghỉ phép của tôi: số phép năm Phòng TCCB đã chốt, đã nghỉ, đang chờ, còn lại; hồ sơ; các đơn trong năm (giả lập).*
 
 ![Làm đơn nghỉ phép](huong-dan-su-dung/nl-02-lam-don.png)
 
@@ -2525,7 +2526,7 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 
 ### 14.2. Duyệt đơn (các cấp)
 
-1. Bấm **Nghỉ phép → Duyệt nghỉ phép**. Nhóm **Chờ tôi quyết định** chỉ có đơn đang chờ đúng cấp của bạn (Ban phụ trách khoa/phòng: đơn của khoa/phòng mình; Phòng Điều dưỡng: đơn của điều dưỡng trưởng, kỹ thuật viên trưởng; Phòng TCCB; Giám đốc). Nhóm **Tất cả đơn** có mọi đơn bạn được xem, lọc theo năm, trạng thái, khoa/phòng (Phòng TCCB, Giám đốc), tìm theo số đơn, họ tên, lý do.
+1. Bấm **Chấm công, nghỉ phép → Duyệt nghỉ phép**. Nhóm **Chờ tôi quyết định** chỉ có đơn đang chờ đúng cấp của bạn (Ban phụ trách khoa/phòng: đơn của khoa/phòng mình; Phòng Điều dưỡng: đơn của điều dưỡng trưởng, kỹ thuật viên trưởng; Phòng TCCB; Giám đốc). Nhóm **Tất cả đơn** có mọi đơn bạn được xem, lọc theo năm, trạng thái, khoa/phòng (Phòng TCCB, Giám đốc), tìm theo số đơn, họ tên, lý do.
 2. Bấm số đơn để mở. Phần **Số phép năm** cho biết số phép, đã nghỉ, còn lại của người làm đơn trong năm.
 3. Bấm nút quyết định của cấp mình: **Đồng ý** / **Không đồng ý** (Ban phụ trách khoa/phòng, Phòng Điều dưỡng), **Xác nhận** / **Không xác nhận** (Phòng TCCB), **Phê duyệt** / **Không phê duyệt** (Giám đốc). Không đồng ý phải ghi lý do.
 4. Phòng TCCB hủy được đơn đang chờ hoặc đã duyệt (ví dụ không nghỉ nữa), ghi lý do.
@@ -2540,7 +2541,7 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 
 ### 14.3. Hồ sơ nhân viên, số phép năm, xuất đơn (Phòng TCCB)
 
-1. Bấm **Nghỉ phép → Phép năm**, chọn năm. Danh sách có mọi tài khoản đang sử dụng có quyền làm đơn nghỉ phép, kèm số phép (tạm tính hoặc đã chốt), đã nghỉ, đang chờ, còn lại. Lọc theo khoa/phòng, tìm theo họ tên, tài khoản, mã nhân viên.
+1. Bấm **Chấm công, nghỉ phép → Phép năm**, chọn năm. Danh sách có mọi tài khoản đang sử dụng có quyền làm đơn nghỉ phép, kèm số phép (tạm tính hoặc đã chốt), đã nghỉ, đang chờ, còn lại. Lọc theo khoa/phòng, tìm theo họ tên, tài khoản, mã nhân viên.
 2. Bấm **Hồ sơ** để ghi **Mã nhân viên** (không trùng), **Vị trí**, **Chức vụ**, **Ngày vào làm** (in lên đơn), **Số ngày phép năm cơ bản** (12 ngày; 14, 16 ngày với công việc nặng nhọc, độc hại, nguy hiểm) và **Đối tượng duyệt nghỉ phép**. Đơn đang chờ giữ đối tượng lúc làm đơn; đơn làm sau theo hồ sơ mới.
 3. **Số phép tạm tính** = số ngày phép cơ bản + 1 ngày cho mỗi đủ 5 năm làm việc (tính đến 31/12); năm vào làm tính theo số tháng làm việc (vào làm từ ngày 15 trở về trước được tính cả tháng), làm tròn 0,5 lên 1 ngày. Bấm **Số phép** để chốt số khác (cộng phép năm trước chuyển sang, trừ nghỉ không lương dài…) kèm ghi chú; để trống thì dùng lại số tạm tính.
 4. Tích chọn nhân viên (tối đa 100 người mỗi lần), bấm **Xuất đơn (Excel)**: mỗi người một trang tính theo mẫu, tên đơn vị lấy từ *Cấu hình hệ thống*, ít nhất 24 dòng đơn (dòng trống để ghi tay), mỗi đơn (trừ đơn đã hủy) một dòng, ô ký ghi người quyết định và ngày, cột ghi chú ghi lý do không đồng ý và cấp đang chờ; in khổ A4 ngang, dòng tiêu đề bảng lặp lại ở mỗi trang. Giám đốc cũng xem và xuất được.
@@ -2555,9 +2556,68 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 
 ---
 
+<a id="cham-cong"></a>
+
+## 15. Chấm công
+
+Menu **Chấm công, nghỉ phép** (quyết định 81a) thay bảng chấm công Excel khoa/phòng gửi Phòng TCCB hằng tháng: người chấm công của khoa ghi công từng nửa ngày trên phần mềm; nhân viên tự xem và xác nhận công của mình; Phòng TCCB duyệt và xuất Excel đúng mẫu bảng chấm công (trang **Bảng chấm công** như trang Link của mẫu, trang **Ký hiệu**). Các mục nghỉ phép (mục 14) chung menu này.
+
+| Ai | Làm gì | Ở đâu (menu **Chấm công, nghỉ phép**) |
+|---|---|---|
+| Mọi nhân viên (quyền `attendance.self`) | Xem công của mình, xác nhận công hằng ngày, đề nghị sửa công | **Công của tôi** |
+| Người chấm công khoa/phòng (quyền `attendance.department`; vai trò **Người chấm công khoa/phòng**, **Trưởng khoa**) | Tạo bảng chấm công của tháng, ghi ô, thêm bớt nhân viên, duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa | **Bảng chấm công** |
+| Phòng TCCB (quyền `attendance.manage`; vai trò **Phòng TCCB (chấm công)**) | Xem bảng của mọi khoa, duyệt hoặc trả lại; xuất Excel toàn viện; danh mục ký hiệu, ngày lễ, kỳ chấm công | **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công** |
+
+Quy ước chung:
+
+- **Kỳ chấm công**: tháng 10 là từ 21/09 đến 20/10 (như mẫu); Phòng TCCB đổi ngày bắt đầu kỳ ở mục 15.4.
+- Mỗi ngày hai ô: **S** (sáng), **C** (chiều). Ô chưa ghi: ngày thường **X**, ngày lễ **L**, thứ Bảy, Chủ nhật để trống.
+- Ngày **nghỉ phép năm đã duyệt** (mục 14): ô là **P** và **khóa**, không chấm công, không đề nghị sửa được. Đơn có nửa ngày lẻ (ví dụ 1,5 ngày): đơn không ghi buổi nên nửa ngày lẻ là P buổi sáng, không khóa (người chấm công đổi buổi được).
+- **Ký hiệu trực tự đổi theo ngày**: ghi **T** vào thứ Bảy, Chủ nhật thành **T1**, vào ngày lễ thành **T2** (tương tự N, Đ, HC).
+- **Trạng thái bảng**: *Khoa đang chấm* → *Đã gửi Phòng TCCB* (khoa chỉ xem) → *Phòng TCCB đã duyệt* (khóa, giữ số liệu lúc duyệt). Phòng TCCB **trả lại khoa** kèm lý do thì khoa sửa và gửi lại.
+
+### 15.1. Công của tôi (nhân viên)
+
+1. Bấm **Chấm công, nghỉ phép → Công của tôi**. Trang mở tháng chấm công đang chạy; chọn tháng khác ở góc phải.
+2. Dòng đầu ghi kỳ chấm công, khoa/phòng chính, tình trạng bảng chấm công của khoa (khoa chưa tạo bảng thì đang hiện công mặc định). Bốn ô: **Ngày công hưởng lương**, **Ngày công trực**, **Nghỉ phép, việc riêng có lương**, **Ngày chưa xác nhận**.
+3. Bảng **Công từng ngày** có ký hiệu buổi sáng, buổi chiều (rê chuột lên ký hiệu để xem nội dung). Ngày có công (hôm nay hoặc đã qua) cần **xác nhận**: xem đúng thì bấm **Xác nhận**. Hạn xác nhận là hết ngày làm việc tiếp theo (công thứ Sáu hạn đến hết thứ Hai, không tính ngày lễ); quá hạn vẫn xác nhận được nhưng ghi **Xác nhận muộn**. Ngày nghỉ phép đã duyệt không cần xác nhận.
+4. Công chưa đúng: bấm **Đề nghị sửa** ở ngày đó, chọn buổi (sáng, chiều, cả ngày), ký hiệu đúng, ghi lý do, bấm **Gửi đề nghị**. Người chấm công của khoa duyệt thì ô được ghi lại; không duyệt thì có lý do ở bảng **Đề nghị sửa công của tôi**. Đề nghị còn chờ: bấm **Hủy** để rút.
+
+### 15.2. Bảng chấm công của khoa (người chấm công)
+
+1. Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn tháng và khoa/phòng. Khoa chưa có bảng tháng này: bấm **Tạo bảng chấm công**. Bảng có sẵn nhân viên có khoa/phòng chính là khoa này (trừ tài khoản kiosk, màn hình theo dõi), ô điền sẵn X, L, P như trên.
+2. **Ghi công**: bấm ô để chọn (bấm ô khác để chọn ô khác; giữ **Shift** rồi bấm để chọn cả vùng), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Để trống** xóa trắng ô; **Về mặc định** bỏ ô đã ghi (trở lại X, L hoặc trống). Ô người chấm công đã ghi in đậm; ô ngày nghỉ phép có ổ khóa, không chọn được. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai.
+3. **Nhân viên trên bảng**: mũi tên lên, xuống ở cột cuối đổi thứ tự dòng (như thứ tự trên bảng giấy); thùng rác bỏ người khỏi bảng (ô đã ghi vẫn giữ nếu thêm lại); **Cập nhật nhân viên của khoa** thêm người mới vào khoa (người đã bỏ ra không tự thêm lại); **Thêm nhân viên** tìm theo họ tên, tên đăng nhập (mọi khoa) để thêm người khoa khác làm việc ở khoa, hoặc thêm lại người đã bỏ.
+4. Cột **Xác nhận công**: số ngày nhân viên đã xác nhận (số ngày muộn trong ngoặc) và số ngày chưa xác nhận tính đến hôm nay; rê chuột để xem chi tiết.
+5. **Đề nghị sửa công chờ duyệt** (dưới bảng): bấm **Duyệt** (ghi chú không bắt buộc) thì ký hiệu đề nghị ghi vào bảng (phần mềm kiểm tra lại danh mục và ngày nghỉ phép lúc duyệt); **Không duyệt** phải ghi lý do. Chỉ duyệt được khi bảng còn ở khoa (chưa gửi hoặc đã được trả lại).
+6. Chấm xong tháng: bấm **Gửi Phòng TCCB**. Sau khi gửi, khoa chỉ xem. Phòng TCCB trả lại thì trang ghi lý do, khoa sửa rồi gửi lại.
+7. **Xuất Excel**: tải bảng của khoa theo mẫu (mục 15.3) để in, ký.
+
+### 15.3. Tổng hợp, duyệt và xuất Excel (Phòng TCCB)
+
+1. Bấm **Chấm công, nghỉ phép → Tổng hợp chấm công**, chọn tháng. Bốn ô đếm số khoa **chưa tạo bảng**, **đang chấm**, **chờ duyệt**, **đã duyệt**; bảng các khoa/phòng ghi trạng thái, số nhân viên, lúc gửi, lúc duyệt, lý do trả lại.
+2. Bấm tên khoa để mở bảng: **Duyệt** (bảng khóa, giữ số liệu lúc duyệt) hoặc **Trả lại khoa** kèm lý do (trả lại được cả bảng đã duyệt). Phòng TCCB xem, không ghi ô của khoa.
+3. **Xuất Excel toàn viện**: mỗi khoa có bảng là một khối, khoa sau sang trang in mới (ở trang Bảng chấm công, nút **Xuất Excel** tải riêng khoa đang xem).
+4. File Excel theo mẫu bảng chấm công của Phòng TCCB:
+   - trang **Bảng chấm công**: tên đơn vị (lấy từ *Cấu hình hệ thống*), tên khoa, tháng ở ô **B4**, năm ở **B5**, tiêu đề **BẢNG CHẤM CÔNG THÁNG … NĂM …**, mỗi ngày của kỳ hai cột S, C (ngày, thứ), nhân viên từ dòng 10; cuối tuần, ngày lễ tô nền xám;
+   - **14 cột tổng** (BK…BX khi kỳ 30 ngày, tự dời khi kỳ 28, 29, 31 ngày) là công thức **COUNTIF** đếm ký hiệu như mẫu (mỗi ô nửa ngày nên chia 2), mở file là có số; **B1**, **BL** tính vào nghỉ bù; **T16** tính vào trực ca 1, 2; **ĐH** tính vào hưởng lương thời gian và phụ cấp độc hại;
+   - cuối mỗi khối có chỗ ký **Người chấm công**, **Trưởng khoa/phòng**; in A3 ngang vừa một trang theo chiều ngang;
+   - trang **Ký hiệu**: ký hiệu, nội dung, cột tổng được tính vào.
+
+### 15.4. Danh mục chấm công (Phòng TCCB)
+
+1. Bấm **Chấm công, nghỉ phép → Danh mục chấm công**.
+2. Thẻ **Ký hiệu**: có sẵn 33 ký hiệu theo bảng ký hiệu của bệnh viện. **Thêm ký hiệu** hoặc **Sửa**: nội dung, cột tổng được tính vào (quyết định công thức trong file Excel), độc hại, nhóm biến thể theo ngày (mã gốc T, N, Đ, HC và loại ngày), thứ tự, đang dùng. Mã không đổi được sau khi thêm. Ký hiệu ngưng dùng không ghi vào ô mới, ô cũ giữ nguyên.
+3. Thẻ **Ngày lễ**: chọn năm, **Thêm ngày lễ** (ngày, tên), xóa ngày khai nhầm. Ngày lễ: ô mặc định L, ký hiệu trực đổi sang biến thể ngày lễ, hạn xác nhận công không tính ngày lễ.
+4. Thẻ **Kỳ chấm công**: ngày bắt đầu kỳ (1–28), mặc định 21; 1 là tháng dương lịch. Đổi kỳ chỉ áp dụng cho bảng tạo sau.
+
+Phần sau của chấm công (chưa có ở phiên bản này): giờ vào, giờ ra (quét mã QR, GPS, máy chấm công), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
+
+---
+
 <a id="hoi-dap"></a>
 
-## 15. Câu hỏi thường gặp
+## 16. Câu hỏi thường gặp
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
 Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.

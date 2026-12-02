@@ -42,14 +42,28 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
 
     public async Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken)
     {
-        // Tài khoản kiosk, màn hình theo dõi không phải nhân viên.
-        var deviceRoleIds = db.Roles
-            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse || p.PermissionCode == Permissions.CriticalDisplay))
-            .Select(r => r.Id);
+        var deviceRoleIds = DeviceRoleIds();
         return await db.Users.AsNoTracking()
             .Where(u => u.DeletedAtUtc == null && u.IsActive && u.DepartmentId == departmentId
                 && !u.Roles.Any(ur => deviceRoleIds.Contains(ur.RoleId)))
             .OrderBy(u => u.FullName).ThenBy(u => u.UserName)
+            .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken)
+    {
+        var query = db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null && u.IsActive && !u.Roles.Any(ur => DeviceRoleIds().Contains(ur.RoleId)));
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var term = text.Trim();
+            query = query.Where(u => u.FullName.Contains(term) || u.UserName.Contains(term));
+        }
+
+        return await query
+            .OrderBy(u => u.FullName).ThenBy(u => u.UserName)
+            .Take(take)
             .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -131,6 +145,12 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
     }
 
     public void AddCorrection(AttendanceCorrection correction) => db.AttendanceCorrections.Add(correction);
+
+    /// <summary>Vai trò của tài khoản kiosk, màn hình theo dõi: không phải nhân viên.</summary>
+    private IQueryable<Guid> DeviceRoleIds() =>
+        db.Roles
+            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse || p.PermissionCode == Permissions.CriticalDisplay))
+            .Select(r => r.Id);
 
     private IQueryable<AttendanceSheet> Sheets() => db.AttendanceSheets.Include(s => s.Members).Include(s => s.Marks).AsSplitQuery();
 }

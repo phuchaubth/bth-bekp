@@ -87,6 +87,11 @@ public sealed class AttendanceController(AttendanceService attendance, Attendanc
     public async Task<IActionResult> Marks(Guid id, [FromBody] AttendanceMarksRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await attendance.SetMarksAsync(id, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Tìm nhân viên theo họ tên, tên đăng nhập để thêm vào bảng (tối đa 20 người).</summary>
+    [HttpGet("staff")]
+    public async Task<IActionResult> Staff([FromQuery] string? search, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.SearchStaffAsync(search, cancellationToken).ConfigureAwait(false));
+
     [HttpPost("sheets/{id:guid}/members")]
     public async Task<IActionResult> AddMember(Guid id, [FromBody] AttendanceMemberRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await attendance.AddMemberAsync(id, request?.UserId ?? Guid.Empty, cancellationToken).ConfigureAwait(false));

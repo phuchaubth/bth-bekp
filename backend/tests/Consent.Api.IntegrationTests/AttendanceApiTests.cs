@@ -192,6 +192,12 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         var (hr, _) = await CreateUserAsync(admin, roles, "tccb.xacnhan", "ATTENDANCE_HR", null);
         var (otherKeeper, _) = await CreateUserAsync(admin, roles, "chamcong.san", "ATTENDANCE_KEEPER", other.GetProperty("id").GetString());
 
+        // Người chấm công tìm nhân viên (mọi khoa) để thêm vào bảng; nhân viên không tìm được.
+        var (staffStatus, staff) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/staff?search=hoisuc", keeper);
+        Assert.True(staffStatus == HttpStatusCode.OK, staff.ToString());
+        Assert.Contains(staff.EnumerateArray(), s => s.GetProperty("userId").GetString() == nurseId && s.GetProperty("departmentName").GetString() == "Khoa Hồi sức chấm công (giả lập)");
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/staff?search=hoisuc", nurse)).Status);
+
         // Kỳ chấm công theo tháng dương lịch; ngày làm việc gần nhất đến hôm nay (giờ Việt Nam; CSDL test chưa có ngày lễ).
         Assert.Equal(HttpStatusCode.OK, (await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/attendance/settings", hr, new { periodStartDay = 1 })).Status);
         var day = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));

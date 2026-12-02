@@ -140,6 +140,18 @@ export function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spin style={{ display: 'block', padding: 48 }} />}>{children}</Suspense>
 }
 export const MyLeavePage = lazy(() => import('../features/leave/MyLeavePage').then((m) => ({ default: m.MyLeavePage })))
+export const MyAttendancePage = lazy(() =>
+  import('../features/attendance/MyAttendancePage').then((m) => ({ default: m.MyAttendancePage })),
+)
+export const AttendanceSheetPage = lazy(() =>
+  import('../features/attendance/AttendanceSheetPage').then((m) => ({ default: m.AttendanceSheetPage })),
+)
+export const AttendanceSummaryPage = lazy(() =>
+  import('../features/attendance/AttendanceSummaryPage').then((m) => ({ default: m.AttendanceSummaryPage })),
+)
+export const AttendanceCatalogPage = lazy(() =>
+  import('../features/attendance/AttendanceCatalogPage').then((m) => ({ default: m.AttendanceCatalogPage })),
+)
 export const LeaveApprovalsPage = lazy(() =>
   import('../features/leave/LeaveApprovalsPage').then((m) => ({ default: m.LeaveApprovalsPage })),
 )

@@ -494,6 +494,24 @@ public sealed partial class AttendanceService
             CanDecide: pending && Keeps(c.DepartmentId));
     }
 
+    /// <summary>Số nhân viên tối đa trả về khi tìm.</summary>
+    public const int StaffSearchLimit = 20;
+
+    /// <summary>Tìm nhân viên (họ tên, tên đăng nhập) để thêm vào bảng chấm công: người chấm công, Phòng TCCB.</summary>
+    public async Task<Result<IReadOnlyList<AttendanceStaffDto>>> SearchStaffAsync(string? search, CancellationToken cancellationToken)
+    {
+        if (!Keeper && !Manager)
+        {
+            return Forbidden();
+        }
+
+        var staff = await attendance.SearchStaffAsync(search, StaffSearchLimit, cancellationToken).ConfigureAwait(false);
+        var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success<IReadOnlyList<AttendanceStaffDto>>(
+            [.. staff.Select(s => new AttendanceStaffDto(
+                s.UserId, s.FullName, s.Title, s.DepartmentId, s.DepartmentId is { } d ? names.GetValueOrDefault(d) : null))]);
+    }
+
     private async Task<IReadOnlyDictionary<Guid, string>> DepartmentNamesAsync(CancellationToken cancellationToken) =>
         (await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false)).ToDictionary(d => d.Id, d => d.Name);
 

@@ -463,6 +463,26 @@ public sealed class AttendanceServiceTests
         Assert.Equal((0m, 1m), (approved.Rows.Single(r => r.FullName == _nurse.FullName).Totals.Duty24, approved.Rows.Single(r => r.FullName == _nurse.FullName).Totals.DutyShift));
     }
 
+    [Fact]
+    public async Task SearchStaff_KeeperFindsStaffOfAnyDepartment_NoDeviceAccounts_StaffCannotSearch()
+    {
+        ActAs(_keeper);
+        var found = Ok(await Attendance.SearchStaffAsync("truongkhoa", CancellationToken.None));
+        Assert.Equal((_surgeryHead.Id, "Khoa Ngoại (giả lập)"), (found.Single().UserId, found.Single().DepartmentName));
+        var all = Ok(await Attendance.SearchStaffAsync(null, CancellationToken.None));
+        Assert.DoesNotContain(all, s => s.FullName.Contains("kiosk", StringComparison.OrdinalIgnoreCase) || s.FullName.Contains("manhinh", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(all, s => s.UserId == _nurse.Id);
+
+        // Người đã bỏ ra khỏi bảng: tìm rồi thêm lại được.
+        var sheet = await CreateWardSheetAsync();
+        sheet = Ok(await Attendance.RemoveMemberAsync(sheet.Id, _nurse.Id, CancellationToken.None));
+        var nurse = Ok(await Attendance.SearchStaffAsync(_nurse.UserName, CancellationToken.None)).Single();
+        Assert.Contains(Ok(await Attendance.AddMemberAsync(sheet.Id, nurse.UserId, CancellationToken.None)).Rows, r => r.UserId == _nurse.Id);
+
+        ActAs(_nurse);
+        Assert.Equal(ErrorType.Forbidden, (await Attendance.SearchStaffAsync("a", CancellationToken.None)).Error!.Type);
+    }
+
     private List<string> Blocks(AttendanceExportFile file)
     {
         Assert.NotEmpty(file.Content);

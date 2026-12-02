@@ -38,6 +38,12 @@ public interface IAttendanceRepository
     /// </summary>
     Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Tìm nhân viên để thêm vào bảng chấm công: tài khoản đang sử dụng (trừ kiosk, màn hình theo dõi) có họ tên hoặc tên đăng nhập chứa
+    /// <paramref name="text"/> (để trống: mọi người), theo họ tên, tối đa <paramref name="take"/> người.
+    /// </summary>
+    Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken);
+
     /// <summary>Tài khoản chưa xóa theo mã (kể cả đã ngưng sử dụng: dòng cũ của bảng vẫn hiện tên).</summary>
     Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 

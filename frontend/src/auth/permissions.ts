@@ -72,6 +72,12 @@ export const Permissions = {
   LeaveManage: 'leave.manage',
   /** Giám đốc: duyệt đơn trình Giám đốc, xem toàn viện. */
   LeaveDirector: 'leave.director',
+  /** Chấm công (quyết định 81a): xem công của mình, xác nhận công hằng ngày, đề nghị sửa công. */
+  AttendanceSelf: 'attendance.self',
+  /** Người chấm công khoa/phòng: bảng chấm công của khoa mình, duyệt đề nghị sửa công, gửi Phòng TCCB. */
+  AttendanceDepartment: 'attendance.department',
+  /** Phòng TCCB: danh mục ký hiệu, ngày lễ, kỳ chấm công; duyệt, trả lại bảng chấm công mọi khoa; xuất toàn viện. */
+  AttendanceManage: 'attendance.manage',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

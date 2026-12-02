@@ -860,7 +860,7 @@ Sau khi cài, Phòng HCQT (hoặc người quản lý xe):
 
 ### 5.25. Nghỉ phép năm (quyết định 78)
 
-Menu mới **Nghỉ phép** (hướng dẫn sử dụng, mục 14): nhân viên làm đơn nghỉ phép năm bằng tài khoản của mình, Ban phụ trách khoa/phòng, Phòng Điều dưỡng (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng), Phòng TCCB, Giám đốc duyệt theo cấp; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu (tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**, như PDF phiếu). **Có migration `AddLeaveRequests`**: chỉ thêm 4 bảng (`EmployeeProfiles`, `LeaveEntitlements`, `LeaveRequests`, `LeaveRequestEntries`) và sequence `LeaveRequestNumbers` (số đơn `NP-<năm>-<số thứ tự>`), không sửa, không xóa dữ liệu cũ.
+Menu mới **Nghỉ phép** (hướng dẫn sử dụng, mục 14; từ quyết định 81a là các mục nghỉ phép trong menu **Chấm công, nghỉ phép**, mục 5.30): nhân viên làm đơn nghỉ phép năm bằng tài khoản của mình, Ban phụ trách khoa/phòng, Phòng Điều dưỡng (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng), Phòng TCCB, Giám đốc duyệt theo cấp; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu (tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**, như PDF phiếu). **Có migration `AddLeaveRequests`**: chỉ thêm 4 bảng (`EmployeeProfiles`, `LeaveEntitlements`, `LeaveRequests`, `LeaveRequestEntries`) và sequence `LeaveRequestNumbers` (số đơn `NP-<năm>-<số thứ tự>`), không sửa, không xóa dữ liệu cũ.
 
 Quyền mới (nhóm **Nghỉ phép** ở *Vai trò và quyền*): `leave.request` (làm đơn của mình), `leave.approve` (Ban phụ trách khoa/phòng duyệt đơn của khoa/phòng mình), `leave.nursing` (Phòng Điều dưỡng), `leave.manage` (Phòng TCCB), `leave.director` (Giám đốc). Hai vai trò hệ thống mới **Phòng TCCB (nghỉ phép)** (`leave.request`, `leave.manage`) và **Giám đốc (nghỉ phép)** (`leave.request`, `leave.director`) tự tạo khi khởi động. Cài đặt mới thì các vai trò nhân viên có sẵn `leave.request`, **Trưởng khoa** có `leave.approve`, **Phòng Điều dưỡng** có `leave.nursing`; **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới.
 
@@ -868,7 +868,7 @@ Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
 
 1. *Vai trò và quyền*: thêm quyền **Làm đơn nghỉ phép năm của mình** (`leave.request`) cho mọi vai trò của nhân viên (Bác sĩ, Điều dưỡng, Tiếp đón, Trưởng khoa, các vai trò phòng ban…; không thêm cho Kiosk, màn hình theo dõi); thêm **Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng** (`leave.approve`) cho **Trưởng khoa** (và vai trò của phó khoa nếu phó khoa cũng duyệt); thêm `leave.nursing` cho **Phòng Điều dưỡng**.
 2. *Người dùng*: gán **Phòng TCCB (nghỉ phép)** cho cán bộ Phòng TCCB, **Giám đốc (nghỉ phép)** cho Giám đốc (và người được ủy quyền duyệt khi Giám đốc vắng). Mỗi nhân viên phải có **khoa/phòng chính** đúng (Ban phụ trách của khoa/phòng đó duyệt đơn).
-3. Phòng TCCB mở **Nghỉ phép → Phép năm**, ghi hồ sơ từng người (mã nhân viên, vị trí, chức vụ, ngày vào làm, số ngày phép cơ bản, đối tượng duyệt: lãnh đạo khoa/phòng, Ban Giám đốc, điều dưỡng trưởng, kỹ thuật viên trưởng), chốt số phép năm khi cần (phép năm trước chuyển sang…). Chưa ghi hồ sơ thì phần mềm tạm tính 12 ngày, duyệt theo cấp viên chức, người lao động.
+3. Phòng TCCB mở **Chấm công, nghỉ phép → Phép năm**, ghi hồ sơ từng người (mã nhân viên, vị trí, chức vụ, ngày vào làm, số ngày phép cơ bản, đối tượng duyệt: lãnh đạo khoa/phòng, Ban Giám đốc, điều dưỡng trưởng, kỹ thuật viên trưởng), chốt số phép năm khi cần (phép năm trước chuyển sang…). Chưa ghi hồ sơ thì phần mềm tạm tính 12 ngày, duyệt theo cấp viên chức, người lao động.
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng nghỉ phép (sổ của Phòng TCCB, không chứa dữ liệu người bệnh); đơn làm thử thì người làm đơn hoặc Phòng TCCB **Hủy đơn** trên phần mềm.
 
@@ -946,6 +946,26 @@ Trình duyệt chặn tải gói 123 ("Tệp này chứa phần mềm độc h�
   Kết quả đúng: các dòng `Đã chạy migration …` rồi `Xong: CSDL đã cập nhật.` Gói không có migration mới thì in `CSDL đã có đủ migration của gói này, không cần cập nhật. Xong.`
 - Quy trình đóng gói báo lỗi, không tạo gói, nếu gói có file `.exe`.
 - Không đổi chức năng, không có migration mới. Kết quả cập nhật CSDL như `efbundle.exe`: cùng các migration, cùng lược đồ (test `MigrationScriptTests` so lược đồ hai cách trên SQL Server thật).
+
+### 5.30. Chấm công (quyết định 81a)
+
+Menu **Nghỉ phép** đổi thành **Chấm công, nghỉ phép** (hướng dẫn sử dụng, mục 14, 15): các mục nghỉ phép giữ đường dẫn cũ, thêm **Công của tôi** (nhân viên xem công, xác nhận công hằng ngày, đề nghị sửa công), **Bảng chấm công** (người chấm công khoa/phòng ghi công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại), **Tổng hợp chấm công**, **Danh mục chấm công** (Phòng TCCB: ký hiệu, ngày lễ, kỳ chấm công), xuất Excel theo mẫu bảng chấm công (tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**).
+
+**Có migration `AddAttendance`**: chỉ thêm 7 bảng (`AttendanceSymbols` có sẵn 33 ký hiệu theo bảng ký hiệu của bệnh viện, `AttendanceHolidays`, `AttendanceSheets`, `AttendanceSheetMembers`, `AttendanceMarks`, `AttendanceConfirmations`, `AttendanceCorrections`), không sửa, không xóa dữ liệu cũ. Tham số mới `Attendance.PeriodStartDay` (ngày bắt đầu kỳ, mặc định 21: kỳ tháng 10 từ 21/09 đến 20/10) lưu ở cấu hình hệ thống, Phòng TCCB đổi ở **Danh mục chấm công → Kỳ chấm công**.
+
+Quyền mới (nhóm **Chấm công** ở *Vai trò và quyền*): `attendance.self` (công của mình, xác nhận, đề nghị sửa), `attendance.department` (người chấm công: bảng chấm công của các khoa/phòng của mình, duyệt đề nghị sửa công, gửi Phòng TCCB), `attendance.manage` (Phòng TCCB: mọi khoa, duyệt, trả lại, danh mục, xuất toàn viện). Hai vai trò hệ thống mới tự tạo khi khởi động: **Phòng TCCB (chấm công)** (`attendance.self`, `attendance.manage`, `leave.request`) và **Người chấm công khoa/phòng** (`attendance.self`, `attendance.department`). Cài đặt mới thì vai trò nhân viên có sẵn `attendance.self` (vai trò có `leave.request` cũng có `attendance.self`), **Trưởng khoa** có `attendance.department`; **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới.
+
+Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
+
+1. *Vai trò và quyền*: thêm **Xem công của mình, xác nhận công, đề nghị sửa công** (`attendance.self`) cho mọi vai trò của nhân viên (như `leave.request`; không thêm cho Kiosk, màn hình theo dõi); thêm `attendance.department` cho **Trưởng khoa** nếu trưởng khoa chấm công.
+2. *Người dùng*: gán **Người chấm công khoa/phòng** cho người được khoa phân công chấm công (khoa/phòng chính hoặc khoa/phòng thêm của tài khoản là khoa được chấm), **Phòng TCCB (chấm công)** cho cán bộ Phòng TCCB. Mỗi nhân viên phải có **khoa/phòng chính** đúng: bảng chấm công của khoa lấy nhân viên theo khoa/phòng chính.
+3. Phòng TCCB mở **Chấm công, nghỉ phép → Danh mục chấm công**: xem lại 33 ký hiệu (cột tổng được tính vào), khai báo **ngày lễ** của năm, kiểm tra **kỳ chấm công** (21).
+
+Quy tắc cần biết: ngày nghỉ phép năm đã duyệt (mục 5.25) là ô **P** khóa, không chấm công được; đơn có nửa ngày lẻ thì nửa ngày đó là P buổi sáng, không khóa. Bảng đã gửi khoa chỉ xem; bảng Phòng TCCB đã duyệt khóa và giữ số liệu lúc duyệt; trả lại khoa phải ghi lý do. File Excel: cột tổng là công thức COUNTIF theo nhóm ký hiệu của danh mục (B1, BL tính nghỉ bù; T16 tính trực ca 1, 2; ĐH tính hưởng lương thời gian và phụ cấp độc hại), Excel tự tính lại khi mở; mỗi khoa một khối, khoa sau sang trang in mới; in A3 ngang.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảy bảng chấm công (sổ của khoa và Phòng TCCB, không chứa dữ liệu người bệnh); bảng chấm công thử thì người chấm công ghi lại trên phần mềm.
+
+Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): giờ vào, giờ ra (mã QR, GPS, máy chấm công), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

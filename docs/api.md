@@ -819,6 +819,31 @@ Quyền chi tiết do nghiệp vụ kiểm tra: `leave.request` (đơn của mì
 | PUT | `/leave/staff/{userId}/entitlements/{year}` | `{ days, note }` (`leave.manage`): chốt số phép năm (nửa ngày, 0–99,5); `days` null thì dùng lại số tạm tính |
 | POST | `/leave/forms/export` | `{ year, userIds }` (tối đa 100): file Excel Đơn xin nghỉ phép năm theo mẫu, mỗi người một trang tính; nhân viên chỉ xuất đơn của mình |
 
+## 6n. Chấm công (`/api/v1/attendance`, quyết định 81a)
+
+Quyền chi tiết do nghiệp vụ kiểm tra: `attendance.self` (công của mình), `attendance.department` (người chấm công: các khoa/phòng của tài khoản), `attendance.manage` (Phòng TCCB: mọi khoa). Bảng của khoa không được xem trả 404 khi truy cập theo mã bảng. Ô là nửa ngày (`half`: `Morning`, `Afternoon`); ký hiệu không phân biệt chữ hoa, chữ thường; ký hiệu có nhóm biến thể (`family`) tự đổi theo loại ngày (`Weekday`, `Weekend`, `Holiday`).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/attendance/symbols` | Danh mục ký hiệu (`code`, `name`, `category`, `hazard`, `family`, `dayKind`, `sortOrder`, `isActive`) |
+| POST, PUT | `/attendance/symbols`, `/attendance/symbols/{id}` | Thêm, sửa ký hiệu (`attendance.manage`); mã chỉ gửi khi thêm, không đổi sau đó |
+| GET, POST, DELETE | `/attendance/holidays?year=`, `/attendance/holidays`, `/attendance/holidays/{id}` | Ngày lễ `{ date, name }` (thêm, xóa: `attendance.manage`) |
+| GET, PUT | `/attendance/settings` | `{ periodStartDay }` (1–28; sửa: `attendance.manage`) |
+| GET | `/attendance/sheets?year=&month=` | Các khoa/phòng được xem và bảng của tháng (`sheetId`, `status`: `Draft`, `Submitted`, `Approved`; chưa tạo thì trống) |
+| GET | `/attendance/sheets/{departmentId}/{year}/{month}` | Bảng: kỳ, ngày (`kind`), dòng nhân viên (ô `code`, `source`: `Default`/`Holiday`/`Leave`/`Manual`, `locked`; tổng theo cột của mẫu), xác nhận công từng người (`confirmed`, `late`, `missing`), thao tác được phép; chưa tạo trả 404 |
+| POST | `/attendance/sheets` | `{ departmentId, year, month }`: tạo bảng với nhân viên có khoa/phòng chính là khoa này (người chấm công của khoa) |
+| PUT | `/attendance/sheets/{id}/marks` | `{ cells: [{ userId, date, half, code, clear }] }`: ghi tất cả hoặc không ghi ô nào; `clear` về mặc định; ô nghỉ phép đã duyệt trả 422 |
+| GET | `/attendance/staff?search=` | Tìm nhân viên (tối đa 20) để thêm vào bảng (người chấm công, Phòng TCCB) |
+| POST, DELETE, PUT, POST | `/attendance/sheets/{id}/members`, `/members/{userId}`, `/members/order`, `/members/refresh` | Thêm `{ userId }`, bỏ, sắp thứ tự `{ userIds }`, thêm nhân viên mới của khoa |
+| POST | `/attendance/sheets/{id}/submit`, `/approve`, `/return` | Khoa gửi Phòng TCCB; Phòng TCCB duyệt (lưu ảnh chụp lưới) hoặc trả lại `{ reason }` |
+| GET | `/attendance/sheets/{departmentId}/{year}/{month}/export` | File Excel bảng chấm công của khoa theo mẫu (trang Bảng chấm công, trang Ký hiệu) |
+| GET | `/attendance/sheets/export?year=&month=` | File Excel mọi bảng được xem của tháng, mỗi khoa một khối (Phòng TCCB: toàn viện); chưa có bảng nào trả 422 |
+| GET | `/attendance/me?year=&month=` | Công của tôi (mặc định kỳ đang chạy): ô hai buổi từng ngày, cần xác nhận, hạn, đã xác nhận, muộn; tổng; đề nghị sửa công của tôi |
+| POST | `/attendance/me/confirmations` | `{ date }`: xác nhận công một ngày (hôm nay hoặc đã qua; trùng trả 409; ngày nghỉ phép, ngày không có công trả 422) |
+| POST | `/attendance/me/corrections` | `{ date, part, code, reason }` (`part`: `Morning`, `Afternoon`, `WholeDay`): đề nghị sửa công |
+| GET | `/attendance/corrections?status=` | Đề nghị sửa công của các khoa được xem (`Pending`, `Approved`, `Rejected`, `Cancelled`) |
+| POST | `/attendance/corrections/{id}/approve`, `/reject`, `/cancel` | Người chấm công duyệt `{ note }` (ghi ô vào bảng còn ở khoa) hoặc không duyệt `{ note }` bắt buộc; người đề nghị hủy |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

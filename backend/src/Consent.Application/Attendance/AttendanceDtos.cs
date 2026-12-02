@@ -88,6 +88,9 @@ public sealed record AttendanceMarksRequest(IReadOnlyList<AttendanceMarkRequest>
 
 public sealed record AttendanceMemberRequest(Guid UserId);
 
+/// <summary>Một nhân viên tìm được để thêm vào bảng chấm công.</summary>
+public sealed record AttendanceStaffDto(Guid UserId, string FullName, string? Title, Guid? DepartmentId, string? DepartmentName);
+
 public sealed record AttendanceReorderRequest(IReadOnlyList<Guid>? UserIds);
 
 public sealed record AttendanceReturnRequest(string? Reason);

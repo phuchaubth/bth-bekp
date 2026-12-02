@@ -53,6 +53,26 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
         ]);
     }
 
+    public Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken)
+    {
+        var deviceRoles = store.Roles
+            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay))
+            .Select(r => r.Id)
+            .ToHashSet();
+        var term = text?.Trim() ?? string.Empty;
+        return Task.FromResult<IReadOnlyList<AttendanceStaff>>(
+        [
+            .. store.Users
+                .Where(u => !u.IsDeleted && u.IsActive && !u.RoleIds.Any(deviceRoles.Contains))
+                .Where(u => term.Length == 0
+                    || u.FullName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || u.UserName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(u => u.FullName, StringComparer.Ordinal)
+                .Take(take)
+                .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId)),
+        ]);
+    }
+
     public Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AttendanceStaff>>(
         [
