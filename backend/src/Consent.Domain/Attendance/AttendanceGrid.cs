@@ -111,7 +111,7 @@ public sealed record AttendanceLeave(Guid UserId, DateOnly FromDate, DateOnly To
 /// <summary>Ký hiệu điền sẵn: ngày làm việc (X), ngày lễ (L), ngày nghỉ phép năm đã duyệt (P).</summary>
 public sealed record AttendanceDefaultCodes(string WorkCode, string HolidayCode, string AnnualLeaveCode);
 
-/// <summary>Nguồn giá trị của ô: điền sẵn theo ngày làm việc, ngày lễ, đơn nghỉ phép, hay người chấm công ghi.</summary>
+/// <summary>Nguồn giá trị của ô: điền sẵn theo ngày làm việc, ngày lễ, đơn nghỉ phép, người chấm công ghi, hay theo điểm danh.</summary>
 public enum AttendanceCellSource
 {
     Default,
@@ -121,6 +121,9 @@ public enum AttendanceCellSource
     Leave,
 
     Manual,
+
+    /// <summary>Tính theo điểm danh vào/ra (quyết định 81b): X khi buổi được tính công, trống khi không.</summary>
+    Punch,
 }
 
 /// <summary>Một ô nửa ngày; <see cref="Locked"/> là ô của ngày nghỉ phép đã duyệt (không chấm công được).</summary>
@@ -130,8 +133,10 @@ public sealed record AttendanceCell(string? Code, AttendanceCellSource Source, b
 /// Dựng lưới chấm công (quyết định 81): mỗi nhân viên một mảng ô theo thứ tự ngày, mỗi ngày Sáng rồi Chiều. Ngày nghỉ phép đã duyệt
 /// (đơn nghỉ phép năm: cấp từ ngày đầu đơn, chỉ ngày làm việc, đủ số ngày của đơn) là P và khóa: không chấm công được, ô người chấm
 /// công đã ghi trước đó không tính. Đơn có nửa ngày lẻ: đơn không ghi buổi nên nửa ngày đó điền P buổi sáng nhưng không khóa (người
-/// chấm công đổi buổi được). Ô khác = ô người chấm công đã ghi; không có thì nghỉ lễ (ngày lễ); không có thì ký hiệu làm việc
-/// (thứ Hai–thứ Sáu); cuối tuần để trống.
+/// chấm công đổi buổi được). Ô khác = ô người chấm công đã ghi; không có thì nghỉ lễ (ngày lễ); không có thì theo buổi phải làm của
+/// nhân viên (thứ Hai–thứ Sáu, thứ Bảy theo khoa/phòng chính, quyết định 81b): ký hiệu làm việc, hoặc từ ngày tính công theo điểm danh
+/// (người không được miễn) thì X khi buổi được tính công theo điểm danh, trống khi không, ngày chưa đến để trống; buổi không phải làm
+/// để trống.
 /// </summary>
 public static class AttendanceGrid
 {
@@ -179,7 +184,8 @@ public static class AttendanceGrid
         IEnumerable<AttendanceMark> marks,
         AttendanceCalendar calendar,
         IEnumerable<AttendanceLeave> leaves,
-        AttendanceDefaultCodes defaults)
+        AttendanceDefaultCodes defaults,
+        AttendancePunchBook? punches = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(marks);
@@ -199,11 +205,16 @@ public static class AttendanceGrid
             var day = from;
             for (var i = 0; i < count; i += 2, day = day.AddDays(1))
             {
-                var cell = calendar.IsHoliday(day) ? new AttendanceCell(defaults.HolidayCode, AttendanceCellSource.Holiday)
-                    : AttendanceCalendar.IsWeekend(day) ? new AttendanceCell(null, AttendanceCellSource.Default)
-                    : new AttendanceCell(defaults.WorkCode, AttendanceCellSource.Default);
-                cells[i] = cell;
-                cells[i + 1] = cell;
+                if (calendar.IsHoliday(day))
+                {
+                    cells[i] = cells[i + 1] = new AttendanceCell(defaults.HolidayCode, AttendanceCellSource.Holiday);
+                    continue;
+                }
+
+                var required = (punches?.PlanOf(userId) ?? AttendanceMemberPlan.Default).Schedule.RequiredHalves(day, calendar);
+                var punchDay = punches is not null && punches.Applies(userId, day) ? punches.Day(userId, day, calendar) : null;
+                cells[i] = DefaultCell(AttendanceHalf.Morning, required, punchDay, defaults);
+                cells[i + 1] = DefaultCell(AttendanceHalf.Afternoon, required, punchDay, defaults);
             }
 
             grid[userId] = cells;
@@ -237,4 +248,15 @@ public static class AttendanceGrid
 
         return grid;
     }
+
+    /// <summary>Ô điền sẵn của một buổi không phải ngày lễ (trước khi áp ô người chấm công ghi và ngày nghỉ phép).</summary>
+    private static AttendanceCell DefaultCell(
+        AttendanceHalf half,
+        IReadOnlyList<AttendanceHalf> required,
+        AttendancePunchDay? punchDay,
+        AttendanceDefaultCodes defaults) =>
+        !required.Contains(half) ? new AttendanceCell(null, AttendanceCellSource.Default)
+        : punchDay is null ? new AttendanceCell(defaults.WorkCode, AttendanceCellSource.Default)
+        : punchDay.Status == AttendancePunchDayStatus.Upcoming ? new AttendanceCell(null, AttendanceCellSource.Default)
+        : new AttendanceCell(punchDay.IsPresent(half) ? defaults.WorkCode : null, AttendanceCellSource.Punch);
 }
