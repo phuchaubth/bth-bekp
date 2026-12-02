@@ -12,7 +12,9 @@ namespace Consent.Application.Meetings;
 /// Cuộc họp (quyết định 85). Mọi nhân viên (quyền <c>meetings.use</c>) tạo cuộc họp, đặt phòng, mời, trả lời lời mời, đăng ký họp mở; người tổ
 /// chức và thư ký sửa, hủy, mời thêm; chủ trì, thư ký duyệt đề nghị cử người thay; Phòng HCQT (<c>meetings.manage</c>) duyệt đặt phòng. Người
 /// có tên trong cuộc họp xem đủ; Phòng HCQT xem cuộc họp để duyệt phòng nhưng không thấy tên, nội dung, danh sách của họp kín; họp mở ai cũng
-/// xem được để đăng ký (không thấy danh sách người). Điểm danh họp (quyết định 85b): xem <c>MeetingService.CheckIn.cs</c>.
+/// xem được để đăng ký (không thấy danh sách người). Điểm danh họp (quyết định 85b): xem <c>MeetingService.CheckIn.cs</c>. Sau họp (quyết
+/// định 85c): xem <c>MeetingService.AfterMeeting.cs</c> (chốt điểm danh, biên bản, in, xuất) và <c>MeetingService.Tasks.cs</c> (việc
+/// giao sau họp, file đính kèm).
 /// </summary>
 public sealed partial class MeetingService(
     IMeetingRepository meetings,
@@ -21,6 +23,10 @@ public sealed partial class MeetingService(
     IAttendancePunchRepository punches,
     NetworkAccessService network,
     IBlindIndexer blindIndexer,
+    IDocumentStore documents,
+    IMeetingPdfRenderer meetingPdf,
+    IEnumerable<ITabularFileWriter> writers,
+    SettingsService hospital,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock)
@@ -70,8 +76,12 @@ public sealed partial class MeetingService(
 
         var found = await meetings.ListForUserAsync(me, StartOf(fromDate), StartOf(toDate.AddDays(1)), cancellationToken).ConfigureAwait(false);
         var names = await NamesAsync(cancellationToken).ConfigureAwait(false);
+        var minutes = await meetings.MinutesStatusesAsync([.. found.Select(m => m.Id)], cancellationToken).ConfigureAwait(false);
         return Result.Success<IReadOnlyList<MeetingListItemDto>>(
-            [.. found.OrderBy(m => m.StartsAtUtc).ThenBy(m => m.Title, StringComparer.CurrentCulture).Select(m => Summary(m, me, true, names))]);
+            [.. found
+                .OrderBy(m => m.StartsAtUtc)
+                .ThenBy(m => m.Title, StringComparer.CurrentCulture)
+                .Select(m => Summary(m, me, true, names) with { MinutesStatus = VisibleMinutesStatus(m, me, minutes) })]);
     }
 
     /// <summary>Họp mở sắp tới (chưa hủy, chưa kết thúc) để đăng ký.</summary>
@@ -186,13 +196,21 @@ public sealed partial class MeetingService(
             .ToList();
         var live = mine.Where(m => !m.IsCancelled).ToList();
         var requests = Manages ? (await meetings.ListPendingRoomsAsync(now, cancellationToken).ConfigureAwait(false)).Count : 0;
+        var myTasks = await meetings.ListTasksForUserAsync(me, assigned: false, CountedTasks, cancellationToken).ConfigureAwait(false);
+        var ledTasks = await meetings.ListTasksForUserAsync(me, assigned: true, CountedTasks, cancellationToken).ConfigureAwait(false);
+        var minutesToApprove = await meetings.CountMinutesToApproveAsync(me, cancellationToken).ConfigureAwait(false);
+        var toLock = await meetings.CountAttendanceToLockAsync(me, now.AddDays(-LockReminderDays), now, cancellationToken).ConfigureAwait(false);
         return new MeetingCountsDto(
             live.Count(m => !m.IsLead(me) && m.InviteeOf(me) is { Response: MeetingResponse.Pending, SubstituteStatus: not MeetingSubstituteStatus.Pending }),
             live.Count(m => MeetingErrors.LocalDate(m.StartsAtUtc) == today && Attends(m, me)),
             mine.Count(m => IsChanged(m, me)),
             live.Where(m => m.IsLead(me)).Sum(m => m.Invitees.Count(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending)),
             live.Count(m => (m.OrganizerUserId == me || m.SecretaryUserId == me) && m.RoomStatus == MeetingRoomStatus.Rejected),
-            requests);
+            requests,
+            myTasks.Count(t => t.IsUnseen || t.IsOverdue(today) || t.IsDueSoon(today)),
+            ledTasks.Count(t => t.Status == MeetingTaskStatus.Reported),
+            minutesToApprove,
+            toLock);
     }
 
     /// <summary>Chi tiết cuộc họp.</summary>
@@ -248,6 +266,10 @@ public sealed partial class MeetingService(
         var runs = open && marker;
         var mine = m.InviteeOf(me);
         var overseer = marker || m.IsLead(me);
+        var after = participant ? await AfterMeetingAsync(m, me, overseer, cancellationToken).ConfigureAwait(false) : AfterMeetingView.None;
+        var minutes = after.Minutes;
+        var started = !m.IsCancelled && now >= m.StartsAtUtc;
+        var chair = m.ChairUserId == me;
         return new MeetingDto(
             summary,
             summary.Hidden ? null : m.Content,
@@ -280,8 +302,19 @@ public sealed partial class MeetingService(
                 DecideRoom: open && Manages && m.RoomStatus == MeetingRoomStatus.Pending,
                 RevokeRoom: open && Manages && m.RoomStatus == MeetingRoomStatus.Approved,
                 CheckInCode: runs,
-                MarkAttendance: marker && !m.IsCancelled && now >= m.CheckInOpensAtUtc),
-            CheckInInfo(m, now, overseer));
+                MarkAttendance: marker && !m.IsCancelled && now >= m.CheckInOpensAtUtc && !m.IsAttendanceLocked,
+                LockAttendance: marker && !m.IsCancelled && m.HasEnded(now) && !m.IsAttendanceLocked,
+                ReopenAttendance: overseer && !m.IsCancelled && m.IsAttendanceLocked,
+                ExportAttendance: overseer && !m.IsCancelled,
+                WriteMinutes: marker && started && (minutes is null || minutes.Status == MeetingMinutesStatus.Draft),
+                DecideMinutes: chair && minutes?.Status == MeetingMinutesStatus.Submitted,
+                ReopenMinutes: chair && minutes?.Status == MeetingMinutesStatus.Approved,
+                PrintMinutes: after.MinutesVisible && minutes?.Body is not null,
+                AssignTasks: overseer && started),
+            CheckInInfo(m, now, overseer),
+            after.MinutesVisible ? ToDto(minutes!) : null,
+            after.Files,
+            after.Tasks);
     }
 
     /// <summary>Giờ điểm danh của cuộc họp; số người có mặt, đi trễ, vắng chỉ người tổ chức, chủ trì, thư ký xem.</summary>
@@ -295,7 +328,13 @@ public sealed partial class MeetingService(
             overseer ? m.AttendingCount : null,
             overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Present) : null,
             overseer ? listed.Count(i => m.LateMinutes(i) > 0) : null,
-            overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Absent) : null);
+            overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Absent) : null,
+            m.IsAttendanceLocked,
+            m.AttendanceLockedAtUtc,
+            m.AttendanceLockedByName,
+            overseer ? m.AttendanceReopenNote : null,
+            overseer ? m.AttendanceReopenedByName : null,
+            overseer ? m.AttendanceReopenedAtUtc : null);
     }
 
     private MeetingListItemDto Summary(Meeting m, Guid me, bool participant, Names names)
@@ -339,8 +378,13 @@ public sealed partial class MeetingService(
                 mine?.CheckedInAtUtc,
                 mine is null ? 0 : m.LateMinutes(mine)),
             IsChanged(m, me),
-            m.IsLead(me) ? m.Invitees.Count(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending) : 0);
+            m.IsLead(me) ? m.Invitees.Count(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending) : 0,
+            !hidden && m.IsAttendanceLocked);
     }
+
+    /// <summary>Trạng thái biên bản người xem được thấy: người tổ chức, chủ trì, thư ký thấy mọi trạng thái; người có tên khác chỉ khi đã duyệt.</summary>
+    private static MeetingMinutesStatus? VisibleMinutesStatus(Meeting m, Guid me, IReadOnlyDictionary<Guid, MeetingMinutesStatus> statuses) =>
+        statuses.TryGetValue(m.Id, out var status) && (IsOverseer(m, me) || status == MeetingMinutesStatus.Approved) ? status : null;
 
     /// <summary>Một người trong danh sách; điểm danh chỉ có khi người xem được xem (<paramref name="showAttendance"/>).</summary>
     private static MeetingInviteeDto ToDto(Meeting m, MeetingInvitee i, Names names, bool showAttendance) => new(

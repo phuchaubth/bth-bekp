@@ -224,4 +224,136 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    // ----- Sau họp (quyết định 85c) -----
+
+    public void Add(MeetingMinutes minutes) => db.MeetingMinutes.Add(minutes);
+
+    public void Add(MeetingFile file) => db.MeetingFiles.Add(file);
+
+    public void Remove(MeetingFile file) => db.MeetingFiles.Remove(file);
+
+    public void Add(MeetingTask task) => db.MeetingTasks.Add(task);
+
+    public void Add(MeetingUpload upload) => db.MeetingUploads.Add(upload);
+
+    public void Add(MeetingUploadChunk chunk) => db.MeetingUploadChunks.Add(chunk);
+
+    public void Remove(MeetingUpload upload) => db.MeetingUploads.Remove(upload);
+
+    public Task<MeetingMinutes?> GetMinutesAsync(Guid meetingId, CancellationToken cancellationToken) =>
+        db.MeetingMinutes.FirstOrDefaultAsync(m => m.MeetingId == meetingId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, MeetingMinutesStatus>> MinutesStatusesAsync(
+        IReadOnlyCollection<Guid> meetingIds, CancellationToken cancellationToken) =>
+        meetingIds.Count == 0
+            ? new Dictionary<Guid, MeetingMinutesStatus>()
+            : await db.MeetingMinutes
+                .AsNoTracking()
+                .Where(m => meetingIds.Contains(m.MeetingId))
+                .ToDictionaryAsync(m => m.MeetingId, m => m.Status, cancellationToken)
+                .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<MeetingFile>> ListFilesAsync(Guid meetingId, CancellationToken cancellationToken) =>
+        await db.MeetingFiles
+            .AsNoTracking()
+            .Where(f => f.MeetingId == meetingId)
+            .OrderBy(f => f.UploadedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<MeetingFile?> GetFileAsync(Guid fileId, CancellationToken cancellationToken) =>
+        db.MeetingFiles.FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken);
+
+    public Task<int> CountFilesAsync(Guid meetingId, Guid? taskId, CancellationToken cancellationToken) =>
+        db.MeetingFiles.CountAsync(f => f.MeetingId == meetingId && f.TaskId == taskId, cancellationToken);
+
+    public async Task<IReadOnlyList<MeetingTask>> ListTasksAsync(Guid meetingId, CancellationToken cancellationToken) =>
+        await db.MeetingTasks
+            .AsNoTracking()
+            .Where(t => t.MeetingId == meetingId)
+            .Include(t => t.Events)
+            .OrderBy(t => t.AssignedAtUtc)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<MeetingTask?> GetTaskAsync(Guid taskId, CancellationToken cancellationToken) =>
+        db.MeetingTasks.Include(t => t.Events).FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
+
+    public Task<int> CountTasksAsync(Guid meetingId, CancellationToken cancellationToken) =>
+        db.MeetingTasks.CountAsync(t => t.MeetingId == meetingId, cancellationToken);
+
+    public async Task<IReadOnlyList<MeetingTask>> ListTasksForUserAsync(Guid userId, bool assigned, int take, CancellationToken cancellationToken)
+    {
+        var tasks = db.MeetingTasks.AsNoTracking();
+        tasks = assigned
+            ? tasks.Where(t => db.Meetings.Any(m => m.Id == t.MeetingId
+                && (m.OrganizerUserId == userId || m.ChairUserId == userId || m.SecretaryUserId == userId)))
+            : tasks.Where(t => t.AssigneeUserId == userId);
+        return await tasks
+            .OrderByDescending(t => t.AssignedAtUtc)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Meeting>> ListMeetingsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var list = ids.Distinct().ToList();
+        return await db.Meetings.AsNoTracking().Where(m => list.Contains(m.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<MeetingUpload?> GetUploadAsync(Guid uploadId, CancellationToken cancellationToken) =>
+        db.MeetingUploads.FirstOrDefaultAsync(u => u.Id == uploadId, cancellationToken);
+
+    public async Task<IReadOnlyList<MeetingUploadChunk>> ListChunksAsync(Guid uploadId, CancellationToken cancellationToken) =>
+        await db.MeetingUploadChunks
+            .AsNoTracking()
+            .Where(c => c.UploadId == uploadId)
+            .OrderBy(c => c.Index)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<bool> HasChunkAsync(Guid uploadId, int index, CancellationToken cancellationToken) =>
+        db.MeetingUploadChunks.AnyAsync(c => c.UploadId == uploadId && c.Index == index, cancellationToken);
+
+    public Task<int> DeleteUploadsBeforeAsync(DateTimeOffset beforeUtc, CancellationToken cancellationToken) =>
+        db.MeetingUploads.Where(u => u.CreatedAtUtc < beforeUtc).ExecuteDeleteAsync(cancellationToken);
+
+    public async Task<int> DeleteOlderUploadsAsync(Guid userId, int keepNewest, CancellationToken cancellationToken)
+    {
+        var older = await db.MeetingUploads
+            .AsNoTracking()
+            .Where(u => u.UserId == userId)
+            .OrderByDescending(u => u.CreatedAtUtc)
+            .ThenByDescending(u => u.Id)
+            .Skip(keepNewest)
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return older.Count == 0
+            ? 0
+            : await db.MeetingUploads.Where(u => older.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<int> CountMinutesToApproveAsync(Guid chairUserId, CancellationToken cancellationToken) =>
+        db.MeetingMinutes.CountAsync(
+            x => x.Status == MeetingMinutesStatus.Submitted
+                && db.Meetings.Any(m => m.Id == x.MeetingId && m.ChairUserId == chairUserId && m.Status == MeetingStatus.Scheduled),
+            cancellationToken);
+
+    public Task<int> CountAttendanceToLockAsync(Guid userId, DateTimeOffset fromUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        db.Meetings.CountAsync(
+            m => (m.OrganizerUserId == userId || m.SecretaryUserId == userId)
+                && m.Status == MeetingStatus.Scheduled
+                && m.AttendanceLockedAtUtc == null
+                && m.EndsAtUtc <= nowUtc
+                && m.EndsAtUtc > fromUtc,
+            cancellationToken);
 }

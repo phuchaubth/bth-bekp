@@ -71,6 +71,78 @@ public interface IMeetingRepository
     /// đang gán, xếp theo họ tên.
     /// </summary>
     Task<IReadOnlyList<MeetingScreenAccountDto>> ListScreenAccountsAsync(CancellationToken cancellationToken);
+
+    // ----- Sau họp (quyết định 85c) -----
+
+    void Add(MeetingMinutes minutes);
+
+    void Add(MeetingFile file);
+
+    void Remove(MeetingFile file);
+
+    void Add(MeetingTask task);
+
+    void Add(MeetingUpload upload);
+
+    void Add(MeetingUploadChunk chunk);
+
+    /// <summary>Bỏ lượt tải (các phần đã gửi xóa theo).</summary>
+    void Remove(MeetingUpload upload);
+
+    /// <summary>Biên bản của cuộc họp (theo dõi thay đổi để lưu).</summary>
+    Task<MeetingMinutes?> GetMinutesAsync(Guid meetingId, CancellationToken cancellationToken);
+
+    /// <summary>Trạng thái biên bản của các cuộc họp (cuộc họp chưa có biên bản thì không có trong kết quả).</summary>
+    Task<IReadOnlyDictionary<Guid, MeetingMinutesStatus>> MinutesStatusesAsync(IReadOnlyCollection<Guid> meetingIds, CancellationToken cancellationToken);
+
+    /// <summary>Mọi file của cuộc họp (kèm biên bản và của các việc), sớm trước.</summary>
+    Task<IReadOnlyList<MeetingFile>> ListFilesAsync(Guid meetingId, CancellationToken cancellationToken);
+
+    /// <summary>Một file (theo dõi thay đổi để xóa).</summary>
+    Task<MeetingFile?> GetFileAsync(Guid fileId, CancellationToken cancellationToken);
+
+    /// <summary>Số file kèm biên bản (<paramref name="taskId"/> trống) hoặc của một việc.</summary>
+    Task<int> CountFilesAsync(Guid meetingId, Guid? taskId, CancellationToken cancellationToken);
+
+    /// <summary>Các việc của cuộc họp kèm lịch sử (không theo dõi thay đổi).</summary>
+    Task<IReadOnlyList<MeetingTask>> ListTasksAsync(Guid meetingId, CancellationToken cancellationToken);
+
+    /// <summary>Một việc kèm lịch sử (theo dõi thay đổi để lưu).</summary>
+    Task<MeetingTask?> GetTaskAsync(Guid taskId, CancellationToken cancellationToken);
+
+    Task<int> CountTasksAsync(Guid meetingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Việc giao cho <paramref name="userId"/> (<paramref name="assigned"/> sai) hoặc việc của các cuộc họp người này tổ chức, chủ trì, làm
+    /// thư ký (<paramref name="assigned"/> đúng), không kèm lịch sử, mới giao trước; tối đa <paramref name="take"/> việc.
+    /// </summary>
+    Task<IReadOnlyList<MeetingTask>> ListTasksForUserAsync(Guid userId, bool assigned, int take, CancellationToken cancellationToken);
+
+    /// <summary>Các cuộc họp theo mã (không kèm danh sách người, không theo dõi thay đổi).</summary>
+    Task<IReadOnlyList<Meeting>> ListMeetingsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Lượt tải file (theo dõi thay đổi).</summary>
+    Task<MeetingUpload?> GetUploadAsync(Guid uploadId, CancellationToken cancellationToken);
+
+    /// <summary>Các phần đã gửi của lượt tải, theo thứ tự.</summary>
+    Task<IReadOnlyList<MeetingUploadChunk>> ListChunksAsync(Guid uploadId, CancellationToken cancellationToken);
+
+    Task<bool> HasChunkAsync(Guid uploadId, int index, CancellationToken cancellationToken);
+
+    /// <summary>Xóa các lượt tải bắt đầu trước <paramref name="beforeUtc"/> (bỏ dở); trả về số lượt đã xóa.</summary>
+    Task<int> DeleteUploadsBeforeAsync(DateTimeOffset beforeUtc, CancellationToken cancellationToken);
+
+    /// <summary>Xóa các lượt tải dở của một người, chỉ giữ <paramref name="keepNewest"/> lượt mới nhất; trả về số lượt đã xóa.</summary>
+    Task<int> DeleteOlderUploadsAsync(Guid userId, int keepNewest, CancellationToken cancellationToken);
+
+    /// <summary>Số biên bản đang chờ <paramref name="chairUserId"/> duyệt (cuộc họp chưa hủy).</summary>
+    Task<int> CountMinutesToApproveAsync(Guid chairUserId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Số cuộc họp <paramref name="userId"/> tổ chức hoặc làm thư ký, chưa hủy, kết thúc trong khoảng [<paramref name="fromUtc"/>,
+    /// <paramref name="nowUtc"/>] mà chưa chốt điểm danh.
+    /// </summary>
+    Task<int> CountAttendanceToLockAsync(Guid userId, DateTimeOffset fromUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -176,7 +248,8 @@ public sealed record MeetingMyRoleDto(
 
 /// <summary>
 /// Một cuộc họp trong danh sách. Họp kín với người không có tên trong cuộc họp: tên là "Họp kín", không có nội dung, danh sách người
-/// (<paramref name="Hidden"/>).
+/// (<paramref name="Hidden"/>). Sau họp (quyết định 85c, danh sách Cuộc họp của tôi): đã chốt điểm danh, trạng thái biên bản (người tổ
+/// chức, chủ trì, thư ký thấy mọi trạng thái; người có tên khác chỉ thấy khi đã duyệt).
 /// </summary>
 public sealed record MeetingListItemDto(
     Guid Id,
@@ -204,7 +277,9 @@ public sealed record MeetingListItemDto(
     int? Capacity,
     MeetingMyRoleDto Me,
     bool Changed,
-    int PendingSubstitutes);
+    int PendingSubstitutes,
+    bool AttendanceLocked = false,
+    MeetingMinutesStatus? MinutesStatus = null);
 
 public sealed record MeetingInviteeDto(
     Guid Id,
@@ -241,7 +316,10 @@ public sealed record MeetingInviteeAttendanceDto(
 
 /// <summary>
 /// Thao tác người xem làm được. <paramref name="CheckInCode"/>: mở mã điểm danh trên máy chiếu (người tổ chức, thư ký, đến giờ kết thúc);
-/// <paramref name="MarkAttendance"/>: điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh).
+/// <paramref name="MarkAttendance"/>: điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh, chưa chốt).
+/// Sau họp (quyết định 85c): chốt điểm danh (người tổ chức, thư ký, sau giờ kết thúc), mở lại (người tổ chức, thư ký, chủ trì), in, xuất
+/// danh sách (người tổ chức, chủ trì, thư ký); ghi biên bản (người tổ chức, thư ký), duyệt hoặc trả lại, mở lại (chủ trì), in biên bản
+/// (người tổ chức, chủ trì, thư ký; người có tên khi đã duyệt); giao việc (người tổ chức, chủ trì, thư ký).
 /// </summary>
 public sealed record MeetingActionsDto(
     bool Edit,
@@ -254,9 +332,21 @@ public sealed record MeetingActionsDto(
     bool DecideRoom,
     bool RevokeRoom,
     bool CheckInCode = false,
-    bool MarkAttendance = false);
+    bool MarkAttendance = false,
+    bool LockAttendance = false,
+    bool ReopenAttendance = false,
+    bool ExportAttendance = false,
+    bool WriteMinutes = false,
+    bool DecideMinutes = false,
+    bool ReopenMinutes = false,
+    bool PrintMinutes = false,
+    bool AssignTasks = false);
 
-/// <summary>Chi tiết cuộc họp. <paramref name="SeriesIndex"/>/<paramref name="SeriesTotal"/>: buổi thứ mấy của cuộc họp định kỳ.</summary>
+/// <summary>
+/// Chi tiết cuộc họp. <paramref name="SeriesIndex"/>/<paramref name="SeriesTotal"/>: buổi thứ mấy của cuộc họp định kỳ. Sau họp (quyết
+/// định 85c): <paramref name="Minutes"/> biên bản (người tổ chức, chủ trì, thư ký luôn xem; người có tên khác chỉ khi đã duyệt),
+/// <paramref name="Files"/> file kèm biên bản (cùng điều kiện), <paramref name="Tasks"/> việc giao sau họp (người có tên).
+/// </summary>
 public sealed record MeetingDto(
     MeetingListItemDto Summary,
     string? Content,
@@ -273,7 +363,10 @@ public sealed record MeetingDto(
     int? SeriesTotal,
     IReadOnlyList<MeetingInviteeDto> Invitees,
     MeetingActionsDto Actions,
-    MeetingCheckInInfoDto CheckIn);
+    MeetingCheckInInfoDto CheckIn,
+    MeetingMinutesDto? Minutes = null,
+    IReadOnlyList<MeetingFileDto>? Files = null,
+    IReadOnlyList<MeetingTaskDto>? Tasks = null);
 
 /// <summary>
 /// Giờ điểm danh của cuộc họp (quyết định 85b): mở từ <paramref name="OpensAtUtc"/> (15 phút trước giờ họp), đến sau giờ họp quá
@@ -286,7 +379,13 @@ public sealed record MeetingCheckInInfoDto(
     int? Expected,
     int? Present,
     int? Late,
-    int? Absent);
+    int? Absent,
+    bool Locked = false,
+    DateTimeOffset? LockedAtUtc = null,
+    string? LockedByName = null,
+    string? ReopenNote = null,
+    string? ReopenedByName = null,
+    DateTimeOffset? ReopenedAtUtc = null);
 
 /// <summary>Một ô trên lịch phòng họp. Họp kín với người không có tên trong cuộc họp: chỉ "Đã đặt" và khoa/phòng tổ chức.</summary>
 public sealed record MeetingRoomBookingDto(
@@ -309,8 +408,21 @@ public sealed record MeetingRoomRequestDto(MeetingListItemDto Meeting, int Serie
 /// <summary>
 /// Số việc cần chú ý (dải nhắc ở trang Tổng quan, số trên menu): lời mời chưa trả lời, cuộc họp hôm nay, cuộc họp có thay đổi chưa xem,
 /// đề nghị cử người thay chờ mình duyệt (chủ trì, thư ký), phòng không được duyệt của cuộc họp mình tổ chức; Phòng HCQT: đặt phòng chờ duyệt.
+/// Sau họp (quyết định 85c): việc của tôi mới giao chưa xem, sắp đến hạn, quá hạn (<paramref name="TasksToDo"/>); việc đã báo xong chờ tôi
+/// xác nhận (<paramref name="TasksToConfirm"/>); biên bản chờ tôi duyệt (chủ trì); cuộc họp đã kết thúc trong 14 ngày qua chưa chốt điểm
+/// danh (người tổ chức, thư ký).
 /// </summary>
-public sealed record MeetingCountsDto(int PendingInvitations, int Today, int Changed, int SubstitutesToDecide, int RoomsRejected, int RoomRequests);
+public sealed record MeetingCountsDto(
+    int PendingInvitations,
+    int Today,
+    int Changed,
+    int SubstitutesToDecide,
+    int RoomsRejected,
+    int RoomRequests,
+    int TasksToDo = 0,
+    int TasksToConfirm = 0,
+    int MinutesToApprove = 0,
+    int AttendanceToLock = 0);
 
 // ----- Điểm danh họp (quyết định 85b) -----
 
@@ -371,3 +483,147 @@ public sealed record MeetingScreenDto(
     DateTimeOffset ServerTimeUtc,
     MeetingCodeDto? Current,
     IReadOnlyList<MeetingScreenItemDto> Today);
+
+// ----- Sau họp (quyết định 85c) -----
+
+/// <summary>Biên bản cuộc họp: trạng thái, nội dung, kết luận, người ghi, gửi duyệt, trả lại (lý do), duyệt.</summary>
+public sealed record MeetingMinutesDto(
+    MeetingMinutesStatus Status,
+    string? Body,
+    string? Conclusion,
+    string WrittenByName,
+    DateTimeOffset UpdatedAtUtc,
+    string? SubmittedByName,
+    DateTimeOffset? SubmittedAtUtc,
+    string? ReturnNote,
+    string? ReturnedByName,
+    DateTimeOffset? ReturnedAtUtc,
+    string? ApprovedByName,
+    DateTimeOffset? ApprovedAtUtc);
+
+/// <summary>File đính kèm (kèm biên bản khi <paramref name="TaskId"/> trống). <paramref name="CanDelete"/>: người xem bỏ được file.</summary>
+public sealed record MeetingFileDto(
+    Guid Id,
+    Guid? TaskId,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    string UploadedByName,
+    DateTimeOffset UploadedAtUtc,
+    bool CanDelete);
+
+public sealed record MeetingTaskEventDto(MeetingTaskEventKind Kind, string? Note, string ByName, DateTimeOffset AtUtc);
+
+/// <summary>
+/// Thao tác người xem làm được với một việc: sửa, hủy, xác nhận xong (người tổ chức, chủ trì, thư ký của cuộc họp), trả lại (khi người
+/// nhận đã báo xong), ghi tiến độ, báo xong (người nhận), đính kèm file (người nhận, người giao, việc chưa xong).
+/// </summary>
+public sealed record MeetingTaskActionsDto(bool Edit, bool Cancel, bool Confirm, bool Return, bool Progress, bool Report, bool Attach);
+
+/// <summary>
+/// Một việc giao sau họp. Cuộc họp kín mà người xem không có tên trong cuộc họp (người nhận ngoài cuộc họp) thì tên cuộc họp là "Họp kín"
+/// (<paramref name="MeetingHidden"/>). Danh sách việc không kèm lịch sử và file (<paramref name="Events"/>, <paramref name="Files"/> rỗng);
+/// xem một việc thì có đủ.
+/// </summary>
+public sealed record MeetingTaskDto(
+    Guid Id,
+    Guid MeetingId,
+    string MeetingTitle,
+    bool MeetingHidden,
+    DateTimeOffset MeetingStartsAtUtc,
+    string Title,
+    string? Detail,
+    Guid AssigneeUserId,
+    string AssigneeName,
+    string? AssigneeDepartmentName,
+    DateOnly DueDate,
+    MeetingTaskStatus Status,
+    bool Overdue,
+    bool DueSoon,
+    bool Unseen,
+    string AssignedByName,
+    DateTimeOffset AssignedAtUtc,
+    string? LastNote,
+    DateTimeOffset? ReportedAtUtc,
+    string? ConfirmedByName,
+    DateTimeOffset? CompletedAtUtc,
+    MeetingTaskActionsDto Actions,
+    IReadOnlyList<MeetingTaskEventDto> Events,
+    IReadOnlyList<MeetingFileDto> Files);
+
+/// <summary>Nội dung, kết luận biên bản (bản nháp).</summary>
+public sealed record MeetingMinutesRequest(string? Body, string? Conclusion);
+
+/// <summary>Giao việc cho một hoặc nhiều nhân viên (mỗi người một việc), hạn theo ngày (giờ Việt Nam).</summary>
+public sealed record AssignMeetingTasksRequest(string? Title, string? Detail, IReadOnlyList<Guid>? AssigneeUserIds, DateOnly DueDate);
+
+public sealed record UpdateMeetingTaskRequest(string? Title, string? Detail, DateOnly DueDate);
+
+/// <summary>Ghi chú của một thao tác: tiến độ, kết quả, lý do trả lại, lý do hủy, ghi chú khi xác nhận.</summary>
+public sealed record MeetingNoteRequest(string? Note);
+
+/// <summary>Bắt đầu tải một file: kèm biên bản (<paramref name="TaskId"/> trống) hoặc của một việc.</summary>
+public sealed record StartMeetingUploadRequest(string? FileName, long Size, Guid? TaskId = null);
+
+/// <summary>Lượt tải: gửi lần lượt <paramref name="ChunkCount"/> phần, mỗi phần đúng <paramref name="ChunkBytes"/> byte (phần cuối ít hơn).</summary>
+public sealed record MeetingUploadDto(Guid UploadId, int ChunkBytes, int ChunkCount);
+
+/// <summary>Một phần của file, mã hóa Base64.</summary>
+public sealed record MeetingUploadChunkRequest(string? Content);
+
+/// <summary>File tải về: danh sách dự họp (PDF, Excel), biên bản (PDF), file đính kèm.</summary>
+public sealed record MeetingDocumentFile(byte[] Content, string ContentType, string FileName);
+
+/// <summary>Dựng PDF danh sách dự họp và biên bản (tầng Infrastructure).</summary>
+public interface IMeetingPdfRenderer
+{
+    byte[] RenderAttendance(MeetingAttendanceDocument document);
+
+    byte[] RenderMinutes(MeetingMinutesDocument document);
+}
+
+/// <summary>Đầu trang của tài liệu cuộc họp: cơ quan chủ quản, tên bệnh viện, logo; tên, thời gian, địa điểm, chủ trì, thư ký.</summary>
+public sealed record MeetingDocumentHead(
+    string ParentAgency,
+    string HospitalName,
+    Settings.LogoImage? Logo,
+    string MeetingTitle,
+    string WhenText,
+    string PlaceText,
+    string DepartmentName,
+    string ChairName,
+    string SecretaryName);
+
+/// <summary>Một dòng danh sách dự họp: số thứ tự, họ tên, khoa/phòng, điểm danh, ghi chú.</summary>
+public sealed record MeetingAttendanceRow(int No, string FullName, string? DepartmentName, string AttendanceText, string? Note);
+
+/// <summary>
+/// Danh sách dự họp để in (A4 dọc) có cột ký tên: <paramref name="SummaryText"/> số người có mặt, vắng; <paramref name="LockText"/> đã chốt
+/// hay chưa; <paramref name="PrintedText"/> người in, lúc in.
+/// </summary>
+public sealed record MeetingAttendanceDocument(
+    MeetingDocumentHead Head,
+    IReadOnlyList<MeetingAttendanceRow> Rows,
+    string SummaryText,
+    string LockText,
+    string PrintedText);
+
+/// <summary>Một việc trong biên bản: nội dung, người thực hiện, hạn.</summary>
+public sealed record MeetingMinutesTaskRow(int No, string Title, string AssigneeName, string DueText);
+
+/// <summary>
+/// Biên bản để in: thành phần (có mặt/vắng), nội dung, kết luận, việc giao, file kèm theo, chỗ ký thư ký, chủ trì. Chưa duyệt thì in chữ
+/// "Bản nháp" (<paramref name="Approved"/> sai).
+/// </summary>
+public sealed record MeetingMinutesDocument(
+    MeetingDocumentHead Head,
+    string AttendanceText,
+    IReadOnlyList<string> PresentNames,
+    IReadOnlyList<string> AbsentNames,
+    string Body,
+    string Conclusion,
+    IReadOnlyList<MeetingMinutesTaskRow> Tasks,
+    IReadOnlyList<string> Attachments,
+    bool Approved,
+    string StatusText,
+    string PrintedText);

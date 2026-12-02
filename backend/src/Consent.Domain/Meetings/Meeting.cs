@@ -42,6 +42,10 @@ public sealed record MeetingCheckIn(MeetingInvitee Invitee, bool Duplicate, bool
 /// hoặc ghi trên danh sách (cả sau giờ kết thúc). Đến sau giờ họp quá <see cref="LateAfterMinutes"/> phút là đi trễ. Điểm danh chỉ
 /// đổi dòng của người dự, không đổi dòng cuộc họp (nhiều người quét cùng lúc không phải quét lại).
 /// </item>
+/// <item>
+/// Chốt điểm danh (quyết định 85c): sau giờ kết thúc, người tổ chức hoặc thư ký chốt: người chưa điểm danh thành vắng, không sửa được
+/// nữa; thư ký, người tổ chức hoặc chủ trì mở lại phải ghi lý do.
+/// </item>
 /// </list>
 /// </summary>
 public sealed class Meeting : Entity, IAuditableEntity
@@ -65,6 +69,11 @@ public sealed class Meeting : Entity, IAuditableEntity
 
     /// <summary>Điểm danh tự mở 15 phút trước giờ họp (quyết định 85b).</summary>
     public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(15);
+
+    /// <summary>Ghi chú của người thành vắng khi chốt điểm danh mà chưa điểm danh, chưa báo vắng (quyết định 85c).</summary>
+    public const string NotCheckedNote = "Không điểm danh";
+
+    private const string AttendanceLockedMessage = "Điểm danh đã chốt: thư ký, người tổ chức hoặc chủ trì mở lại điểm danh để sửa.";
 
     private readonly List<MeetingInvitee> _invitees = [];
 
@@ -146,7 +155,21 @@ public sealed class Meeting : Entity, IAuditableEntity
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
+    /// <summary>Lúc chốt điểm danh (quyết định 85c); <c>null</c> khi chưa chốt hoặc đã mở lại.</summary>
+    public DateTimeOffset? AttendanceLockedAtUtc { get; private set; }
+
+    public string? AttendanceLockedByName { get; private set; }
+
+    /// <summary>Lý do lần mở lại điểm danh gần nhất.</summary>
+    public string? AttendanceReopenNote { get; private set; }
+
+    public string? AttendanceReopenedByName { get; private set; }
+
+    public DateTimeOffset? AttendanceReopenedAtUtc { get; private set; }
+
     public IReadOnlyList<MeetingInvitee> Invitees => _invitees;
+
+    public bool IsAttendanceLocked => AttendanceLockedAtUtc is not null;
 
     public bool IsCancelled => Status == MeetingStatus.Cancelled;
 
@@ -575,6 +598,11 @@ public sealed class Meeting : Entity, IAuditableEntity
             throw new DomainException("Chưa đến giờ điểm danh: điểm danh mở từ 15 phút trước giờ họp.");
         }
 
+        if (IsAttendanceLocked)
+        {
+            throw new DomainException(AttendanceLockedMessage);
+        }
+
         var invitee = _invitees.FirstOrDefault(i => i.Id == inviteeId) ?? throw new DomainException("Không tìm thấy người trong danh sách.");
         if (invitee.Response == MeetingResponse.Replaced)
         {
@@ -606,6 +634,78 @@ public sealed class Meeting : Entity, IAuditableEntity
                 break;
             default:
                 throw new DomainException("Chọn Có mặt, Vắng hoặc Chưa điểm danh.");
+        }
+    }
+
+    /// <summary>
+    /// Chốt điểm danh (người tổ chức, thư ký), sau giờ kết thúc: người có tên chưa điểm danh thành vắng ("Không điểm danh"; người đã báo
+    /// vắng ghi kèm lý do). Trả về số người thành vắng.
+    /// </summary>
+    public int LockAttendance(MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (IsCancelled)
+        {
+            throw new DomainException("Cuộc họp đã hủy, không chốt điểm danh được.");
+        }
+
+        if (!HasEnded(nowUtc))
+        {
+            throw new DomainException("Cuộc họp chưa kết thúc: chốt điểm danh sau giờ kết thúc.");
+        }
+
+        if (IsAttendanceLocked)
+        {
+            throw new DomainException("Điểm danh đã chốt.");
+        }
+
+        var absent = 0;
+        foreach (var invitee in _invitees.Where(i => i.Response != MeetingResponse.Replaced && i.Attendance == MeetingAttendance.NotChecked))
+        {
+            var note = invitee.Response == MeetingResponse.Declined
+                ? PersonnelText.Clip(invitee.ResponseNote is { Length: > 0 } reason ? $"Đã báo vắng: {reason}" : "Đã báo vắng", NoteMaxLength)
+                : NotCheckedNote;
+            invitee.MarkAbsent(note, by.Name, nowUtc);
+            absent++;
+        }
+
+        AttendanceLockedAtUtc = nowUtc;
+        AttendanceLockedByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        UpdatedAtUtc = nowUtc;
+        return absent;
+    }
+
+    /// <summary>Mở lại điểm danh đã chốt (thư ký, người tổ chức, chủ trì): phải ghi lý do; người đã thành vắng khi chốt vẫn là vắng.</summary>
+    public void ReopenAttendance(string? reason, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (!IsAttendanceLocked)
+        {
+            throw new DomainException("Điểm danh chưa chốt.");
+        }
+
+        AttendanceReopenNote = PersonnelText.RequiredMultiline(reason, NoteMaxLength, "Lý do mở lại điểm danh");
+        AttendanceReopenedByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        AttendanceReopenedAtUtc = nowUtc;
+        AttendanceLockedAtUtc = null;
+        AttendanceLockedByName = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Biên bản, việc giao sau họp (quyết định 85c) chỉ ghi khi cuộc họp chưa hủy và đã đến giờ họp; <paramref name="action"/> là việc
+    /// đang làm (ví dụ "ghi biên bản").
+    /// </summary>
+    public void EnsureStarted(DateTimeOffset nowUtc, string action)
+    {
+        if (IsCancelled)
+        {
+            throw new DomainException($"Cuộc họp đã hủy, không {action} được.");
+        }
+
+        if (nowUtc < StartsAtUtc)
+        {
+            throw new DomainException($"Chưa đến giờ họp: {action} từ giờ bắt đầu cuộc họp.");
         }
     }
 

@@ -106,6 +106,49 @@ public enum MeetingRepeat
     Monthly,
 }
 
+/// <summary>Biên bản cuộc họp (quyết định 85c): thư ký ghi, chủ trì duyệt.</summary>
+public enum MeetingMinutesStatus
+{
+    /// <summary>Thư ký đang ghi (cả khi chủ trì trả lại hoặc mở lại).</summary>
+    Draft,
+
+    /// <summary>Đã gửi, chờ chủ trì duyệt: thư ký không sửa được.</summary>
+    Submitted,
+
+    /// <summary>Chủ trì đã duyệt: khóa, người có tên trong cuộc họp xem được.</summary>
+    Approved,
+}
+
+/// <summary>Việc giao sau họp (quyết định 85c).</summary>
+public enum MeetingTaskStatus
+{
+    /// <summary>Mới giao, người nhận chưa ghi tiến độ.</summary>
+    Assigned,
+
+    /// <summary>Người nhận đã ghi tiến độ hoặc bị trả lại.</summary>
+    InProgress,
+
+    /// <summary>Người nhận báo xong, chờ chủ trì, thư ký xác nhận.</summary>
+    Reported,
+
+    /// <summary>Đã xác nhận hoàn thành.</summary>
+    Done,
+
+    Cancelled,
+}
+
+/// <summary>Một mốc trong lịch sử của việc giao sau họp.</summary>
+public enum MeetingTaskEventKind
+{
+    Assigned,
+    Edited,
+    Progress,
+    Reported,
+    Returned,
+    Confirmed,
+    Cancelled,
+}
+
 /// <summary>Tên tiếng Việt của các giá trị dùng trong câu báo.</summary>
 public static class MeetingLabels
 {

@@ -10,6 +10,12 @@ internal static class MeetingErrors
 {
     private static readonly (string Prefix, string Field)[] Fields =
     [
+        // Sau họp (quyết định 85c): đặt trước "Nội dung" để câu báo của biên bản, việc gắn đúng ô.
+        ("Nội dung cuộc họp", "body"), ("Kết luận", "conclusion"), ("Lý do trả lại", "note"), ("Lý do mở lại", "note"),
+        ("Nội dung công việc", "title"), ("Yêu cầu chi tiết", "detail"), ("Hạn hoàn thành", "dueDate"),
+        ("Chọn người thực hiện", "assigneeUserIds"), ("Tiến độ", "note"), ("Kết quả thực hiện", "note"), ("Lý do hủy việc", "note"),
+        ("Tên file", "fileName"), ("Chỉ nhận file", "fileName"), ("File tối đa", "fileName"), ("File rỗng", "fileName"),
+        ("Chọn file", "fileName"),
         ("Tên phòng họp", "name"), ("Vị trí", "location"), ("Số chỗ ngồi", "capacity"), ("Thiết bị", "equipment"), ("Ghi chú", "note"),
         ("Tên nhóm", "name"), ("Chọn thành viên", "memberIds"), ("Thành viên", "memberIds"),
         ("Tên cuộc họp", "title"), ("Nội dung", "content"), ("Giờ kết thúc", "endsAt"), ("Thời gian họp", "endsAt"),

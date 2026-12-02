@@ -131,6 +131,20 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Cuộc họp (kèm danh sách người có tên).</summary>
     public DbSet<Meeting> Meetings => Set<Meeting>();
 
+    /// <summary>Biên bản cuộc họp (quyết định 85c).</summary>
+    public DbSet<MeetingMinutes> MeetingMinutes => Set<MeetingMinutes>();
+
+    /// <summary>File đính kèm biên bản và việc giao sau họp (nội dung trong kho tài liệu mã hóa).</summary>
+    public DbSet<MeetingFile> MeetingFiles => Set<MeetingFile>();
+
+    /// <summary>Việc giao sau họp (kèm lịch sử).</summary>
+    public DbSet<MeetingTask> MeetingTasks => Set<MeetingTask>();
+
+    /// <summary>Lượt tải file lên theo từng phần đang dở.</summary>
+    public DbSet<MeetingUpload> MeetingUploads => Set<MeetingUpload>();
+
+    public DbSet<MeetingUploadChunk> MeetingUploadChunks => Set<MeetingUploadChunk>();
+
     public DbSet<LeaveEntry> LeaveRequestEntries => Set<LeaveEntry>();
 
     /// <summary>Danh mục ký hiệu chấm công (quyết định 81).</summary>

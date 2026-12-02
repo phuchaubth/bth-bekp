@@ -80,6 +80,10 @@ internal sealed class MeetingConfiguration : IEntityTypeConfiguration<Meeting>
         builder.Property(m => m.CancelledByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(m => m.SeriesRule).HasMaxLength(Meeting.SeriesRuleMaxLength);
         builder.Property(m => m.LateAfterMinutes).HasDefaultValue(Meeting.DefaultLateAfterMinutes);
+        builder.Property(m => m.AttendanceLockedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.AttendanceReopenNote).HasMaxLength(Meeting.NoteMaxLength);
+        builder.Property(m => m.AttendanceReopenedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Ignore(m => m.IsAttendanceLocked);
         builder.Ignore(m => m.IsCancelled);
         builder.Ignore(m => m.AttendingCount);
         builder.Ignore(m => m.HoldsRoom);
@@ -126,5 +130,121 @@ internal sealed class MeetingInviteeConfiguration : IEntityTypeConfiguration<Mee
         builder.HasIndex(i => new { i.MeetingId, i.UserId }).IsUnique();
         builder.HasIndex(i => i.UserId);
         builder.HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Biên bản cuộc họp (quyết định 85c): mỗi cuộc họp một biên bản; rowversion để thư ký sửa và chủ trì duyệt cùng lúc không ghi đè nhau.</summary>
+internal sealed class MeetingMinutesConfiguration : IEntityTypeConfiguration<MeetingMinutes>
+{
+    public void Configure(EntityTypeBuilder<MeetingMinutes> builder)
+    {
+        builder.ToTable("MeetingMinutes");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.HasIndex(m => m.MeetingId).IsUnique();
+        builder.Property(m => m.Body).HasMaxLength(MeetingMinutes.BodyMaxLength);
+        builder.Property(m => m.Conclusion).HasMaxLength(MeetingMinutes.ConclusionMaxLength);
+        builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.WrittenByName).HasMaxLength(Meeting.NameMaxLength).IsRequired();
+        builder.Property(m => m.SubmittedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.ReturnNote).HasMaxLength(MeetingMinutes.NoteMaxLength);
+        builder.Property(m => m.ReturnedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.ApprovedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Ignore(m => m.IsApproved);
+        builder.HasOne<Meeting>().WithMany().HasForeignKey(m => m.MeetingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasRowVersion();
+    }
+}
+
+/// <summary>File đính kèm: theo cuộc họp, theo việc; nội dung ở kho tài liệu (khóa lưu trữ).</summary>
+internal sealed class MeetingFileConfiguration : IEntityTypeConfiguration<MeetingFile>
+{
+    public void Configure(EntityTypeBuilder<MeetingFile> builder)
+    {
+        builder.ToTable("MeetingFiles");
+        builder.HasKey(f => f.Id);
+        builder.Property(f => f.Id).ValueGeneratedNever();
+        builder.Property(f => f.FileName).HasMaxLength(MeetingFileTypes.NameMaxLength).IsRequired();
+        builder.Property(f => f.ContentType).HasMaxLength(100).IsRequired();
+        builder.Property(f => f.StorageKey).HasMaxLength(MeetingFile.StorageKeyMaxLength).IsRequired();
+        builder.Property(f => f.UploadedByName).HasMaxLength(Meeting.NameMaxLength).IsRequired();
+        builder.HasIndex(f => new { f.MeetingId, f.TaskId });
+        builder.HasIndex(f => f.TaskId);
+        builder.HasOne<Meeting>().WithMany().HasForeignKey(f => f.MeetingId).OnDelete(DeleteBehavior.Cascade);
+
+        // Việc và file cùng xóa theo cuộc họp: khóa ngoại tới việc không xóa dây chuyền (SQL Server không cho hai đường xóa dây chuyền).
+        builder.HasOne<MeetingTask>().WithMany().HasForeignKey(f => f.TaskId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<User>().WithMany().HasForeignKey(f => f.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Việc giao sau họp: tìm theo người nhận, theo cuộc họp; lịch sử xóa theo việc; rowversion để người nhận và người giao không ghi đè nhau.</summary>
+internal sealed class MeetingTaskConfiguration : IEntityTypeConfiguration<MeetingTask>
+{
+    public void Configure(EntityTypeBuilder<MeetingTask> builder)
+    {
+        builder.ToTable("MeetingTasks");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Title).HasMaxLength(MeetingTask.TitleMaxLength).IsRequired();
+        builder.Property(t => t.Detail).HasMaxLength(MeetingTask.DetailMaxLength);
+        builder.Property(t => t.AssigneeName).HasMaxLength(Meeting.NameMaxLength).IsRequired();
+        builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(t => t.AssignedByName).HasMaxLength(Meeting.NameMaxLength).IsRequired();
+        builder.Property(t => t.LastNote).HasMaxLength(MeetingTask.NoteMaxLength);
+        builder.Property(t => t.ConfirmedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Ignore(t => t.IsOpen);
+        builder.Ignore(t => t.IsClosed);
+        builder.Ignore(t => t.IsUnseen);
+        builder.HasIndex(t => new { t.AssigneeUserId, t.Status });
+        builder.HasIndex(t => new { t.MeetingId, t.DueDate });
+        builder.HasOne<Meeting>().WithMany().HasForeignKey(t => t.MeetingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(t => t.AssigneeUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(t => t.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(t => t.Events).WithOne().HasForeignKey(e => e.TaskId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(t => t.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasRowVersion();
+    }
+}
+
+internal sealed class MeetingTaskEventConfiguration : IEntityTypeConfiguration<MeetingTaskEvent>
+{
+    public void Configure(EntityTypeBuilder<MeetingTaskEvent> builder)
+    {
+        builder.ToTable("MeetingTaskEvents");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Note).HasMaxLength(MeetingTask.NoteMaxLength);
+        builder.Property(e => e.ByName).HasMaxLength(Meeting.NameMaxLength).IsRequired();
+        builder.HasIndex(e => new { e.TaskId, e.AtUtc });
+    }
+}
+
+/// <summary>Lượt tải file theo từng phần (tạm thời): các phần xóa theo lượt tải.</summary>
+internal sealed class MeetingUploadConfiguration : IEntityTypeConfiguration<MeetingUpload>
+{
+    public void Configure(EntityTypeBuilder<MeetingUpload> builder)
+    {
+        builder.ToTable("MeetingUploads");
+        builder.HasKey(u => u.Id);
+        builder.Property(u => u.Id).ValueGeneratedNever();
+        builder.Property(u => u.FileName).HasMaxLength(MeetingFileTypes.NameMaxLength).IsRequired();
+        builder.HasIndex(u => u.CreatedAtUtc);
+        builder.HasOne<Meeting>().WithMany().HasForeignKey(u => u.MeetingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(u => u.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class MeetingUploadChunkConfiguration : IEntityTypeConfiguration<MeetingUploadChunk>
+{
+    public void Configure(EntityTypeBuilder<MeetingUploadChunk> builder)
+    {
+        builder.ToTable("MeetingUploadChunks");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Content).IsRequired();
+        builder.HasIndex(c => new { c.UploadId, c.Index }).IsUnique();
+        builder.HasOne<MeetingUpload>().WithMany().HasForeignKey(c => c.UploadId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -7,8 +7,9 @@ namespace Consent.Api.Controllers;
 /// <summary>
 /// Phòng họp (quyết định 85): cuộc họp, mời dự họp, trả lời, cử người thay, họp mở, lịch phòng họp; Phòng HCQT quản lý phòng họp, nhóm mời,
 /// duyệt đặt phòng. Điểm danh họp (quyết định 85b): mã QR của cuộc họp (màn hình phòng họp, máy chiếu), mã cá nhân, thư ký điểm danh;
-/// điện thoại gửi khóa điểm danh trong header <c>X-Attendance-Device</c>. Quyền chi tiết (người tổ chức, chủ trì, thư ký, người được mời,
-/// Phòng HCQT, màn hình phòng họp) do nghiệp vụ kiểm tra.
+/// điện thoại gửi khóa điểm danh trong header <c>X-Attendance-Device</c>. Sau họp (quyết định 85c): chốt, mở lại điểm danh, in, xuất danh
+/// sách dự họp, biên bản (ghi, gửi duyệt, duyệt, trả lại, mở lại, in), file đính kèm (tải lên từng phần dưới 1 MB), việc giao sau họp. Quyền
+/// chi tiết (người tổ chức, chủ trì, thư ký, người được mời, người nhận việc, Phòng HCQT, màn hình phòng họp) do nghiệp vụ kiểm tra.
 /// </summary>
 [ApiController]
 [Route("api/v1/meetings")]
@@ -192,4 +193,137 @@ public sealed class MeetingsController(MeetingService meetings, MeetingCatalogSe
     public async Task<IActionResult> MarkAttendance(
         Guid id, Guid inviteeId, MeetingAttendanceRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await meetings.MarkAttendanceAsync(id, inviteeId, request, cancellationToken).ConfigureAwait(false));
+
+    // ----- Sau họp (quyết định 85c) -----
+
+    /// <summary>Chốt điểm danh (người tổ chức, thư ký), sau giờ kết thúc: người chưa điểm danh thành vắng.</summary>
+    [HttpPost("{id:guid}/attendance/lock")]
+    public async Task<IActionResult> LockAttendance(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.LockAttendanceAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Mở lại điểm danh đã chốt (người tổ chức, thư ký, chủ trì), ghi lý do.</summary>
+    [HttpPost("{id:guid}/attendance/reopen")]
+    public async Task<IActionResult> ReopenAttendance(Guid id, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ReopenAttendanceAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Danh sách dự họp có cột ký tên (PDF).</summary>
+    [HttpGet("{id:guid}/attendance/pdf")]
+    public async Task<IActionResult> AttendancePdf(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await meetings.AttendancePdfAsync(id, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>Danh sách dự họp (Excel).</summary>
+    [HttpGet("{id:guid}/attendance/excel")]
+    public async Task<IActionResult> AttendanceExcel(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await meetings.AttendanceExcelAsync(id, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>Lưu bản nháp biên bản (người tổ chức, thư ký).</summary>
+    [HttpPut("{id:guid}/minutes")]
+    public async Task<IActionResult> SaveMinutes(Guid id, MeetingMinutesRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.SaveMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Gửi biên bản cho chủ trì duyệt.</summary>
+    [HttpPost("{id:guid}/minutes/submit")]
+    public async Task<IActionResult> SubmitMinutes(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.SubmitMinutesAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chủ trì duyệt biên bản.</summary>
+    [HttpPost("{id:guid}/minutes/approve")]
+    public async Task<IActionResult> ApproveMinutes(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ApproveMinutesAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chủ trì trả lại biên bản (ghi lý do).</summary>
+    [HttpPost("{id:guid}/minutes/return")]
+    public async Task<IActionResult> ReturnMinutes(Guid id, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ReturnMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chủ trì mở lại biên bản đã duyệt (ghi lý do).</summary>
+    [HttpPost("{id:guid}/minutes/reopen")]
+    public async Task<IActionResult> ReopenMinutes(Guid id, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ReopenMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Biên bản (PDF).</summary>
+    [HttpGet("{id:guid}/minutes/pdf")]
+    public async Task<IActionResult> MinutesPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await meetings.MinutesPdfAsync(id, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>Bắt đầu tải một file (kèm biên bản hoặc của một việc).</summary>
+    [HttpPost("{id:guid}/uploads")]
+    public async Task<IActionResult> StartUpload(Guid id, StartMeetingUploadRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.StartUploadAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Gửi một phần của file (Base64, dưới 1 MB).</summary>
+    [HttpPut("uploads/{uploadId:guid}/chunks/{index:int}")]
+    public async Task<IActionResult> UploadChunk(Guid uploadId, int index, MeetingUploadChunkRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.UploadChunkAsync(uploadId, index, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Ghép các phần, kiểm tra và lưu file.</summary>
+    [HttpPost("uploads/{uploadId:guid}/complete")]
+    public async Task<IActionResult> CompleteUpload(Guid uploadId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.CompleteUploadAsync(uploadId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Tải file đính kèm.</summary>
+    [HttpGet("files/{fileId:guid}")]
+    public async Task<IActionResult> DownloadFile(Guid fileId, CancellationToken cancellationToken)
+    {
+        var result = await meetings.DownloadFileAsync(fileId, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>Bỏ file đính kèm.</summary>
+    [HttpDelete("files/{fileId:guid}")]
+    public async Task<IActionResult> DeleteFile(Guid fileId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.DeleteFileAsync(fileId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Giao việc (người tổ chức, chủ trì, thư ký), mỗi người một việc.</summary>
+    [HttpPost("{id:guid}/tasks")]
+    public async Task<IActionResult> AssignTasks(Guid id, AssignMeetingTasksRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.AssignTasksAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Việc của tôi (<c>assigned=false</c>) hoặc việc tôi giao, theo dõi (<c>assigned=true</c>).</summary>
+    [HttpGet("tasks")]
+    public async Task<IActionResult> Tasks([FromQuery] bool assigned, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ListTasksAsync(assigned, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Một việc kèm lịch sử, file.</summary>
+    [HttpGet("tasks/{taskId:guid}")]
+    public async Task<IActionResult> GetTask(Guid taskId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false));
+
+    [HttpPut("tasks/{taskId:guid}")]
+    public async Task<IActionResult> UpdateTask(Guid taskId, UpdateMeetingTaskRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.UpdateTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Người nhận đã mở việc.</summary>
+    [HttpPost("tasks/{taskId:guid}/seen")]
+    public async Task<IActionResult> SeeTask(Guid taskId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.SeeTaskAsync(taskId, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("tasks/{taskId:guid}/progress")]
+    public async Task<IActionResult> ProgressTask(Guid taskId, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ProgressTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("tasks/{taskId:guid}/report")]
+    public async Task<IActionResult> ReportTask(Guid taskId, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ReportTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("tasks/{taskId:guid}/confirm")]
+    public async Task<IActionResult> ConfirmTask(Guid taskId, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ConfirmTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("tasks/{taskId:guid}/return")]
+    public async Task<IActionResult> ReturnTask(Guid taskId, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ReturnTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("tasks/{taskId:guid}/cancel")]
+    public async Task<IActionResult> CancelTask(Guid taskId, MeetingNoteRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.CancelTaskAsync(taskId, request, cancellationToken).ConfigureAwait(false));
 }
