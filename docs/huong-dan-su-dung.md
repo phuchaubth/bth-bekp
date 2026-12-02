@@ -21,7 +21,8 @@
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
 15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công
-16. [Câu hỏi thường gặp](#hoi-dap)
+16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan
+17. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
 
@@ -96,7 +97,7 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
 - trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
-- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**, **Phòng họp**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
 Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
@@ -133,6 +134,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
 | **Chấm công, nghỉ phép** (mục 14, 15) | **Công của tôi**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình) | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | có |
+| **Phòng họp** (mục 16) | **Cuộc họp của tôi**, **Lịch phòng họp** | như cột bên trái | như cột bên trái | như cột bên trái | như cột bên trái | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 | **Hỗ trợ** (mục 1.7) | có | có | có | có | có | có |
@@ -142,6 +144,10 @@ Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo đi�
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
 Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15). Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này.
+
+Vai trò **Phòng HCQT (phòng họp)** thấy thêm **Phòng họp** → **Duyệt đặt phòng**, **Phòng họp và nhóm mời** (mục 16). Máy đã cài trước khi có phòng họp: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền `meetings.use` cho các vai trò nhân viên ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Phòng họp**.
+
+Có việc cần chú ý thì mục menu có **số màu đỏ** bên phải: **Cuộc họp của tôi** đếm lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, phòng không được duyệt, cuộc họp có thay đổi chưa xem; **Duyệt đặt phòng** đếm đặt phòng chờ duyệt. Nhóm **Phòng họp** cộng số của các mục con nên nhóm đang đóng vẫn thấy.
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
@@ -165,6 +171,7 @@ Trang có:
 - **Chờ tôi xác nhận**: bảng các phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối), gồm số phiếu, người bệnh, mẫu phiếu, lúc người bệnh ký; tài khoản làm ở nhiều khoa có thêm cột **Khoa**. Tên mẫu dài được rút gọn bằng dấu "…", di chuột vào để xem đủ. Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
 - **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký. Nhiều phiếu hơn số đang hiện thì bấm **Xem tất cả** để mở danh sách phiếu.
 - **Trạng thái hệ thống**: **Máy chủ đang hoạt động** nghĩa là phần mềm kết nối bình thường.
+- Dải nhắc **Phòng họp** (khi có việc): số cuộc họp hôm nay, lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, cuộc họp không được duyệt phòng, cuộc họp có thay đổi; Phòng HCQT thấy thêm số đặt phòng chờ duyệt. Bấm **Cuộc họp của tôi** hoặc **Duyệt đặt phòng** ở cuối dải để mở (mục 16).
 - **Phiếu lập và hoàn tất – 14 ngày gần nhất**: số phiếu lập (cột xanh dương) và số phiếu hoàn tất (cột cam) mỗi ngày; tổng của 14 ngày ghi ở góc phải. Di chuột vào cột để xem số.
 
 ### 1.5. Tài khoản của tôi và chữ ký mẫu
@@ -2716,12 +2723,136 @@ Phần sau của chấm công (chưa có ở phiên bản này): máy chấm cô
 
 ---
 
+<a id="phong-hop"></a>
+
+## 16. Phòng họp
+
+Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gửi giấy mời và gọi điện hỏi người dự: ai cũng tạo cuộc họp và đặt phòng, Phòng HCQT duyệt phòng; người được mời trả lời ngay trên phần mềm; chủ trì, thư ký thấy ai tham dự, ai vắng, ai cử người thay.
+
+| Ai | Làm gì | Ở đâu (menu **Phòng họp**) |
+|---|---|---|
+| Mọi nhân viên (quyền `meetings.use`) | Tạo cuộc họp, đặt phòng, mời dự họp; trả lời lời mời (tham dự, vắng, cử người dự thay); đăng ký họp mở; xem lịch phòng họp | **Cuộc họp của tôi**, **Lịch phòng họp** |
+| Người tổ chức và thư ký của cuộc họp | Sửa, hủy cuộc họp (một buổi hoặc các buổi họp định kỳ từ một buổi trở đi), mời thêm, bỏ tên người được mời | Trang của cuộc họp |
+| Chủ trì và thư ký của cuộc họp | Đồng ý hoặc không đồng ý người dự thay | Trang của cuộc họp |
+| Phòng HCQT (quyền `meetings.manage`; vai trò **Phòng HCQT (phòng họp)**) | Duyệt, không duyệt đặt phòng, thu hồi phòng đã duyệt; danh mục phòng họp; nhóm mời dự họp đặt sẵn | **Duyệt đặt phòng**, **Phòng họp và nhóm mời** |
+
+Quy ước chung:
+
+- **Họp mời**: chỉ người được mời dự. **Họp mở**: ai cũng thấy ở thẻ **Họp mở để đăng ký** và tự đăng ký (có thể giới hạn số chỗ).
+- **Họp kín**: người không có tên trong cuộc họp chỉ thấy chữ **Họp kín** và đơn vị tổ chức trên lịch phòng (không thấy tên, nội dung, danh sách người). Họp mở không đặt là họp kín được.
+- **Chủ trì, thư ký** tự có tên trong cuộc họp và coi như tham dự (không báo vắng, không cử người thay; muốn đổi thì người tổ chức hoặc thư ký sửa cuộc họp).
+- **Đặt phòng**: chọn phòng họp thì đặt phòng **chờ Phòng HCQT duyệt**; một phòng chỉ giữ cho một cuộc họp trong cùng khoảng giờ (đặt trùng thì phần mềm báo cuộc họp đang giữ phòng). Không dùng phòng họp thì nhập **Địa điểm** (ví dụ hội trường khoa, họp trực tuyến). Đổi giờ hoặc đổi phòng thì đặt phòng chờ duyệt lại.
+- **Có thay đổi**: cuộc họp đổi giờ, phòng, địa điểm, bị hủy hoặc bị thu hồi phòng thì người có tên thấy thẻ **Có thay đổi** cho đến khi mở cuộc họp xem.
+- Thời gian theo giờ Việt Nam; một buổi họp dài tối đa 12 giờ.
+
+### 16.1. Cuộc họp của tôi
+
+1. Bấm **Phòng họp → Cuộc họp của tôi**. Thẻ **Sắp tới** có các cuộc họp trong 60 ngày tới mà bạn tổ chức, chủ trì, làm thư ký hoặc được mời; thẻ **Đã qua** có các cuộc họp trong 60 ngày qua.
+2. Mỗi dòng ghi thời gian, tên cuộc họp (bấm để mở), các thẻ (**Họp mở**, **Họp kín**, **Định kỳ**, **Chờ duyệt phòng**, **Đã duyệt phòng**, **Không được duyệt phòng**, **Có thay đổi**, **Đã hủy**), địa điểm, đơn vị tổ chức và chủ trì, cột **Của tôi** (vai trò của bạn và câu trả lời).
+3. Có việc cần làm thì dải vàng ở đầu trang ghi **Cần chú ý**: lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, cuộc họp không được duyệt phòng, cuộc họp có thay đổi.
+4. Thẻ **Họp mở để đăng ký**: các họp mở sắp tới, số người đã có và số chỗ còn (ví dụ *Đã có 12/50 người (còn 38 chỗ)*). Bấm **Đăng ký dự họp** (hết chỗ thì nút ghi **Đã đủ chỗ**); đã đăng ký thì bấm **Hủy đăng ký** nếu không dự được.
+
+![Cuộc họp của tôi](huong-dan-su-dung/ph-01-cuoc-hop-cua-toi.png)
+
+*Hình 16.1. Cuộc họp của tôi: dải **Cần chú ý**, số việc cần chú ý trên menu; giao ban hằng tuần (buổi đã trả lời **Tham dự**, buổi chờ duyệt người thay, buổi đổi giờ có thẻ **Có thay đổi** và đặt phòng chờ duyệt lại), họp mở bạn chủ trì (giả lập).*
+
+![Dải nhắc phòng họp ở trang Tổng quan](huong-dan-su-dung/ph-08-tong-quan.png)
+
+*Hình 16.2. Trang Tổng quan nhắc lời mời chưa trả lời, cuộc họp có thay đổi; bấm **Cuộc họp của tôi** để mở (giả lập).*
+
+### 16.2. Tạo cuộc họp, đặt phòng
+
+1. Bấm **Tạo cuộc họp** (ở trang **Cuộc họp của tôi** hoặc **Lịch phòng họp**), hoặc bấm dấu **+** ở ô của phòng và ngày cần đặt trên **Lịch phòng họp** (phòng và ngày điền sẵn).
+2. Phần **Cuộc họp**: **Tên cuộc họp**, **Nội dung, chương trình họp**, **Loại cuộc họp** (**Họp mời** hoặc **Họp mở**), đánh dấu **Họp kín** nếu cần, **Số chỗ tối đa** (bỏ trống nếu không giới hạn; họp mở là số chỗ đăng ký), **Chủ trì**, **Thư ký** (mặc định là bạn). Ô chủ trì, thư ký: gõ ít nhất 2 ký tự của họ tên rồi chọn người. Tài khoản thuộc nhiều khoa/phòng chọn thêm **Khoa/phòng tổ chức**.
+3. Phần **Thời gian, địa điểm**: **Ngày họp**, **Giờ họp** (giờ bắt đầu, giờ kết thúc), **Phòng họp**. Chọn phòng thì dải dưới ô ghi các cuộc họp phòng đã có trong ngày đó (hoặc phòng còn trống cả ngày) để chọn giờ trống. Họp ở nơi khác: bỏ trống ô phòng, nhập **Địa điểm**.
+4. **Lặp lại** (họp định kỳ): chọn **Hằng tuần** hoặc **Hằng tháng**, mỗi mấy tuần/tháng (1 đến 4) và **Đến ngày** (tối đa một năm). Dải xanh ghi cách lặp và số buổi, ví dụ *Hằng tuần, thứ Hai, đến 28/12/2026: 4 buổi*. Mỗi buổi là một cuộc họp riêng (sửa, hủy từng buổi được); họp hằng tháng vào ngày 31 thì tháng không có ngày 31 họp vào ngày cuối tháng.
+5. Phần **Mời dự họp** (chọn một hoặc nhiều cách, người trùng chỉ được mời một lần):
+   - **Mời từng người**: gõ họ tên để tìm, chọn nhiều người.
+   - **Mời cả khoa/phòng**: mọi nhân viên có khoa/phòng chính là khoa/phòng đã chọn.
+   - **Mời theo nhóm**: nhóm đặt sẵn do Phòng HCQT lập (mục 16.6), ví dụ Ban Giám đốc.
+   - **Mời theo vai trò**: mọi người có vai trò đã chọn (ví dụ tất cả **Trưởng khoa**).
+6. Bấm **Tạo cuộc họp**. Phòng đã có cuộc họp trùng giờ thì ô **Phòng họp** báo đỏ cuộc họp đang giữ phòng: đổi giờ hoặc phòng rồi bấm lại. Tạo xong phần mềm mở trang của cuộc họp; người được mời thấy lời mời ở **Cuộc họp của tôi**, số trên menu và trang Tổng quan.
+
+![Tạo cuộc họp](huong-dan-su-dung/ph-02-tao-cuoc-hop.png)
+
+*Hình 16.3. Tạo cuộc họp từ lịch phòng: phòng và ngày điền sẵn, dải vàng ghi phòng đã có giao ban 07:30–08:30 ngày đó; lặp hằng tháng 4 buổi; mời cả Khoa Nội và nhóm Hội đồng thuốc (giả lập).*
+
+Chỉ mời được nhân viên có quyền dùng phòng họp và tài khoản đang sử dụng.
+
+### 16.3. Trang của cuộc họp: trả lời, cử người thay, sửa, hủy
+
+Bấm tên cuộc họp để mở. Trang có thông tin cuộc họp (thời gian, địa điểm, đặt phòng và người duyệt, loại cuộc họp, đơn vị tổ chức, người tổ chức, chủ trì, thư ký, số người, buổi thứ mấy của họp định kỳ, nội dung) và bảng **Người có tên** (họ tên, khoa/phòng, mời theo cách nào, câu trả lời và lý do vắng, người dự thay). Đầu bảng ghi số tham dự, vắng, chưa trả lời, cử người thay.
+
+**Người được mời** (thẻ **Lời mời của tôi**):
+
+- Bấm **Tham dự**.
+- Không dự được: bấm **Vắng**, ghi **Lý do vắng** (bắt buộc), bấm **Báo vắng**. Đổi ý thì bấm **Tham dự** lại.
+- Cử người khác đi thay: bấm **Cử người thay**, chọn **Người dự thay** (người chưa có tên trong cuộc họp), ghi lý do (không bắt buộc), bấm **Gửi đề nghị**. Thẻ **Chờ duyệt người thay** hiện cho đến khi chủ trì hoặc thư ký quyết định. Đồng ý thì người dự thay có tên thay bạn (câu trả lời của bạn thành **Cử người thay**); không đồng ý thì bạn vẫn có tên và xem lý do ở bảng.
+- Họp mở: bấm **Đăng ký dự họp** hoặc **Hủy đăng ký**.
+
+**Chủ trì, thư ký**: dòng có đề nghị cử người thay có nút **Đồng ý** và **Không đồng ý** (ghi **Lý do không đồng ý**, bắt buộc).
+
+![Trang của cuộc họp, chủ trì xem](huong-dan-su-dung/ph-03-chi-tiet-cuoc-hop.png)
+
+*Hình 16.4. Trang của cuộc họp (chủ trì xem): thông tin, buổi 2/4 của họp định kỳ, bảng người có tên; đề nghị cử người thay đang chờ có nút **Đồng ý**, **Không đồng ý** (giả lập).*
+
+![Cử người dự thay](huong-dan-su-dung/ph-04-cu-nguoi-thay.png)
+
+*Hình 16.5. Người được mời bấm **Cử người thay**: chọn người dự thay, ghi lý do, bấm **Gửi đề nghị** (giả lập).*
+
+**Người tổ chức, thư ký** (cuộc họp chưa hủy, chưa kết thúc):
+
+- **Sửa**: đổi tên, nội dung, loại cuộc họp, họp kín, số chỗ, thời gian, phòng, địa điểm, chủ trì, thư ký. Cuộc họp định kỳ: sửa từng buổi (các buổi khác giữ nguyên).
+- **Mời thêm**: bốn cách mời như khi tạo (mục 16.2); người đã có tên được bỏ qua.
+- **Bỏ tên**: ở dòng của người được mời (không bỏ tên chủ trì, thư ký).
+- **Hủy cuộc họp**: ghi **Lý do hủy họp**. Cuộc họp định kỳ có thêm **Hủy từ buổi này trở đi** (hủy buổi đang xem và các buổi sau; các buổi đã qua giữ nguyên). Phòng được trả lại; người có tên thấy cuộc họp **Đã hủy** kèm lý do.
+- Phòng không được duyệt: dải vàng ghi lý do của Phòng HCQT; bấm **Sửa** để chọn phòng, giờ khác hoặc nhập địa điểm khác.
+
+### 16.4. Lịch phòng họp
+
+1. Bấm **Phòng họp → Lịch phòng họp**. Lịch theo tuần: mỗi dòng một phòng (tên, số chỗ, vị trí), mỗi cột một ngày từ thứ Hai đến Chủ nhật; cột hôm nay tô xanh nhạt.
+2. Mỗi ô ghi giờ, tên cuộc họp, đơn vị tổ chức. Đặt phòng đã duyệt nền xanh ngọc nhạt; chờ duyệt nền vàng nhạt, viền nét đứt; cuộc họp của bạn có vạch xanh đậm bên trái. Họp kín của người khác chỉ ghi **Họp kín**.
+3. Bấm ô cuộc họp có tên bạn để mở cuộc họp. Bấm **<** / **>** để sang tuần trước, tuần sau; ô chọn tuần để nhảy đến tuần bất kỳ; **Tuần này** để về tuần hiện tại.
+4. Bấm dấu **+** ở ô của một phòng, một ngày (hôm nay trở đi) để tạo cuộc họp với phòng và ngày đó (mục 16.2).
+
+![Lịch phòng họp](huong-dan-su-dung/ph-05-lich-phong-hop.png)
+
+*Hình 16.6. Lịch phòng họp tuần 07/12–13/12: đã duyệt nền xanh, chờ duyệt viền vàng nét đứt, cuộc họp của bạn có vạch xanh đậm; họp kín của đơn vị khác chỉ ghi **Họp kín** (giả lập).*
+
+### 16.5. Duyệt đặt phòng (Phòng HCQT)
+
+1. Bấm **Phòng họp → Duyệt đặt phòng**. Bảng có các đặt phòng đang chờ, sớm trước: thời gian, phòng, cuộc họp (họp kín chỉ ghi **Họp kín**), đơn vị và người tổ chức, số người.
+2. Bấm **Duyệt** để giữ phòng cho cuộc họp. Không duyệt: bấm **Không duyệt**, ghi **Lý do không duyệt** (bắt buộc; người tổ chức thấy lý do để đổi phòng, giờ hoặc địa điểm).
+3. Cuộc họp định kỳ có nhiều buổi đang chờ: các dòng ghi số buổi chờ; ở buổi sớm nhất bấm **Duyệt cả N buổi** (hoặc **Không duyệt cả chuỗi**) để quyết định một lần cho mọi buổi đang chờ.
+4. Phòng đã duyệt cần lấy lại (ví dụ phòng hỏng máy chiếu, có họp đột xuất của Ban Giám đốc): mở cuộc họp, bấm **Thu hồi phòng** ở mục **Đặt phòng**, ghi lý do. Người có tên thấy dấu **Có thay đổi**.
+
+![Duyệt đặt phòng](huong-dan-su-dung/ph-06-duyet-dat-phong.png)
+
+*Hình 16.7. Duyệt đặt phòng: họp kín chỉ ghi **Họp kín**; giao ban định kỳ có 3 buổi chờ, buổi sớm nhất có **Duyệt cả 3 buổi**, **Không duyệt cả chuỗi**; buổi đổi giờ chờ duyệt lại (giả lập).*
+
+### 16.6. Phòng họp và nhóm mời (Phòng HCQT)
+
+1. Bấm **Phòng họp → Phòng họp và nhóm mời**.
+2. Thẻ **Phòng họp**: bấm **Thêm phòng họp**, nhập **Tên phòng họp** (không trùng phòng khác), **Vị trí**, **Số chỗ ngồi**, **Thiết bị** (máy chiếu, micro…), **Ghi chú**, bấm **Lưu**. Bấm **Sửa** để sửa; tắt **Đang sử dụng** thì không đặt được phòng này nữa (cuộc họp đã đặt giữ nguyên).
+3. Thẻ **Nhóm mời dự họp**: bấm **Thêm nhóm**, nhập **Tên nhóm** (ví dụ Ban Giám đốc, Hội đồng thuốc và điều trị), chọn **Thành viên** (tối đa 500 người), bấm **Lưu**. Mời theo nhóm là mời những người đang trong nhóm lúc mời; sửa nhóm sau đó không đổi danh sách của cuộc họp đã mời.
+
+![Phòng họp và nhóm mời](huong-dan-su-dung/ph-07-phong-hop-nhom-moi.png)
+
+*Hình 16.8. Danh mục phòng họp của Phòng HCQT: số chỗ, thiết bị, phòng ngưng sử dụng (giả lập).*
+
+Phần sau của phòng họp (chưa có ở phiên bản này): điểm danh dự họp bằng mã QR tại phòng họp, thư ký điểm danh, chốt điểm danh; biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
+
+---
+
 <a id="hoi-dap"></a>
 
-## 16. Câu hỏi thường gặp
+## 17. Câu hỏi thường gặp
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
 Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
+
+**Không thấy menu Phòng họp?**
+Phần mềm cài trước khi có phòng họp thì vai trò cũ chưa có quyền dùng phòng họp: nhờ quản trị thêm quyền **Tạo cuộc họp, đặt phòng họp…** (`meetings.use`) cho vai trò của bạn ở *Vai trò và quyền* (mục 8.3). Phòng HCQT cần thêm vai trò **Phòng HCQT (phòng họp)**.
 
 **Tôi quên mật khẩu thì làm sao?**
 Liên hệ bộ phận CNTT. Quản trị đặt lại mật khẩu tạm (mục 8.1). Bạn đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu mới.

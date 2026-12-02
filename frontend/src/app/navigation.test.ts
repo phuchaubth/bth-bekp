@@ -63,6 +63,7 @@ describe('navigation', () => {
       'Kết quả nguy cấp',
       'Trang thiết bị',
       'Chấm công, nghỉ phép',
+      'Phòng họp',
       'Nhật ký hệ thống',
       'Quản trị',
       'Hỗ trợ',
@@ -114,6 +115,27 @@ describe('navigation', () => {
     // Hỗ trợ đứng cuối cùng.
     expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị', 'Hỗ trợ'])
     expect(navItems.slice(0, -3).some((i) => i.section === 'system')).toBe(false)
+  })
+
+  it('quyết định 85a: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Lịch phòng họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {
+    const group = navItems.find((i) => i.label === 'Phòng họp')!
+    expect(group.children!.map((c) => [c.label, c.path])).toEqual([
+      ['Cuộc họp của tôi', '/phong-hop/cua-toi'],
+      ['Lịch phòng họp', '/phong-hop/lich-phong'],
+      ['Duyệt đặt phòng', '/phong-hop/duyet-phong'],
+      ['Phòng họp và nhóm mời', '/phong-hop/danh-muc'],
+    ])
+    expect(flattenNavItems().map((item) => item.path)).not.toContain(group.path)
+    const menu = (...permissions: string[]) =>
+      filterNavItems(navItems, (p) => permissions.includes(p))
+        .find((i) => i.label === 'Phòng họp')
+        ?.children!.map((c) => c.label)
+    expect(menu(Permissions.MeetingsUse)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp'])
+    expect(menu(Permissions.MeetingsManage)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Duyệt đặt phòng', 'Phòng họp và nhóm mời'])
+    expect(menu(Permissions.ConsentsRead)).toBeUndefined()
+    // Trang tạo, sửa, chi tiết cuộc họp nằm dưới Cuộc họp của tôi: menu và đường dẫn vị trí đúng chỗ.
+    expect(navTrail(navItems, '/phong-hop/cua-toi/m-1').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])
+    expect(navTrail(navItems, '/phong-hop/cua-toi/tao-moi').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])
   })
 
   it('đường dẫn vị trí: nhóm rồi mục menu; trang con thuộc mục menu của nó; trang ngoài menu thì rỗng (quyết định 73)', () => {

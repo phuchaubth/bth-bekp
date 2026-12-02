@@ -1016,6 +1016,26 @@ Lưu ý vận hành:
 
 Chưa có ở phiên bản này: nhận lượt điểm danh từ **máy chấm công vân tay, khuôn mặt** (bệnh viện gửi hãng, mẫu máy và một file xuất mẫu từ máy thì làm), lịch trực, làm thêm giờ, trang TH1, TH2.
 
+### 5.32. Phòng họp (quyết định 85a)
+
+Menu mới **Phòng họp** (hướng dẫn sử dụng, mục 16): **Cuộc họp của tôi**, **Lịch phòng họp** (mọi nhân viên), **Duyệt đặt phòng**, **Phòng họp và nhóm mời** (Phòng HCQT). Nhân viên tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), mời từng người, cả khoa/phòng, nhóm đặt sẵn hoặc vai trò; người được mời trả lời tham dự, vắng (ghi lý do) hoặc đề nghị cử người dự thay (chủ trì hoặc thư ký duyệt); họp mở cho mọi người tự đăng ký; họp định kỳ lặp hằng tuần, hằng tháng (tối đa một năm, 53 buổi); họp kín ẩn tên, nội dung với người không có tên. Thông báo trong phần mềm: số việc cần chú ý trên menu, dải nhắc ở trang **Tổng quan** (cập nhật mỗi phút); chưa gửi e-mail, tin nhắn.
+
+**Có migration `AddMeetings`**: chỉ thêm 5 bảng (`MeetingRooms`, `MeetingGroups`, `MeetingGroupMembers`, `Meetings`, `MeetingInvitees`), không sửa, không xóa dữ liệu cũ. Không có tham số cấu hình mới.
+
+Quyền mới (nhóm **Phòng họp** ở *Vai trò và quyền*): `meetings.use` (*Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp*), `meetings.manage` (*Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp*). Vai trò hệ thống mới **Phòng HCQT (phòng họp)** (mã `MEETING_ROOMS`: `meetings.use`, `meetings.manage`, `leave.request`, `attendance.self`) tự tạo khi khởi động. Cài đặt mới thì vai trò nhân viên có sẵn `meetings.use` (vai trò có `leave.request` và `attendance.self` cũng có `meetings.use`); **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới.
+
+Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
+
+1. *Vai trò và quyền*: thêm **Tạo cuộc họp, đặt phòng họp…** (`meetings.use`) cho mọi vai trò của nhân viên (như `leave.request`; không thêm cho Kiosk, màn hình theo dõi, màn hình điểm danh). Chỉ người có vai trò mang quyền này mới chọn được làm chủ trì, thư ký, người được mời, người dự thay; **Mời theo vai trò** chỉ liệt kê vai trò có quyền này.
+2. *Người dùng*: gán **Phòng HCQT (phòng họp)** cho cán bộ Phòng HCQT quản lý phòng họp. Mỗi nhân viên cần **khoa/phòng chính** đúng: **Mời cả khoa/phòng** mời theo khoa/phòng chính.
+3. Phòng HCQT mở **Phòng họp → Phòng họp và nhóm mời**: thêm các phòng họp (tên, vị trí, số chỗ, thiết bị) và các nhóm mời hay dùng (Ban Giám đốc, các hội đồng).
+
+Quy tắc cần biết: đặt phòng chờ Phòng HCQT duyệt; một phòng chỉ giữ cho một cuộc họp trong cùng khoảng giờ (đặt phòng chờ duyệt cũng giữ phòng để tránh đặt trùng; không duyệt, hủy họp thì trả phòng); không duyệt, thu hồi phòng, hủy họp, báo vắng, không đồng ý người dự thay phải ghi lý do; đổi giờ, đổi phòng thì đặt phòng chờ duyệt lại và người có tên thấy dấu **Có thay đổi**. Người tổ chức và thư ký sửa, hủy, mời thêm; chủ trì và thư ký duyệt người dự thay; cuộc họp đã kết thúc, đã hủy thì không sửa được. Phòng HCQT xem được cuộc họp để duyệt phòng nhưng không thấy tên, nội dung, danh sách người của họp kín.
+
+Nhật ký hệ thống ghi thêm, sửa phòng họp, nhóm mời, cuộc họp và danh sách người được mời (trả lời, người dự thay, duyệt phòng). Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** năm bảng phòng họp (không chứa dữ liệu người bệnh); cuộc họp thử thì người tổ chức hủy trên phần mềm.
+
+Chưa có ở phiên bản này (làm ở các phần sau của quyết định 85): điểm danh dự họp (màn hình mã QR tại phòng họp đổi mỗi 30 giây, thư ký mở mã trên máy chiếu, quét bằng điện thoại đã đăng ký trong mạng bệnh viện, thư ký quét mã cá nhân, thư ký điểm danh trên danh sách, mở điểm danh trước giờ họp, đi trễ), chốt điểm danh, biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

@@ -870,6 +870,38 @@ Quyền: `attendance.self` (điểm danh, điện thoại của mình, giải tr
 
 Từ ngày áp dụng, bảng chấm công (`GET /attendance/sheets/...`) điền ô mặc định theo điểm danh (`source`: `Punch`: buổi có mặt là X, không có đủ vào, ra để trống; người miễn điểm danh X), trả thêm `punchFromDate` và `punchSummaries` (`lateDays`, `earlyDays`, `unaccepted`: trễ, sớm quá số phút cho phép chưa được chấp nhận giải trình, `incomplete`: ngày thiếu điểm danh còn để trống); `GET /attendance/me` trả thêm `punchFromDate`, `explanations`, `punch` từng ngày và `punchMissing` (thiếu điểm danh mà ô vẫn để trống theo điểm danh: cần đề nghị sửa công; ngày đã có ký hiệu khác thì `false`).
 
+## 6p. Phòng họp (`/api/v1/meetings`, quyết định 85a)
+
+Quyền: `meetings.use` (nhân viên), `meetings.manage` (Phòng HCQT); quyền theo cuộc họp do nghiệp vụ kiểm tra: người tổ chức, thư ký sửa, hủy, mời thêm, bỏ tên (khác trả 403 `meetings.not_organizer`); chủ trì, thư ký duyệt người dự thay (`meetings.not_lead`); người không có tên chỉ xem được họp mở (`meetings.not_invited`). Họp kín với người không có tên: `title` là "Họp kín", `hidden: true`, không có nội dung, chủ trì, thư ký, danh sách người. Thời gian gửi kèm múi giờ (ISO 8601), ngày dạng `yyyy-MM-dd` theo giờ Việt Nam. Enum dạng chữ: `kind` (`Invited`, `Open`), `status` (`Scheduled`, `Cancelled`), `roomStatus` (`None`, `Pending`, `Approved`, `Rejected`), `response` (`Pending`, `Accepted`, `Declined`, `Replaced`), `substituteStatus` (`None`, `Pending`, `Approved`, `Rejected`), `source` (`Lead`, `Individual`, `Department`, `Group`, `Role`, `SelfRegistered`, `Substitute`), `repeat` (`None`, `Weekly`, `Monthly`). Lỗi nghiệp vụ trả 422 (`code` `meetings.rule`, câu báo ở `title`) hoặc 400 theo ô (`errors.<ô>`); cuộc họp vừa bị người khác cập nhật trả 409 `meetings.changed`.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/meetings/rooms?includeInactive=` | Phòng họp (`name`, `location`, `capacity`, `equipment`, `note`, `isActive`); `includeInactive` gồm phòng ngưng sử dụng |
+| POST, PUT | `/meetings/rooms`, `/meetings/rooms/{id}` | Thêm, sửa phòng họp (`meetings.manage`); tên không trùng |
+| GET | `/meetings/rooms/schedule?from=&to=` | Lịch phòng họp (tối đa 31 ngày): `rooms`, `bookings` (`meetingId`, `roomId`, giờ, `title`, `hidden`, `departmentName`, `roomStatus`, `mine`) của cuộc họp đang giữ phòng (chờ duyệt, đã duyệt) |
+| GET | `/meetings/groups?includeInactive=` | Nhóm mời đặt sẵn kèm thành viên |
+| POST, PUT | `/meetings/groups`, `/meetings/groups/{id}` | `{ name, note, memberIds, isActive }` (`meetings.manage`; tối đa 500 người, người dùng được phòng họp) |
+| GET | `/meetings/people?search=&departmentId=` | Tìm nhân viên dùng được phòng họp (tài khoản đang sử dụng, vai trò có `meetings.use`; tối đa 50) |
+| GET | `/meetings/roles` | Vai trò có `meetings.use` kèm số người (mời theo vai trò) |
+| GET | `/meetings/mine?from=&to=` | Cuộc họp tôi tổ chức, chủ trì, làm thư ký, có tên (mặc định hôm nay đến 60 ngày tới, tối đa 400 ngày): `me` (vai trò, câu trả lời, người dự thay), `changed`, `pendingSubstitutes` |
+| GET | `/meetings/open` | Họp mở chưa kết thúc để đăng ký |
+| GET | `/meetings/counts` | `{ pendingInvitations, today, changed, substitutesToDecide, roomsRejected, roomRequests }` (số trên menu, dải nhắc trang Tổng quan; `roomRequests` chỉ với `meetings.manage`) |
+| GET | `/meetings/room-requests` | Đặt phòng chờ duyệt (`meetings.manage`), sớm trước; `seriesPending`: số buổi chờ của cùng cuộc họp định kỳ |
+| GET | `/meetings/{id}` | Chi tiết: `summary`, `content`, chủ trì, thư ký, hủy, duyệt phòng, `seriesIndex`/`seriesTotal`, `invitees`, `actions` (thao tác người xem làm được) |
+| POST | `/meetings` | Tạo `{ title, content, kind, isConfidential, capacity, startsAt, endsAt, roomId, location, departmentId, chairUserId, secretaryUserId, repeat, repeatInterval, repeatUntil, invitees: { userIds, departmentIds, groupIds, roleIds } }`; họp định kỳ tạo mọi buổi (trả buổi đầu); phòng trùng giờ trả lỗi ô `roomId` |
+| PUT | `/meetings/{id}` | Sửa một buổi (như trên, trừ `departmentId`, lặp lại, người mời); đổi giờ, phòng thì đặt phòng chờ duyệt lại |
+| POST | `/meetings/{id}/cancel` | `{ reason }` bắt buộc |
+| POST | `/meetings/series/{seriesId}/cancel` | `{ fromMeetingId, reason }`: hủy các buổi chưa diễn ra từ buổi `fromMeetingId` |
+| POST, DELETE | `/meetings/{id}/invitees`, `/meetings/{id}/invitees/{inviteeId}` | Mời thêm (bốn cách như khi tạo; người đã có tên bỏ qua), bỏ tên (không bỏ chủ trì, thư ký) |
+| POST | `/meetings/{id}/answer` | `{ response: Accepted \| Declined, note }` (vắng phải có `note`); chủ trì, thư ký không trả lời |
+| POST | `/meetings/{id}/substitute` | `{ substituteUserId, note }`: đề nghị cử người dự thay (người chưa có tên) |
+| POST | `/meetings/{id}/invitees/{inviteeId}/substitute-decision` | `{ approve, note }` (không đồng ý phải có `note`): chủ trì, thư ký |
+| POST, DELETE | `/meetings/{id}/registration` | Đăng ký, hủy đăng ký họp mở (hết chỗ trả 422; người khác đăng ký cùng lúc trả 409 `meetings.register_busy`, bấm lại) |
+| POST | `/meetings/{id}/seen` | Người có tên đã xem cuộc họp (bỏ dấu `changed`); 204 |
+| POST | `/meetings/{id}/room-decision` | `{ approve, note }` (`meetings.manage`; không duyệt phải có `note`) |
+| POST | `/meetings/series/{seriesId}/room-decision` | Duyệt, không duyệt mọi buổi đang chờ của cuộc họp định kỳ; trả `{ count }` |
+| POST | `/meetings/{id}/room-revoke` | `{ reason }`: Phòng HCQT thu hồi phòng đã duyệt |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

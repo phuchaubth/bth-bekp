@@ -10,7 +10,7 @@ import { ErrorPage } from '../pages/ErrorPage'
 import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { LEAVE_PERMISSIONS, flattenNavItems } from './navigation'
+import { LEAVE_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
@@ -56,8 +56,12 @@ import {
   MaintenanceOrderPage,
   MaintenancePage,
   MaintenanceSettingsPage,
+  MeetingCatalogPage,
+  MeetingDetailPage,
+  MeetingFormPage,
   MyAttendancePage,
   MyLeavePage,
+  MyMeetingsPage,
   MyTestAssignmentsPage,
   NursingDashboardPage,
   NursingDelegationsPage,
@@ -77,6 +81,8 @@ import {
   RepairsPage,
   ReportsPage,
   RolesPage,
+  RoomRequestsPage,
+  RoomSchedulePage,
   SettingsPage,
   SigningKioskPage,
   TestAssignmentsPage,
@@ -130,6 +136,10 @@ const implementedPages: Record<string, ReactNode> = {
   '/nghi-phep/don-cua-toi': <MyLeavePage />,
   '/nghi-phep/duyet': <LeaveApprovalsPage />,
   '/nghi-phep/phep-nam': <LeaveStaffPage />,
+  '/phong-hop/cua-toi': <MyMeetingsPage />,
+  '/phong-hop/lich-phong': <RoomSchedulePage />,
+  '/phong-hop/duyet-phong': <RoomRequestsPage />,
+  '/phong-hop/danh-muc': <MeetingCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
   '/quan-tri/khoa-phong': <DepartmentsPage />,
@@ -466,6 +476,16 @@ const pageRoutes: RouteObject[] = [
           </RequirePermission>
         ),
       },
+      // Cuộc họp (quyết định 85a): tạo, sửa, chi tiết nằm dưới "Cuộc họp của tôi"; máy chủ kiểm tra người xem được cuộc họp nào,
+      // ai sửa được.
+      ...['phong-hop/cua-toi/tao-moi', 'phong-hop/cua-toi/:id/sua', 'phong-hop/cua-toi/:id'].map((path) => ({
+        path,
+        element: (
+          <RequirePermission permission={MEETING_PERMISSIONS}>
+            <Lazy>{path.endsWith(':id') ? <MeetingDetailPage /> : <MeetingFormPage />}</Lazy>
+          </RequirePermission>
+        ),
+      })),
       // Đơn nghỉ phép (quyết định 78): người làm đơn, các cấp duyệt, Phòng TCCB, Giám đốc; máy chủ kiểm tra người xem được đơn nào.
       {
         path: 'nghi-phep/don/:id',

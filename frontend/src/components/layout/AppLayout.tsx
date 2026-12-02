@@ -2,6 +2,7 @@ import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, Quest
 import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
+import { useMeetingCounts } from '../../api/meetings'
 import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
@@ -77,6 +78,21 @@ export function AppLayout() {
   const { hasPermission } = useAuth()
 
   const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
+  // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
+  // cuộc họp có thay đổi chưa xem; Phòng HCQT: đặt phòng chờ duyệt).
+  const usesMeetings = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
+  const meetingCounts = useMeetingCounts(usesMeetings).data
+  const badges = useMemo(
+    () =>
+      meetingCounts
+        ? {
+            '/phong-hop/cua-toi':
+              meetingCounts.pendingInvitations + meetingCounts.substitutesToDecide + meetingCounts.roomsRejected + meetingCounts.changed,
+            '/phong-hop/duyet-phong': meetingCounts.roomRequests,
+          }
+        : undefined,
+    [meetingCounts],
+  )
   const trail = navTrail(visibleItems, pathname)
   // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu
   // đã có nút riêng).
@@ -96,7 +112,7 @@ export function AppLayout() {
         // Cột tối kéo hết chiều cao trang (cả khi trang dài, khi in); menu bên trong bám màn hình khi cuộn.
         <Sider width={SIDER_WIDTH} collapsedWidth={SIDER_COLLAPSED_WIDTH} collapsible collapsed={collapsed} trigger={null}>
           <div style={{ position: 'sticky', top: 0, height: '100vh' }}>
-            <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} />
+            <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} badges={badges} />
           </div>
         </Sider>
       )}
@@ -109,7 +125,7 @@ export function AppLayout() {
           closable={false}
           styles={{ body: { padding: 0, background: SIDEBAR_BG } }}
         >
-          <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} onClose={() => setDrawerOpen(false)} />
+          <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} onClose={() => setDrawerOpen(false)} badges={badges} />
         </Drawer>
       )}
       <Layout style={{ minWidth: 0 }}>

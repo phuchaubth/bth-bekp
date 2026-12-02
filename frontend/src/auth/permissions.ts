@@ -80,6 +80,10 @@ export const Permissions = {
   AttendanceManage: 'attendance.manage',
   /** Màn hình điểm danh tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh. */
   AttendanceStation: 'attendance.station',
+  /** Phòng họp (quyết định 85): tạo cuộc họp, đặt phòng, mời, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp. */
+  MeetingsUse: 'meetings.use',
+  /** Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp. */
+  MeetingsManage: 'meetings.manage',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

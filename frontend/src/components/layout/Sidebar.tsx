@@ -1,5 +1,5 @@
 import { CloseOutlined, ExperimentOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons'
-import { Avatar, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
+import { Avatar, Badge, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
@@ -17,15 +17,34 @@ const ON_DARK_DIVIDER = '1px solid #1f3b5c'
 
 type MenuItem = NonNullable<MenuProps['items']>[number]
 
+/** Số việc cần chú ý của mục menu; nhóm cộng số của các mục con (nhóm đang đóng vẫn thấy). */
+function badgeOf(item: NavItem, badges: Record<string, number>): number {
+  return item.children ? item.children.reduce((sum, child) => sum + badgeOf(child, badges), 0) : (badges[item.path] ?? 0)
+}
+
+/** Nhãn mục menu kèm số việc cần chú ý (quyết định 85a: lời mời họp chưa trả lời, đặt phòng chờ duyệt…). */
+function itemLabel(item: NavItem, count: number) {
+  if (count <= 0) {
+    return item.label
+  }
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+      {/* Nhóm có mũi tên mở nhóm ở mép phải: số đứng lùi vào để không đè mũi tên. */}
+      <Badge count={count} size="small" overflowCount={99} title={`${count} việc cần chú ý`} style={item.children ? { marginInlineEnd: 30 } : undefined} />
+    </span>
+  )
+}
+
 /**
  * Mục menu; Nhật ký, Quản trị đứng cuối dưới nhãn "Hệ thống" (quyết định 73). Menu thu gọn chỉ có biểu tượng nên nhãn nhóm
  * thay bằng đường kẻ.
  */
-function toMenuItems(items: NavItem[], collapsed: boolean): MenuItem[] {
+function toMenuItems(items: NavItem[], collapsed: boolean, badges: Record<string, number> = {}): MenuItem[] {
   const toItem = (item: NavItem): MenuItem => ({
     key: item.path,
     icon: item.icon,
-    label: item.label,
+    label: itemLabel(item, badgeOf(item, badges)),
     children: item.children?.map(toItem),
   })
   const main = items.filter((item) => item.section !== 'system').map(toItem)
@@ -56,6 +75,8 @@ interface SidebarProps {
   collapsed?: boolean
   /** Có khi menu nằm trong ngăn kéo (điện thoại, máy tính bảng): nút đóng ở góc trên. */
   onClose?: () => void
+  /** Số việc cần chú ý theo đường dẫn mục menu (ví dụ lời mời họp chưa trả lời). */
+  badges?: Record<string, number>
 }
 
 /**
@@ -63,7 +84,7 @@ interface SidebarProps {
  * xem tự mở, mục đang xem nền xanh ngọc), cuối cùng là tài khoản (menu tài khoản) và nút Đăng xuất. Dùng chung cho máy tính
  * (cột cố định bên trái, thu gọn được) và điện thoại (ngăn kéo).
  */
-export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClose }: SidebarProps) {
+export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClose, badges }: SidebarProps) {
   const { user, logout } = useAuth()
   const departmentNames = accountDepartments(user).map((d) => d.name)
   const roleNames = (user?.roles ?? []).map((r) => r.name).join(', ')
@@ -149,7 +170,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
           selectedKeys={[selectedNavKey(items, pathname)]}
           openKeys={collapsed ? popupKeys : openKeys}
           onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ pathname, keys }))}
-          items={toMenuItems(items, collapsed)}
+          items={toMenuItems(items, collapsed, badges)}
           onClick={({ key }) => onNavigate(key)}
           style={{ borderInlineEnd: 0 }}
         />

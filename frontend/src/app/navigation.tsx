@@ -8,6 +8,7 @@ import {
   MedicineBoxOutlined,
   QuestionCircleOutlined,
   SettingOutlined,
+  TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
@@ -36,6 +37,9 @@ export const LEAVE_PERMISSIONS = [
   Permissions.LeaveManage,
   Permissions.LeaveDirector,
 ] as const
+
+/** Quyền dùng phân hệ phòng họp (quyết định 85a): nhân viên (dùng) và Phòng HCQT (quản lý). */
+export const MEETING_PERMISSIONS = [Permissions.MeetingsUse, Permissions.MeetingsManage] as const
 
 /** Menu chính. Dùng chung cho thanh điều hướng và định nghĩa route. */
 export const navItems: NavItem[] = [
@@ -168,6 +172,19 @@ export const navItems: NavItem[] = [
         permission: [Permissions.LeaveApprove, Permissions.LeaveNursing, Permissions.LeaveManage, Permissions.LeaveDirector],
       },
       { path: '/nghi-phep/phep-nam', label: 'Phép năm', permission: [Permissions.LeaveManage, Permissions.LeaveDirector] },
+    ],
+  },
+  {
+    // Quyết định 85a: cuộc họp (mời, trả lời, cử người thay, họp mở, họp định kỳ), lịch phòng họp; Phòng HCQT duyệt đặt phòng, quản lý
+    // phòng họp và nhóm mời. "/phong-hop" chỉ là khóa của nhóm; trang tạo, sửa, chi tiết cuộc họp (/phong-hop/cua-toi/...) nằm ở routes.tsx.
+    path: '/phong-hop',
+    label: 'Phòng họp',
+    icon: <TeamOutlined />,
+    children: [
+      { path: '/phong-hop/cua-toi', label: 'Cuộc họp của tôi', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/lich-phong', label: 'Lịch phòng họp', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/duyet-phong', label: 'Duyệt đặt phòng', permission: Permissions.MeetingsManage },
+      { path: '/phong-hop/danh-muc', label: 'Phòng họp và nhóm mời', permission: Permissions.MeetingsManage },
     ],
   },
   // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62), trong nhóm Hệ thống (quyết định 73).
