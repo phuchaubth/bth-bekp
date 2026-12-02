@@ -447,6 +447,79 @@ public sealed class AttendanceDomainTests
     }
 
     [Fact]
+    public void Confirmation_DeadlineIsNextWorkingDay_LateAfterwards_SnapshotsCodes()
+    {
+        // Thứ Sáu 16/10/2026; thứ Hai 19/10 là ngày lễ nên hạn xác nhận là hết thứ Ba 20/10.
+        var calendar = new AttendanceCalendar([D(10, 19)]);
+
+        var onTime = AttendanceConfirmation.Create(Nurse, D(10, 16), "X", "T", calendar, D(10, 20), Now);
+        Assert.Equal("X/T", onTime.Codes);
+        Assert.Equal(D(10, 20), onTime.Deadline);
+        Assert.False(onTime.Late);
+        Assert.Equal(Now, onTime.ConfirmedAtUtc);
+        Assert.False(AttendanceConfirmation.Create(Nurse, D(10, 21), "X", "X", calendar, D(10, 21), Now).Late);
+
+        var late = AttendanceConfirmation.Create(Nurse, D(10, 16), "T1", null, calendar, D(10, 21), Now);
+        Assert.Equal("T1/", late.Codes);
+        Assert.True(late.Late);
+
+        Assert.Throws<DomainException>(() => AttendanceConfirmation.Create(Nurse, D(10, 22), "X", "X", calendar, D(10, 21), Now));
+        Assert.Throws<DomainException>(() => AttendanceConfirmation.Create(Nurse, D(10, 17), null, null, calendar, D(10, 21), Now));
+        Assert.Throws<DomainException>(() => AttendanceConfirmation.Create(Guid.Empty, D(10, 16), "X", "X", calendar, D(10, 21), Now));
+        Assert.Equal(AttendanceSymbol.CodeInvalidMessage, Assert.Throws<DomainException>(
+            () => AttendanceConfirmation.Create(Nurse, D(10, 16), "X 1", "X", calendar, D(10, 21), Now)).Message);
+    }
+
+    [Fact]
+    public void Correction_Create_Approve_RejectNeedsReason_OnlyRequesterCancels_OnlyWhilePending()
+    {
+        var staff = new AttendanceActor(Nurse, "Điều dưỡng A (giả lập)");
+        AttendanceCorrection New(AttendanceCorrectionPart part = AttendanceCorrectionPart.WholeDay) =>
+            AttendanceCorrection.Create(staff, Ward, D(10, 5), part, "X", "X", " T ", " Trực thay đồng nghiệp (giả lập) ", D(10, 6), Now);
+
+        var correction = New();
+        Assert.Equal(AttendanceCorrectionStatus.Pending, correction.Status);
+        Assert.Equal("X/X", correction.CurrentCodes);
+        Assert.Equal("T", correction.RequestedCode);
+        Assert.Equal("Trực thay đồng nghiệp (giả lập)", correction.Reason);
+        Assert.Equal("Điều dưỡng A (giả lập)", correction.RequestedByName);
+        Assert.Equal([AttendanceHalf.Morning, AttendanceHalf.Afternoon], correction.Halves);
+        Assert.Equal([AttendanceHalf.Morning], New(AttendanceCorrectionPart.Morning).Halves);
+        Assert.Equal([AttendanceHalf.Afternoon], New(AttendanceCorrectionPart.Afternoon).Halves);
+
+        correction.Approve(Keeper, "  ", Now.AddHours(1));
+        Assert.Equal(AttendanceCorrectionStatus.Approved, correction.Status);
+        Assert.Null(correction.DecisionNote);
+        Assert.Equal(Keeper.UserId, correction.DecidedByUserId);
+        Assert.Equal(Keeper.Name, correction.DecidedByName);
+        Assert.Equal(Now.AddHours(1), correction.DecidedAtUtc);
+        Assert.Throws<DomainException>(() => correction.Reject(Keeper, "Sai (giả lập)", Now));
+        Assert.Throws<DomainException>(() => correction.Cancel(Nurse, Now));
+
+        var rejected = New();
+        Assert.Throws<DomainException>(() => rejected.Reject(Keeper, " ", Now));
+        rejected.Reject(Keeper, " Ngày này không có lịch trực (giả lập) ", Now);
+        Assert.Equal(AttendanceCorrectionStatus.Rejected, rejected.Status);
+        Assert.Equal("Ngày này không có lịch trực (giả lập)", rejected.DecisionNote);
+
+        var cancelled = New();
+        Assert.Throws<DomainException>(() => cancelled.Cancel(Doctor, Now));
+        cancelled.Cancel(Nurse, Now);
+        Assert.Equal(AttendanceCorrectionStatus.Cancelled, cancelled.Status);
+        Assert.Throws<DomainException>(() => cancelled.Approve(Keeper, null, Now));
+
+        AttendanceCorrection Invalid(Guid department, DateOnly date, AttendanceCorrectionPart part, string? code, string? reason) =>
+            AttendanceCorrection.Create(staff, department, date, part, "X", "X", code, reason, D(10, 6), Now);
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 7), AttendanceCorrectionPart.Morning, "T", "Lý do"));
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 5), AttendanceCorrectionPart.Morning, "T 1", "Lý do"));
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 5), AttendanceCorrectionPart.Morning, null, "Lý do"));
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 5), AttendanceCorrectionPart.Morning, "T", "  "));
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 5), AttendanceCorrectionPart.Morning, "T", new string('a', AttendanceCorrection.ReasonMaxLength + 1)));
+        Assert.Throws<DomainException>(() => Invalid(Ward, D(10, 5), (AttendanceCorrectionPart)9, "T", "Lý do"));
+        Assert.Throws<DomainException>(() => Invalid(Guid.Empty, D(10, 5), AttendanceCorrectionPart.Morning, "T", "Lý do"));
+    }
+
+    [Fact]
     public void Holiday_Create_TrimsName_Validates()
     {
         var holiday = AttendanceHoliday.Create(D(9, 2), " Quốc khánh ", Now);
