@@ -150,6 +150,12 @@ body {
   font-weight: 700;
 }
 
+/* Ô tính theo điểm danh vào/ra (quyết định 81b): gạch chân chấm để phân biệt với ô điền sẵn. */
+.attendance-grid .attendance-punch .attendance-cell {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
 .attendance-grid .attendance-locked {
   background: #f0f5ff;
   color: #2f54eb;

@@ -145,14 +145,22 @@ export const navItems: NavItem[] = [
     label: 'Chấm công, nghỉ phép',
     icon: <CalendarOutlined />,
     children: [
+      // Quyết định 81b: điểm danh vào/ra trên điện thoại; khoa theo dõi điểm danh trong ngày; Phòng TCCB cài đặt, duyệt điện thoại.
+      { path: '/cham-cong/diem-danh', label: 'Điểm danh', permission: Permissions.AttendanceSelf },
       { path: '/cham-cong/cua-toi', label: 'Công của tôi', permission: Permissions.AttendanceSelf },
       {
         path: '/cham-cong/bang',
         label: 'Bảng chấm công',
         permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage],
       },
+      {
+        path: '/cham-cong/theo-doi-diem-danh',
+        label: 'Theo dõi điểm danh',
+        permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage],
+      },
       { path: '/cham-cong/tong-hop', label: 'Tổng hợp chấm công', permission: Permissions.AttendanceManage },
       { path: '/cham-cong/danh-muc', label: 'Danh mục chấm công', permission: Permissions.AttendanceManage },
+      { path: '/cham-cong/cai-dat-diem-danh', label: 'Cài đặt điểm danh', permission: Permissions.AttendanceManage },
       { path: '/nghi-phep/don-cua-toi', label: 'Đơn nghỉ phép của tôi', permission: Permissions.LeaveRequest },
       {
         path: '/nghi-phep/duyet',

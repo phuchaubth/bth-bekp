@@ -152,6 +152,14 @@ export const AttendanceSummaryPage = lazy(() =>
 export const AttendanceCatalogPage = lazy(() =>
   import('../features/attendance/AttendanceCatalogPage').then((m) => ({ default: m.AttendanceCatalogPage })),
 )
+export const PunchPage = lazy(() => import('../features/attendance/PunchPage').then((m) => ({ default: m.PunchPage })))
+export const PunchBoardPage = lazy(() => import('../features/attendance/PunchBoardPage').then((m) => ({ default: m.PunchBoardPage })))
+export const PunchSettingsPage = lazy(() =>
+  import('../features/attendance/PunchSettingsPage').then((m) => ({ default: m.PunchSettingsPage })),
+)
+export const AttendanceStationPage = lazy(() =>
+  import('../features/attendance/AttendanceStationPage').then((m) => ({ default: m.AttendanceStationPage })),
+)
 export const LeaveApprovalsPage = lazy(() =>
   import('../features/leave/LeaveApprovalsPage').then((m) => ({ default: m.LeaveApprovalsPage })),
 )

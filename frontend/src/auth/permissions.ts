@@ -78,6 +78,8 @@ export const Permissions = {
   AttendanceDepartment: 'attendance.department',
   /** Phòng TCCB: danh mục ký hiệu, ngày lễ, kỳ chấm công; duyệt, trả lại bảng chấm công mọi khoa; xuất toàn viện. */
   AttendanceManage: 'attendance.manage',
+  /** Màn hình điểm danh tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh. */
+  AttendanceStation: 'attendance.station',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
-import { RedirectDisplayAccount, RedirectKioskAccount, RequireAuth, RequirePermission } from '../auth/guards'
+import { RedirectDisplayAccount, RedirectKioskAccount, RedirectStationAccount, RequireAuth, RequirePermission } from '../auth/guards'
 import { FORCED_PASSWORD_CHANGE_PATH, KIOSK_PATH, LOGIN_PATH } from '../auth/paths'
 import { AppLayout } from '../components/layout/AppLayout'
 import { MaintenanceGate } from '../components/MaintenanceGate'
@@ -47,6 +47,7 @@ import {
   KioskPage,
   AttendanceCatalogPage,
   AttendanceSheetPage,
+  AttendanceStationPage,
   AttendanceSummaryPage,
   LeaveApprovalsPage,
   LeaveRequestPage,
@@ -64,6 +65,9 @@ import {
   PatientIntakePage,
   PatientProfilePage,
   PatientsPage,
+  PunchBoardPage,
+  PunchPage,
+  PunchSettingsPage,
   QcBookPage,
   QcBooksPage,
   QcCatalogPage,
@@ -86,6 +90,7 @@ import { REMOTE_SIGNING_PATH } from '../api/remoteSigning'
 import { SCREEN_PATH, SCREEN_PERMISSIONS } from '../features/critical/criticalUtils'
 import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
 import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
+import { STATION_PATH } from '../features/attendance/punchDevice'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -115,6 +120,9 @@ const implementedPages: Record<string, ReactNode> = {
   '/thiet-bi/dieu-chuyen': <TransfersPage />,
   '/thiet-bi/thanh-ly': <DisposalsPage />,
   '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
+  '/cham-cong/diem-danh': <PunchPage />,
+  '/cham-cong/theo-doi-diem-danh': <PunchBoardPage />,
+  '/cham-cong/cai-dat-diem-danh': <PunchSettingsPage />,
   '/cham-cong/cua-toi': <MyAttendancePage />,
   '/cham-cong/bang': <AttendanceSheetPage />,
   '/cham-cong/tong-hop': <AttendanceSummaryPage />,
@@ -198,6 +206,21 @@ const pageRoutes: RouteObject[] = [
     ),
     errorElement: <ErrorPage />,
   },
+  // Màn hình điểm danh tại khoa (quyết định 81b): mã QR toàn màn hình, không có menu; tài khoản màn hình điểm danh mở trang nào cũng
+  // được chuyển về đây.
+  {
+    path: STATION_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.AttendanceStation}>
+          <Lazy>
+            <AttendanceStationPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
   // In tem QR thiết bị CNTT (quyết định 70): khổ A4, không có menu để in đúng khổ.
   {
     path: ASSET_LABELS_PATH,
@@ -269,7 +292,9 @@ const pageRoutes: RouteObject[] = [
       <RequireAuth>
         <RedirectKioskAccount>
           <RedirectDisplayAccount>
-            <AppLayout />
+            <RedirectStationAccount>
+              <AppLayout />
+            </RedirectStationAccount>
           </RedirectDisplayAccount>
         </RedirectKioskAccount>
       </RequireAuth>

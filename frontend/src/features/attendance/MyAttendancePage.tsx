@@ -13,6 +13,7 @@ import {
   useAttendanceMe,
   useAttendanceSymbols,
   type AttendanceCorrection,
+  type AttendanceExplanationKind,
   type AttendanceMeDay,
 } from '../../api/attendance'
 import { StatTile } from '../../components/DashboardCards'
@@ -22,6 +23,8 @@ import { errorMessage } from '../../utils/formErrors'
 import { monthParam, parseMonth, symbolName, symbolNames, useAttendanceSaved, weekdayLabel } from './attendanceHelpers'
 import { CorrectionModal } from './AttendanceModals'
 import { CodeText, CorrectionStatusTag, MonthPicker, SheetStatusTag } from './AttendanceParts'
+import { ExplanationModal } from './PunchModals'
+import { LateEarly, PunchDayTag, PunchTimes } from './PunchParts'
 
 /**
  * Công của tôi (quyết định 81a): công từng ngày (sáng, chiều) theo bảng chấm công của khoa/phòng chính; tự xác nhận công hằng ngày (hạn:
@@ -38,6 +41,7 @@ export function MyAttendancePage() {
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const [correcting, setCorrecting] = useState<AttendanceMeDay | null>(null)
+  const [explaining, setExplaining] = useState<{ date: string; kind: AttendanceExplanationKind; minutes: number } | null>(null)
   const data = me.data
   const today = dayjs().format('YYYY-MM-DD')
 
@@ -60,6 +64,37 @@ export function MyAttendancePage() {
   })
 
   const pending = data?.days.filter((d) => d.needsConfirmation).length ?? 0
+  // Điểm danh vào/ra (quyết định 81b): hiện khi đã dùng điểm danh hoặc trong kỳ có lượt điểm danh.
+  const showPunch = data ? data.punchFromDate !== null || data.days.some((d) => d.punch !== null) : false
+  const punchColumns: TableColumnsType<AttendanceMeDay> = [
+    { title: 'Vào – ra', width: 110, render: (_, day) => (day.punch ? <PunchTimes day={day.punch} /> : null) },
+    {
+      title: 'Điểm danh',
+      width: 300,
+      render: (_, day) => {
+        const punch = day.punch
+        if (!punch || punch.status === 'NotRequired' || punch.status === 'Upcoming') {
+          return null
+        }
+        return (
+          <Space size={4} wrap>
+            <PunchDayTag day={punch} />
+            <LateEarly day={punch} />
+            {punch.lateBeyondGrace && !punch.lateExplanation ? (
+              <Button size="small" onClick={() => setExplaining({ date: day.date, kind: 'Late', minutes: punch.lateMinutes })}>
+                Giải trình trễ
+              </Button>
+            ) : null}
+            {punch.earlyBeyondGrace && !punch.earlyExplanation ? (
+              <Button size="small" onClick={() => setExplaining({ date: day.date, kind: 'Early', minutes: punch.earlyMinutes })}>
+                Giải trình sớm
+              </Button>
+            ) : null}
+          </Space>
+        )
+      },
+    },
+  ]
   const dayColumns: TableColumnsType<AttendanceMeDay> = [
     {
       title: 'Ngày',
@@ -75,6 +110,7 @@ export function MyAttendancePage() {
     },
     { title: 'Sáng', width: 80, align: 'center', render: (_, day) => <CodeText code={day.morning} name={symbolName(names, day.morning)} /> },
     { title: 'Chiều', width: 80, align: 'center', render: (_, day) => <CodeText code={day.afternoon} name={symbolName(names, day.afternoon)} /> },
+    ...(showPunch ? punchColumns : []),
     {
       title: 'Xác nhận',
       width: 260,
@@ -210,6 +246,11 @@ export function MyAttendancePage() {
               {data.sheetStatus ? null : (
                 <Typography.Text type="secondary">Khoa chưa tạo bảng: đang hiện công mặc định (ngày thường X, ngày lễ L, ngày phép P).</Typography.Text>
               )}
+              {data.punchFromDate ? (
+                <span>
+                  Tính công theo điểm danh từ <strong>{formatDate(data.punchFromDate)}</strong>: quên điểm danh thì bấm “Đề nghị sửa”.
+                </span>
+              ) : null}
             </Space>
           </Card>
           <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -244,7 +285,7 @@ export function MyAttendancePage() {
               columns={dayColumns}
               dataSource={data.days}
               pagination={false}
-              scroll={{ x: 820 }}
+              scroll={{ x: showPunch ? 1230 : 820 }}
               rowClassName={(day) => (day.kind === 'Weekday' ? '' : 'attendance-day-off')}
             />
           </Card>
@@ -260,6 +301,9 @@ export function MyAttendancePage() {
             />
           </Card>
         </>
+      ) : null}
+      {explaining ? (
+        <ExplanationModal date={explaining.date} kind={explaining.kind} minutes={explaining.minutes} onClose={() => setExplaining(null)} />
       ) : null}
       {correcting ? (
         <CorrectionModal

@@ -72,10 +72,13 @@ describe('navigation', () => {
     // phép; Phòng TCCB nghỉ phép và Giám đốc thấy Phép năm.
     const group = navItems.find((i) => i.label === 'Chấm công, nghỉ phép')!
     expect(group.children!.map((c) => [c.label, c.path])).toEqual([
+      ['Điểm danh', '/cham-cong/diem-danh'],
       ['Công của tôi', '/cham-cong/cua-toi'],
       ['Bảng chấm công', '/cham-cong/bang'],
+      ['Theo dõi điểm danh', '/cham-cong/theo-doi-diem-danh'],
       ['Tổng hợp chấm công', '/cham-cong/tong-hop'],
       ['Danh mục chấm công', '/cham-cong/danh-muc'],
+      ['Cài đặt điểm danh', '/cham-cong/cai-dat-diem-danh'],
       ['Đơn nghỉ phép của tôi', '/nghi-phep/don-cua-toi'],
       ['Duyệt nghỉ phép', '/nghi-phep/duyet'],
       ['Phép năm', '/nghi-phep/phep-nam'],
@@ -85,20 +88,27 @@ describe('navigation', () => {
       filterNavItems(navItems, (p) => permissions.includes(p))
         .find((i) => i.label === 'Chấm công, nghỉ phép')!
         .children!.map((c) => c.label)
-    expect(menu(Permissions.AttendanceSelf, Permissions.LeaveRequest)).toEqual(['Công của tôi', 'Đơn nghỉ phép của tôi'])
+    expect(menu(Permissions.AttendanceSelf, Permissions.LeaveRequest)).toEqual(['Điểm danh', 'Công của tôi', 'Đơn nghỉ phép của tôi'])
     expect(menu(Permissions.AttendanceSelf, Permissions.AttendanceDepartment, Permissions.LeaveRequest, Permissions.LeaveApprove)).toEqual([
+      'Điểm danh',
       'Công của tôi',
       'Bảng chấm công',
+      'Theo dõi điểm danh',
       'Đơn nghỉ phép của tôi',
       'Duyệt nghỉ phép',
     ])
     expect(menu(Permissions.AttendanceSelf, Permissions.AttendanceManage, Permissions.LeaveRequest)).toEqual([
+      'Điểm danh',
       'Công của tôi',
       'Bảng chấm công',
+      'Theo dõi điểm danh',
       'Tổng hợp chấm công',
       'Danh mục chấm công',
+      'Cài đặt điểm danh',
       'Đơn nghỉ phép của tôi',
     ])
+    // Quyết định 81b: tài khoản màn hình điểm danh không có mục nào trong menu.
+    expect(filterNavItems(navItems, (p) => p === Permissions.AttendanceStation).find((i) => i.label === 'Chấm công, nghỉ phép')).toBeUndefined()
     expect(menu(Permissions.LeaveManage)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])
     // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống"; quyết định 79:
     // Hỗ trợ đứng cuối cùng.

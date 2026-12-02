@@ -47,6 +47,8 @@ export interface RequestOptions {
   auth?: boolean
   /** Dùng token này thay cho access token đang đăng nhập (ví dụ token phiên ký); không tự làm mới phiên. */
   token?: string
+  /** Header thêm (ví dụ khóa điện thoại điểm danh); không ghi đè header của phiên đăng nhập. */
+  headers?: Record<string, string>
 }
 
 /** Được AuthProvider đăng ký: làm mới phiên và trả về access token mới (hoặc null nếu phải đăng nhập lại). */
@@ -157,6 +159,7 @@ export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 async function send(path: string, options: RequestOptions, useAuth: boolean): Promise<Response> {
   const headers: Record<string, string> = {
+    ...options.headers,
     Accept: 'application/json',
     // Header bắt buộc cho endpoint dùng cookie (chống CSRF); trình duyệt không cho trang khác tự gửi header này.
     'X-Requested-With': 'consent-web',

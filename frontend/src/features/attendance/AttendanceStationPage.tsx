@@ -1,0 +1,84 @@
+import { useQuery } from '@tanstack/react-query'
+import { Button, QRCode } from 'antd'
+import dayjs from 'dayjs'
+import { attendanceApi, attendanceKeys } from '../../api/attendance'
+import { useAuth } from '../../auth/authContext'
+import { useNow } from '../critical/criticalUtils'
+import { nextCodeRefreshMs, punchQrUrl, secondsUntilChange } from './punchDevice'
+
+/** Quá lâu chưa tải được mã mới (mạng, máy chủ, phiên đăng nhập): báo mất kết nối, không để mã cũ trên màn hình. */
+const STALE_AFTER_MS = 90_000
+
+/**
+ * Màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): tài khoản "Màn hình điểm danh" mở trang này toàn màn hình trên máy tính bảng
+ * hoặc TV. Mã QR của khoa/phòng chính của tài khoản đổi mỗi 30 giây (máy chủ nhận mã trong 2 phút): nhân viên quét bằng điện thoại đã
+ * đăng ký, đang dùng Wi-Fi của bệnh viện.
+ */
+export function AttendanceStationPage() {
+  const { logout } = useAuth()
+  const now = useNow()
+  const code = useQuery({
+    queryKey: attendanceKeys.stationCode,
+    queryFn: ({ signal }) => attendanceApi.stationCode(signal),
+    refetchInterval: (query) => nextCodeRefreshMs(query.state.data),
+    refetchIntervalInBackground: true,
+    retry: true,
+    retryDelay: 5000,
+  })
+  const data = code.data
+  const stale = !data || now - code.dataUpdatedAt > STALE_AFTER_MS
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#f4f8f8',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 20,
+        padding: 24,
+        textAlign: 'center',
+      }}
+    >
+      <div style={{ fontSize: 'clamp(24px, 4vw, 44px)', fontWeight: 700, color: '#12343b' }}>
+        Điểm danh{data ? ` – ${data.departmentName}` : ''}
+      </div>
+      <div style={{ fontSize: 'clamp(18px, 2.4vw, 28px)', color: '#12343b' }} aria-label="Giờ hiện tại">
+        {dayjs(now).format('HH:mm:ss · DD/MM/YYYY')}
+      </div>
+      {code.isError && !data ? (
+        <div role="alert" style={{ fontSize: 22, color: '#b42318', maxWidth: 640 }}>
+          Không lấy được mã điểm danh: {code.error instanceof Error ? code.error.message : 'lỗi không rõ'}
+        </div>
+      ) : null}
+      {data && !stale ? (
+        <>
+          <div style={{ background: '#fff', padding: 16, borderRadius: 16, boxShadow: '0 4px 24px rgba(18, 52, 59, 0.12)' }}>
+            <QRCode
+              type="svg"
+              value={punchQrUrl(data)}
+              size={Math.max(220, Math.min(520, Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.6)))}
+              errorLevel="M"
+              bordered={false}
+            />
+          </div>
+          <div style={{ fontSize: 'clamp(16px, 2vw, 24px)', color: '#12343b', maxWidth: 760 }}>
+            Mở camera hoặc trang <strong>Điểm danh</strong> trên điện thoại đã đăng ký (đang dùng Wi-Fi của bệnh viện) và quét mã.
+          </div>
+          <div style={{ fontSize: 18, color: '#4d6b70' }} aria-live="polite">
+            Mã đổi sau {secondsUntilChange(data, code.dataUpdatedAt, now)} giây
+          </div>
+        </>
+      ) : data ? (
+        <div role="alert" style={{ fontSize: 22, color: '#b42318', maxWidth: 640 }}>
+          Mất kết nối với máy chủ: mã điểm danh chưa cập nhật được. Kiểm tra mạng của màn hình.
+        </div>
+      ) : null}
+      <Button type="link" size="small" onClick={() => void logout()} style={{ color: '#4d6b70' }}>
+        Thoát tài khoản màn hình
+      </Button>
+    </div>
+  )
+}

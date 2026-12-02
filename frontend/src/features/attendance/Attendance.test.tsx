@@ -8,6 +8,7 @@ import type {
   AttendanceCorrection,
   AttendanceMe,
   AttendanceMeDay,
+  AttendancePunchDay,
   AttendanceSheet,
   AttendanceSheetListItem,
   AttendanceSymbol,
@@ -121,6 +122,7 @@ const meDay = (date: string, overrides: Partial<AttendanceMeDay> = {}): Attendan
   deadline: date,
   confirmedAtUtc: null,
   late: false,
+  punch: null,
   ...overrides,
 })
 
@@ -141,6 +143,8 @@ const me = (overrides: Partial<AttendanceMe> = {}): AttendanceMe => ({
   ],
   totals: totals(),
   corrections: [correction()],
+  punchFromDate: null,
+  explanations: [],
   ...overrides,
 })
 
@@ -199,6 +203,8 @@ const sheet = (overrides: Partial<AttendanceSheet> = {}): AttendanceSheet => ({
   canSubmit: true,
   canApprove: false,
   canReturn: false,
+  punchFromDate: null,
+  punchSummaries: [],
   ...overrides,
 })
 
@@ -551,5 +557,98 @@ describe('Chấm công', () => {
     await user.type(day, '1')
     await user.click(screen.getByRole('button', { name: 'Lưu' }))
     await waitFor(() => expect(lastCall(calls, 'PUT', '/api/v1/attendance/settings')?.body).toEqual({ periodStartDay: 1 }))
+  })
+
+  it('công của tôi theo điểm danh: giờ vào – ra, thiếu giờ ra, giải trình đi trễ', { timeout: 30_000 }, async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: dayjs('2026-10-15T09:00:00').toDate(), shouldAdvanceTime: true })
+    const user = userEvent.setup()
+    const punch = (overrides: Partial<AttendancePunchDay>): AttendancePunchDay => ({
+      date: '2026-10-12',
+      status: 'Complete',
+      in: '07:28:00',
+      out: '17:02:00',
+      morningPresent: true,
+      afternoonPresent: true,
+      lateMinutes: 0,
+      earlyMinutes: 0,
+      lateBeyondGrace: false,
+      earlyBeyondGrace: false,
+      lateExplanation: null,
+      earlyExplanation: null,
+      ...overrides,
+    })
+    const { calls } = mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/attendance/me': me({
+        punchFromDate: '2026-10-12',
+        days: [
+          meDay('2026-10-11', { kind: 'Weekend', morning: null, afternoon: null, punch: punch({ date: '2026-10-11', status: 'NotRequired', in: null, out: null }) }),
+          meDay('2026-10-12', { punch: punch({}) }),
+          meDay('2026-10-13', { punch: punch({ date: '2026-10-13', in: '07:50:00', lateMinutes: 20, lateBeyondGrace: true }) }),
+          meDay('2026-10-14', { morning: null, afternoon: null, punch: punch({ date: '2026-10-14', status: 'MissingOut', out: null }) }),
+        ],
+      }),
+      'GET /api/v1/attendance/symbols': symbols,
+      'POST /api/v1/attendance/me/explanations': {},
+    })
+    renderApp('/cham-cong/cua-toi')
+
+    expect(await screen.findByRole('columnheader', { name: 'Vào – ra' })).toBeInTheDocument()
+    expect(screen.getByText(/Tính công theo điểm danh từ/)).toHaveTextContent('Tính công theo điểm danh từ 12/10/2026')
+    expect(within(screen.getByText('T2, 12/10').closest('tr')!).getByText('07:28 – 17:02')).toBeInTheDocument()
+    expect(within(screen.getByText('T2, 12/10').closest('tr')!).getByText('Đủ giờ vào, ra')).toBeInTheDocument()
+    expect(within(screen.getByText('CN, 11/10').closest('tr')!).queryByText('Không cần điểm danh')).not.toBeInTheDocument()
+    const missing = screen.getByText('T4, 14/10').closest('tr')!
+    expect(within(missing).getByText('Thiếu giờ ra')).toBeInTheDocument()
+    expect(within(missing).queryByRole('button', { name: /Giải trình/ })).not.toBeInTheDocument()
+    const late = screen.getByText('T3, 13/10').closest('tr')!
+    expect(within(late).getByText('Trễ 20 phút')).toBeInTheDocument()
+    await user.click(within(late).getByRole('button', { name: 'Giải trình trễ' }))
+    const dialog = await dialogTitled('Giải trình đi trễ')
+    await user.type(within(dialog).getByLabelText('Lý do'), 'Kẹt xe (giả lập)')
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi giải trình' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/attendance/me/explanations')?.body).toEqual({
+        date: '2026-10-13',
+        kind: 'Late',
+        reason: 'Kẹt xe (giả lập)',
+      }),
+    )
+  })
+
+  it('bảng chấm công theo điểm danh: ô theo điểm danh gạch chân, cột Điểm danh đếm trễ, sớm chưa chấp nhận và ngày thiếu', { timeout: 30_000 }, async () => {
+    const byPunch = sheet({
+      punchFromDate: '2026-10-12',
+      punchSummaries: [
+        { userId: 'u-dd', lateDays: 1, earlyDays: 1, unaccepted: 1, incomplete: 2 },
+        { userId: 'u-cc', lateDays: 0, earlyDays: 0, unaccepted: 0, incomplete: 0 },
+      ],
+    })
+    byPunch.rows[0].cells[0] = cell('X', { source: 'Punch' })
+    byPunch.rows[0].cells[1] = cell(null, { source: 'Punch' })
+    mockApi({
+      ...baseRoutes(keeperSession()),
+      'GET /api/v1/attendance/settings': { periodStartDay: 21 },
+      'GET /api/v1/attendance/sheets': sheetList([listItem()]),
+      'GET /api/v1/attendance/sheets/d-noi/2026/10': byPunch,
+      'GET /api/v1/attendance/symbols': symbols,
+      'GET /api/v1/attendance/corrections': [],
+    })
+    renderApp('/cham-cong/bang?thang=2026-10')
+
+    const grid = await screen.findByRole('table', { name: 'Bảng chấm công Khoa Nội tổng hợp' })
+    expect(within(grid).getByText('Điểm danh')).toBeInTheDocument()
+    const present = within(grid).getByRole('button', { name: 'Điều dưỡng A (giả lập), 15/10 sáng' })
+    expect(present.closest('td')).toHaveClass('attendance-punch')
+    expect(present).toHaveAttribute('title', 'Đi làm hành chính ngày thường (theo điểm danh)')
+    expect(within(grid).getByRole('button', { name: 'Điều dưỡng A (giả lập), 15/10 chiều' })).toHaveAttribute(
+      'title',
+      'Không có điểm danh đủ vào, ra (theo điểm danh)',
+    )
+    expect(within(grid).getByRole('button', { name: 'Người chấm công (giả lập), 15/10 sáng' }).closest('td')).not.toHaveClass('attendance-punch')
+    const nurseRow = within(grid).getByText('Điều dưỡng A (giả lập)').closest('tr')!
+    expect(within(nurseRow).getByText('1 trễ/sớm')).toBeInTheDocument()
+    expect(within(nurseRow).getByText('thiếu 2')).toBeInTheDocument()
+    expect(within(within(grid).getByText('Người chấm công (giả lập)').closest('tr')!).getByText('Đủ')).toBeInTheDocument()
   })
 })

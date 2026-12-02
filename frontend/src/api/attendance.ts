@@ -19,7 +19,8 @@ export type AttendanceCategory =
   | 'NotCounted'
 export type AttendanceDayKind = 'Any' | 'Weekday' | 'Weekend' | 'Holiday'
 export type AttendanceHalf = 'Morning' | 'Afternoon'
-export type AttendanceCellSource = 'Default' | 'Holiday' | 'Leave' | 'Manual'
+/** Punch: ô tính theo điểm danh vào/ra (quyết định 81b). */
+export type AttendanceCellSource = 'Default' | 'Holiday' | 'Leave' | 'Manual' | 'Punch'
 export type AttendanceSheetStatus = 'Draft' | 'Submitted' | 'Approved'
 export type AttendanceCorrectionPart = 'Morning' | 'Afternoon' | 'WholeDay'
 export type AttendanceCorrectionStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
@@ -182,6 +183,9 @@ export interface AttendanceSheet {
   canSubmit: boolean
   canApprove: boolean
   canReturn: boolean
+  /** Ngày bắt đầu tính công theo điểm danh (quyết định 81b); null là chưa dùng điểm danh. */
+  punchFromDate: string | null
+  punchSummaries: AttendancePunchSummary[]
 }
 
 export interface AttendanceSheetListItem {
@@ -232,6 +236,8 @@ export interface AttendanceMeDay {
   deadline: string
   confirmedAtUtc: string | null
   late: boolean
+  /** Điểm danh của ngày; null khi chưa dùng điểm danh và ngày không có lượt điểm danh nào. */
+  punch: AttendancePunchDay | null
 }
 
 export interface AttendanceCorrection {
@@ -267,6 +273,8 @@ export interface AttendanceMe {
   days: AttendanceMeDay[]
   totals: AttendanceTotals
   corrections: AttendanceCorrection[]
+  punchFromDate: string | null
+  explanations: AttendanceExplanation[]
 }
 
 export interface AttendanceCorrectionInput {
@@ -275,6 +283,274 @@ export interface AttendanceCorrectionInput {
   code: string
   reason: string
 }
+
+// ----- Điểm danh vào/ra (quyết định 81b) -----
+
+export type AttendancePunchMethod = 'Qr' | 'Phone'
+export type AttendanceDeviceStatus = 'Pending' | 'Approved' | 'Rejected' | 'Revoked'
+export type AttendanceSaturday = 'None' | 'Morning' | 'FullDay'
+export type AttendanceExplanationKind = 'Late' | 'Early'
+export type AttendanceExplanationStatus = 'Pending' | 'Accepted' | 'Rejected'
+export type AttendancePunchDayStatus = 'NotRequired' | 'Upcoming' | 'InProgress' | 'NoPunch' | 'MissingOut' | 'MissingIn' | 'Complete'
+
+export const ATTENDANCE_PUNCH_METHOD_LABELS: Record<AttendancePunchMethod, string> = {
+  Qr: 'Quét mã QR',
+  Phone: 'Bấm trên điện thoại',
+}
+
+export const ATTENDANCE_DEVICE_STATUS_LABELS: Record<AttendanceDeviceStatus, string> = {
+  Pending: 'Chờ Phòng TCCB duyệt',
+  Approved: 'Đã duyệt',
+  Rejected: 'Không duyệt',
+  Revoked: 'Đã gỡ',
+}
+
+export const ATTENDANCE_DEVICE_STATUS_COLORS: Record<AttendanceDeviceStatus, string> = {
+  Pending: 'gold',
+  Approved: 'success',
+  Rejected: 'error',
+  Revoked: 'default',
+}
+
+export const ATTENDANCE_SATURDAY_LABELS: Record<AttendanceSaturday, string> = {
+  None: 'Không làm thứ Bảy',
+  Morning: 'Làm sáng thứ Bảy',
+  FullDay: 'Làm cả ngày thứ Bảy',
+}
+
+export const ATTENDANCE_EXPLANATION_KIND_LABELS: Record<AttendanceExplanationKind, string> = {
+  Late: 'Đi trễ',
+  Early: 'Về sớm',
+}
+
+export const ATTENDANCE_EXPLANATION_STATUS_LABELS: Record<AttendanceExplanationStatus, string> = {
+  Pending: 'Chờ duyệt giải trình',
+  Accepted: 'Đã chấp nhận giải trình',
+  Rejected: 'Không chấp nhận giải trình',
+}
+
+export const ATTENDANCE_EXPLANATION_STATUS_COLORS: Record<AttendanceExplanationStatus, string> = {
+  Pending: 'gold',
+  Accepted: 'success',
+  Rejected: 'error',
+}
+
+export const ATTENDANCE_PUNCH_DAY_LABELS: Record<AttendancePunchDayStatus, string> = {
+  NotRequired: 'Không cần điểm danh',
+  Upcoming: 'Chưa đến ngày',
+  InProgress: 'Trong ngày',
+  NoPunch: 'Không điểm danh',
+  MissingOut: 'Thiếu giờ ra',
+  MissingIn: 'Thiếu giờ vào',
+  Complete: 'Đủ giờ vào, ra',
+}
+
+export const ATTENDANCE_PUNCH_DAY_COLORS: Record<AttendancePunchDayStatus, string> = {
+  NotRequired: 'default',
+  Upcoming: 'default',
+  InProgress: 'processing',
+  NoPunch: 'error',
+  MissingOut: 'warning',
+  MissingIn: 'warning',
+  Complete: 'success',
+}
+
+export interface AttendanceCampus {
+  id: string
+  name: string
+  /** Giờ dạng "HH:mm". */
+  morningStart: string
+  morningEnd: string
+  afternoonStart: string
+  afternoonEnd: string
+  graceMinutes: number
+  sortOrder: number
+  /** Số khoa/phòng đang thuộc cơ sở này. */
+  departmentCount: number
+}
+
+export interface AttendanceCampusInput {
+  name: string
+  morningStart: string
+  morningEnd: string
+  afternoonStart: string
+  afternoonEnd: string
+  graceMinutes: number
+  sortOrder: number
+}
+
+export interface AttendanceDepartmentRule {
+  departmentId: string
+  departmentName: string
+  isActive: boolean
+  /** Cơ sở đã gán; null là chưa gán (dùng cơ sở đầu danh mục). */
+  campusId: string | null
+  /** Cơ sở đang áp dụng. */
+  campusName: string | null
+  saturday: AttendanceSaturday
+}
+
+export interface AttendanceExemption {
+  userId: string
+  fullName: string
+  departmentName: string | null
+  note: string | null
+  createdByName: string
+  createdAtUtc: string
+}
+
+export interface AttendancePunchSettings {
+  punchFromDate: string | null
+  /** Quản trị đã khai báo dải mạng của bệnh viện (không có thì chưa điểm danh được). */
+  networksConfigured: boolean
+}
+
+export interface AttendanceDevice {
+  id: string
+  userId: string
+  fullName: string
+  departmentName: string | null
+  name: string
+  status: AttendanceDeviceStatus
+  registeredAtUtc: string
+  registeredFromAddress: string | null
+  decidedByName: string | null
+  decisionNote: string | null
+  decidedAtUtc: string | null
+}
+
+export interface AttendanceDeviceRegistration {
+  device: AttendanceDevice
+  /** Khóa cấp cho điện thoại, chỉ trả về một lần: lưu trên trình duyệt của điện thoại. */
+  token: string
+}
+
+export interface AttendancePunchItem {
+  occurredAtUtc: string
+  /** Giờ bệnh viện "HH:mm:ss". */
+  time: string
+  method: AttendancePunchMethod
+  departmentId: string | null
+  departmentName: string | null
+}
+
+export interface AttendanceExplanation {
+  id: string
+  userId: string
+  requestedByName: string
+  departmentId: string
+  departmentName: string
+  date: string
+  kind: AttendanceExplanationKind
+  minutes: number
+  reason: string
+  status: AttendanceExplanationStatus
+  createdAtUtc: string
+  decidedByName: string | null
+  decisionNote: string | null
+  decidedAtUtc: string | null
+  canDecide: boolean
+}
+
+export interface AttendancePunchDay {
+  date: string
+  status: AttendancePunchDayStatus
+  in: string | null
+  out: string | null
+  morningPresent: boolean
+  afternoonPresent: boolean
+  lateMinutes: number
+  earlyMinutes: number
+  lateBeyondGrace: boolean
+  earlyBeyondGrace: boolean
+  lateExplanation: AttendanceExplanation | null
+  earlyExplanation: AttendanceExplanation | null
+}
+
+export interface AttendancePunchResult {
+  punch: AttendancePunchItem
+  /** Bấm lại trong vòng 1 phút: không ghi thêm lượt. */
+  duplicate: boolean
+  day: AttendancePunchDay
+}
+
+export interface AttendancePunchMe {
+  today: string
+  serverTimeUtc: string
+  canPunch: boolean
+  networksConfigured: boolean
+  insideNetwork: boolean
+  punchFromDate: string | null
+  exempt: boolean
+  device: AttendanceDevice | null
+  /** Điện thoại đang mở trang là điện thoại đã đăng ký. */
+  thisDevice: boolean
+  campusName: string | null
+  morningStart: string
+  morningEnd: string
+  afternoonStart: string
+  afternoonEnd: string
+  graceMinutes: number
+  requiredHalves: AttendanceHalf[]
+  day: AttendancePunchDay
+  punches: AttendancePunchItem[]
+}
+
+export interface AttendanceQrInput {
+  departmentId: string
+  step: number
+  code: string
+}
+
+export interface AttendanceStationCode {
+  departmentId: string
+  departmentName: string
+  step: number
+  code: string
+  expiresAtUtc: string
+  serverTimeUtc: string
+  stepSeconds: number
+}
+
+export interface AttendancePunchBoardRow {
+  userId: string
+  fullName: string
+  title: string | null
+  exempt: boolean
+  day: AttendancePunchDay
+  punches: AttendancePunchItem[]
+}
+
+export interface AttendancePunchBoard {
+  departmentId: string
+  departmentName: string
+  date: string
+  punchFromDate: string | null
+  rows: AttendancePunchBoardRow[]
+}
+
+/** Điểm danh trong kỳ của một người trên bảng chấm công (đến hôm nay). */
+export interface AttendancePunchSummary {
+  userId: string
+  lateDays: number
+  earlyDays: number
+  /** Số lần trễ, sớm chưa được chấp nhận giải trình. */
+  unaccepted: number
+  /** Số ngày thiếu điểm danh (không điểm danh, chỉ một lần) chưa được sửa công. */
+  incomplete: number
+}
+
+export interface AttendanceExplanationInput {
+  date: string
+  kind: AttendanceExplanationKind
+  reason: string
+}
+
+/** Header điện thoại gửi khóa đã cấp lúc đăng ký. */
+export const ATTENDANCE_DEVICE_HEADER = 'X-Attendance-Device'
+
+const deviceHeaders = (token: string | null): Record<string, string> | undefined =>
+  token ? { [ATTENDANCE_DEVICE_HEADER]: token } : undefined
 
 const base = '/api/v1/attendance'
 
@@ -324,6 +600,46 @@ export const attendanceApi = {
   rejectCorrection: (id: string, note: string) =>
     apiRequest<AttendanceCorrection>(`${base}/corrections/${id}/reject`, { method: 'POST', body: { note } }),
   cancelCorrection: (id: string) => apiRequest<AttendanceCorrection>(`${base}/corrections/${id}/cancel`, { method: 'POST' }),
+  campuses: (signal?: AbortSignal) => apiRequest<AttendanceCampus[]>(`${base}/campuses`, { signal }),
+  createCampus: (input: AttendanceCampusInput) => apiRequest<AttendanceCampus>(`${base}/campuses`, { method: 'POST', body: input }),
+  updateCampus: (id: string, input: AttendanceCampusInput) =>
+    apiRequest<AttendanceCampus>(`${base}/campuses/${id}`, { method: 'PUT', body: input }),
+  deleteCampus: (id: string) => apiRequest<boolean>(`${base}/campuses/${id}`, { method: 'DELETE' }),
+  departmentRules: (signal?: AbortSignal) => apiRequest<AttendanceDepartmentRule[]>(`${base}/departments`, { signal }),
+  updateDepartmentRule: (departmentId: string, campusId: string | null, saturday: AttendanceSaturday) =>
+    apiRequest<AttendanceDepartmentRule>(`${base}/departments/${departmentId}`, { method: 'PUT', body: { campusId, saturday } }),
+  exemptions: (signal?: AbortSignal) => apiRequest<AttendanceExemption[]>(`${base}/exemptions`, { signal }),
+  addExemption: (userId: string, note: string | null) =>
+    apiRequest<AttendanceExemption>(`${base}/exemptions`, { method: 'POST', body: { userId, note } }),
+  removeExemption: (userId: string) => apiRequest<boolean>(`${base}/exemptions/${userId}`, { method: 'DELETE' }),
+  punchSettings: (signal?: AbortSignal) => apiRequest<AttendancePunchSettings>(`${base}/punch-settings`, { signal }),
+  updatePunchSettings: (punchFromDate: string | null) =>
+    apiRequest<AttendancePunchSettings>(`${base}/punch-settings`, { method: 'PUT', body: { punchFromDate } }),
+  devices: (status: AttendanceDeviceStatus | null, signal?: AbortSignal) =>
+    apiRequest<AttendanceDevice[]>(`${base}/devices${status ? `?status=${status}` : ''}`, { signal }),
+  approveDevice: (id: string) => apiRequest<AttendanceDevice>(`${base}/devices/${id}/approve`, { method: 'POST' }),
+  rejectDevice: (id: string, note: string) =>
+    apiRequest<AttendanceDevice>(`${base}/devices/${id}/reject`, { method: 'POST', body: { note } }),
+  revokeDevice: (id: string, note: string | null) =>
+    apiRequest<AttendanceDevice>(`${base}/devices/${id}/revoke`, { method: 'POST', body: { note } }),
+  registerDevice: (name: string) =>
+    apiRequest<AttendanceDeviceRegistration>(`${base}/me/device`, { method: 'POST', body: { name } }),
+  revokeMyDevice: (id: string) => apiRequest<AttendanceDevice>(`${base}/me/device/${id}`, { method: 'DELETE' }),
+  myPunch: (deviceToken: string | null, signal?: AbortSignal) =>
+    apiRequest<AttendancePunchMe>(`${base}/me/punch`, { signal, headers: deviceHeaders(deviceToken) }),
+  punch: (deviceToken: string | null, qr: AttendanceQrInput | null) =>
+    apiRequest<AttendancePunchResult>(`${base}/me/punch`, { method: 'POST', body: { qr }, headers: deviceHeaders(deviceToken) }),
+  stationCode: (signal?: AbortSignal) => apiRequest<AttendanceStationCode>(`${base}/station/code`, { signal }),
+  board: (departmentId: string, date: string, signal?: AbortSignal) =>
+    apiRequest<AttendancePunchBoard>(`${base}/board?departmentId=${departmentId}&date=${date}`, { signal }),
+  explain: (input: AttendanceExplanationInput) =>
+    apiRequest<AttendanceExplanation>(`${base}/me/explanations`, { method: 'POST', body: input }),
+  explanations: (status: AttendanceExplanationStatus | null, signal?: AbortSignal) =>
+    apiRequest<AttendanceExplanation[]>(`${base}/explanations${status ? `?status=${status}` : ''}`, { signal }),
+  acceptExplanation: (id: string, note: string | null) =>
+    apiRequest<AttendanceExplanation>(`${base}/explanations/${id}/accept`, { method: 'POST', body: { note } }),
+  rejectExplanation: (id: string, note: string) =>
+    apiRequest<AttendanceExplanation>(`${base}/explanations/${id}/reject`, { method: 'POST', body: { note } }),
 }
 
 export const attendanceKeys = {
@@ -336,6 +652,15 @@ export const attendanceKeys = {
   me: (year?: number, month?: number) => ['attendance', 'me', year ?? null, month ?? null] as const,
   corrections: (status: AttendanceCorrectionStatus | null) => ['attendance', 'corrections', status] as const,
   staff: (search: string) => ['attendance', 'staff', search] as const,
+  campuses: ['attendance', 'campuses'] as const,
+  departmentRules: ['attendance', 'department-rules'] as const,
+  exemptions: ['attendance', 'exemptions'] as const,
+  punchSettings: ['attendance', 'punch-settings'] as const,
+  devices: (status: AttendanceDeviceStatus | null) => ['attendance', 'devices', status] as const,
+  myPunch: ['attendance', 'my-punch'] as const,
+  stationCode: ['attendance', 'station-code'] as const,
+  board: (departmentId: string, date: string) => ['attendance', 'board', departmentId, date] as const,
+  explanations: (status: AttendanceExplanationStatus | null) => ['attendance', 'explanations', status] as const,
 }
 
 export function useAttendanceSymbols() {
@@ -401,4 +726,51 @@ export function formatWorkDays(days: number): string {
 /** Tháng chấm công dạng "10/2026". */
 export function formatPeriodMonth(year: number, month: number): string {
   return `${String(month).padStart(2, '0')}/${year}`
+}
+
+export function useAttendanceCampuses(enabled = true) {
+  return useQuery({ queryKey: attendanceKeys.campuses, queryFn: ({ signal }) => attendanceApi.campuses(signal), enabled })
+}
+
+export function useAttendanceDepartmentRules(enabled = true) {
+  return useQuery({ queryKey: attendanceKeys.departmentRules, queryFn: ({ signal }) => attendanceApi.departmentRules(signal), enabled })
+}
+
+export function useAttendanceExemptions(enabled = true) {
+  return useQuery({ queryKey: attendanceKeys.exemptions, queryFn: ({ signal }) => attendanceApi.exemptions(signal), enabled })
+}
+
+export function useAttendancePunchSettings(enabled = true) {
+  return useQuery({ queryKey: attendanceKeys.punchSettings, queryFn: ({ signal }) => attendanceApi.punchSettings(signal), enabled })
+}
+
+export function useAttendanceDevices(status: AttendanceDeviceStatus | null, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.devices(status),
+    queryFn: ({ signal }) => attendanceApi.devices(status, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useAttendanceExplanations(status: AttendanceExplanationStatus | null, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.explanations(status),
+    queryFn: ({ signal }) => attendanceApi.explanations(status, signal),
+    enabled,
+  })
+}
+
+export function useAttendanceBoard(departmentId: string | null, date: string) {
+  return useQuery({
+    queryKey: attendanceKeys.board(departmentId ?? '', date),
+    queryFn: ({ signal }) => attendanceApi.board(departmentId!, date, signal),
+    enabled: departmentId !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Giờ "HH:mm:ss" của máy chủ dạng "07:30". */
+export function formatPunchTime(time: string | null): string {
+  return time ? time.slice(0, 5) : '—'
 }

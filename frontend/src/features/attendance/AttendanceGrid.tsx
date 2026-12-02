@@ -1,7 +1,7 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons'
 import { Button, Popconfirm, Space, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
-import { formatWorkDays, type AttendanceRow, type AttendanceSheet } from '../../api/attendance'
+import { formatWorkDays, type AttendancePunchSummary, type AttendanceRow, type AttendanceSheet } from '../../api/attendance'
 import { cellKey, symbolName, weekdayLabel } from './attendanceHelpers'
 
 /** Các cột tổng hiện trên màn hình (đủ 14 cột của mẫu có trong file Excel). */
@@ -37,6 +37,8 @@ export function AttendanceGrid({
   onRemove: (row: AttendanceRow) => void
 }) {
   const confirmations = new Map(sheet.confirmations.map((c) => [c.userId, c]))
+  // Điểm danh vào/ra (quyết định 81b): cột theo dõi khi Phòng TCCB đã chọn ngày tính công theo điểm danh.
+  const punches = sheet.punchFromDate ? new Map(sheet.punchSummaries.map((p) => [p.userId, p])) : null
   return (
     <div className="attendance-grid-wrap">
       <table className="attendance-grid" aria-label={`Bảng chấm công ${sheet.departmentName}`}>
@@ -61,6 +63,11 @@ export function AttendanceGrid({
             <th rowSpan={3} className="attendance-total">
               Xác nhận công
             </th>
+            {punches ? (
+              <th rowSpan={3} className="attendance-total">
+                Điểm danh
+              </th>
+            ) : null}
             {editable ? <th rowSpan={3} aria-label="Thao tác" /> : null}
           </tr>
           <tr>
@@ -101,11 +108,18 @@ export function AttendanceGrid({
                     day.kind === 'Weekday' ? '' : 'attendance-off',
                     cell.locked ? 'attendance-locked' : '',
                     cell.source === 'Manual' ? 'attendance-manual' : '',
+                    cell.source === 'Punch' ? 'attendance-punch' : '',
                     selected.has(cellKey(row.userId, index)) ? 'attendance-selected' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')
-                  const title = cell.locked ? 'Ngày nghỉ phép đã duyệt: không chấm công được' : symbolName(names, cell.code)
+                  const title = cell.locked
+                    ? 'Ngày nghỉ phép đã duyệt: không chấm công được'
+                    : cell.source === 'Punch'
+                      ? cell.code
+                        ? `${symbolName(names, cell.code) ?? cell.code} (theo điểm danh)`
+                        : 'Không có điểm danh đủ vào, ra (theo điểm danh)'
+                      : symbolName(names, cell.code)
                   return (
                     <td key={index} className={classes || undefined}>
                       {editable && !cell.locked ? (
@@ -148,6 +162,7 @@ export function AttendanceGrid({
                     '—'
                   )}
                 </td>
+                {punches ? <PunchSummaryCell summary={punches.get(row.userId)} /> : null}
                 {editable ? (
                   <td>
                     <Space size={0}>
@@ -185,5 +200,26 @@ export function AttendanceGrid({
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** Điểm danh trong kỳ của một nhân viên (đến hôm nay): trễ, sớm chưa được chấp nhận giải trình, ngày thiếu điểm danh. */
+function PunchSummaryCell({ summary }: { summary: AttendancePunchSummary | undefined }) {
+  if (!summary || summary.lateDays + summary.earlyDays + summary.incomplete === 0) {
+    return <td className="attendance-total attendance-confirmations">{summary ? 'Đủ' : '—'}</td>
+  }
+  return (
+    <td className="attendance-total attendance-confirmations">
+      <Tooltip
+        title={`Đến hôm nay: ${summary.lateDays} ngày đi trễ, ${summary.earlyDays} ngày về sớm quá số phút cho phép (${summary.unaccepted} lần chưa được chấp nhận giải trình); ${summary.incomplete} ngày thiếu điểm danh chưa sửa công.`}
+      >
+        <span>
+          {summary.unaccepted > 0 ? <Typography.Text type="danger">{summary.unaccepted} trễ/sớm</Typography.Text> : null}
+          {summary.unaccepted > 0 && summary.incomplete > 0 ? ' · ' : null}
+          {summary.incomplete > 0 ? <Typography.Text type="warning">thiếu {summary.incomplete}</Typography.Text> : null}
+          {summary.unaccepted === 0 && summary.incomplete === 0 ? 'Đã giải trình' : null}
+        </span>
+      </Tooltip>
+    </td>
   )
 }
