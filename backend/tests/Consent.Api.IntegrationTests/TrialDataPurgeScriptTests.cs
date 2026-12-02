@@ -51,6 +51,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Nghỉ phép năm (quyết định 78): hồ sơ nhân viên, số phép năm và đơn nghỉ phép là sổ của Phòng TCCB, không phải phiếu chạy
         // thử; chỉ tham chiếu Users, Departments.
         "EmployeeProfiles", "LeaveEntitlements", "LeaveRequests", "LeaveRequestEntries",
+        // Chấm công (quyết định 81): danh mục ký hiệu, ngày lễ, bảng chấm công của khoa, xác nhận và đề nghị sửa công là sổ của các khoa
+        // và Phòng TCCB, không phải phiếu chạy thử; chỉ tham chiếu Users.
+        "AttendanceSymbols", "AttendanceHolidays", "AttendanceSheets", "AttendanceSheetMembers", "AttendanceMarks",
+        "AttendanceConfirmations", "AttendanceCorrections",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -110,6 +114,13 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'LeaveEntitlements', COUNT(*) FROM dbo.LeaveEntitlements UNION ALL
         SELECT 'LeaveRequests', COUNT(*) FROM dbo.LeaveRequests UNION ALL
         SELECT 'LeaveRequestEntries', COUNT(*) FROM dbo.LeaveRequestEntries UNION ALL
+        SELECT 'AttendanceSymbols', COUNT(*) FROM dbo.AttendanceSymbols UNION ALL
+        SELECT 'AttendanceHolidays', COUNT(*) FROM dbo.AttendanceHolidays UNION ALL
+        SELECT 'AttendanceSheets', COUNT(*) FROM dbo.AttendanceSheets UNION ALL
+        SELECT 'AttendanceSheetMembers', COUNT(*) FROM dbo.AttendanceSheetMembers UNION ALL
+        SELECT 'AttendanceMarks', COUNT(*) FROM dbo.AttendanceMarks UNION ALL
+        SELECT 'AttendanceConfirmations', COUNT(*) FROM dbo.AttendanceConfirmations UNION ALL
+        SELECT 'AttendanceCorrections', COUNT(*) FROM dbo.AttendanceCorrections UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

@@ -1,4 +1,5 @@
 using Consent.Application.Abstractions;
+using Consent.Domain.Attendance;
 using Consent.Domain.Auditing;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
@@ -121,6 +122,25 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
     public DbSet<LeaveEntry> LeaveRequestEntries => Set<LeaveEntry>();
+
+    /// <summary>Danh mục ký hiệu chấm công (quyết định 81).</summary>
+    public DbSet<AttendanceSymbol> AttendanceSymbols => Set<AttendanceSymbol>();
+
+    /// <summary>Ngày lễ của chấm công do Phòng TCCB khai báo.</summary>
+    public DbSet<AttendanceHoliday> AttendanceHolidays => Set<AttendanceHoliday>();
+
+    /// <summary>Bảng chấm công của khoa theo kỳ.</summary>
+    public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
+
+    public DbSet<AttendanceSheetMember> AttendanceSheetMembers => Set<AttendanceSheetMember>();
+
+    public DbSet<AttendanceMark> AttendanceMarks => Set<AttendanceMark>();
+
+    /// <summary>Nhân viên xác nhận công hằng ngày.</summary>
+    public DbSet<AttendanceConfirmation> AttendanceConfirmations => Set<AttendanceConfirmation>();
+
+    /// <summary>Đề nghị sửa công.</summary>
+    public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
