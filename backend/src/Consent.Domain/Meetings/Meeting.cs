@@ -12,7 +12,7 @@ public sealed record MeetingPerson(Guid UserId, string Name, Guid? DepartmentId)
 /// <summary>Người được mời thêm và cách mời (từng người, cả khoa/phòng, nhóm, vai trò) để hiện trong danh sách.</summary>
 public sealed record MeetingInviteDraft(MeetingPerson Person, MeetingInviteSource Source, string? SourceName);
 
-/// <summary>Nội dung cuộc họp nhập trên biểu mẫu (giờ theo UTC).</summary>
+/// <summary>Nội dung cuộc họp nhập trên biểu mẫu (giờ theo UTC). <paramref name="LateAfterMinutes"/>: đến sau giờ họp quá số phút này là đi trễ.</summary>
 public sealed record MeetingDetails(
     string? Title,
     string? Content,
@@ -22,7 +22,11 @@ public sealed record MeetingDetails(
     DateTimeOffset StartsAtUtc,
     DateTimeOffset EndsAtUtc,
     Guid? RoomId,
-    string? Location);
+    string? Location,
+    int LateAfterMinutes = Meeting.DefaultLateAfterMinutes);
+
+/// <summary>Kết quả điểm danh bằng mã: dòng của người dự, đã có mặt từ trước, mới có tên trong danh sách (tự đăng ký họp mở, thư ký thêm).</summary>
+public sealed record MeetingCheckIn(MeetingInvitee Invitee, bool Duplicate, bool Added);
 
 /// <summary>
 /// Cuộc họp (quyết định 85): người tổ chức lập, có chủ trì và thư ký; họp ở phòng họp của bệnh viện (Phòng HCQT duyệt đặt phòng) hoặc ở
@@ -33,6 +37,11 @@ public sealed record MeetingDetails(
 /// <item>Đổi giờ hoặc đổi phòng thì đặt phòng phải được duyệt lại; người được mời thấy cuộc họp có thay đổi (<see cref="ChangedAtUtc"/>).</item>
 /// <item>Cuộc họp đã hủy hoặc đã qua giờ kết thúc thì không sửa, không mời thêm, không trả lời được.</item>
 /// <item>Chủ trì, thư ký luôn có tên trong danh sách (tham dự); không báo vắng, không cử người thay: đổi ở phần sửa cuộc họp.</item>
+/// <item>
+/// Điểm danh (quyết định 85b) mở từ 15 phút trước giờ họp: người dự quét mã của cuộc họp, thư ký quét mã cá nhân (đến giờ kết thúc)
+/// hoặc ghi trên danh sách (cả sau giờ kết thúc). Đến sau giờ họp quá <see cref="LateAfterMinutes"/> phút là đi trễ. Điểm danh chỉ
+/// đổi dòng của người dự, không đổi dòng cuộc họp (nhiều người quét cùng lúc không phải quét lại).
+/// </item>
 /// </list>
 /// </summary>
 public sealed class Meeting : Entity, IAuditableEntity
@@ -46,8 +55,16 @@ public sealed class Meeting : Entity, IAuditableEntity
     public const int MaxCapacity = 5000;
     public const int MaxInvitees = 1000;
 
+    /// <summary>Đến sau giờ họp quá số phút này là đi trễ, mặc định 10 phút (quyết định 85b).</summary>
+    public const int DefaultLateAfterMinutes = 10;
+
+    public const int MaxLateAfterMinutes = 60;
+
     /// <summary>Một cuộc họp dài tối đa 12 giờ (họp nhiều ngày thì tạo mỗi ngày một cuộc họp).</summary>
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(12);
+
+    /// <summary>Điểm danh tự mở 15 phút trước giờ họp (quyết định 85b).</summary>
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(15);
 
     private readonly List<MeetingInvitee> _invitees = [];
 
@@ -78,6 +95,9 @@ public sealed class Meeting : Entity, IAuditableEntity
 
     /// <summary>Địa điểm khác hoặc ghi chú địa điểm (hội trường ngoài bệnh viện, đường dẫn họp trực tuyến).</summary>
     public string? Location { get; private set; }
+
+    /// <summary>Đến sau giờ họp quá số phút này là đi trễ (0–60, mặc định 10).</summary>
+    public int LateAfterMinutes { get; private set; } = DefaultLateAfterMinutes;
 
     public MeetingRoomStatus RoomStatus { get; private set; }
 
@@ -137,6 +157,31 @@ public sealed class Meeting : Entity, IAuditableEntity
     public bool HoldsRoom => RoomId is not null && !IsCancelled && RoomStatus is MeetingRoomStatus.Pending or MeetingRoomStatus.Approved;
 
     public bool HasEnded(DateTimeOffset nowUtc) => nowUtc >= EndsAtUtc;
+
+    /// <summary>Lúc mở điểm danh: 15 phút trước giờ họp.</summary>
+    public DateTimeOffset CheckInOpensAtUtc => StartsAtUtc - CheckInOpensBefore;
+
+    /// <summary>Đang trong giờ điểm danh bằng mã: cuộc họp chưa hủy, từ lúc mở điểm danh đến giờ kết thúc.</summary>
+    public bool IsCheckInOpen(DateTimeOffset nowUtc) => !IsCancelled && nowUtc >= CheckInOpensAtUtc && nowUtc < EndsAtUtc;
+
+    /// <summary>Số người đã điểm danh có mặt.</summary>
+    public int PresentCount => _invitees.Count(i => i.Attendance == MeetingAttendance.Present);
+
+    /// <summary>
+    /// Số phút đi trễ của người có mặt, tính từ giờ họp theo phút đồng hồ (giờ đến hiện theo giờ:phút); 0 khi đến không quá
+    /// <see cref="LateAfterMinutes"/> phút sau giờ họp hoặc chưa có mặt.
+    /// </summary>
+    public int LateMinutes(MeetingInvitee invitee)
+    {
+        ArgumentNullException.ThrowIfNull(invitee);
+        if (invitee.Attendance != MeetingAttendance.Present || invitee.CheckedInAtUtc is not { } arrived)
+        {
+            return 0;
+        }
+
+        var minutes = (int)Math.Floor((arrived - StartsAtUtc).TotalMinutes);
+        return minutes > LateAfterMinutes ? minutes : 0;
+    }
 
     public bool IsLead(Guid userId) => userId == ChairUserId || userId == SecretaryUserId;
 
@@ -312,6 +357,11 @@ public sealed class Meeting : Entity, IAuditableEntity
             throw new DomainException("Chủ trì, thư ký không báo vắng được: đổi chủ trì, thư ký ở phần sửa cuộc họp.");
         }
 
+        if (response == MeetingResponse.Declined && invitee.Attendance == MeetingAttendance.Present)
+        {
+            throw new DomainException("Bạn đã điểm danh có mặt, không báo vắng được.");
+        }
+
         var text = response == MeetingResponse.Declined
             ? PersonnelText.RequiredMultiline(note, NoteMaxLength, "Lý do vắng")
             : PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú");
@@ -327,6 +377,11 @@ public sealed class Meeting : Entity, IAuditableEntity
         if (IsLead(userId))
         {
             throw new DomainException("Chủ trì, thư ký không cử người thay được: đổi chủ trì, thư ký ở phần sửa cuộc họp.");
+        }
+
+        if (invitee.Attendance == MeetingAttendance.Present)
+        {
+            throw new DomainException("Bạn đã điểm danh có mặt, không cử người thay được.");
         }
 
         if (substitute.UserId == Guid.Empty || substitute.UserId == userId)
@@ -429,6 +484,131 @@ public sealed class Meeting : Entity, IAuditableEntity
     /// <summary>Người có tên đã xem cuộc họp (bỏ dấu "có thay đổi").</summary>
     public void MarkSeen(Guid userId, DateTimeOffset nowUtc) => InviteeOf(userId)?.See(nowUtc);
 
+    /// <summary>
+    /// Điểm danh có mặt bằng mã, trong giờ điểm danh: người dự quét mã của cuộc họp (<see cref="MeetingCheckInMethod.RoomCode"/>) hoặc
+    /// thư ký quét mã cá nhân của người dự (<see cref="MeetingCheckInMethod.PersonalCode"/>, <paramref name="by"/> là thư ký). Người chưa có
+    /// tên: họp mở thì tự đăng ký (còn chỗ); họp mời thì thư ký quét mã cá nhân được thêm vào danh sách, người tự quét phải báo thư ký.
+    /// Đã có mặt thì giữ giờ đến cũ. Có mặt là tham dự: bỏ đề nghị cử người thay đang chờ, đã báo vắng thì thành tham dự.
+    /// </summary>
+    public MeetingCheckIn CheckIn(MeetingPerson person, MeetingCheckInMethod method, MeetingActor? by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        if (method is not (MeetingCheckInMethod.RoomCode or MeetingCheckInMethod.PersonalCode))
+        {
+            throw new DomainException("Cách điểm danh không hợp lệ.");
+        }
+
+        if (IsCancelled)
+        {
+            throw new DomainException("Cuộc họp đã hủy, không điểm danh được.");
+        }
+
+        if (nowUtc < CheckInOpensAtUtc)
+        {
+            throw new DomainException("Chưa đến giờ điểm danh: điểm danh mở từ 15 phút trước giờ họp.");
+        }
+
+        if (HasEnded(nowUtc))
+        {
+            throw new DomainException("Cuộc họp đã kết thúc, không điểm danh bằng mã được: báo thư ký ghi trên danh sách.");
+        }
+
+        var self = method == MeetingCheckInMethod.RoomCode;
+        var invitee = InviteeOf(person.UserId);
+        var added = false;
+        if (invitee is null)
+        {
+            if (Kind == MeetingKind.Invited && self)
+            {
+                throw new DomainException("Bạn không có tên trong cuộc họp này: báo thư ký điểm danh.");
+            }
+
+            if (Kind == MeetingKind.Open && Capacity is { } capacity && AttendingCount >= capacity)
+            {
+                throw new DomainException($"Họp đã đủ {capacity} chỗ: báo thư ký.");
+            }
+
+            if (_invitees.Count >= MaxInvitees)
+            {
+                throw new DomainException($"Một cuộc họp có tối đa {MaxInvitees} người.");
+            }
+
+            var source = Kind == MeetingKind.Open ? MeetingInviteSource.SelfRegistered : MeetingInviteSource.WalkIn;
+            invitee = MeetingInvitee.Create(Id, person, source, null, MeetingResponse.Accepted, nowUtc);
+            _invitees.Add(invitee);
+            added = true;
+
+            // Thêm người vào danh sách thì đổi dòng cuộc họp như khi đăng ký họp mở (giữ đúng số chỗ khi nhiều người cùng lúc).
+            UpdatedAtUtc = nowUtc;
+        }
+        else if (invitee.Response == MeetingResponse.Replaced)
+        {
+            throw new DomainException(self
+                ? "Bạn đã cử người dự thay: người dự thay điểm danh."
+                : $"{invitee.FullName} đã cử người dự thay: điểm danh người dự thay.");
+        }
+
+        if (invitee.Attendance == MeetingAttendance.Present)
+        {
+            return new MeetingCheckIn(invitee, Duplicate: true, Added: false);
+        }
+
+        invitee.MarkPresent(nowUtc, method, by?.Name, null, nowUtc);
+        return new MeetingCheckIn(invitee, Duplicate: false, added);
+    }
+
+    /// <summary>
+    /// Thư ký (người tổ chức) điểm danh trên danh sách, từ lúc mở điểm danh (cả sau giờ kết thúc): có mặt với giờ đến (trong giờ điểm
+    /// danh, không sau lúc ghi), vắng (ghi chú, ví dụ có phép), hoặc bỏ điểm danh.
+    /// </summary>
+    public void MarkAttendance(
+        Guid inviteeId, MeetingAttendance attendance, DateTimeOffset? arrivedAtUtc, string? note, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (IsCancelled)
+        {
+            throw new DomainException("Cuộc họp đã hủy, không điểm danh được.");
+        }
+
+        if (nowUtc < CheckInOpensAtUtc)
+        {
+            throw new DomainException("Chưa đến giờ điểm danh: điểm danh mở từ 15 phút trước giờ họp.");
+        }
+
+        var invitee = _invitees.FirstOrDefault(i => i.Id == inviteeId) ?? throw new DomainException("Không tìm thấy người trong danh sách.");
+        if (invitee.Response == MeetingResponse.Replaced)
+        {
+            throw new DomainException($"{invitee.FullName} đã cử người dự thay: điểm danh người dự thay.");
+        }
+
+        var text = PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú");
+        switch (attendance)
+        {
+            case MeetingAttendance.Present:
+                var arrived = arrivedAtUtc ?? throw new DomainException("Giờ đến: chọn giờ đến.");
+                if (arrived < CheckInOpensAtUtc || arrived > EndsAtUtc)
+                {
+                    throw new DomainException("Giờ đến phải từ lúc mở điểm danh (15 phút trước giờ họp) đến giờ kết thúc.");
+                }
+
+                if (arrived > nowUtc.AddMinutes(1))
+                {
+                    throw new DomainException("Giờ đến chưa tới.");
+                }
+
+                invitee.MarkPresent(arrived, MeetingCheckInMethod.Secretary, by.Name, text, nowUtc);
+                break;
+            case MeetingAttendance.Absent:
+                invitee.MarkAbsent(text, by.Name, nowUtc);
+                break;
+            case MeetingAttendance.NotChecked:
+                invitee.ClearAttendance(by.Name, nowUtc);
+                break;
+            default:
+                throw new DomainException("Chọn Có mặt, Vắng hoặc Chưa điểm danh.");
+        }
+    }
+
     private MeetingInvitee Invited(Guid userId)
     {
         var invitee = InviteeOf(userId) ?? throw new DomainException("Bạn không có tên trong danh sách mời của cuộc họp này.");
@@ -486,6 +666,11 @@ public sealed class Meeting : Entity, IAuditableEntity
             throw new DomainException("Chọn phòng họp hoặc nhập địa điểm.");
         }
 
+        if (details.LateAfterMinutes is < 0 or > MaxLateAfterMinutes)
+        {
+            throw new DomainException($"Số phút tính đi trễ từ 0 đến {MaxLateAfterMinutes}.");
+        }
+
         Title = PersonnelText.Required(details.Title, TitleMaxLength, "Tên cuộc họp");
         Content = PersonnelText.Multiline(details.Content, ContentMaxLength, "Nội dung");
         Kind = details.Kind;
@@ -495,6 +680,7 @@ public sealed class Meeting : Entity, IAuditableEntity
         EndsAtUtc = details.EndsAtUtc;
         RoomId = details.RoomId;
         Location = location;
+        LateAfterMinutes = details.LateAfterMinutes;
     }
 
     private void SetLeads(MeetingPerson chair, MeetingPerson secretary, DateTimeOffset nowUtc)
@@ -597,6 +783,21 @@ public sealed class MeetingInvitee : Entity
     /// <summary>Lần cuối người này xem cuộc họp.</summary>
     public DateTimeOffset? SeenAtUtc { get; private set; }
 
+    public MeetingAttendance Attendance { get; private set; }
+
+    /// <summary>Giờ đến khi có mặt.</summary>
+    public DateTimeOffset? CheckedInAtUtc { get; private set; }
+
+    public MeetingCheckInMethod CheckInMethod { get; private set; }
+
+    /// <summary>Thư ký ghi điểm danh hoặc quét mã cá nhân.</summary>
+    public string? AttendanceByName { get; private set; }
+
+    /// <summary>Ghi chú của thư ký (vắng có phép…).</summary>
+    public string? AttendanceNote { get; private set; }
+
+    public DateTimeOffset? AttendanceUpdatedAtUtc { get; private set; }
+
     internal static MeetingInvitee Create(
         Guid meetingId, MeetingPerson person, MeetingInviteSource source, string? sourceName, MeetingResponse response, DateTimeOffset nowUtc) =>
         new(Guid.CreateVersion7())
@@ -612,6 +813,8 @@ public sealed class MeetingInvitee : Entity
             SubstituteStatus = MeetingSubstituteStatus.None,
             InvitedAtUtc = nowUtc,
             SeenAtUtc = nowUtc,
+            Attendance = MeetingAttendance.NotChecked,
+            CheckInMethod = MeetingCheckInMethod.None,
         };
 
     internal static MeetingInvitee CreateSubstitute(Guid meetingId, MeetingPerson person, MeetingInvitee original, DateTimeOffset nowUtc)
@@ -679,6 +882,42 @@ public sealed class MeetingInvitee : Entity
     }
 
     internal void See(DateTimeOffset nowUtc) => SeenAtUtc = nowUtc;
+
+    /// <summary>Có mặt: người dự đã báo vắng hoặc chưa trả lời thì thành tham dự (bỏ đề nghị cử người thay đang chờ).</summary>
+    internal void MarkPresent(DateTimeOffset arrivedAtUtc, MeetingCheckInMethod method, string? byName, string? note, DateTimeOffset nowUtc)
+    {
+        if (Response != MeetingResponse.Accepted || SubstituteStatus == MeetingSubstituteStatus.Pending)
+        {
+            Answer(MeetingResponse.Accepted, Response == MeetingResponse.Accepted ? ResponseNote : null, nowUtc);
+        }
+
+        Attendance = MeetingAttendance.Present;
+        CheckedInAtUtc = arrivedAtUtc;
+        CheckInMethod = method;
+        AttendanceByName = byName is null ? null : PersonnelText.Clip(byName, Meeting.NameMaxLength);
+        AttendanceNote = note;
+        AttendanceUpdatedAtUtc = nowUtc;
+    }
+
+    internal void MarkAbsent(string? note, string byName, DateTimeOffset nowUtc)
+    {
+        Attendance = MeetingAttendance.Absent;
+        CheckedInAtUtc = null;
+        CheckInMethod = MeetingCheckInMethod.None;
+        AttendanceByName = PersonnelText.Clip(byName, Meeting.NameMaxLength);
+        AttendanceNote = note;
+        AttendanceUpdatedAtUtc = nowUtc;
+    }
+
+    internal void ClearAttendance(string byName, DateTimeOffset nowUtc)
+    {
+        Attendance = MeetingAttendance.NotChecked;
+        CheckedInAtUtc = null;
+        CheckInMethod = MeetingCheckInMethod.None;
+        AttendanceByName = PersonnelText.Clip(byName, Meeting.NameMaxLength);
+        AttendanceNote = null;
+        AttendanceUpdatedAtUtc = nowUtc;
+    }
 
     private void ClearSubstitute()
     {

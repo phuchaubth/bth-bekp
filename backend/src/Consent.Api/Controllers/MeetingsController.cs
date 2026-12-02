@@ -6,7 +6,9 @@ namespace Consent.Api.Controllers;
 
 /// <summary>
 /// Phòng họp (quyết định 85): cuộc họp, mời dự họp, trả lời, cử người thay, họp mở, lịch phòng họp; Phòng HCQT quản lý phòng họp, nhóm mời,
-/// duyệt đặt phòng. Quyền chi tiết (người tổ chức, chủ trì, thư ký, người được mời, Phòng HCQT) do nghiệp vụ kiểm tra.
+/// duyệt đặt phòng. Điểm danh họp (quyết định 85b): mã QR của cuộc họp (màn hình phòng họp, máy chiếu), mã cá nhân, thư ký điểm danh;
+/// điện thoại gửi khóa điểm danh trong header <c>X-Attendance-Device</c>. Quyền chi tiết (người tổ chức, chủ trì, thư ký, người được mời,
+/// Phòng HCQT, màn hình phòng họp) do nghiệp vụ kiểm tra.
 /// </summary>
 [ApiController]
 [Route("api/v1/meetings")]
@@ -55,6 +57,11 @@ public sealed class MeetingsController(MeetingService meetings, MeetingCatalogSe
     [HttpGet("roles")]
     public async Task<IActionResult> Roles(CancellationToken cancellationToken) =>
         this.ToActionResult(await catalog.ListRolesAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Tài khoản màn hình phòng họp và phòng đang gán (Phòng HCQT).</summary>
+    [HttpGet("screen-accounts")]
+    public async Task<IActionResult> ScreenAccounts(CancellationToken cancellationToken) =>
+        this.ToActionResult(await catalog.ListScreenAccountsAsync(cancellationToken).ConfigureAwait(false));
 
     // ----- Cuộc họp -----
 
@@ -151,4 +158,38 @@ public sealed class MeetingsController(MeetingService meetings, MeetingCatalogSe
     [HttpPost("{id:guid}/room-revoke")]
     public async Task<IActionResult> RevokeRoom(Guid id, MeetingReasonRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await meetings.RevokeRoomAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    // ----- Điểm danh họp (quyết định 85b) -----
+
+    /// <summary>Mã cá nhân của tôi (đổi mỗi 30 giây) để thư ký quét.</summary>
+    [HttpGet("my-code")]
+    public async Task<IActionResult> MyCode(CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.PersonalCodeAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Quét mã điểm danh của cuộc họp bằng điện thoại đã đăng ký.</summary>
+    [HttpPost("checkin")]
+    public async Task<IActionResult> CheckIn(
+        MeetingCheckInRequest request, [FromHeader(Name = AttendancePunchController.DeviceHeader)] string? deviceToken, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.CheckInAsync(request, deviceToken, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Màn hình phòng họp: lịch trong ngày, mã điểm danh của cuộc họp đang mở điểm danh.</summary>
+    [HttpGet("screen")]
+    public async Task<IActionResult> Screen(CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ScreenAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Mã điểm danh của cuộc họp để mở trên máy chiếu (người tổ chức, thư ký).</summary>
+    [HttpGet("{id:guid}/checkin-code")]
+    public async Task<IActionResult> CheckInCode(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.CheckInCodeAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thư ký quét mã cá nhân của người dự.</summary>
+    [HttpPost("{id:guid}/attendance/scan")]
+    public async Task<IActionResult> ScanPersonal(Guid id, MeetingPersonalScanRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ScanPersonalAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thư ký điểm danh một người trên danh sách.</summary>
+    [HttpPut("{id:guid}/invitees/{inviteeId:guid}/attendance")]
+    public async Task<IActionResult> MarkAttendance(
+        Guid id, Guid inviteeId, MeetingAttendanceRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.MarkAttendanceAsync(id, inviteeId, request, cancellationToken).ConfigureAwait(false));
 }

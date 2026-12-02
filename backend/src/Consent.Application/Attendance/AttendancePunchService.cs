@@ -894,43 +894,12 @@ public sealed class AttendancePunchService(
     // ----- Dùng chung -----
 
     /// <summary>Lỗi khi điện thoại không dùng mạng của bệnh viện, hoặc chưa khai báo dải mạng của bệnh viện; <c>null</c> khi được.</summary>
-    private async Task<Error?> InsideHospitalAsync(string outsideMessage, CancellationToken cancellationToken)
-    {
-        var state = await network.GetStateAsync(cancellationToken).ConfigureAwait(false);
-        if (state.Networks.Count == 0)
-        {
-            return Error.BusinessRule(
-                "attendance.punch.no_networks",
-                "Phần mềm chưa khai báo dải mạng của bệnh viện (Cấu hình hệ thống, thẻ Truy cập từ ngoài bệnh viện): chưa điểm danh được. "
-                + "Báo Phòng CNTT.");
-        }
-
-        return InternalNetworks.Contains(state.Networks, network.ClientAddress())
-            ? null
-            : Error.Forbidden("attendance.punch.outside_network", outsideMessage);
-    }
+    private Task<Error?> InsideHospitalAsync(string outsideMessage, CancellationToken cancellationToken) =>
+        AttendancePhones.OutsideHospitalAsync(network, outsideMessage, cancellationToken);
 
     /// <summary>Điện thoại gửi khóa của điện thoại đã đăng ký, đã duyệt của chính người đang điểm danh.</summary>
-    private async Task<Result<AttendanceDevice>> DeviceForPunchAsync(Guid me, string? deviceToken, CancellationToken cancellationToken)
-    {
-        var token = AttendanceDeviceTokens.Normalize(deviceToken);
-        var device = token is null ? null : await punches.FindDeviceAsync(AttendanceDeviceTokens.Hash(token), cancellationToken).ConfigureAwait(false);
-        if (device is null || device.UserId != me)
-        {
-            return Error.BusinessRule(
-                "attendance.punch.device_unregistered",
-                "Điện thoại này chưa đăng ký điểm danh cho tài khoản của bạn: bấm Đăng ký điện thoại này, chờ Phòng TCCB duyệt.");
-        }
-
-        return device.Status switch
-        {
-            AttendanceDeviceStatus.Approved => device,
-            AttendanceDeviceStatus.Pending => Error.BusinessRule(
-                "attendance.punch.device_pending", "Điện thoại này đang chờ Phòng TCCB duyệt: chưa điểm danh được."),
-            _ => Error.BusinessRule(
-                "attendance.punch.device_revoked", "Điện thoại này đã bị gỡ hoặc không được duyệt: đăng ký lại, chờ Phòng TCCB duyệt."),
-        };
-    }
+    private Task<Result<AttendanceDevice>> DeviceForPunchAsync(Guid me, string? deviceToken, CancellationToken cancellationToken) =>
+        AttendancePhones.ApprovedDeviceAsync(punches, me, deviceToken, cancellationToken);
 
     private async Task<Error?> VerifyQrAsync(AttendanceQrRequest qr, CancellationToken cancellationToken)
     {
@@ -948,7 +917,7 @@ public sealed class AttendancePunchService(
                 "attendance.punch.qr_expired", "Mã QR đã hết hạn: quét lại mã đang hiện trên màn hình điểm danh.");
         }
 
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(given), Encoding.ASCII.GetBytes(QrCode(qr.DepartmentId, qr.Step))))
+        if (!AttendancePhones.SameCode(given, QrCode(qr.DepartmentId, qr.Step)))
         {
             return invalid;
         }

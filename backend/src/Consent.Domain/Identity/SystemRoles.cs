@@ -97,6 +97,12 @@ public static class SystemRoles
     public const string MeetingRooms = "MEETING_ROOMS";
 
     /// <summary>
+    /// Tài khoản của màn hình đặt tại phòng họp (quyết định 85b): Phòng HCQT gán tài khoản cho một phòng họp; màn hình hiện lịch trong
+    /// ngày của phòng và mã QR điểm danh của cuộc họp đang mở điểm danh. Không phải nhân viên (không có trên bảng chấm công).
+    /// </summary>
+    public const string MeetingScreen = "MEETING_SCREEN";
+
+    /// <summary>
     /// Máy kiosk cho người bệnh tự làm phiếu (quyết định 24). Chỉ có đúng quyền dùng kiosk (không sửa được), và tài khoản
     /// mang vai trò này không được có vai trò khác: máy đặt ở nơi công cộng không được xem dữ liệu nào khác.
     /// </summary>
@@ -173,6 +179,8 @@ public static class SystemRoles
             [Permissions.AttendanceStation]),
         new(MeetingRooms, "Phòng HCQT (phòng họp)", "Phòng Hành chính quản trị: danh mục phòng họp, duyệt hoặc không duyệt đặt phòng họp, thu hồi phòng đã duyệt, nhóm mời dự họp đặt sẵn.",
             [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.MeetingsManage]),
+        new(MeetingScreen, "Màn hình phòng họp", "Tài khoản của màn hình (máy tính bảng, TV) đặt tại phòng họp: Phòng HCQT gán cho một phòng họp; chỉ hiện lịch trong ngày của phòng và mã QR điểm danh của cuộc họp đang diễn ra, đổi mỗi 30 giây.",
+            [Permissions.MeetingsScreen]),
         new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
             [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),

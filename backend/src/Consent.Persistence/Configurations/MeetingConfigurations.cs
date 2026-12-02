@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Consent.Persistence.Configurations;
 
-/// <summary>Phòng họp (quyết định 85): tên không trùng.</summary>
+/// <summary>Phòng họp (quyết định 85): tên không trùng; một tài khoản màn hình chỉ gán cho một phòng (quyết định 85b).</summary>
 internal sealed class MeetingRoomConfiguration : IEntityTypeConfiguration<MeetingRoom>
 {
     public void Configure(EntityTypeBuilder<MeetingRoom> builder)
@@ -18,6 +18,8 @@ internal sealed class MeetingRoomConfiguration : IEntityTypeConfiguration<Meetin
         builder.Property(r => r.Location).HasMaxLength(MeetingRoom.LocationMaxLength);
         builder.Property(r => r.Equipment).HasMaxLength(MeetingRoom.EquipmentMaxLength);
         builder.Property(r => r.Note).HasMaxLength(MeetingRoom.NoteMaxLength);
+        builder.HasIndex(r => r.ScreenUserId).IsUnique().HasFilter("[ScreenUserId] IS NOT NULL");
+        builder.HasOne<User>().WithMany().HasForeignKey(r => r.ScreenUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasRowVersion();
     }
 }
@@ -77,6 +79,7 @@ internal sealed class MeetingConfiguration : IEntityTypeConfiguration<Meeting>
         builder.Property(m => m.CancelReason).HasMaxLength(Meeting.NoteMaxLength);
         builder.Property(m => m.CancelledByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(m => m.SeriesRule).HasMaxLength(Meeting.SeriesRuleMaxLength);
+        builder.Property(m => m.LateAfterMinutes).HasDefaultValue(Meeting.DefaultLateAfterMinutes);
         builder.Ignore(m => m.IsCancelled);
         builder.Ignore(m => m.AttendingCount);
         builder.Ignore(m => m.HoldsRoom);
@@ -116,6 +119,10 @@ internal sealed class MeetingInviteeConfiguration : IEntityTypeConfiguration<Mee
         builder.Property(i => i.SubstituteName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(i => i.SubstituteDecidedByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(i => i.SubstituteDecisionNote).HasMaxLength(Meeting.NoteMaxLength);
+        builder.Property(i => i.Attendance).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MeetingAttendance.NotChecked);
+        builder.Property(i => i.CheckInMethod).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MeetingCheckInMethod.None);
+        builder.Property(i => i.AttendanceByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(i => i.AttendanceNote).HasMaxLength(Meeting.NoteMaxLength);
         builder.HasIndex(i => new { i.MeetingId, i.UserId }).IsUnique();
         builder.HasIndex(i => i.UserId);
         builder.HasOne<User>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Restrict);

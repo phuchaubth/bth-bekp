@@ -84,7 +84,7 @@ public sealed partial class MeetingService
                 var start = MeetingErrors.Utc(local);
                 var details = new MeetingDetails(
                     request.Title, request.Content, request.Kind, request.IsConfidential, request.Capacity, start, start + duration,
-                    request.RoomId, request.Location);
+                    request.RoomId, request.Location, request.LateAfterMinutes ?? Meeting.DefaultLateAfterMinutes);
                 var meeting = Meeting.Create(details, organizer, department, leads.Value.Chair, leads.Value.Secretary, seriesId, rule, now);
                 meeting.Invite(invitees.Value, now);
                 created.Add(meeting);
@@ -143,7 +143,8 @@ public sealed partial class MeetingService
         {
             meeting.Update(
                 new MeetingDetails(
-                    request.Title, request.Content, request.Kind, request.IsConfidential, request.Capacity, startsAt, endsAt, request.RoomId, request.Location),
+                    request.Title, request.Content, request.Kind, request.IsConfidential, request.Capacity, startsAt, endsAt, request.RoomId, request.Location,
+                    request.LateAfterMinutes ?? meeting.LateAfterMinutes),
                 leads.Value.Chair,
                 leads.Value.Secretary,
                 clock.UtcNow);

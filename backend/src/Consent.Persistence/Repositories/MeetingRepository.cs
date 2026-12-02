@@ -1,5 +1,6 @@
 using Consent.Application.Meetings;
 using Consent.Domain.Authorization;
+using Consent.Domain.Identity;
 using Consent.Domain.Meetings;
 using Microsoft.EntityFrameworkCore;
 
@@ -199,4 +200,28 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
                 db.Users.Count(u => u.DeletedAtUtc == null && u.IsActive && u.Roles.Any(ur => ur.RoleId == r.Id))))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+    public Task<MeetingRoom?> GetRoomByScreenAsync(Guid screenUserId, CancellationToken cancellationToken) =>
+        db.MeetingRooms.AsNoTracking().FirstOrDefaultAsync(r => r.ScreenUserId == screenUserId, cancellationToken);
+
+    public async Task<IReadOnlyList<MeetingScreenAccountDto>> ListScreenAccountsAsync(CancellationToken cancellationToken)
+    {
+        // Vai trò Quản trị hệ thống có mọi quyền nhưng không phải tài khoản màn hình.
+        var roleIds = db.Roles
+            .Where(r => r.Code != SystemRoles.Administrator && r.Permissions.Any(p => p.PermissionCode == Permissions.MeetingsScreen))
+            .Select(r => r.Id);
+        return await db.Users
+            .AsNoTracking()
+            .Where(u => u.DeletedAtUtc == null && u.IsActive && u.Roles.Any(ur => roleIds.Contains(ur.RoleId)))
+            .OrderBy(u => u.FullName)
+            .ThenBy(u => u.UserName)
+            .Select(u => new MeetingScreenAccountDto(
+                u.Id,
+                u.FullName,
+                u.UserName,
+                db.MeetingRooms.Where(r => r.ScreenUserId == u.Id).Select(r => (Guid?)r.Id).FirstOrDefault(),
+                db.MeetingRooms.Where(r => r.ScreenUserId == u.Id).Select(r => r.Name).FirstOrDefault()))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }

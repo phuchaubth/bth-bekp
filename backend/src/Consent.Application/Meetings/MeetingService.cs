@@ -1,5 +1,7 @@
 using Consent.Application.Abstractions;
+using Consent.Application.Attendance;
 using Consent.Application.Common;
+using Consent.Application.Settings;
 using Consent.Domain.Authorization;
 using Consent.Domain.Meetings;
 using Consent.Shared;
@@ -10,12 +12,15 @@ namespace Consent.Application.Meetings;
 /// Cuộc họp (quyết định 85). Mọi nhân viên (quyền <c>meetings.use</c>) tạo cuộc họp, đặt phòng, mời, trả lời lời mời, đăng ký họp mở; người tổ
 /// chức và thư ký sửa, hủy, mời thêm; chủ trì, thư ký duyệt đề nghị cử người thay; Phòng HCQT (<c>meetings.manage</c>) duyệt đặt phòng. Người
 /// có tên trong cuộc họp xem đủ; Phòng HCQT xem cuộc họp để duyệt phòng nhưng không thấy tên, nội dung, danh sách của họp kín; họp mở ai cũng
-/// xem được để đăng ký (không thấy danh sách người).
+/// xem được để đăng ký (không thấy danh sách người). Điểm danh họp (quyết định 85b): xem <c>MeetingService.CheckIn.cs</c>.
 /// </summary>
 public sealed partial class MeetingService(
     IMeetingRepository meetings,
     IUserRepository users,
     IDepartmentRepository departments,
+    IAttendancePunchRepository punches,
+    NetworkAccessService network,
+    IBlindIndexer blindIndexer,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock)
@@ -239,8 +244,10 @@ public sealed partial class MeetingService(
 
         var now = clock.UtcNow;
         var open = !m.IsCancelled && !m.HasEnded(now);
-        var runs = open && (m.OrganizerUserId == me || m.SecretaryUserId == me);
+        var marker = IsMarker(m, me);
+        var runs = open && marker;
         var mine = m.InviteeOf(me);
+        var overseer = marker || m.IsLead(me);
         return new MeetingDto(
             summary,
             summary.Hidden ? null : m.Content,
@@ -259,7 +266,7 @@ public sealed partial class MeetingService(
                 ? [.. m.Invitees
                     .OrderBy(i => i.UserId == m.ChairUserId ? 0 : i.UserId == m.SecretaryUserId ? 1 : 2)
                     .ThenBy(i => i.FullName, StringComparer.CurrentCulture)
-                    .Select(i => ToDto(m, i, names))]
+                    .Select(i => ToDto(m, i, names, overseer || i.UserId == me))]
                 : [],
             new MeetingActionsDto(
                 Edit: runs,
@@ -271,7 +278,24 @@ public sealed partial class MeetingService(
                 Unregister: open && mine?.Source == MeetingInviteSource.SelfRegistered,
                 DecideSubstitutes: open && m.IsLead(me) && m.Invitees.Any(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending),
                 DecideRoom: open && Manages && m.RoomStatus == MeetingRoomStatus.Pending,
-                RevokeRoom: open && Manages && m.RoomStatus == MeetingRoomStatus.Approved));
+                RevokeRoom: open && Manages && m.RoomStatus == MeetingRoomStatus.Approved,
+                CheckInCode: runs,
+                MarkAttendance: marker && !m.IsCancelled && now >= m.CheckInOpensAtUtc),
+            CheckInInfo(m, now, overseer));
+    }
+
+    /// <summary>Giờ điểm danh của cuộc họp; số người có mặt, đi trễ, vắng chỉ người tổ chức, chủ trì, thư ký xem.</summary>
+    private static MeetingCheckInInfoDto CheckInInfo(Meeting m, DateTimeOffset now, bool overseer)
+    {
+        var listed = m.Invitees.Where(i => i.Response != MeetingResponse.Replaced).ToList();
+        return new MeetingCheckInInfoDto(
+            m.LateAfterMinutes,
+            m.CheckInOpensAtUtc,
+            m.IsCheckInOpen(now),
+            overseer ? m.AttendingCount : null,
+            overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Present) : null,
+            overseer ? listed.Count(i => m.LateMinutes(i) > 0) : null,
+            overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Absent) : null);
     }
 
     private MeetingListItemDto Summary(Meeting m, Guid me, bool participant, Names names)
@@ -310,12 +334,16 @@ public sealed partial class MeetingService(
                 mine?.Response,
                 mine?.SubstituteStatus,
                 mine?.SubstituteName,
-                mine?.Source == MeetingInviteSource.SelfRegistered),
+                mine?.Source == MeetingInviteSource.SelfRegistered,
+                mine?.Attendance,
+                mine?.CheckedInAtUtc,
+                mine is null ? 0 : m.LateMinutes(mine)),
             IsChanged(m, me),
             m.IsLead(me) ? m.Invitees.Count(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending) : 0);
     }
 
-    private static MeetingInviteeDto ToDto(Meeting m, MeetingInvitee i, Names names) => new(
+    /// <summary>Một người trong danh sách; điểm danh chỉ có khi người xem được xem (<paramref name="showAttendance"/>).</summary>
+    private static MeetingInviteeDto ToDto(Meeting m, MeetingInvitee i, Names names, bool showAttendance) => new(
         i.Id,
         i.UserId,
         i.FullName,
@@ -333,9 +361,15 @@ public sealed partial class MeetingService(
         i.SubstituteName,
         i.SubstituteDecidedByName,
         i.SubstituteDecisionNote,
-        i.SubstituteForInviteeId);
+        i.SubstituteForInviteeId,
+        showAttendance
+            ? new MeetingInviteeAttendanceDto(i.Attendance, i.CheckedInAtUtc, i.CheckInMethod, m.LateMinutes(i), i.AttendanceByName, i.AttendanceNote)
+            : null);
 
     private static bool IsParticipant(Meeting m, Guid me) => m.OrganizerUserId == me || m.IsLead(me) || m.InviteeOf(me) is not null;
+
+    /// <summary>Người điểm danh của cuộc họp (quyết định 85b): người tổ chức, thư ký.</summary>
+    private static bool IsMarker(Meeting m, Guid me) => m.OrganizerUserId == me || m.SecretaryUserId == me;
 
     /// <summary>Người này dự cuộc họp: chủ trì, thư ký hoặc có tên, chưa báo vắng, chưa cử người thay.</summary>
     private static bool Attends(Meeting m, Guid me) =>

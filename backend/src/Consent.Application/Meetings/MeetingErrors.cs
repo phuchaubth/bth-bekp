@@ -19,6 +19,7 @@ internal static class MeetingErrors
         ("Lý do vắng", "note"), ("Lý do không đồng ý", "note"), ("Lý do cử người thay", "note"), ("Chọn người dự thay", "substituteUserId"),
         ("Người dự thay", "substituteUserId"), ("Chọn Tham dự hoặc Vắng", "response"), ("Lặp lại mỗi", "repeatInterval"),
         ("Ngày kết thúc lặp lại", "repeatUntil"), ("Họp định kỳ", "repeatUntil"), ("Cách lặp lại", "repeat"),
+        ("Số phút tính đi trễ", "lateAfterMinutes"), ("Giờ đến", "arrivedAt"), ("Chọn Có mặt", "attendance"),
     ];
 
     /// <summary>Lỗi của thực thể gắn vào ô tương ứng trên giao diện (theo đầu câu báo); còn lại là lỗi nghiệp vụ.</summary>

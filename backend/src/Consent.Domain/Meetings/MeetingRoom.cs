@@ -35,6 +35,12 @@ public sealed class MeetingRoom : Entity, IAuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// Tài khoản màn hình đặt tại phòng (vai trò Màn hình phòng họp, quyết định 85b): hiện lịch trong ngày của phòng và mã QR điểm danh
+    /// của cuộc họp đang diễn ra. Một tài khoản màn hình chỉ gán cho một phòng.
+    /// </summary>
+    public Guid? ScreenUserId { get; private set; }
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
@@ -60,5 +66,20 @@ public sealed class MeetingRoom : Entity, IAuditableEntity
         Note = PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú");
         IsActive = isActive;
         UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Gán (hoặc bỏ gán khi <c>null</c>) tài khoản màn hình phòng họp.</summary>
+    public void SetScreen(Guid? screenUserId, DateTimeOffset nowUtc)
+    {
+        if (screenUserId == Guid.Empty)
+        {
+            throw new DomainException("Tài khoản màn hình không hợp lệ.");
+        }
+
+        if (screenUserId != ScreenUserId)
+        {
+            ScreenUserId = screenUserId;
+            UpdatedAtUtc = nowUtc;
+        }
     }
 }

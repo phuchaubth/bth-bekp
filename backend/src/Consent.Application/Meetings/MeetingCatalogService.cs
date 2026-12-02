@@ -43,6 +43,11 @@ public sealed class MeetingCatalogService(
             return ManageForbidden();
         }
 
+        if (await ScreenErrorAsync(request.ScreenUserId, null, cancellationToken).ConfigureAwait(false) is { } screenError)
+        {
+            return screenError;
+        }
+
         MeetingRoom room;
         try
         {
@@ -51,6 +56,8 @@ public sealed class MeetingCatalogService(
             {
                 room.Update(request.Name, request.Location, request.Capacity, request.Equipment, request.Note, isActive: false, clock.UtcNow);
             }
+
+            room.SetScreen(request.ScreenUserId, clock.UtcNow);
         }
         catch (DomainException exception)
         {
@@ -81,9 +88,15 @@ public sealed class MeetingCatalogService(
             return Error.NotFound("meetings.room_not_found", "Không tìm thấy phòng họp.");
         }
 
+        if (await ScreenErrorAsync(request.ScreenUserId, room.Id, cancellationToken).ConfigureAwait(false) is { } screenError)
+        {
+            return screenError;
+        }
+
         try
         {
             room.Update(request.Name, request.Location, request.Capacity, request.Equipment, request.Note, request.IsActive, clock.UtcNow);
+            room.SetScreen(request.ScreenUserId, clock.UtcNow);
         }
         catch (DomainException exception)
         {
@@ -96,6 +109,17 @@ public sealed class MeetingCatalogService(
         }
 
         return await SaveAsync(ToDto(room), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Tài khoản màn hình phòng họp (vai trò Màn hình phòng họp) và phòng đang gán, để Phòng HCQT gán cho phòng (quyết định 85b).</summary>
+    public async Task<Result<IReadOnlyList<MeetingScreenAccountDto>>> ListScreenAccountsAsync(CancellationToken cancellationToken)
+    {
+        if (!Manages)
+        {
+            return ManageForbidden();
+        }
+
+        return Result<IReadOnlyList<MeetingScreenAccountDto>>.Success(await meetings.ListScreenAccountsAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Nhóm mời dự họp; nhóm ngưng sử dụng chỉ Phòng HCQT xem (<paramref name="includeInactive"/>).</summary>
@@ -221,7 +245,26 @@ public sealed class MeetingCatalogService(
     }
 
     internal static MeetingRoomDto ToDto(MeetingRoom room) =>
-        new(room.Id, room.Name, room.Location, room.Capacity, room.Equipment, room.Note, room.IsActive);
+        new(room.Id, room.Name, room.Location, room.Capacity, room.Equipment, room.Note, room.IsActive, room.ScreenUserId);
+
+    /// <summary>Tài khoản màn hình gán cho phòng: phải là tài khoản màn hình phòng họp đang sử dụng, chưa gán cho phòng khác.</summary>
+    private async Task<Error?> ScreenErrorAsync(Guid? screenUserId, Guid? roomId, CancellationToken cancellationToken)
+    {
+        if (screenUserId is not { } id)
+        {
+            return null;
+        }
+
+        var account = (await meetings.ListScreenAccountsAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(a => a.UserId == id);
+        if (account is null)
+        {
+            return Error.ValidationField("screenUserId", "Chọn tài khoản đang sử dụng có vai trò Màn hình phòng họp.");
+        }
+
+        return account.RoomId is { } other && other != roomId
+            ? Error.ValidationField("screenUserId", $"Tài khoản {account.FullName} đang gán cho {account.RoomName}: bỏ gán ở phòng đó trước.")
+            : null;
+    }
 
     private static MeetingGroupDto ToDto(MeetingGroup group, IReadOnlyDictionary<Guid, MeetingPersonDto> people) => new(
         group.Id,

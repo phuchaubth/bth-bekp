@@ -184,6 +184,12 @@ public static class Permissions
     /// Phòng Hành chính quản trị: danh mục phòng họp, duyệt hoặc không duyệt đặt phòng, thu hồi phòng đã duyệt, nhóm mời dự họp đặt sẵn.
     /// </summary>
     public const string MeetingsManage = "meetings.manage";
+
+    /// <summary>
+    /// Màn hình đặt tại phòng họp (quyết định 85b): chỉ hiện lịch trong ngày của phòng họp được gán cho tài khoản và mã QR điểm danh (đổi
+    /// mỗi 30 giây) của cuộc họp đang mở điểm danh tại phòng; không xem, không sửa dữ liệu nào khác.
+    /// </summary>
+    public const string MeetingsScreen = "meetings.screen";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -260,6 +266,7 @@ public static class PermissionCatalog
         new(Permissions.AttendanceStation, "Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh", AttendanceGroup),
         new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),
         new(Permissions.MeetingsManage, "Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp", MeetingGroup),
+        new(Permissions.MeetingsScreen, "Màn hình phòng họp: chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng", MeetingGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

@@ -42,6 +42,9 @@ public enum MeetingInviteSource
 
     /// <summary>Người dự thay, khi chủ trì hoặc thư ký đồng ý đề nghị cử người thay.</summary>
     Substitute,
+
+    /// <summary>Có mặt tại cuộc họp mời nhưng chưa có tên: thư ký thêm vào danh sách khi quét mã cá nhân (quyết định 85b).</summary>
+    WalkIn,
 }
 
 /// <summary>Trả lời của người được mời.</summary>
@@ -62,6 +65,33 @@ public enum MeetingSubstituteStatus
     Pending,
     Approved,
     Rejected,
+}
+
+/// <summary>Điểm danh của một người trong cuộc họp (quyết định 85b).</summary>
+public enum MeetingAttendance
+{
+    NotChecked,
+
+    /// <summary>Có mặt; đến sau giờ họp quá số phút cho phép (<see cref="Meeting.LateAfterMinutes"/>) là đi trễ.</summary>
+    Present,
+
+    /// <summary>Vắng: thư ký ghi trên danh sách.</summary>
+    Absent,
+}
+
+/// <summary>Cách điểm danh có mặt.</summary>
+public enum MeetingCheckInMethod
+{
+    None,
+
+    /// <summary>Người dự quét mã QR của cuộc họp (màn hình phòng họp, mã thư ký mở trên máy chiếu) bằng điện thoại đã đăng ký.</summary>
+    RoomCode,
+
+    /// <summary>Thư ký quét mã cá nhân trên điện thoại của người dự.</summary>
+    PersonalCode,
+
+    /// <summary>Thư ký điểm danh trên danh sách.</summary>
+    Secretary,
 }
 
 /// <summary>Lặp lại cuộc họp định kỳ.</summary>

@@ -62,6 +62,15 @@ public interface IMeetingRepository
 
     /// <summary>Vai trò mang quyền <c>meetings.use</c> (mời theo vai trò), xếp theo tên.</summary>
     Task<IReadOnlyList<MeetingRoleDto>> ListRolesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Phòng họp được gán cho tài khoản màn hình phòng họp (quyết định 85b).</summary>
+    Task<MeetingRoom?> GetRoomByScreenAsync(Guid screenUserId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tài khoản màn hình phòng họp (đang sử dụng, có vai trò mang quyền <c>meetings.screen</c>, trừ vai trò Quản trị hệ thống) kèm phòng
+    /// đang gán, xếp theo họ tên.
+    /// </summary>
+    Task<IReadOnlyList<MeetingScreenAccountDto>> ListScreenAccountsAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -80,9 +89,15 @@ public sealed record MeetingPersonDto(
 
 public sealed record MeetingRoleDto(Guid Id, string Name, int MemberCount);
 
-public sealed record MeetingRoomDto(Guid Id, string Name, string? Location, int? Capacity, string? Equipment, string? Note, bool IsActive);
+/// <summary>Phòng họp. <paramref name="ScreenUserId"/>: tài khoản màn hình đặt tại phòng (quyết định 85b).</summary>
+public sealed record MeetingRoomDto(
+    Guid Id, string Name, string? Location, int? Capacity, string? Equipment, string? Note, bool IsActive, Guid? ScreenUserId);
 
-public sealed record SaveMeetingRoomRequest(string? Name, string? Location, int? Capacity, string? Equipment, string? Note, bool IsActive = true);
+public sealed record SaveMeetingRoomRequest(
+    string? Name, string? Location, int? Capacity, string? Equipment, string? Note, bool IsActive = true, Guid? ScreenUserId = null);
+
+/// <summary>Tài khoản màn hình phòng họp và phòng đang gán (Phòng HCQT chọn khi sửa phòng).</summary>
+public sealed record MeetingScreenAccountDto(Guid UserId, string FullName, string UserName, Guid? RoomId, string? RoomName);
 
 public sealed record MeetingGroupDto(Guid Id, string Name, string? Note, bool IsActive, IReadOnlyList<MeetingPersonDto> Members);
 
@@ -115,9 +130,10 @@ public sealed record CreateMeetingRequest(
     MeetingRepeat Repeat = MeetingRepeat.None,
     int RepeatInterval = 1,
     DateOnly? RepeatUntil = null,
-    MeetingInviteeSelection? Invitees = null);
+    MeetingInviteeSelection? Invitees = null,
+    int? LateAfterMinutes = null);
 
-/// <summary>Sửa một cuộc họp (một buổi của cuộc họp định kỳ).</summary>
+/// <summary>Sửa một cuộc họp (một buổi của cuộc họp định kỳ). <paramref name="LateAfterMinutes"/> bỏ trống thì giữ như cũ.</summary>
 public sealed record UpdateMeetingRequest(
     string? Title,
     string? Content,
@@ -129,7 +145,8 @@ public sealed record UpdateMeetingRequest(
     Guid? RoomId,
     string? Location,
     Guid ChairUserId,
-    Guid SecretaryUserId);
+    Guid SecretaryUserId,
+    int? LateAfterMinutes = null);
 
 public sealed record MeetingReasonRequest(string? Reason);
 
@@ -143,7 +160,7 @@ public sealed record MeetingAnswerRequest(MeetingResponse Response, string? Note
 
 public sealed record MeetingSubstituteRequest(Guid SubstituteUserId, string? Note);
 
-/// <summary>Vai trò của người xem trong cuộc họp.</summary>
+/// <summary>Vai trò của người xem trong cuộc họp và điểm danh của chính người xem (quyết định 85b).</summary>
 public sealed record MeetingMyRoleDto(
     bool Organizer,
     bool Chair,
@@ -152,7 +169,10 @@ public sealed record MeetingMyRoleDto(
     MeetingResponse? Response,
     MeetingSubstituteStatus? SubstituteStatus,
     string? SubstituteName,
-    bool SelfRegistered);
+    bool SelfRegistered,
+    MeetingAttendance? Attendance = null,
+    DateTimeOffset? CheckedInAtUtc = null,
+    int LateMinutes = 0);
 
 /// <summary>
 /// Một cuộc họp trong danh sách. Họp kín với người không có tên trong cuộc họp: tên là "Họp kín", không có nội dung, danh sách người
@@ -204,8 +224,25 @@ public sealed record MeetingInviteeDto(
     string? SubstituteName,
     string? SubstituteDecidedByName,
     string? SubstituteDecisionNote,
-    Guid? SubstituteForInviteeId);
+    Guid? SubstituteForInviteeId,
+    MeetingInviteeAttendanceDto? Attendance);
 
+/// <summary>
+/// Điểm danh của một người (quyết định 85b): người tổ chức, chủ trì, thư ký thấy của mọi người; người khác chỉ thấy của mình.
+/// <paramref name="LateMinutes"/>: số phút đi trễ (0 khi đúng giờ).
+/// </summary>
+public sealed record MeetingInviteeAttendanceDto(
+    MeetingAttendance Status,
+    DateTimeOffset? CheckedInAtUtc,
+    MeetingCheckInMethod Method,
+    int LateMinutes,
+    string? ByName,
+    string? Note);
+
+/// <summary>
+/// Thao tác người xem làm được. <paramref name="CheckInCode"/>: mở mã điểm danh trên máy chiếu (người tổ chức, thư ký, đến giờ kết thúc);
+/// <paramref name="MarkAttendance"/>: điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh).
+/// </summary>
 public sealed record MeetingActionsDto(
     bool Edit,
     bool Cancel,
@@ -215,7 +252,9 @@ public sealed record MeetingActionsDto(
     bool Unregister,
     bool DecideSubstitutes,
     bool DecideRoom,
-    bool RevokeRoom);
+    bool RevokeRoom,
+    bool CheckInCode = false,
+    bool MarkAttendance = false);
 
 /// <summary>Chi tiết cuộc họp. <paramref name="SeriesIndex"/>/<paramref name="SeriesTotal"/>: buổi thứ mấy của cuộc họp định kỳ.</summary>
 public sealed record MeetingDto(
@@ -233,7 +272,21 @@ public sealed record MeetingDto(
     int? SeriesIndex,
     int? SeriesTotal,
     IReadOnlyList<MeetingInviteeDto> Invitees,
-    MeetingActionsDto Actions);
+    MeetingActionsDto Actions,
+    MeetingCheckInInfoDto CheckIn);
+
+/// <summary>
+/// Giờ điểm danh của cuộc họp (quyết định 85b): mở từ <paramref name="OpensAtUtc"/> (15 phút trước giờ họp), đến sau giờ họp quá
+/// <paramref name="LateAfterMinutes"/> phút là đi trễ. Số người chỉ có với người tổ chức, chủ trì, thư ký (<c>null</c> với người khác).
+/// </summary>
+public sealed record MeetingCheckInInfoDto(
+    int LateAfterMinutes,
+    DateTimeOffset OpensAtUtc,
+    bool Open,
+    int? Expected,
+    int? Present,
+    int? Late,
+    int? Absent);
 
 /// <summary>Một ô trên lịch phòng họp. Họp kín với người không có tên trong cuộc họp: chỉ "Đã đặt" và khoa/phòng tổ chức.</summary>
 public sealed record MeetingRoomBookingDto(
@@ -258,3 +311,63 @@ public sealed record MeetingRoomRequestDto(MeetingListItemDto Meeting, int Serie
 /// đề nghị cử người thay chờ mình duyệt (chủ trì, thư ký), phòng không được duyệt của cuộc họp mình tổ chức; Phòng HCQT: đặt phòng chờ duyệt.
 /// </summary>
 public sealed record MeetingCountsDto(int PendingInvitations, int Today, int Changed, int SubstitutesToDecide, int RoomsRejected, int RoomRequests);
+
+// ----- Điểm danh họp (quyết định 85b) -----
+
+/// <summary>Mã QR của cuộc họp người dự vừa quét: cuộc họp, bước thời gian, mã xác thực.</summary>
+public sealed record MeetingCheckInRequest(Guid MeetingId, long Step, string? Code);
+
+/// <summary>Kết quả điểm danh: giờ đến, số phút đi trễ, đã có mặt từ trước, vừa tự đăng ký họp mở.</summary>
+public sealed record MeetingCheckInResultDto(
+    MeetingListItemDto Meeting, DateTimeOffset CheckedInAtUtc, int LateMinutes, bool Duplicate, bool Registered);
+
+/// <summary>
+/// Mã điểm danh của cuộc họp để hiện trên màn hình phòng họp hoặc máy chiếu. Chưa mở điểm danh (<paramref name="Open"/> sai) thì
+/// không có mã. Họp kín trên màn hình phòng họp chỉ hiện "Họp kín" (<paramref name="Hidden"/>).
+/// </summary>
+public sealed record MeetingCodeDto(
+    Guid MeetingId,
+    string Title,
+    bool Hidden,
+    string? DepartmentName,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset EndsAtUtc,
+    string? RoomName,
+    string? Location,
+    int LateAfterMinutes,
+    DateTimeOffset OpensAtUtc,
+    bool Open,
+    long? Step,
+    string? Code,
+    DateTimeOffset? ExpiresAtUtc,
+    DateTimeOffset ServerTimeUtc,
+    int StepSeconds,
+    int Present,
+    int Expected);
+
+/// <summary>Mã cá nhân của người dùng (đổi mỗi 30 giây) để thư ký quét.</summary>
+public sealed record MeetingPersonalCodeDto(
+    Guid UserId, string FullName, long Step, string Code, DateTimeOffset ExpiresAtUtc, DateTimeOffset ServerTimeUtc, int StepSeconds);
+
+/// <summary>Mã cá nhân thư ký vừa quét: tài khoản, bước thời gian, mã xác thực.</summary>
+public sealed record MeetingPersonalScanRequest(Guid UserId, long Step, string? Code);
+
+/// <summary>Kết quả thư ký quét mã cá nhân: người được điểm danh, giờ đến, đi trễ, đã có mặt từ trước, vừa thêm vào danh sách.</summary>
+public sealed record MeetingScanResultDto(
+    MeetingDto Meeting, string FullName, DateTimeOffset CheckedInAtUtc, int LateMinutes, bool Duplicate, bool Added);
+
+/// <summary>Thư ký điểm danh trên danh sách: có mặt (giờ đến), vắng (ghi chú), chưa điểm danh.</summary>
+public sealed record MeetingAttendanceRequest(MeetingAttendance Attendance, DateTimeOffset? ArrivedAt, string? Note);
+
+/// <summary>Một cuộc họp trong ngày trên màn hình phòng họp (họp kín chỉ "Họp kín" và khoa/phòng tổ chức).</summary>
+public sealed record MeetingScreenItemDto(
+    Guid MeetingId, string Title, bool Hidden, string? DepartmentName, DateTimeOffset StartsAtUtc, DateTimeOffset EndsAtUtc);
+
+/// <summary>Màn hình phòng họp: phòng, giờ máy chủ, cuộc họp đang mở điểm danh (kèm mã) và các cuộc họp đã duyệt trong ngày.</summary>
+public sealed record MeetingScreenDto(
+    Guid RoomId,
+    string RoomName,
+    string? RoomLocation,
+    DateTimeOffset ServerTimeUtc,
+    MeetingCodeDto? Current,
+    IReadOnlyList<MeetingScreenItemDto> Today);
