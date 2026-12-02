@@ -15,6 +15,7 @@ import type {
 import { Permissions } from '../../auth/permissions'
 import { lastCall } from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
+import { LIST_AFTER, NO_AFTER_ACTIONS, NO_AFTER_MEETING, NOT_LOCKED } from '../../test/meetingFixtures'
 import { mockApi, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { punchDeviceStore } from '../attendance/punchDevice'
@@ -87,6 +88,7 @@ const item = (overrides: Partial<MeetingListItem> = {}): MeetingListItem => ({
   },
   changed: false,
   pendingSubstitutes: 0,
+  ...LIST_AFTER,
   ...overrides,
 })
 
@@ -140,6 +142,7 @@ const meeting = (overrides: Partial<Meeting> = {}, summary: Partial<MeetingListI
     revokeRoom: false,
     checkInCode: false,
     markAttendance: false,
+    ...NO_AFTER_ACTIONS,
   },
   checkIn: {
     lateAfterMinutes: 10,
@@ -149,7 +152,9 @@ const meeting = (overrides: Partial<Meeting> = {}, summary: Partial<MeetingListI
     present: null,
     late: null,
     absent: null,
+    ...NOT_LOCKED,
   },
+  ...NO_AFTER_MEETING,
   ...overrides,
 })
 

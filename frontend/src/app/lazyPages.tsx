@@ -168,6 +168,7 @@ export const LeaveRequestPage = lazy(() => import('../features/leave/LeaveReques
 export const HelpPage = lazy(() => import('../features/help/HelpPage').then((m) => ({ default: m.HelpPage })))
 // Phòng họp (quyết định 85a).
 export const MyMeetingsPage = lazy(() => import('../features/meetings/MyMeetingsPage').then((m) => ({ default: m.MyMeetingsPage })))
+export const MeetingTasksPage = lazy(() => import('../features/meetings/MeetingTasksPage').then((m) => ({ default: m.MeetingTasksPage })))
 export const MeetingFormPage = lazy(() => import('../features/meetings/MeetingFormPage').then((m) => ({ default: m.MeetingFormPage })))
 export const MeetingDetailPage = lazy(() =>
   import('../features/meetings/MeetingDetailPage').then((m) => ({ default: m.MeetingDetailPage })),

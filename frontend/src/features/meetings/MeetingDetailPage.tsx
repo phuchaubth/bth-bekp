@@ -18,9 +18,11 @@ import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { attendanceText, editMeetingPath, meetingPlace, meetingWhen, MEETINGS_PATH } from './meetingHelpers'
 import { CheckInCard, CheckInCell, MarkAttendanceModal, ScanPersonalModal } from './MeetingCheckInParts'
+import { MinutesCard } from './MeetingMinutesCard'
 import { useMeetingSaved } from './meetingMutations'
 import { InviteModal, ReasonModal, SubstituteModal } from './MeetingModals'
 import { MeetingTags, MyResponse, ResponseTag, RoomStatusTag } from './MeetingParts'
+import { TasksCard } from './MeetingTaskParts'
 
 type Dialog =
   | { kind: 'decline' }
@@ -33,12 +35,14 @@ type Dialog =
   | { kind: 'rejectSubstitute'; invitee: MeetingInvitee }
   | { kind: 'mark'; invitee: MeetingInvitee }
   | { kind: 'scan' }
+  | { kind: 'reopenAttendance' }
 
 /**
  * Chi tiết cuộc họp (quyết định 85a): thông tin, đặt phòng, danh sách người có tên và câu trả lời; thao tác theo vai trò do máy chủ
  * cho biết (trả lời, cử người thay, đăng ký họp mở; người tổ chức, thư ký sửa, hủy, mời thêm, bỏ tên; chủ trì, thư ký duyệt người
  * dự thay; Phòng HCQT duyệt, không duyệt, thu hồi phòng). Điểm danh (quyết định 85b): người tổ chức, thư ký mở mã trên máy chiếu, quét
- * mã cá nhân, điểm danh từng người trên danh sách. Mở trang thì bỏ dấu "Có thay đổi".
+ * mã cá nhân, điểm danh từng người trên danh sách. Sau họp (quyết định 85c): chốt điểm danh, in, xuất danh sách dự họp, biên bản (thư ký
+ * ghi, chủ trì duyệt) và file đính kèm, giao việc sau họp. Mở trang thì bỏ dấu "Có thay đổi".
  */
 export function MeetingDetailPage() {
   const { id = '' } = useParams()
@@ -175,7 +179,7 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
           />
         ) : null}
         <RespondCard meeting={meeting} busy={run.isPending} act={act} onDecline={() => setDialog({ kind: 'decline' })} onSubstitute={() => setDialog({ kind: 'substitute' })} />
-        <CheckInCard meeting={meeting} onScan={() => setDialog({ kind: 'scan' })} />
+        <CheckInCard meeting={meeting} onScan={() => setDialog({ kind: 'scan' })} onReopen={() => setDialog({ kind: 'reopenAttendance' })} />
         <Card size="small" title="Thông tin cuộc họp">
           <Descriptions column={{ xs: 1, md: 2 }} size="small" items={detailItems(meeting, () => setDialog({ kind: 'revokeRoom' }))} />
         </Card>
@@ -191,6 +195,8 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
             onMark={(invitee) => setDialog({ kind: 'mark', invitee })}
           />
         )}
+        <MinutesCard meeting={meeting} />
+        <TasksCard meeting={meeting} />
       </Flex>
       {dialog?.kind === 'decline' ? (
         <ReasonModal
@@ -257,6 +263,17 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
       ) : null}
       {dialog?.kind === 'mark' ? <MarkAttendanceModal meeting={meeting} invitee={dialog.invitee} onClose={close} /> : null}
       {dialog?.kind === 'scan' ? <ScanPersonalModal meeting={meeting} onClose={close} /> : null}
+      {dialog?.kind === 'reopenAttendance' ? (
+        <ReasonModal
+          title="Mở lại điểm danh"
+          label="Lý do mở lại"
+          okText="Mở lại"
+          description="Người đã được ghi Vắng khi chốt vẫn là Vắng: thư ký sửa điểm danh từng người rồi chốt lại. Người tổ chức, chủ trì, thư ký thấy lý do mở lại."
+          success="Đã mở lại điểm danh."
+          submit={(text) => meetingsApi.reopenAttendance(s.id, text)}
+          onClose={close}
+        />
+      ) : null}
       {dialog?.kind === 'rejectSubstitute' ? (
         <ReasonModal
           title={`Không đồng ý người dự thay ${dialog.invitee.substituteName ?? ''}`}

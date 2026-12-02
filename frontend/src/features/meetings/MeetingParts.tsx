@@ -2,6 +2,8 @@ import { Form, Select, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useDepartments } from '../../api/admin'
 import {
+  MEETING_MINUTES_STATUS_COLORS,
+  MEETING_MINUTES_STATUS_LABELS,
   MEETING_RESPONSE_COLORS,
   MEETING_RESPONSE_LABELS,
   MEETING_ROOM_STATUS_COLORS,
@@ -23,7 +25,7 @@ export function ResponseTag({ response }: { response: MeetingResponse }) {
   return <Tag color={MEETING_RESPONSE_COLORS[response]}>{MEETING_RESPONSE_LABELS[response]}</Tag>
 }
 
-/** Thẻ trạng thái của cuộc họp: đã hủy, đã kết thúc, họp mở, họp kín, định kỳ, phòng, có thay đổi. */
+/** Thẻ trạng thái của cuộc họp: đã hủy, đã kết thúc, họp mở, họp kín, định kỳ, phòng, có thay đổi, biên bản (quyết định 85c). */
 export function MeetingTags({ item }: { item: MeetingListItem }) {
   return (
     <Space size={4} wrap>
@@ -33,6 +35,11 @@ export function MeetingTags({ item }: { item: MeetingListItem }) {
       {item.seriesId ? <Tag title={item.seriesRule ?? undefined}>Định kỳ</Tag> : null}
       {item.status === 'Scheduled' ? <RoomStatusTag status={item.roomStatus} /> : null}
       {item.changed ? <Tag color="orange">Có thay đổi</Tag> : null}
+      {item.minutesStatus ? (
+        <Tag color={MEETING_MINUTES_STATUS_COLORS[item.minutesStatus]}>
+          Biên bản: {MEETING_MINUTES_STATUS_LABELS[item.minutesStatus].toLowerCase()}
+        </Tag>
+      ) : null}
     </Space>
   )
 }

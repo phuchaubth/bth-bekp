@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ATTENDANCE_DEVICE_HEADER } from './attendance'
-import { apiRequest } from './http'
+import { apiGetFile, apiRequest } from './http'
 
 /**
  * Phòng họp (quyết định 85a): mọi nhân viên tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), mời từng người, cả khoa/phòng, nhóm đặt sẵn
@@ -8,7 +8,10 @@ import { apiRequest } from './http'
  * ai cũng đăng ký được; họp định kỳ lặp theo tuần, tháng; họp kín ẩn tên với người không có tên trong cuộc họp. Thông báo trong phần
  * mềm: số việc cần chú ý trên menu và dải nhắc ở trang Tổng quan. Điểm danh họp (quyết định 85b): mã QR của cuộc họp trên màn hình
  * phòng họp hoặc máy chiếu (đổi mỗi 30 giây, quét bằng điện thoại đã đăng ký trong mạng bệnh viện), mã cá nhân thư ký quét, thư ký
- * điểm danh trên danh sách; mở 15 phút trước giờ họp, đến sau giờ họp quá số phút cho phép là đi trễ.
+ * điểm danh trên danh sách; mở 15 phút trước giờ họp, đến sau giờ họp quá số phút cho phép là đi trễ. Sau họp (quyết định 85c):
+ * thư ký chốt điểm danh (người chưa điểm danh thành vắng), mở lại phải ghi lý do; in, xuất danh sách dự họp; thư ký ghi biên bản, kết
+ * luận, đính kèm file, chủ trì duyệt (người có tên chỉ xem bản đã duyệt); giao việc có hạn cho người trong hoặc ngoài cuộc họp, người
+ * nhận ghi tiến độ, báo xong, người giao xác nhận hoặc trả lại.
  */
 export type MeetingKind = 'Invited' | 'Open'
 export type MeetingStatus = 'Scheduled' | 'Cancelled'
@@ -19,6 +22,9 @@ export type MeetingCheckInMethod = 'None' | 'RoomCode' | 'PersonalCode' | 'Secre
 export type MeetingResponse = 'Pending' | 'Accepted' | 'Declined' | 'Replaced'
 export type MeetingSubstituteStatus = 'None' | 'Pending' | 'Approved' | 'Rejected'
 export type MeetingRepeat = 'None' | 'Weekly' | 'Monthly'
+export type MeetingMinutesStatus = 'Draft' | 'Submitted' | 'Approved'
+export type MeetingTaskStatus = 'Assigned' | 'InProgress' | 'Reported' | 'Done' | 'Cancelled'
+export type MeetingTaskEventKind = 'Assigned' | 'Edited' | 'Progress' | 'Reported' | 'Returned' | 'Confirmed' | 'Cancelled'
 
 export const MEETING_KIND_LABELS: Record<MeetingKind, string> = {
   Invited: 'Họp mời',
@@ -94,7 +100,45 @@ export const MEETING_REPEAT_LABELS: Record<MeetingRepeat, string> = {
   Monthly: 'Hằng tháng',
 }
 
-/** Giới hạn của máy chủ (Meeting, MeetingRoom, MeetingGroup, MeetingSchedule). */
+export const MEETING_MINUTES_STATUS_LABELS: Record<MeetingMinutesStatus, string> = {
+  Draft: 'Bản nháp',
+  Submitted: 'Chờ chủ trì duyệt',
+  Approved: 'Đã duyệt',
+}
+
+export const MEETING_MINUTES_STATUS_COLORS: Record<MeetingMinutesStatus, string> = {
+  Draft: 'default',
+  Submitted: 'gold',
+  Approved: 'success',
+}
+
+export const MEETING_TASK_STATUS_LABELS: Record<MeetingTaskStatus, string> = {
+  Assigned: 'Mới giao',
+  InProgress: 'Đang làm',
+  Reported: 'Đã báo xong, chờ xác nhận',
+  Done: 'Đã hoàn thành',
+  Cancelled: 'Đã hủy',
+}
+
+export const MEETING_TASK_STATUS_COLORS: Record<MeetingTaskStatus, string> = {
+  Assigned: 'blue',
+  InProgress: 'processing',
+  Reported: 'gold',
+  Done: 'success',
+  Cancelled: 'default',
+}
+
+export const MEETING_TASK_EVENT_LABELS: Record<MeetingTaskEventKind, string> = {
+  Assigned: 'Giao việc',
+  Edited: 'Sửa việc',
+  Progress: 'Ghi tiến độ',
+  Reported: 'Báo xong',
+  Returned: 'Trả lại',
+  Confirmed: 'Xác nhận hoàn thành',
+  Cancelled: 'Hủy việc',
+}
+
+/** Giới hạn của máy chủ (Meeting, MeetingRoom, MeetingGroup, MeetingSchedule; sau họp: MeetingMinutes, MeetingTask, MeetingFile). */
 export const MEETING_LIMITS = {
   title: 200,
   content: 4000,
@@ -115,7 +159,24 @@ export const MEETING_LIMITS = {
   defaultLateAfterMinutes: 10,
   /** Điểm danh mở trước giờ họp (phút). */
   checkInOpensBefore: 15,
+  minutesBody: 20000,
+  minutesConclusion: 4000,
+  minutesNote: 500,
+  taskTitle: 500,
+  taskDetail: 2000,
+  taskNote: 1000,
+  /** Hạn hoàn thành tối đa (ngày kể từ hôm nay). */
+  taskMaxDueDays: 730,
+  /** Một file tối đa 10 MB; biên bản tối đa 20 file, mỗi việc tối đa 10 file. */
+  fileBytes: 10 * 1024 * 1024,
+  minutesFiles: 20,
+  taskFiles: 10,
+  fileName: 200,
 } as const
+
+/** Loại file đính kèm được nhận (máy chủ kiểm tra cả đuôi và nội dung đầu file). */
+export const MEETING_FILE_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png'] as const
+export const MEETING_FILE_ACCEPTED_TEXT = 'PDF, Word, Excel, PowerPoint, ảnh JPG, PNG'
 
 export interface MeetingMyRole {
   organizer: boolean
@@ -162,6 +223,13 @@ export interface MeetingListItem {
   changed: boolean
   /** Đề nghị cử người thay chờ người xem (chủ trì, thư ký) duyệt. */
   pendingSubstitutes: number
+  /** Đã chốt điểm danh (quyết định 85c). */
+  attendanceLocked: boolean
+  /**
+   * Trạng thái biên bản ở danh sách Cuộc họp của tôi: người tổ chức, chủ trì, thư ký thấy mọi trạng thái; người có tên khác chỉ thấy khi
+   * đã duyệt; chưa có biên bản (hoặc chưa được xem) thì null.
+   */
+  minutesStatus: MeetingMinutesStatus | null
 }
 
 export interface MeetingInvitee {
@@ -206,6 +274,14 @@ export interface MeetingCheckInInfo {
   present: number | null
   late: number | null
   absent: number | null
+  /** Thư ký (người tổ chức) đã chốt điểm danh (quyết định 85c): người chưa điểm danh thành vắng, không sửa điểm danh được nữa. */
+  locked: boolean
+  lockedAtUtc: string | null
+  lockedByName: string | null
+  /** Lý do mở lại điểm danh lần gần nhất (chỉ người tổ chức, chủ trì, thư ký thấy). */
+  reopenNote: string | null
+  reopenedByName: string | null
+  reopenedAtUtc: string | null
 }
 
 /** Thao tác người xem làm được (máy chủ quyết định). */
@@ -221,8 +297,124 @@ export interface MeetingActions {
   revokeRoom: boolean
   /** Mở mã điểm danh trên máy chiếu (người tổ chức, thư ký). */
   checkInCode: boolean
-  /** Điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh). */
+  /** Điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh, chưa chốt). */
   markAttendance: boolean
+  /** Sau họp (quyết định 85c): chốt điểm danh (người tổ chức, thư ký, sau giờ kết thúc); mở lại (thêm chủ trì). */
+  lockAttendance: boolean
+  reopenAttendance: boolean
+  /** In danh sách dự họp (PDF có cột ký tên), xuất Excel (người tổ chức, chủ trì, thư ký). */
+  exportAttendance: boolean
+  /** Ghi biên bản, đính kèm file (người tổ chức, thư ký; từ giờ họp; biên bản chưa gửi duyệt). */
+  writeMinutes: boolean
+  /** Duyệt hoặc trả lại biên bản chờ duyệt; mở lại biên bản đã duyệt (chủ trì). */
+  decideMinutes: boolean
+  reopenMinutes: boolean
+  /** In biên bản (người tổ chức, chủ trì, thư ký; người có tên khi đã duyệt). */
+  printMinutes: boolean
+  /** Giao việc (người tổ chức, chủ trì, thư ký; từ giờ họp). */
+  assignTasks: boolean
+}
+
+/** Biên bản cuộc họp: thư ký ghi, chủ trì duyệt. Lý do trả lại hoặc mở lại lần gần nhất ở `returnNote`. */
+export interface MeetingMinutes {
+  status: MeetingMinutesStatus
+  body: string | null
+  conclusion: string | null
+  writtenByName: string
+  updatedAtUtc: string
+  submittedByName: string | null
+  submittedAtUtc: string | null
+  returnNote: string | null
+  returnedByName: string | null
+  returnedAtUtc: string | null
+  approvedByName: string | null
+  approvedAtUtc: string | null
+}
+
+/** File đính kèm: kèm biên bản (`taskId` trống) hoặc của một việc. */
+export interface MeetingFile {
+  id: string
+  taskId: string | null
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedByName: string
+  uploadedAtUtc: string
+  /** Người xem bỏ được file. */
+  canDelete: boolean
+}
+
+export interface MeetingTaskEvent {
+  kind: MeetingTaskEventKind
+  note: string | null
+  byName: string
+  atUtc: string
+}
+
+/** Thao tác người xem làm được với một việc (máy chủ quyết định). */
+export interface MeetingTaskActions {
+  edit: boolean
+  cancel: boolean
+  confirm: boolean
+  return: boolean
+  progress: boolean
+  report: boolean
+  attach: boolean
+}
+
+/**
+ * Một việc giao sau họp. Họp kín mà người xem không có tên trong cuộc họp (người nhận ngoài cuộc họp): tên cuộc họp là "Họp kín"
+ * (`meetingHidden`). Danh sách việc không kèm lịch sử, file; xem một việc thì có đủ.
+ */
+export interface MeetingTask {
+  id: string
+  meetingId: string
+  meetingTitle: string
+  meetingHidden: boolean
+  meetingStartsAtUtc: string
+  title: string
+  detail: string | null
+  assigneeUserId: string
+  assigneeName: string
+  assigneeDepartmentName: string | null
+  /** Hạn hoàn thành (yyyy-MM-dd, giờ Việt Nam). */
+  dueDate: string
+  status: MeetingTaskStatus
+  overdue: boolean
+  /** Còn phải làm, hạn trong 2 ngày tới (kể cả hôm nay). */
+  dueSoon: boolean
+  /** Người nhận chưa mở việc. */
+  unseen: boolean
+  assignedByName: string
+  assignedAtUtc: string
+  lastNote: string | null
+  reportedAtUtc: string | null
+  confirmedByName: string | null
+  completedAtUtc: string | null
+  actions: MeetingTaskActions
+  events: MeetingTaskEvent[]
+  files: MeetingFile[]
+}
+
+/** Lượt tải file: gửi lần lượt `chunkCount` phần, mỗi phần `chunkBytes` byte (phần cuối ít hơn). */
+export interface MeetingUpload {
+  uploadId: string
+  chunkBytes: number
+  chunkCount: number
+}
+
+export interface AssignMeetingTasksInput {
+  title: string
+  detail: string | null
+  assigneeUserIds: string[]
+  /** yyyy-MM-dd */
+  dueDate: string
+}
+
+export interface UpdateMeetingTaskInput {
+  title: string
+  detail: string | null
+  dueDate: string
 }
 
 export interface Meeting {
@@ -243,6 +435,12 @@ export interface Meeting {
   invitees: MeetingInvitee[]
   actions: MeetingActions
   checkIn: MeetingCheckInInfo
+  /** Biên bản (người tổ chức, chủ trì, thư ký luôn thấy; người có tên khác chỉ khi đã duyệt). */
+  minutes: MeetingMinutes | null
+  /** File kèm biên bản (cùng điều kiện xem như biên bản). */
+  files: MeetingFile[] | null
+  /** Việc giao sau họp (người có tên trong cuộc họp). */
+  tasks: MeetingTask[] | null
 }
 
 export interface MeetingPerson {
@@ -311,6 +509,14 @@ export interface MeetingCounts {
   substitutesToDecide: number
   roomsRejected: number
   roomRequests: number
+  /** Sau họp (quyết định 85c): việc của tôi mới giao chưa xem, sắp đến hạn, quá hạn. */
+  tasksToDo: number
+  /** Việc đã báo xong chờ tôi xác nhận (người tổ chức, chủ trì, thư ký). */
+  tasksToConfirm: number
+  /** Biên bản chờ tôi duyệt (chủ trì). */
+  minutesToApprove: number
+  /** Cuộc họp đã kết thúc trong 14 ngày qua chưa chốt điểm danh (người tổ chức, thư ký). */
+  attendanceToLock: number
 }
 
 export interface MeetingInviteeSelection {
@@ -527,6 +733,37 @@ export const meetingsApi = {
     apiRequest<MeetingScanResult>(`${base}/${id}/attendance/scan`, { method: 'POST', body: input }),
   markAttendance: (id: string, inviteeId: string, input: MeetingAttendanceInput) =>
     apiRequest<Meeting>(`${base}/${id}/invitees/${inviteeId}/attendance`, { method: 'PUT', body: input }),
+  // ----- Sau họp (quyết định 85c) -----
+  lockAttendance: (id: string) => apiRequest<Meeting>(`${base}/${id}/attendance/lock`, { method: 'POST' }),
+  reopenAttendance: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/attendance/reopen`, { method: 'POST', body: { note } }),
+  attendancePdf: (id: string) => apiGetFile(`${base}/${id}/attendance/pdf`),
+  attendanceExcel: (id: string) => apiGetFile(`${base}/${id}/attendance/excel`),
+  saveMinutes: (id: string, body: string | null, conclusion: string | null) =>
+    apiRequest<Meeting>(`${base}/${id}/minutes`, { method: 'PUT', body: { body, conclusion } }),
+  submitMinutes: (id: string) => apiRequest<Meeting>(`${base}/${id}/minutes/submit`, { method: 'POST' }),
+  approveMinutes: (id: string) => apiRequest<Meeting>(`${base}/${id}/minutes/approve`, { method: 'POST' }),
+  returnMinutes: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/minutes/return`, { method: 'POST', body: { note } }),
+  reopenMinutes: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/minutes/reopen`, { method: 'POST', body: { note } }),
+  minutesPdf: (id: string) => apiGetFile(`${base}/${id}/minutes/pdf`),
+  startUpload: (id: string, fileName: string, size: number, taskId: string | null) =>
+    apiRequest<MeetingUpload>(`${base}/${id}/uploads`, { method: 'POST', body: { fileName, size, taskId } }),
+  /** Một phần của file, mã hóa Base64 (mỗi phần dưới 1 MB: IIS, Kestrel giới hạn 2 MB mỗi yêu cầu). */
+  uploadChunk: (uploadId: string, index: number, content: string) =>
+    apiRequest<MeetingUpload>(`${base}/uploads/${uploadId}/chunks/${index}`, { method: 'PUT', body: { content } }),
+  completeUpload: (uploadId: string) => apiRequest<MeetingFile>(`${base}/uploads/${uploadId}/complete`, { method: 'POST' }),
+  downloadFile: (fileId: string) => apiGetFile(`${base}/files/${fileId}`),
+  deleteFile: (fileId: string) => apiRequest<void>(`${base}/files/${fileId}`, { method: 'DELETE' }),
+  assignTasks: (id: string, input: AssignMeetingTasksInput) => apiRequest<MeetingTask[]>(`${base}/${id}/tasks`, { method: 'POST', body: input }),
+  /** Việc của tôi (`assigned` sai) hoặc việc tôi giao, theo dõi (`assigned` đúng). */
+  tasks: (assigned: boolean, signal?: AbortSignal) => apiRequest<MeetingTask[]>(`${base}/tasks?assigned=${assigned}`, { signal }),
+  task: (taskId: string, signal?: AbortSignal) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}`, { signal }),
+  updateTask: (taskId: string, input: UpdateMeetingTaskInput) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}`, { method: 'PUT', body: input }),
+  seeTask: (taskId: string) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/seen`, { method: 'POST' }),
+  progressTask: (taskId: string, note: string | null) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/progress`, { method: 'POST', body: { note } }),
+  reportTask: (taskId: string, note: string | null) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/report`, { method: 'POST', body: { note } }),
+  confirmTask: (taskId: string, note: string | null) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/confirm`, { method: 'POST', body: { note } }),
+  returnTask: (taskId: string, note: string | null) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/return`, { method: 'POST', body: { note } }),
+  cancelTask: (taskId: string, note: string | null) => apiRequest<MeetingTask>(`${base}/tasks/${taskId}/cancel`, { method: 'POST', body: { note } }),
 }
 
 export const meetingKeys = {
@@ -545,6 +782,8 @@ export const meetingKeys = {
   myCode: ['meetings', 'my-code'] as const,
   screen: ['meetings', 'screen'] as const,
   checkInCode: (id: string) => ['meetings', 'checkin-code', id] as const,
+  tasks: (assigned: boolean) => ['meetings', 'tasks', assigned] as const,
+  task: (taskId: string) => ['meetings', 'task', taskId] as const,
 }
 
 /** Số việc cần chú ý: cập nhật mỗi phút để số trên menu và dải nhắc ở trang Tổng quan theo kịp lời mời mới. */
@@ -606,4 +845,14 @@ export function useMeeting(id: string) {
 
 export function useMeetingScreenAccounts(enabled = true) {
   return useQuery({ queryKey: meetingKeys.screenAccounts, queryFn: ({ signal }) => meetingsApi.screenAccounts(signal), enabled })
+}
+
+/** Việc của tôi hoặc việc tôi giao (trang Việc sau họp). */
+export function useMeetingTasks(assigned: boolean) {
+  return useQuery({ queryKey: meetingKeys.tasks(assigned), queryFn: ({ signal }) => meetingsApi.tasks(assigned, signal) })
+}
+
+/** Một việc kèm lịch sử, file (ngăn chi tiết việc). */
+export function useMeetingTask(taskId: string) {
+  return useQuery({ queryKey: meetingKeys.task(taskId), queryFn: ({ signal }) => meetingsApi.task(taskId, signal) })
 }

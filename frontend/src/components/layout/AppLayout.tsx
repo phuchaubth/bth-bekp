@@ -79,7 +79,8 @@ export function AppLayout() {
 
   const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
   // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
-  // cuộc họp có thay đổi chưa xem; Phòng HCQT: đặt phòng chờ duyệt).
+  // cuộc họp có thay đổi chưa xem; Phòng HCQT: đặt phòng chờ duyệt). Quyết định 85c: biên bản chờ chủ trì duyệt, cuộc họp chưa chốt điểm
+  // danh; việc sau họp mới giao, sắp đến hạn, quá hạn và việc đã báo xong chờ xác nhận.
   const usesMeetings = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
   const meetingCounts = useMeetingCounts(usesMeetings).data
   const badges = useMemo(
@@ -87,7 +88,13 @@ export function AppLayout() {
       meetingCounts
         ? {
             '/phong-hop/cua-toi':
-              meetingCounts.pendingInvitations + meetingCounts.substitutesToDecide + meetingCounts.roomsRejected + meetingCounts.changed,
+              meetingCounts.pendingInvitations +
+              meetingCounts.substitutesToDecide +
+              meetingCounts.roomsRejected +
+              meetingCounts.changed +
+              meetingCounts.minutesToApprove +
+              meetingCounts.attendanceToLock,
+            '/phong-hop/viec-sau-hop': meetingCounts.tasksToDo + meetingCounts.tasksToConfirm,
             '/phong-hop/duyet-phong': meetingCounts.roomRequests,
           }
         : undefined,

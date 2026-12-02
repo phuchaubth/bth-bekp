@@ -176,12 +176,14 @@ export const navItems: NavItem[] = [
   },
   {
     // Quyết định 85a: cuộc họp (mời, trả lời, cử người thay, họp mở, họp định kỳ), lịch phòng họp; Phòng HCQT duyệt đặt phòng, quản lý
-    // phòng họp và nhóm mời. "/phong-hop" chỉ là khóa của nhóm; trang tạo, sửa, chi tiết cuộc họp (/phong-hop/cua-toi/...) nằm ở routes.tsx.
+    // phòng họp và nhóm mời. Quyết định 85c: việc giao sau họp. "/phong-hop" chỉ là khóa của nhóm; trang tạo, sửa, chi tiết cuộc họp
+    // (/phong-hop/cua-toi/...) nằm ở routes.tsx.
     path: '/phong-hop',
     label: 'Phòng họp',
     icon: <TeamOutlined />,
     children: [
       { path: '/phong-hop/cua-toi', label: 'Cuộc họp của tôi', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/viec-sau-hop', label: 'Việc sau họp', permission: MEETING_PERMISSIONS },
       { path: '/phong-hop/lich-phong', label: 'Lịch phòng họp', permission: MEETING_PERMISSIONS },
       { path: '/phong-hop/diem-danh', label: 'Điểm danh họp', permission: MEETING_PERMISSIONS },
       { path: '/phong-hop/duyet-phong', label: 'Duyệt đặt phòng', permission: Permissions.MeetingsManage },

@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MEETING_KIND_LABELS, meetingsApi, useMeetingCounts, useMyMeetings, useOpenMeetings, type MeetingListItem } from '../../api/meetings'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
+import { afterMeetingNotes } from './meetingAfter'
 import { API_DATE, attendanceText, meetingPath, meetingPlace, meetingWhen, myRoleText, NEW_MEETING_PATH } from './meetingHelpers'
 import { useMeetingSaved } from './meetingMutations'
 import { MeetingTags, MyResponse } from './MeetingParts'
@@ -17,7 +18,8 @@ const RANGE_DAYS = 60
 
 /**
  * Cuộc họp của tôi (quyết định 85a): cuộc họp tôi tổ chức, chủ trì, làm thư ký hoặc được mời (sắp tới, đã qua), họp mở để đăng ký;
- * dải nhắc lời mời chưa trả lời, đề nghị cử người thay chờ tôi duyệt, phòng không được duyệt.
+ * dải nhắc lời mời chưa trả lời, đề nghị cử người thay chờ tôi duyệt, phòng không được duyệt. Quyết định 85c: nhắc cuộc họp đã kết thúc
+ * chưa chốt điểm danh (người tổ chức, thư ký), biên bản chờ chủ trì duyệt; danh sách có trạng thái biên bản.
  */
 export function MyMeetingsPage() {
   const [params, setParams] = useSearchParams()
@@ -41,6 +43,8 @@ export function MyMeetingsPage() {
     counts && counts.substitutesToDecide > 0 ? `${counts.substitutesToDecide} đề nghị cử người thay chờ bạn duyệt` : null,
     counts && counts.roomsRejected > 0 ? `${counts.roomsRejected} cuộc họp không được duyệt phòng (đổi phòng, giờ hoặc nhập địa điểm khác)` : null,
     counts && counts.changed > 0 ? `${counts.changed} cuộc họp có thay đổi bạn chưa xem` : null,
+    counts && counts.attendanceToLock > 0 ? `${counts.attendanceToLock} cuộc họp đã kết thúc chưa chốt điểm danh (tab Đã qua)` : null,
+    counts && counts.minutesToApprove > 0 ? `${counts.minutesToApprove} biên bản chờ bạn duyệt` : null,
   ].filter(Boolean)
 
   return (
@@ -129,6 +133,11 @@ function MeetingTable({ rows, loading, view }: { rows: MeetingListItem[]; loadin
                   {row.pendingSubstitutes} đề nghị cử người thay chờ duyệt
                 </Typography.Text>
               ) : null}
+              {afterMeetingNotes(row).map((note) => (
+                <Typography.Text key={note} type="warning" style={{ fontSize: 12 }}>
+                  {note}
+                </Typography.Text>
+              ))}
             </Space>
           ),
         },

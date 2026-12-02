@@ -1,6 +1,15 @@
-import { CheckCircleOutlined, DesktopOutlined, ExclamationCircleOutlined, ScanOutlined } from '@ant-design/icons'
+import {
+  CheckCircleOutlined,
+  DesktopOutlined,
+  ExclamationCircleOutlined,
+  FileExcelOutlined,
+  FilePdfOutlined,
+  LockOutlined,
+  ScanOutlined,
+  UnlockOutlined,
+} from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Flex, Form, Input, Modal, Radio, Space, Tag, TimePicker, Typography } from 'antd'
+import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Radio, Space, Tag, TimePicker, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -8,13 +17,18 @@ import {
   MEETING_ATTENDANCE_LABELS,
   MEETING_CHECKIN_METHOD_LABELS,
   MEETING_LIMITS,
+  meetingKeys,
   meetingsApi,
   type Meeting,
   type MeetingAttendance,
   type MeetingInvitee,
   type MeetingInviteeAttendance,
 } from '../../api/meetings'
+import { saveBlob } from '../../utils/download'
+import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
+import { PdfModal } from '../nursing/NursingReportFields'
+import { meetingDocumentName } from './meetingAfter'
 import { checkInColor, checkInText, MEETING_CHECKIN_PATH, meetingCodePath, parsePersonalQr } from './meetingCheckIn'
 import { meetingFormErrors, useMeetingSaved } from './meetingMutations'
 
@@ -48,11 +62,29 @@ export function CheckInCell({ attendance }: { attendance: MeetingInviteeAttendan
 
 /**
  * Điểm danh của cuộc họp (quyết định 85b): người tổ chức, chủ trì, thư ký thấy số người có mặt, đi trễ, vắng; người tổ chức, thư ký mở
- * mã điểm danh trên máy chiếu, quét mã cá nhân. Người dự thấy điểm danh của mình và đường dẫn tới trang Điểm danh họp.
+ * mã điểm danh trên máy chiếu, quét mã cá nhân. Người dự thấy điểm danh của mình và đường dẫn tới trang Điểm danh họp. Sau họp (quyết
+ * định 85c): người tổ chức, thư ký chốt điểm danh sau giờ kết thúc (người chưa điểm danh thành vắng); thư ký hoặc chủ trì mở lại (ghi lý
+ * do, `onReopen`); người tổ chức, chủ trì, thư ký in danh sách dự họp (PDF có cột ký tên, in được cả trước giờ họp), xuất Excel.
  */
-export function CheckInCard({ meeting, onScan }: { meeting: Meeting; onScan: () => void }) {
+export function CheckInCard({ meeting, onScan, onReopen }: { meeting: Meeting; onScan: () => void; onReopen: () => void }) {
   const navigate = useNavigate()
+  const { message } = App.useApp()
+  const saved = useMeetingSaved()
+  const [pdfOpen, setPdfOpen] = useState(false)
   const { summary: s, actions, checkIn } = meeting
+  const lock = useMutation({
+    mutationFn: () => meetingsApi.lockAttendance(s.id),
+    onSuccess: (result) => {
+      saved(result)
+      void message.success('Đã chốt điểm danh.')
+    },
+    onError: (error) => void message.error(errorMessage(error)),
+  })
+  const excel = useMutation({
+    mutationFn: () => meetingsApi.attendanceExcel(s.id),
+    onSuccess: (file) => saveBlob(file.blob, file.fileName),
+    onError: (error) => void message.error(errorMessage(error)),
+  })
   if (s.status === 'Cancelled' || s.hidden || (!s.me.invited && !s.me.organizer)) {
     return null
   }
@@ -77,11 +109,55 @@ export function CheckInCard({ meeting, onScan }: { meeting: Meeting; onScan: () 
             <Space size={8} wrap>
               <Typography.Text>Điểm danh của tôi:</Typography.Text>
               <CheckInTag attendance={{ status: s.me.attendance ?? 'NotChecked', checkedInAtUtc: s.me.checkedInAtUtc, lateMinutes: s.me.lateMinutes }} />
-              {checkIn.open && s.me.attendance !== 'Present' ? <Link to={MEETING_CHECKIN_PATH}>Điểm danh</Link> : null}
+              {checkIn.open && !checkIn.locked && s.me.attendance !== 'Present' ? <Link to={MEETING_CHECKIN_PATH}>Điểm danh</Link> : null}
             </Space>
+          ) : null}
+          {checkIn.locked ? (
+            <Space size={8} wrap>
+              <Tag icon={<LockOutlined />} color="blue">
+                Đã chốt điểm danh
+              </Tag>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {[checkIn.lockedByName, checkIn.lockedAtUtc ? formatDateTime(checkIn.lockedAtUtc) : null].filter(Boolean).join(', ')}
+              </Typography.Text>
+            </Space>
+          ) : null}
+          {!checkIn.locked && checkIn.reopenNote ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Đã mở lại điểm danh ({[checkIn.reopenedByName, checkIn.reopenedAtUtc ? formatDateTime(checkIn.reopenedAtUtc) : null].filter(Boolean).join(', ')}):{' '}
+              {checkIn.reopenNote}
+            </Typography.Text>
           ) : null}
         </Space>
         <Space wrap>
+          {actions.lockAttendance ? (
+            <Popconfirm
+              title="Chốt điểm danh?"
+              description={`Người chưa điểm danh${notChecked > 0 ? ` (${notChecked} người)` : ''} được ghi Vắng; sau khi chốt không sửa điểm danh được (thư ký hoặc chủ trì mở lại được, phải ghi lý do).`}
+              okText="Chốt điểm danh"
+              cancelText="Không"
+              onConfirm={() => lock.mutate()}
+            >
+              <Button type="primary" icon={<LockOutlined />} loading={lock.isPending}>
+                Chốt điểm danh
+              </Button>
+            </Popconfirm>
+          ) : null}
+          {actions.reopenAttendance ? (
+            <Button icon={<UnlockOutlined />} onClick={onReopen}>
+              Mở lại điểm danh
+            </Button>
+          ) : null}
+          {actions.exportAttendance ? (
+            <>
+              <Button icon={<FilePdfOutlined />} onClick={() => setPdfOpen(true)}>
+                In danh sách dự họp
+              </Button>
+              <Button icon={<FileExcelOutlined />} loading={excel.isPending} onClick={() => excel.mutate()}>
+                Xuất Excel
+              </Button>
+            </>
+          ) : null}
           {actions.checkInCode ? (
             <Button icon={<DesktopOutlined />} onClick={() => void navigate(meetingCodePath(s.id))}>
               Mở mã điểm danh (máy chiếu)
@@ -94,6 +170,14 @@ export function CheckInCard({ meeting, onScan }: { meeting: Meeting; onScan: () 
           ) : null}
         </Space>
       </Flex>
+      <PdfModal
+        open={pdfOpen}
+        title={`Danh sách dự họp: ${s.title}`}
+        fileName={meetingDocumentName('danh-sach-du-hop', s.startsAtUtc, 'pdf')}
+        queryKey={[...meetingKeys.detail(s.id), 'attendance', checkIn.locked, checkIn.present ?? 0, checkIn.absent ?? 0, meeting.invitees.length]}
+        load={() => meetingsApi.attendancePdf(s.id).then((file) => file.blob)}
+        onClose={() => setPdfOpen(false)}
+      />
     </Card>
   )
 }

@@ -2727,7 +2727,7 @@ Phần sau của chấm công (chưa có ở phiên bản này): máy chấm cô
 
 ## 16. Phòng họp
 
-Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gửi giấy mời và gọi điện hỏi người dự: ai cũng tạo cuộc họp và đặt phòng, Phòng HCQT duyệt phòng; người được mời trả lời ngay trên phần mềm; chủ trì, thư ký thấy ai tham dự, ai vắng, ai cử người thay.
+Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gửi giấy mời và gọi điện hỏi người dự: ai cũng tạo cuộc họp và đặt phòng, Phòng HCQT duyệt phòng; người được mời trả lời ngay trên phần mềm; chủ trì, thư ký thấy ai tham dự, ai vắng, ai cử người thay. Sau họp (quyết định 85c), thư ký chốt điểm danh, ghi biên bản cho chủ trì duyệt; việc giao sau họp có người thực hiện, có hạn và được theo dõi đến khi xác nhận xong.
 
 | Ai | Làm gì | Ở đâu (menu **Phòng họp**) |
 |---|---|---|
@@ -2736,6 +2736,10 @@ Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gử
 | Chủ trì và thư ký của cuộc họp | Đồng ý hoặc không đồng ý người dự thay | Trang của cuộc họp |
 | Người dự họp | Điểm danh: quét mã QR tại phòng họp bằng điện thoại đã đăng ký, hoặc mở mã cá nhân để thư ký quét (quyết định 85b) | **Điểm danh họp** |
 | Người tổ chức và thư ký của cuộc họp | Mở mã điểm danh trên máy chiếu, quét mã cá nhân, điểm danh từng người trên danh sách; chủ trì xem số người có mặt | Trang của cuộc họp, thẻ **Điểm danh** |
+| Người tổ chức và thư ký của cuộc họp | Chốt điểm danh sau giờ họp; ghi biên bản, đính kèm file, gửi chủ trì duyệt (quyết định 85c) | Trang của cuộc họp, thẻ **Điểm danh**, **Biên bản cuộc họp** |
+| Chủ trì của cuộc họp | Duyệt, trả lại, mở lại biên bản | Trang của cuộc họp, thẻ **Biên bản cuộc họp** |
+| Người tổ chức, chủ trì, thư ký của cuộc họp | Mở lại điểm danh đã chốt (ghi lý do); in danh sách dự họp (PDF có cột ký tên), xuất Excel; giao việc sau họp, xác nhận hoàn thành, trả lại, sửa, hủy việc | Trang của cuộc họp; **Việc sau họp** |
+| Người nhận việc (trong hoặc ngoài cuộc họp) | Ghi tiến độ, báo xong kèm kết quả và file | **Việc sau họp** |
 | Phòng HCQT (quyền `meetings.manage`; vai trò **Phòng HCQT (phòng họp)**) | Duyệt, không duyệt đặt phòng, thu hồi phòng đã duyệt; danh mục phòng họp, gán màn hình cho phòng; nhóm mời dự họp đặt sẵn | **Duyệt đặt phòng**, **Phòng họp và nhóm mời** |
 | Màn hình tại phòng họp (vai trò **Màn hình phòng họp**) | Hiện lịch trong ngày của phòng và mã QR điểm danh của cuộc họp đang diễn ra | Trang màn hình toàn màn hình (mục 16.9) |
 
@@ -2751,8 +2755,8 @@ Quy ước chung:
 ### 16.1. Cuộc họp của tôi
 
 1. Bấm **Phòng họp → Cuộc họp của tôi**. Thẻ **Sắp tới** có các cuộc họp trong 60 ngày tới mà bạn tổ chức, chủ trì, làm thư ký hoặc được mời; thẻ **Đã qua** có các cuộc họp trong 60 ngày qua.
-2. Mỗi dòng ghi thời gian, tên cuộc họp (bấm để mở), các thẻ (**Họp mở**, **Họp kín**, **Định kỳ**, **Chờ duyệt phòng**, **Đã duyệt phòng**, **Không được duyệt phòng**, **Có thay đổi**, **Đã hủy**), địa điểm, đơn vị tổ chức và chủ trì, cột **Của tôi** (vai trò của bạn và câu trả lời).
-3. Có việc cần làm thì dải vàng ở đầu trang ghi **Cần chú ý**: lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, cuộc họp không được duyệt phòng, cuộc họp có thay đổi.
+2. Mỗi dòng ghi thời gian, tên cuộc họp (bấm để mở), các thẻ (**Họp mở**, **Họp kín**, **Định kỳ**, **Chờ duyệt phòng**, **Đã duyệt phòng**, **Không được duyệt phòng**, **Có thay đổi**, **Đã hủy**, trạng thái biên bản như **Biên bản: đã duyệt**), địa điểm, đơn vị tổ chức và chủ trì, cột **Của tôi** (vai trò của bạn, câu trả lời, việc chờ bạn: **Chưa chốt điểm danh**, **Biên bản chờ bạn duyệt**). Người dự chỉ thấy thẻ biên bản khi biên bản đã duyệt.
+3. Có việc cần làm thì dải vàng ở đầu trang ghi **Cần chú ý**: lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, cuộc họp không được duyệt phòng, cuộc họp có thay đổi, cuộc họp đã kết thúc chưa chốt điểm danh (mục 16.10), biên bản chờ bạn duyệt (mục 16.11).
 4. Thẻ **Họp mở để đăng ký**: các họp mở sắp tới, số người đã có và số chỗ còn (ví dụ *Đã có 12/50 người (còn 38 chỗ)*). Bấm **Đăng ký dự họp** (hết chỗ thì nút ghi **Đã đủ chỗ**); đã đăng ký thì bấm **Hủy đăng ký** nếu không dự được.
 
 ![Cuộc họp của tôi](huong-dan-su-dung/ph-01-cuoc-hop-cua-toi.png)
@@ -2891,7 +2895,64 @@ Màn hình tự cập nhật; mất mạng quá 90 giây thì báo **Mất kết
 
 *Hình 16.11. Màn hình tại phòng họp: giao ban đang mở điểm danh, mã QR đổi mỗi 30 giây, lịch trong ngày của phòng (giả lập).*
 
-Phần sau của phòng họp (chưa có ở phiên bản này): chốt điểm danh, biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
+### 16.10. Chốt điểm danh, in và xuất danh sách dự họp
+
+Sau giờ kết thúc cuộc họp, người tổ chức hoặc thư ký chốt điểm danh (quyết định 85c) ở thẻ **Điểm danh** của trang cuộc họp:
+
+1. Xem lại bảng **Người có tên**: ai có mặt mà chưa điểm danh thì bấm **Điểm danh** ở dòng của người đó, chọn **Có mặt** (mục 16.8).
+2. Bấm **Chốt điểm danh**. Lời nhắc ghi số người chưa điểm danh sẽ được ghi **Vắng**; bấm **Chốt điểm danh** lần nữa để chốt. Người chưa điểm danh thành **Vắng** với ghi chú *Không điểm danh*; người đã báo vắng thì ghi chú *Đã báo vắng* kèm lý do.
+3. Thẻ **Điểm danh** có dấu **Đã chốt điểm danh** (người chốt, giờ chốt); nút **Điểm danh** ở từng dòng ẩn đi, không ai sửa điểm danh được nữa.
+4. Cần sửa sau khi chốt (ví dụ người có mặt quên điểm danh): thư ký, người tổ chức hoặc chủ trì bấm **Mở lại điểm danh**, ghi **Lý do mở lại** (bắt buộc), bấm **Mở lại**. Người đã được ghi **Vắng** khi chốt vẫn là **Vắng**: thư ký sửa từng người rồi chốt lại. Thẻ **Điểm danh** ghi lý do, người mở lại và giờ mở lại.
+5. Cuộc họp kết thúc trong 14 ngày qua mà chưa chốt điểm danh thì người tổ chức, thư ký thấy số trên menu **Cuộc họp của tôi**, dải **Cần chú ý** và chữ **Chưa chốt điểm danh** ở cột **Của tôi**.
+
+**In và xuất danh sách dự họp** (người tổ chức, chủ trì, thư ký; cuộc họp chưa hủy), ở thẻ **Điểm danh**:
+
+- **In danh sách dự họp**: mở bản PDF (A4 dọc) **Danh sách thành viên dự họp**: tên cuộc họp, thời gian, địa điểm, chủ trì, thư ký, bảng người có tên (họ tên, khoa/phòng, điểm danh, ghi chú, cột **Ký tên**), chỗ ký của chủ trì và thư ký. In trước giờ họp để lấy chữ ký trên giấy, hoặc in sau khi chốt để lưu hồ sơ (bản in ghi đã chốt điểm danh hay chưa). Bấm **Tải PDF** để lưu file, ví dụ `danh-sach-du-hop-20261202-0800.pdf`.
+- **Xuất Excel**: tải file `danh-sach-du-hop-….xlsx` có từng người: khoa/phòng, mời theo cách nào, câu trả lời, điểm danh, giờ đến, số phút đi trễ, cách điểm danh, người ghi, ghi chú.
+
+### 16.11. Biên bản cuộc họp và file đính kèm
+
+Thư ký ghi biên bản, chủ trì duyệt (quyết định 85c). Biên bản ghi được từ giờ bắt đầu cuộc họp. Bản nháp và bản chờ duyệt chỉ người tổ chức, chủ trì, thư ký xem được; biên bản đã duyệt thì mọi người có tên trong cuộc họp xem được, kể cả file đính kèm.
+
+**Thư ký (hoặc người tổ chức)**, ở thẻ **Biên bản cuộc họp** của trang cuộc họp:
+
+1. Gõ **Nội dung cuộc họp** (diễn biến, ý kiến; tối đa 20.000 ký tự) và **Kết luận** (tối đa 4.000 ký tự). Bấm **Lưu nháp** để lưu dần.
+2. **File đính kèm** (báo cáo, tờ trình, ảnh…): bấm **Đính kèm file**, chọn một hoặc nhiều file (PDF, Word, Excel, PowerPoint, ảnh JPG, PNG; tối đa 10 MB mỗi file, 20 file mỗi biên bản). Thanh tiến độ ghi file đang tải. Bấm tên file để tải về; bấm nút thùng rác ở dòng của file rồi **Bỏ file** để bỏ (chỉ khi biên bản đang là bản nháp). Chưa có biên bản thì đính kèm file cũng tạo bản nháp.
+3. Viết xong thì bấm **Gửi chủ trì duyệt**, rồi bấm **Gửi duyệt** để xác nhận. Phải có nội dung và kết luận (ô còn trống báo đỏ). Biên bản thành **Chờ chủ trì duyệt**; thư ký không sửa được nữa.
+
+**Chủ trì**:
+
+1. Biên bản chờ duyệt có số trên menu **Cuộc họp của tôi**, dải **Cần chú ý** và chữ **Biên bản chờ bạn duyệt** ở cột **Của tôi**. Mở cuộc họp, đọc biên bản ở thẻ **Biên bản cuộc họp** (dải xanh ghi **Biên bản chờ bạn duyệt**).
+2. Đồng ý: bấm **Duyệt biên bản**, rồi bấm **Duyệt** để xác nhận. Biên bản khóa lại; mọi người có tên trong cuộc họp xem được biên bản và file đính kèm.
+3. Cần sửa: bấm **Trả lại**, ghi **Lý do trả lại** (bắt buộc), bấm **Trả lại**. Biên bản về bản nháp; thư ký thấy dải vàng **Chủ trì yêu cầu sửa biên bản: …**, sửa rồi gửi lại.
+4. Biên bản đã duyệt cần sửa: bấm **Mở lại biên bản**, ghi **Lý do mở lại** (bắt buộc), bấm **Mở lại**. Biên bản về bản nháp; người dự không xem được nữa cho đến khi chủ trì duyệt lại.
+
+**In biên bản**: người xem được biên bản bấm **In biên bản** để mở bản PDF: thời gian, địa điểm, đơn vị tổ chức; thành phần (chủ trì, thư ký, số người có mặt, tên người có mặt, người vắng); nội dung; kết luận; việc giao sau họp (nội dung, người thực hiện, hạn); tài liệu kèm theo; chỗ ký của thư ký và chủ trì. Bản nháp và bản chờ duyệt in ra có ghi trạng thái ở đầu trang. Bấm **Tải PDF** để lưu file, ví dụ `bien-ban-hop-20261202-0800.pdf`.
+
+### 16.12. Việc sau họp
+
+Người tổ chức, chủ trì, thư ký giao việc sau họp; người nhận làm, báo xong; người giao xác nhận hoàn thành (quyết định 85c). Mọi người có tên trong cuộc họp xem được các việc ở thẻ **Việc sau họp** của trang cuộc họp; mỗi thao tác được ghi vào **Lịch sử** của việc.
+
+**Giao việc** (người tổ chức, chủ trì, thư ký; từ giờ bắt đầu cuộc họp):
+
+1. Ở thẻ **Việc sau họp** của trang cuộc họp, bấm **Giao việc**.
+2. Nhập **Nội dung công việc**, **Yêu cầu chi tiết** (không bắt buộc), chọn **Người thực hiện** (một hoặc nhiều người, trong hoặc ngoài cuộc họp; gõ họ tên để tìm), **Hạn hoàn thành** (từ hôm nay đến 2 năm sau), bấm **Giao việc**.
+3. Giao cho nhiều người thì mỗi người nhận một việc riêng. Một cuộc họp giao tối đa 300 việc.
+
+**Người nhận việc**:
+
+1. Việc mới giao chưa xem, việc sắp đến hạn (còn từ 0 đến 2 ngày) và việc quá hạn có số trên menu **Việc sau họp** và dải nhắc ở trang Tổng quan.
+2. Bấm **Phòng họp → Việc sau họp**, thẻ **Việc của tôi**. Bấm tên việc để mở: nội dung, cuộc họp, hạn, người giao, yêu cầu chi tiết, file, lịch sử. Mở việc mới thì thẻ **Mới** mất đi (người giao thấy người nhận đã xem).
+3. **Ghi tiến độ**: ghi phần việc đã làm vào ô **Tiến độ** (bắt buộc), bấm **Lưu**; việc thành **Đang làm**.
+4. **Báo xong**: đính kèm file kết quả trước nếu có (bấm **Đính kèm file** trong việc; tối đa 10 file mỗi việc), bấm **Báo xong**, ghi **Kết quả thực hiện** (bắt buộc), bấm **Báo xong**; việc thành **Đã báo xong, chờ xác nhận**.
+5. Người giao trả lại thì việc về **Đang làm**, dải vàng ghi **Người giao trả lại việc: …**; làm tiếp rồi báo xong lại.
+
+**Người giao** (người tổ chức, chủ trì, thư ký của cuộc họp), thẻ **Việc tôi giao, theo dõi** có mọi việc của các cuộc họp bạn tổ chức, chủ trì, làm thư ký:
+
+- Việc đã báo xong có số trên menu **Việc sau họp**. Mở việc, bấm **Xác nhận hoàn thành** (ghi chú không bắt buộc), bấm **Xác nhận**; hoặc bấm **Trả lại**, ghi **Lý do trả lại**, bấm **Trả lại**. **Xác nhận hoàn thành** dùng được cả khi người nhận chưa báo xong trên phần mềm.
+- **Sửa việc**: đổi nội dung, yêu cầu chi tiết, hạn của việc chưa xong. **Hủy việc**: ghi **Lý do hủy việc**.
+
+Thẻ trạng thái của việc: **Mới giao**, **Đang làm**, **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**; kèm **Quá hạn** (đỏ), **Sắp đến hạn** (cam), **Mới** (việc của bạn chưa xem) hoặc **Người nhận chưa xem**. Ô **Trạng thái** lọc **Chưa xong** (mặc định, gồm cả việc chờ xác nhận), **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**, **Tất cả**; bảng xếp theo hạn, việc gần hạn trước.
 
 ---
 

@@ -16,6 +16,7 @@ import type {
 import { Permissions } from '../../auth/permissions'
 import { dialogTitled, lastCall } from '../../test/equipmentFixtures'
 import { baseRoutes, departments, session } from '../../test/fixtures'
+import { LIST_AFTER, NO_AFTER_ACTIONS, NO_AFTER_COUNTS, NO_AFTER_MEETING, NOT_LOCKED } from '../../test/meetingFixtures'
 import { mockApi, noContent, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { describeRepeat, meetingWhen, repeatDates, weekStart } from './meetingHelpers'
@@ -46,6 +47,7 @@ const counts = (overrides: Partial<MeetingCounts> = {}): MeetingCounts => ({
   substitutesToDecide: 0,
   roomsRejected: 0,
   roomRequests: 0,
+  ...NO_AFTER_COUNTS,
   ...overrides,
 })
 
@@ -107,6 +109,7 @@ const item = (overrides: Partial<MeetingListItem> = {}): MeetingListItem => ({
   },
   changed: false,
   pendingSubstitutes: 0,
+  ...LIST_AFTER,
   ...overrides,
 })
 
@@ -145,6 +148,7 @@ const actions = (overrides: Partial<MeetingActions> = {}): MeetingActions => ({
   revokeRoom: false,
   checkInCode: false,
   markAttendance: false,
+  ...NO_AFTER_ACTIONS,
   ...overrides,
 })
 
@@ -169,7 +173,8 @@ const meeting = (overrides: Partial<Meeting> = {}, summary: Partial<MeetingListI
     invitee(),
   ],
   actions: actions(),
-  checkIn: { lateAfterMinutes: 10, opensAtUtc: at(7, 45), open: false, expected: null, present: null, late: null, absent: null },
+  checkIn: { lateAfterMinutes: 10, opensAtUtc: at(7, 45), open: false, expected: null, present: null, late: null, absent: null, ...NOT_LOCKED },
+  ...NO_AFTER_MEETING,
   ...overrides,
 })
 

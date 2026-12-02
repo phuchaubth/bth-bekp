@@ -71,6 +71,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/nghi-phep/don', topic: '14.2' },
   { path: '/nghi-phep/phep-nam', topic: '14.3' },
   { path: '/phong-hop/cua-toi', topic: '16.1', child: '16.3' },
+  { path: '/phong-hop/viec-sau-hop', topic: '16.12' },
   { path: '/phong-hop/cua-toi/tao-moi', topic: '16.2' },
   { path: '/phong-hop/lich-phong', topic: '16.4' },
   { path: '/phong-hop/diem-danh', topic: '16.7' },

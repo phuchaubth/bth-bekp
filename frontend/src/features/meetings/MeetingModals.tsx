@@ -19,6 +19,8 @@ interface ReasonModalProps {
   description?: string
   /** Tên ô lỗi của máy chủ (`reason` hoặc `note`). */
   field?: 'reason' | 'note'
+  /** Độ dài tối đa của lý do, ghi chú (mặc định 500 ký tự; ghi chú của việc sau họp 1.000 ký tự). */
+  maxLength?: number
   success: string
   submit: (text: string | null) => Promise<unknown>
   onClose: () => void
@@ -26,9 +28,22 @@ interface ReasonModalProps {
 
 /**
  * Hộp ghi lý do dùng chung: báo vắng, hủy cuộc họp, hủy các buổi họp định kỳ, không duyệt phòng, thu hồi phòng, không đồng ý người dự
- * thay. Lý do bắt buộc thì phải nhập mới gửi được (máy chủ cũng kiểm tra).
+ * thay; sau họp (quyết định 85c): mở lại điểm danh, trả lại, mở lại biên bản, ghi tiến độ, báo xong, xác nhận, trả lại, hủy việc. Lý do
+ * bắt buộc thì phải nhập mới gửi được (máy chủ cũng kiểm tra).
  */
-export function ReasonModal({ title, label, okText, required = true, danger = false, description, field = 'note', success, submit, onClose }: ReasonModalProps) {
+export function ReasonModal({
+  title,
+  label,
+  okText,
+  required = true,
+  danger = false,
+  description,
+  field = 'note',
+  maxLength = MEETING_LIMITS.note,
+  success,
+  submit,
+  onClose,
+}: ReasonModalProps) {
   const [form] = Form.useForm<Record<string, string>>()
   const [errors, setErrors] = useState<string[]>([])
   const saved = useMeetingSaved()
@@ -59,7 +74,7 @@ export function ReasonModal({ title, label, okText, required = true, danger = fa
       {description ? <Typography.Paragraph type="secondary">{description}</Typography.Paragraph> : null}
       <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(values)} requiredMark={false}>
         <Form.Item name={field} label={label} rules={required ? [{ required: true, whitespace: true, message: `Nhập ${label.toLowerCase()}.` }] : []}>
-          <Input.TextArea rows={3} maxLength={MEETING_LIMITS.note} showCount autoFocus />
+          <Input.TextArea rows={3} maxLength={maxLength} showCount autoFocus />
         </Form.Item>
       </Form>
     </Modal>

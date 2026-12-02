@@ -7,6 +7,7 @@ import type { Meeting, MeetingListItem } from '../../api/meetings'
 import { Permissions } from '../../auth/permissions'
 import { lastCall } from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
+import { LIST_AFTER, NO_AFTER_ACTIONS, NO_AFTER_MEETING, NOT_LOCKED } from '../../test/meetingFixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { punchDeviceStore } from '../attendance/punchDevice'
@@ -74,6 +75,7 @@ const summary = (overrides: Partial<MeetingListItem> = {}): MeetingListItem => (
   },
   changed: false,
   pendingSubstitutes: 0,
+  ...LIST_AFTER,
   ...overrides,
 })
 
@@ -104,8 +106,10 @@ const meeting = (): Meeting => ({
     revokeRoom: false,
     checkInCode: true,
     markAttendance: true,
+    ...NO_AFTER_ACTIONS,
   },
-  checkIn: { lateAfterMinutes: 10, opensAtUtc: start.subtract(15, 'minute').toISOString(), open: true, expected: 3, present: 0, late: 0, absent: 0 },
+  checkIn: { lateAfterMinutes: 10, opensAtUtc: start.subtract(15, 'minute').toISOString(), open: true, expected: 3, present: 0, late: 0, absent: 0, ...NOT_LOCKED },
+  ...NO_AFTER_MEETING,
 })
 
 describe('Điểm danh họp – quét bằng camera', () => {
