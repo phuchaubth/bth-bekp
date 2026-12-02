@@ -118,8 +118,7 @@ public sealed record AttendanceMeDto(
     AttendanceSheetStatus? SheetStatus,
     IReadOnlyList<AttendanceMeDayDto> Days,
     AttendanceTotals Totals,
-    IReadOnlyList<AttendanceCorrectionDto> Corrections,
-    bool CanConfirm);
+    IReadOnlyList<AttendanceCorrectionDto> Corrections);
 
 public sealed record AttendanceCorrectionDto(
     Guid Id,

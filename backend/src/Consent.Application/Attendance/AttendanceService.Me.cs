@@ -73,8 +73,7 @@ public sealed partial class AttendanceService
             mine.Sheet?.Status,
             days,
             catalog.Totals(mine.Cells.Select(c => c.Code)),
-            [.. corrections.Select(c => ToDto(c, names))],
-            CanConfirm: true);
+            [.. corrections.Select(c => ToDto(c, names))]);
     }
 
     /// <summary>Xác nhận công một ngày (hôm nay hoặc ngày đã qua), lưu ký hiệu hai buổi lúc xác nhận.</summary>

@@ -957,7 +957,7 @@ Quyền mới (nhóm **Chấm công** ở *Vai trò và quyền*): `attendance.s
 
 Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
 
-1. *Vai trò và quyền*: thêm **Xem công của mình, xác nhận công, đề nghị sửa công** (`attendance.self`) cho mọi vai trò của nhân viên (như `leave.request`; không thêm cho Kiosk, màn hình theo dõi); thêm `attendance.department` cho **Trưởng khoa** nếu trưởng khoa chấm công.
+1. *Vai trò và quyền*: thêm **Xem công của mình, xác nhận công hằng ngày, đề nghị sửa công** (`attendance.self`) cho mọi vai trò của nhân viên (như `leave.request`; không thêm cho Kiosk, màn hình theo dõi); thêm `attendance.department` cho **Trưởng khoa** nếu trưởng khoa chấm công.
 2. *Người dùng*: gán **Người chấm công khoa/phòng** cho người được khoa phân công chấm công (khoa/phòng chính hoặc khoa/phòng thêm của tài khoản là khoa được chấm), **Phòng TCCB (chấm công)** cho cán bộ Phòng TCCB. Mỗi nhân viên phải có **khoa/phòng chính** đúng: bảng chấm công của khoa lấy nhân viên theo khoa/phòng chính.
 3. Phòng TCCB mở **Chấm công, nghỉ phép → Danh mục chấm công**: xem lại 33 ký hiệu (cột tổng được tính vào), khai báo **ngày lễ** của năm, kiểm tra **kỳ chấm công** (21).
 

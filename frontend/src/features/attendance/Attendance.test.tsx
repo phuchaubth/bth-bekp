@@ -134,13 +134,13 @@ const me = (overrides: Partial<AttendanceMe> = {}): AttendanceMe => ({
   sheetStatus: 'Draft',
   days: [
     meDay('2026-10-05', { morning: 'P', afternoon: 'P', onLeave: true }),
+    meDay('2026-10-09', { confirmedAtUtc: '2026-10-13T02:00:00Z', late: true, deadline: '2026-10-12' }),
     meDay('2026-10-10', { kind: 'Weekend', morning: null, afternoon: null }),
     meDay('2026-10-12', { needsConfirmation: true, deadline: '2026-10-13' }),
-    meDay('2026-10-13', { confirmedAtUtc: '2026-10-14T02:00:00Z', late: true, deadline: '2026-10-14' }),
+    meDay('2026-10-13', { needsConfirmation: true, deadline: '2026-10-14' }),
   ],
   totals: totals(),
   corrections: [correction()],
-  canConfirm: true,
   ...overrides,
 })
 
@@ -258,17 +258,24 @@ describe('Chấm công', () => {
     expect(await screen.findByRole('heading', { name: 'Công của tôi' })).toBeInTheDocument()
     expect(within(await screen.findByRole('group', { name: 'Ngày công hưởng lương' })).getByText('22,5')).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Ngày công trực' })).getByText('1,5')).toBeInTheDocument()
-    expect(within(screen.getByRole('group', { name: 'Ngày chưa xác nhận' })).getByText('1')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Ngày chưa xác nhận' })).getByText('2')).toBeInTheDocument()
     expect(screen.getByText('Khoa đang chấm')).toBeInTheDocument()
 
-    // Ngày nghỉ phép không cần xác nhận, không đề nghị sửa; ngày đã xác nhận muộn; ngày quá hạn chưa xác nhận.
+    // Ngày nghỉ phép không cần xác nhận, không đề nghị sửa; ngày đã xác nhận muộn; ngày quá hạn chưa xác nhận; ngày hạn là hôm nay
+    // chưa quá hạn.
     const leaveRow = screen.getByText('T2, 05/10').closest('tr')!
     expect(within(leaveRow).getByText('Nghỉ phép đã duyệt')).toBeInTheDocument()
     expect(within(leaveRow).queryByRole('button')).not.toBeInTheDocument()
-    expect(within(screen.getByText('T3, 13/10').closest('tr')!).getByText('Xác nhận muộn')).toBeInTheDocument()
+    const friday = screen.getByText('T6, 09/10').closest('tr')!
+    expect(within(friday).getByText('Xác nhận muộn')).toBeInTheDocument()
+    expect(within(friday).queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument()
     const monday = screen.getByText('T2, 12/10').closest('tr')!
     expect(within(monday).getByText('Quá hạn, chưa xác nhận')).toBeInTheDocument()
     expect(within(monday).getByText('Hạn 13/10/2026')).toBeInTheDocument()
+    const tuesday = screen.getByText('T3, 13/10').closest('tr')!
+    expect(within(tuesday).getByText('Chưa xác nhận')).toBeInTheDocument()
+    expect(within(tuesday).getByText('Hạn 14/10/2026')).toBeInTheDocument()
+    expect(within(tuesday).getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument()
 
     await user.click(within(monday).getByRole('button', { name: /Xác nhận/ }))
     await waitFor(() => expect(lastCall(calls, 'POST', '/api/v1/attendance/me/confirmations')?.body).toEqual({ date: '2026-10-12' }))
@@ -379,8 +386,12 @@ describe('Chấm công', () => {
         return json(sheet())
       },
       'GET /api/v1/attendance/symbols': symbols,
-      'GET /api/v1/attendance/corrections': [correction({ canDecide: true, canCancel: false })],
+      'GET /api/v1/attendance/corrections': [
+        correction({ canDecide: true, canCancel: false }),
+        correction({ id: 'c-2', date: '2026-10-13', part: 'Afternoon', requestedCode: 'H', reason: 'Đi học (giả lập)', canDecide: true, canCancel: false }),
+      ],
       'POST /api/v1/attendance/corrections/c-1/approve': correction({ status: 'Approved', canDecide: false }),
+      'POST /api/v1/attendance/corrections/c-2/reject': correction({ id: 'c-2', status: 'Rejected', canDecide: false }),
       'POST /api/v1/attendance/sheets/s-1/submit': sheet({ status: 'Submitted', canEdit: false, canSubmit: false }),
       'GET /api/v1/attendance/sheets/d-noi/2026/10/export': excel('bang-cham-cong-2026-10-noi.xlsx'),
     })
@@ -397,6 +408,18 @@ describe('Chấm công', () => {
     const decision = await dialogTitled('Duyệt đề nghị sửa công')
     await user.click(within(decision).getByRole('button', { name: 'Duyệt' }))
     await waitFor(() => expect(lastCall(calls, 'POST', '/api/v1/attendance/corrections/c-1/approve')?.body).toEqual({ note: null }))
+
+    // Không duyệt phải ghi lý do.
+    await user.click(within(screen.getByText('Đi học (giả lập)').closest('tr')!).getByRole('button', { name: 'Không duyệt' }))
+    const rejection = await dialogTitled('Không duyệt đề nghị sửa công')
+    await user.click(within(rejection).getByRole('button', { name: 'Không duyệt' }))
+    expect(await within(rejection).findByText('Nhập lý do không duyệt.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', '/api/v1/attendance/corrections/c-2/reject')).toBeUndefined()
+    await user.type(within(rejection).getByLabelText('Lý do không duyệt'), 'Chưa có quyết định cử đi học (giả lập)')
+    await user.click(within(rejection).getByRole('button', { name: 'Không duyệt' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'POST', '/api/v1/attendance/corrections/c-2/reject')?.body).toEqual({ note: 'Chưa có quyết định cử đi học (giả lập)' }),
+    )
 
     await user.click(screen.getByRole('button', { name: /Gửi Phòng TCCB/ }))
     await user.click(within(await popconfirm('Gửi bảng chấm công cho Phòng TCCB?')).getByRole('button', { name: 'Gửi' }))

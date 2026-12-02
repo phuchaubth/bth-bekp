@@ -111,7 +111,7 @@ export function MyAttendancePage() {
       width: 250,
       render: (_, day) => (
         <Space size={4} wrap>
-          {day.needsConfirmation && data?.canConfirm ? (
+          {day.needsConfirmation ? (
             <Button
               size="small"
               type="primary"

@@ -2583,6 +2583,14 @@ Quy ước chung:
 3. Bảng **Công từng ngày** có ký hiệu buổi sáng, buổi chiều (rê chuột lên ký hiệu để xem nội dung). Ngày có công (hôm nay hoặc đã qua) cần **xác nhận**: xem đúng thì bấm **Xác nhận**. Hạn xác nhận là hết ngày làm việc tiếp theo (công thứ Sáu hạn đến hết thứ Hai, không tính ngày lễ); quá hạn vẫn xác nhận được nhưng ghi **Xác nhận muộn**. Ngày nghỉ phép đã duyệt không cần xác nhận.
 4. Công chưa đúng: bấm **Đề nghị sửa** ở ngày đó, chọn buổi (sáng, chiều, cả ngày), ký hiệu đúng, ghi lý do, bấm **Gửi đề nghị**. Người chấm công của khoa duyệt thì ô được ghi lại; không duyệt thì có lý do ở bảng **Đề nghị sửa công của tôi**. Đề nghị còn chờ: bấm **Hủy** để rút.
 
+![Công của tôi](huong-dan-su-dung/cc-01-cong-cua-toi.png)
+
+*Hình 15.1. Công của tôi: kỳ chấm công, tình trạng bảng chấm công của khoa, bốn ô tổng; công từng ngày với tình trạng xác nhận (đã xác nhận, xác nhận muộn, quá hạn, chưa xác nhận); trực T vào thứ Bảy thành T1 (giả lập).*
+
+![Đề nghị sửa công](huong-dan-su-dung/cc-02-de-nghi-sua.png)
+
+*Hình 15.2. Đề nghị sửa công: chọn buổi, ký hiệu đúng, ghi lý do. Phía sau: ngày nghỉ phép đã duyệt là P, không có nút xác nhận, đề nghị sửa (giả lập).*
+
 ### 15.2. Bảng chấm công của khoa (người chấm công)
 
 1. Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn tháng và khoa/phòng. Khoa chưa có bảng tháng này: bấm **Tạo bảng chấm công**. Bảng có sẵn nhân viên có khoa/phòng chính là khoa này (trừ tài khoản kiosk, màn hình theo dõi), ô điền sẵn X, L, P như trên.
@@ -2592,6 +2600,10 @@ Quy ước chung:
 5. **Đề nghị sửa công chờ duyệt** (dưới bảng): bấm **Duyệt** (ghi chú không bắt buộc) thì ký hiệu đề nghị ghi vào bảng (phần mềm kiểm tra lại danh mục và ngày nghỉ phép lúc duyệt); **Không duyệt** phải ghi lý do. Chỉ duyệt được khi bảng còn ở khoa (chưa gửi hoặc đã được trả lại).
 6. Chấm xong tháng: bấm **Gửi Phòng TCCB**. Sau khi gửi, khoa chỉ xem. Phòng TCCB trả lại thì trang ghi lý do, khoa sửa rồi gửi lại.
 7. **Xuất Excel**: tải bảng của khoa theo mẫu (mục 15.3) để in, ký.
+
+![Bảng chấm công của khoa](huong-dan-su-dung/cc-03-bang-cham-cong.png)
+
+*Hình 15.3. Bảng chấm công của khoa: đã chọn 8 ô ngày 30/11 (bốn người, hai buổi), chọn ký hiệu rồi bấm Ghi ký hiệu; ô người chấm công đã ghi in đậm (T1 thứ Bảy, N1 Chủ nhật); đề nghị sửa công chờ duyệt ở dưới bảng (giả lập).*
 
 ### 15.3. Tổng hợp, duyệt và xuất Excel (Phòng TCCB)
 
@@ -2604,12 +2616,24 @@ Quy ước chung:
    - cuối mỗi khối có chỗ ký **Người chấm công**, **Trưởng khoa/phòng**; in A3 ngang vừa một trang theo chiều ngang;
    - trang **Ký hiệu**: ký hiệu, nội dung, cột tổng được tính vào.
 
+![Tổng hợp chấm công](huong-dan-su-dung/cc-04-tong-hop.png)
+
+*Hình 15.4. Tổng hợp chấm công của Phòng TCCB: số khoa chưa tạo bảng, đang chấm, chờ duyệt, đã duyệt; bấm tên khoa để mở bảng (giả lập).*
+
+![File Excel bảng chấm công](huong-dan-su-dung/cc-05-file-excel.png)
+
+*Hình 15.5. File Excel bảng chấm công của một khoa: phía trên là đầu bảng và các ngày đầu kỳ, phía dưới là các cột tổng (công thức COUNTIF, mở file là có số) (giả lập).*
+
 ### 15.4. Danh mục chấm công (Phòng TCCB)
 
 1. Bấm **Chấm công, nghỉ phép → Danh mục chấm công**.
 2. Thẻ **Ký hiệu**: có sẵn 33 ký hiệu theo bảng ký hiệu của bệnh viện. **Thêm ký hiệu** hoặc **Sửa**: nội dung, cột tổng được tính vào (quyết định công thức trong file Excel), độc hại, nhóm biến thể theo ngày (mã gốc T, N, Đ, HC và loại ngày), thứ tự, đang dùng. Mã không đổi được sau khi thêm. Ký hiệu ngưng dùng không ghi vào ô mới, ô cũ giữ nguyên.
 3. Thẻ **Ngày lễ**: chọn năm, **Thêm ngày lễ** (ngày, tên), xóa ngày khai nhầm. Ngày lễ: ô mặc định L, ký hiệu trực đổi sang biến thể ngày lễ, hạn xác nhận công không tính ngày lễ.
 4. Thẻ **Kỳ chấm công**: ngày bắt đầu kỳ (1–28), mặc định 21; 1 là tháng dương lịch. Đổi kỳ chỉ áp dụng cho bảng tạo sau.
+
+![Danh mục chấm công](huong-dan-su-dung/cc-06-danh-muc.png)
+
+*Hình 15.6. Danh mục chấm công, thẻ Ký hiệu: nội dung, cột tổng được tính vào, biến thể theo ngày (N ngày thường, N1 cuối tuần, N2 ngày lễ), thứ tự, trạng thái (giả lập).*
 
 Phần sau của chấm công (chưa có ở phiên bản này): giờ vào, giờ ra (quét mã QR, GPS, máy chấm công), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 

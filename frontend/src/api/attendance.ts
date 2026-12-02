@@ -267,7 +267,6 @@ export interface AttendanceMe {
   days: AttendanceMeDay[]
   totals: AttendanceTotals
   corrections: AttendanceCorrection[]
-  canConfirm: boolean
 }
 
 export interface AttendanceCorrectionInput {

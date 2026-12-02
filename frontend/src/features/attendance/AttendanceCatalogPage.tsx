@@ -68,12 +68,12 @@ function SymbolsTab() {
   const [editing, setEditing] = useState<AttendanceSymbol | 'new' | null>(null)
   const columns: TableColumnsType<AttendanceSymbol> = [
     { title: 'Ký hiệu', dataIndex: 'code', width: 90, render: (code: string) => <strong>{code}</strong> },
-    { title: 'Nội dung', dataIndex: 'name', width: 320 },
-    { title: 'Tính vào cột tổng', width: 280, render: (_, s) => ATTENDANCE_CATEGORY_LABELS[s.category] },
+    { title: 'Nội dung', dataIndex: 'name', width: 260 },
+    { title: 'Tính vào cột tổng', width: 240, render: (_, s) => ATTENDANCE_CATEGORY_LABELS[s.category] },
     { title: 'Độc hại', width: 80, align: 'center', render: (_, s) => (s.hazard ? 'Có' : '') },
     {
       title: 'Biến thể theo ngày',
-      width: 180,
+      width: 170,
       render: (_, s) => (s.family ? `Nhóm ${s.family}: ${ATTENDANCE_DAY_KIND_LABELS[s.dayKind].toLocaleLowerCase('vi')}` : ''),
     },
     { title: 'Thứ tự', dataIndex: 'sortOrder', width: 80, align: 'right' },
@@ -99,7 +99,7 @@ function SymbolsTab() {
         </Typography.Text>
       </Space>
       {symbols.isError ? <Alert type="error" showIcon title={errorMessage(symbols.error)} style={{ marginBottom: 12 }} /> : null}
-      <Table rowKey="id" size="small" columns={columns} dataSource={symbols.data} loading={symbols.isLoading} pagination={false} scroll={{ x: 1100 }} />
+      <Table rowKey="id" size="small" columns={columns} dataSource={symbols.data} loading={symbols.isLoading} pagination={false} scroll={{ x: 1050 }} />
       {editing ? <SymbolModal symbol={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </>
   )

@@ -320,7 +320,8 @@ public sealed class AttendanceServiceTests
         var tuesday = me.Days.Single(d => d.Date == D(10, 6));
         Assert.Equal(("P", "X", false, true), (tuesday.Morning, tuesday.Afternoon, tuesday.OnLeave, tuesday.NeedsConfirmation));
 
-        Assert.Equal(ErrorType.BusinessRule, (await Attendance.ConfirmAsync(new AttendanceConfirmRequest(D(10, 5)), CancellationToken.None)).Error!.Type);
+        var onLeave = (await Attendance.ConfirmAsync(new AttendanceConfirmRequest(D(10, 5)), CancellationToken.None)).Error!;
+        Assert.Equal((ErrorType.BusinessRule, "attendance.on_leave"), (onLeave.Type, onLeave.Code));
         var blocked = await Attendance.CreateCorrectionAsync(
             new AttendanceCorrectionRequest(D(10, 5), AttendanceCorrectionPart.Afternoon, "X", "Đi làm buổi chiều (giả lập)"), CancellationToken.None);
         Assert.Equal((ErrorType.BusinessRule, AttendanceGrid.LockedByLeaveMessage), (blocked.Error!.Type, blocked.Error.Message));
@@ -387,6 +388,31 @@ public sealed class AttendanceServiceTests
             [AttendanceCorrectionStatus.Approved, AttendanceCorrectionStatus.Rejected, AttendanceCorrectionStatus.Cancelled],
             me.Corrections.OrderBy(c => c.Date).Select(c => c.Status));
         Assert.Equal("CT", me.Days.Single(d => d.Date == D(10, 12)).Afternoon);
+    }
+
+    [Fact]
+    public async Task CorrectionApproval_DayApprovedAsLeaveAfterRequest_Blocked_RejectStillPossible()
+    {
+        SetToday(10, 14);
+        await CreateWardSheetAsync();
+        ActAs(_nurse);
+        var trip = Ok(await Attendance.CreateCorrectionAsync(
+            new AttendanceCorrectionRequest(D(10, 12), AttendanceCorrectionPart.Afternoon, "CT", "Đi công tác buổi chiều (giả lập)"), CancellationToken.None));
+
+        // Đơn nghỉ phép ngày 12/10 được duyệt sau khi gửi đề nghị: ô là P khóa, người chấm công không duyệt đề nghị ghi vào ô đó được.
+        ApproveLeave(_nurse, D(10, 12), D(10, 12), 1m);
+        ActAs(_keeper);
+        var blocked = (await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Error!;
+        Assert.Equal((ErrorType.BusinessRule, "attendance.on_leave"), (blocked.Type, blocked.Code));
+        Assert.Equal(AttendanceCorrectionStatus.Pending, _ctx.Store.AttendanceCorrections.Single().Status);
+        Assert.Empty(_ctx.Store.AttendanceSheets.Single().Marks);
+        var afternoon = Cell(Ok(await Attendance.GetSheetAsync(_ward.Id, 2026, 10, CancellationToken.None)), _nurse, D(10, 12), AttendanceHalf.Afternoon);
+        Assert.Equal(("P", true), (afternoon.Code, afternoon.Locked));
+
+        // Không duyệt (ghi lý do) vẫn được, đề nghị không treo mãi.
+        var rejected = Ok(await Attendance.RejectCorrectionAsync(
+            trip.Id, new AttendanceDecisionRequest("Ngày này đã duyệt nghỉ phép (giả lập)"), CancellationToken.None));
+        Assert.Equal(AttendanceCorrectionStatus.Rejected, rejected.Status);
     }
 
     [Fact]
