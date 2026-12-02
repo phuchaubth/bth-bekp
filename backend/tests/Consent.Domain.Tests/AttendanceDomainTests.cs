@@ -178,6 +178,52 @@ public sealed class AttendanceDomainTests
         Assert.All(created, s => Assert.True(s.IsActive));
     }
 
+    /// <summary>
+    /// Tên ký hiệu theo bảng ký hiệu bệnh viện gửi (02/12/2026), sửa lỗi gõ: "ngày ngày cuối tuần" (Đ1), dấu "/" thừa (B), khoảng
+    /// trắng trước dấu hai chấm (N, Đ).
+    /// </summary>
+    [Fact]
+    public void Defaults_NamesFollowHospitalLegend()
+    {
+        Assert.Equal(
+            [
+                "N: Trực ca 1: 12g/12g ngày thường",
+                "N1: Trực ca 1: 12g/12g ngày cuối tuần",
+                "N2: Trực ca 1: 12g/12g ngày lễ",
+                "Đ: Trực ca 2: 12g/12g ngày thường",
+                "Đ1: Trực ca 2: 12g/12g ngày cuối tuần",
+                "Đ2: Trực ca 2: 12g/12g ngày lễ",
+                "T: Trực 24g/24g ngày thường",
+                "T1: Trực 24g/24g ngày cuối tuần",
+                "T2: Trực 24g/24g ngày lễ",
+                "HC: Trực hành chánh thứ 7, Chủ nhật",
+                "HC1: Trực hành chánh ngày lễ",
+                "T16: Trực từ 16g hôm nay (ngày chấm công) đến 08g00 hôm sau",
+                "X: Đi làm hành chính ngày thường",
+                "H: Đi học có tham gia công tác",
+                "H1: Đi học KHÔNG tham gia công tác",
+                "ĐH: Làm việc có độc hại (không thường xuyên)",
+                "CK: Chuyển khoa",
+                "B: Nghỉ bù trực 24/24",
+                "B1: Nghỉ bù trực 12/24",
+                "BL: Nghỉ bù trực bù lễ",
+                "L: Nghỉ lễ",
+                "CT: Đi công tác",
+                "HN: Hội nghị",
+                "P: Phép năm",
+                "Pdd: Phép đi đường",
+                "Pc: Phép cưới (bản thân cưới, con cưới)",
+                "Ptg: Phép tang (tứ thân phụ mẫu, vợ chồng hoặc con mất)",
+                "NKL: Nghỉ không hưởng lương",
+                "O: Nghỉ ốm hưởng BHXH (bản thân ốm)",
+                "CO: Nghỉ ốm hưởng BHXH (con ốm, ...)",
+                "TS: Nghỉ thai sản hưởng BHXH",
+                "DS: Nghỉ dưỡng sức hưởng BHXH",
+                "KT: Khám thai",
+            ],
+            AttendanceSymbol.Defaults.Select(d => $"{d.Code}: {d.Name}"));
+    }
+
     [Theory]
     [InlineData("T", AttendanceDayKind.Weekday, "T")]
     [InlineData("T", AttendanceDayKind.Weekend, "T1")]
