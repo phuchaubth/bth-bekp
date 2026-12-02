@@ -1,6 +1,6 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
-import { Alert, App, Button, Checkbox, Empty, Form, Input, InputNumber, Modal, Switch, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, App, Button, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Switch, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
@@ -8,6 +8,7 @@ import {
   meetingsApi,
   useMeetingGroups,
   useMeetingRooms,
+  useMeetingScreenAccounts,
   type MeetingGroup,
   type MeetingGroupInput,
   type MeetingRoom,
@@ -23,7 +24,8 @@ const text = (value: string | null | undefined) => (value?.trim() ? value.trim()
 
 /**
  * Phòng họp và nhóm mời (Phòng HCQT, quyết định 85a): danh mục phòng họp (tên, vị trí, số chỗ, thiết bị; ngưng sử dụng thì không đặt
- * được nữa) và nhóm mời dự họp đặt sẵn (ví dụ Ban Giám đốc, Hội đồng thuốc và điều trị) để mời cả nhóm một lần.
+ * được nữa; tài khoản màn hình đặt tại phòng, quyết định 85b) và nhóm mời dự họp đặt sẵn (ví dụ Ban Giám đốc, Hội đồng thuốc và điều
+ * trị) để mời cả nhóm một lần.
  */
 export function MeetingCatalogPage() {
   const [params, setParams] = useSearchParams()
@@ -49,13 +51,20 @@ function ActiveTag({ active }: { active: boolean }) {
 
 function RoomsTab() {
   const rooms = useMeetingRooms(true)
+  const screens = useMeetingScreenAccounts()
   const [editing, setEditing] = useState<MeetingRoom | 'new' | null>(null)
   const rows = rooms.data ?? []
+  const screenNames = new Map((screens.data ?? []).map((a) => [a.userId, a.fullName]))
   const columns: TableColumnsType<MeetingRoom> = [
     { title: 'Tên phòng', dataIndex: 'name', width: 200 },
     { title: 'Vị trí', dataIndex: 'location', width: 200, render: (v: string | null) => v ?? '—' },
     { title: 'Số chỗ', dataIndex: 'capacity', width: 90, align: 'right', render: (v: number | null) => v ?? '—' },
     { title: 'Thiết bị', dataIndex: 'equipment', render: (v: string | null) => v ?? '—' },
+    {
+      title: 'Màn hình tại phòng',
+      width: 200,
+      render: (_, row) => (row.screenUserId ? (screenNames.get(row.screenUserId) ?? 'Có') : '—'),
+    },
     { title: 'Trạng thái', width: 140, render: (_, row) => <ActiveTag active={row.isActive} /> },
     {
       title: '',
@@ -92,6 +101,16 @@ function RoomModal({ room, onClose }: { room: MeetingRoom | null; onClose: () =>
   const [errors, setErrors] = useState<string[]>([])
   const saved = useMeetingSaved()
   const { message } = App.useApp()
+  const screens = useMeetingScreenAccounts()
+  // Tài khoản đang gán cho phòng khác thì không chọn được (mỗi tài khoản màn hình một phòng).
+  const screenOptions = (screens.data ?? []).map((a) => {
+    const elsewhere = a.roomId !== null && a.roomId !== room?.id
+    return {
+      value: a.userId,
+      label: `${a.fullName} (${a.userName})${elsewhere ? ` – đang gán ${a.roomName ?? 'phòng khác'}` : ''}`,
+      disabled: elsewhere,
+    }
+  })
   const mutation = useMutation({
     mutationFn: (v: MeetingRoomInput) => {
       const input: MeetingRoomInput = {
@@ -101,6 +120,7 @@ function RoomModal({ room, onClose }: { room: MeetingRoom | null; onClose: () =>
         equipment: text(v.equipment),
         note: text(v.note),
         isActive: v.isActive,
+        screenUserId: v.screenUserId ?? null,
       }
       return room ? meetingsApi.updateRoom(room.id, input) : meetingsApi.createRoom(input)
     },
@@ -131,7 +151,7 @@ function RoomModal({ room, onClose }: { room: MeetingRoom | null; onClose: () =>
         initialValues={
           room
             ? { ...room, location: room.location ?? '', equipment: room.equipment ?? '', note: room.note ?? '' }
-            : { name: '', location: '', capacity: null, equipment: '', note: '', isActive: true }
+            : { name: '', location: '', capacity: null, equipment: '', note: '', isActive: true, screenUserId: null }
         }
         onFinish={(v) => mutation.mutate(v)}
       >
@@ -149,6 +169,13 @@ function RoomModal({ room, onClose }: { room: MeetingRoom | null; onClose: () =>
         </Form.Item>
         <Form.Item name="note" label="Ghi chú">
           <Input.TextArea rows={2} maxLength={MEETING_LIMITS.note} />
+        </Form.Item>
+        <Form.Item
+          name="screenUserId"
+          label="Tài khoản màn hình tại phòng"
+          extra="Tài khoản có vai trò Màn hình phòng họp, mở trên máy tính bảng hoặc TV đặt tại phòng: hiện lịch trong ngày và mã QR điểm danh của cuộc họp đang diễn ra."
+        >
+          <Select allowClear showSearch optionFilterProp="label" placeholder="Không có màn hình" loading={screens.isPending} options={screenOptions} />
         </Form.Item>
         <Form.Item name="isActive" label="Đang sử dụng" valuePropName="checked" extra="Ngưng sử dụng thì không đặt được phòng này nữa; cuộc họp đã đặt giữ nguyên.">
           <Switch />

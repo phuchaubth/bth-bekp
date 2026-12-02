@@ -57,10 +57,13 @@ import {
   MaintenancePage,
   MaintenanceSettingsPage,
   MeetingCatalogPage,
+  MeetingCheckInPage,
+  MeetingCodePage,
   MeetingDetailPage,
   MeetingFormPage,
   MyAttendancePage,
   MyLeavePage,
+  MeetingScreenPage,
   MyMeetingsPage,
   MyTestAssignmentsPage,
   NursingDashboardPage,
@@ -97,6 +100,7 @@ import { SCREEN_PATH, SCREEN_PERMISSIONS } from '../features/critical/criticalUt
 import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
 import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import { STATION_PATH } from '../features/attendance/punchDevice'
+import { MEETING_CODE_ROUTE, MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -138,6 +142,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/nghi-phep/phep-nam': <LeaveStaffPage />,
   '/phong-hop/cua-toi': <MyMeetingsPage />,
   '/phong-hop/lich-phong': <RoomSchedulePage />,
+  '/phong-hop/diem-danh': <MeetingCheckInPage />,
   '/phong-hop/duyet-phong': <RoomRequestsPage />,
   '/phong-hop/danh-muc': <MeetingCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
@@ -225,6 +230,35 @@ const pageRoutes: RouteObject[] = [
         <RequirePermission permission={Permissions.AttendanceStation}>
           <Lazy>
             <AttendanceStationPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Màn hình đặt tại phòng họp (quyết định 85b): lịch trong ngày và mã QR điểm danh toàn màn hình, không có menu; tài khoản màn hình
+  // phòng họp mở trang nào cũng được chuyển về đây.
+  {
+    path: MEETING_SCREEN_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.MeetingsScreen}>
+          <Lazy>
+            <MeetingScreenPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Mã điểm danh của cuộc họp trên máy chiếu (quyết định 85b): toàn màn hình; máy chủ chỉ cho người tổ chức, thư ký.
+  {
+    path: MEETING_CODE_ROUTE,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={MEETING_PERMISSIONS}>
+          <Lazy>
+            <MeetingCodePage />
           </Lazy>
         </RequirePermission>
       </RequireAuth>

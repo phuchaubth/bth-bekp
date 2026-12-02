@@ -84,6 +84,8 @@ export const Permissions = {
   MeetingsUse: 'meetings.use',
   /** Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp. */
   MeetingsManage: 'meetings.manage',
+  /** Màn hình đặt tại phòng họp (quyết định 85b): chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng. */
+  MeetingsScreen: 'meetings.screen',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

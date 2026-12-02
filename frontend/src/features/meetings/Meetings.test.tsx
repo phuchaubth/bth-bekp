@@ -57,6 +57,7 @@ const room: MeetingRoom = {
   equipment: 'Máy chiếu',
   note: null,
   isActive: true,
+  screenUserId: null,
 }
 
 const people: MeetingPerson[] = [
@@ -91,7 +92,19 @@ const item = (overrides: Partial<MeetingListItem> = {}): MeetingListItem => ({
   attendingCount: 2,
   inviteeCount: 4,
   capacity: null,
-  me: { organizer: false, chair: false, secretary: false, invited: true, response: 'Pending', substituteStatus: 'None', substituteName: null, selfRegistered: false },
+  me: {
+    organizer: false,
+    chair: false,
+    secretary: false,
+    invited: true,
+    response: 'Pending',
+    substituteStatus: 'None',
+    substituteName: null,
+    selfRegistered: false,
+    attendance: 'NotChecked',
+    checkedInAtUtc: null,
+    lateMinutes: 0,
+  },
   changed: false,
   pendingSubstitutes: 0,
   ...overrides,
@@ -116,6 +129,7 @@ const invitee = (overrides: Partial<MeetingInvitee> = {}): MeetingInvitee => ({
   substituteDecidedByName: null,
   substituteDecisionNote: null,
   substituteForInviteeId: null,
+  attendance: null,
   ...overrides,
 })
 
@@ -129,6 +143,8 @@ const actions = (overrides: Partial<MeetingActions> = {}): MeetingActions => ({
   decideSubstitutes: false,
   decideRoom: false,
   revokeRoom: false,
+  checkInCode: false,
+  markAttendance: false,
   ...overrides,
 })
 
@@ -153,6 +169,7 @@ const meeting = (overrides: Partial<Meeting> = {}, summary: Partial<MeetingListI
     invitee(),
   ],
   actions: actions(),
+  checkIn: { lateAfterMinutes: 10, opensAtUtc: at(7, 45), open: false, expected: null, present: null, late: null, absent: null },
   ...overrides,
 })
 
@@ -325,6 +342,7 @@ describe('Phòng họp', () => {
       location: null,
       chairUserId: 'u-tk',
       secretaryUserId: 'u-bacsi',
+      lateAfterMinutes: 10,
       departmentId: 'd-noi',
       repeat: 'Weekly',
       repeatInterval: 1,
@@ -564,6 +582,7 @@ describe('Phòng họp', () => {
       equipment: null,
       note: null,
       isActive: true,
+      screenUserId: null,
     })
 
     await user.click(screen.getByRole('tab', { name: 'Nhóm mời dự họp' }))

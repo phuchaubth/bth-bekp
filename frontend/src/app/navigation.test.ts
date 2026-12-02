@@ -117,11 +117,12 @@ describe('navigation', () => {
     expect(navItems.slice(0, -3).some((i) => i.section === 'system')).toBe(false)
   })
 
-  it('quyết định 85a: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Lịch phòng họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {
+  it('quyết định 85a, 85b: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Lịch phòng họp, Điểm danh họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {
     const group = navItems.find((i) => i.label === 'Phòng họp')!
     expect(group.children!.map((c) => [c.label, c.path])).toEqual([
       ['Cuộc họp của tôi', '/phong-hop/cua-toi'],
       ['Lịch phòng họp', '/phong-hop/lich-phong'],
+      ['Điểm danh họp', '/phong-hop/diem-danh'],
       ['Duyệt đặt phòng', '/phong-hop/duyet-phong'],
       ['Phòng họp và nhóm mời', '/phong-hop/danh-muc'],
     ])
@@ -130,9 +131,11 @@ describe('navigation', () => {
       filterNavItems(navItems, (p) => permissions.includes(p))
         .find((i) => i.label === 'Phòng họp')
         ?.children!.map((c) => c.label)
-    expect(menu(Permissions.MeetingsUse)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp'])
-    expect(menu(Permissions.MeetingsManage)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Duyệt đặt phòng', 'Phòng họp và nhóm mời'])
+    expect(menu(Permissions.MeetingsUse)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Điểm danh họp'])
+    expect(menu(Permissions.MeetingsManage)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Điểm danh họp', 'Duyệt đặt phòng', 'Phòng họp và nhóm mời'])
     expect(menu(Permissions.ConsentsRead)).toBeUndefined()
+    // Tài khoản màn hình phòng họp (quyết định 85b) không có menu Phòng họp: chỉ dùng trang màn hình.
+    expect(menu(Permissions.MeetingsScreen)).toBeUndefined()
     // Trang tạo, sửa, chi tiết cuộc họp nằm dưới Cuộc họp của tôi: menu và đường dẫn vị trí đúng chỗ.
     expect(navTrail(navItems, '/phong-hop/cua-toi/m-1').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])
     expect(navTrail(navItems, '/phong-hop/cua-toi/tao-moi').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])

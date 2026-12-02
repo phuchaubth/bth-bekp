@@ -1,5 +1,5 @@
 import { Alert, Modal, Typography } from 'antd'
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cameraErrorName, canUseCamera } from './cameraSupport'
 import QrCameraView from './QrCameraView'
 
@@ -9,6 +9,13 @@ interface Props {
   /** Tiêu đề, hướng dẫn khi camera đã mở; mặc định là quét CCCD (thiết bị CNTT dùng lại để quét tem tài sản). */
   title?: string
   hint?: string
+  /**
+   * Quét liên tục (thư ký quét mã cá nhân của nhiều người dự họp): chuyển mọi mã mới, bỏ qua mã đã chuyển trong lần mở này; hộp
+   * thoại không tự đóng. Mặc định chỉ chuyển mã đầu tiên.
+   */
+  continuous?: boolean
+  /** Nội dung dưới khung camera (kết quả các lần quét). */
+  footer?: ReactNode
 }
 
 const CCCD_HINT =
@@ -47,11 +54,19 @@ function cameraErrorMessage(error: unknown): string {
 }
 
 /** Quét mã QR trên CCCD bằng camera (ưu tiên camera sau trên máy tính bảng/điện thoại). Được tải khi cần. */
-export default function CameraScannerModal({ onDetected, onClose, title = 'Quét mã QR trên CCCD bằng camera', hint = CCCD_HINT }: Props) {
+export default function CameraScannerModal({
+  onDetected,
+  onClose,
+  title = 'Quét mã QR trên CCCD bằng camera',
+  hint = CCCD_HINT,
+  continuous = false,
+  footer,
+}: Props) {
   const [error, setError] = useState<string | null>(() => (canUseCamera() ? null : INSECURE_CONNECTION))
   const [started, setStarted] = useState(false)
-  // Camera đọc liên tục; chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó).
+  // Camera đọc liên tục; mặc định chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó), quét liên tục thì chuyển mỗi mã một lần.
   const detected = useRef(false)
+  const seen = useRef(new Set<string>())
 
   return (
     <Modal open title={title} footer={null} onCancel={onClose} destroyOnHidden>
@@ -65,7 +80,12 @@ export default function CameraScannerModal({ onDetected, onClose, title = 'Quét
               onStarted={() => setStarted(true)}
               onError={(failure) => setError(cameraErrorMessage(failure))}
               onDetected={(text) => {
-                if (!detected.current) {
+                if (continuous) {
+                  if (!seen.current.has(text)) {
+                    seen.current.add(text)
+                    onDetected(text)
+                  }
+                } else if (!detected.current) {
                   detected.current = true
                   onDetected(text)
                 }
@@ -76,6 +96,7 @@ export default function CameraScannerModal({ onDetected, onClose, title = 'Quét
           <Typography.Paragraph type="secondary" role="status" style={{ marginTop: 12, marginBottom: 0 }}>
             {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
+          {footer}
         </>
       )}
     </Modal>

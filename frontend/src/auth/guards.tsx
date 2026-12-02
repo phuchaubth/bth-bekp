@@ -2,6 +2,7 @@ import { Flex, Spin } from 'antd'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { STATION_PATH } from '../features/attendance/punchDevice'
+import { MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
 import { SCREEN_PATH, isDisplayOnly } from '../features/critical/criticalUtils'
 import { SIGNING_PATH, signingSession } from '../features/signing/signingSession'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
@@ -73,12 +74,18 @@ export function RedirectDisplayAccount({ children }: { children: ReactNode }) {
   return children
 }
 
-/** Tài khoản màn hình điểm danh tại khoa (quyết định 81b): chỉ có quyền màn hình điểm danh, chỉ dùng màn hình mã QR. */
+/**
+ * Tài khoản màn hình điểm danh tại khoa (quyết định 81b) và màn hình phòng họp (quyết định 85b): chỉ có quyền của màn hình, chỉ dùng
+ * trang mã QR toàn màn hình.
+ */
 export function RedirectStationAccount({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const permissions = user?.permissions ?? []
   if (permissions.length > 0 && permissions.every((p) => p === Permissions.AttendanceStation)) {
     return <Navigate to={STATION_PATH} replace />
+  }
+  if (permissions.length > 0 && permissions.every((p) => p === Permissions.MeetingsScreen)) {
+    return <Navigate to={MEETING_SCREEN_PATH} replace />
   }
   return children
 }

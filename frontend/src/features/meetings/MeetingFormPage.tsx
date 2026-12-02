@@ -36,6 +36,7 @@ interface FormValues {
   roomId?: string | null
   location?: string
   capacity?: number | null
+  lateAfterMinutes?: number | null
   departmentId?: string | null
   chairUserId: string | null
   secretaryUserId: string | null
@@ -120,6 +121,7 @@ function MeetingForm({ editing }: { editing?: Meeting }) {
         roomId: summary.roomId,
         location: summary.location ?? undefined,
         capacity: summary.capacity,
+        lateAfterMinutes: editing.checkIn.lateAfterMinutes,
         chairUserId: editing.chairUserId,
         secretaryUserId: editing.secretaryUserId,
         repeat: 'None',
@@ -134,6 +136,7 @@ function MeetingForm({ editing }: { editing?: Meeting }) {
       date,
       time,
       roomId: params.get('phong'),
+      lateAfterMinutes: MEETING_LIMITS.defaultLateAfterMinutes,
       departmentId: departments[0]?.id ?? null,
       chairUserId: null,
       secretaryUserId: user?.id ?? null,
@@ -186,6 +189,7 @@ function MeetingForm({ editing }: { editing?: Meeting }) {
         location: text(v.location),
         chairUserId: v.chairUserId ?? '',
         secretaryUserId: v.secretaryUserId ?? '',
+        lateAfterMinutes: v.lateAfterMinutes ?? MEETING_LIMITS.defaultLateAfterMinutes,
       }
       if (editing) {
         return meetingsApi.update(editing.summary.id, details)
@@ -315,6 +319,13 @@ function MeetingForm({ editing }: { editing?: Meeting }) {
               {roomId && date ? <RoomDay roomId={roomId} date={date} exceptId={summary?.id} /> : null}
               <Form.Item name="location" label={roomId ? 'Ghi thêm về địa điểm' : 'Địa điểm'}>
                 <Input maxLength={MEETING_LIMITS.location} placeholder={roomId ? 'Không bắt buộc' : 'Ví dụ: Hội trường khoa, họp trực tuyến'} />
+              </Form.Item>
+              <Form.Item
+                name="lateAfterMinutes"
+                label="Tính đi trễ sau (phút)"
+                extra={`Điểm danh mở ${MEETING_LIMITS.checkInOpensBefore} phút trước giờ họp; đến sau giờ họp quá số phút này là đi trễ.`}
+              >
+                <InputNumber min={0} max={MEETING_LIMITS.lateAfterMinutes} precision={0} style={{ width: 160 }} />
               </Form.Item>
               {!editing ? (
                 <>

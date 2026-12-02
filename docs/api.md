@@ -902,6 +902,18 @@ Quyền: `meetings.use` (nhân viên), `meetings.manage` (Phòng HCQT); quyền 
 | POST | `/meetings/series/{seriesId}/room-decision` | Duyệt, không duyệt mọi buổi đang chờ của cuộc họp định kỳ; trả `{ count }` |
 | POST | `/meetings/{id}/room-revoke` | `{ reason }`: Phòng HCQT thu hồi phòng đã duyệt |
 
+**Điểm danh họp (quyết định 85b).** Mở từ 15 phút trước giờ họp; đến sau giờ họp quá `lateAfterMinutes` (trường mới của `POST /meetings`, `PUT /meetings/{id}`, 0–60, mặc định 10) là đi trễ. Chi tiết cuộc họp có thêm `checkIn` (`lateAfterMinutes`, `opensAtUtc`, `open`; `expected`, `present`, `late`, `absent` chỉ với người tổ chức, chủ trì, thư ký) và `actions.checkInCode`, `actions.markAttendance`; mỗi người trong `invitees` có `attendance` (`status`: `NotChecked`, `Present`, `Absent`; `checkedInAtUtc`, `method`: `None`, `RoomCode`, `PersonalCode`, `Secretary`; `lateMinutes`, `byName`, `note`) với người tổ chức, chủ trì, thư ký, người khác chỉ có của mình (`null` với người khác); `summary.me` có `attendance`, `checkedInAtUtc`, `lateMinutes`. Nguồn mời mới `WalkIn` (thư ký thêm khi quét mã cá nhân). Phòng họp có thêm `screenUserId`. Mã QR, mã cá nhân: 20 ký tự hex đầu của HMAC-SHA256 (khóa chỉ mục mù) với `meeting-qr:{id}:{bước}` hoặc `meeting-person:{userId}:{bước}`, bước 30 giây, nhận 4 bước đã qua.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/meetings/screen-accounts` | Tài khoản màn hình phòng họp (`meetings.manage`): `userId`, `fullName`, `userName`, `roomId`, `roomName` (vai trò có `meetings.screen`, trừ Quản trị hệ thống) |
+| GET | `/meetings/screen` | Màn hình phòng họp (`meetings.screen`, tài khoản đã gán phòng; chưa gán trả 422 `meetings.screen.no_room`): `roomName`, `current` (mã của cuộc họp đã duyệt phòng đang mở điểm danh; họp kín chỉ "Họp kín"), `today` |
+| GET | `/meetings/{id}/checkin-code` | Mã điểm danh để mở trên máy chiếu (người tổ chức, thư ký; khác trả 403 `meetings.not_marker`): `open`, `step`, `code`, `expiresAtUtc`, `present`, `expected`; chưa đến giờ thì `open: false`, không có mã |
+| POST | `/meetings/checkin` | `{ meetingId, step, code }`, header `X-Attendance-Device`: người dự quét mã (mạng bệnh viện, điện thoại đã duyệt; lỗi như điểm danh vào/ra `attendance.punch.*`; mã sai 422 `meetings.checkin.qr_invalid`, hết hạn `meetings.checkin.qr_expired`); trả `checkedInAtUtc`, `lateMinutes`, `duplicate`, `registered` |
+| GET | `/meetings/my-code` | Mã cá nhân của tôi (`userId`, `step`, `code`, `expiresAtUtc`) |
+| POST | `/meetings/{id}/attendance/scan` | `{ userId, step, code }`: người tổ chức, thư ký quét mã cá nhân (mã sai 422 `meetings.checkin.personal_invalid`); trả `meeting`, `fullName`, `checkedInAtUtc`, `lateMinutes`, `duplicate`, `added` |
+| PUT | `/meetings/{id}/invitees/{inviteeId}/attendance` | `{ attendance: Present \| Absent \| NotChecked, arrivedAt, note }`: người tổ chức, thư ký ghi trên danh sách (có mặt phải có `arrivedAt` trong giờ điểm danh, không sau lúc ghi) |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

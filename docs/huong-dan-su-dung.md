@@ -21,7 +21,7 @@
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
 15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công
-16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan
+16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
 17. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
@@ -134,7 +134,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
 | **Chấm công, nghỉ phép** (mục 14, 15) | **Công của tôi**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình) | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | có |
-| **Phòng họp** (mục 16) | **Cuộc họp của tôi**, **Lịch phòng họp** | như cột bên trái | như cột bên trái | như cột bên trái | như cột bên trái | có |
+| **Phòng họp** (mục 16) | **Cuộc họp của tôi**, **Lịch phòng họp**, **Điểm danh họp** | như cột bên trái | như cột bên trái | như cột bên trái | như cột bên trái | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
 | **Hỗ trợ** (mục 1.7) | có | có | có | có | có | có |
@@ -2734,7 +2734,10 @@ Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gử
 | Mọi nhân viên (quyền `meetings.use`) | Tạo cuộc họp, đặt phòng, mời dự họp; trả lời lời mời (tham dự, vắng, cử người dự thay); đăng ký họp mở; xem lịch phòng họp | **Cuộc họp của tôi**, **Lịch phòng họp** |
 | Người tổ chức và thư ký của cuộc họp | Sửa, hủy cuộc họp (một buổi hoặc các buổi họp định kỳ từ một buổi trở đi), mời thêm, bỏ tên người được mời | Trang của cuộc họp |
 | Chủ trì và thư ký của cuộc họp | Đồng ý hoặc không đồng ý người dự thay | Trang của cuộc họp |
-| Phòng HCQT (quyền `meetings.manage`; vai trò **Phòng HCQT (phòng họp)**) | Duyệt, không duyệt đặt phòng, thu hồi phòng đã duyệt; danh mục phòng họp; nhóm mời dự họp đặt sẵn | **Duyệt đặt phòng**, **Phòng họp và nhóm mời** |
+| Người dự họp | Điểm danh: quét mã QR tại phòng họp bằng điện thoại đã đăng ký, hoặc mở mã cá nhân để thư ký quét (quyết định 85b) | **Điểm danh họp** |
+| Người tổ chức và thư ký của cuộc họp | Mở mã điểm danh trên máy chiếu, quét mã cá nhân, điểm danh từng người trên danh sách; chủ trì xem số người có mặt | Trang của cuộc họp, thẻ **Điểm danh** |
+| Phòng HCQT (quyền `meetings.manage`; vai trò **Phòng HCQT (phòng họp)**) | Duyệt, không duyệt đặt phòng, thu hồi phòng đã duyệt; danh mục phòng họp, gán màn hình cho phòng; nhóm mời dự họp đặt sẵn | **Duyệt đặt phòng**, **Phòng họp và nhóm mời** |
+| Màn hình tại phòng họp (vai trò **Màn hình phòng họp**) | Hiện lịch trong ngày của phòng và mã QR điểm danh của cuộc họp đang diễn ra | Trang màn hình toàn màn hình (mục 16.9) |
 
 Quy ước chung:
 
@@ -2764,7 +2767,7 @@ Quy ước chung:
 
 1. Bấm **Tạo cuộc họp** (ở trang **Cuộc họp của tôi** hoặc **Lịch phòng họp**), hoặc bấm dấu **+** ở ô của phòng và ngày cần đặt trên **Lịch phòng họp** (phòng và ngày điền sẵn).
 2. Phần **Cuộc họp**: **Tên cuộc họp**, **Nội dung, chương trình họp**, **Loại cuộc họp** (**Họp mời** hoặc **Họp mở**), đánh dấu **Họp kín** nếu cần, **Số chỗ tối đa** (bỏ trống nếu không giới hạn; họp mở là số chỗ đăng ký), **Chủ trì**, **Thư ký** (mặc định là bạn). Ô chủ trì, thư ký: gõ ít nhất 2 ký tự của họ tên rồi chọn người. Tài khoản thuộc nhiều khoa/phòng chọn thêm **Khoa/phòng tổ chức**.
-3. Phần **Thời gian, địa điểm**: **Ngày họp**, **Giờ họp** (giờ bắt đầu, giờ kết thúc), **Phòng họp**. Chọn phòng thì dải dưới ô ghi các cuộc họp phòng đã có trong ngày đó (hoặc phòng còn trống cả ngày) để chọn giờ trống. Họp ở nơi khác: bỏ trống ô phòng, nhập **Địa điểm**.
+3. Phần **Thời gian, địa điểm**: **Ngày họp**, **Giờ họp** (giờ bắt đầu, giờ kết thúc), **Phòng họp**. Chọn phòng thì dải dưới ô ghi các cuộc họp phòng đã có trong ngày đó (hoặc phòng còn trống cả ngày) để chọn giờ trống. Họp ở nơi khác: bỏ trống ô phòng, nhập **Địa điểm**. **Tính đi trễ sau (phút)**: mặc định 10 phút, đến sau giờ họp quá số phút này là đi trễ (0 đến 60; mục 16.7).
 4. **Lặp lại** (họp định kỳ): chọn **Hằng tuần** hoặc **Hằng tháng**, mỗi mấy tuần/tháng (1 đến 4) và **Đến ngày** (tối đa một năm). Dải xanh ghi cách lặp và số buổi, ví dụ *Hằng tuần, thứ Hai, đến 28/12/2026: 4 buổi*. Mỗi buổi là một cuộc họp riêng (sửa, hủy từng buổi được); họp hằng tháng vào ngày 31 thì tháng không có ngày 31 họp vào ngày cuối tháng.
 5. Phần **Mời dự họp** (chọn một hoặc nhiều cách, người trùng chỉ được mời một lần):
    - **Mời từng người**: gõ họ tên để tìm, chọn nhiều người.
@@ -2833,14 +2836,62 @@ Bấm tên cuộc họp để mở. Trang có thông tin cuộc họp (thời gi
 ### 16.6. Phòng họp và nhóm mời (Phòng HCQT)
 
 1. Bấm **Phòng họp → Phòng họp và nhóm mời**.
-2. Thẻ **Phòng họp**: bấm **Thêm phòng họp**, nhập **Tên phòng họp** (không trùng phòng khác), **Vị trí**, **Số chỗ ngồi**, **Thiết bị** (máy chiếu, micro…), **Ghi chú**, bấm **Lưu**. Bấm **Sửa** để sửa; tắt **Đang sử dụng** thì không đặt được phòng này nữa (cuộc họp đã đặt giữ nguyên).
+2. Thẻ **Phòng họp**: bấm **Thêm phòng họp**, nhập **Tên phòng họp** (không trùng phòng khác), **Vị trí**, **Số chỗ ngồi**, **Thiết bị** (máy chiếu, micro…), **Ghi chú**, bấm **Lưu**. Bấm **Sửa** để sửa; tắt **Đang sử dụng** thì không đặt được phòng này nữa (cuộc họp đã đặt giữ nguyên). Phòng có máy tính bảng hoặc TV đặt tại cửa phòng: chọn **Tài khoản màn hình tại phòng** (tài khoản có vai trò **Màn hình phòng họp**, quản trị tạo; mỗi tài khoản chỉ gán cho một phòng), xem mục 16.9.
 3. Thẻ **Nhóm mời dự họp**: bấm **Thêm nhóm**, nhập **Tên nhóm** (ví dụ Ban Giám đốc, Hội đồng thuốc và điều trị), chọn **Thành viên** (tối đa 500 người), bấm **Lưu**. Mời theo nhóm là mời những người đang trong nhóm lúc mời; sửa nhóm sau đó không đổi danh sách của cuộc họp đã mời.
 
 ![Phòng họp và nhóm mời](huong-dan-su-dung/ph-07-phong-hop-nhom-moi.png)
 
 *Hình 16.8. Danh mục phòng họp của Phòng HCQT: số chỗ, thiết bị, phòng ngưng sử dụng (giả lập).*
 
-Phần sau của phòng họp (chưa có ở phiên bản này): điểm danh dự họp bằng mã QR tại phòng họp, thư ký điểm danh, chốt điểm danh; biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
+<a id="diem-danh-hop"></a>
+
+### 16.7. Điểm danh họp (người dự)
+
+Điểm danh mở **15 phút trước giờ họp**. Mã QR điểm danh của cuộc họp hiện trên **màn hình tại phòng họp** (mục 16.9) hoặc **máy chiếu** của thư ký (mục 16.8), đổi mỗi 30 giây; mã chụp lại gửi cho người khác hết hạn sau 2 phút. Đến sau giờ họp quá số phút của cuộc họp (mặc định 10 phút) là **đi trễ**.
+
+**Quét mã tại phòng họp** (cần điện thoại đã đăng ký điểm danh, mục 15.5, và đang dùng Wi-Fi của bệnh viện):
+
+1. Mở camera của điện thoại, hướng vào mã trên màn hình và bấm đường dẫn hiện ra; hoặc mở **Phòng họp → Điểm danh họp**, bấm **Quét mã QR tại phòng họp**.
+2. Phần mềm báo **Đã điểm danh lúc …** (đi trễ thì ghi số phút). Quét lại không ghi thêm: giờ đến là lần quét đầu tiên.
+3. Họp mời mà bạn không có tên thì phần mềm báo **Bạn không có tên trong cuộc họp này: báo thư ký điểm danh**. Họp mở mà bạn chưa đăng ký thì quét mã là đăng ký và có mặt luôn (còn chỗ).
+
+**Mã cá nhân** (điện thoại chưa đăng ký, không có Wi-Fi của bệnh viện): mở **Điểm danh họp**, bấm **Hiện mã cá nhân**, đưa thư ký quét. Mã cá nhân đổi mỗi 30 giây.
+
+Trang **Điểm danh họp** có thêm **Cuộc họp hôm nay** và điểm danh của bạn ở từng cuộc họp (**Có mặt 07:28**, **Đi trễ 12 phút**, **Vắng**, **Chưa điểm danh**). Đã điểm danh có mặt thì không báo vắng, không cử người thay được nữa; đã báo vắng mà vẫn đến họp thì điểm danh bình thường (câu trả lời thành **Tham dự**).
+
+![Điểm danh họp trên điện thoại](huong-dan-su-dung/ph-09-diem-danh-hop.png)
+
+*Hình 16.9. Điểm danh họp trên điện thoại: vừa quét mã tại phòng (đúng giờ), cuộc họp hôm nay, mã cá nhân để thư ký quét (giả lập).*
+
+### 16.8. Thư ký điểm danh: máy chiếu, mã cá nhân, danh sách
+
+Người tổ chức và thư ký của cuộc họp làm được các việc sau ở trang của cuộc họp, thẻ **Điểm danh** (chủ trì xem được số người và điểm danh của từng người):
+
+1. Thẻ **Điểm danh** ghi giờ mở điểm danh, giờ tính đi trễ và số người: **Có mặt 12/20 người (đi trễ 2) · Vắng 1 · Chưa điểm danh 7**.
+2. **Mở mã điểm danh (máy chiếu)**: phòng không có màn hình hoặc họp ở nơi khác thì mở trang này trên máy tính nối máy chiếu (toàn màn hình, có giờ, mã đổi mỗi 30 giây, số người đã điểm danh). Chưa đến giờ thì trang ghi giờ mở điểm danh. Bấm **Quay lại cuộc họp** khi xong.
+3. **Quét mã cá nhân**: bấm nút, cho phép trình duyệt dùng camera, đưa mã cá nhân trên điện thoại của người dự vào khung; quét liên tục nhiều người, kết quả hiện ngay dưới khung camera (ví dụ *Điều dưỡng A: có mặt 07:31*). Người chưa có tên trong họp mời được thêm vào danh sách (**Có mặt, chưa mời trước**).
+4. **Điểm danh trên danh sách**: bảng **Người có tên** có cột **Điểm danh** (thẻ, cách điểm danh, người ghi, ghi chú). Bấm **Điểm danh** ở dòng của một người, chọn **Có mặt** (chọn **Giờ đến**), **Vắng** (ghi chú, ví dụ *Vắng có phép*) hoặc **Chưa điểm danh**, bấm **Lưu**. Ghi được cả sau khi họp xong (giờ đến từ lúc mở điểm danh đến giờ kết thúc).
+
+![Thư ký xem điểm danh trên trang cuộc họp](huong-dan-su-dung/ph-10-thu-ky-diem-danh.png)
+
+*Hình 16.10. Trang của cuộc họp (thư ký xem): thẻ **Điểm danh** với số người có mặt, đi trễ, vắng; nút mở mã máy chiếu, quét mã cá nhân; cột **Điểm danh** trong bảng người có tên (giả lập).*
+
+### 16.9. Màn hình tại phòng họp
+
+Máy tính bảng hoặc TV đặt tại cửa phòng họp đăng nhập tài khoản có vai trò **Màn hình phòng họp** (Phòng HCQT gán tài khoản cho phòng ở **Phòng họp và nhóm mời**, mục 16.6; quản trị cài đặt theo `docs/trien-khai.md` mục 5.33). Màn hình chỉ hiện:
+
+- tên phòng, giờ hiện tại;
+- cuộc họp đang mở điểm danh (từ 15 phút trước giờ họp đến giờ kết thúc) với mã QR đổi mỗi 30 giây, số người đã điểm danh, giờ tính đi trễ; họp kín chỉ ghi **Họp kín** và đơn vị tổ chức;
+- các cuộc họp đã duyệt phòng trong ngày (ô của cuộc họp đang diễn ra có viền xanh);
+- không có cuộc họp nào đang mở điểm danh thì ghi **Phòng đang trống**.
+
+Màn hình tự cập nhật; mất mạng quá 90 giây thì báo **Mất kết nối với máy chủ** thay cho mã cũ.
+
+![Màn hình tại phòng họp](huong-dan-su-dung/ph-11-man-hinh-phong-hop.png)
+
+*Hình 16.11. Màn hình tại phòng họp: giao ban đang mở điểm danh, mã QR đổi mỗi 30 giây, lịch trong ngày của phòng (giả lập).*
+
+Phần sau của phòng họp (chưa có ở phiên bản này): chốt điểm danh, biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
 
 ---
 
@@ -2850,6 +2901,9 @@ Phần sau của phòng họp (chưa có ở phiên bản này): điểm danh d�
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
 Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
+
+**Quét mã điểm danh họp báo "Điện thoại này chưa đăng ký điểm danh"?**
+Điểm danh họp dùng chung điện thoại đã đăng ký điểm danh vào/ra: đăng ký ở **Chấm công, nghỉ phép → Điểm danh** (mục 15.5), chờ Phòng TCCB duyệt. Trong lúc chờ, mở **Phòng họp → Điểm danh họp → Hiện mã cá nhân** để thư ký quét.
 
 **Không thấy menu Phòng họp?**
 Phần mềm cài trước khi có phòng họp thì vai trò cũ chưa có quyền dùng phòng họp: nhờ quản trị thêm quyền **Tạo cuộc họp, đặt phòng họp…** (`meetings.use`) cho vai trò của bạn ở *Vai trò và quyền* (mục 8.3). Phòng HCQT cần thêm vai trò **Phòng HCQT (phòng họp)**.

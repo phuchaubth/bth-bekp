@@ -1034,7 +1034,35 @@ Quy tắc cần biết: đặt phòng chờ Phòng HCQT duyệt; một phòng ch
 
 Nhật ký hệ thống ghi thêm, sửa phòng họp, nhóm mời, cuộc họp và danh sách người được mời (trả lời, người dự thay, duyệt phòng). Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** năm bảng phòng họp (không chứa dữ liệu người bệnh); cuộc họp thử thì người tổ chức hủy trên phần mềm.
 
-Chưa có ở phiên bản này (làm ở các phần sau của quyết định 85): điểm danh dự họp (màn hình mã QR tại phòng họp đổi mỗi 30 giây, thư ký mở mã trên máy chiếu, quét bằng điện thoại đã đăng ký trong mạng bệnh viện, thư ký quét mã cá nhân, thư ký điểm danh trên danh sách, mở điểm danh trước giờ họp, đi trễ), chốt điểm danh, biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
+Điểm danh họp: mục 5.33 (quyết định 85b).
+
+### 5.33. Điểm danh họp (quyết định 85b)
+
+Điểm danh mở **15 phút trước giờ họp** (đến giờ kết thúc với cách quét mã; thư ký ghi trên danh sách được cả sau đó). Đến sau giờ họp quá số phút của cuộc họp (ô **Tính đi trễ sau (phút)** trên biểu mẫu cuộc họp, mặc định 10, từ 0 đến 60) là đi trễ. Ba cách điểm danh (hướng dẫn sử dụng, mục 16.7–16.9):
+
+- **Mã QR của cuộc họp**, đổi mỗi 30 giây (máy chủ nhận mã trong 2 phút, như mã điểm danh tại khoa): hiện trên **màn hình tại phòng họp** (tài khoản vai trò **Màn hình phòng họp** Phòng HCQT gán cho phòng) hoặc **máy chiếu** (người tổ chức, thư ký mở trang mã từ trang của cuộc họp). Người dự quét bằng **điện thoại đã đăng ký, đã duyệt** điểm danh vào/ra (mục 5.31), **đang dùng mạng của bệnh viện** (các dải mạng ở *Cấu hình hệ thống*, thẻ *Truy cập từ ngoài bệnh viện*). Họp mời mà người quét không có tên thì báo "báo thư ký"; họp mở thì tự đăng ký (còn chỗ).
+- **Mã cá nhân** trên điện thoại của người dự (trang **Phòng họp → Điểm danh họp**, đổi mỗi 30 giây): người tổ chức, thư ký quét bằng camera trên trang của cuộc họp; người chưa có tên trong họp mời được thêm vào danh sách.
+- **Thư ký điểm danh trên danh sách**: có mặt (giờ đến), vắng (ghi chú), chưa điểm danh.
+
+**Có migration `AddMeetingCheckIn`**: chỉ thêm cột (`Meetings.LateAfterMinutes` mặc định 10; `MeetingRooms.ScreenUserId` và chỉ mục không trùng; `MeetingInvitees.Attendance`, `CheckedInAtUtc`, `CheckInMethod`, `AttendanceByName`, `AttendanceNote`, `AttendanceUpdatedAtUtc`), không sửa, không xóa dữ liệu cũ. Không có tham số cấu hình mới.
+
+Quyền mới `meetings.screen` (*Màn hình phòng họp: chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng*, nhóm **Phòng họp**) và vai trò hệ thống mới **Màn hình phòng họp** (mã `MEETING_SCREEN`, chỉ có quyền này) tự tạo khi khởi động. Tài khoản màn hình phòng họp không phải nhân viên: không có trên bảng chấm công, không chọn được làm người dự họp.
+
+Cài màn hình tại một phòng họp (làm cho từng phòng có máy tính bảng hoặc TV):
+
+1. Quản trị: **Quản trị → Người dùng → Thêm**, ví dụ tên đăng nhập `manhinh.phonghopa`, họ tên *Màn hình Phòng họp A*, **chỉ chọn vai trò Màn hình phòng họp**, đặt mật khẩu mạnh.
+2. Phòng HCQT: **Phòng họp → Phòng họp và nhóm mời**, bấm **Sửa** ở phòng đó, chọn **Tài khoản màn hình tại phòng** là tài khoản vừa tạo, bấm **Lưu** (mỗi tài khoản chỉ gán cho một phòng; đổi màn hình thì bỏ gán ở phòng cũ trước).
+3. Trên máy màn hình (dùng mạng bệnh viện): mở phần mềm, đăng nhập tài khoản đó, đổi mật khẩu lần đầu; phần mềm tự mở **màn hình phòng họp** (`/man-hinh-phong-hop`). Muốn tự mở toàn màn hình khi bật máy: lối tắt trong thư mục khởi động (`Win + R` → `shell:startup`), đích:
+
+   ```text
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk "https://<địa chỉ phần mềm>/man-hinh-phong-hop" --no-first-run --disable-features=TranslateUI
+   ```
+
+   Tắt chế độ ngủ, tắt màn hình của máy. Tài khoản chưa gán phòng thì màn hình báo *Tài khoản màn hình chưa gán cho phòng họp nào*.
+
+Quy tắc cần biết: mã QR và mã cá nhân tính bằng khóa chỉ mục mù của cấu hình (như mã điểm danh tại khoa; đổi khóa thì mã đang hiện hết hiệu lực ngay); điểm danh chỉ đổi dòng của người dự nên nhiều người quét cùng lúc không phải quét lại; người tổ chức, chủ trì, thư ký thấy điểm danh của mọi người, người dự chỉ thấy của mình; đã có mặt thì không báo vắng, không cử người thay; đã báo vắng mà vẫn đến thì điểm danh bình thường (thành tham dự). Điểm danh ghi người ghi và lúc ghi trên dòng của người dự (không ghi thêm vào nhật ký hệ thống từng lượt quét). Màn hình phòng họp chỉ hiện cuộc họp **đã duyệt phòng**; hai cuộc họp liền nhau thì hiện cuộc họp đang diễn ra cho đến giờ kết thúc, rồi mới hiện mã của cuộc họp sau.
+
+Chưa có ở phiên bản này (quyết định 85c): chốt điểm danh (khóa), biên bản, kết luận, xuất danh sách dự họp, giao việc sau họp.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

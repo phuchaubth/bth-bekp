@@ -183,6 +183,7 @@ export const navItems: NavItem[] = [
     children: [
       { path: '/phong-hop/cua-toi', label: 'Cuộc họp của tôi', permission: MEETING_PERMISSIONS },
       { path: '/phong-hop/lich-phong', label: 'Lịch phòng họp', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/diem-danh', label: 'Điểm danh họp', permission: MEETING_PERMISSIONS },
       { path: '/phong-hop/duyet-phong', label: 'Duyệt đặt phòng', permission: Permissions.MeetingsManage },
       { path: '/phong-hop/danh-muc', label: 'Phòng họp và nhóm mời', permission: Permissions.MeetingsManage },
     ],

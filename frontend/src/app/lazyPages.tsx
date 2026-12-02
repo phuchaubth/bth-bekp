@@ -174,6 +174,13 @@ export const MeetingDetailPage = lazy(() =>
 )
 export const RoomSchedulePage = lazy(() => import('../features/meetings/RoomSchedulePage').then((m) => ({ default: m.RoomSchedulePage })))
 export const RoomRequestsPage = lazy(() => import('../features/meetings/RoomRequestsPage').then((m) => ({ default: m.RoomRequestsPage })))
+export const MeetingCheckInPage = lazy(() =>
+  import('../features/meetings/MeetingCheckInPage').then((m) => ({ default: m.MeetingCheckInPage })),
+)
+export const MeetingCodePage = lazy(() => import('../features/meetings/MeetingCodePage').then((m) => ({ default: m.MeetingCodePage })))
+export const MeetingScreenPage = lazy(() =>
+  import('../features/meetings/MeetingScreenPage').then((m) => ({ default: m.MeetingScreenPage })),
+)
 export const MeetingCatalogPage = lazy(() =>
   import('../features/meetings/MeetingCatalogPage').then((m) => ({ default: m.MeetingCatalogPage })),
 )

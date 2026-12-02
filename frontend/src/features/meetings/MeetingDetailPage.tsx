@@ -17,6 +17,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { attendanceText, editMeetingPath, meetingPlace, meetingWhen, MEETINGS_PATH } from './meetingHelpers'
+import { CheckInCard, CheckInCell, MarkAttendanceModal, ScanPersonalModal } from './MeetingCheckInParts'
 import { useMeetingSaved } from './meetingMutations'
 import { InviteModal, ReasonModal, SubstituteModal } from './MeetingModals'
 import { MeetingTags, MyResponse, ResponseTag, RoomStatusTag } from './MeetingParts'
@@ -30,11 +31,14 @@ type Dialog =
   | { kind: 'rejectRoom' }
   | { kind: 'revokeRoom' }
   | { kind: 'rejectSubstitute'; invitee: MeetingInvitee }
+  | { kind: 'mark'; invitee: MeetingInvitee }
+  | { kind: 'scan' }
 
 /**
  * Chi tiết cuộc họp (quyết định 85a): thông tin, đặt phòng, danh sách người có tên và câu trả lời; thao tác theo vai trò do máy chủ
  * cho biết (trả lời, cử người thay, đăng ký họp mở; người tổ chức, thư ký sửa, hủy, mời thêm, bỏ tên; chủ trì, thư ký duyệt người
- * dự thay; Phòng HCQT duyệt, không duyệt, thu hồi phòng). Mở trang thì bỏ dấu "Có thay đổi".
+ * dự thay; Phòng HCQT duyệt, không duyệt, thu hồi phòng). Điểm danh (quyết định 85b): người tổ chức, thư ký mở mã trên máy chiếu, quét
+ * mã cá nhân, điểm danh từng người trên danh sách. Mở trang thì bỏ dấu "Có thay đổi".
  */
 export function MeetingDetailPage() {
   const { id = '' } = useParams()
@@ -171,13 +175,21 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
           />
         ) : null}
         <RespondCard meeting={meeting} busy={run.isPending} act={act} onDecline={() => setDialog({ kind: 'decline' })} onSubstitute={() => setDialog({ kind: 'substitute' })} />
+        <CheckInCard meeting={meeting} onScan={() => setDialog({ kind: 'scan' })} />
         <Card size="small" title="Thông tin cuộc họp">
           <Descriptions column={{ xs: 1, md: 2 }} size="small" items={detailItems(meeting, () => setDialog({ kind: 'revokeRoom' }))} />
         </Card>
         {s.hidden ? (
           <Alert type="info" showIcon title="Họp kín: chỉ người có tên trong cuộc họp xem được tên, nội dung và danh sách người dự." />
         ) : (
-          <InviteeCard meeting={meeting} counts={counts} busy={run.isPending} act={act} onReject={(invitee) => setDialog({ kind: 'rejectSubstitute', invitee })} />
+          <InviteeCard
+            meeting={meeting}
+            counts={counts}
+            busy={run.isPending}
+            act={act}
+            onReject={(invitee) => setDialog({ kind: 'rejectSubstitute', invitee })}
+            onMark={(invitee) => setDialog({ kind: 'mark', invitee })}
+          />
         )}
       </Flex>
       {dialog?.kind === 'decline' ? (
@@ -243,6 +255,8 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
           onClose={close}
         />
       ) : null}
+      {dialog?.kind === 'mark' ? <MarkAttendanceModal meeting={meeting} invitee={dialog.invitee} onClose={close} /> : null}
+      {dialog?.kind === 'scan' ? <ScanPersonalModal meeting={meeting} onClose={close} /> : null}
       {dialog?.kind === 'rejectSubstitute' ? (
         <ReasonModal
           title={`Không đồng ý người dự thay ${dialog.invitee.substituteName ?? ''}`}
@@ -372,14 +386,20 @@ interface InviteeCardProps extends ActProps {
   meeting: Meeting
   counts: { accepted: number; declined: number; pending: number; replaced: number }
   onReject: (invitee: MeetingInvitee) => void
+  onMark: (invitee: MeetingInvitee) => void
 }
 
-/** Danh sách người có tên: trả lời, người dự thay; chủ trì, thư ký duyệt người dự thay; người tổ chức, thư ký bỏ tên. */
-function InviteeCard({ meeting, counts, busy, act, onReject }: InviteeCardProps) {
+/**
+ * Danh sách người có tên: trả lời, người dự thay; chủ trì, thư ký duyệt người dự thay; người tổ chức, thư ký bỏ tên. Điểm danh của
+ * mọi người (người tổ chức, chủ trì, thư ký) hoặc của mình; người tổ chức, thư ký điểm danh từng người.
+ */
+function InviteeCard({ meeting, counts, busy, act, onReject, onMark }: InviteeCardProps) {
   const { summary: s, actions } = meeting
+  const showsAttendance = meeting.invitees.some((i) => i.attendance !== null)
   const columns: TableColumnsType<MeetingInvitee> = [
     {
       title: 'Họ tên',
+      width: 190,
       render: (_, row) => (
         <Space size={4} wrap>
           <span>{row.fullName}</span>
@@ -388,15 +408,15 @@ function InviteeCard({ meeting, counts, busy, act, onReject }: InviteeCardProps)
         </Space>
       ),
     },
-    { title: 'Khoa/phòng', width: 180, render: (_, row) => row.departmentName ?? '—' },
+    { title: 'Khoa/phòng', width: 150, render: (_, row) => row.departmentName ?? '—' },
     {
       title: 'Mời theo',
-      width: 190,
+      width: 160,
       render: (_, row) => (row.sourceName ? `${MEETING_SOURCE_LABELS[row.source]}: ${row.sourceName}` : MEETING_SOURCE_LABELS[row.source]),
     },
     {
       title: 'Trả lời',
-      width: 230,
+      width: 140,
       // Chủ trì, thư ký có tên sẵn và coi như tham dự (máy chủ ghi Tham dự).
       render: (_, row) => (
         <Space orientation="vertical" size={2}>
@@ -411,7 +431,7 @@ function InviteeCard({ meeting, counts, busy, act, onReject }: InviteeCardProps)
     },
     {
       title: 'Người dự thay',
-      width: 260,
+      width: 200,
       render: (_, row) =>
         row.substituteStatus === 'None' ? null : (
           <Space orientation="vertical" size={4}>
@@ -443,6 +463,24 @@ function InviteeCard({ meeting, counts, busy, act, onReject }: InviteeCardProps)
           </Space>
         ),
     },
+    ...(showsAttendance
+      ? [
+          {
+            title: 'Điểm danh',
+            width: 190,
+            render: (_: unknown, row: MeetingInvitee) => (
+              <Space orientation="vertical" size={4}>
+                {row.attendance ? <CheckInCell attendance={row.attendance} /> : null}
+                {actions.markAttendance && row.response !== 'Replaced' ? (
+                  <Button size="small" onClick={() => onMark(row)}>
+                    Điểm danh
+                  </Button>
+                ) : null}
+              </Space>
+            ),
+          },
+        ]
+      : []),
     ...(actions.invite
       ? [
           {
@@ -482,7 +520,8 @@ function InviteeCard({ meeting, counts, busy, act, onReject }: InviteeCardProps)
         columns={columns}
         dataSource={meeting.invitees}
         pagination={meeting.invitees.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-        scroll={{ x: 1000 }}
+        // Cột nào cũng có độ rộng: bảng không ép cột Họ tên còn vài chữ một dòng; màn hình hẹp thì cuộn ngang.
+        scroll={{ x: columns.reduce((sum, column) => sum + (typeof column.width === 'number' ? column.width : 0), 0) }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có ai trong danh sách." /> }}
       />
     </Card>

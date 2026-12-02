@@ -7,9 +7,23 @@ const FONT = "'Be Vietnam Pro', system-ui, 'Segoe UI', Arial, sans-serif"
 /**
  * Mã QR điểm danh theo mẫu 9 "Khung thẻ" (quyết định 84): khung trắng viền xanh ngọc, dải "ĐIỂM DANH", mã ô bo góc màu xanh đậm,
  * mắt định vị hình lá, logo ở giữa (logo bệnh viện tải lên ở Cấu hình hệ thống; chưa có thì dấu chữ thập đặc của phần mềm,
- * xem `STATION_MARK`) và lời nhắc.
+ * xem `STATION_MARK`) và lời nhắc. Điểm danh họp (quyết định 85b) dùng lại khung này cho mã của cuộc họp và mã cá nhân (đổi lời nhắc).
  */
-export function StationQrCard({ value, width, logoUrl, label }: { value: string; width: number; logoUrl: string | null; label: string }) {
+export function StationQrCard({
+  value,
+  width,
+  logoUrl,
+  label,
+  heading = 'ĐIỂM DANH',
+  footer = 'Quét bằng điện thoại đã đăng ký',
+}: {
+  value: string
+  width: number
+  logoUrl: string | null
+  label: string
+  heading?: string
+  footer?: string
+}) {
   const drawing = useMemo(() => stationQrDrawing(stationQrModel(value)), [value])
   const { width: w, height: h, qrX, qrY, logo } = drawing
   const radius = 4
@@ -37,7 +51,7 @@ export function StationQrCard({ value, width, logoUrl, label }: { value: string;
         letterSpacing={0.4}
         fill="#ffffff"
       >
-        ĐIỂM DANH
+        {heading}
       </text>
       <g transform={`translate(${qrX} ${qrY})`}>
         <path d={drawing.modules} fill={SIDEBAR_BG} />
@@ -64,7 +78,7 @@ export function StationQrCard({ value, width, logoUrl, label }: { value: string;
         )}
       </g>
       <text x={w / 2} y={qrY + drawing.qrSize + STATION_CARD.foot * 0.55} textAnchor="middle" fontFamily={FONT} fontWeight={600} fontSize={3} fill={BRAND}>
-        Quét bằng điện thoại đã đăng ký
+        {footer}
       </text>
     </svg>
   )
