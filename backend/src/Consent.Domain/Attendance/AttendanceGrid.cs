@@ -1,0 +1,220 @@
+using Consent.Domain.Common;
+
+namespace Consent.Domain.Attendance;
+
+/// <summary>Danh mục ký hiệu dùng khi ghi ô, tính tổng: tìm theo mã (không phân biệt hoa thường), chọn biến thể đúng loại ngày.</summary>
+public sealed class AttendanceSymbolCatalog
+{
+    private readonly IReadOnlyList<AttendanceSymbol> _symbols;
+
+    public AttendanceSymbolCatalog(IEnumerable<AttendanceSymbol> symbols)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        _symbols = [.. symbols];
+    }
+
+    public IReadOnlyList<AttendanceSymbol> Symbols => _symbols;
+
+    public AttendanceSymbol? Find(string? code) =>
+        code is null ? null : _symbols.FirstOrDefault(s => AttendanceSymbol.SameCode(s.Code, code));
+
+    /// <summary>
+    /// Mã ghi vào ô ngày có loại <paramref name="dayKind"/>: ký hiệu đang dùng; ký hiệu có biến thể theo ngày thì đổi sang biến thể
+    /// đang dùng đúng loại ngày (T ghi vào thứ Bảy thành T1, ngày lễ thành T2), không có biến thể đó thì giữ mã đã nhập. Null khi mã
+    /// không có trong danh mục hoặc đã ngưng dùng.
+    /// </summary>
+    public string? ResolveForDay(string? code, AttendanceDayKind dayKind)
+    {
+        var symbol = Find(code);
+        if (symbol is not { IsActive: true })
+        {
+            return null;
+        }
+
+        if (symbol.Family is null || symbol.DayKind == dayKind)
+        {
+            return symbol.Code;
+        }
+
+        var variant = _symbols.FirstOrDefault(s => s.IsActive && s.DayKind == dayKind && AttendanceSymbol.SameCode(s.Family, symbol.Family));
+        return variant?.Code ?? symbol.Code;
+    }
+
+    /// <summary>Tổng ngày công của một dòng (mỗi ô nửa ngày, ngày công = số ô chia 2); mã không có trong danh mục không tính.</summary>
+    public AttendanceTotals Totals(IEnumerable<string?> codes)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        var halves = new Dictionary<AttendanceCategory, int>();
+        var hazard = 0;
+        foreach (var code in codes)
+        {
+            if (Find(code) is not { } symbol)
+            {
+                continue;
+            }
+
+            halves[symbol.Category] = halves.GetValueOrDefault(symbol.Category) + 1;
+            if (symbol.Hazard)
+            {
+                hazard++;
+            }
+        }
+
+        decimal Days(AttendanceCategory category) => halves.GetValueOrDefault(category) / 2m;
+        return new AttendanceTotals(
+            Days(AttendanceCategory.TimeWork),
+            Days(AttendanceCategory.Duty24),
+            Days(AttendanceCategory.DutyShift),
+            Days(AttendanceCategory.CompensatoryRest),
+            Days(AttendanceCategory.PaidPersonalLeave),
+            Days(AttendanceCategory.PaidOther),
+            Days(AttendanceCategory.StudyNoWork),
+            Days(AttendanceCategory.UnpaidLeave),
+            Days(AttendanceCategory.SocialInsurance),
+            hazard / 2m);
+    }
+}
+
+/// <summary>
+/// Các cột tổng của bảng chấm công bệnh viện (đơn vị: ngày công). Tên theo cột của mẫu: BL hưởng lương thời gian, BM trực 24/24, BN
+/// trực ca 1,2, BO nghỉ bù, BP nghỉ việc riêng hưởng nguyên lương, BQ hội nghị, công tác, lễ, học có tham gia công tác, BR đi học
+/// không làm việc, BT nghỉ không lương, BU hưởng BHXH; <see cref="Hazard"/> số ngày làm việc có độc hại.
+/// </summary>
+public sealed record AttendanceTotals(
+    decimal TimeWork,
+    decimal Duty24,
+    decimal DutyShift,
+    decimal CompensatoryRest,
+    decimal PaidPersonalLeave,
+    decimal PaidOther,
+    decimal StudyNoWork,
+    decimal UnpaidLeave,
+    decimal SocialInsurance,
+    decimal Hazard)
+{
+    /// <summary>Tổng ngày công hưởng lương (cột BK = BL..BR).</summary>
+    public decimal Paid => TimeWork + Duty24 + DutyShift + CompensatoryRest + PaidPersonalLeave + PaidOther + StudyNoWork;
+
+    /// <summary>Tổng ngày công nghỉ không lương (cột BS = BT + BU).</summary>
+    public decimal Unpaid => UnpaidLeave + SocialInsurance;
+
+    /// <summary>Tổng ngày công không tính thu nhập tăng thêm (cột BV = BR + BS).</summary>
+    public decimal NotCountedForBonus => StudyNoWork + Unpaid;
+
+    /// <summary>Ngày công hưởng phụ cấp cơm, xăng xe (cột BW, theo công thức mẫu: BK nhỏ hơn BS thì BK, không thì BL..BO).</summary>
+    public decimal MealAllowance => Paid < Unpaid ? Paid : TimeWork + Duty24 + DutyShift + CompensatoryRest;
+}
+
+/// <summary>Đơn nghỉ phép năm đã duyệt (quyết định 78) dùng để điền sẵn ký hiệu phép.</summary>
+public sealed record AttendanceLeave(Guid UserId, DateOnly FromDate, DateOnly ToDate, decimal Days);
+
+/// <summary>Ký hiệu điền sẵn: ngày làm việc (X), ngày lễ (L), ngày nghỉ phép năm đã duyệt (P).</summary>
+public sealed record AttendanceDefaultCodes(string WorkCode, string HolidayCode, string AnnualLeaveCode);
+
+/// <summary>Nguồn giá trị của ô: điền sẵn theo ngày làm việc, ngày lễ, đơn nghỉ phép, hay người chấm công ghi.</summary>
+public enum AttendanceCellSource
+{
+    Default,
+
+    Holiday,
+
+    Leave,
+
+    Manual,
+}
+
+public sealed record AttendanceCell(string? Code, AttendanceCellSource Source);
+
+/// <summary>
+/// Dựng lưới chấm công (quyết định 81): mỗi nhân viên một mảng ô theo thứ tự ngày, mỗi ngày Sáng rồi Chiều. Ô = ô người chấm công đã
+/// ghi; không có thì phép năm (đơn đã duyệt: cấp lần lượt nửa ngày từ ngày đầu đơn, chỉ ngày làm việc, đủ số ngày của đơn); không có
+/// thì nghỉ lễ (ngày lễ); không có thì ký hiệu làm việc (thứ Hai–thứ Sáu); cuối tuần để trống.
+/// </summary>
+public static class AttendanceGrid
+{
+    public static int CellCount(DateOnly from, DateOnly to) => (to.DayNumber - from.DayNumber + 1) * 2;
+
+    public static int Index(DateOnly from, DateOnly date, AttendanceHalf half) =>
+        ((date.DayNumber - from.DayNumber) * 2) + (half == AttendanceHalf.Morning ? 0 : 1);
+
+    public static IReadOnlyDictionary<Guid, AttendanceCell[]> Build(
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyList<Guid> members,
+        IEnumerable<AttendanceMark> marks,
+        AttendanceCalendar calendar,
+        IEnumerable<AttendanceLeave> leaves,
+        AttendanceDefaultCodes defaults)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(calendar);
+        ArgumentNullException.ThrowIfNull(leaves);
+        ArgumentNullException.ThrowIfNull(defaults);
+        if (to < from)
+        {
+            throw new DomainException("Kỳ chấm công không hợp lệ.");
+        }
+
+        var count = CellCount(from, to);
+        var grid = new Dictionary<Guid, AttendanceCell[]>();
+        foreach (var userId in members)
+        {
+            var cells = new AttendanceCell[count];
+            var day = from;
+            for (var i = 0; i < count; i += 2, day = day.AddDays(1))
+            {
+                var cell = calendar.IsHoliday(day) ? new AttendanceCell(defaults.HolidayCode, AttendanceCellSource.Holiday)
+                    : AttendanceCalendar.IsWeekend(day) ? new AttendanceCell(null, AttendanceCellSource.Default)
+                    : new AttendanceCell(defaults.WorkCode, AttendanceCellSource.Default);
+                cells[i] = cell;
+                cells[i + 1] = cell;
+            }
+
+            grid[userId] = cells;
+        }
+
+        foreach (var leave in leaves.OrderBy(l => l.FromDate))
+        {
+            if (!grid.TryGetValue(leave.UserId, out var cells))
+            {
+                continue;
+            }
+
+            var halves = (int)Math.Round(leave.Days * 2, MidpointRounding.AwayFromZero);
+            for (var day = leave.FromDate; day <= leave.ToDate && halves > 0; day = day.AddDays(1))
+            {
+                if (!calendar.IsWorkingDay(day))
+                {
+                    continue;
+                }
+
+                foreach (var half in new[] { AttendanceHalf.Morning, AttendanceHalf.Afternoon })
+                {
+                    if (halves == 0)
+                    {
+                        break;
+                    }
+
+                    halves--;
+                    if (from <= day && day <= to)
+                    {
+                        cells[Index(from, day, half)] = new AttendanceCell(defaults.AnnualLeaveCode, AttendanceCellSource.Leave);
+                    }
+                }
+            }
+        }
+
+        foreach (var mark in marks)
+        {
+            if (mark.Date < from || mark.Date > to || !grid.TryGetValue(mark.UserId, out var cells))
+            {
+                continue;
+            }
+
+            cells[Index(from, mark.Date, mark.Half)] = new AttendanceCell(mark.Code, AttendanceCellSource.Manual);
+        }
+
+        return grid;
+    }
+}
