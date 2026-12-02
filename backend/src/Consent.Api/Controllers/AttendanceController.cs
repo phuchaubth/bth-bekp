@@ -1,0 +1,97 @@
+using Consent.Api.Infrastructure;
+using Consent.Application.Attendance;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Consent.Api.Controllers;
+
+/// <summary>
+/// Chấm công (quyết định 81, phần 81a): danh mục ký hiệu, ngày lễ, tham số kỳ; bảng chấm công của khoa theo tháng (ghi ô nửa ngày, nhân
+/// viên trên bảng, gửi Phòng TCCB, duyệt, trả lại). Quyền chi tiết (nhân viên, người chấm công khoa/phòng, Phòng TCCB) do nghiệp vụ kiểm
+/// tra.
+/// </summary>
+[ApiController]
+[Route("api/v1/attendance")]
+[Produces("application/json")]
+public sealed class AttendanceController(AttendanceService attendance) : ControllerBase
+{
+    [HttpGet("symbols")]
+    public async Task<IActionResult> Symbols(CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("symbols")]
+    public async Task<IActionResult> CreateSymbol([FromBody] AttendanceSymbolRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.CreateSymbolAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Sửa tên, nhóm cột tổng, biến thể, thứ tự, ngưng dùng (mã không đổi).</summary>
+    [HttpPut("symbols/{id:guid}")]
+    public async Task<IActionResult> UpdateSymbol(Guid id, [FromBody] AttendanceSymbolRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.UpdateSymbolAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpGet("holidays")]
+    public async Task<IActionResult> Holidays([FromQuery] int year, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ListHolidaysAsync(year, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("holidays")]
+    public async Task<IActionResult> AddHoliday([FromBody] AttendanceHolidayRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.AddHolidayAsync(request, cancellationToken).ConfigureAwait(false));
+
+    [HttpDelete("holidays/{id:guid}")]
+    public async Task<IActionResult> DeleteHoliday(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.DeleteHolidayAsync(id, cancellationToken).ConfigureAwait(false));
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> Settings(CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.GetSettingsAsync(cancellationToken).ConfigureAwait(false));
+
+    [HttpPut("settings")]
+    public async Task<IActionResult> UpdateSettings([FromBody] AttendanceSettingsDto request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.UpdateSettingsAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Các khoa/phòng được xem và bảng chấm công của tháng (khoa chưa tạo bảng: mã bảng trống).</summary>
+    [HttpGet("sheets")]
+    public async Task<IActionResult> Sheets([FromQuery] int year, [FromQuery] int month, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ListSheetsAsync(year, month, cancellationToken).ConfigureAwait(false));
+
+    [HttpGet("sheets/{departmentId:guid}/{year:int}/{month:int}")]
+    public async Task<IActionResult> Sheet(Guid departmentId, int year, int month, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.GetSheetAsync(departmentId, year, month, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Tạo bảng chấm công của tháng cho khoa/phòng, với nhân viên có khoa/phòng chính là khoa này.</summary>
+    [HttpPost("sheets")]
+    public async Task<IActionResult> CreateSheet([FromBody] AttendanceCreateSheetRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.CreateSheetAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Ghi hoặc bỏ nhiều ô một lần (tất cả hoặc không ô nào).</summary>
+    [HttpPut("sheets/{id:guid}/marks")]
+    public async Task<IActionResult> Marks(Guid id, [FromBody] AttendanceMarksRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.SetMarksAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("sheets/{id:guid}/members")]
+    public async Task<IActionResult> AddMember(Guid id, [FromBody] AttendanceMemberRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.AddMemberAsync(id, request?.UserId ?? Guid.Empty, cancellationToken).ConfigureAwait(false));
+
+    [HttpDelete("sheets/{id:guid}/members/{userId:guid}")]
+    public async Task<IActionResult> RemoveMember(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.RemoveMemberAsync(id, userId, cancellationToken).ConfigureAwait(false));
+
+    [HttpPut("sheets/{id:guid}/members/order")]
+    public async Task<IActionResult> Reorder(Guid id, [FromBody] AttendanceReorderRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ReorderMembersAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thêm vào cuối bảng nhân viên mới của khoa/phòng.</summary>
+    [HttpPost("sheets/{id:guid}/members/refresh")]
+    public async Task<IActionResult> RefreshMembers(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.RefreshMembersAsync(id, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("sheets/{id:guid}/submit")]
+    public async Task<IActionResult> Submit(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.SubmitAsync(id, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("sheets/{id:guid}/approve")]
+    public async Task<IActionResult> Approve(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ApproveAsync(id, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("sheets/{id:guid}/return")]
+    public async Task<IActionResult> Return(Guid id, [FromBody] AttendanceReturnRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ReturnAsync(id, request, cancellationToken).ConfigureAwait(false));
+}

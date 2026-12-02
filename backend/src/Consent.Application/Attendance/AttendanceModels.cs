@@ -1,0 +1,83 @@
+using System.Globalization;
+using Consent.Domain.Attendance;
+using Consent.Domain.Settings;
+
+namespace Consent.Application.Attendance;
+
+/// <summary>Kho dữ liệu chấm công (quyết định 81).</summary>
+public interface IAttendanceRepository
+{
+    /// <summary>Danh mục ký hiệu (theo dõi thay đổi để sửa), theo thứ tự hiển thị.</summary>
+    Task<IReadOnlyList<AttendanceSymbol>> ListSymbolsAsync(CancellationToken cancellationToken);
+
+    void AddSymbol(AttendanceSymbol symbol);
+
+    /// <summary>Ngày lễ trong khoảng (cả hai đầu), theo ngày.</summary>
+    Task<IReadOnlyList<AttendanceHoliday>> ListHolidaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    Task<AttendanceHoliday?> GetHolidayAsync(Guid id, CancellationToken cancellationToken);
+
+    void AddHoliday(AttendanceHoliday holiday);
+
+    void RemoveHoliday(AttendanceHoliday holiday);
+
+    /// <summary>Bảng chấm công của khoa trong tháng, kèm dòng nhân viên và ô đã ghi (theo dõi thay đổi).</summary>
+    Task<AttendanceSheet?> GetSheetAsync(Guid departmentId, int year, int month, CancellationToken cancellationToken);
+
+    /// <summary>Bảng chấm công theo mã, kèm dòng nhân viên và ô đã ghi (theo dõi thay đổi).</summary>
+    Task<AttendanceSheet?> GetSheetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Các bảng chấm công của tháng (không kèm ô), để Phòng TCCB theo dõi khoa nào đã gửi.</summary>
+    Task<IReadOnlyList<AttendanceSheetSummary>> ListSheetsAsync(int year, int month, CancellationToken cancellationToken);
+
+    void AddSheet(AttendanceSheet sheet);
+
+    /// <summary>
+    /// Nhân viên mặc định của bảng chấm công khoa: tài khoản đang sử dụng có khoa/phòng chính là khoa này, trừ tài khoản kiosk và
+    /// màn hình theo dõi; xếp theo họ tên.
+    /// </summary>
+    Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken);
+
+    /// <summary>Tài khoản chưa xóa theo mã (kể cả đã ngưng sử dụng: dòng cũ của bảng vẫn hiện tên).</summary>
+    Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>Đơn nghỉ phép năm đã duyệt của các tài khoản có ngày nghỉ trùng khoảng.</summary>
+    Task<IReadOnlyList<AttendanceLeave>> ListApprovedLeavesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+}
+
+/// <summary>Một nhân viên trên bảng chấm công.</summary>
+public sealed record AttendanceStaff(Guid UserId, string FullName, string? Title, Guid? DepartmentId);
+
+/// <summary>Tóm tắt một bảng chấm công trong danh sách của Phòng TCCB.</summary>
+public sealed record AttendanceSheetSummary(
+    Guid Id,
+    Guid DepartmentId,
+    AttendanceSheetStatus Status,
+    int MemberCount,
+    DateTimeOffset? SubmittedAtUtc,
+    DateTimeOffset? ApprovedAtUtc,
+    string? ReturnReason);
+
+/// <summary>Tham số chấm công (Cấu hình hệ thống, khóa <c>Attendance.*</c>).</summary>
+public sealed record AttendanceSettings(int PeriodStartDay)
+{
+    public const string KeyPrefix = SettingKeys.AttendancePrefix;
+
+    public const string PeriodStartDayKey = KeyPrefix + "PeriodStartDay";
+
+    public const string UpdatedByKey = KeyPrefix + "UpdatedBy";
+
+    public static AttendanceSettings Default { get; } = new(AttendanceCalendar.DefaultPeriodStartDay);
+
+    /// <summary>Đọc từ cấu hình hệ thống; thiếu hoặc sai dạng thì dùng mặc định.</summary>
+    public static AttendanceSettings Read(IEnumerable<SystemSetting> stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        var raw = stored.FirstOrDefault(s => s.Key == PeriodStartDayKey)?.Value;
+        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var day)
+            && day is >= AttendanceCalendar.MinPeriodStartDay and <= AttendanceCalendar.MaxPeriodStartDay
+            ? new AttendanceSettings(day)
+            : Default;
+    }
+}

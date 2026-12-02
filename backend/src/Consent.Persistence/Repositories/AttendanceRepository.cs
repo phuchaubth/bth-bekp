@@ -1,0 +1,85 @@
+using Consent.Application.Attendance;
+using Consent.Domain.Attendance;
+using Consent.Domain.Authorization;
+using Consent.Domain.Personnel;
+using Microsoft.EntityFrameworkCore;
+
+namespace Consent.Persistence.Repositories;
+
+internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRepository
+{
+    public async Task<IReadOnlyList<AttendanceSymbol>> ListSymbolsAsync(CancellationToken cancellationToken) =>
+        await db.AttendanceSymbols.OrderBy(s => s.SortOrder).ThenBy(s => s.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void AddSymbol(AttendanceSymbol symbol) => db.AttendanceSymbols.Add(symbol);
+
+    public async Task<IReadOnlyList<AttendanceHoliday>> ListHolidaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await db.AttendanceHolidays.AsNoTracking().Where(h => h.Date >= from && h.Date <= to).OrderBy(h => h.Date)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<AttendanceHoliday?> GetHolidayAsync(Guid id, CancellationToken cancellationToken) =>
+        db.AttendanceHolidays.FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
+
+    public void AddHoliday(AttendanceHoliday holiday) => db.AttendanceHolidays.Add(holiday);
+
+    public void RemoveHoliday(AttendanceHoliday holiday) => db.AttendanceHolidays.Remove(holiday);
+
+    public Task<AttendanceSheet?> GetSheetAsync(Guid departmentId, int year, int month, CancellationToken cancellationToken) =>
+        Sheets().FirstOrDefaultAsync(s => s.DepartmentId == departmentId && s.Year == year && s.Month == month, cancellationToken);
+
+    public Task<AttendanceSheet?> GetSheetAsync(Guid id, CancellationToken cancellationToken) =>
+        Sheets().FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<AttendanceSheetSummary>> ListSheetsAsync(int year, int month, CancellationToken cancellationToken) =>
+        await db.AttendanceSheets.AsNoTracking()
+            .Where(s => s.Year == year && s.Month == month)
+            .Select(s => new AttendanceSheetSummary(
+                s.Id, s.DepartmentId, s.Status, s.Members.Count(m => !m.Excluded), s.SubmittedAtUtc, s.ApprovedAtUtc, s.ReturnReason))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public void AddSheet(AttendanceSheet sheet) => db.AttendanceSheets.Add(sheet);
+
+    public async Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken)
+    {
+        // Tài khoản kiosk, màn hình theo dõi không phải nhân viên.
+        var deviceRoleIds = db.Roles
+            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse || p.PermissionCode == Permissions.CriticalDisplay))
+            .Select(r => r.Id);
+        return await db.Users.AsNoTracking()
+            .Where(u => u.DeletedAtUtc == null && u.IsActive && u.DepartmentId == departmentId
+                && !u.Roles.Any(ur => deviceRoleIds.Contains(ur.RoleId)))
+            .OrderBy(u => u.FullName).ThenBy(u => u.UserName)
+            .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return userIds.Count == 0
+            ? []
+            : await db.Users.AsNoTracking()
+                .Where(u => u.DeletedAtUtc == null && userIds.Contains(u.Id))
+                .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<AttendanceLeave>> ListApprovedLeavesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return userIds.Count == 0
+            ? []
+            : await db.LeaveRequests.AsNoTracking()
+                .Where(r => r.Status == LeaveStatus.Approved && userIds.Contains(r.UserId) && r.FromDate <= to && r.ToDate >= from)
+                .OrderBy(r => r.FromDate)
+                .Select(r => new AttendanceLeave(r.UserId, r.FromDate, r.ToDate, r.Days))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    private IQueryable<AttendanceSheet> Sheets() => db.AttendanceSheets.Include(s => s.Members).Include(s => s.Marks).AsSplitQuery();
+}

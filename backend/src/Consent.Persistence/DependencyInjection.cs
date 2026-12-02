@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ITransferRepository, TransferRepository>();
         services.AddScoped<ITransferNumberGenerator, TransferNumberGenerator>();
         services.AddScoped<IPersonnelRepository, PersonnelRepository>();
+        services.AddScoped<Application.Attendance.IAttendanceRepository, AttendanceRepository>();
         services.AddScoped<ILeaveNumberGenerator, LeaveNumberGenerator>();
         services.AddScoped<IDisposalRepository, DisposalRepository>();
         services.AddScoped<IDisposalNumberGenerator, DisposalNumberGenerator>();

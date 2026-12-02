@@ -1,3 +1,4 @@
+using Consent.Domain.Attendance;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -190,6 +191,12 @@ internal sealed class InMemoryStore : IUnitOfWork
     public List<LeaveEntitlement> LeaveEntitlements { get; } = [];
 
     public List<LeaveRequest> LeaveRequests { get; } = [];
+
+    public List<AttendanceSymbol> AttendanceSymbols { get; } = [];
+
+    public List<AttendanceHoliday> AttendanceHolidays { get; } = [];
+
+    public List<AttendanceSheet> AttendanceSheets { get; } = [];
 
     public int SaveCount { get; private set; }
 

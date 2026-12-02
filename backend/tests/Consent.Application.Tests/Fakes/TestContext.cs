@@ -1,3 +1,4 @@
+using Consent.Application.Attendance;
 using Consent.Application.Auth;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
@@ -435,6 +436,15 @@ internal sealed class AppTestContext
         LeaveNumbers,
         new InMemoryUserRepository(Store),
         new InMemoryDepartmentRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public AttendanceService CreateAttendanceService() => new(
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemorySystemSettingRepository(Store),
         Store,
         CurrentUser,
         Clock);
