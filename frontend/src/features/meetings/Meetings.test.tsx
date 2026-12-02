@@ -325,6 +325,10 @@ describe('Phòng họp', () => {
     await user.click(await screen.findByTitle('Khoa Khám bệnh'))
     await user.click(screen.getByLabelText('Mời theo nhóm'))
     await user.click(await screen.findByTitle('Ban Giám đốc (giả lập) (2 người)'))
+    // Số phút tính đi trễ khác mặc định (10) được gửi đi.
+    const late = screen.getByLabelText('Tính đi trễ sau (phút)')
+    await user.clear(late)
+    await user.type(late, '15')
 
     await user.click(screen.getByRole('button', { name: 'Tạo cuộc họp' }))
     // Lỗi trùng phòng hiện ngay dưới ô Phòng họp (không chỉ ở đầu biểu mẫu).
@@ -342,7 +346,7 @@ describe('Phòng họp', () => {
       location: null,
       chairUserId: 'u-tk',
       secretaryUserId: 'u-bacsi',
-      lateAfterMinutes: 10,
+      lateAfterMinutes: 15,
       departmentId: 'd-noi',
       repeat: 'Weekly',
       repeatInterval: 1,
