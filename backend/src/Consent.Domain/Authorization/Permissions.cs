@@ -149,6 +149,24 @@ public static class Permissions
 
     /// <summary>Giám đốc: duyệt đơn nghỉ phép trình Giám đốc; xem đơn nghỉ phép toàn viện.</summary>
     public const string LeaveDirector = "leave.director";
+
+    /// <summary>
+    /// Chấm công (quyết định 81), mọi nhân viên: xem công của mình theo bảng chấm công của khoa, xác nhận công hằng ngày, đề nghị sửa
+    /// công.
+    /// </summary>
+    public const string AttendanceSelf = "attendance.self";
+
+    /// <summary>
+    /// Người chấm công của khoa/phòng (trưởng, phó khoa hoặc người được phân công): bảng chấm công của các khoa/phòng của mình (ghi ô,
+    /// nhân viên trên bảng), duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa/phòng.
+    /// </summary>
+    public const string AttendanceDepartment = "attendance.department";
+
+    /// <summary>
+    /// Phòng Tổ chức cán bộ: danh mục ký hiệu, ngày lễ, tham số chấm công; xem bảng chấm công mọi khoa, duyệt (khóa) hoặc trả lại; xuất
+    /// bảng chấm công toàn viện.
+    /// </summary>
+    public const string AttendanceManage = "attendance.manage";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -169,6 +187,7 @@ public static class PermissionCatalog
     private const string CriticalGroup = "Kết quả nguy cấp";
     private const string EquipmentGroup = "Trang thiết bị";
     private const string LeaveGroup = "Nghỉ phép";
+    private const string AttendanceGroup = "Chấm công";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -217,6 +236,9 @@ public static class PermissionCatalog
         new(Permissions.LeaveNursing, "Phòng Điều dưỡng: ý kiến về đơn nghỉ phép của điều dưỡng trưởng, KTV trưởng", LeaveGroup),
         new(Permissions.LeaveManage, "Phòng TCCB: xác nhận đơn, hồ sơ nhân viên, số phép năm, xem và xuất đơn mọi người", LeaveGroup),
         new(Permissions.LeaveDirector, "Giám đốc: duyệt đơn nghỉ phép trình Giám đốc, xem đơn toàn viện", LeaveGroup),
+        new(Permissions.AttendanceSelf, "Xem công của mình, xác nhận công hằng ngày, đề nghị sửa công", AttendanceGroup),
+        new(Permissions.AttendanceDepartment, "Người chấm công khoa/phòng: bảng chấm công của khoa/phòng, duyệt đề nghị sửa công, gửi Phòng TCCB", AttendanceGroup),
+        new(Permissions.AttendanceManage, "Phòng TCCB: danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công mọi khoa, xuất toàn viện", AttendanceGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

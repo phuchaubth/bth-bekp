@@ -68,6 +68,17 @@ public static class SystemRoles
     public const string LeaveDirector = "LEAVE_DIRECTOR";
 
     /// <summary>
+    /// Phòng Tổ chức cán bộ (chấm công, quyết định 81): danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công của
+    /// các khoa; xuất toàn viện.
+    /// </summary>
+    public const string AttendanceHr = "ATTENDANCE_HR";
+
+    /// <summary>
+    /// Người chấm công của khoa/phòng (quyết định 81): gán cho người được trưởng khoa phân công chấm công (trưởng khoa đã có quyền này).
+    /// </summary>
+    public const string AttendanceKeeper = "ATTENDANCE_KEEPER";
+
+    /// <summary>
     /// Truy cập từ ngoài bệnh viện (quyết định 80): chỉ có quyền <see cref="Permissions.AccessRemote"/>, gán thêm cho người được dùng phần
     /// mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát; cả quản trị nếu cần) khi đang giới hạn truy cập theo mạng.
     /// </summary>
@@ -89,6 +100,7 @@ public static class SystemRoles
         Permissions.ConsentsSign,
         Permissions.EquipmentReport,
         Permissions.LeaveRequest,
+        Permissions.AttendanceSelf,
     ];
 
     /// <summary>Quyền cố định của vai trò Kiosk (khai báo trước <see cref="Defaults"/> vì khởi tạo tĩnh chạy theo thứ tự).</summary>
@@ -98,48 +110,52 @@ public static class SystemRoles
     [
         new(Administrator, "Quản trị hệ thống", "Phòng CNTT: toàn quyền quản trị.", [.. PermissionCatalog.AdministratorCodes]),
         new(TemplateManager, "Quản lý mẫu phiếu", "Phòng KHTH/QLCL: quản lý mẫu phiếu.",
-            [Permissions.TemplatesRead, Permissions.TemplatesManage, Permissions.ConsentsRead, Permissions.ScopeAllDepartments, Permissions.LeaveRequest]),
+            [Permissions.TemplatesRead, Permissions.TemplatesManage, Permissions.ConsentsRead, Permissions.ScopeAllDepartments, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(Doctor, "Bác sĩ", "Lập phiếu, ký phiếu phía bệnh viện theo cấu hình mẫu; nhận và ghi hướng xử trí kết quả nguy cấp gửi đến khoa.",
             [.. ClinicalStaff, Permissions.CriticalReceive, Permissions.CriticalTreat]),
         new(Nurse, "Điều dưỡng", "Quét CCCD, lập phiếu, ký phía bệnh viện theo cấu hình mẫu; lập và gửi báo cáo điều dưỡng của khoa; ghi kết quả nội kiểm đường huyết của khoa; xác nhận đã nhận kết quả nguy cấp gửi đến khoa.",
             [.. ClinicalStaff, Permissions.NursingReportsSubmit, Permissions.QcRecord, Permissions.CriticalReceive]),
         new(Receptionist, "Tiếp đón", "Tiếp nhận, quét CCCD, lập phiếu cam kết DV/BHYT.", ClinicalStaff),
         new(DepartmentHead, "Trưởng khoa", "Xem, thống kê, xuất dữ liệu trong khoa; thu hồi phiếu đã ký; nghiệm thu sửa chữa, duyệt điều chuyển thiết bị CNTT của khoa; duyệt đơn nghỉ phép của khoa (Ban phụ trách khoa/phòng).",
-            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.EquipmentApprove, Permissions.LeaveApprove]),
+            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.EquipmentApprove, Permissions.LeaveApprove, Permissions.AttendanceDepartment]),
         new(Reporter, "Báo cáo / Xuất dữ liệu", "Phòng KHTH: tra cứu, xuất dữ liệu toàn viện.",
             [Permissions.PatientsRead, Permissions.TemplatesRead, Permissions.ConsentsRead, Permissions.ReportsRead,
-             Permissions.ExportsRun, Permissions.ScopeAllDepartments, Permissions.LeaveRequest]),
+             Permissions.ExportsRun, Permissions.ScopeAllDepartments, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(Auditor, "Kiểm tra", "Thanh tra, pháp chế, QLCL: chỉ đọc phiếu và nhật ký.",
             [Permissions.AuditRead, Permissions.UsersRead, Permissions.PatientsRead, Permissions.TemplatesRead,
-             Permissions.ConsentsRead, Permissions.ReportsRead, Permissions.ScopeAllDepartments, Permissions.LeaveRequest]),
+             Permissions.ConsentsRead, Permissions.ReportsRead, Permissions.ScopeAllDepartments, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(NursingOffice, "Phòng Điều dưỡng", "Tổng hợp báo cáo điều dưỡng hằng ngày của các khoa; mở lại báo cáo, cài khoa báo cáo và số giường; ý kiến về đơn nghỉ phép của điều dưỡng trưởng, kỹ thuật viên trưởng.",
-            [Permissions.NursingReportsRead, Permissions.NursingReportsManage, Permissions.LeaveRequest, Permissions.LeaveNursing]),
+            [Permissions.NursingReportsRead, Permissions.NursingReportsManage, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.LeaveNursing]),
         new(LabQualityControl, "Khoa HSH (nội kiểm)", "Khoa Huyết học – Sinh hóa: xem xét kết quả nội kiểm đường huyết của các khoa, xác nhận sổ tháng; khai báo máy đo, lô que thử, lô dung dịch chứng.",
-            [Permissions.QcReview, Permissions.QcManage, Permissions.LeaveRequest]),
+            [Permissions.QcReview, Permissions.QcManage, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(CriticalLab, "Khoa cận lâm sàng (KQNC)", "Khoa xét nghiệm, vi sinh, giải phẫu bệnh, chẩn đoán hình ảnh: ghi kết quả nguy cấp và lần báo cho khoa điều trị, in sổ của khoa.",
-            [Permissions.CriticalRecord, Permissions.LeaveRequest]),
+            [Permissions.CriticalRecord, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(CriticalQuality, "QLCL (kết quả nguy cấp)", "Phòng Quản lý chất lượng: danh mục, thông số vận hành, sổ và dashboard kết quả nguy cấp mọi khoa.",
-            [Permissions.CriticalMonitor, Permissions.CriticalManage, Permissions.LeaveRequest]),
+            [Permissions.CriticalMonitor, Permissions.CriticalManage, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(CriticalDisplay, "Màn hình theo dõi KQNC", "Tài khoản của màn hình đặt tại khoa: chỉ xem kết quả nguy cấp gửi đến khoa, không thao tác.",
             [Permissions.CriticalDisplay]),
         new(ItEquipment, "Phòng CNTT (thiết bị)", "Quản lý tài sản CNTT, loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm kê; duyệt điều chuyển; lập thanh lý.",
-            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(ItTechnician, "Kỹ thuật viên CNTT", "Xử lý phiếu sửa chữa được giao, lệnh bảo trì, quét kiểm kê, cập nhật cấu hình máy.",
-            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(MedicalEquipment, "Phòng VT-TBYT (thiết bị y tế)", "Phòng Vật tư – Thiết bị y tế: quản lý thiết bị y tế, loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm kê; duyệt điều chuyển; lập thanh lý.",
-            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(MedicalTechnician, "Kỹ thuật viên thiết bị y tế", "Xử lý phiếu sửa chữa thiết bị y tế được giao, lệnh bảo trì, quét kiểm kê.",
-            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(FacilityEquipment, "Phòng HCQT (tài sản)", "Phòng Hành chính quản trị: quản lý tài sản, thiết bị nhóm HCQT (điều hòa, máy phát điện, thang máy, xe, bàn ghế…), loại thiết bị, tham số; tiếp nhận, giao và xử lý phiếu sửa chữa; bảo trì định kỳ; kiểm định; kiểm kê; duyệt điều chuyển; lập thanh lý.",
-            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(FacilityTechnician, "Nhân viên kỹ thuật HCQT", "Xử lý phiếu sửa chữa tài sản, thiết bị nhóm HCQT được giao, lệnh bảo trì, quét kiểm kê.",
-            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest]),
+            [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(EquipmentDirector, "Lãnh đạo (trang thiết bị)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
-            [Permissions.EquipmentDirector, Permissions.LeaveRequest]),
+            [Permissions.EquipmentDirector, Permissions.LeaveRequest, Permissions.AttendanceSelf]),
         new(LeaveHr, "Phòng TCCB (nghỉ phép)", "Phòng Tổ chức cán bộ: hồ sơ nhân viên (mã nhân viên, vị trí, chức vụ, ngày vào làm), số phép năm; xác nhận đơn nghỉ phép, tham mưu đơn trình Giám đốc; xem, xuất đơn nghỉ phép của mọi người.",
-            [Permissions.LeaveRequest, Permissions.LeaveManage]),
+            [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.LeaveManage]),
         new(LeaveDirector, "Giám đốc (nghỉ phép)", "Duyệt đơn nghỉ phép trình Giám đốc (lãnh đạo khoa/phòng, Ban Giám đốc, đơn khoa/phòng hoặc Phòng Điều dưỡng không đồng ý); xem đơn nghỉ phép toàn viện.",
-            [Permissions.LeaveRequest, Permissions.LeaveDirector]),
+            [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.LeaveDirector]),
+        new(AttendanceHr, "Phòng TCCB (chấm công)", "Phòng Tổ chức cán bộ: danh mục ký hiệu chấm công, ngày lễ, tham số; xem bảng chấm công mọi khoa/phòng, duyệt (khóa) hoặc trả lại kèm lý do; xuất bảng chấm công toàn viện.",
+            [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.AttendanceManage]),
+        new(AttendanceKeeper, "Người chấm công khoa/phòng", "Người được phân công chấm công của khoa/phòng: ghi bảng chấm công, nhân viên trên bảng, duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa/phòng.",
+            [Permissions.AttendanceSelf, Permissions.AttendanceDepartment]),
         new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
             [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),

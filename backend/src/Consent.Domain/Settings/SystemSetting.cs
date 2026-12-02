@@ -170,6 +170,15 @@ public static class SettingKeys
         "TransferDirectorThreshold", "InspectionWarnDays", "InspectionDueDays", "UpdatedBy",
     ];
 
+    /// <summary>
+    /// Tham số chấm công (quyết định 81): khóa <c>Attendance.{tên tham số}</c>. <c>PeriodStartDay</c> là ngày bắt đầu kỳ chấm công
+    /// (1–28; mặc định 21 như mẫu bảng chấm công của bệnh viện: 21 tháng trước đến 20 tháng này; 1 là tháng dương lịch).
+    /// </summary>
+    public const string AttendancePrefix = "Attendance.";
+
+    /// <summary>Tên các tham số chấm công (không có tiền tố <see cref="AttendancePrefix"/>).</summary>
+    public static IReadOnlyList<string> AttendanceNames { get; } = ["PeriodStartDay", "UpdatedBy"];
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -179,6 +188,7 @@ public static class SettingKeys
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
+                .. AttendanceNames.Select(name => AttendancePrefix + name),
             ],
             StringComparer.Ordinal);
 
