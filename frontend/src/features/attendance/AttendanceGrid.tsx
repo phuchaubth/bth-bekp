@@ -213,11 +213,10 @@ function PunchSummaryCell({ summary }: { summary: AttendancePunchSummary | undef
       <Tooltip
         title={`Đến hôm nay: ${summary.lateDays} ngày đi trễ, ${summary.earlyDays} ngày về sớm quá số phút cho phép (${summary.unaccepted} lần chưa được chấp nhận giải trình); ${summary.incomplete} ngày thiếu điểm danh chưa sửa công.`}
       >
-        <span>
+        <span className="attendance-punch-summary">
           {summary.unaccepted > 0 ? <Typography.Text type="danger">{summary.unaccepted} trễ/sớm</Typography.Text> : null}
-          {summary.unaccepted > 0 && summary.incomplete > 0 ? ' · ' : null}
           {summary.incomplete > 0 ? <Typography.Text type="warning">thiếu {summary.incomplete}</Typography.Text> : null}
-          {summary.unaccepted === 0 && summary.incomplete === 0 ? 'Đã giải trình' : null}
+          {summary.unaccepted === 0 && summary.incomplete === 0 ? <span>Đã giải trình</span> : null}
         </span>
       </Tooltip>
     </td>

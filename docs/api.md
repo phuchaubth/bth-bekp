@@ -844,6 +844,32 @@ Quyền chi tiết do nghiệp vụ kiểm tra: `attendance.self` (công của m
 | GET | `/attendance/corrections?status=` | Đề nghị sửa công của các khoa được xem (`Pending`, `Approved`, `Rejected`, `Cancelled`) |
 | POST | `/attendance/corrections/{id}/approve`, `/reject`, `/cancel` | Người chấm công duyệt `{ note }` (ghi ô vào bảng còn ở khoa) hoặc không duyệt `{ note }` bắt buộc; người đề nghị hủy |
 
+## 6o. Điểm danh vào/ra (`/api/v1/attendance`, quyết định 81b)
+
+Quyền: `attendance.self` (điểm danh, điện thoại của mình, giải trình), `attendance.department` (người chấm công: theo dõi, duyệt giải trình của các khoa/phòng của tài khoản), `attendance.manage` (Phòng TCCB: cơ sở, giờ làm việc, khoa/phòng, miễn điểm danh, ngày áp dụng, duyệt điện thoại; xem mọi khoa), `attendance.station` (tài khoản màn hình đặt tại khoa: chỉ lấy mã QR). Giờ dạng `HH:mm`, giờ Việt Nam. Điểm danh, đăng ký điện thoại phải gửi từ **dải địa chỉ mạng của bệnh viện** (quyết định 80, triển khai mục 5.26; kiểm tra cả khi chưa bật giới hạn truy cập theo mạng). Điện thoại đã đăng ký gửi mã thiết bị trong header `X-Attendance-Device` (mã ngẫu nhiên 43 ký tự máy chủ cấp một lần khi đăng ký; máy chủ chỉ lưu SHA-256 của mã).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/attendance/campuses` | Cơ sở và giờ làm việc (`name`, `morningStart`, `morningEnd`, `afternoonStart`, `afternoonEnd`, `graceMinutes`, `sortOrder`) |
+| POST, PUT, DELETE | `/attendance/campuses`, `/attendance/campuses/{id}` | Thêm, sửa, xóa cơ sở (`attendance.manage`); giờ sáng trước giờ chiều, cho phép trễ, sớm 0–120 phút; cơ sở đang có khoa/phòng hoặc cơ sở cuối cùng không xóa được (422) |
+| GET | `/attendance/departments` | Khoa/phòng (người chấm công: khoa của mình) với cơ sở (`campusId`, trống là cơ sở đầu tiên) và thứ Bảy (`saturday`: `None`, `Morning`, `FullDay`) |
+| PUT | `/attendance/departments/{departmentId}` | `{ campusId, saturday }` (`attendance.manage`) |
+| GET, POST, DELETE | `/attendance/exemptions`, `/attendance/exemptions/{userId}` | Người được miễn điểm danh `{ userId, note }` (`attendance.manage`): ngày làm việc mặc định X |
+| GET, PUT | `/attendance/punch-settings` | `{ punchFromDate }`: ngày bắt đầu tính công theo điểm danh (trống là chưa áp dụng; ngày mới phải từ hôm nay; sửa: `attendance.manage`); `networksConfigured` cho biết đã khai báo dải mạng chưa |
+| GET | `/attendance/devices?status=` | Điện thoại đăng ký điểm danh (`Pending`, `Approved`, `Rejected`, `Revoked`; `attendance.manage`) |
+| POST | `/attendance/devices/{id}/approve`, `/reject`, `/revoke` | Phòng TCCB duyệt (điện thoại đã duyệt trước của người đó bị gỡ), không duyệt `{ note }` bắt buộc, gỡ `{ note }` |
+| POST | `/attendance/me/device` | `{ name }`: đăng ký điện thoại này (phải dùng mạng của bệnh viện); trả `{ device, token }`, token chỉ trả một lần; đăng ký lại thay đơn đang chờ duyệt |
+| DELETE | `/attendance/me/device/{id}` | Gỡ điện thoại của mình |
+| GET | `/attendance/me/punch` | Điểm danh hôm nay: điểm danh được không (`canPunch`, `insideNetwork`, `networksConfigured`, điện thoại, `thisDevice`), cơ sở, giờ làm việc, buổi phải làm, tình trạng ngày (`status`, `in`, `out`, trễ, sớm, giải trình), các lượt hôm nay |
+| POST | `/attendance/me/punch` | `{ qr }` (`qr`: `{ departmentId, step, code }` khi quét mã QR, trống khi bấm trên điện thoại): ngoài mạng bệnh viện 403, chưa khai báo dải mạng 422, điện thoại chưa đăng ký, chờ duyệt, đã gỡ 422, mã QR sai 422, hết hạn (quá 2 phút) 422; bấm lại trong 1 phút trả lượt cũ (`duplicate: true`) |
+| GET | `/attendance/station/code` | Mã QR của khoa/phòng chính của tài khoản màn hình (`attendance.station`): `{ departmentId, departmentName, step, code, expiresAtUtc, serverTimeUtc, stepSeconds }`; mã đổi mỗi 30 giây, là HMAC-SHA256 (khóa chỉ mục tìm kiếm) của khoa và bước thời gian |
+| GET | `/attendance/board?departmentId=&date=` | Điểm danh trong ngày của nhân viên một khoa/phòng (người chấm công của khoa, Phòng TCCB) |
+| POST | `/attendance/me/explanations` | `{ date, kind, reason }` (`kind`: `Late`, `Early`): giải trình đi trễ, về sớm quá số phút cho phép; mỗi ngày mỗi loại một lần (trùng 409) |
+| GET | `/attendance/explanations?status=` | Giải trình của các khoa/phòng được xem (`Pending`, `Accepted`, `Rejected`); `canDecide` khi là người chấm công của khoa |
+| POST | `/attendance/explanations/{id}/accept`, `/reject` | Người chấm công của khoa/phòng chính của người giải trình chấp nhận `{ note }` hoặc không chấp nhận `{ note }` bắt buộc; Phòng TCCB chỉ xem |
+
+Từ ngày áp dụng, bảng chấm công (`GET /attendance/sheets/...`) điền ô mặc định theo điểm danh (`source`: `Punch`: buổi có mặt là X, không có đủ vào, ra để trống; người miễn điểm danh X), trả thêm `punchFromDate` và `punchSummaries` (`lateDays`, `earlyDays`, `unaccepted`: trễ, sớm quá số phút cho phép chưa được chấp nhận giải trình, `incomplete`: ngày thiếu điểm danh còn để trống); `GET /attendance/me` trả thêm `punchFromDate`, `explanations`, `punch` từng ngày và `punchMissing` (thiếu điểm danh mà ô vẫn để trống theo điểm danh: cần đề nghị sửa công; ngày đã có ký hiệu khác thì `false`).
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

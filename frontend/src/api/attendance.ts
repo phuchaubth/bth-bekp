@@ -238,6 +238,8 @@ export interface AttendanceMeDay {
   late: boolean
   /** Điểm danh của ngày; null khi chưa dùng điểm danh và ngày không có lượt điểm danh nào. */
   punch: AttendancePunchDay | null
+  /** Thiếu điểm danh mà ô vẫn để trống theo điểm danh (chưa có ký hiệu khác, chưa sửa công): cần đề nghị sửa công. */
+  punchMissing: boolean
 }
 
 export interface AttendanceCorrection {

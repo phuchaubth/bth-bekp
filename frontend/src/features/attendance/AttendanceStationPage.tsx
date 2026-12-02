@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { attendanceApi, attendanceKeys } from '../../api/attendance'
 import { useAuth } from '../../auth/authContext'
 import { useNow } from '../critical/criticalUtils'
-import { nextCodeRefreshMs, punchQrUrl, secondsUntilChange } from './punchDevice'
+import { nextCodeRefreshMs, punchQrUrl, secondsUntilChange, stationQrSize } from './punchDevice'
 
 /** Quá lâu chưa tải được mã mới (mạng, máy chủ, phiên đăng nhập): báo mất kết nối, không để mã cũ trên màn hình. */
 const STALE_AFTER_MS = 90_000
@@ -32,6 +32,7 @@ export function AttendanceStationPage() {
     <div
       style={{
         minHeight: '100vh',
+        boxSizing: 'border-box',
         background: '#f4f8f8',
         display: 'flex',
         flexDirection: 'column',
@@ -59,7 +60,7 @@ export function AttendanceStationPage() {
             <QRCode
               type="svg"
               value={punchQrUrl(data)}
-              size={Math.max(220, Math.min(520, Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.6)))}
+              size={stationQrSize(window.innerWidth, window.innerHeight)}
               errorLevel="M"
               bordered={false}
             />

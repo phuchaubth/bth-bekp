@@ -151,6 +151,13 @@ body {
 }
 
 /* Ô tính theo điểm danh vào/ra (quyết định 81b): gạch chân chấm để phân biệt với ô điền sẵn. */
+/* Ô Điểm danh của bảng chấm công: mỗi ý một dòng ("2 trễ/sớm", "thiếu 1"), không bẻ giữa chữ. */
+.attendance-grid .attendance-punch-summary {
+  display: inline-flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
 .attendance-grid .attendance-punch .attendance-cell {
   text-decoration: underline dotted;
   text-underline-offset: 3px;

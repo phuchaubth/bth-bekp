@@ -112,6 +112,17 @@ export function secondsUntilChange(code: AttendanceStationCode, receivedAtMs: nu
   return Math.max(0, Math.ceil(remainingMs / 1000))
 }
 
+/** Chiều cao dành cho tên khoa, giờ, lời nhắc, thời gian đổi mã và nút thoát trên màn hình điểm danh (px). */
+export const STATION_RESERVED_HEIGHT = 440
+
+/**
+ * Cạnh mã QR trên màn hình điểm danh: tối đa 60% chiều ngang và phần chiều cao còn lại sau các dòng chữ (máy tính bảng nằm ngang vẫn
+ * thấy đủ thời gian đổi mã, nút thoát), trong khoảng 200–520 px.
+ */
+export function stationQrSize(width: number, height: number): number {
+  return Math.max(200, Math.min(520, Math.floor(Math.min(width * 0.6, height - STATION_RESERVED_HEIGHT))))
+}
+
 /** Lúc tải lại mã QR: ngay sau khi mã đổi (ít nhất 1 giây, nhiều nhất 1 bước); chưa có mã thì 5 giây. */
 export function nextCodeRefreshMs(code: AttendanceStationCode | undefined): number {
   if (!code) {

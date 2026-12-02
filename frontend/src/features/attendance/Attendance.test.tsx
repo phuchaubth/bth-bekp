@@ -123,6 +123,7 @@ const meDay = (date: string, overrides: Partial<AttendanceMeDay> = {}): Attendan
   confirmedAtUtc: null,
   late: false,
   punch: null,
+  punchMissing: false,
   ...overrides,
 })
 
@@ -585,7 +586,9 @@ describe('Chấm công', () => {
           meDay('2026-10-11', { kind: 'Weekend', morning: null, afternoon: null, punch: punch({ date: '2026-10-11', status: 'NotRequired', in: null, out: null }) }),
           meDay('2026-10-12', { punch: punch({}) }),
           meDay('2026-10-13', { punch: punch({ date: '2026-10-13', in: '07:50:00', lateMinutes: 20, lateBeyondGrace: true }) }),
-          meDay('2026-10-14', { morning: null, afternoon: null, punch: punch({ date: '2026-10-14', status: 'MissingOut', out: null }) }),
+          meDay('2026-10-14', { morning: null, afternoon: null, punch: punch({ date: '2026-10-14', status: 'MissingOut', out: null }), punchMissing: true }),
+          // Không điểm danh nhưng người chấm công đã ghi nghỉ bù: không báo thiếu.
+          meDay('2026-10-15', { morning: 'B', afternoon: 'B', punch: punch({ date: '2026-10-15', status: 'NoPunch', in: null, out: null }) }),
         ],
       }),
       'GET /api/v1/attendance/symbols': symbols,
@@ -601,6 +604,7 @@ describe('Chấm công', () => {
     const missing = screen.getByText('T4, 14/10').closest('tr')!
     expect(within(missing).getByText('Thiếu giờ ra')).toBeInTheDocument()
     expect(within(missing).queryByRole('button', { name: /Giải trình/ })).not.toBeInTheDocument()
+    expect(within(screen.getByText('T5, 15/10').closest('tr')!).queryByText('Không điểm danh')).not.toBeInTheDocument()
     const late = screen.getByText('T3, 13/10').closest('tr')!
     expect(within(late).getByText('Trễ 20 phút')).toBeInTheDocument()
     await user.click(within(late).getByRole('button', { name: 'Giải trình trễ' }))

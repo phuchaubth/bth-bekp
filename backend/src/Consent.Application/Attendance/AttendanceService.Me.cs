@@ -69,7 +69,9 @@ public sealed partial class AttendanceService
                 deadlines.NextWorkingDay(date),
                 confirmed?.ConfirmedAtUtc,
                 confirmed?.Late ?? false,
-                punch);
+                punch,
+                (punch?.Status is AttendancePunchDayStatus.NoPunch or AttendancePunchDayStatus.MissingIn or AttendancePunchDayStatus.MissingOut)
+                    && (morning.Source == AttendanceCellSource.Punch || afternoon.Source == AttendanceCellSource.Punch));
         }).ToList();
         return new AttendanceMeDto(
             y,

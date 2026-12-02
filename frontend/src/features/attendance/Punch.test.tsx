@@ -24,6 +24,7 @@ import {
   punchQrUrl,
   qrFromParams,
   secondsUntilChange,
+  stationQrSize,
   suggestedDeviceName,
 } from './punchDevice'
 
@@ -179,6 +180,12 @@ describe('Điểm danh: tiện ích', () => {
     expect(nextCodeRefreshMs(stationCode())).toBe(18_300)
     expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:28:30Z' }))).toBe(1000)
     expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:27:00Z' }))).toBe(30_300)
+    // Mã QR vừa chiều ngang và chiều cao còn lại sau các dòng chữ: TV 1920×1080, máy tính bảng nằm ngang, điện thoại dựng đứng.
+    expect(stationQrSize(1920, 1080)).toBe(520)
+    expect(stationQrSize(1280, 800)).toBe(360)
+    expect(stationQrSize(1024, 768)).toBe(328)
+    expect(stationQrSize(390, 844)).toBe(234)
+    expect(stationQrSize(320, 480)).toBe(200)
   })
 
   it('tên gợi ý của điện thoại theo trình duyệt', () => {

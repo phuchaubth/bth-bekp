@@ -2647,6 +2647,8 @@ Mỗi ngày làm việc điểm danh **hai lần**: vào buổi sáng, ra buổi
 2. Bấm **Chấm công, nghỉ phép → Điểm danh**. Ở phần **Điện thoại điểm danh**, tên điện thoại có gợi ý sẵn (ví dụ *Android · Chrome*), sửa nếu muốn, bấm **Đăng ký điện thoại này**.
 3. Trạng thái là *Chờ Phòng TCCB duyệt*. Phòng TCCB duyệt xong (mục 15.8) thì trạng thái là *Đã duyệt*, nút điểm danh bấm được.
 
+<img src="huong-dan-su-dung/cc-07-dang-ky-dien-thoai.png" alt="Trang Điểm danh trên điện thoại chưa đăng ký: dùng mạng của bệnh viện, nút Đăng ký điện thoại này" width="300">
+
 Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một người**. Đổi điện thoại hoặc đổi trình duyệt thì đăng ký lại và chờ duyệt; điện thoại cũ hết hiệu lực khi điện thoại mới được duyệt. Không dùng chế độ ẩn danh, không xóa dữ liệu trình duyệt (mất khóa điểm danh thì phải đăng ký lại). Mất điện thoại: bấm **Gỡ điện thoại này khỏi điểm danh** trên điện thoại mới sau khi đăng ký, hoặc báo Phòng TCCB gỡ.
 
 **Điểm danh**
@@ -2656,6 +2658,8 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 3. Phần mềm báo *Đã điểm danh lúc …*. Bấm lại trong vòng 1 phút không ghi thêm lần nào.
 4. Không điểm danh được thì trang ghi lý do: chưa dùng Wi-Fi của bệnh viện, điện thoại chưa đăng ký hoặc đang chờ duyệt, điện thoại đang mở trang không phải điện thoại đã đăng ký, mã QR đã hết hạn (quét lại mã đang hiện).
 
+<img src="huong-dan-su-dung/cc-10-diem-danh.png" alt="Đã điểm danh bằng mã QR tại khoa: giờ vào, giờ ra hôm nay và các lần điểm danh" width="300">
+
 **Cách tính công từ điểm danh**
 
 - Giờ vào là lần điểm danh **đầu tiên** trong ngày, giờ ra là lần **cuối cùng**. Giờ làm việc theo **cơ sở của khoa/phòng chính** (ví dụ Cơ sở 1: sáng 7:30–11:30, chiều 13:30–17:00), thứ Bảy theo khoa/phòng (giờ như ngày thường).
@@ -2663,7 +2667,11 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 - **Đi trễ, về sớm** quá số phút cho phép của cơ sở (ví dụ 5 phút): vẫn tính công nhưng **phải giải trình**. Trang Điểm danh (và trang Công của tôi) có nút **Giải trình đi trễ** / **Giải trình về sớm**: ghi lý do, bấm **Gửi giải trình**. Người chấm công của khoa chấp nhận hoặc không chấp nhận (kèm lý do); cuối tháng bảng chấm công đếm số lần chưa được chấp nhận.
 - **Quên điểm danh** (cả ngày chỉ một lần) hoặc **không điểm danh**: ngày đó chưa tính công (ô trống). Vào **Công của tôi**, bấm **Đề nghị sửa** ở ngày đó, chọn ký hiệu đúng (ví dụ X), ghi lý do; người chấm công duyệt thì ô được ghi.
 - Ngày nghỉ phép năm đã duyệt vẫn là **P**; trực (T, N, Đ…), công tác (CT), đi học (H)… người chấm công ghi như trước. Người **được miễn điểm danh** (Phòng TCCB đánh dấu) không cần điểm danh, ngày làm việc tự là X.
-- Trang **Công của tôi** có thêm cột **Vào – ra** và **Điểm danh** (tình trạng: đủ giờ vào, ra; thiếu giờ ra; thiếu giờ vào; không điểm danh; trễ, sớm và giải trình).
+- Trang **Công của tôi** có thêm cột **Vào – ra** và **Điểm danh** (tình trạng: đủ giờ vào, ra; thiếu giờ ra; thiếu giờ vào; không điểm danh; trễ, sớm và giải trình). Ngày người chấm công đã ghi ký hiệu khác (nghỉ bù, trực, công tác…) hoặc đã sửa công thì không báo thiếu điểm danh.
+
+![Công của tôi theo điểm danh: giờ vào – ra, đi trễ, về sớm, thiếu giờ ra](huong-dan-su-dung/cc-11-cong-cua-toi-diem-danh.png)
+
+<img src="huong-dan-su-dung/cc-12-giai-trinh.png" alt="Hộp Giải trình đi trễ" width="420">
 
 ### 15.6. Màn hình mã QR tại khoa
 
@@ -2672,21 +2680,35 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 3. Mã đổi mỗi 30 giây và chỉ nhận trong 2 phút sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. Điện thoại quét mã vẫn phải dùng Wi-Fi của bệnh viện và đúng điện thoại đã đăng ký.
 4. Màn hình mất mạng thì báo *Mất kết nối với máy chủ*; có mạng lại thì tự hiện mã mới. Để màn hình luôn sáng, cắm điện. Thoát tài khoản: nút **Thoát tài khoản màn hình** ở cuối màn hình.
 
+![Màn hình mã QR điểm danh tại khoa trên máy tính bảng](huong-dan-su-dung/cc-09-man-hinh-qr.png)
+
 ### 15.7. Theo dõi điểm danh và giải trình (người chấm công)
 
 1. Bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**, chọn khoa/phòng (người chấm công: khoa/phòng của mình; Phòng TCCB: mọi khoa/phòng) và ngày (mặc định hôm nay).
 2. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này: giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
 3. **Giải trình chờ duyệt** (dưới bảng): bấm **Chấp nhận** (ghi chú không bắt buộc) hoặc **Không chấp nhận** (phải ghi lý do). Chỉ người chấm công của khoa/phòng chính của nhân viên duyệt được.
+
+![Theo dõi điểm danh của khoa trong ngày và giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
 4. Trên **Bảng chấm công** của khoa, ô tính theo điểm danh có gạch chân chấm (rê chuột: *theo điểm danh*); cột **Điểm danh** ghi số lần trễ, sớm chưa được chấp nhận giải trình và số ngày thiếu điểm danh chưa sửa công (rê chuột xem chi tiết). Ghi ký hiệu vào ô (CT, H, T…) vẫn thay ô theo điểm danh như trước.
+
+![Bảng chấm công theo điểm danh: ô X gạch chân là theo điểm danh, ô trống là thiếu điểm danh](huong-dan-su-dung/cc-14-bang-cham-cong-diem-danh.png)
+
+![Cột Điểm danh cuối bảng chấm công: số lần trễ, sớm chưa được chấp nhận, số ngày thiếu](huong-dan-su-dung/cc-15-cot-diem-danh.png)
 
 ### 15.8. Cài đặt điểm danh (Phòng TCCB)
 
 Bấm **Chấm công, nghỉ phép → Cài đặt điểm danh**:
 
 1. Thẻ **Duyệt điện thoại**: danh sách điện thoại chờ duyệt (nhân viên, khoa/phòng, tên điện thoại, lúc đăng ký, mạng). Bấm **Duyệt**; nghi đăng ký hộ (một máy cho nhiều người, tên máy lạ) thì **Không duyệt** kèm lý do. Lọc **Đã duyệt** để **Gỡ** điện thoại của người mất máy, nghỉ việc. Duyệt điện thoại mới thì điện thoại cũ của người đó tự hết hiệu lực.
+
+   ![Cài đặt điểm danh, thẻ Duyệt điện thoại](huong-dan-su-dung/cc-08-duyet-dien-thoai.png)
 2. Thẻ **Ngày áp dụng**: chọn ngày bắt đầu tính công theo điểm danh (hôm nay hoặc ngày sau), bấm **Lưu**. Trước ngày này bảng chấm công điền sẵn như trước; nhân viên vẫn đăng ký điện thoại và điểm danh để làm quen. Để trống rồi Lưu là thôi tính công theo điểm danh. Thẻ báo nếu quản trị chưa khai báo dải mạng Wi-Fi của bệnh viện (**Quản trị → Cấu hình hệ thống**, thẻ **Truy cập từ ngoài bệnh viện**, mục 8.8): chưa khai báo thì chưa ai điểm danh được.
 3. Thẻ **Cơ sở, giờ làm việc**: có sẵn **Cơ sở 1** (sáng 7:30–11:30, chiều 13:30–17:00, cho phép đi trễ, về sớm 5 phút). Bấm **Thêm cơ sở** để khai báo cơ sở 2 với giờ riêng; **Sửa** để đổi tên, giờ, số phút cho phép. Không xóa được cơ sở đang có khoa/phòng.
+
+   ![Sửa giờ làm việc của cơ sở 2](huong-dan-su-dung/cc-16-co-so-gio-lam-viec.png)
 4. Thẻ **Khoa/phòng**: chọn **Cơ sở** của từng khoa/phòng (chưa chọn thì dùng cơ sở đầu danh mục) và **Thứ Bảy**: không làm, làm sáng thứ Bảy, làm cả ngày thứ Bảy. Lưu ngay khi chọn.
+
+   ![Khoa/phòng theo cơ sở và thứ Bảy](huong-dan-su-dung/cc-17-khoa-phong.png)
 5. Thẻ **Miễn điểm danh**: **Thêm người được miễn** (tìm theo họ tên, ghi chú không bắt buộc); **Bỏ miễn** khi không còn miễn.
 
 Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.

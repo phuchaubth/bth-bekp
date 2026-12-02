@@ -76,9 +76,11 @@ export function MyAttendancePage() {
         if (!punch || punch.status === 'NotRequired' || punch.status === 'Upcoming') {
           return null
         }
+        // Ngày thiếu điểm danh đã có ký hiệu khác (nghỉ bù, trực, công tác…) hoặc đã sửa công: không báo thiếu.
+        const missing = punch.status === 'NoPunch' || punch.status === 'MissingIn' || punch.status === 'MissingOut'
         return (
           <Space size={4} wrap>
-            <PunchDayTag day={punch} />
+            {missing && !day.punchMissing ? null : <PunchDayTag day={punch} />}
             <LateEarly day={punch} />
             {punch.lateBeyondGrace && !punch.lateExplanation ? (
               <Button size="small" onClick={() => setExplaining({ date: day.date, kind: 'Late', minutes: punch.lateMinutes })}>
@@ -145,6 +147,7 @@ export function MyAttendancePage() {
     {
       title: '',
       width: 250,
+      fixed: 'right',
       render: (_, day) => (
         <Space size={4} wrap>
           {day.needsConfirmation ? (

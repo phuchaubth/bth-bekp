@@ -966,7 +966,54 @@ Quy tắc cần biết: ngày nghỉ phép năm đã duyệt (mục 5.25) là ô
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảy bảng chấm công (sổ của khoa và Phòng TCCB, không chứa dữ liệu người bệnh); bảng chấm công thử thì người chấm công ghi lại trên phần mềm.
 
-Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): giờ vào, giờ ra (mã QR, GPS, máy chấm công), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
+Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu. Giờ vào, giờ ra: mục 5.31.
+
+### 5.31. Điểm danh vào/ra (quyết định 81b)
+
+Menu **Chấm công, nghỉ phép** thêm (hướng dẫn sử dụng, mục 15.5–15.8): **Điểm danh** (nhân viên, trên điện thoại), **Theo dõi điểm danh** (người chấm công khoa/phòng, Phòng TCCB), **Cài đặt điểm danh** (Phòng TCCB); trang **màn hình mã QR** đặt tại khoa (`/man-hinh-diem-danh`). Nhân viên điểm danh bằng cách quét mã QR trên màn hình của khoa hoặc bấm **Điểm danh** trên điện thoại. Hai điều kiện chặn điểm danh hộ: điện thoại phải dùng **mạng của bệnh viện** (các dải ở mục 5.26) và phải là **điện thoại đã đăng ký**, được Phòng TCCB duyệt (mỗi người một điện thoại). Từ **ngày áp dụng** do Phòng TCCB chọn, bảng chấm công điền sẵn công theo điểm danh; trước ngày đó điểm danh chỉ ghi lại để làm quen, bảng chấm công điền như mục 5.30.
+
+**Có migration `AddAttendancePunches`**: chỉ thêm 6 bảng (`AttendanceCampuses` có sẵn **Cơ sở 1**: sáng 07:30–11:30, chiều 13:30–17:00, cho phép trễ, sớm 5 phút; `AttendanceDepartmentRules`, `AttendanceExemptions`, `AttendanceDevices`, `AttendancePunches`, `AttendanceExplanations`), không sửa, không xóa dữ liệu cũ. Tham số mới `Attendance.PunchFromDate` (ngày áp dụng; chưa có là chưa tính công theo điểm danh) lưu ở cấu hình hệ thống, Phòng TCCB chọn ở **Cài đặt điểm danh → Ngày áp dụng**.
+
+Quyền mới `attendance.station` (*Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh*) và vai trò hệ thống mới **Màn hình điểm danh** (mã `ATTENDANCE_STATION`, chỉ có quyền này) tự tạo khi khởi động. Điểm danh, đăng ký điện thoại dùng quyền `attendance.self` có từ mục 5.30; theo dõi dùng `attendance.department`; cài đặt, duyệt điện thoại dùng `attendance.manage`.
+
+**Điều kiện trước khi dùng:**
+
+1. **Dải mạng của bệnh viện có cả Wi-Fi nhân viên dùng** (mục 5.26, *Cấu hình hệ thống → Truy cập từ ngoài bệnh viện*). Chỉ cần nhập các dải, **không bắt buộc bật giới hạn** truy cập theo mạng: điểm danh luôn kiểm tra dải mạng. Chưa nhập dải nào thì không ai điểm danh, đăng ký điện thoại được (trang **Điểm danh** báo *Phần mềm chưa khai báo dải mạng của bệnh viện nên chưa điểm danh được*).
+2. Máy chủ thấy đúng địa chỉ của điện thoại: làm đủ bước 1–4 mục 5.26. Thử: điện thoại dùng Wi-Fi bệnh viện mở trang **Điểm danh** phải hiện **Đang dùng mạng của bệnh viện**; tắt Wi-Fi, dùng 4G phải hiện **Chưa dùng mạng của bệnh viện**. Wi-Fi đi ra ngoài qua tường lửa rồi mới vào lại máy chủ (máy chủ thấy địa chỉ Internet của bệnh viện) thì nhập địa chỉ đó: khi ấy mọi máy ra Internet qua địa chỉ này đều được tính là trong bệnh viện.
+3. Phần mềm chạy **HTTPS** (mục 5.3): camera điện thoại chỉ mở được trên trang HTTPS.
+
+**Màn hình mã QR tại khoa/phòng** (máy tính bảng, TV hoặc máy tính có màn hình đặt ở chỗ nhân viên đi qua):
+
+- **Tài khoản:** *Quản trị → Người dùng → Thêm*, ví dụ `diemdanh.noi`. **Khoa** là khoa đặt màn hình (mã QR của khoa này; nhân viên khoa khác quét cũng được, lượt điểm danh ghi nơi quét). Chọn **chỉ vai trò Màn hình điểm danh**, đặt mật khẩu mạnh. Lần đầu đăng nhập phải đổi mật khẩu; sau đó đăng nhập trang nào cũng tự mở màn hình mã QR. Tài khoản này không xem, không sửa được dữ liệu nào khác; danh sách nhân viên của bảng chấm công không có tài khoản này.
+- Máy màn hình dùng mạng của bệnh viện. Nếu đã bật giới hạn truy cập theo mạng (mục 5.26), tài khoản màn hình không cần quyền `access.remote`.
+- **Mở trình duyệt toàn màn hình khi bật máy:** như màn hình theo dõi KQNC (mục 5.14), lối tắt trong `shell:startup`, đích:
+
+  ```text
+  "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk "https://<địa chỉ phần mềm>/man-hinh-diem-danh" --no-first-run --disable-features=TranslateUI
+  ```
+
+  Không cần cờ âm thanh. Tắt chế độ ngủ, tắt màn hình của máy (*Settings → System → Power*).
+- Mã QR đổi mỗi 30 giây, máy chủ nhận mã trong 2 phút (chụp ảnh mã gửi người khác thì hết hạn nhanh). Màn hình ghi **Mã đổi sau … giây**. Mất mạng quá 90 giây thì màn hình ẩn mã, báo **Mất kết nối với máy chủ**, tự hiện lại khi có mạng. Phiên đăng nhập tự gia hạn khi máy chạy; máy tắt quá 12 giờ thì bật lại phải đăng nhập lại.
+- Muốn thoát tài khoản màn hình: bấm **Thoát tài khoản màn hình** ở cuối trang.
+
+**Sau khi cài, Phòng TCCB** (tài khoản có vai trò **Phòng TCCB (chấm công)**), mở **Chấm công, nghỉ phép → Cài đặt điểm danh** (hướng dẫn sử dụng, mục 15.8):
+
+1. **Cơ sở, giờ làm việc:** sửa **Cơ sở 1** theo giờ thật, thêm **Cơ sở 2** với giờ của cơ sở 2 (giờ vào, ra buổi sáng, buổi chiều; số phút cho phép trễ, sớm).
+2. **Khoa/phòng:** chọn cơ sở của từng khoa/phòng (chưa chọn là cơ sở đầu tiên) và thứ Bảy: **Không làm thứ Bảy**, **Làm sáng thứ Bảy**, **Làm cả ngày thứ Bảy** (giờ như ngày thường). Đi trễ, về sớm tính theo cơ sở của **khoa/phòng chính** của nhân viên, không theo nơi quét mã.
+3. **Miễn điểm danh:** thêm người không phải điểm danh (ngày làm việc mặc định X như mục 5.30).
+4. Báo nhân viên đăng ký điện thoại: trên điện thoại dùng Wi-Fi bệnh viện, đăng nhập, mở **Điểm danh**, bấm **Đăng ký điện thoại này**. Phòng TCCB duyệt ở thẻ **Duyệt điện thoại** (đối chiếu tên người, tên điện thoại; không duyệt phải ghi lý do).
+5. Cho nhân viên điểm danh thử vài ngày (chưa chọn ngày áp dụng), người chấm công xem **Theo dõi điểm danh**.
+6. **Ngày áp dụng:** chọn ngày bắt đầu tính công theo điểm danh (hôm nay hoặc sau), **Lưu**. Từ ngày này, bảng chấm công điền sẵn: buổi có mặt theo giờ vào (lần điểm danh đầu), giờ ra (lần cuối) là **X**; không điểm danh, hoặc chỉ điểm danh một lần, để trống (nhân viên **Đề nghị sửa**, người chấm công duyệt); ngày nghỉ phép đã duyệt vẫn **P**; người chấm công vẫn ghi các ký hiệu khác, ký hiệu trực như mục 5.30. Đi trễ, về sớm quá số phút cho phép vẫn tính công nhưng nhân viên phải giải trình, người chấm công của khoa chấp nhận hoặc không; bảng chấm công có cột **Điểm danh** đếm số ngày trễ, sớm chưa được chấp nhận và số ngày thiếu điểm danh.
+
+Lưu ý vận hành:
+
+- Mã thiết bị lưu trong trình duyệt của điện thoại. Xóa dữ liệu trình duyệt, đổi trình duyệt, đổi điện thoại thì đăng ký lại và chờ Phòng TCCB duyệt; điện thoại cũ đã duyệt vẫn dùng được đến khi điện thoại mới được duyệt (duyệt điện thoại mới thì điện thoại cũ tự bị gỡ). Mất điện thoại: Phòng TCCB bấm **Gỡ** ở thẻ **Duyệt điện thoại**.
+- Hai điều kiện trên chặn điểm danh từ ngoài bệnh viện và điểm danh trên điện thoại của người khác; không chặn được trường hợp một người cầm điện thoại, biết mật khẩu của người khác và đứng trong bệnh viện. Máy chấm công vân tay, khuôn mặt (làm sau) chặn được trường hợp này.
+- Lượt điểm danh không sửa, không xóa được; quên điểm danh thì **Đề nghị sửa** công như mục 5.30. Bấm lại trong 1 phút không ghi thêm lượt.
+- Nhật ký hệ thống ghi thêm, sửa cơ sở, khoa/phòng, miễn điểm danh, ngày áp dụng, đăng ký, duyệt, gỡ điện thoại, giải trình (mã thiết bị chỉ lưu dạng băm SHA-256 và bị che trong nhật ký); lượt điểm danh là sổ riêng (giờ, cách điểm danh, khoa quét mã, điện thoại, địa chỉ mạng).
+- Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** sáu bảng điểm danh (không chứa dữ liệu người bệnh).
+
+Chưa có ở phiên bản này: nhận lượt điểm danh từ **máy chấm công vân tay, khuôn mặt** (bệnh viện gửi hãng, mẫu máy và một file xuất mẫu từ máy thì làm), lịch trực, làm thêm giờ, trang TH1, TH2.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

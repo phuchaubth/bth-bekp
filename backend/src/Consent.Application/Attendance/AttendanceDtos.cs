@@ -97,7 +97,10 @@ public sealed record AttendanceReorderRequest(IReadOnlyList<Guid>? UserIds);
 
 public sealed record AttendanceReturnRequest(string? Reason);
 
-/// <summary>Một ngày trên trang Công của tôi.</summary>
+/// <summary>
+/// Một ngày trên trang Công của tôi. <see cref="PunchMissing"/>: thiếu điểm danh (không điểm danh, chỉ một lần) mà ô của ngày vẫn để trống
+/// theo điểm danh (chưa có ký hiệu khác, chưa sửa công), như cột Điểm danh của bảng chấm công.
+/// </summary>
 public sealed record AttendanceMeDayDto(
     DateOnly Date,
     AttendanceDayKind Kind,
@@ -108,7 +111,8 @@ public sealed record AttendanceMeDayDto(
     DateOnly Deadline,
     DateTimeOffset? ConfirmedAtUtc,
     bool Late,
-    AttendancePunchDayDto? Punch);
+    AttendancePunchDayDto? Punch,
+    bool PunchMissing);
 
 /// <summary>Công của tôi trong một kỳ: ô hai buổi từng ngày theo bảng chấm công của khoa, xác nhận, đề nghị sửa công, tổng ngày công.</summary>
 public sealed record AttendanceMeDto(

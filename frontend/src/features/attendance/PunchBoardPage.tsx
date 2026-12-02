@@ -81,7 +81,8 @@ export function PunchBoardPage() {
     { title: 'Gửi lúc', width: 140, render: (_, e) => formatDateTime(e.createdAtUtc) },
     {
       title: '',
-      width: 220,
+      width: 240,
+      fixed: 'right',
       render: (_, e) =>
         e.canDecide ? (
           <Space size={4}>
@@ -162,7 +163,7 @@ export function PunchBoardPage() {
           columns={explanationColumns}
           dataSource={pending.data ?? []}
           pagination={false}
-          scroll={{ x: 1240 }}
+          scroll={{ x: 1260 }}
           locale={{ emptyText: 'Không có giải trình chờ duyệt.' }}
         />
       </Card>

@@ -345,7 +345,8 @@ function DevicesTab() {
     },
     {
       title: '',
-      width: 220,
+      width: 190,
+      fixed: 'right',
       render: (_, d) =>
         d.status === 'Pending' ? (
           <Space size={4}>

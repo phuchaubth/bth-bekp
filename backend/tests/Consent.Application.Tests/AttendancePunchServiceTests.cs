@@ -464,6 +464,9 @@ public sealed class AttendancePunchServiceTests
         var correction = Ok(await Attendance.CreateCorrectionAsync(
             new AttendanceCorrectionRequest(D(10, 14), AttendanceCorrectionPart.WholeDay, "X", "Quên điểm danh ra (giả lập)"), CancellationToken.None));
         Assert.Equal("/", correction.CurrentCodes);
+        var waiting = Ok(await Attendance.MeAsync(2026, 10, CancellationToken.None));
+        Assert.Equal((AttendancePunchDayStatus.MissingOut, true), (waiting.Days.Single(d => d.Date == D(10, 14)).Punch!.Status, waiting.Days.Single(d => d.Date == D(10, 14)).PunchMissing));
+        Assert.False(waiting.Days.Single(d => d.Date == D(10, 13)).PunchMissing);
         ActAs(_keeper);
         Ok(await Punches.AcceptExplanationAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
         Ok(await Attendance.ApproveCorrectionAsync(correction.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
@@ -478,7 +481,8 @@ public sealed class AttendancePunchServiceTests
         var day13 = me.Days.Single(d => d.Date == D(10, 13)).Punch!;
         Assert.Equal((AttendancePunchDayStatus.Complete, (TimeOnly?)new TimeOnly(7, 50), 20, true, AttendanceExplanationStatus.Accepted),
             (day13.Status, day13.In, day13.LateMinutes, day13.LateBeyondGrace, day13.LateExplanation!.Status));
-        Assert.Equal(AttendancePunchDayStatus.MissingOut, me.Days.Single(d => d.Date == D(10, 14)).Punch!.Status);
+        // Ngày quên điểm danh ra đã được sửa công (ô ghi tay): vẫn ghi thiếu giờ ra nhưng không còn báo thiếu.
+        Assert.Equal((AttendancePunchDayStatus.MissingOut, false), (me.Days.Single(d => d.Date == D(10, 14)).Punch!.Status, me.Days.Single(d => d.Date == D(10, 14)).PunchMissing));
         Assert.Equal(AttendancePunchDayStatus.NotRequired, me.Days.Single(d => d.Date == D(10, 11)).Punch!.Status);
         Assert.Equal(AttendancePunchDayStatus.Upcoming, me.Days.Single(d => d.Date == D(10, 16)).Punch!.Status);
         Assert.Single(me.Explanations);
