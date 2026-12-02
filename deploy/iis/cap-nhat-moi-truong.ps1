@@ -421,7 +421,7 @@ function Invoke-CapNhat {
         if ($coHis) { Stop-PoolCho $cfg.PoolHis }
         # Quyết định 83: script SQL của gói thay efbundle.exe. Gọi trong cùng tiến trình PowerShell nên chuỗi kết nối (có mật
         # khẩu) không lên dòng lệnh của tiến trình khác; script in các migration đã chạy.
-        & (Join-Path $giaiNen 'cap-nhat-csdl.ps1') -ChuoiKetNoi $ketNoiMigrator
+        & (Join-Path $giaiNen 'cap-nhat-csdl.ps1') -ChuoiKetNoi $ketNoiMigrator -FileSql (Join-Path $giaiNen 'cap-nhat-csdl.sql')
         if ($LASTEXITCODE -ne 0) { throw "Cập nhật lược đồ CSDL lỗi (cap-nhat-csdl.ps1, mã $LASTEXITCODE). API đang dừng (người dùng thấy màn hình bảo trì); xem mục khôi phục ở docs/trien-khai.md, mục 5.10." }
 
         Write-Buoc "6. Chép file mới (giữ web.config) và khởi động lại"

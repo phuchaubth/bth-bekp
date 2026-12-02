@@ -20,11 +20,18 @@
 param(
     # Thư mục chứa ConsentApi, ConsentWeb, PatientInfoApi đang cài (Prod: C:\Apps, UAT: C:\Apps\UAT).
     [string]$ThuMucCai = 'C:\Apps',
-    # Thư mục gói đã giải nén; mặc định là thư mục chứa script.
-    [string]$Goi = $PSScriptRoot
+    # Thư mục gói đã giải nén; bỏ trống thì là thư mục chứa script.
+    [string]$Goi
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Thư mục mặc định tính ở đây, không tính trong param(): Windows PowerShell 5.1 gọi bằng "powershell -File" để trống
+# $PSScriptRoot khi tính giá trị mặc định của tham số.
+if (-not $Goi) {
+    $Goi = $PSScriptRoot
+    if (-not $Goi) { $Goi = Split-Path -Parent $MyInvocation.MyCommand.Path }
+}
 
 $CacPhan = @('ConsentApi', 'ConsentWeb', 'PatientInfoApi')
 

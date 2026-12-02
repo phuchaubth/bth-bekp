@@ -27,11 +27,19 @@ param(
     [string]$TaiKhoan = 'consent_migrator',
     # Chuỗi kết nối đầy đủ (cap-nhat-moi-truong.ps1 truyền vào); bỏ trống thì script hỏi mật khẩu của $TaiKhoan.
     [string]$ChuoiKetNoi,
-    # Script SQL của gói; mặc định là cap-nhat-csdl.sql cạnh script này.
-    [string]$FileSql = (Join-Path $PSScriptRoot 'cap-nhat-csdl.sql')
+    # Script SQL của gói; bỏ trống thì dùng cap-nhat-csdl.sql cạnh script này.
+    [string]$FileSql
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Đường dẫn mặc định tính ở đây, không tính trong param(): Windows PowerShell 5.1 gọi bằng "powershell -File" để trống
+# $PSScriptRoot khi tính giá trị mặc định của tham số (gói 131 báo lỗi Join-Path "empty string").
+if (-not $FileSql) {
+    $thuMucScript = $PSScriptRoot
+    if (-not $thuMucScript) { $thuMucScript = Split-Path -Parent $MyInvocation.MyCommand.Path }
+    $FileSql = Join-Path $thuMucScript 'cap-nhat-csdl.sql'
+}
 
 function Get-LoLenh([string]$noiDung) {
     # Lô lệnh tách theo dòng chỉ có GO (như sqlcmd); bỏ lô rỗng.

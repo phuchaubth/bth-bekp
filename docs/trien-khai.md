@@ -944,6 +944,7 @@ Trình duyệt chặn tải gói 123 ("Tệp này chứa phần mềm độc h�
   ```
 
   Kết quả đúng: các dòng `Đã chạy migration …` rồi `Xong: CSDL đã cập nhật.` Gói không có migration mới thì in `CSDL đã có đủ migration của gói này, không cần cập nhật. Xong.`
+  Gói 124–131: Windows PowerShell 5.1 báo `Join-Path : Cannot bind argument to parameter 'Path' because it is an empty string` và dừng ngay, chưa đổi gì trong CSDL. Lý do: script tính đường dẫn mặc định của `cap-nhat-csdl.sql` trong phần khai báo tham số, nơi PowerShell 5.1 gọi bằng `-File` để trống `$PSScriptRoot`. Với các gói này, thêm `-FileSql C:\Setup\goi-<mã>\cap-nhat-csdl.sql` vào cuối lệnh (tương tự `-Goi C:\Setup\goi-<mã>` cho `xem-phien-ban.ps1`). Các gói sau gói 131 đã sửa: đường dẫn mặc định tính trong thân script, test `DeployScriptTests` chặn dùng `$PSScriptRoot`, `$PSCommandPath`, `$MyInvocation` trong phần tham số và file thiếu BOM UTF-8.
 - Quy trình đóng gói báo lỗi, không tạo gói, nếu gói có file `.exe`.
 - Không đổi chức năng, không có migration mới. Kết quả cập nhật CSDL như `efbundle.exe`: cùng các migration, cùng lược đồ (test `MigrationScriptTests` so lược đồ hai cách trên SQL Server thật).
 
@@ -1139,6 +1140,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 |---|---|---|
 | API không khởi động, log ghi "Thiếu khóa ký JWT" / "Thiếu khóa bảo vệ dữ liệu" | Thiếu hoặc sai định dạng biến môi trường | Kiểm tra 3 khóa (Base64 32 byte cho `DataProtection__*`), khởi động lại |
 | "Dữ liệu minh họa (Seed:DemoData) không được bật ở môi trường Production" | `Seed__DemoData=true` | Đặt `false` |
+| `Join-Path : Cannot bind argument to parameter 'Path' because it is an empty string` (hoặc `… parameter 'LiteralPath' …`) khi chạy `cap-nhat-csdl.ps1`, `xem-phien-ban.ps1` bằng `powershell -File` | Gói 131 trở về trước: đường dẫn mặc định tính trong phần khai báo tham số, Windows PowerShell 5.1 gọi bằng `-File` để trống `$PSScriptRoot` ở đó. Script dừng trước khi kết nối CSDL | Thêm `-FileSql C:\Setup\goi-<mã>\cap-nhat-csdl.sql` (hoặc `-Goi C:\Setup\goi-<mã>` cho `xem-phien-ban.ps1`) vào cuối lệnh. Đã dừng Application Pool mà chưa chạy lại được thì khởi động lại để bản cũ chạy tiếp. Các gói sau gói 131 đã sửa (mục 5.29) |
 | HTTP 500.19, mã `0x8007000d`, file `D:\Apps\ConsentApi\web.config` | IIS chưa có mô-đun ASP.NET Core: chưa cài Hosting Bundle 10, hoặc cài trước IIS | Cài (hoặc *Repair*) **ASP.NET Core Hosting Bundle 10.0**, rồi `iisreset`. Kiểm tra: `(Get-WebGlobalModule -Name AspNetCoreModuleV2).Name` in ra tên mô-đun; `dotnet --list-runtimes` có `Microsoft.AspNetCore.App 10.0.x` |
 | `Bad Request - Invalid Hostname` (400) khi gọi `/api` hoặc `/health` qua site `ConsentWeb` | Rule *API proxy* chuyển tới `http://localhost:5080`; Windows có thể hiểu `localhost` là IPv6 `::1`, trong khi site `ConsentApi` chỉ nhận `127.0.0.1` | Sửa `web.config` của `ConsentWeb` thành `http://127.0.0.1:5080/{R:1}` (gói từ ngày 14/11/2026 đã sửa sẵn) |
 | HTTP 500.19, file `D:\Apps\ConsentWeb\web.config` | Chưa cài URL Rewrite | Cài URL Rewrite và ARR, rồi `iisreset` |
