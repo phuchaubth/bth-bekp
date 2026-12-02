@@ -38,6 +38,7 @@ import {
   DisposalsPage,
   EquipmentCatalogPage,
   EquipmentDashboardPage,
+  HelpPage,
   InspectionsPage,
   InventoryAuditPage,
   InventoryPage,
@@ -119,6 +120,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/quan-tri/cau-hinh': <SettingsPage />,
   '/quan-tri/bao-tri': <MaintenanceSettingsPage />,
   '/quan-tri/kiem-thu': <TestAssignmentsPage />,
+  '/ho-tro': <HelpPage />,
 }
 
 const featureRoutes: RouteObject[] = flattenNavItems()

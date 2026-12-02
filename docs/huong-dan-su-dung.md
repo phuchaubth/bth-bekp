@@ -6,7 +6,7 @@
 
 ## Mục lục
 
-1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất
+1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro)
 2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
@@ -95,7 +95,7 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
 - trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
-- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống** và **Quản trị**;
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Nghỉ phép**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
 Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
@@ -103,7 +103,7 @@ Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để 
 Thanh trên của trang có:
 
 - bên trái: nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Phiếu đồng thuận / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách;
-- bên phải: nút **Lập phiếu mới**, chỉ có với tài khoản lập được phiếu (trang danh sách phiếu và trang lập phiếu đã có nút riêng).
+- bên phải: nút **Hướng dẫn** mở hướng dẫn đúng mục của trang đang xem (mục 1.7), và nút **Lập phiếu mới**, chỉ có với tài khoản lập được phiếu (trang danh sách phiếu và trang lập phiếu đã có nút riêng).
 
 ![Menu bên trái của quản trị hệ thống, đang ở trang Mẫu phiếu](huong-dan-su-dung/03-menu-ben-trai.png)
 
@@ -134,6 +134,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Nghỉ phép** (mục 14) | **Đơn của tôi** | **Đơn của tôi**, **Duyệt nghỉ phép** (khoa mình) | **Đơn của tôi** | **Đơn của tôi** | **Đơn của tôi** | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
+| **Hỗ trợ** (mục 1.7) | có | có | có | có | có | có |
 
 Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo điều dưỡng** → **Dashboard** (bảng tổng hợp hằng ngày nằm trong Dashboard, mục 9.2), **Ủy quyền báo cáo**.
 
@@ -194,6 +195,49 @@ Khi đã có chữ ký mẫu, mỗi lần ký xác nhận phiếu bạn chỉ c�
 Bấm nút **Đăng xuất** (hình cửa ra) cạnh tên của bạn ở cuối menu bên trái. Hoặc bấm vào tên của bạn rồi chọn **Đăng xuất**.
 
 Máy dùng chung (ví dụ điện thoại ký phiếu của khoa): đăng xuất khi đổi ca để người sau đăng nhập bằng tài khoản của mình.
+
+<a id="ho-tro"></a>
+
+### 1.7. Hỗ trợ: hướng dẫn sử dụng ngay trong phần mềm
+
+Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu riêng (quyết định 79). Có hai cách mở:
+
+- **Nút Hướng dẫn** ở góc phải thanh trên (có ở mọi trang): mở hướng dẫn **đúng mục của trang đang xem**, ở một thẻ mới của trình duyệt. Trang đang làm vẫn giữ nguyên ở thẻ cũ, dữ liệu đang nhập không mất. Xem xong thì đóng thẻ hướng dẫn. Trên điện thoại, nút chỉ có biểu tượng dấu hỏi tròn, cạnh nút lập phiếu.
+- **Menu Hỗ trợ** (cuối menu, dưới nhãn **HỆ THỐNG**): mở trang Hỗ trợ từ đầu (phần giới thiệu và mục lục).
+
+<img src="huong-dan-su-dung/ht-01-nut-huong-dan.png" alt="Nút Hướng dẫn trên thanh trên" width="560">
+
+*Hình 1.9. Nút **Hướng dẫn** ở góc phải thanh trên. Đang ở trang **Danh sách phiếu** thì bấm nút sẽ mở mục 2.14 Danh sách phiếu.*
+
+![Trang Hỗ trợ mở đúng mục 2.14 Danh sách phiếu](huong-dan-su-dung/ht-02-trang-ho-tro.png)
+
+*Hình 1.10. Trang **Hỗ trợ**: bên trái là ô tìm và mục lục (phần đang xem mở các mục con, mục đang xem có nền xanh nhạt); bên phải là nội dung.*
+
+Trên trang Hỗ trợ:
+
+1. **Đọc theo mục lục**: bấm tên phần ở cột bên trái. Mỗi lần trang hiện một phần; phần đang xem mở các mục con, bấm mục con để đi thẳng tới mục đó. Cuối mỗi phần có nút **Phần trước**, **Phần sau**.
+2. **Tìm**: gõ vào ô **Tìm trong hướng dẫn**, gõ không dấu cũng được (gõ `ky tren dien thoai` vẫn ra *Ký trên điện thoại*). Cột bên trái đổi thành danh sách các mục có đủ các từ đã gõ: mục có các từ ngay ở tên mục đứng trước; dưới tên mục là đoạn chữ trích trong mục. Bấm vào mục để mở. Bấm dấu × ở cuối ô tìm để về mục lục.
+3. **Xem ảnh lớn**: bấm vào ảnh minh họa. Cửa sổ xem ảnh có nút phóng to, thu nhỏ, xoay và mũi tên sang ảnh khác cùng nhóm; bấm × hoặc nhấn Esc để đóng.
+4. **Gửi đúng mục cho đồng nghiệp**: địa chỉ trang Hỗ trợ có số mục, ví dụ `<địa chỉ phần mềm>/ho-tro?muc=2.14`. Chép địa chỉ gửi đồng nghiệp, họ mở ra (sau khi đăng nhập) là đúng mục đó.
+
+<img src="huong-dan-su-dung/ht-03-tim-kiem.png" alt="Kết quả tìm trong hướng dẫn" width="300">
+
+*Hình 1.11. Tìm "ky tren dien thoai" (không dấu): các mục có từ ở tên mục đứng trước, dưới mỗi mục là đoạn chữ trích.*
+
+Trên điện thoại, mục lục ở trên, nội dung ở dưới; chọn một phần thì trang tự cuộn xuống nội dung.
+
+<p>
+<img src="huong-dan-su-dung/ht-04-dien-thoai-nut.png" alt="Nút Hướng dẫn trên điện thoại" width="300">
+<img src="huong-dan-su-dung/ht-05-dien-thoai-muc.png" alt="Hướng dẫn mở đúng mục trên điện thoại" width="300">
+</p>
+
+*Hình 1.12. Trên điện thoại: bấm nút **Hướng dẫn** (dấu hỏi tròn) ở trang **Người bệnh** thì mở thẳng mục 2.1 Tìm người bệnh.*
+
+Lưu ý:
+
+- Hướng dẫn đi kèm bản cài phần mềm: cài bản mới thì hướng dẫn cũng mới theo, đúng với bản đang dùng.
+- Ai đăng nhập cũng mở được **Hỗ trợ**, không cần quyền riêng. Tài khoản kiosk và tài khoản màn hình theo dõi (TV) chỉ dùng màn hình riêng của mình nên không có.
+- Trang Hỗ trợ báo **Bản cài này chưa kèm hướng dẫn sử dụng**: báo phòng CNTT cài lại gói cài đầy đủ.
 
 ---
 
@@ -2470,6 +2514,9 @@ Không đồng ý ở cấp nào cũng phải ghi lý do (ghi vào cột *Ghi ch
 <a id="hoi-dap"></a>
 
 ## 15. Câu hỏi thường gặp
+
+**Không biết dùng một trang, xem hướng dẫn ở đâu?**
+Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
 
 **Tôi quên mật khẩu thì làm sao?**
 Liên hệ bộ phận CNTT. Quản trị đặt lại mật khẩu tạm (mục 8.1). Bạn đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu mới.

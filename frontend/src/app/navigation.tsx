@@ -6,6 +6,7 @@ import {
   ExperimentOutlined,
   FileProtectOutlined,
   MedicineBoxOutlined,
+  QuestionCircleOutlined,
   SettingOutlined,
   ToolOutlined,
 } from '@ant-design/icons'
@@ -170,6 +171,8 @@ export const navItems: NavItem[] = [
       { path: '/quan-tri/kiem-thu', label: 'Phân công kiểm thử', permission: Permissions.TestingManage },
     ],
   },
+  // Quyết định 79: hướng dẫn sử dụng trong phần mềm, ai đăng nhập cũng mở được (không cần quyền riêng).
+  { path: '/ho-tro', label: 'Hỗ trợ', section: 'system', icon: <QuestionCircleOutlined /> },
 ]
 
 /** Lọc menu theo quyền; bỏ nhóm không còn mục con nào. */

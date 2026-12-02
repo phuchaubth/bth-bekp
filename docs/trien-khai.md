@@ -119,7 +119,7 @@ Gói migration áp dụng lần lượt các migration còn thiếu (idempotent;
 | Thư mục/file trong gói | Chép tới | Ghi chú |
 |---|---|---|
 | `ConsentApi\` | `D:\Apps\ConsentApi` | Đã gồm `web.config` mẫu (`deploy/iis/web.config`) |
-| `ConsentWeb\` | `D:\Apps\ConsentWeb` | Đã gồm `web.config` mẫu (`deploy/iis/web.frontend.config`) |
+| `ConsentWeb\` | `D:\Apps\ConsentWeb` | Đã gồm `web.config` mẫu (`deploy/iis/web.frontend.config`); thư mục con `huong-dan-su-dung` là ảnh của hướng dẫn sử dụng (trang Hỗ trợ, mục 5.27) |
 | `PatientInfoApi\` | `C:\Apps\PatientInfoApi` | Tùy chọn: API thông tin người bệnh (mục 5.5); đã gồm `web.config` mẫu (`deploy/iis/web.patientinfo.config`) |
 | `efbundle.exe` | Thư mục tạm trên máy chủ | Cập nhật lược đồ CSDL (mục 4.2) |
 | `sql\` | Máy có SSMS | `01-create-login.sql`, `02-backup.sql`, `03-restore.sql`, `04-patientinfo-reader.sql`, `05-uat-create-login.sql`; `06-xoa-du-lieu-chay-thu.sql` (dùng qua script bên dưới, mục 5.11) |
@@ -901,9 +901,19 @@ DELETE FROM dbo.SystemSettings WHERE [Key] = N'NetworkAccess.Enabled';
 
 API thấy thay đổi sau tối đa 5 giây, không cần khởi động lại; các dải vẫn giữ để sửa rồi bật lại. Cách này không ghi nhật ký *Settings.NetworkAccessUpdated*: ghi vào biên bản vận hành.
 
+### 5.27. Hướng dẫn sử dụng trong phần mềm: trang Hỗ trợ (quyết định 79)
+
+Menu mới **Hỗ trợ** (cuối menu, nhóm *Hệ thống*) và nút **Hướng dẫn** trên thanh trên của mọi trang (hướng dẫn sử dụng, mục 1.7): mở hướng dẫn sử dụng ngay trong phần mềm, đúng mục của trang đang xem, có mục lục và tìm không dấu. Ai đăng nhập cũng mở được (trừ tài khoản kiosk, màn hình theo dõi). Không có migration, không thêm quyền, không cần cấu hình.
+
+Hướng dẫn đóng gói cùng giao diện lúc build: chữ nằm trong file JavaScript của trang Hỗ trợ (chỉ tải khi mở trang), ảnh ở thư mục `ConsentWeb\huong-dan-su-dung\` (gần 200 ảnh PNG, khoảng 24 MB). IIS phục vụ ảnh như file tĩnh, không sửa `web.config`; lệnh `robocopy … /MIR` khi cài gói chép thư mục này cùng các file khác. Quy trình *Gói triển khai IIS* dừng nếu bản build thiếu ảnh hướng dẫn. Cài bản mới thì hướng dẫn cũng mới theo.
+
+Docker (hình thức B, mục 6): `docker compose` đưa thư mục `docs` vào lúc build ảnh `web` (`additional_contexts`, cần Docker Compose 2.17 trở lên), nên trên máy chủ Docker cần có thư mục `docs` cạnh `backend`, `frontend`, `deploy`. Build riêng thư mục `frontend` (không có `docs`) thì trang Hỗ trợ báo *Bản cài này chưa kèm hướng dẫn sử dụng*, các trang khác không ảnh hưởng.
+
+Sửa hướng dẫn: sửa `docs/huong-dan-su-dung.md` và ảnh trong `docs/huong-dan-su-dung/` rồi đóng gói lại. Đổi số mục thì sửa bảng trang → mục trong `frontend/src/features/help/helpTopics.ts`; test tự động báo mục không còn trong hướng dẫn và trang mới chưa có mục.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
-1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`).
+1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).
 2. Tạo file `C:\ConsentSecrets\consent.env` (Windows) hoặc `/etc/consent/consent.env` (Linux), quyền đọc chỉ cho quản trị:
 
    ```env
@@ -1094,4 +1104,6 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 | 429 "Bạn thao tác quá nhiều lần" | Vượt giới hạn đăng nhập (10 lần/phút/IP), xuất dữ liệu (10 lần/phút/người) hoặc mở mã QR ký trên điện thoại (30 lần/phút/IP) | Chờ 1 phút; nếu nhiều máy chung IP qua NAT, tăng `RateLimiting__AuthPermitLimit` (hoặc `RateLimiting__RemoteSigningPermitLimit` cho Wi-Fi người bệnh) |
 | Nhật ký ghi IP là `127.0.0.1` | Reverse proxy không gửi `X-Forwarded-For` hoặc `ReverseProxy__TrustAllProxies=false` | Cấu hình proxy gửi header và bật biến trên (chỉ khi API không mở cổng ra ngoài) |
 | Nhân viên trong bệnh viện bị báo **Đang ở ngoài mạng của bệnh viện** | Đang giới hạn truy cập theo mạng (mục 5.26) mà mạng của máy đó (Wi-Fi mới, mạng khoa) chưa có trong các dải đã khai báo | Xem địa chỉ máy (`ipconfig`, hoặc *Nhật ký hệ thống*: *Đăng nhập thất bại* lý do `outside_network`, cột IP), thêm dải ở *Cấu hình hệ thống* → **Truy cập từ ngoài bệnh viện**; gấp thì tắt giới hạn |
+| Trang **Hỗ trợ** báo **Bản cài này chưa kèm hướng dẫn sử dụng** | Bản giao diện build không có thư mục `docs` (build tay chỉ chép thư mục `frontend`, hoặc Docker thiếu thư mục `docs`) | Cài gói từ quy trình *Gói triển khai IIS*; Docker: chép thư mục `docs` lên máy chủ rồi build lại ảnh `web` (mục 5.27) |
+| Trang **Hỗ trợ** có chữ nhưng ảnh không hiện | Thư mục `huong-dan-su-dung` chưa được chép vào thư mục giao diện | Chép lại thư mục `ConsentWeb` từ gói bằng `robocopy … /MIR` (mục 5.10), Ctrl+F5 |
 | Thẻ **Truy cập từ ngoài bệnh viện** ghi **Máy bạn đang dùng** là `127.0.0.1` hoặc `::1` | IIS (ARR) không gửi `X-Forwarded-For` tới API | Bật *Preserve client IP in the following header* (mục 5.26), mở lại trang từ máy tính khác |

@@ -1,12 +1,13 @@
-import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined } from '@ant-design/icons'
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
 import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
+import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { APP_TITLE, Sidebar } from './Sidebar'
@@ -59,8 +60,8 @@ function saveCollapsed(collapsed: boolean) {
 
 /**
  * Bố cục chung (quyết định 73, phương án giao diện 3): menu bên trái nền xanh đậm (máy tính: cột cố định, thu gọn được còn cột
- * biểu tượng; điện thoại, máy tính bảng: nút ☰ mở ngăn kéo), thanh trên trắng có đường dẫn vị trí và nút Lập phiếu mới. Nội dung
- * căn giữa, rộng tối đa 1280 px.
+ * biểu tượng; điện thoại, máy tính bảng: nút ☰ mở ngăn kéo), thanh trên trắng có đường dẫn vị trí, nút Hướng dẫn (quyết định 79)
+ * và nút Lập phiếu mới. Nội dung căn giữa, rộng tối đa 1280 px.
  */
 export function AppLayout() {
   const screens = Grid.useBreakpoint()
@@ -81,6 +82,8 @@ export function AppLayout() {
   // đã có nút riêng).
   const showCreate = hasPermission(Permissions.ConsentsCreate) && pathname !== CONSENT_LIST_PATH && pathname !== CREATE_FORM_PATH
   const compactCreate = screens.sm === false
+  // Quyết định 79: nút Hướng dẫn mở đúng mục hướng dẫn của trang đang dùng, ở thẻ mới để không mất dữ liệu đang nhập.
+  const helpHref = useHref(helpUrl(helpTopicFor(pathname)))
 
   const onNavigate = (path: string) => {
     navigate(path)
@@ -145,6 +148,27 @@ export function AppLayout() {
           )}
           {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname)} />}
           <div style={{ flex: '1 1 auto' }} />
+          {pathname !== HELP_PATH && (
+            <Tooltip
+              title={
+                <>
+                  Mở hướng dẫn của trang này
+                  <br />ở thẻ mới
+                </>
+              }
+              placement="bottomRight"
+            >
+              <Button
+                icon={<QuestionCircleOutlined />}
+                href={helpHref}
+                target="_blank"
+                rel="noopener"
+                aria-label={compactCreate ? 'Hướng dẫn' : undefined}
+              >
+                {compactCreate ? null : 'Hướng dẫn'}
+              </Button>
+            </Tooltip>
+          )}
           {showCreate && (
             <Button
               type="primary"

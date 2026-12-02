@@ -145,3 +145,4 @@ export const LeaveApprovalsPage = lazy(() =>
 )
 export const LeaveStaffPage = lazy(() => import('../features/leave/LeaveStaffPage').then((m) => ({ default: m.LeaveStaffPage })))
 export const LeaveRequestPage = lazy(() => import('../features/leave/LeaveRequestPage').then((m) => ({ default: m.LeaveRequestPage })))
+export const HelpPage = lazy(() => import('../features/help/HelpPage').then((m) => ({ default: m.HelpPage })))

@@ -314,6 +314,31 @@ describe('Khung trang: menu bên trái, thanh trên (quyết định 73)', () =>
     expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
   })
 
+  it('nút Hướng dẫn (quyết định 79): mở đúng mục hướng dẫn của trang đang dùng ở thẻ mới; menu Hỗ trợ mở trang hướng dẫn', { timeout: 20_000 }, async () => {
+    mockApi({ ...baseRoutes(session({ permissions: [Permissions.TemplatesRead] })), 'GET /api/v1/consent-templates': [] })
+    const user = userEvent.setup()
+    const { router } = renderApp('/mau-phieu')
+    await screen.findByRole('heading', { name: 'Mẫu phiếu' })
+
+    const help = screen.getByRole('link', { name: /Hướng dẫn$/ })
+    expect(help).toHaveAttribute('href', '/ho-tro?muc=5.1')
+    // Thẻ mới: không mất dữ liệu đang nhập ở trang đang dùng.
+    expect(help).toHaveAttribute('target', '_blank')
+    expect(help).toHaveAttribute('rel', 'noopener')
+    await act(() => router.navigate('/mau-phieu/m-1'))
+    expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=5.2')
+    await act(() => router.navigate('/tai-khoan'))
+    expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=1.5')
+
+    // Ai đăng nhập cũng thấy menu Hỗ trợ (nhóm Hệ thống); trên trang Hỗ trợ không còn nút Hướng dẫn.
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    const system = within(nav).getByText('Hệ thống').closest('li')!
+    await user.click(within(system).getByText('Hỗ trợ'))
+    expect(router.state.location.pathname).toBe('/ho-tro')
+    expect(await screen.findByRole('heading', { name: 'Hỗ trợ' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Hướng dẫn$/ })).not.toBeInTheDocument()
+  })
+
   it('thu gọn menu bên trái: còn cột biểu tượng, máy nhớ lựa chọn cho lần mở sau; mở rộng lại thì nhóm đang mở vẫn mở', async () => {
     localStorage.removeItem(SIDER_COLLAPSED_KEY)
     try {

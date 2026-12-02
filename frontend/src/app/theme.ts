@@ -15,6 +15,10 @@ export const TEXT_SECONDARY = '#5a6b7d'
 /** Viền thẻ, đường kẻ của thanh trên. */
 export const BORDER = '#e1e6ec'
 
+/** Mục đang chọn trong danh sách trên nền sáng (menu sáng, mục lục hướng dẫn): chữ đậm hơn xanh ngọc để đạt 6:1 trên nền nhạt. */
+export const SELECTED_TEXT = '#0a635d'
+export const SELECTED_BG = '#e3f2f0'
+
 /**
  * Giao diện chủ đạo (quyết định 73, phương án 3 "Điều hành"): xanh ngọc trên nền sáng, menu bên trái xanh đậm, bo góc gọn,
  * font Be Vietnam Pro (đóng gói kèm ứng dụng, thiết kế cho tiếng Việt).
@@ -52,9 +56,9 @@ export const appTheme: ThemeConfig = {
       siderBg: SIDEBAR_BG,
     },
     Menu: {
-      // Menu sáng (danh sách vai trò, …): chữ mục đang chọn đậm hơn xanh ngọc để đạt 6:1 trên nền nhạt.
-      itemSelectedColor: '#0a635d',
-      itemSelectedBg: '#e3f2f0',
+      // Menu sáng (danh sách vai trò, …).
+      itemSelectedColor: SELECTED_TEXT,
+      itemSelectedBg: SELECTED_BG,
       itemHoverColor: '#0b5f59',
       itemBorderRadius: 6,
       // Menu bên trái (nền xanh đậm): mục đang chọn nền xanh ngọc chữ trắng (5:1), mục khác chữ sáng (trên 10:1), nhóm

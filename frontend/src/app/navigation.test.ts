@@ -34,10 +34,11 @@ describe('navigation', () => {
     const visible = filterNavItems(navItems, (p) => granted.has(p))
 
     const labels = visible.map((i) => i.label)
-    expect(labels).toEqual(['Tổng quan', 'Phiếu đồng thuận', 'Quản trị'])
+    expect(labels).toEqual(['Tổng quan', 'Phiếu đồng thuận', 'Quản trị', 'Hỗ trợ'])
     expect(visible.find((i) => i.label === 'Phiếu đồng thuận')!.children!.map((c) => c.label)).toEqual(['Danh sách phiếu'])
     expect(visible.find((i) => i.label === 'Quản trị')!.children!.map((c) => c.label)).toEqual(['Người dùng'])
-    expect(filterNavItems(navItems, () => false).map((i) => i.label)).toEqual(['Tổng quan'])
+    // Tổng quan và Hỗ trợ (quyết định 79) không cần quyền riêng.
+    expect(filterNavItems(navItems, () => false).map((i) => i.label)).toEqual(['Tổng quan', 'Hỗ trợ'])
   })
 
   it('quyết định 62: năm chức năng phiếu đồng thuận chung một menu, đường dẫn và quyền giữ nguyên', () => {
@@ -64,6 +65,7 @@ describe('navigation', () => {
       'Nghỉ phép',
       'Nhật ký hệ thống',
       'Quản trị',
+      'Hỗ trợ',
     ])
     // Quyết định 78: nghỉ phép năm; nhân viên thấy Đơn của tôi, các cấp duyệt thấy Duyệt nghỉ phép, Phòng TCCB và Giám đốc thấy Phép năm.
     const leave = navItems.find((i) => i.label === 'Nghỉ phép')!
@@ -76,9 +78,10 @@ describe('navigation', () => {
     expect(staffMenu.children!.map((c) => c.label)).toEqual(['Đơn của tôi'])
     const hrMenu = filterNavItems(navItems, (p) => p === Permissions.LeaveManage).find((i) => i.label === 'Nghỉ phép')!
     expect(hrMenu.children!.map((c) => c.label)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])
-    // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống".
-    expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị'])
-    expect(navItems.slice(0, -2).some((i) => i.section === 'system')).toBe(false)
+    // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống"; quyết định 79:
+    // Hỗ trợ đứng cuối cùng.
+    expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị', 'Hỗ trợ'])
+    expect(navItems.slice(0, -3).some((i) => i.section === 'system')).toBe(false)
   })
 
   it('đường dẫn vị trí: nhóm rồi mục menu; trang con thuộc mục menu của nó; trang ngoài menu thì rỗng (quyết định 73)', () => {

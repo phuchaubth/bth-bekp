@@ -68,6 +68,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          # Quyết định 79: hướng dẫn sử dụng (trang Hỗ trợ) và ảnh đi kèm giao diện; thiếu ảnh là bản build không đọc được docs/.
+          ls dist/huong-dan-su-dung/*.png > /dev/null
           mkdir -p "$OUT/ConsentWeb"
           cp -r dist/. "$OUT/ConsentWeb/"
           cp ../deploy/iis/web.frontend.config "$OUT/ConsentWeb/web.config"

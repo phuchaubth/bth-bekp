@@ -140,6 +140,7 @@ frontend/
     pages/                     # đăng nhập, đổi mật khẩu bắt buộc, 403, 404, lỗi
     utils/                     # định dạng ngày, quy tắc mật khẩu, tìm kiếm không dấu, lỗi form
     test/                      # setup Vitest, giả lập API, dữ liệu mẫu
+  plugins/userGuide.ts         # đưa docs/huong-dan-su-dung.md và ảnh vào bản build (trang Hỗ trợ, quyết định 79)
   nginx.conf, Dockerfile
 docs/                          # kế hoạch, SRS, kiến trúc, tích hợp
 scripts/run-checks.sh          # chạy mọi kiểm tra giống CI
@@ -501,6 +502,13 @@ sequenceDiagram
 - **Báo cáo (ADR-027):** `ReportService` dùng `IConsentStatisticsRepository`, trong đó mọi phép đếm/nhóm chạy trong SQL Server trên các cột không mã hóa (khoa, mẫu, trạng thái, quyết định, người ký, thời điểm); ngày tính theo giờ Việt Nam bằng số giờ kể từ mốc 00:00 chia 24. Thời gian hoàn tất lấy danh sách số giây rồi tính trung bình, trung vị, phân vị 90 trong ứng dụng. `DashboardService` dùng cùng repository cho trang tổng quan (việc chờ tôi xác nhận = phiếu người bệnh đã ký thuộc mẫu mà người dùng có vai trò xác nhận).
 - **Nhật ký (màn hình 15):** dùng `GET /audit-logs` có từ Sprint 1; giao diện dịch tên hành động và loại đối tượng sang tiếng Việt, xem chi tiết JSON đã che dữ liệu nhạy cảm.
 - **Biểu đồ:** vẽ bằng SVG trong ứng dụng (`BarChart`), không thêm thư viện biểu đồ; có bảng ẩn cho trình đọc màn hình.
+
+### 8.10. Hướng dẫn sử dụng trong phần mềm (quyết định 79)
+
+- **Một nguồn:** trang **Hỗ trợ** (`/ho-tro`) hiện chính `docs/huong-dan-su-dung.md`. Plugin Vite `frontend/plugins/userGuide.ts` đưa nội dung vào mô-đun ảo `virtual:user-guide` (chỉ chunk của trang Hỗ trợ tải) kèm kích thước từng ảnh PNG (đọc phần đầu file), và chép các ảnh được dùng vào `dist/huong-dan-su-dung/` (file tĩnh, máy chủ web phục vụ như các file khác). Không có API, không lưu gì trên máy chủ. Thiếu thư mục `docs` lúc build thì mô-đun rỗng, trang báo bản cài không kèm hướng dẫn; quy trình *Gói triển khai IIS* kiểm tra có ảnh trong `dist`; Docker nhận `docs` qua build context tên `docs` (`additional_contexts`).
+- **Hiển thị an toàn:** `guideParser.ts` đọc phần Markdown mà hướng dẫn dùng (tiêu đề, đoạn, danh sách lồng, bảng, trích dẫn, ảnh, đậm, nghiêng, mã, liên kết) và vài thẻ HTML cố định (`<a id>`, `<img>`, `<p>` nhóm ảnh) thành khối dữ liệu; `GuideContent.tsx` dựng bằng thành phần React, không dùng `dangerouslySetInnerHTML`. Thẻ HTML khác hiện như chữ; ảnh chỉ lấy tên file trong thư mục ảnh hướng dẫn; liên kết chỉ là mốc trong hướng dẫn (mở trong trang Hỗ trợ) hoặc `http(s)` (thẻ mới, `noopener noreferrer`). Hợp với Content-Security-Policy hiện có (`img-src 'self'`).
+- **Nút Hướng dẫn:** `helpTopics.ts` ánh xạ đường dẫn trang → số mục (đường dẫn dài nhất khớp; trang con dùng mục riêng nếu có); `AppLayout` mở `/ho-tro?muc=<số mục>` ở thẻ mới (phiên đăng nhập khôi phục bằng refresh token cookie như khi mở trang mới). Test kiểm tra mọi mục trong bảng còn trong hướng dẫn và mọi trang có thanh trên đều có mục.
+- **Tìm kiếm:** trong trình duyệt, không dấu, không phân biệt hoa thường, theo tiêu đề và nội dung từng mục; không gửi câu tìm lên máy chủ.
 
 ## 9. Cấu hình và bí mật
 

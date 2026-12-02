@@ -1,0 +1,87 @@
+/** Trang Hỗ trợ: hướng dẫn sử dụng trong phần mềm (quyết định 79). */
+export const HELP_PATH = '/ho-tro'
+
+/** Mục hướng dẫn khi trang không có mục riêng: phần chung. */
+export const DEFAULT_HELP_TOPIC = '1'
+
+interface HelpTopic {
+  /** Đường dẫn trang (khớp đúng đường dẫn, hoặc trang con khi có `child`). */
+  path: string
+  /** Mục hướng dẫn (số mục trong docs/huong-dan-su-dung.md). */
+  topic: string
+  /** Mục cho trang con (ví dụ chi tiết một phiếu dưới danh sách phiếu); không có thì trang con dùng `topic`. */
+  child?: string
+}
+
+/**
+ * Trang → mục hướng dẫn tương ứng (nút **Hướng dẫn** ở thanh trên). Sửa số mục trong hướng dẫn thì sửa ở đây; test kiểm tra mọi mục
+ * còn có trong hướng dẫn và mọi trang có thanh trên đều có mục riêng (thêm trang mới thì thêm dòng ở đây).
+ */
+export const HELP_TOPICS: readonly HelpTopic[] = [
+  { path: '/', topic: '1.4' },
+  { path: '/tai-khoan', topic: '1.5' },
+  { path: '/phieu-dong-thuan', topic: '2.14', child: '2.6' },
+  { path: '/phieu-dong-thuan/tao-moi', topic: '2.4' },
+  { path: '/nguoi-benh', topic: '2.1', child: '2.3' },
+  { path: '/nguoi-benh/tiep-nhan', topic: '2.2' },
+  { path: '/mau-phieu', topic: '5.1', child: '5.2' },
+  { path: '/xuat-du-lieu', topic: '6.2' },
+  { path: '/bao-cao', topic: '6.1' },
+  { path: '/nhat-ky', topic: '7.1' },
+  { path: '/quan-tri/nguoi-dung', topic: '8.1' },
+  { path: '/quan-tri/vai-tro', topic: '8.3' },
+  { path: '/quan-tri/khoa-phong', topic: '8.4' },
+  { path: '/quan-tri/cau-hinh', topic: '8.5' },
+  { path: '/quan-tri/bao-tri', topic: '8.7' },
+  { path: '/dieu-duong/bao-cao-khoa', topic: '9.1' },
+  { path: '/dieu-duong/dashboard', topic: '9.6' },
+  { path: '/dieu-duong/uy-quyen', topic: '9.7' },
+  { path: '/quan-tri/kiem-thu', topic: '10.1' },
+  { path: '/kiem-thu', topic: '10.2' },
+  { path: '/noi-kiem/danh-muc', topic: '11.1' },
+  { path: '/noi-kiem/so', topic: '11.2', child: '11.3' },
+  { path: '/noi-kiem/dashboard', topic: '11.8' },
+  { path: '/ket-qua-nguy-cap/khoa-bao', topic: '12.1' },
+  { path: '/ket-qua-nguy-cap/ghi', topic: '12.2' },
+  { path: '/ket-qua-nguy-cap/khoa-nhan', topic: '12.3' },
+  { path: '/ket-qua-nguy-cap/ho-so', topic: '12.5' },
+  { path: '/ket-qua-nguy-cap/so', topic: '12.8' },
+  { path: '/ket-qua-nguy-cap/dashboard', topic: '12.9' },
+  { path: '/ket-qua-nguy-cap/danh-muc', topic: '12.10' },
+  { path: '/thiet-bi/tai-san', topic: '13.1' },
+  // Trang mở khi quét tem QR của thiết bị.
+  { path: '/thiet-bi/ma', topic: '13.1' },
+  { path: '/thiet-bi/sua-chua', topic: '13.2' },
+  { path: '/thiet-bi/bao-tri', topic: '13.3' },
+  { path: '/thiet-bi/kiem-ke', topic: '13.4' },
+  { path: '/thiet-bi/dieu-chuyen', topic: '13.5' },
+  { path: '/thiet-bi/thanh-ly', topic: '13.6' },
+  { path: '/thiet-bi/danh-muc', topic: '13.7' },
+  { path: '/thiet-bi/kiem-dinh', topic: '13.8' },
+  { path: '/thiet-bi/dashboard', topic: '13.9' },
+  { path: '/nghi-phep/don-cua-toi', topic: '14.1' },
+  { path: '/nghi-phep/duyet', topic: '14.2' },
+  { path: '/nghi-phep/don', topic: '14.2' },
+  { path: '/nghi-phep/phep-nam', topic: '14.3' },
+]
+
+/**
+ * Mục hướng dẫn của trang đang mở: mục của đường dẫn dài nhất khớp (đúng đường dẫn, hoặc trang con của nó); trang không có mục riêng
+ * dùng phần chung.
+ */
+export function helpTopicFor(pathname: string): string {
+  let best: { length: number; topic: string } | null = null
+  for (const entry of HELP_TOPICS) {
+    const exact = pathname === entry.path
+    const child = pathname.startsWith(`${entry.path}/`)
+    if ((exact || child) && (best === null || entry.path.length > best.length)) {
+      best = { length: entry.path.length, topic: exact ? entry.topic : (entry.child ?? entry.topic) }
+    }
+  }
+  return best?.topic ?? DEFAULT_HELP_TOPIC
+}
+
+/** Địa chỉ trang Hỗ trợ mở đúng mục. */
+export function helpUrl(topic: string): string {
+  return `${HELP_PATH}?muc=${encodeURIComponent(topic)}`
+}

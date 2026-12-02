@@ -14,3 +14,10 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+/** Hướng dẫn sử dụng đi kèm giao diện (quyết định 79, plugins/userGuide.ts); chuỗi rỗng khi bản build không kèm hướng dẫn. */
+declare module 'virtual:user-guide' {
+  export const markdown: string
+  /** Kích thước (rộng, cao, điểm ảnh) của các ảnh PNG được dùng trong hướng dẫn, theo tên file. */
+  export const imageSizes: Readonly<Record<string, readonly [number, number]>>
+}
