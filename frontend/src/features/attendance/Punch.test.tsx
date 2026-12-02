@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { BinaryBitmap, DecodeHintType, HybridBinarizer, QRCodeReader, ResultMetadataType, RGBLuminanceSource } from '@zxing/library'
 import dayjs from 'dayjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -27,6 +28,7 @@ import {
   stationQrSize,
   suggestedDeviceName,
 } from './punchDevice'
+import { STATION_MARK, STATION_QR_QUIET, stationQrDrawing, stationQrModel } from './stationQr'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 const WARD = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -183,12 +185,81 @@ describe('Điểm danh: tiện ích', () => {
     expect(nextCodeRefreshMs(stationCode())).toBe(18_300)
     expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:28:30Z' }))).toBe(1000)
     expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:27:00Z' }))).toBe(30_300)
-    // Mã QR vừa chiều ngang và chiều cao còn lại sau các dòng chữ: TV 1920×1080, máy tính bảng nằm ngang, điện thoại dựng đứng.
+    // Khung thẻ mã QR vừa chiều ngang và chiều cao còn lại sau các dòng chữ: TV 1920×1080, máy tính bảng nằm ngang, điện thoại dựng đứng.
     expect(stationQrSize(1920, 1080)).toBe(520)
-    expect(stationQrSize(1280, 800)).toBe(360)
-    expect(stationQrSize(1024, 768)).toBe(328)
+    expect(stationQrSize(1280, 800)).toBe(358)
+    expect(stationQrSize(1024, 768)).toBe(331)
     expect(stationQrSize(390, 844)).toBe(234)
     expect(stationQrSize(320, 480)).toBe(200)
+  })
+
+  it('mã QR mẫu 9: mức sửa lỗi H, ô logo ở giữa, mắt định vị vẽ riêng; bỏ trống ô logo vẫn đọc đúng địa chỉ', () => {
+    const url = punchQrUrl(stationCode(), 'https://may-chu.test')
+    const model = stationQrModel(url)
+    const { count, hole } = model
+    expect(count % 2).toBe(1)
+    expect(hole.size % 2).toBe(1)
+    expect(hole.start * 2 + hole.size).toBe(count)
+    expect(hole.size ** 2 / count ** 2).toBeGreaterThan(0.04)
+    expect(hole.size ** 2 / count ** 2).toBeLessThan(0.07)
+    const eye = (r: number, c: number) =>
+      [[0, 0], [0, count - 7], [count - 7, 0]].some(([er, ec]) => r >= er && r < er + 7 && c >= ec && c < ec + 7)
+    let holeDark = 0
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        const inHole = r >= hole.start && r < hole.start + hole.size && c >= hole.start && c < hole.start + hole.size
+        holeDark += inHole && model.dark(r, c) ? 1 : 0
+        expect(model.drawn(r, c)).toBe(model.dark(r, c) && !inHole && !eye(r, c))
+      }
+    }
+    expect(holeDark).toBeGreaterThan(0)
+    expect(model.dark(0, 0) && model.dark(3, 3) && !model.dark(1, 1)).toBe(true)
+
+    // Khung thẻ: mã kể cả vùng trắng, dải tiêu đề, lời nhắc; logo nằm trong ô trống.
+    const drawing = stationQrDrawing(model)
+
+    // Ảnh mã như trên màn hình (ô vẽ, ba mắt định vị, dấu chữ thập đặc mặc định ở giữa), `scale` điểm ảnh mỗi ô: thư viện đọc
+    // QR của trang Điểm danh đọc đúng địa chỉ ngay, không cần đọc lại. Chữ thập chỉ có viền thì hỏng ở 6–8 điểm ảnh mỗi ô (giống
+    // ô định vị).
+    const picture = (scale: number) => {
+      const side = drawing.qrSize * scale
+      const pixels = new Uint8ClampedArray(side * side).fill(255)
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (model.drawn(r, c) || (eye(r, c) && model.dark(r, c))) {
+            for (let y = 0; y < scale; y++) {
+              const row = ((r + STATION_QR_QUIET) * scale + y) * side
+              pixels.fill(0, row + (c + STATION_QR_QUIET) * scale, row + (c + STATION_QR_QUIET + 1) * scale)
+            }
+          }
+        }
+      }
+      const { x: left, y: top, size } = drawing.logo
+      const unit = STATION_MARK.size / size
+      for (let y = Math.ceil(top * scale); y < Math.floor((top + size) * scale); y++) {
+        for (let x = Math.ceil(left * scale); x < Math.floor((left + size) * scale); x++) {
+          const markX = ((x + 0.5) / scale - left) * unit
+          const markY = ((y + 0.5) / scale - top) * unit
+          const white = STATION_MARK.arms.some(
+            (arm) => markX >= arm.x && markX <= arm.x + arm.width && markY >= arm.y && markY <= arm.y + arm.height,
+          )
+          // Nền xanh ngọc của dấu: độ sáng khoảng 90/255.
+          pixels[y * side + x] = white ? 255 : 90
+        }
+      }
+      return new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(pixels, side, side)))
+    }
+    for (const scale of [3, 4, 5, 6, 7, 8, 10]) {
+      const result = new QRCodeReader().decode(picture(scale), new Map([[DecodeHintType.TRY_HARDER, true]]))
+      expect(result.getText()).toBe(url)
+      // Mức sửa lỗi cao nhất: logo che khoảng 5–6% mã, mức H sửa được khoảng 30%.
+      expect(result.getResultMetadata().get(ResultMetadataType.ERROR_CORRECTION_LEVEL)).toBe('H')
+    }
+    expect(drawing.qrSize).toBe(count + 8)
+    expect(drawing.width).toBe(count + 8 + 6)
+    expect(drawing.height / drawing.width).toBeCloseTo(1.2, 1)
+    expect(drawing.logo.x).toBeGreaterThan(hole.start + 4)
+    expect(drawing.logo.x + drawing.logo.size).toBeLessThan(hole.start + hole.size + 4)
   })
 
   it('tên gợi ý của điện thoại theo trình duyệt', () => {
@@ -374,9 +445,31 @@ describe('Điểm danh', () => {
     expect(await screen.findByText('Điểm danh – Khoa Nội tổng hợp')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/man-hinh-diem-danh')
     expect(await screen.findByText(/Mã đổi sau 1[0-9] giây/)).toBeInTheDocument()
-    expect(document.querySelector('.ant-qrcode svg')).not.toBeNull()
+    const qr = screen.getByRole('img', { name: 'Mã QR điểm danh Khoa Nội tổng hợp' })
+    expect(within(qr).getByText('ĐIỂM DANH')).toBeInTheDocument()
+    expect(within(qr).getByText('Quét bằng điện thoại đã đăng ký')).toBeInTheDocument()
+    // Chưa có logo bệnh viện: dấu chữ thập đặc của phần mềm ở giữa mã (hai thanh trắng, không có nét viền).
+    expect(qr.querySelector('image')).toBeNull()
+    const mark = qr.querySelector('[data-mark="default"]')
+    expect(mark?.querySelectorAll('rect[fill="#ffffff"]')).toHaveLength(2)
+    expect(mark?.querySelector('[stroke]')).toBeNull()
     expect(lastCall(calls, 'GET', '/api/v1/attendance/station/code')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Thoát tài khoản màn hình' })).toBeInTheDocument()
+  })
+
+  it('màn hình điểm danh: mã QR có logo bệnh viện ở giữa khi quản trị đã tải logo lên', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-15T00:28:12Z'), shouldAdvanceTime: true })
+    mockApi({
+      ...baseRoutes(stationSession()),
+      'GET /api/v1/attendance/station/code': stationCode(),
+      'GET /api/v1/branding/logo': { contentType: 'image/png', width: 120, height: 120, updatedAtUtc: '2026-10-01T02:00:00Z' },
+    })
+    renderApp('/man-hinh-diem-danh')
+
+    const qr = await screen.findByRole('img', { name: 'Mã QR điểm danh Khoa Nội tổng hợp' })
+    await waitFor(() =>
+      expect(qr.querySelector('image')?.getAttribute('href')).toBe('/api/v1/branding/logo/image?v=2026-10-01T02%3A00%3A00Z'),
+    )
   })
 
   it('theo dõi điểm danh của khoa; chấp nhận, không chấp nhận giải trình', { timeout: 30_000 }, async () => {

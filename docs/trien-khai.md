@@ -995,6 +995,7 @@ Quyền mới `attendance.station` (*Màn hình điểm danh tại khoa/phòng: 
   Không cần cờ âm thanh. Tắt chế độ ngủ, tắt màn hình của máy (*Settings → System → Power*).
 - Mã QR đổi mỗi 30 giây, máy chủ nhận mã trong 2 phút (chụp ảnh mã gửi người khác thì hết hạn nhanh). Màn hình ghi **Mã đổi sau … giây**. Mất mạng quá 90 giây thì màn hình ẩn mã, báo **Mất kết nối với máy chủ**, tự hiện lại khi có mạng. Phiên đăng nhập tự gia hạn khi máy chạy; máy tắt quá 12 giờ thì bật lại phải đăng nhập lại.
 - Muốn thoát tài khoản màn hình: bấm **Thoát tài khoản màn hình** ở cuối trang.
+- **Mẫu mã QR** (quyết định 84, mẫu 9 "Khung thẻ" bệnh viện chọn): khung thẻ trắng viền xanh ngọc, dải **ĐIỂM DANH**, mã mức sửa lỗi cao nhất (H), ở giữa là logo bệnh viện tải lên ở *Cấu hình hệ thống → Logo bệnh viện* (chưa có logo thì dấu chữ thập trắng đặc). Không cần cấu hình thêm. Sau khi tải hoặc đổi logo, thử quét mã bằng nút **Quét mã QR tại khoa** trên trang **Điểm danh** và bằng camera của vài điện thoại (Android, iPhone). Logo có hình vuông hoặc vòng lồng nhau (vòng đậm, vòng sáng, lõi đậm) dễ bị máy đọc nhận nhầm là ô định vị ở góc mã: bộ đọc trong trang **Điểm danh** đã tự đọc lại được trường hợp này, camera của một số điện thoại đời cũ có thể không đọc được, khi đó nhân viên dùng nút **Quét mã QR tại khoa**.
 
 **Sau khi cài, Phòng TCCB** (tài khoản có vai trò **Phòng TCCB (chấm công)**), mở **Chấm công, nghỉ phép → Cài đặt điểm danh** (hướng dẫn sử dụng, mục 15.8):
 

@@ -1190,7 +1190,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 **Logo bệnh viện.** Bấm **Tải logo lên** (hoặc **Thay logo**), chọn ảnh PNG hoặc JPG, tối đa 1 MB, nên là ảnh vuông nền trắng hoặc trong suốt, rộng từ 300 điểm ảnh. Bấm **Bỏ logo** để bỏ. Logo dùng ở:
 
 - góc trên bên trái PDF phiếu đồng thuận, sổ nội kiểm, sổ kết quả nguy cấp tạo sau khi lưu;
-- **logo của phần mềm trên web** (quyết định 61): thanh trên cùng, trang đăng nhập, biểu tượng trên thẻ trình duyệt. Máy đang mở phần mềm thấy logo mới khi tải lại trang. Chưa có logo thì phần mềm dùng biểu tượng mặc định.
+- **logo của phần mềm trên web** (quyết định 61): thanh trên cùng, trang đăng nhập, biểu tượng trên thẻ trình duyệt. Máy đang mở phần mềm thấy logo mới khi tải lại trang. Chưa có logo thì phần mềm dùng biểu tượng mặc định;
+- giữa **mã QR điểm danh** trên màn hình đặt tại khoa (quyết định 84, mục 15.6). Đổi logo xong, thử quét mã điểm danh bằng vài điện thoại.
 
 ![Thanh trên cùng có logo bệnh viện](huong-dan-su-dung/logo-01-thanh-tren.png)
 
@@ -2653,7 +2654,7 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 
 **Điểm danh**
 
-1. Cách 1, **quét mã QR** trên màn hình điểm danh đặt tại khoa (mục 15.6): trên trang **Điểm danh** bấm **Quét mã QR tại khoa**, đưa mã vào khung. Hoặc mở camera của điện thoại quét mã: mã mở trang Điểm danh và điểm danh luôn (phải mở bằng đúng trình duyệt đã đăng ký). Nơi quét mã được ghi lại.
+1. Cách 1, **quét mã QR** trên màn hình điểm danh đặt tại khoa (mục 15.6): trên trang **Điểm danh** bấm **Quét mã QR tại khoa**, đưa mã vào khung. Hoặc mở camera của điện thoại quét mã: mã mở trang Điểm danh và điểm danh luôn (phải mở bằng đúng trình duyệt đã đăng ký). Nơi quét mã được ghi lại. Camera của điện thoại không nhận mã (một số điện thoại đời cũ đọc kém mã có logo ở giữa) thì dùng nút **Quét mã QR tại khoa**.
 2. Cách 2, bấm nút **Điểm danh** trên trang (không cần quét mã).
 3. Phần mềm báo *Đã điểm danh lúc …*. Bấm lại trong vòng 1 phút không ghi thêm lần nào.
 4. Không điểm danh được thì trang ghi lý do: chưa dùng Wi-Fi của bệnh viện, điện thoại chưa đăng ký hoặc đang chờ duyệt, điện thoại đang mở trang không phải điện thoại đã đăng ký, mã QR đã hết hạn (quét lại mã đang hiện).
@@ -2676,7 +2677,7 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 ### 15.6. Màn hình mã QR tại khoa
 
 1. Quản trị tạo tài khoản cho màn hình (máy tính bảng, TV có trình duyệt) đặt tại khoa: **Quản trị → Người dùng → Thêm người dùng**, vai trò **Màn hình điểm danh**, khoa/phòng chính là khoa đặt màn hình. Tài khoản này không có trên bảng chấm công, không xem được dữ liệu nào khác.
-2. Trên màn hình, mở phần mềm và đăng nhập tài khoản đó: phần mềm tự mở **màn hình mã QR** toàn màn hình (tên khoa, giờ, mã QR, *Mã đổi sau … giây*).
+2. Trên màn hình, mở phần mềm và đăng nhập tài khoản đó: phần mềm tự mở **màn hình mã QR** toàn màn hình (tên khoa, giờ, mã QR, *Mã đổi sau … giây*). Mã QR nằm trong khung thẻ **ĐIỂM DANH** (mẫu bệnh viện chọn, quyết định 84), ở giữa mã là **logo bệnh viện** tải lên ở **Cấu hình hệ thống** (mục 8); chưa có logo thì là dấu chữ thập trắng trên nền xanh ngọc như ảnh dưới. Mã dùng mức sửa lỗi cao nhất nên có logo vẫn quét được.
 3. Mã đổi mỗi 30 giây và chỉ nhận trong 2 phút sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. Điện thoại quét mã vẫn phải dùng Wi-Fi của bệnh viện và đúng điện thoại đã đăng ký.
 4. Màn hình mất mạng thì báo *Mất kết nối với máy chủ*; có mạng lại thì tự hiện mã mới. Để màn hình luôn sáng, cắm điện. Thoát tài khoản: nút **Thoát tài khoản màn hình** ở cuối màn hình.
 

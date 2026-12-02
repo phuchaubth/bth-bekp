@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, QRCode } from 'antd'
+import { Button } from 'antd'
 import dayjs from 'dayjs'
 import { attendanceApi, attendanceKeys } from '../../api/attendance'
+import { logoImageUrl, useLogo } from '../../api/branding'
 import { useAuth } from '../../auth/authContext'
 import { useNow } from '../critical/criticalUtils'
 import { nextCodeRefreshMs, punchQrUrl, secondsUntilChange, stationQrSize } from './punchDevice'
+import { StationQrCard } from './StationQrCard'
 
 /** Quá lâu chưa tải được mã mới (mạng, máy chủ, phiên đăng nhập): báo mất kết nối, không để mã cũ trên màn hình. */
 const STALE_AFTER_MS = 90_000
@@ -12,11 +14,12 @@ const STALE_AFTER_MS = 90_000
 /**
  * Màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): tài khoản "Màn hình điểm danh" mở trang này toàn màn hình trên máy tính bảng
  * hoặc TV. Mã QR của khoa/phòng chính của tài khoản đổi mỗi 30 giây (máy chủ nhận mã trong 2 phút): nhân viên quét bằng điện thoại đã
- * đăng ký, đang dùng Wi-Fi của bệnh viện.
+ * đăng ký, đang dùng Wi-Fi của bệnh viện. Mã theo mẫu 9 "Khung thẻ" có logo bệnh viện ở giữa (quyết định 84).
  */
 export function AttendanceStationPage() {
   const { logout } = useAuth()
   const now = useNow()
+  const logo = useLogo().data
   const code = useQuery({
     queryKey: attendanceKeys.stationCode,
     queryFn: ({ signal }) => attendanceApi.stationCode(signal),
@@ -38,12 +41,12 @@ export function AttendanceStationPage() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 20,
+        gap: 16,
         padding: 24,
         textAlign: 'center',
       }}
     >
-      <div style={{ fontSize: 'clamp(24px, 4vw, 44px)', fontWeight: 700, color: '#12343b' }}>
+      <div style={{ fontSize: 'clamp(24px, 3.4vw, 40px)', fontWeight: 700, color: '#12343b' }}>
         Điểm danh{data ? ` – ${data.departmentName}` : ''}
       </div>
       <div style={{ fontSize: 'clamp(18px, 2.4vw, 28px)', color: '#12343b' }} aria-label="Giờ hiện tại">
@@ -56,13 +59,12 @@ export function AttendanceStationPage() {
       ) : null}
       {data && !stale ? (
         <>
-          <div style={{ background: '#fff', padding: 16, borderRadius: 16, boxShadow: '0 4px 24px rgba(18, 52, 59, 0.12)' }}>
-            <QRCode
-              type="svg"
+          <div style={{ borderRadius: 18, boxShadow: '0 4px 24px rgba(18, 52, 59, 0.12)' }}>
+            <StationQrCard
               value={punchQrUrl(data)}
-              size={stationQrSize(window.innerWidth, window.innerHeight)}
-              errorLevel="M"
-              bordered={false}
+              width={stationQrSize(window.innerWidth, window.innerHeight)}
+              logoUrl={logo ? logoImageUrl(logo) : null}
+              label={`Mã QR điểm danh ${data.departmentName}`}
             />
           </div>
           <div style={{ fontSize: 'clamp(16px, 2vw, 24px)', color: '#12343b', maxWidth: 760 }}>
