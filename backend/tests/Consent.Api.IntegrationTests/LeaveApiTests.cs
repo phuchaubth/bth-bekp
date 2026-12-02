@@ -96,8 +96,9 @@ public sealed class LeaveApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Contains("leave.request", PermissionsOf(roles, "NURSE"));
         Assert.Contains("leave.approve", PermissionsOf(roles, "DEPARTMENT_HEAD"));
         Assert.Contains("leave.nursing", PermissionsOf(roles, "NURSING_OFFICE"));
-        Assert.Equal(["leave.manage", "leave.request"], PermissionsOf(roles, "LEAVE_HR"));
-        Assert.Equal(["leave.director", "leave.request"], PermissionsOf(roles, "LEAVE_DIRECTOR"));
+        // Có đơn nghỉ phép thì có Công của tôi (quyết định 81a).
+        Assert.Equal(["attendance.self", "leave.manage", "leave.request"], PermissionsOf(roles, "LEAVE_HR"));
+        Assert.Equal(["attendance.self", "leave.director", "leave.request"], PermissionsOf(roles, "LEAVE_DIRECTOR"));
         Assert.DoesNotContain("leave.request", PermissionsOf(roles, "KIOSK"));
         var hr = await CreateUserAndLoginAsync(admin, roles, "tccb.lan", "LEAVE_HR");
         var director = await CreateUserAndLoginAsync(admin, roles, "giamdoc.an", "LEAVE_DIRECTOR");

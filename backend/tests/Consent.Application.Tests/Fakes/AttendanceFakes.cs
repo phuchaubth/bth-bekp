@@ -69,4 +69,28 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
                 .OrderBy(r => r.FromDate)
                 .Select(r => new AttendanceLeave(r.UserId, r.FromDate, r.ToDate, r.Days)),
         ]);
+
+    public Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceConfirmation>>(
+            [.. store.AttendanceConfirmations.Where(c => userIds.Contains(c.UserId) && c.Date >= from && c.Date <= to)]);
+
+    public void AddConfirmation(AttendanceConfirmation confirmation) => store.AttendanceConfirmations.Add(confirmation);
+
+    public Task<AttendanceCorrection?> GetCorrectionAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceCorrections.FirstOrDefault(c => c.Id == id));
+
+    public Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(AttendanceCorrectionSearch search, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceCorrection>>(
+        [
+            .. store.AttendanceCorrections
+                .Where(c => (search.UserId is not { } u || c.UserId == u)
+                    && (search.DepartmentIds is not { } d || d.Contains(c.DepartmentId))
+                    && (search.Status is not { } s || c.Status == s)
+                    && (search.From is not { } f || c.Date >= f)
+                    && (search.To is not { } t || c.Date <= t))
+                .OrderByDescending(c => c.CreatedAtUtc),
+        ]);
+
+    public void AddCorrection(AttendanceCorrection correction) => store.AttendanceCorrections.Add(correction);
 }

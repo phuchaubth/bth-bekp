@@ -1,5 +1,6 @@
 using Consent.Api.Infrastructure;
 using Consent.Application.Attendance;
+using Consent.Domain.Attendance;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Consent.Api.Controllers;
@@ -94,4 +95,39 @@ public sealed class AttendanceController(AttendanceService attendance) : Control
     [HttpPost("sheets/{id:guid}/return")]
     public async Task<IActionResult> Return(Guid id, [FromBody] AttendanceReturnRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await attendance.ReturnAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Công của tôi trong kỳ (mặc định kỳ đang chạy): ô hai buổi từng ngày, xác nhận, đề nghị sửa công, tổng ngày công.</summary>
+    [HttpGet("me")]
+    public async Task<IActionResult> Me([FromQuery] int? year, [FromQuery] int? month, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.MeAsync(year, month, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Xác nhận công một ngày (hạn: hết ngày làm việc tiếp theo; quá hạn ghi xác nhận muộn).</summary>
+    [HttpPost("me/confirmations")]
+    public async Task<IActionResult> Confirm([FromBody] AttendanceConfirmRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ConfirmAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Đề nghị sửa công của mình (ngày nghỉ phép đã duyệt không đề nghị được).</summary>
+    [HttpPost("me/corrections")]
+    public async Task<IActionResult> CreateCorrection([FromBody] AttendanceCorrectionRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.CreateCorrectionAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Đề nghị sửa công của các khoa/phòng được xem (người chấm công: khoa mình; Phòng TCCB: mọi khoa).</summary>
+    [HttpGet("corrections")]
+    public async Task<IActionResult> Corrections([FromQuery] AttendanceCorrectionStatus? status, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ListCorrectionsAsync(status, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Duyệt: ghi ký hiệu đề nghị vào bảng chấm công của khoa (bảng phải còn ở khoa).</summary>
+    [HttpPost("corrections/{id:guid}/approve")]
+    public async Task<IActionResult> ApproveCorrection(Guid id, [FromBody] AttendanceDecisionRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.ApproveCorrectionAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Không duyệt, kèm lý do.</summary>
+    [HttpPost("corrections/{id:guid}/reject")]
+    public async Task<IActionResult> RejectCorrection(Guid id, [FromBody] AttendanceDecisionRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.RejectCorrectionAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Người đề nghị hủy đề nghị còn chờ.</summary>
+    [HttpPost("corrections/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelCorrection(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await attendance.CancelCorrectionAsync(id, cancellationToken).ConfigureAwait(false));
 }

@@ -44,7 +44,29 @@ public interface IAttendanceRepository
     /// <summary>Đơn nghỉ phép năm đã duyệt của các tài khoản có ngày nghỉ trùng khoảng.</summary>
     Task<IReadOnlyList<AttendanceLeave>> ListApprovedLeavesAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    /// <summary>Xác nhận công của các tài khoản trong khoảng ngày.</summary>
+    Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    void AddConfirmation(AttendanceConfirmation confirmation);
+
+    /// <summary>Đề nghị sửa công (theo dõi thay đổi).</summary>
+    Task<AttendanceCorrection?> GetCorrectionAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Đề nghị sửa công theo điều kiện, mới nhất trước.</summary>
+    Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(AttendanceCorrectionSearch search, CancellationToken cancellationToken);
+
+    void AddCorrection(AttendanceCorrection correction);
 }
+
+/// <summary>Điều kiện tìm đề nghị sửa công; điều kiện để trống là không lọc.</summary>
+public sealed record AttendanceCorrectionSearch(
+    Guid? UserId = null,
+    IReadOnlyCollection<Guid>? DepartmentIds = null,
+    AttendanceCorrectionStatus? Status = null,
+    DateOnly? From = null,
+    DateOnly? To = null);
 
 /// <summary>Một nhân viên trên bảng chấm công.</summary>
 public sealed record AttendanceStaff(Guid UserId, string FullName, string? Title, Guid? DepartmentId);

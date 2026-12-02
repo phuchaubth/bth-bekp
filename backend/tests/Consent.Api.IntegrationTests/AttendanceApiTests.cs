@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -136,5 +137,74 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("Thiếu công trực (giả lập)", afterReturn.GetProperty("returnReason").GetString());
         var (_, again) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/sheets/{wardId}/2027/3", keeper);
         Assert.True(again.GetProperty("canEdit").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Me_ConfirmDay_CorrectionApprovedByKeeperIntoSheet_OtherDepartmentCannotSeeOrDecide()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var (_, ward) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "CCHOISUC", name = "Khoa Hồi sức chấm công (giả lập)" });
+        var (_, other) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "CCSAN", name = "Khoa Sản chấm công (giả lập)" });
+        var wardId = ward.GetProperty("id").GetString();
+        var (keeper, _) = await CreateUserAsync(admin, roles, "chamcong.hoisuc", "ATTENDANCE_KEEPER", wardId);
+        var (nurse, nurseId) = await CreateUserAsync(admin, roles, "dieuduong.hoisuc", "NURSE", wardId);
+        var (hr, _) = await CreateUserAsync(admin, roles, "tccb.xacnhan", "ATTENDANCE_HR", null);
+        var (otherKeeper, _) = await CreateUserAsync(admin, roles, "chamcong.san", "ATTENDANCE_KEEPER", other.GetProperty("id").GetString());
+
+        // Kỳ chấm công theo tháng dương lịch; ngày làm việc gần nhất đến hôm nay (giờ Việt Nam; CSDL test chưa có ngày lễ).
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/attendance/settings", hr, new { periodStartDay = 1 })).Status);
+        var day = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        while (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            day = day.AddDays(-1);
+        }
+
+        var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        static JsonElement Day(JsonElement me, string date) =>
+            me.GetProperty("days").EnumerateArray().Single(d => d.GetProperty("date").GetString() == date);
+
+        var (meStatus, me) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/me?year={day.Year}&month={day.Month}", nurse);
+        Assert.True(meStatus == HttpStatusCode.OK, me.ToString());
+        Assert.Equal(wardId, me.GetProperty("departmentId").GetString());
+        Assert.Equal(("X", true), (Day(me, date).GetProperty("morning").GetString(), Day(me, date).GetProperty("needsConfirmation").GetBoolean()));
+
+        var (confirmed, afterConfirm) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/confirmations", nurse, new { date });
+        Assert.True(confirmed == HttpStatusCode.OK, afterConfirm.ToString());
+        Assert.Equal(JsonValueKind.String, Day(afterConfirm, date).GetProperty("confirmedAtUtc").ValueKind);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/confirmations", nurse, new { date })).Status);
+
+        // Đề nghị sửa công; chỉ người chấm công của khoa thấy và duyệt.
+        var (requested, correction) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/corrections", nurse, new
+        {
+            date,
+            part = "Morning",
+            code = "ct",
+            reason = "Đi công tác (giả lập)",
+        });
+        Assert.True(requested == HttpStatusCode.OK, correction.ToString());
+        Assert.Equal(("CT", "Pending"), (correction.GetProperty("requestedCode").GetString(), correction.GetProperty("status").GetString()));
+        var id = correction.GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/corrections", nurse)).Status);
+        var (_, otherList) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/corrections?status=Pending", otherKeeper);
+        Assert.Equal(0, otherList.GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/approve", otherKeeper, new { note = (string?)null })).Status);
+
+        // Chưa có bảng chấm công của tháng: tạo bảng rồi duyệt; ô buổi sáng thành CT.
+        var (noSheet, noSheetBody) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/approve", keeper, new { note = (string?)null });
+        Assert.True(noSheet == HttpStatusCode.UnprocessableEntity, noSheetBody.ToString());
+        var (_, sheet) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/sheets", keeper, new { departmentId = wardId, year = day.Year, month = day.Month });
+        var (_, keeperList) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/corrections?status=Pending", keeper);
+        Assert.True(keeperList.EnumerateArray().Single().GetProperty("canDecide").GetBoolean());
+        var (approved, afterApprove) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/approve", keeper, new { note = "Đúng lịch công tác (giả lập)" });
+        Assert.True(approved == HttpStatusCode.OK, afterApprove.ToString());
+        Assert.Equal("Approved", afterApprove.GetProperty("status").GetString());
+
+        var (_, after) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/sheets/{wardId}/{day.Year}/{day.Month}", keeper);
+        Assert.Equal("CT", CellCode(after, nurseId, day.Day - 1, 0));
+        var summary = after.GetProperty("confirmations").EnumerateArray().Single(c => c.GetProperty("userId").GetString() == nurseId);
+        Assert.Equal(1, summary.GetProperty("confirmed").GetInt32() + summary.GetProperty("late").GetInt32());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/cancel", nurse)).Status);
+        Assert.Equal(sheet.GetProperty("id").GetString(), after.GetProperty("id").GetString());
     }
 }

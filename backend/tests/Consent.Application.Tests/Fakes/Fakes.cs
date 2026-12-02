@@ -198,6 +198,10 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<AttendanceSheet> AttendanceSheets { get; } = [];
 
+    public List<AttendanceConfirmation> AttendanceConfirmations { get; } = [];
+
+    public List<AttendanceCorrection> AttendanceCorrections { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

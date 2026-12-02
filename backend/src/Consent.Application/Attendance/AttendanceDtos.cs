@@ -37,6 +37,9 @@ public sealed record AttendanceCellDto(string? Code, AttendanceCellSource Source
 /// <summary>Một dòng nhân viên: ô theo thứ tự ngày (Sáng, Chiều), tổng ngày công theo các cột của mẫu.</summary>
 public sealed record AttendanceRowDto(Guid UserId, string FullName, string? Title, IReadOnlyList<AttendanceCellDto> Cells, AttendanceTotals Totals);
 
+/// <summary>Theo dõi xác nhận công của một nhân viên trên bảng: số ngày đến hôm nay cần xác nhận đã xác nhận, xác nhận muộn, chưa xác nhận.</summary>
+public sealed record AttendanceConfirmationSummaryDto(Guid UserId, int Confirmed, int Late, int Missing);
+
 public sealed record AttendanceSheetDto(
     Guid Id,
     Guid DepartmentId,
@@ -55,6 +58,7 @@ public sealed record AttendanceSheetDto(
     string? ReturnReason,
     IReadOnlyList<AttendanceDayDto> Days,
     IReadOnlyList<AttendanceRowDto> Rows,
+    IReadOnlyList<AttendanceConfirmationSummaryDto> Confirmations,
     bool CanEdit,
     bool CanSubmit,
     bool CanApprove,
@@ -87,3 +91,54 @@ public sealed record AttendanceMemberRequest(Guid UserId);
 public sealed record AttendanceReorderRequest(IReadOnlyList<Guid>? UserIds);
 
 public sealed record AttendanceReturnRequest(string? Reason);
+
+/// <summary>Một ngày trên trang Công của tôi.</summary>
+public sealed record AttendanceMeDayDto(
+    DateOnly Date,
+    AttendanceDayKind Kind,
+    string? Morning,
+    string? Afternoon,
+    bool OnLeave,
+    bool NeedsConfirmation,
+    DateOnly Deadline,
+    DateTimeOffset? ConfirmedAtUtc,
+    bool Late);
+
+/// <summary>Công của tôi trong một kỳ: ô hai buổi từng ngày theo bảng chấm công của khoa, xác nhận, đề nghị sửa công, tổng ngày công.</summary>
+public sealed record AttendanceMeDto(
+    int Year,
+    int Month,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    Guid? DepartmentId,
+    string? DepartmentName,
+    AttendanceSheetStatus? SheetStatus,
+    IReadOnlyList<AttendanceMeDayDto> Days,
+    AttendanceTotals Totals,
+    IReadOnlyList<AttendanceCorrectionDto> Corrections,
+    bool CanConfirm);
+
+public sealed record AttendanceCorrectionDto(
+    Guid Id,
+    Guid UserId,
+    string RequestedByName,
+    Guid DepartmentId,
+    string DepartmentName,
+    DateOnly Date,
+    AttendanceCorrectionPart Part,
+    string CurrentCodes,
+    string RequestedCode,
+    string Reason,
+    AttendanceCorrectionStatus Status,
+    DateTimeOffset CreatedAtUtc,
+    string? DecidedByName,
+    string? DecisionNote,
+    DateTimeOffset? DecidedAtUtc,
+    bool CanCancel,
+    bool CanDecide);
+
+public sealed record AttendanceConfirmRequest(DateOnly Date);
+
+public sealed record AttendanceCorrectionRequest(DateOnly Date, AttendanceCorrectionPart Part, string? Code, string? Reason);
+
+public sealed record AttendanceDecisionRequest(string? Note);

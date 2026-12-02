@@ -16,7 +16,7 @@ namespace Consent.Application.Attendance;
 /// (<see cref="Permissions.AttendanceManage"/>) xem bảng mọi khoa, duyệt (khóa, lưu ảnh chụp lưới) hoặc trả lại kèm lý do, khai báo danh
 /// mục ký hiệu, ngày lễ, tham số. Ngày đã được duyệt nghỉ phép không chấm công được (ô P khóa).
 /// </summary>
-public sealed class AttendanceService(
+public sealed partial class AttendanceService(
     IAttendanceRepository attendance,
     IDepartmentRepository departments,
     IUserRepository users,
@@ -583,6 +583,7 @@ public sealed class AttendanceService(
             sheet.ReturnReason,
             [.. AttendanceCalendar.Days(sheet.FromDate, sheet.ToDate).Select(d => new AttendanceDayDto(d, calendar.DayKind(d)))],
             rows,
+            await ConfirmationSummariesAsync(sheet, rows, calendar, cancellationToken).ConfigureAwait(false),
             CanEdit: keeps && sheet.IsEditable,
             CanSubmit: keeps && sheet.Status == AttendanceSheetStatus.Draft,
             CanApprove: Manager && sheet.Status == AttendanceSheetStatus.Submitted,

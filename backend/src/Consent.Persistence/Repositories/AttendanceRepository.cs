@@ -81,5 +81,56 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
                 .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return userIds.Count == 0
+            ? []
+            : await db.AttendanceConfirmations.AsNoTracking()
+                .Where(c => userIds.Contains(c.UserId) && c.Date >= from && c.Date <= to)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    public void AddConfirmation(AttendanceConfirmation confirmation) => db.AttendanceConfirmations.Add(confirmation);
+
+    public Task<AttendanceCorrection?> GetCorrectionAsync(Guid id, CancellationToken cancellationToken) =>
+        db.AttendanceCorrections.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<AttendanceCorrection>> ListCorrectionsAsync(AttendanceCorrectionSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var query = db.AttendanceCorrections.AsNoTracking();
+        if (search.UserId is { } userId)
+        {
+            query = query.Where(c => c.UserId == userId);
+        }
+
+        if (search.DepartmentIds is { } departmentIds)
+        {
+            query = query.Where(c => departmentIds.Contains(c.DepartmentId));
+        }
+
+        if (search.Status is { } status)
+        {
+            query = query.Where(c => c.Status == status);
+        }
+
+        if (search.From is { } from)
+        {
+            query = query.Where(c => c.Date >= from);
+        }
+
+        if (search.To is { } to)
+        {
+            query = query.Where(c => c.Date <= to);
+        }
+
+        return await query.OrderByDescending(c => c.CreatedAtUtc).Take(1000).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public void AddCorrection(AttendanceCorrection correction) => db.AttendanceCorrections.Add(correction);
+
     private IQueryable<AttendanceSheet> Sheets() => db.AttendanceSheets.Include(s => s.Members).Include(s => s.Marks).AsSplitQuery();
 }
