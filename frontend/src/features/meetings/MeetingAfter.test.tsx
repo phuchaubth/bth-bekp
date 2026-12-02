@@ -449,6 +449,10 @@ describe('Sau họp', () => {
     expect(screen.getByText('File đính kèm (0)')).toBeInTheDocument()
     expect(screen.getByText('Chưa có file đính kèm.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Đính kèm file/ })).toBeInTheDocument()
+    // Thư ký ghi biên bản, không duyệt: không có dải "Biên bản chờ bạn duyệt", nút Duyệt biên bản, Trả lại.
+    expect(screen.queryByText('Biên bản chờ bạn duyệt.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Duyệt biên bản/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Trả lại/ })).not.toBeInTheDocument()
 
     // Gửi duyệt khi còn trống: báo ô bắt buộc, không gửi gì lên máy chủ.
     await user.click(screen.getByRole('button', { name: /Gửi chủ trì duyệt/ }))
@@ -481,6 +485,7 @@ describe('Sau họp', () => {
     expect(screen.getByText('Khoa báo cáo tình hình tháng (giả lập)')).toBeInTheDocument()
     expect(screen.getByText(/Gửi duyệt: Trưởng khoa Demo \(giả lập\)/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /In biên bản/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Duyệt biên bản/ })).not.toBeInTheDocument()
   })
 
   it('thư ký: biên bản bị trả lại có dải lý do; gửi duyệt lỗi ở máy chủ thì báo đúng ô, giữ chữ đang gõ', { timeout: 30_000 }, async () => {
@@ -846,11 +851,13 @@ describe('Sau họp', () => {
     expect(calls.filter((c) => c.path === '/api/v1/meetings/tasks/t-1/seen')).toHaveLength(1)
   })
 
-  it('việc bị trả lại: người nhận thấy lý do trả lại; việc đã hủy ghi lý do hủy', { timeout: 30_000 }, async () => {
+  it('việc bị trả lại: người nhận thấy lý do trả lại, thẻ Quá hạn khi quá hạn; việc đã hủy ghi lý do hủy', { timeout: 30_000 }, async () => {
     const user = userEvent.setup()
     const returned = meetingTask({
       status: 'InProgress',
       unseen: false,
+      dueDate: '2026-11-30',
+      overdue: true,
       actions: { ...NO_TASK_ACTIONS, progress: true, report: true, attach: true },
       events: [
         { kind: 'Assigned', note: null, byName: 'Bác sĩ Demo (giả lập)', atUtc: '2026-12-02T03:00:00Z' },
@@ -873,9 +880,14 @@ describe('Sau họp', () => {
     })
     const { router } = renderApp('/phong-hop/viec-sau-hop')
 
-    await user.click(await screen.findByRole('button', { name: 'Rà soát hồ sơ bệnh án (giả lập)' }))
+    const title = await screen.findByRole('button', { name: 'Rà soát hồ sơ bệnh án (giả lập)' })
+    // Việc quá hạn: thẻ Quá hạn ở danh sách (không kèm Sắp đến hạn).
+    expect(screen.getByText('Quá hạn')).toBeInTheDocument()
+    expect(screen.queryByText('Sắp đến hạn')).not.toBeInTheDocument()
+    await user.click(title)
     const drawer = await taskDrawer()
     expect(await within(drawer).findByText('Người giao trả lại việc: Còn thiếu 5 hồ sơ (giả lập)')).toBeInTheDocument()
+    expect(within(drawer).getByText('Quá hạn')).toBeInTheDocument()
     await user.click(within(drawer).getByRole('button', { name: 'Đóng' }))
 
     // Việc đã hủy nằm ở bộ lọc Đã hủy, không ở Chưa xong.

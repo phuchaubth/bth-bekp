@@ -352,6 +352,12 @@ public sealed class MeetingAfterApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await GetFileAsync($"/api/v1/meetings/files/{fileId}", nurse)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await GetFileAsync($"/api/v1/meetings/files/{fileId}", outsider)).Status);
 
+        // Chủ trì xem, tải được file của biên bản nháp nhưng không bỏ được (người tổ chức, thư ký mới bỏ được).
+        var chairFile = Assert.Single((await OkAsync(HttpMethod.Get, path, chair)).GetProperty("files").EnumerateArray());
+        Assert.False(chairFile.GetProperty("canDelete").GetBoolean());
+        Assert.Equal(original, (await GetFileAsync($"/api/v1/meetings/files/{fileId}", chair)).Content);
+        await AssertFailsAsync(HttpStatusCode.Forbidden, "meetings.file_delete_forbidden", HttpMethod.Delete, $"/api/v1/meetings/files/{fileId}", chair);
+
         await AssertFailsAsync(
             HttpStatusCode.BadRequest, "fileName", HttpMethod.Post, $"{path}/uploads", secretary, new { fileName = "chay-ngay.exe", size = 100 });
         await AssertFailsAsync(
