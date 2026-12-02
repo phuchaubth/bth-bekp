@@ -94,3 +94,15 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
 
     public void AddCorrection(AttendanceCorrection correction) => store.AttendanceCorrections.Add(correction);
 }
+
+/// <summary>Giữ lại dữ liệu file Excel bảng chấm công để test xem nội dung.</summary>
+internal sealed class CapturingAttendanceWorkbookWriter : IAttendanceWorkbookWriter
+{
+    public AttendanceWorkbook? Last { get; private set; }
+
+    public byte[] Write(AttendanceWorkbook workbook)
+    {
+        Last = workbook;
+        return [0x50, 0x4B];
+    }
+}

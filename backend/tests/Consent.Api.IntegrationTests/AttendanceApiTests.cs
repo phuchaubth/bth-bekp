@@ -57,6 +57,13 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         return ((await _client.LoginAsync(userName, NewPassword)).AccessToken!, user.GetProperty("id").GetString()!);
     }
 
+    private async Task<HttpResponseMessage> DownloadAsync(string url, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await _client.SendAsync(request);
+    }
+
     private static string CellCode(JsonElement sheet, string userId, int dayIndex, int half) =>
         sheet.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("userId").GetString() == userId)
             .GetProperty("cells")[(dayIndex * 2) + half].GetProperty("code").GetString() ?? string.Empty;
@@ -137,6 +144,39 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("Thiếu công trực (giả lập)", afterReturn.GetProperty("returnReason").GetString());
         var (_, again) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/sheets/{wardId}/2027/3", keeper);
         Assert.True(again.GetProperty("canEdit").GetBoolean());
+
+        // Tải Excel theo mẫu: người chấm công tải bảng của khoa; Phòng TCCB tải toàn viện; nhân viên, khoa khác không tải được.
+        using (var file = await DownloadAsync($"/api/v1/attendance/sheets/{wardId}/2027/3/export", keeper))
+        {
+            Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+            Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("bang-cham-cong-2027-03-ccnoi.xlsx", file.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+            Assert.True(file.Headers.CacheControl?.NoStore);
+            var bytes = await file.Content.ReadAsByteArrayAsync();
+            using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+            Assert.NotNull(zip.GetEntry("xl/worksheets/sheet2.xml"));
+        }
+
+        using (var forbidden = await DownloadAsync($"/api/v1/attendance/sheets/{wardId}/2027/3/export", nurse))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        using (var otherDepartment = await DownloadAsync($"/api/v1/attendance/sheets/{wardId}/2027/3/export", otherKeeper))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, otherDepartment.StatusCode);
+        }
+
+        using (var hospital = await DownloadAsync("/api/v1/attendance/sheets/export?year=2027&month=3", hr))
+        {
+            Assert.Equal(HttpStatusCode.OK, hospital.StatusCode);
+            Assert.Equal("bang-cham-cong-2027-03.xlsx", hospital.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        }
+
+        using (var empty = await DownloadAsync("/api/v1/attendance/sheets/export?year=2027&month=4", hr))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, empty.StatusCode);
+        }
     }
 
     [Fact]

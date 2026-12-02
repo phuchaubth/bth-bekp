@@ -415,4 +415,57 @@ public sealed class AttendanceServiceTests
         var me = Ok(await Attendance.MeAsync(2026, 10, CancellationToken.None));
         Assert.Equal((AttendanceSheetStatus.Approved, "X"), (me.SheetStatus, me.Days.Single(d => d.Date == D(10, 19)).Morning));
     }
+
+    [Fact]
+    public async Task Export_KeeperOwnDepartment_HrWholeHospital_TotalsFollowCurrentCatalog_OthersCannot()
+    {
+        var sheet = await CreateWardSheetAsync();
+        Ok(await Attendance.SetMarksAsync(sheet.Id, new AttendanceMarksRequest(
+            [new(_nurse.Id, D(10, 12), AttendanceHalf.Morning, "T"), new(_nurse.Id, D(10, 12), AttendanceHalf.Afternoon, "T")]), CancellationToken.None));
+        var exports = _ctx.CreateAttendanceExportService();
+
+        // Người chấm công tải bảng của khoa mình: một khối, ô và tổng như trên màn hình, đủ danh mục ký hiệu cho công thức.
+        var file = Ok(await exports.ExportSheetAsync(_ward.Id, 2026, 10, CancellationToken.None));
+        Assert.Equal(("bang-cham-cong-2026-10-noi.xlsx", AttendanceExportService.ContentType), (file.FileName, file.ContentType));
+        var workbook = _ctx.AttendanceWorkbooks.Last!;
+        Assert.Equal((2026, 10, 33), (workbook.Year, workbook.Month, workbook.Symbols.Count));
+        var block = workbook.Blocks.Single();
+        Assert.Equal(("Khoa Nội (giả lập)", AttendanceSheetStatus.Draft, 30, 2), (block.DepartmentName, block.Status, block.Days.Count, block.Rows.Count));
+        var nurse = block.Rows.Single(r => r.FullName == _nurse.FullName);
+        var monday = AttendanceGrid.Index(D(9, 21), D(10, 12), AttendanceHalf.Morning);
+        Assert.Equal((60, "T", "T", 1m), (nurse.Cells.Count, nurse.Cells[monday], nurse.Cells[monday + 1], nurse.Totals.Duty24));
+
+        // Nhân viên, người chấm công khoa khác không tải được; khoa khác chưa có bảng thì không có gì để tải.
+        ActAs(_nurse);
+        Assert.Equal(ErrorType.Forbidden, (await exports.ExportSheetAsync(_ward.Id, 2026, 10, CancellationToken.None)).Error!.Type);
+        Assert.Equal(ErrorType.Forbidden, (await exports.ExportMonthAsync(2026, 10, CancellationToken.None)).Error!.Type);
+        ActAs(_surgeryHead);
+        Assert.Equal(ErrorType.Forbidden, (await exports.ExportSheetAsync(_ward.Id, 2026, 10, CancellationToken.None)).Error!.Type);
+        Assert.Equal(ErrorType.NotFound, (await exports.ExportSheetAsync(_surgery.Id, 2026, 10, CancellationToken.None)).Error!.Type);
+        Assert.Equal("attendance.export.empty", (await exports.ExportMonthAsync(2026, 10, CancellationToken.None)).Error!.Code);
+        Ok(await Attendance.CreateSheetAsync(new AttendanceCreateSheetRequest(_surgery.Id, 2026, 10), CancellationToken.None));
+        Assert.Equal(["Khoa Ngoại (giả lập)"], Blocks(Ok(await exports.ExportMonthAsync(2026, 10, CancellationToken.None))));
+
+        // Phòng TCCB tải toàn viện: mỗi khoa có bảng một khối, theo tên khoa. Bảng đã duyệt giữ ô lúc duyệt; cột tổng tính theo danh mục
+        // hiện tại (khớp công thức trong file).
+        ActAs(_keeper);
+        Ok(await Attendance.SubmitAsync(sheet.Id, CancellationToken.None));
+        ActAs(_hr);
+        Ok(await Attendance.ApproveAsync(sheet.Id, CancellationToken.None));
+        var t = Ok(await Attendance.ListSymbolsAsync(CancellationToken.None)).Single(s => s.Code == "T");
+        Ok(await Attendance.UpdateSymbolAsync(
+            t.Id, new AttendanceSymbolRequest(null, t.Name, AttendanceCategory.DutyShift, false, t.Family, t.DayKind, t.SortOrder), CancellationToken.None));
+        file = Ok(await exports.ExportMonthAsync(2026, 10, CancellationToken.None));
+        Assert.Equal("bang-cham-cong-2026-10.xlsx", file.FileName);
+        Assert.Equal(["Khoa Ngoại (giả lập)", "Khoa Nội (giả lập)"], Blocks(file));
+        var approved = _ctx.AttendanceWorkbooks.Last!.Blocks[1];
+        Assert.Equal(AttendanceSheetStatus.Approved, approved.Status);
+        Assert.Equal((0m, 1m), (approved.Rows.Single(r => r.FullName == _nurse.FullName).Totals.Duty24, approved.Rows.Single(r => r.FullName == _nurse.FullName).Totals.DutyShift));
+    }
+
+    private List<string> Blocks(AttendanceExportFile file)
+    {
+        Assert.NotEmpty(file.Content);
+        return [.. _ctx.AttendanceWorkbooks.Last!.Blocks.Select(b => b.DepartmentName)];
+    }
 }

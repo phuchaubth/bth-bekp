@@ -13,7 +13,7 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/attendance")]
 [Produces("application/json")]
-public sealed class AttendanceController(AttendanceService attendance) : ControllerBase
+public sealed class AttendanceController(AttendanceService attendance, AttendanceExportService exports) : ControllerBase
 {
     [HttpGet("symbols")]
     public async Task<IActionResult> Symbols(CancellationToken cancellationToken) =>
@@ -56,6 +56,26 @@ public sealed class AttendanceController(AttendanceService attendance) : Control
     [HttpGet("sheets/{departmentId:guid}/{year:int}/{month:int}")]
     public async Task<IActionResult> Sheet(Guid departmentId, int year, int month, CancellationToken cancellationToken) =>
         this.ToActionResult(await attendance.GetSheetAsync(departmentId, year, month, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Tải bảng chấm công của khoa/phòng ra Excel theo mẫu của Phòng TCCB (trang Bảng chấm công, trang Ký hiệu).</summary>
+    [HttpGet("sheets/{departmentId:guid}/{year:int}/{month:int}/export")]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> ExportSheet(Guid departmentId, int year, int month, CancellationToken cancellationToken)
+    {
+        var result = await exports.ExportSheetAsync(departmentId, year, month, cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
+    /// <summary>Tải mọi bảng chấm công của tháng được xem (Phòng TCCB: toàn viện), mỗi khoa/phòng một khối.</summary>
+    [HttpGet("sheets/export")]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> ExportMonth([FromQuery] int year, [FromQuery] int month, CancellationToken cancellationToken)
+    {
+        var result = await exports.ExportMonthAsync(year, month, cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
 
     /// <summary>Tạo bảng chấm công của tháng cho khoa/phòng, với nhân viên có khoa/phòng chính là khoa này.</summary>
     [HttpPost("sheets")]

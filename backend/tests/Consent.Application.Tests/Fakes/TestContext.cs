@@ -449,6 +449,15 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
+
+    public AttendanceExportService CreateAttendanceExportService() => new(
+        CreateAttendanceService(),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        CreateSettingsService(),
+        AttendanceWorkbooks);
+
     public PersonnelService CreatePersonnelService() => new(
         new InMemoryPersonnelRepository(Store),
         CreateSettingsService(),

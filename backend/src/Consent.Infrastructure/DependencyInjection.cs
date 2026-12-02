@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddSingleton<INursingReportPdfRenderer, MigraDocNursingReportPdfRenderer>();
         services.AddSingleton<INursingSummaryWorkbookWriter, XlsxNursingSummaryWriter>();
         services.AddSingleton<ILeaveFormWorkbookWriter, XlsxLeaveFormWriter>();
+        services.AddSingleton<Application.Attendance.IAttendanceWorkbookWriter, XlsxAttendanceWorkbookWriter>();
         services.AddSingleton<IQcLogPdfRenderer, MigraDocQcLogPdfRenderer>();
         services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
