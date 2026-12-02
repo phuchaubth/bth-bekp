@@ -302,10 +302,12 @@ describe('Khung trang: menu bên trái, thanh trên (quyết định 73)', () =>
     expect(router.state.location.pathname).toBe('/phieu-dong-thuan/tao-moi')
     // Trang lập phiếu, trang danh sách phiếu đã có nút riêng.
     expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
+    // Trang mới tải khi cần (lazy): chờ trang hiện ra rồi mới xem thanh trên (trong lúc tải, React vẫn hiện trang cũ).
     await act(() => router.navigate('/phieu-dong-thuan'))
+    await screen.findByRole('heading', { name: 'Phiếu đồng thuận', level: 3 })
     expect(screen.queryByRole('button', { name: /Lập phiếu mới/ })).not.toBeInTheDocument()
     await act(() => router.navigate('/nguoi-benh'))
-    expect(screen.getByRole('button', { name: /Lập phiếu mới/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Lập phiếu mới/ })).toBeInTheDocument()
     unmount()
 
     mockApi(baseRoutes(session({ permissions: [Permissions.ConsentsRead] })))
@@ -325,10 +327,11 @@ describe('Khung trang: menu bên trái, thanh trên (quyết định 73)', () =>
     // Thẻ mới: không mất dữ liệu đang nhập ở trang đang dùng.
     expect(help).toHaveAttribute('target', '_blank')
     expect(help).toHaveAttribute('rel', 'noopener')
+    // Trang tải khi cần: chờ thanh trên theo trang mới.
     await act(() => router.navigate('/mau-phieu/m-1'))
-    expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=5.2')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=5.2'))
     await act(() => router.navigate('/tai-khoan'))
-    expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=1.5')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Hướng dẫn$/ })).toHaveAttribute('href', '/ho-tro?muc=1.5'))
 
     // Ai đăng nhập cũng thấy menu Hỗ trợ (nhóm Hệ thống); trên trang Hỗ trợ không còn nút Hướng dẫn.
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
