@@ -75,6 +75,8 @@ public static class DependencyInjection
         services.AddScoped<TransferService>();
         services.AddScoped<DisposalService>();
         services.AddScoped<LeaveService>();
+        services.AddScoped<Meetings.MeetingCatalogService>();
+        services.AddScoped<Meetings.MeetingService>();
         services.AddScoped<Attendance.AttendanceService>();
         services.AddScoped<Attendance.AttendanceExportService>();
         services.AddScoped<Attendance.AttendancePunchService>();

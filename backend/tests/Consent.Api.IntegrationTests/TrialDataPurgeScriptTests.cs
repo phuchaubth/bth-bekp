@@ -59,6 +59,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // trình là dữ liệu chấm công, giữ như bảng chấm công; chỉ tham chiếu Users.
         "AttendanceCampuses", "AttendanceDepartmentRules", "AttendanceExemptions", "AttendanceDevices", "AttendancePunches",
         "AttendanceExplanations",
+        // Phòng họp (quyết định 85): phòng họp, nhóm mời, cuộc họp và danh sách người dự là lịch làm việc của bệnh viện, không phải phiếu
+        // chạy thử; chỉ tham chiếu Users.
+        "MeetingRooms", "MeetingGroups", "MeetingGroupMembers", "Meetings", "MeetingInvitees",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -131,6 +134,11 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'AttendanceDevices', COUNT(*) FROM dbo.AttendanceDevices UNION ALL
         SELECT 'AttendancePunches', COUNT(*) FROM dbo.AttendancePunches UNION ALL
         SELECT 'AttendanceExplanations', COUNT(*) FROM dbo.AttendanceExplanations UNION ALL
+        SELECT 'MeetingRooms', COUNT(*) FROM dbo.MeetingRooms UNION ALL
+        SELECT 'MeetingGroups', COUNT(*) FROM dbo.MeetingGroups UNION ALL
+        SELECT 'MeetingGroupMembers', COUNT(*) FROM dbo.MeetingGroupMembers UNION ALL
+        SELECT 'Meetings', COUNT(*) FROM dbo.Meetings UNION ALL
+        SELECT 'MeetingInvitees', COUNT(*) FROM dbo.MeetingInvitees UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

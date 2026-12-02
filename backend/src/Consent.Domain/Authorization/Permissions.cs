@@ -173,6 +173,17 @@ public static class Permissions
     /// giây; không xem, không sửa dữ liệu nào khác.
     /// </summary>
     public const string AttendanceStation = "attendance.station";
+
+    /// <summary>
+    /// Phòng họp (quyết định 85), mọi nhân viên: tạo cuộc họp, đặt phòng họp (Phòng HCQT duyệt), mời dự họp, trả lời lời mời, đề nghị cử
+    /// người thay, đăng ký họp mở, xem lịch phòng họp. Người tổ chức, chủ trì, thư ký của cuộc họp có thêm quyền trên cuộc họp đó.
+    /// </summary>
+    public const string MeetingsUse = "meetings.use";
+
+    /// <summary>
+    /// Phòng Hành chính quản trị: danh mục phòng họp, duyệt hoặc không duyệt đặt phòng, thu hồi phòng đã duyệt, nhóm mời dự họp đặt sẵn.
+    /// </summary>
+    public const string MeetingsManage = "meetings.manage";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -194,6 +205,7 @@ public static class PermissionCatalog
     private const string EquipmentGroup = "Trang thiết bị";
     private const string LeaveGroup = "Nghỉ phép";
     private const string AttendanceGroup = "Chấm công";
+    private const string MeetingGroup = "Phòng họp";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -246,6 +258,8 @@ public static class PermissionCatalog
         new(Permissions.AttendanceDepartment, "Người chấm công khoa/phòng: bảng chấm công của khoa/phòng, duyệt đề nghị sửa công, gửi Phòng TCCB", AttendanceGroup),
         new(Permissions.AttendanceManage, "Phòng TCCB: danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công mọi khoa, xuất toàn viện", AttendanceGroup),
         new(Permissions.AttendanceStation, "Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh", AttendanceGroup),
+        new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),
+        new(Permissions.MeetingsManage, "Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp", MeetingGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

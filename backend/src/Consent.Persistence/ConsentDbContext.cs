@@ -10,6 +10,7 @@ using Consent.Domain.Exports;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
+using Consent.Domain.Meetings;
 using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
 using Consent.Domain.Settings;
@@ -120,6 +121,15 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     /// <summary>Đơn nghỉ phép năm.</summary>
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    /// <summary>Phòng họp (quyết định 85).</summary>
+    public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
+
+    /// <summary>Nhóm mời dự họp đặt sẵn.</summary>
+    public DbSet<MeetingGroup> MeetingGroups => Set<MeetingGroup>();
+
+    /// <summary>Cuộc họp (kèm danh sách người có tên).</summary>
+    public DbSet<Meeting> Meetings => Set<Meeting>();
 
     public DbSet<LeaveEntry> LeaveRequestEntries => Set<LeaveEntry>();
 

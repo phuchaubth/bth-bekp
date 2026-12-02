@@ -1,0 +1,693 @@
+using Consent.Domain.Common;
+using Consent.Domain.Personnel;
+
+namespace Consent.Domain.Meetings;
+
+/// <summary>Người thao tác trên cuộc họp: tài khoản và họ tên lúc thao tác.</summary>
+public sealed record MeetingActor(Guid UserId, string Name);
+
+/// <summary>Một người trong cuộc họp: tài khoản, họ tên, khoa/phòng chính lúc có tên.</summary>
+public sealed record MeetingPerson(Guid UserId, string Name, Guid? DepartmentId);
+
+/// <summary>Người được mời thêm và cách mời (từng người, cả khoa/phòng, nhóm, vai trò) để hiện trong danh sách.</summary>
+public sealed record MeetingInviteDraft(MeetingPerson Person, MeetingInviteSource Source, string? SourceName);
+
+/// <summary>Nội dung cuộc họp nhập trên biểu mẫu (giờ theo UTC).</summary>
+public sealed record MeetingDetails(
+    string? Title,
+    string? Content,
+    MeetingKind Kind,
+    bool IsConfidential,
+    int? Capacity,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset EndsAtUtc,
+    Guid? RoomId,
+    string? Location);
+
+/// <summary>
+/// Cuộc họp (quyết định 85): người tổ chức lập, có chủ trì và thư ký; họp ở phòng họp của bệnh viện (Phòng HCQT duyệt đặt phòng) hoặc ở
+/// địa điểm khác. Họp mời: người được mời trả lời tham dự, vắng (ghi lý do) hoặc đề nghị cử người thay (chủ trì hoặc thư ký duyệt). Họp
+/// mở: nhân viên tự đăng ký, có thể giới hạn số chỗ. Họp kín: người ngoài cuộc họp chỉ thấy phòng đã đặt. Họp định kỳ là các cuộc họp
+/// riêng cùng <see cref="SeriesId"/>, sửa hoặc hủy được từng buổi.
+/// <list type="bullet">
+/// <item>Đổi giờ hoặc đổi phòng thì đặt phòng phải được duyệt lại; người được mời thấy cuộc họp có thay đổi (<see cref="ChangedAtUtc"/>).</item>
+/// <item>Cuộc họp đã hủy hoặc đã qua giờ kết thúc thì không sửa, không mời thêm, không trả lời được.</item>
+/// <item>Chủ trì, thư ký luôn có tên trong danh sách (tham dự); không báo vắng, không cử người thay: đổi ở phần sửa cuộc họp.</item>
+/// </list>
+/// </summary>
+public sealed class Meeting : Entity, IAuditableEntity
+{
+    public const int TitleMaxLength = 200;
+    public const int ContentMaxLength = 4000;
+    public const int LocationMaxLength = 200;
+    public const int NameMaxLength = 200;
+    public const int NoteMaxLength = 500;
+    public const int SeriesRuleMaxLength = 100;
+    public const int MaxCapacity = 5000;
+    public const int MaxInvitees = 1000;
+
+    /// <summary>Một cuộc họp dài tối đa 12 giờ (họp nhiều ngày thì tạo mỗi ngày một cuộc họp).</summary>
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(12);
+
+    private readonly List<MeetingInvitee> _invitees = [];
+
+    private Meeting(Guid id)
+        : base(id)
+    {
+    }
+
+    public string Title { get; private set; } = string.Empty;
+
+    /// <summary>Nội dung, chương trình họp.</summary>
+    public string? Content { get; private set; }
+
+    public MeetingKind Kind { get; private set; }
+
+    /// <summary>Họp kín: người không có tên trong cuộc họp chỉ thấy phòng đã đặt, không thấy tên, nội dung.</summary>
+    public bool IsConfidential { get; private set; }
+
+    /// <summary>Số chỗ của họp mở (giới hạn đăng ký); <c>null</c> là không giới hạn.</summary>
+    public int? Capacity { get; private set; }
+
+    public DateTimeOffset StartsAtUtc { get; private set; }
+
+    public DateTimeOffset EndsAtUtc { get; private set; }
+
+    /// <summary>Phòng họp của bệnh viện; <c>null</c> khi họp ở nơi khác (<see cref="Location"/>).</summary>
+    public Guid? RoomId { get; private set; }
+
+    /// <summary>Địa điểm khác hoặc ghi chú địa điểm (hội trường ngoài bệnh viện, đường dẫn họp trực tuyến).</summary>
+    public string? Location { get; private set; }
+
+    public MeetingRoomStatus RoomStatus { get; private set; }
+
+    public Guid? RoomDecidedByUserId { get; private set; }
+
+    public string? RoomDecidedByName { get; private set; }
+
+    public string? RoomDecisionNote { get; private set; }
+
+    public DateTimeOffset? RoomDecidedAtUtc { get; private set; }
+
+    /// <summary>Người tổ chức (tạo cuộc họp, đặt phòng): sửa, hủy, mời thêm được.</summary>
+    public Guid OrganizerUserId { get; private set; }
+
+    public string OrganizerName { get; private set; } = string.Empty;
+
+    /// <summary>Khoa/phòng tổ chức (lưu theo lúc tạo, không khóa ngoại tới danh mục khoa).</summary>
+    public Guid? DepartmentId { get; private set; }
+
+    public Guid ChairUserId { get; private set; }
+
+    public string ChairName { get; private set; } = string.Empty;
+
+    public Guid SecretaryUserId { get; private set; }
+
+    public string SecretaryName { get; private set; } = string.Empty;
+
+    public MeetingStatus Status { get; private set; }
+
+    public string? CancelReason { get; private set; }
+
+    public string? CancelledByName { get; private set; }
+
+    public DateTimeOffset? CancelledAtUtc { get; private set; }
+
+    /// <summary>Các buổi của cùng một cuộc họp định kỳ có cùng mã chuỗi.</summary>
+    public Guid? SeriesId { get; private set; }
+
+    /// <summary>Cách lặp của chuỗi để hiện (ví dụ "Hằng tuần, thứ Hai, đến 29/06/2027").</summary>
+    public string? SeriesRule { get; private set; }
+
+    /// <summary>Lần cuối đổi giờ, đổi phòng, địa điểm, phòng không được duyệt hoặc hủy họp: người đã xem trước lúc này thấy "có thay đổi".</summary>
+    public DateTimeOffset? ChangedAtUtc { get; private set; }
+
+    public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
+
+    public IReadOnlyList<MeetingInvitee> Invitees => _invitees;
+
+    public bool IsCancelled => Status == MeetingStatus.Cancelled;
+
+    /// <summary>Số người dự: có tên trong danh sách, không báo vắng, không cử người thay.</summary>
+    public int AttendingCount => _invitees.Count(i => i.Response is MeetingResponse.Pending or MeetingResponse.Accepted);
+
+    /// <summary>Phòng đang giữ chỗ: chờ duyệt hoặc đã duyệt, cuộc họp chưa hủy.</summary>
+    public bool HoldsRoom => RoomId is not null && !IsCancelled && RoomStatus is MeetingRoomStatus.Pending or MeetingRoomStatus.Approved;
+
+    public bool HasEnded(DateTimeOffset nowUtc) => nowUtc >= EndsAtUtc;
+
+    public bool IsLead(Guid userId) => userId == ChairUserId || userId == SecretaryUserId;
+
+    public MeetingInvitee? InviteeOf(Guid userId) => _invitees.FirstOrDefault(i => i.UserId == userId);
+
+    public static Meeting Create(
+        MeetingDetails details,
+        MeetingActor organizer,
+        Guid? departmentId,
+        MeetingPerson chair,
+        MeetingPerson secretary,
+        Guid? seriesId,
+        string? seriesRule,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(organizer);
+        var meeting = new Meeting(Guid.CreateVersion7())
+        {
+            OrganizerUserId = organizer.UserId,
+            OrganizerName = PersonnelText.Clip(organizer.Name, NameMaxLength),
+            DepartmentId = departmentId,
+            Status = MeetingStatus.Scheduled,
+            SeriesId = seriesId,
+            SeriesRule = seriesRule is null ? null : PersonnelText.Clip(seriesRule, SeriesRuleMaxLength),
+            CreatedAtUtc = nowUtc,
+        };
+        meeting.Apply(details, nowUtc, timeChanged: true);
+        meeting.RoomStatus = meeting.RoomId is null ? MeetingRoomStatus.None : MeetingRoomStatus.Pending;
+        meeting.SetLeads(chair, secretary, nowUtc);
+        meeting.UpdatedAtUtc = nowUtc;
+        return meeting;
+    }
+
+    /// <summary>
+    /// Sửa cuộc họp (người tổ chức, thư ký). Đổi giờ hoặc phòng thì đặt phòng chờ Phòng HCQT duyệt lại; đổi giờ, phòng, địa điểm thì người
+    /// được mời thấy có thay đổi.
+    /// </summary>
+    public void Update(MeetingDetails details, MeetingPerson chair, MeetingPerson secretary, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        EnsureOpen(nowUtc, "sửa");
+        var timeChanged = details.StartsAtUtc != StartsAtUtc || details.EndsAtUtc != EndsAtUtc;
+        var roomChanged = details.RoomId != RoomId;
+        var oldLocation = Location;
+        Apply(details, nowUtc, timeChanged);
+        if (Kind == MeetingKind.Open && Capacity is { } capacity && AttendingCount > capacity)
+        {
+            throw new DomainException($"Số chỗ ít hơn số người đã có tên ({AttendingCount} người).");
+        }
+
+        if (timeChanged || roomChanged)
+        {
+            RoomStatus = RoomId is null ? MeetingRoomStatus.None : MeetingRoomStatus.Pending;
+            ClearRoomDecision();
+        }
+
+        if (timeChanged || roomChanged || !string.Equals(oldLocation, Location, StringComparison.Ordinal))
+        {
+            ChangedAtUtc = nowUtc;
+        }
+
+        SetLeads(chair, secretary, nowUtc);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Hủy cuộc họp (người tổ chức, thư ký): phải ghi lý do; phòng đã đặt được trả lại.</summary>
+    public void Cancel(string? reason, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "hủy");
+        CancelReason = PersonnelText.RequiredMultiline(reason, NoteMaxLength, "Lý do hủy họp");
+        Status = MeetingStatus.Cancelled;
+        CancelledByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        CancelledAtUtc = nowUtc;
+        ChangedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Phòng HCQT duyệt hoặc không duyệt đặt phòng đang chờ (không duyệt phải ghi lý do).</summary>
+    public void DecideRoom(bool approve, string? note, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "duyệt phòng cho");
+        if (RoomStatus != MeetingRoomStatus.Pending)
+        {
+            throw new DomainException("Đặt phòng không còn chờ duyệt.");
+        }
+
+        var text = approve
+            ? PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú")
+            : PersonnelText.RequiredMultiline(note, NoteMaxLength, "Lý do không duyệt");
+        RoomStatus = approve ? MeetingRoomStatus.Approved : MeetingRoomStatus.Rejected;
+        SetRoomDecision(by, text, nowUtc);
+        if (!approve)
+        {
+            ChangedAtUtc = nowUtc;
+        }
+    }
+
+    /// <summary>Phòng HCQT thu hồi phòng đã duyệt (phòng sửa chữa, có việc gấp hơn): phải ghi lý do; người tổ chức chọn phòng khác.</summary>
+    public void RevokeRoom(string? note, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "thu hồi phòng của");
+        if (RoomStatus != MeetingRoomStatus.Approved)
+        {
+            throw new DomainException("Chỉ thu hồi được phòng đã duyệt.");
+        }
+
+        RoomStatus = MeetingRoomStatus.Rejected;
+        SetRoomDecision(by, PersonnelText.RequiredMultiline(note, NoteMaxLength, "Lý do thu hồi phòng"), nowUtc);
+        ChangedAtUtc = nowUtc;
+    }
+
+    /// <summary>Mời thêm (người tổ chức, thư ký): bỏ qua người đã có tên. Trả về số người mới có tên.</summary>
+    public int Invite(IEnumerable<MeetingInviteDraft> drafts, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+        EnsureOpen(nowUtc, "mời thêm người vào");
+        var added = 0;
+        foreach (var draft in drafts)
+        {
+            if (draft.Person.UserId == Guid.Empty || InviteeOf(draft.Person.UserId) is not null)
+            {
+                continue;
+            }
+
+            if (_invitees.Count >= MaxInvitees)
+            {
+                throw new DomainException($"Một cuộc họp mời tối đa {MaxInvitees} người.");
+            }
+
+            _invitees.Add(MeetingInvitee.Create(Id, draft.Person, draft.Source, draft.SourceName, MeetingResponse.Pending, nowUtc));
+            added++;
+        }
+
+        UpdatedAtUtc = nowUtc;
+        return added;
+    }
+
+    /// <summary>Bỏ một người khỏi danh sách (người tổ chức, thư ký). Bỏ người dự thay thì người được mời ban đầu phải trả lời lại.</summary>
+    public void RemoveInvitee(Guid inviteeId, DateTimeOffset nowUtc)
+    {
+        EnsureOpen(nowUtc, "sửa danh sách của");
+        var invitee = _invitees.FirstOrDefault(i => i.Id == inviteeId) ?? throw new DomainException("Không tìm thấy người trong danh sách.");
+        if (IsLead(invitee.UserId))
+        {
+            throw new DomainException("Không bỏ được chủ trì, thư ký: đổi chủ trì, thư ký ở phần sửa cuộc họp.");
+        }
+
+        if (invitee.SubstituteForInviteeId is { } originalId && _invitees.FirstOrDefault(i => i.Id == originalId) is { } original)
+        {
+            original.ResetSubstitute();
+        }
+
+        _invitees.Remove(invitee);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Người được mời trả lời: tham dự, hoặc vắng (phải ghi lý do). Trả lời lại thì bỏ đề nghị cử người thay đang chờ.</summary>
+    public void Respond(Guid userId, MeetingResponse response, string? note, DateTimeOffset nowUtc)
+    {
+        EnsureOpen(nowUtc, "trả lời");
+        var invitee = Invited(userId);
+        if (response is not (MeetingResponse.Accepted or MeetingResponse.Declined))
+        {
+            throw new DomainException("Chọn Tham dự hoặc Vắng.");
+        }
+
+        if (response == MeetingResponse.Declined && IsLead(userId))
+        {
+            throw new DomainException("Chủ trì, thư ký không báo vắng được: đổi chủ trì, thư ký ở phần sửa cuộc họp.");
+        }
+
+        var text = response == MeetingResponse.Declined
+            ? PersonnelText.RequiredMultiline(note, NoteMaxLength, "Lý do vắng")
+            : PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú");
+        invitee.Answer(response, text, nowUtc);
+    }
+
+    /// <summary>Người được mời đề nghị cử người khác dự thay: chờ chủ trì hoặc thư ký duyệt.</summary>
+    public void RequestSubstitute(Guid userId, MeetingPerson substitute, string? note, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(substitute);
+        EnsureOpen(nowUtc, "đổi người dự");
+        var invitee = Invited(userId);
+        if (IsLead(userId))
+        {
+            throw new DomainException("Chủ trì, thư ký không cử người thay được: đổi chủ trì, thư ký ở phần sửa cuộc họp.");
+        }
+
+        if (substitute.UserId == Guid.Empty || substitute.UserId == userId)
+        {
+            throw new DomainException("Chọn người dự thay khác bạn.");
+        }
+
+        if (InviteeOf(substitute.UserId) is not null)
+        {
+            throw new DomainException($"Người dự thay {substitute.Name} đã có tên trong danh sách mời.");
+        }
+
+        invitee.AskSubstitute(substitute, PersonnelText.Multiline(note, NoteMaxLength, "Lý do cử người thay"), nowUtc);
+    }
+
+    /// <summary>
+    /// Chủ trì hoặc thư ký duyệt đề nghị cử người thay. Đồng ý: người dự thay có tên (tham dự, ghi "dự thay cho …"), người được mời ban
+    /// đầu là đã cử người thay. Không đồng ý: phải ghi lý do; người được mời trả lời lại.
+    /// </summary>
+    public void DecideSubstitute(Guid inviteeId, bool approve, string? note, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "duyệt đổi người cho");
+        var invitee = _invitees.FirstOrDefault(i => i.Id == inviteeId) ?? throw new DomainException("Không tìm thấy người trong danh sách.");
+        if (invitee.SubstituteStatus != MeetingSubstituteStatus.Pending || invitee.SubstituteUserId is not { } substituteId)
+        {
+            throw new DomainException("Không có đề nghị cử người thay đang chờ duyệt.");
+        }
+
+        if (!approve)
+        {
+            invitee.DecideSubstitute(false, PersonnelText.RequiredMultiline(note, NoteMaxLength, "Lý do không đồng ý"), by, nowUtc);
+            return;
+        }
+
+        if (InviteeOf(substituteId) is not null)
+        {
+            throw new DomainException($"Người dự thay {invitee.SubstituteName} đã có tên trong danh sách mời.");
+        }
+
+        var substitute = new MeetingPerson(substituteId, invitee.SubstituteName ?? string.Empty, invitee.SubstituteDepartmentId);
+        invitee.DecideSubstitute(true, PersonnelText.Multiline(note, NoteMaxLength, "Ghi chú"), by, nowUtc);
+        _invitees.Add(MeetingInvitee.CreateSubstitute(Id, substitute, invitee, nowUtc));
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Nhân viên tự đăng ký họp mở (còn chỗ). Đã báo vắng thì đăng ký lại là tham dự.</summary>
+    public void Register(MeetingPerson person, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        EnsureOpen(nowUtc, "đăng ký");
+        if (Kind != MeetingKind.Open)
+        {
+            throw new DomainException("Chỉ đăng ký được họp mở; họp mời chỉ người được mời dự.");
+        }
+
+        var existing = InviteeOf(person.UserId);
+        if (existing is not null && existing.Response != MeetingResponse.Declined)
+        {
+            throw new DomainException("Bạn đã có tên trong danh sách cuộc họp này.");
+        }
+
+        if (Capacity is { } capacity && AttendingCount >= capacity)
+        {
+            throw new DomainException($"Họp đã đủ {capacity} chỗ.");
+        }
+
+        if (existing is not null)
+        {
+            existing.Answer(MeetingResponse.Accepted, null, nowUtc);
+        }
+        else
+        {
+            if (_invitees.Count >= MaxInvitees)
+            {
+                throw new DomainException($"Một cuộc họp có tối đa {MaxInvitees} người.");
+            }
+
+            _invitees.Add(MeetingInvitee.Create(Id, person, MeetingInviteSource.SelfRegistered, null, MeetingResponse.Accepted, nowUtc));
+        }
+
+        // Đổi dòng cuộc họp để hai người đăng ký chỗ cuối cùng một lúc thì một người phải đăng ký lại (rowversion).
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Bỏ đăng ký họp mở (người tự đăng ký).</summary>
+    public void Unregister(Guid userId, DateTimeOffset nowUtc)
+    {
+        EnsureOpen(nowUtc, "bỏ đăng ký");
+        var invitee = InviteeOf(userId);
+        if (invitee is null || invitee.Source != MeetingInviteSource.SelfRegistered)
+        {
+            throw new DomainException("Bạn không tự đăng ký cuộc họp này: báo vắng ở phần trả lời lời mời.");
+        }
+
+        _invitees.Remove(invitee);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Người có tên đã xem cuộc họp (bỏ dấu "có thay đổi").</summary>
+    public void MarkSeen(Guid userId, DateTimeOffset nowUtc) => InviteeOf(userId)?.See(nowUtc);
+
+    private MeetingInvitee Invited(Guid userId)
+    {
+        var invitee = InviteeOf(userId) ?? throw new DomainException("Bạn không có tên trong danh sách mời của cuộc họp này.");
+        return invitee.Response == MeetingResponse.Replaced ? throw new DomainException("Bạn đã cử người dự thay.") : invitee;
+    }
+
+    private void EnsureOpen(DateTimeOffset nowUtc, string action)
+    {
+        if (IsCancelled)
+        {
+            throw new DomainException($"Cuộc họp đã hủy, không {action} được.");
+        }
+
+        if (HasEnded(nowUtc))
+        {
+            throw new DomainException($"Cuộc họp đã kết thúc, không {action} được.");
+        }
+    }
+
+    private void Apply(MeetingDetails details, DateTimeOffset nowUtc, bool timeChanged)
+    {
+        if (!Enum.IsDefined(details.Kind))
+        {
+            throw new DomainException("Chọn loại cuộc họp.");
+        }
+
+        if (details.Kind == MeetingKind.Open && details.IsConfidential)
+        {
+            throw new DomainException("Họp mở không đặt là họp kín được.");
+        }
+
+        if (details.Kind == MeetingKind.Open && details.Capacity is < 1 or > MaxCapacity)
+        {
+            throw new DomainException($"Số chỗ từ 1 đến {MaxCapacity}.");
+        }
+
+        if (details.EndsAtUtc <= details.StartsAtUtc)
+        {
+            throw new DomainException("Giờ kết thúc phải sau giờ bắt đầu.");
+        }
+
+        if (details.EndsAtUtc - details.StartsAtUtc > MaxDuration)
+        {
+            throw new DomainException("Thời gian họp tối đa 12 giờ: họp nhiều ngày thì tạo mỗi ngày một cuộc họp.");
+        }
+
+        if (timeChanged && details.StartsAtUtc < nowUtc)
+        {
+            throw new DomainException("Giờ bắt đầu đã qua.");
+        }
+
+        var location = PersonnelText.Optional(details.Location, LocationMaxLength, "Địa điểm");
+        if (details.RoomId is null && location is null)
+        {
+            throw new DomainException("Chọn phòng họp hoặc nhập địa điểm.");
+        }
+
+        Title = PersonnelText.Required(details.Title, TitleMaxLength, "Tên cuộc họp");
+        Content = PersonnelText.Multiline(details.Content, ContentMaxLength, "Nội dung");
+        Kind = details.Kind;
+        IsConfidential = details.IsConfidential;
+        Capacity = details.Kind == MeetingKind.Open ? details.Capacity : null;
+        StartsAtUtc = details.StartsAtUtc;
+        EndsAtUtc = details.EndsAtUtc;
+        RoomId = details.RoomId;
+        Location = location;
+    }
+
+    private void SetLeads(MeetingPerson chair, MeetingPerson secretary, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(chair);
+        ArgumentNullException.ThrowIfNull(secretary);
+        if (chair.UserId == Guid.Empty)
+        {
+            throw new DomainException("Chọn người chủ trì.");
+        }
+
+        if (secretary.UserId == Guid.Empty)
+        {
+            throw new DomainException("Chọn thư ký.");
+        }
+
+        ChairUserId = chair.UserId;
+        ChairName = PersonnelText.Clip(chair.Name, NameMaxLength);
+        SecretaryUserId = secretary.UserId;
+        SecretaryName = PersonnelText.Clip(secretary.Name, NameMaxLength);
+        foreach (var lead in new[] { chair, secretary })
+        {
+            if (InviteeOf(lead.UserId) is { } existing)
+            {
+                existing.MakeLead(nowUtc);
+            }
+            else
+            {
+                _invitees.Add(MeetingInvitee.Create(Id, lead, MeetingInviteSource.Lead, null, MeetingResponse.Accepted, nowUtc));
+            }
+        }
+    }
+
+    private void SetRoomDecision(MeetingActor by, string? note, DateTimeOffset nowUtc)
+    {
+        RoomDecidedByUserId = by.UserId;
+        RoomDecidedByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        RoomDecisionNote = note;
+        RoomDecidedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    private void ClearRoomDecision()
+    {
+        RoomDecidedByUserId = null;
+        RoomDecidedByName = null;
+        RoomDecisionNote = null;
+        RoomDecidedAtUtc = null;
+    }
+}
+
+/// <summary>Một người có tên trong cuộc họp: được mời, tự đăng ký họp mở, chủ trì, thư ký hoặc người dự thay.</summary>
+public sealed class MeetingInvitee : Entity
+{
+    private MeetingInvitee(Guid id)
+        : base(id)
+    {
+    }
+
+    public Guid MeetingId { get; private set; }
+
+    public Guid UserId { get; private set; }
+
+    public string FullName { get; private set; } = string.Empty;
+
+    /// <summary>Khoa/phòng chính lúc có tên.</summary>
+    public Guid? DepartmentId { get; private set; }
+
+    public MeetingInviteSource Source { get; private set; }
+
+    /// <summary>Tên khoa/phòng, nhóm, vai trò khi mời theo cách đó; người được thay khi dự thay.</summary>
+    public string? SourceName { get; private set; }
+
+    public MeetingResponse Response { get; private set; }
+
+    /// <summary>Lý do vắng, ghi chú khi trả lời, lý do cử người thay.</summary>
+    public string? ResponseNote { get; private set; }
+
+    public DateTimeOffset? RespondedAtUtc { get; private set; }
+
+    public MeetingSubstituteStatus SubstituteStatus { get; private set; }
+
+    public Guid? SubstituteUserId { get; private set; }
+
+    public string? SubstituteName { get; private set; }
+
+    public Guid? SubstituteDepartmentId { get; private set; }
+
+    public string? SubstituteDecidedByName { get; private set; }
+
+    public string? SubstituteDecisionNote { get; private set; }
+
+    public DateTimeOffset? SubstituteDecidedAtUtc { get; private set; }
+
+    /// <summary>Người dự thay: dòng của người được mời ban đầu.</summary>
+    public Guid? SubstituteForInviteeId { get; private set; }
+
+    public DateTimeOffset InvitedAtUtc { get; private set; }
+
+    /// <summary>Lần cuối người này xem cuộc họp.</summary>
+    public DateTimeOffset? SeenAtUtc { get; private set; }
+
+    internal static MeetingInvitee Create(
+        Guid meetingId, MeetingPerson person, MeetingInviteSource source, string? sourceName, MeetingResponse response, DateTimeOffset nowUtc) =>
+        new(Guid.CreateVersion7())
+        {
+            MeetingId = meetingId,
+            UserId = person.UserId,
+            FullName = PersonnelText.Clip(person.Name, Meeting.NameMaxLength),
+            DepartmentId = person.DepartmentId,
+            Source = source,
+            SourceName = sourceName is null ? null : PersonnelText.Clip(sourceName, Meeting.NameMaxLength),
+            Response = response,
+            RespondedAtUtc = response == MeetingResponse.Pending ? null : nowUtc,
+            SubstituteStatus = MeetingSubstituteStatus.None,
+            InvitedAtUtc = nowUtc,
+            SeenAtUtc = nowUtc,
+        };
+
+    internal static MeetingInvitee CreateSubstitute(Guid meetingId, MeetingPerson person, MeetingInvitee original, DateTimeOffset nowUtc)
+    {
+        var invitee = Create(meetingId, person, MeetingInviteSource.Substitute, original.FullName, MeetingResponse.Accepted, nowUtc);
+        invitee.SubstituteForInviteeId = original.Id;
+        invitee.SeenAtUtc = null;
+        return invitee;
+    }
+
+    internal void Answer(MeetingResponse response, string? note, DateTimeOffset nowUtc)
+    {
+        Response = response;
+        ResponseNote = note;
+        RespondedAtUtc = nowUtc;
+        if (SubstituteStatus == MeetingSubstituteStatus.Pending)
+        {
+            ClearSubstitute();
+        }
+    }
+
+    internal void AskSubstitute(MeetingPerson substitute, string? note, DateTimeOffset nowUtc)
+    {
+        Response = MeetingResponse.Pending;
+        ResponseNote = note;
+        RespondedAtUtc = nowUtc;
+        SubstituteStatus = MeetingSubstituteStatus.Pending;
+        SubstituteUserId = substitute.UserId;
+        SubstituteName = PersonnelText.Clip(substitute.Name, Meeting.NameMaxLength);
+        SubstituteDepartmentId = substitute.DepartmentId;
+        SubstituteDecidedByName = null;
+        SubstituteDecisionNote = null;
+        SubstituteDecidedAtUtc = null;
+    }
+
+    internal void DecideSubstitute(bool approve, string? note, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        SubstituteStatus = approve ? MeetingSubstituteStatus.Approved : MeetingSubstituteStatus.Rejected;
+        SubstituteDecidedByName = PersonnelText.Clip(by.Name, Meeting.NameMaxLength);
+        SubstituteDecisionNote = note;
+        SubstituteDecidedAtUtc = nowUtc;
+        Response = approve ? MeetingResponse.Replaced : MeetingResponse.Pending;
+    }
+
+    /// <summary>Người dự thay bị bỏ khỏi danh sách: người được mời ban đầu trả lời lại.</summary>
+    internal void ResetSubstitute()
+    {
+        Response = MeetingResponse.Pending;
+        RespondedAtUtc = null;
+        ClearSubstitute();
+    }
+
+    internal void MakeLead(DateTimeOffset nowUtc)
+    {
+        if (Response != MeetingResponse.Accepted)
+        {
+            Response = MeetingResponse.Accepted;
+            RespondedAtUtc = nowUtc;
+        }
+
+        if (SubstituteStatus == MeetingSubstituteStatus.Pending)
+        {
+            ClearSubstitute();
+        }
+    }
+
+    internal void See(DateTimeOffset nowUtc) => SeenAtUtc = nowUtc;
+
+    private void ClearSubstitute()
+    {
+        SubstituteStatus = MeetingSubstituteStatus.None;
+        SubstituteUserId = null;
+        SubstituteName = null;
+        SubstituteDepartmentId = null;
+        SubstituteDecidedByName = null;
+        SubstituteDecisionNote = null;
+        SubstituteDecidedAtUtc = null;
+    }
+}
