@@ -123,15 +123,50 @@ public enum AttendanceCellSource
     Manual,
 }
 
-public sealed record AttendanceCell(string? Code, AttendanceCellSource Source);
+/// <summary>Một ô nửa ngày; <see cref="Locked"/> là ô của ngày nghỉ phép đã duyệt (không chấm công được).</summary>
+public sealed record AttendanceCell(string? Code, AttendanceCellSource Source, bool Locked = false);
 
 /// <summary>
-/// Dựng lưới chấm công (quyết định 81): mỗi nhân viên một mảng ô theo thứ tự ngày, mỗi ngày Sáng rồi Chiều. Ô = ô người chấm công đã
-/// ghi; không có thì phép năm (đơn đã duyệt: cấp lần lượt nửa ngày từ ngày đầu đơn, chỉ ngày làm việc, đủ số ngày của đơn); không có
-/// thì nghỉ lễ (ngày lễ); không có thì ký hiệu làm việc (thứ Hai–thứ Sáu); cuối tuần để trống.
+/// Dựng lưới chấm công (quyết định 81): mỗi nhân viên một mảng ô theo thứ tự ngày, mỗi ngày Sáng rồi Chiều. Ngày nghỉ phép đã duyệt
+/// (đơn nghỉ phép năm: cấp từ ngày đầu đơn, chỉ ngày làm việc, đủ số ngày của đơn) là P và khóa: không chấm công được, ô người chấm
+/// công đã ghi trước đó không tính. Đơn có nửa ngày lẻ: đơn không ghi buổi nên nửa ngày đó điền P buổi sáng nhưng không khóa (người
+/// chấm công đổi buổi được). Ô khác = ô người chấm công đã ghi; không có thì nghỉ lễ (ngày lễ); không có thì ký hiệu làm việc
+/// (thứ Hai–thứ Sáu); cuối tuần để trống.
 /// </summary>
 public static class AttendanceGrid
 {
+    public const string LockedByLeaveMessage = "Ngày này đã được duyệt nghỉ phép: không chấm công được.";
+
+    /// <summary>
+    /// Các buổi nghỉ của một đơn đã duyệt: lần lượt từ ngày đầu đơn, chỉ ngày làm việc, đủ số ngày của đơn (làm tròn nửa ngày). Ngày
+    /// nghỉ trọn ngày khóa cả hai buổi; nửa ngày lẻ là buổi sáng, không khóa.
+    /// </summary>
+    public static IEnumerable<(DateOnly Date, AttendanceHalf Half, bool Locked)> LeaveHalves(AttendanceLeave leave, AttendanceCalendar calendar)
+    {
+        ArgumentNullException.ThrowIfNull(leave);
+        ArgumentNullException.ThrowIfNull(calendar);
+        var halves = (int)Math.Round(leave.Days * 2, MidpointRounding.AwayFromZero);
+        for (var day = leave.FromDate; day <= leave.ToDate && halves > 0; day = day.AddDays(1))
+        {
+            if (!calendar.IsWorkingDay(day))
+            {
+                continue;
+            }
+
+            if (halves >= 2)
+            {
+                yield return (day, AttendanceHalf.Morning, true);
+                yield return (day, AttendanceHalf.Afternoon, true);
+                halves -= 2;
+            }
+            else
+            {
+                yield return (day, AttendanceHalf.Morning, false);
+                halves = 0;
+            }
+        }
+    }
+
     public static int CellCount(DateOnly from, DateOnly to) => (to.DayNumber - from.DayNumber + 1) * 2;
 
     public static int Index(DateOnly from, DateOnly date, AttendanceHalf half) =>
@@ -174,37 +209,6 @@ public static class AttendanceGrid
             grid[userId] = cells;
         }
 
-        foreach (var leave in leaves.OrderBy(l => l.FromDate))
-        {
-            if (!grid.TryGetValue(leave.UserId, out var cells))
-            {
-                continue;
-            }
-
-            var halves = (int)Math.Round(leave.Days * 2, MidpointRounding.AwayFromZero);
-            for (var day = leave.FromDate; day <= leave.ToDate && halves > 0; day = day.AddDays(1))
-            {
-                if (!calendar.IsWorkingDay(day))
-                {
-                    continue;
-                }
-
-                foreach (var half in new[] { AttendanceHalf.Morning, AttendanceHalf.Afternoon })
-                {
-                    if (halves == 0)
-                    {
-                        break;
-                    }
-
-                    halves--;
-                    if (from <= day && day <= to)
-                    {
-                        cells[Index(from, day, half)] = new AttendanceCell(defaults.AnnualLeaveCode, AttendanceCellSource.Leave);
-                    }
-                }
-            }
-        }
-
         foreach (var mark in marks)
         {
             if (mark.Date < from || mark.Date > to || !grid.TryGetValue(mark.UserId, out var cells))
@@ -213,6 +217,22 @@ public static class AttendanceGrid
             }
 
             cells[Index(from, mark.Date, mark.Half)] = new AttendanceCell(mark.Code, AttendanceCellSource.Manual);
+        }
+
+        foreach (var leave in leaves.OrderBy(l => l.FromDate))
+        {
+            if (!grid.TryGetValue(leave.UserId, out var cells))
+            {
+                continue;
+            }
+
+            foreach (var (day, half, locked) in LeaveHalves(leave, calendar))
+            {
+                if (from <= day && day <= to && !(cells[Index(from, day, half)] is { Source: AttendanceCellSource.Manual } && !locked))
+                {
+                    cells[Index(from, day, half)] = new AttendanceCell(defaults.AnnualLeaveCode, AttendanceCellSource.Leave, locked);
+                }
+            }
         }
 
         return grid;

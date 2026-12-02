@@ -284,7 +284,7 @@ public sealed class AttendanceDomainTests
     }
 
     [Fact]
-    public void Grid_DefaultsXOnWeekdays_LOnHolidays_BlankWeekend_LeaveHalvesOnWorkingDays_ManualWins()
+    public void Grid_DefaultsXOnWeekdays_LOnHolidays_BlankWeekend_LeaveOnWorkingDays_FullDaysLocked_ManualOtherwise()
     {
         // Thứ Sáu 16/10 đến thứ Ba 20/10/2026, thứ Hai 19/10 là ngày lễ.
         var from = D(10, 16);
@@ -294,7 +294,7 @@ public sealed class AttendanceDomainTests
         sheet.SetMark(Doctor, D(10, 20), AttendanceHalf.Afternoon, "T", Keeper, Now);
         sheet.SetMark(Doctor, D(10, 17), AttendanceHalf.Morning, null, Keeper, Now);
 
-        // Đơn 1,5 ngày từ thứ Sáu: Sáng, Chiều thứ Sáu, bỏ cuối tuần và ngày lễ, Sáng thứ Ba.
+        // Đơn 1,5 ngày từ thứ Sáu: cả ngày thứ Sáu (khóa), bỏ cuối tuần và ngày lễ, sáng thứ Ba (nửa ngày lẻ, không khóa).
         var leaves = new[] { new AttendanceLeave(Nurse, D(10, 16), D(10, 20), 1.5m), new AttendanceLeave(Guid.NewGuid(), from, to, 1m) };
         var grid = AttendanceGrid.Build(from, to, [Nurse, Doctor], sheet.Marks, calendar, leaves, new AttendanceDefaultCodes("X", "L", "P"));
 
@@ -306,7 +306,9 @@ public sealed class AttendanceDomainTests
              AttendanceCellSource.Default, AttendanceCellSource.Default, AttendanceCellSource.Holiday, AttendanceCellSource.Holiday,
              AttendanceCellSource.Leave, AttendanceCellSource.Default],
             grid[Nurse].Select(c => c.Source));
+        Assert.Equal([true, true, false, false, false, false, false, false, false, false], grid[Nurse].Select(c => c.Locked));
         Assert.Equal(["X", "X", null, null, null, null, "L", "L", "X", "T"], grid[Doctor].Select(c => c.Code));
+        Assert.All(grid[Doctor], c => Assert.False(c.Locked));
         Assert.Equal(AttendanceCellSource.Manual, grid[Doctor][AttendanceGrid.Index(from, D(10, 20), AttendanceHalf.Afternoon)].Source);
         Assert.Equal(AttendanceCellSource.Manual, grid[Doctor][AttendanceGrid.Index(from, D(10, 17), AttendanceHalf.Morning)].Source);
     }
@@ -322,8 +324,41 @@ public sealed class AttendanceDomainTests
             new AttendanceDefaultCodes("X", "L", "P"));
 
         Assert.Equal(["P", "P", null, null, null, null, "X", "X"], grid[Nurse].Select(c => c.Code));
+        Assert.Equal([true, true, false, false, false, false, false, false], grid[Nurse].Select(c => c.Locked));
         Assert.Throws<DomainException>(() => AttendanceGrid.Build(
             to, from, [Nurse], [], new AttendanceCalendar([]), [], new AttendanceDefaultCodes("X", "L", "P")));
+    }
+
+    [Fact]
+    public void Grid_ApprovedLeaveDaysLocked_ManualMarksThereIgnored_HalfDayRemainderEditable()
+    {
+        // Người chấm công đã ghi X sáng thứ Sáu 16/10 và T sáng thứ Ba 20/10, sau đó đơn nghỉ 1,5 ngày từ thứ Sáu được duyệt.
+        var from = D(10, 16);
+        var to = D(10, 20);
+        var calendar = new AttendanceCalendar([]);
+        var sheet = AttendanceSheet.Create(Ward, 2026, 10, 21, [Nurse], Now);
+        sheet.SetMark(Nurse, D(10, 16), AttendanceHalf.Morning, "X", Keeper, Now);
+        sheet.SetMark(Nurse, D(10, 20), AttendanceHalf.Morning, "T", Keeper, Now);
+        var leave = new AttendanceLeave(Nurse, D(10, 16), D(10, 30), 1.5m);
+
+        var cells = AttendanceGrid.Build(from, to, [Nurse], sheet.Marks, calendar, [leave], new AttendanceDefaultCodes("X", "L", "P"))[Nurse];
+
+        // Thứ Sáu nghỉ trọn ngày: P, khóa, ô X đã ghi không tính. Thứ Hai 19/10 là nửa ngày lẻ: P sáng, không khóa. Thứ Ba giữ T.
+        Assert.Equal(["P", "P", null, null, null, null, "P", "X", "T", "X"], cells.Select(c => c.Code));
+        Assert.Equal([true, true, false, false, false, false, false, false, false, false], cells.Select(c => c.Locked));
+        Assert.Equal(
+            [(D(10, 16), AttendanceHalf.Morning, true), (D(10, 16), AttendanceHalf.Afternoon, true), (D(10, 19), AttendanceHalf.Morning, false)],
+            AttendanceGrid.LeaveHalves(leave, calendar));
+        Assert.Equal(
+            [(D(10, 19), AttendanceHalf.Morning, false)],
+            AttendanceGrid.LeaveHalves(new AttendanceLeave(Nurse, D(10, 17), D(10, 19), 0.5m), calendar));
+
+        // Nửa ngày lẻ đã có ô ghi tay (người chấm công đổi P sang buổi chiều): giữ ô ghi tay.
+        sheet.SetMark(Nurse, D(10, 19), AttendanceHalf.Morning, "X", Keeper, Now);
+        sheet.SetMark(Nurse, D(10, 19), AttendanceHalf.Afternoon, "P", Keeper, Now);
+        cells = AttendanceGrid.Build(from, to, [Nurse], sheet.Marks, calendar, [leave], new AttendanceDefaultCodes("X", "L", "P"))[Nurse];
+        Assert.Equal(["P", "P", null, null, null, null, "X", "P", "T", "X"], cells.Select(c => c.Code));
+        Assert.Equal(AttendanceCellSource.Manual, cells[AttendanceGrid.Index(from, D(10, 19), AttendanceHalf.Morning)].Source);
     }
 
     [Fact]
