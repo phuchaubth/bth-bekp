@@ -94,7 +94,8 @@ public sealed class MeetingPdfTests
         Assert.Equal("Thời gian: 07:30–08:30 ngày 07/12/2026", paragraphs[1]);
         Assert.Equal("Địa điểm: Phòng họp A (giả lập)", paragraphs[2]);
         Assert.Equal("Đơn vị tổ chức: Khoa Nội (giả lập)", paragraphs[3]);
-        Assert.Equal("Chủ trì: Trưởng khoa (giả lập)    Thư ký: Thư ký khoa (giả lập)", paragraphs[4]);
+        Assert.Equal("Chủ trì: Trưởng khoa (giả lập)", paragraphs[4]);
+        Assert.Equal("Thư ký: Thư ký khoa (giả lập)", paragraphs[5]);
         Assert.Contains("Có mặt 2/3 người (đi trễ 1); vắng 1.", paragraphs);
         Assert.Contains("Đã chốt điểm danh lúc 08:40 07/12/2026 (Thư ký khoa (giả lập)).", paragraphs);
 

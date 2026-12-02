@@ -183,13 +183,16 @@ public sealed class MeetingAfterApiTests(SqlServerFixture sql) : IAsyncLifetime
         var chair = await Demo("bacsi.demo");
         var nurse = await Demo("dieuduong.demo");
         var outsider = await Demo("qlcl.demo");
+        var lab = await Demo("hsh.demo");
         var secretaryId = await PersonIdAsync(secretary, "truongkhoa.demo");
         var chairId = await PersonIdAsync(secretary, "bacsi.demo");
         var nurseId = await PersonIdAsync(secretary, "dieuduong.demo");
         var receptionId = await PersonIdAsync(secretary, "tiepdon.demo");
+        var labId = await PersonIdAsync(secretary, "hsh.demo");
         var meetingId = await CreateMeetingAsync(
-            secretary, "Giao ban sau họp (giả lập)", chairId, secretaryId, [nurseId, receptionId], confidential: false);
+            secretary, "Giao ban sau họp (giả lập)", chairId, secretaryId, [nurseId, receptionId, labId], confidential: false);
         var path = $"/api/v1/meetings/{meetingId}";
+        await OkAsync(HttpMethod.Post, $"{path}/answer", lab, new { response = "Declined", note = "Trực cấp cứu (giả lập)" });
 
         // Chưa đến giờ họp: chưa ghi biên bản, chưa chốt; danh sách in trước để lấy chữ ký (người tổ chức, chủ trì, thư ký).
         var before = await OkAsync(HttpMethod.Get, path, secretary);
@@ -252,6 +255,13 @@ public sealed class MeetingAfterApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("Absent", reception.GetProperty("status").GetString());
         Assert.Equal("Không điểm danh", reception.GetProperty("note").GetString());
         Assert.Equal("Present", Invitee(locked, nurseId).GetProperty("attendance").GetProperty("status").GetString());
+        Assert.Equal("Đã báo vắng: Trực cấp cứu (giả lập)", Invitee(locked, labId).GetProperty("attendance").GetProperty("note").GetString());
+
+        // Số người như danh sách dự họp: tổng là mọi người có tên, kể cả người đã báo vắng (có mặt + vắng = tổng sau khi chốt).
+        var tally = locked.GetProperty("checkIn");
+        Assert.Equal(5, tally.GetProperty("expected").GetInt32());
+        Assert.Equal(1, tally.GetProperty("present").GetInt32());
+        Assert.Equal(4, tally.GetProperty("absent").GetInt32());
         await AssertFailsAsync(
             HttpStatusCode.UnprocessableEntity, "Điểm danh đã chốt",
             HttpMethod.Put, $"{path}/invitees/{Invitee(locked, receptionId).GetProperty("id").GetString()}/attendance", secretary,
@@ -284,6 +294,9 @@ public sealed class MeetingAfterApiTests(SqlServerFixture sql) : IAsyncLifetime
         {
             Assert.Contains(expected, sheet, StringComparison.Ordinal);
         }
+
+        // Cột "Mời theo" ghi riêng Chủ trì, Thư ký (hai người khác nhau), không gộp "Chủ trì, thư ký".
+        Assert.DoesNotContain("Chủ trì, thư ký", sheet, StringComparison.Ordinal);
 
         // Biên bản: người dự không ghi được; thư ký lưu nháp (chủ trì xem được, người dự chưa thấy).
         await AssertFailsAsync(HttpStatusCode.Forbidden, "meetings.", HttpMethod.Put, $"{path}/minutes", nurse, new { body = "x", conclusion = "y" });

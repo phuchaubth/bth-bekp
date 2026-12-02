@@ -55,7 +55,9 @@ internal sealed class MigraDocMeetingPdfRenderer : IMeetingPdfRenderer
             AddInfo(section, "Đơn vị tổ chức", document.Head.DepartmentName);
         }
 
-        AddInfo(section, "Chủ trì", $"{document.Head.ChairName}    Thư ký: {document.Head.SecretaryName}");
+        // Hai dòng riêng như biên bản: MigraDoc gộp nhiều dấu cách liền nhau thành một khi in, nên không ngăn bằng dấu cách được.
+        AddInfo(section, "Chủ trì", document.Head.ChairName);
+        AddInfo(section, "Thư ký", document.Head.SecretaryName);
 
         var table = NewTable(section, AttendanceColumnsMm, 10);
         var head = table.AddRow();

@@ -453,7 +453,7 @@ public sealed partial class MeetingService
                 no,
                 i.FullName,
                 i.DepartmentId is { } department ? names.Departments.GetValueOrDefault(department) : null,
-                SourceText(i),
+                SourceText(m, i),
                 MeetingLabels.Response(i.Response),
                 i.Attendance switch
                 {
@@ -476,9 +476,15 @@ public sealed partial class MeetingService
         }
     }
 
-    private static string SourceText(MeetingInvitee i) => i.Source switch
+    /// <summary>Cột "Mời theo": chủ trì, thư ký ghi đúng vai trò hiện tại (bảng trên màn hình có thẻ Chủ trì/Thư ký cạnh tên).</summary>
+    private static string SourceText(Meeting m, MeetingInvitee i) => i.Source switch
     {
-        MeetingInviteSource.Lead => "Chủ trì, thư ký",
+        MeetingInviteSource.Lead => (i.UserId == m.ChairUserId, i.UserId == m.SecretaryUserId) switch
+        {
+            (true, false) => "Chủ trì",
+            (false, true) => "Thư ký",
+            _ => "Chủ trì, thư ký",
+        },
         MeetingInviteSource.Individual => "Mời từng người",
         MeetingInviteSource.Department => $"Khoa/phòng: {i.SourceName}",
         MeetingInviteSource.Group => $"Nhóm: {i.SourceName}",

@@ -317,7 +317,11 @@ public sealed partial class MeetingService(
             after.Tasks);
     }
 
-    /// <summary>Giờ điểm danh của cuộc họp; số người có mặt, đi trễ, vắng chỉ người tổ chức, chủ trì, thư ký xem.</summary>
+    /// <summary>
+    /// Giờ điểm danh của cuộc họp; số người có mặt, đi trễ, vắng chỉ người tổ chức, chủ trì, thư ký xem. Tổng là mọi người có tên (trừ
+    /// người đã có người dự thay), như danh sách dự họp và biên bản: người đã báo vắng cũng tính, chốt điểm danh thì thành vắng, nên
+    /// có mặt + vắng + chưa điểm danh luôn bằng tổng (quyết định 85c).
+    /// </summary>
     private static MeetingCheckInInfoDto CheckInInfo(Meeting m, DateTimeOffset now, bool overseer)
     {
         var listed = m.Invitees.Where(i => i.Response != MeetingResponse.Replaced).ToList();
@@ -325,7 +329,7 @@ public sealed partial class MeetingService(
             m.LateAfterMinutes,
             m.CheckInOpensAtUtc,
             m.IsCheckInOpen(now),
-            overseer ? m.AttendingCount : null,
+            overseer ? listed.Count : null,
             overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Present) : null,
             overseer ? listed.Count(i => m.LateMinutes(i) > 0) : null,
             overseer ? listed.Count(i => i.Attendance == MeetingAttendance.Absent) : null,

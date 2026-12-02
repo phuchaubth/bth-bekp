@@ -2871,7 +2871,7 @@ Trang **Điểm danh họp** có thêm **Cuộc họp hôm nay** và điểm dan
 
 Người tổ chức và thư ký của cuộc họp làm được các việc sau ở trang của cuộc họp, thẻ **Điểm danh** (chủ trì xem được số người và điểm danh của từng người):
 
-1. Thẻ **Điểm danh** ghi giờ mở điểm danh, giờ tính đi trễ và số người: **Có mặt 12/20 người (đi trễ 2) · Vắng 1 · Chưa điểm danh 7**.
+1. Thẻ **Điểm danh** ghi giờ mở điểm danh, giờ tính đi trễ và số người: **Có mặt 12/20 người (đi trễ 2) · Vắng 1 · Chưa điểm danh 7**. Tổng (20) là mọi người có tên trong cuộc họp, kể cả người đã báo vắng, như trên danh sách dự họp in ra (mục 16.10); mã máy chiếu ghi **Đã điểm danh …/…** tính trên số người dự kiến đến (không tính người đã báo vắng).
 2. **Mở mã điểm danh (máy chiếu)**: phòng không có màn hình hoặc họp ở nơi khác thì mở trang này trên máy tính nối máy chiếu (toàn màn hình, có giờ, mã đổi mỗi 30 giây, số người đã điểm danh). Chưa đến giờ thì trang ghi giờ mở điểm danh. Bấm **Quay lại cuộc họp** khi xong.
 3. **Quét mã cá nhân**: bấm nút, cho phép trình duyệt dùng camera, đưa mã cá nhân trên điện thoại của người dự vào khung; quét liên tục nhiều người, kết quả hiện ngay dưới khung camera (ví dụ *Điều dưỡng A: có mặt 07:31*). Người chưa có tên trong họp mời được thêm vào danh sách (**Có mặt, chưa mời trước**).
 4. **Điểm danh trên danh sách**: bảng **Người có tên** có cột **Điểm danh** (thẻ, cách điểm danh, người ghi, ghi chú). Bấm **Điểm danh** ở dòng của một người, chọn **Có mặt** (chọn **Giờ đến**), **Vắng** (ghi chú, ví dụ *Vắng có phép*) hoặc **Chưa điểm danh**, bấm **Lưu**. Ghi được cả sau khi họp xong (giờ đến từ lúc mở điểm danh đến giờ kết thúc).
@@ -2905,10 +2905,18 @@ Sau giờ kết thúc cuộc họp, người tổ chức hoặc thư ký chốt 
 4. Cần sửa sau khi chốt (ví dụ người có mặt quên điểm danh): thư ký, người tổ chức hoặc chủ trì bấm **Mở lại điểm danh**, ghi **Lý do mở lại** (bắt buộc), bấm **Mở lại**. Người đã được ghi **Vắng** khi chốt vẫn là **Vắng**: thư ký sửa từng người rồi chốt lại. Thẻ **Điểm danh** ghi lý do, người mở lại và giờ mở lại.
 5. Cuộc họp kết thúc trong 14 ngày qua mà chưa chốt điểm danh thì người tổ chức, thư ký thấy số trên menu **Cuộc họp của tôi**, dải **Cần chú ý** và chữ **Chưa chốt điểm danh** ở cột **Của tôi**.
 
+![Thẻ Điểm danh đã chốt](huong-dan-su-dung/ph-12-chot-diem-danh.png)
+
+*Hình 16.12. Thẻ **Điểm danh** đã chốt (thư ký xem): số người có mặt, đi trễ, vắng; dấu **Đã chốt điểm danh** kèm người chốt, giờ chốt; nút **Mở lại điểm danh**, **In danh sách dự họp**, **Xuất Excel**. Người chưa điểm danh thành **Vắng** (**Không điểm danh**), người đã báo vắng ghi kèm lý do (giả lập).*
+
 **In và xuất danh sách dự họp** (người tổ chức, chủ trì, thư ký; cuộc họp chưa hủy), ở thẻ **Điểm danh**:
 
 - **In danh sách dự họp**: mở bản PDF (A4 dọc) **Danh sách thành viên dự họp**: tên cuộc họp, thời gian, địa điểm, chủ trì, thư ký, bảng người có tên (họ tên, khoa/phòng, điểm danh, ghi chú, cột **Ký tên**), chỗ ký của chủ trì và thư ký. In trước giờ họp để lấy chữ ký trên giấy, hoặc in sau khi chốt để lưu hồ sơ (bản in ghi đã chốt điểm danh hay chưa). Bấm **Tải PDF** để lưu file, ví dụ `danh-sach-du-hop-20261202-0800.pdf`.
-- **Xuất Excel**: tải file `danh-sach-du-hop-….xlsx` có từng người: khoa/phòng, mời theo cách nào, câu trả lời, điểm danh, giờ đến, số phút đi trễ, cách điểm danh, người ghi, ghi chú.
+- **Xuất Excel**: tải file `danh-sach-du-hop-….xlsx` có từng người: khoa/phòng, mời theo cách nào (chủ trì, thư ký ghi rõ vai trò), câu trả lời, điểm danh, giờ đến, số phút đi trễ, cách điểm danh, người ghi, ghi chú; trang **Thông tin xuất** ghi cuộc họp, thời gian, địa điểm, chủ trì, thư ký, số người và người xuất.
+
+![Danh sách thành viên dự họp in ra](huong-dan-su-dung/ph-13-danh-sach-du-hop.png)
+
+*Hình 16.13. Bản in **Danh sách thành viên dự họp** sau khi chốt: tên cơ quan lấy ở **Cấu hình hệ thống**, bảng người có tên có cột **Ký tên**, dòng tổng số người, giờ chốt, chỗ ký của chủ trì và thư ký (giả lập).*
 
 ### 16.11. Biên bản cuộc họp và file đính kèm
 
@@ -2927,11 +2935,25 @@ Thư ký ghi biên bản, chủ trì duyệt (quyết định 85c). Biên bản 
 3. Cần sửa: bấm **Trả lại**, ghi **Lý do trả lại** (bắt buộc), bấm **Trả lại**. Biên bản về bản nháp; thư ký thấy dải vàng **Chủ trì yêu cầu sửa biên bản: …**, sửa rồi gửi lại.
 4. Biên bản đã duyệt cần sửa: bấm **Mở lại biên bản**, ghi **Lý do mở lại** (bắt buộc), bấm **Mở lại**. Biên bản về bản nháp; người dự không xem được nữa cho đến khi chủ trì duyệt lại.
 
-**In biên bản**: người xem được biên bản bấm **In biên bản** để mở bản PDF: thời gian, địa điểm, đơn vị tổ chức; thành phần (chủ trì, thư ký, số người có mặt, tên người có mặt, người vắng); nội dung; kết luận; việc giao sau họp (nội dung, người thực hiện, hạn); tài liệu kèm theo; chỗ ký của thư ký và chủ trì. Bản nháp và bản chờ duyệt in ra có ghi trạng thái ở đầu trang. Bấm **Tải PDF** để lưu file, ví dụ `bien-ban-hop-20261202-0800.pdf`.
+![Biên bản chờ chủ trì duyệt](huong-dan-su-dung/ph-14-bien-ban-cho-duyet.png)
+
+*Hình 16.14. Thẻ **Biên bản cuộc họp** (chủ trì xem): thẻ **Chờ chủ trì duyệt**, dải **Biên bản chờ bạn duyệt** với nút **Duyệt biên bản**, **Trả lại**; nội dung, kết luận, người ghi, giờ gửi duyệt; file đính kèm (giả lập).*
+
+**In biên bản**: người xem được biên bản bấm **In biên bản** để mở bản PDF: thời gian, địa điểm, đơn vị tổ chức; thành phần (chủ trì, thư ký, số người có mặt, tên người có mặt, người vắng); nội dung; kết luận; việc giao sau họp (nội dung, người thực hiện, hạn); tài liệu kèm theo; chỗ ký của thư ký và chủ trì. Bản nháp và bản chờ duyệt in ra có ghi trạng thái ở đầu trang; bản đã duyệt ghi chủ trì duyệt và giờ duyệt ở cuối. Bấm **Tải PDF** để lưu file, ví dụ `bien-ban-hop-20261202-0800.pdf`.
+
+![Biên bản cuộc họp in ra](huong-dan-su-dung/ph-15-bien-ban-pdf.png)
+
+*Hình 16.15. Bản in **Biên bản cuộc họp** đã duyệt: thời gian, địa điểm; thành phần và điểm danh; nội dung; kết luận; bảng giao việc; tài liệu kèm theo; chỗ ký của thư ký, chủ trì; dòng ghi đã duyệt (giả lập).*
 
 ### 16.12. Việc sau họp
 
 Người tổ chức, chủ trì, thư ký giao việc sau họp; người nhận làm, báo xong; người giao xác nhận hoàn thành (quyết định 85c). Mọi người có tên trong cuộc họp xem được các việc ở thẻ **Việc sau họp** của trang cuộc họp; mỗi thao tác được ghi vào **Lịch sử** của việc.
+
+Trang **Phòng họp → Việc sau họp** gom việc của mọi cuộc họp vào hai thẻ: **Việc của tôi** (việc bạn được giao) và **Việc tôi giao, theo dõi** (việc của các cuộc họp bạn tổ chức, chủ trì, làm thư ký).
+
+![Trang Việc sau họp](huong-dan-su-dung/ph-16-viec-sau-hop.png)
+
+*Hình 16.16. Trang **Việc sau họp**, thẻ **Việc tôi giao, theo dõi** (thư ký xem, lọc **Tất cả**): dải **Cần chú ý**, số trên menu; mỗi việc có cuộc họp, ghi chú gần nhất, người thực hiện, hạn và trạng thái (**Quá hạn**, **Sắp đến hạn**, **Người nhận chưa xem**, **Đã báo xong, chờ xác nhận**, **Đang làm**) (giả lập).*
 
 **Giao việc** (người tổ chức, chủ trì, thư ký; từ giờ bắt đầu cuộc họp):
 
@@ -2947,10 +2969,18 @@ Người tổ chức, chủ trì, thư ký giao việc sau họp; người nhậ
 4. **Báo xong**: đính kèm file kết quả trước nếu có (bấm **Đính kèm file** trong việc; tối đa 10 file mỗi việc), bấm **Báo xong**, ghi **Kết quả thực hiện** (bắt buộc), bấm **Báo xong**; việc thành **Đã báo xong, chờ xác nhận**.
 5. Người giao trả lại thì việc về **Đang làm**, dải vàng ghi **Người giao trả lại việc: …**; làm tiếp rồi báo xong lại.
 
+![Người nhận mở việc của mình](huong-dan-su-dung/ph-17-viec-cua-toi.png)
+
+*Hình 16.17. Người nhận mở việc ở thẻ **Việc của tôi**: cuộc họp, hạn, trạng thái **Đang làm**, người giao, yêu cầu chi tiết; nút **Ghi tiến độ**, **Báo xong**, **Đính kèm file**; **Lịch sử** của việc (giả lập).*
+
 **Người giao** (người tổ chức, chủ trì, thư ký của cuộc họp), thẻ **Việc tôi giao, theo dõi** có mọi việc của các cuộc họp bạn tổ chức, chủ trì, làm thư ký:
 
-- Việc đã báo xong có số trên menu **Việc sau họp**. Mở việc, bấm **Xác nhận hoàn thành** (ghi chú không bắt buộc), bấm **Xác nhận**; hoặc bấm **Trả lại**, ghi **Lý do trả lại**, bấm **Trả lại**. **Xác nhận hoàn thành** dùng được cả khi người nhận chưa báo xong trên phần mềm.
+- Việc đã báo xong có số trên menu **Việc sau họp** và dải **Cần chú ý**. Mở việc, bấm **Xác nhận hoàn thành** (ghi chú không bắt buộc), bấm **Xác nhận**; hoặc bấm **Trả lại**, ghi **Lý do trả lại**, bấm **Trả lại**. **Xác nhận hoàn thành** dùng được cả khi người nhận chưa báo xong trên phần mềm.
 - **Sửa việc**: đổi nội dung, yêu cầu chi tiết, hạn của việc chưa xong. **Hủy việc**: ghi **Lý do hủy việc**.
+
+![Người giao xác nhận việc đã báo xong](huong-dan-su-dung/ph-18-xac-nhan-viec.png)
+
+*Hình 16.18. Người giao mở việc đã báo xong: dải **Người thực hiện đã báo xong, chờ bạn xác nhận** kèm kết quả; nút **Xác nhận hoàn thành**, **Trả lại**, **Sửa việc**, **Hủy việc**; file kết quả người nhận đính kèm; **Lịch sử** (giả lập).*
 
 Thẻ trạng thái của việc: **Mới giao**, **Đang làm**, **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**; kèm **Quá hạn** (đỏ), **Sắp đến hạn** (cam), **Mới** (việc của bạn chưa xem) hoặc **Người nhận chưa xem**. Ô **Trạng thái** lọc **Chưa xong** (mặc định, gồm cả việc chờ xác nhận), **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**, **Tất cả**; bảng xếp theo hạn, việc gần hạn trước.
 
