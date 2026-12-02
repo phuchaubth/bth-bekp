@@ -117,10 +117,11 @@ describe('navigation', () => {
     expect(navItems.slice(0, -3).some((i) => i.section === 'system')).toBe(false)
   })
 
-  it('quyết định 85a, 85b: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Lịch phòng họp, Điểm danh họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {
+  it('quyết định 85a, 85b, 85c: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Việc sau họp, Lịch phòng họp, Điểm danh họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {
     const group = navItems.find((i) => i.label === 'Phòng họp')!
     expect(group.children!.map((c) => [c.label, c.path])).toEqual([
       ['Cuộc họp của tôi', '/phong-hop/cua-toi'],
+      ['Việc sau họp', '/phong-hop/viec-sau-hop'],
       ['Lịch phòng họp', '/phong-hop/lich-phong'],
       ['Điểm danh họp', '/phong-hop/diem-danh'],
       ['Duyệt đặt phòng', '/phong-hop/duyet-phong'],
@@ -131,8 +132,8 @@ describe('navigation', () => {
       filterNavItems(navItems, (p) => permissions.includes(p))
         .find((i) => i.label === 'Phòng họp')
         ?.children!.map((c) => c.label)
-    expect(menu(Permissions.MeetingsUse)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Điểm danh họp'])
-    expect(menu(Permissions.MeetingsManage)).toEqual(['Cuộc họp của tôi', 'Lịch phòng họp', 'Điểm danh họp', 'Duyệt đặt phòng', 'Phòng họp và nhóm mời'])
+    expect(menu(Permissions.MeetingsUse)).toEqual(['Cuộc họp của tôi', 'Việc sau họp', 'Lịch phòng họp', 'Điểm danh họp'])
+    expect(menu(Permissions.MeetingsManage)).toEqual(['Cuộc họp của tôi', 'Việc sau họp', 'Lịch phòng họp', 'Điểm danh họp', 'Duyệt đặt phòng', 'Phòng họp và nhóm mời'])
     expect(menu(Permissions.ConsentsRead)).toBeUndefined()
     // Tài khoản màn hình phòng họp (quyết định 85b) không có menu Phòng họp: chỉ dùng trang màn hình.
     expect(menu(Permissions.MeetingsScreen)).toBeUndefined()
