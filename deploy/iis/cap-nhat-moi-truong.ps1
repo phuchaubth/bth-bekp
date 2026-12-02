@@ -15,8 +15,8 @@
     4. Hỏi xác nhận (gõ đúng tên môi trường), hỏi mật khẩu tài khoản migrator (không hiện, không ghi ra file).
     5. Sao lưu CSDL (COPY_ONLY, vào thư mục sao lưu mặc định của SQL Server) và các thư mục ứng dụng đang chạy.
     6. Dừng API (giao diện vẫn chạy: người dùng thấy màn hình "Hệ thống đang bảo trì" vài phút, quyết định 53), cập nhật lược
-       đồ CSDL (efbundle.exe), chép file mới (giữ web.config và thư mục logs; giao diện chỉ dừng vài giây lúc chép file giao
-       diện), chạy lại.
+       đồ CSDL (cap-nhat-csdl.ps1 chạy cap-nhat-csdl.sql của gói, quyết định 83), chép file mới (giữ web.config và thư mục
+       logs; giao diện chỉ dừng vài giây lúc chép file giao diện), chạy lại.
     7. Kiểm tra /health/ready, ghi nhật ký cài đặt (lich-su-cai-dat.csv).
   Không chứa bí mật. Chạy trong Windows PowerShell mở bằng "Run as Administrator" trên máy chủ IIS.
   Hướng dẫn đầy đủ: docs/trien-khai.md, mục 5.10.
@@ -340,7 +340,7 @@ function Invoke-CapNhat {
     if (-not (Test-Path -LiteralPath $giaiNen)) {
         Expand-Archive -LiteralPath $Goi -DestinationPath $giaiNen
     }
-    foreach ($phan in @('ConsentApi', 'ConsentWeb', 'efbundle.exe')) {
+    foreach ($phan in @('ConsentApi', 'ConsentWeb', 'cap-nhat-csdl.ps1', 'cap-nhat-csdl.sql')) {
         if (-not (Test-Path -LiteralPath (Join-Path $giaiNen $phan))) { throw "Gói thiếu $phan (thư mục $giaiNen)." }
     }
     $maCommit = ''
@@ -419,15 +419,10 @@ function Invoke-CapNhat {
         Write-Buoc "5. Dừng API (người dùng thấy màn hình bảo trì), cập nhật lược đồ CSDL"
         Stop-PoolCho $cfg.PoolApi
         if ($coHis) { Stop-PoolCho $cfg.PoolHis }
-        # efbundle đọc chuỗi kết nối từ biến môi trường của tiến trình này (không đưa mật khẩu lên dòng lệnh).
-        $env:ConnectionStrings__Default = $ketNoiMigrator
-        try {
-            & (Join-Path $giaiNen 'efbundle.exe')
-            if ($LASTEXITCODE -ne 0) { throw "efbundle.exe lỗi (mã $LASTEXITCODE). API đang dừng (người dùng thấy màn hình bảo trì); xem mục khôi phục ở docs/trien-khai.md, mục 5.10." }
-        }
-        finally {
-            Remove-Item Env:\ConnectionStrings__Default -ErrorAction SilentlyContinue
-        }
+        # Quyết định 83: script SQL của gói thay efbundle.exe. Gọi trong cùng tiến trình PowerShell nên chuỗi kết nối (có mật
+        # khẩu) không lên dòng lệnh của tiến trình khác; script in các migration đã chạy.
+        & (Join-Path $giaiNen 'cap-nhat-csdl.ps1') -ChuoiKetNoi $ketNoiMigrator
+        if ($LASTEXITCODE -ne 0) { throw "Cập nhật lược đồ CSDL lỗi (cap-nhat-csdl.ps1, mã $LASTEXITCODE). API đang dừng (người dùng thấy màn hình bảo trì); xem mục khôi phục ở docs/trien-khai.md, mục 5.10." }
 
         Write-Buoc "6. Chép file mới (giữ web.config) và khởi động lại"
         Copy-ThuMuc (Join-Path $giaiNen 'ConsentApi') $thuMucApi @('web.config') @('logs')

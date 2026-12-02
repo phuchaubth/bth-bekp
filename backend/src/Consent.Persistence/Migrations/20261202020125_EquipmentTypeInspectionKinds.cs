@@ -23,7 +23,8 @@ namespace Consent.Persistence.Migrations
                 nullable: false,
                 defaultValue: "");
 
-            migrationBuilder.Sql("""
+            // Cột vừa thêm ở trên: bọc EXEC để script SQL idempotent của gói cài biên dịch được trên CSDL chưa có cột (MigrationSql).
+            migrationBuilder.Sql(MigrationSql.Exec("""
                 UPDATE t SET t.InspectionKinds = k.Kinds
                 FROM dbo.EquipmentTypes AS t
                 CROSS APPLY (
@@ -44,7 +45,7 @@ namespace Consent.Persistence.Migrations
                     ) AS x
                 ) AS k
                 WHERE k.Kinds IS NOT NULL;
-                """);
+                """));
         }
 
         /// <inheritdoc />

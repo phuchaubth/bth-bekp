@@ -92,23 +92,32 @@ Chạy [`deploy/sql/01-create-login.sql`](../deploy/sql/01-create-login.sql) b�
 
 ### 4.2. Chạy migration (tạo/nâng cấp lược đồ)
 
-Trên máy build (có .NET SDK 10), tạo **gói migration** chạy được mà không cần SDK trên máy chủ:
+Gói triển khai (mục 5.1) có `cap-nhat-csdl.sql`: script SQL sinh từ các migration, **idempotent** (mỗi migration chỉ chạy khi chưa có trong bảng `__EFMigrationsHistory`, chạy lại không gây hại), mỗi migration trong một giao dịch. Script PowerShell `cap-nhat-csdl.ps1` cạnh nó chạy script này bằng tài khoản `consent_migrator`. Từ gói 124, hai file này thay `efbundle.exe` (quyết định 83, mục 5.29).
+
+Trên máy chủ (hoặc máy quản trị có kết nối tới SQL Server), mở Windows PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Setup\goi-<mã>\cap-nhat-csdl.ps1 -MayChu 'tcp:SQL01,1433' -Csdl ConsentManagement
+```
+
+- Script hỏi mật khẩu `consent_migrator` (không hiện khi gõ, không ghi ra file, không đưa lên dòng lệnh). Mặc định `-MayChu 'tcp:localhost,1433'`, `-Csdl ConsentManagement`, `-TaiKhoan consent_migrator`; môi trường UAT: `-Csdl ConsentManagement_UAT -TaiKhoan consent_migrator_uat`.
+- Script in số migration CSDL đang có, số migration của gói, các migration sẽ chạy; chạy xong in `Đã chạy migration …` từng migration rồi `Xong: CSDL đã cập nhật.` CSDL đã đủ thì in `CSDL đã có đủ migration của gói này, không cần cập nhật. Xong.`
+- Một migration lỗi thì cả migration đó được hoàn tác (giao dịch, `XACT_ABORT ON`), các migration chạy xong trước đó giữ nguyên; script in lỗi và trả mã 1. Sửa nguyên nhân rồi chạy lại.
+- CSDL có migration mà gói không có (đang cài gói cũ hơn bản đang chạy) thì script dừng, không đổi gì.
+- Không cần cài thêm gì: script dùng thư viện SQL Server có sẵn của Windows, chạy được trên Windows PowerShell 5.1 và PowerShell 7.
+
+**Sao lưu CSDL trước mỗi lần nâng cấp.** Không bật `Database__ApplyMigrationsOnStartup` ở môi trường chính thức. Có thể mở `cap-nhat-csdl.sql` bằng SSMS để xem hoặc chạy tay (dòng đầu file đã bật `XACT_ABORT`, `QUOTED_IDENTIFIER`; chạy bằng `sqlcmd` thì thêm `-b -f 65001`).
+
+Tự tạo script trên máy build (có .NET SDK 10) như quy trình đóng gói. Quy trình đóng gói thêm vào đầu file các dòng `SET XACT_ABORT ON`, `SET QUOTED_IDENTIFIER ON`, `SET ANSI_NULLS ON`:
 
 ```bash
 cd backend
 dotnet tool restore
-dotnet tool run dotnet-ef migrations bundle --project src/Consent.Persistence --startup-project src/Consent.Persistence \
-  --configuration Release --self-contained -r win-x64 --output ../artifacts/efbundle.exe
+dotnet tool run dotnet-ef migrations script --idempotent --project src/Consent.Persistence --startup-project src/Consent.Persistence \
+  --configuration Release --output ../artifacts/cap-nhat-csdl.sql
 ```
 
-Trên máy chủ (hoặc máy quản trị có kết nối tới SQL Server), chạy bằng tài khoản `consent_migrator`:
-
-```powershell
-$env:ConnectionStrings__Default = "Server=tcp:SQL01,1433;Database=ConsentManagement;User Id=consent_migrator;Password=…;Encrypt=True;TrustServerCertificate=True"
-.\efbundle.exe --connection $env:ConnectionStrings__Default
-```
-
-Gói migration áp dụng lần lượt các migration còn thiếu (idempotent; chạy lại không gây hại). **Sao lưu CSDL trước mỗi lần nâng cấp.** Không bật `Database__ApplyMigrationsOnStartup` ở môi trường chính thức.
+Migration viết lệnh SQL tay (`migrationBuilder.Sql`) mà lệnh phải đứng đầu lô (`CREATE TRIGGER`, `CREATE VIEW`…) hoặc dùng cột vừa thêm trong cùng migration thì bọc `MigrationSql.Exec(...)`, vì script đặt mỗi migration trong khối `IF NOT EXISTS … BEGIN … END` (test `MigrationScriptTests` chạy script trên SQL Server thật và báo lỗi nếu quên).
 
 ## 5. Hình thức A — IIS + SQL Server có sẵn
 
@@ -121,7 +130,7 @@ Gói migration áp dụng lần lượt các migration còn thiếu (idempotent;
 | `ConsentApi\` | `D:\Apps\ConsentApi` | Đã gồm `web.config` mẫu (`deploy/iis/web.config`) |
 | `ConsentWeb\` | `D:\Apps\ConsentWeb` | Đã gồm `web.config` mẫu (`deploy/iis/web.frontend.config`); thư mục con `huong-dan-su-dung` là ảnh của hướng dẫn sử dụng (trang Hỗ trợ, mục 5.27) |
 | `PatientInfoApi\` | `C:\Apps\PatientInfoApi` | Tùy chọn: API thông tin người bệnh (mục 5.5); đã gồm `web.config` mẫu (`deploy/iis/web.patientinfo.config`) |
-| `efbundle.exe` | Thư mục tạm trên máy chủ | Cập nhật lược đồ CSDL (mục 4.2) |
+| `cap-nhat-csdl.ps1`, `cap-nhat-csdl.sql` | Chạy tại thư mục gói | Cập nhật lược đồ CSDL (mục 4.2); từ gói 124 thay `efbundle.exe` |
 | `sql\` | Máy có SSMS | `01-create-login.sql`, `02-backup.sql`, `03-restore.sql`, `04-patientinfo-reader.sql`, `05-uat-create-login.sql`; `06-xoa-du-lieu-chay-thu.sql` (dùng qua script bên dưới, mục 5.11) |
 | `cap-nhat-moi-truong.ps1` | Chạy tại thư mục gói | Cài gói lên UAT rồi Prod (mục 5.10) |
 | `xoa-du-lieu-chay-thu.ps1` | Chạy tại thư mục gói | Xóa phiếu, báo cáo điều dưỡng chạy thử trước khi dùng thật (mục 5.11) |
@@ -306,7 +315,7 @@ Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL c�
 
 ### 5.6. Gắn phiếu với lượt tiếp nhận (tùy chọn, quyết định 25)
 
-Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nhận, bác sĩ…) **bắt buộc chọn lượt tiếp nhận** của người bệnh trên HIS; số tiếp nhận, thời gian, nơi tiếp nhận và người tiếp nhận được in ở **chân mỗi trang PDF** để đối soát. Cần API thông tin người bệnh (mục 5.5) đang chạy. Bản phát hành có tính năng này kèm migration `AddConsentFormEncounter` (thêm 4 cột, 1 chỉ mục vào bảng phiếu): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`.
+Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nhận, bác sĩ…) **bắt buộc chọn lượt tiếp nhận** của người bệnh trên HIS; số tiếp nhận, thời gian, nơi tiếp nhận và người tiếp nhận được in ở **chân mỗi trang PDF** để đối soát. Cần API thông tin người bệnh (mục 5.5) đang chạy. Bản phát hành có tính năng này kèm migration `AddConsentFormEncounter` (thêm 4 cột, 1 chỉ mục vào bảng phiếu): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 
 1. **Quyền đọc**: cấp thêm `SELECT` cho `patientinfo_reader` trên bảng/view tiếp nhận và các bảng câu truy vấn nối thêm (phòng khám, nhân viên): xem phần *lượt tiếp nhận* cuối `deploy\sql\04-patientinfo-reader.sql`.
 2. **Câu truy vấn lượt tiếp nhận**: một câu `SELECT` trả **các lượt** của một người bệnh trong khoảng thời gian. Tham số: `@PatientCode` và/hoặc `@CitizenId` (như mục 5.5), `@From` (đầu ngày bắt đầu) và `@To` (đầu ngày **sau** ngày kết thúc). Lọc thời gian bằng `>= @From AND < @To`.
@@ -367,19 +376,19 @@ Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nh�
 
 ### 5.7. Báo cáo điều dưỡng hằng ngày (quyết định 31)
 
-Khoa lập "Báo cáo công tác điều dưỡng" mỗi ngày, Phòng Điều dưỡng tổng hợp (menu **Báo cáo điều dưỡng**). Bản phát hành có tính năng này kèm migration `AddNursingReports` (3 bảng mới; thêm quyền `nursingreports.submit` cho vai trò **Điều dưỡng** có sẵn): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khi khởi động, phần mềm tự tạo vai trò mới **Phòng Điều dưỡng**. Bản có quyết định 35 (khoa tự nhập số liệu HIS khi HIS lỗi) kèm thêm migration `AddNursingDepartmentStatistics` (1 bảng mới), chạy cùng cách.
+Khoa lập "Báo cáo công tác điều dưỡng" mỗi ngày, Phòng Điều dưỡng tổng hợp (menu **Báo cáo điều dưỡng**). Bản phát hành có tính năng này kèm migration `AddNursingReports` (3 bảng mới; thêm quyền `nursingreports.submit` cho vai trò **Điều dưỡng** có sẵn): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khi khởi động, phần mềm tự tạo vai trò mới **Phòng Điều dưỡng**. Bản có quyết định 35 (khoa tự nhập số liệu HIS khi HIS lỗi) kèm thêm migration `AddNursingDepartmentStatistics` (1 bảng mới), chạy cùng cách.
 
 Từ quyết định 38, mục VI của báo cáo khoa nhập riêng **số ca nhập khoa từ PK** và **số ca nhập khoa do CK** ngày hôm trước, và bảng tổng hợp mục A có hai cột **Nhập khoa từ PK**, **Nhập khoa do CK** thay cột "Số ca nhập viện ngày hôm trước" (màn hình, PDF, Excel). Không có migration. Báo cáo đã gửi trước khi cài gói chỉ có số tổng: hai cột mới của khoa đó để trống; cần đủ số thì Phòng Điều dưỡng **Trả lại khoa** để khoa nhập lại.
 
 Từ quyết định 44, mục VI của báo cáo khoa có thêm **Số NB người nước ngoài** và **Số ca chuyển khoa ngày hôm trước**. Bảng tổng hợp mục A có thêm cột **Người nước ngoài**, **Chuyển khoa** và cột cuối **Người báo cáo**; cột khoa phòng ghi **mã khoa** (mã khoa/phòng lấy từ HIS, mục 5.9); dưới mỗi mục B–F có dòng người báo cáo; cuối PDF và Excel có chỗ **Phòng Điều dưỡng** ký. Không có migration. Báo cáo đã gửi trước khi cài gói chưa có hai dòng mới: hai cột mới của khoa đó để trống (không ghi 0); cần đủ số thì Phòng Điều dưỡng **Trả lại khoa** để khoa nhập thêm rồi gửi lại.
 
-Từ quyết định 45, Phòng Điều dưỡng xếp **thứ tự** các khoa ở mục A và đặt **tên viết tắt** in thay mã khoa trên bảng tổng hợp (hộp **Khoa báo cáo và số giường**). Bản này kèm migration `AddNursingDepartmentOrderAndShortName` (thêm cột `SortOrder` vào bảng `NursingReportDepartments`, cột `ShortName` vào bảng `Departments`; không đổi dữ liệu cũ): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Sau khi cài, bảng tổng hợp vẫn xếp theo mã khoa và in mã khoa như trước cho tới khi Phòng Điều dưỡng đặt thứ tự, tên viết tắt rồi bấm **Lưu**. Lấy lại danh mục khoa/phòng từ HIS (mục 5.9) không xóa tên viết tắt.
+Từ quyết định 45, Phòng Điều dưỡng xếp **thứ tự** các khoa ở mục A và đặt **tên viết tắt** in thay mã khoa trên bảng tổng hợp (hộp **Khoa báo cáo và số giường**). Bản này kèm migration `AddNursingDepartmentOrderAndShortName` (thêm cột `SortOrder` vào bảng `NursingReportDepartments`, cột `ShortName` vào bảng `Departments`; không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Sau khi cài, bảng tổng hợp vẫn xếp theo mã khoa và in mã khoa như trước cho tới khi Phòng Điều dưỡng đặt thứ tự, tên viết tắt rồi bấm **Lưu**. Lấy lại danh mục khoa/phòng từ HIS (mục 5.9) không xóa tên viết tắt.
 
 Từ quyết định 46, mục VI của báo cáo khoa có thêm **Số NB ngày hôm trước** (điền sẵn bằng Số NB hiện tại của báo cáo đã gửi gần nhất; trước quyết định 69 chỉ khi báo cáo đúng ngày hôm trước đã gửi) và **Số NB hiện tại** do phần mềm tính: Số NB ngày hôm trước + nhập khoa từ PK + nhập khoa do CK − xuất viện − chuyển khoa. Bảng tổng hợp mục A có thêm cột **Số NB ngày hôm trước**. Không có migration. Báo cáo lưu trước khi cài gói giữ Số NB hiện tại khoa đã nhập, cột mới để trống. Ngày đầu sau khi cài, báo cáo mới của khoa được điền sẵn Số NB ngày hôm trước từ báo cáo đã gửi hôm trước (số khoa đã nhập tay); khoa kiểm tra lại trước khi gửi.
 
 Từ quyết định 47, Phòng Điều dưỡng có thêm trang **Dashboard** (menu **Điều dưỡng**): xem số liệu 7, 30 hoặc 90 ngày từ báo cáo các khoa đã gửi. Trang chỉ đọc, dùng quyền `nursingreports.read` có sẵn của vai trò Phòng Điều dưỡng. Không có migration, không cần cấu hình thêm.
 
-Từ quyết định 48, người lập báo cáo của khoa **ủy quyền** cho người khác làm báo cáo của khoa và/hoặc nhập số liệu HIS khi vắng (menu **Điều dưỡng → Ủy quyền báo cáo**). Bản này kèm migration `AddNursingReportDelegations` (bảng mới `NursingReportDelegations`; thêm cột `SubmittedDelegationId` vào bảng `NursingDailyReports`, cột `DelegationId` vào bảng `NursingDepartmentStatistics`; chỉ thêm, không đổi dữ liệu cũ): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Không thêm quyền mới: người được ủy quyền phải có vai trò được quyền `nursingreports.submit` (vai trò **Điều dưỡng** có sẵn) và thuộc một khoa. Phòng Điều dưỡng xem mọi ủy quyền bằng quyền `nursingreports.read` có sẵn; hủy ủy quyền của người khác cần `nursingreports.manage`.
+Từ quyết định 48, người lập báo cáo của khoa **ủy quyền** cho người khác làm báo cáo của khoa và/hoặc nhập số liệu HIS khi vắng (menu **Điều dưỡng → Ủy quyền báo cáo**). Bản này kèm migration `AddNursingReportDelegations` (bảng mới `NursingReportDelegations`; thêm cột `SubmittedDelegationId` vào bảng `NursingDailyReports`, cột `DelegationId` vào bảng `NursingDepartmentStatistics`; chỉ thêm, không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Không thêm quyền mới: người được ủy quyền phải có vai trò được quyền `nursingreports.submit` (vai trò **Điều dưỡng** có sẵn) và thuộc một khoa. Phòng Điều dưỡng xem mọi ủy quyền bằng quyền `nursingreports.read` có sẵn; hủy ủy quyền của người khác cần `nursingreports.manage`.
 
 Từ quyết định 54, mục VI của báo cáo khoa có thêm **Số NB bao phòng** (ngay sau Số NB người nước ngoài) và bảng tổng hợp mục A có thêm cột **Bao phòng** (ngay sau cột Người nước ngoài; màn hình, PDF, Excel; nay 16 cột số). Không có migration. Báo cáo đã gửi trước khi cài gói chưa có dòng mới: cột Bao phòng của khoa đó để trống (không ghi 0); cần đủ số thì Phòng Điều dưỡng **Trả lại khoa** để khoa nhập thêm rồi gửi lại.
 
@@ -445,7 +454,7 @@ Từ quyết định 58, bảng tổng hợp hằng ngày nằm trong **Dashboar
 
 ### 5.8. Dữ liệu theo khoa, tài khoản nhiều khoa (quyết định 41)
 
-Tài khoản khoa nào thấy dữ liệu khoa đó: phiếu, tổng quan, báo cáo thống kê, xuất dữ liệu, báo cáo điều dưỡng (cùng phiếu do mình lập, quyết định 19). **Người bệnh** cũng chia theo khoa: danh sách người bệnh chỉ có người bệnh có phiếu ở khoa mình, phiếu mình lập hoặc hồ sơ mình tạo; tìm **đúng mã người bệnh hoặc đủ 12 số CCCD** thì vẫn ra mọi người bệnh. Bản có tính năng này kèm hai migration: `AddUserDepartments` (1 bảng mới) và `AddPatientCreatedBy` (1 cột mới ở bảng người bệnh); không đổi dữ liệu cũ. Chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khoa hiện có của mỗi tài khoản trở thành **khoa chính**, không phải nhập lại. Hồ sơ người bệnh tạo trước khi cài gói không có người tạo: nhân viên thấy qua phiếu của khoa mình.
+Tài khoản khoa nào thấy dữ liệu khoa đó: phiếu, tổng quan, báo cáo thống kê, xuất dữ liệu, báo cáo điều dưỡng (cùng phiếu do mình lập, quyết định 19). **Người bệnh** cũng chia theo khoa: danh sách người bệnh chỉ có người bệnh có phiếu ở khoa mình, phiếu mình lập hoặc hồ sơ mình tạo; tìm **đúng mã người bệnh hoặc đủ 12 số CCCD** thì vẫn ra mọi người bệnh. Bản có tính năng này kèm hai migration: `AddUserDepartments` (1 bảng mới) và `AddPatientCreatedBy` (1 cột mới ở bảng người bệnh); không đổi dữ liệu cũ. Chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khoa hiện có của mỗi tài khoản trở thành **khoa chính**, không phải nhập lại. Hồ sơ người bệnh tạo trước khi cài gói không có người tạo: nhân viên thấy qua phiếu của khoa mình.
 
 1. **Khoa chính:** *Quản trị → Người dùng → Sửa*, ô **Khoa/phòng chính**: khoa mặc định khi lập phiếu, lập báo cáo điều dưỡng. Tài khoản kiosk chỉ có khoa chính (phiếu làm trên kiosk thuộc khoa này).
 2. **Khoa khác:** nhân viên làm ở nhiều khoa (ví dụ điều dưỡng luân phiên, bác sĩ khám ở hai khoa), chọn thêm ở ô **Khoa/phòng khác** (tối đa 20). Tài khoản thấy dữ liệu của khoa chính và các khoa này; ở Báo cáo, Xuất dữ liệu và Báo cáo điều dưỡng chọn được từng khoa.
@@ -552,7 +561,7 @@ Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ 
 
 **Đưa bản mới lên: UAT trước, Prod sau**
 
-Script [`cap-nhat-moi-truong.ps1`](../deploy/iis/cap-nhat-moi-truong.ps1) có trong gói (cùng thư mục với `efbundle.exe`). Mở **Windows PowerShell bằng Run as Administrator** trên máy chủ IIS:
+Script [`cap-nhat-moi-truong.ps1`](../deploy/iis/cap-nhat-moi-truong.ps1) có trong gói (cùng thư mục với `cap-nhat-csdl.ps1`). Mở **Windows PowerShell bằng Run as Administrator** trên máy chủ IIS:
 
 1. **Lấy gói và mã SHA256** như mục 5.1: tải file `goi-trien-khai-iis-<mã commit>.zip` vào `C:\Setup`, chép mã ở dòng *SHA256 digest of uploaded artifact zip is …* trong log bước *upload-artifact* của GitHub Actions. **So mã trước khi giải nén** (script nằm trong gói, nên phải chắc gói đúng rồi mới chạy), rồi giải nén để lấy script:
 
@@ -568,7 +577,7 @@ Script [`cap-nhat-moi-truong.ps1`](../deploy/iis/cap-nhat-moi-truong.ps1) có tr
    .\cap-nhat-moi-truong.ps1 -MoiTruong UAT -Goi C:\Setup\goi-trien-khai-iis-<mã commit>.zip -Sha256 <mã SHA256>
    ```
 
-   Script lần lượt: kiểm tra mã SHA256 (sai thì dừng, không đổi gì); kiểm tra cấu hình hai môi trường tách biệt (UAT phải `Staging` và có `App__EnvironmentLabel`; Prod phải `Production`, không có nhãn; hai bên không dùng chung CSDL, khóa, thư mục PDF; `web.config` của API không ghi môi trường khác); in số gói đang cài và số gói của gói này (quyết định 67; gói cũ hơn bản đang chạy thì phải gõ thêm `CAI GOI CU`, mục 5.17); hỏi gõ `UAT` để xác nhận và mật khẩu `consent_migrator_uat` (không hiện, không ghi ra file); sao lưu CSDL (`COPY_ONLY`, vào thư mục sao lưu mặc định của SQL Server) và thư mục ứng dụng vào `C:\Backup\Consent\UAT\truoc-<mã>-<thời điểm>`; dừng Application Pool **API** (giao diện vẫn chạy: người dùng thấy màn hình "Hệ thống đang bảo trì" thay vì trang lỗi của IIS, quyết định 53); chạy `efbundle.exe`; chép file mới (giữ `web.config`, thư mục `logs`; giao diện chỉ dừng vài giây trong lúc chép file giao diện); chạy lại API; chờ `/health/ready` báo `Healthy`; ghi một dòng vào `C:\Apps\lich-su-cai-dat.csv`. Máy đang mở phần mềm tự tải lại trang khi API chạy lại.
+   Script lần lượt: kiểm tra mã SHA256 (sai thì dừng, không đổi gì); kiểm tra cấu hình hai môi trường tách biệt (UAT phải `Staging` và có `App__EnvironmentLabel`; Prod phải `Production`, không có nhãn; hai bên không dùng chung CSDL, khóa, thư mục PDF; `web.config` của API không ghi môi trường khác); in số gói đang cài và số gói của gói này (quyết định 67; gói cũ hơn bản đang chạy thì phải gõ thêm `CAI GOI CU`, mục 5.17); hỏi gõ `UAT` để xác nhận và mật khẩu `consent_migrator_uat` (không hiện, không ghi ra file); sao lưu CSDL (`COPY_ONLY`, vào thư mục sao lưu mặc định của SQL Server) và thư mục ứng dụng vào `C:\Backup\Consent\UAT\truoc-<mã>-<thời điểm>`; dừng Application Pool **API** (giao diện vẫn chạy: người dùng thấy màn hình "Hệ thống đang bảo trì" thay vì trang lỗi của IIS, quyết định 53); chạy `cap-nhat-csdl.ps1`; chép file mới (giữ `web.config`, thư mục `logs`; giao diện chỉ dừng vài giây trong lúc chép file giao diện); chạy lại API; chờ `/health/ready` báo `Healthy`; ghi một dòng vào `C:\Apps\lich-su-cai-dat.csv`. Máy đang mở phần mềm tự tải lại trang khi API chạy lại.
 3. **Kiểm thử trên UAT:** người quản lý kiểm thử (vai trò Quản trị, hoặc vai trò được thêm quyền `testing.manage`) vào *Quản trị → Phân công kiểm thử*, phân công từng tính năng mới cho từng người, mỗi người một thời gian (hướng dẫn sử dụng, mục 10). Người kiểm thử làm trên UAT và gửi báo cáo (bắt buộc); trang *Tổng quan* nhắc việc chưa báo cáo.
 4. **Xem kết quả:** khi mọi phân công đã có báo cáo và đạt (hoặc lỗi còn lại được chấp nhận, ghi hướng xử lý), quyết định đưa lên Prod. Bản không đạt: gửi báo cáo (xuất Excel) cho nhóm phát triển, chờ gói sửa, quay lại bước 1 với gói mới.
 5. **Cài lên Prod** (ngoài giờ cao điểm; người dùng thấy màn hình "Hệ thống đang bảo trì" vài phút) **cùng file gói, cùng mã SHA256**. Muốn kiểm tra bản mới trước khi cho mọi người vào: bật **chế độ bảo trì** trước khi chạy script, kiểm tra xong bằng tài khoản quản trị rồi tắt (mục 5.12):
@@ -649,7 +658,7 @@ DELETE FROM dbo.SystemSettings WHERE [Key] LIKE N'Maintenance.%';
 
 ### 5.13. Sổ theo dõi kết quả nội kiểm đường huyết (quyết định 57)
 
-Sổ theo dõi kết quả nội kiểm đường huyết tại giường theo mẫu giấy CT-ĐHTG/BM01 (menu **Nội kiểm**; hướng dẫn sử dụng, mục 11). Bản này kèm migration `AddQualityControlLogs` (5 bảng mới: `QcMeters`, `QcLots`, `QcBooks`, `QcRuns`, `QcDayReviews`; chỉ thêm, không đổi dữ liệu cũ): chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khi khởi động, phần mềm tự tạo vai trò mới **Khoa HSH (nội kiểm)** (mã `LAB_QC`, quyền `qc.review`, `qc.manage`).
+Sổ theo dõi kết quả nội kiểm đường huyết tại giường theo mẫu giấy CT-ĐHTG/BM01 (menu **Nội kiểm**; hướng dẫn sử dụng, mục 11). Bản này kèm migration `AddQualityControlLogs` (5 bảng mới: `QcMeters`, `QcLots`, `QcBooks`, `QcRuns`, `QcDayReviews`; chỉ thêm, không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Khi khởi động, phần mềm tự tạo vai trò mới **Khoa HSH (nội kiểm)** (mã `LAB_QC`, quyền `qc.review`, `qc.manage`).
 
 Sau khi cài, quản trị làm một lần:
 
@@ -668,7 +677,7 @@ Lưu ý: không có lệnh xóa sổ, kết quả hay lần xem xét (ghi sai th
 
 Quản lý thông báo kết quả nguy cấp, thay các sổ giấy ST01, ST02 và sổ Khoa Vi sinh (menu **KQ nguy cấp**; hướng dẫn sử dụng, mục 12).
 
-Bản này kèm migration `AddCriticalResults`: 3 bảng mới `CriticalTests`, `CriticalResults`, `CriticalNotifications` và sequence `CriticalResultNumbers`. Migration chỉ thêm, không đổi dữ liệu cũ. Chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`.
+Bản này kèm migration `AddCriticalResults`: 3 bảng mới `CriticalTests`, `CriticalResults`, `CriticalNotifications` và sequence `CriticalResultNumbers`. Migration chỉ thêm, không đổi dữ liệu cũ. Chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 
 Khi khởi động, phần mềm tự tạo 3 vai trò mới:
 
@@ -762,7 +771,7 @@ Script in bảng từng thư mục `ConsentApi`, `ConsentWeb`, `PatientInfoApi`:
 
 - Khoa cận lâm sàng bấm **Lưu, gọi sau** phải chọn **Khoa nhận**. Khoa nhận được báo ngay trên phần mềm (dải đỏ, chuông, màn hình theo dõi), bấm **Đã nhận thông báo**, bác sĩ ghi hướng xử trí được ngay. Giờ báo là lúc lưu: hạn báo và đồng hồ của bác sĩ tính theo giờ này.
 - Khoa cận lâm sàng gọi sau chỉ để ghi người nhận thông tin: nút **Ghi cuộc gọi** (người nghe máy, giờ gọi, người nhận đọc lại chính xác). Tới khi ghi, hồ sơ có nhãn **Chưa gọi xác nhận**, ở lại bàn làm việc **Khoa tôi báo** kể cả khi đã hoàn tất; sổ ghi **Chưa gọi xác nhận** ở cột người nhận (hướng dẫn sử dụng, mục 12.2, 12.8).
-- Bản này kèm migration `AddCriticalCallConfirmation`: bảng `CriticalNotifications` thêm 4 cột `CalledAtUtc`, `CallRecordedByUserId`, `CallRecordedByName`, `CallRecordedAtUtc`; cột `ReceiverName` cho phép để trống (lần báo trên phần mềm chưa có người nhận). Chỉ thêm, không đổi dữ liệu cũ: các lần báo đã ghi giữ nguyên. Chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi`.
+- Bản này kèm migration `AddCriticalCallConfirmation`: bảng `CriticalNotifications` thêm 4 cột `CalledAtUtc`, `CallRecordedByUserId`, `CallRecordedByName`, `CallRecordedAtUtc`; cột `ReceiverName` cho phép để trống (lần báo trên phần mềm chưa có người nhận). Chỉ thêm, không đổi dữ liệu cũ: các lần báo đã ghi giữ nguyên. Chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 - Không thêm quyền: ghi cuộc gọi dùng quyền `critical.record` có sẵn của vai trò **Khoa cận lâm sàng (KQNC)**. API mới `POST /api/v1/critical-results/{id}/call`; lần báo trên phần mềm có `method` là `App` (tài liệu API, mục 6k).
 - **Quay về gói cũ hơn** sau khi đã có lần báo trên phần mềm: bản cũ không đọc được lần báo `App` (chưa có người nhận). Phải khôi phục bản sao lưu CSDL lúc trước khi cài (mục 5.10), không cài gói cũ đè lên.
 
@@ -780,7 +789,7 @@ Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần.
 
 Menu mới **Thiết bị** (menu trên điện thoại, máy tính bảng ghi đầy đủ **Thiết bị CNTT**): **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Điều chuyển**, **Kiểm kê**, **Thanh lý**, **Danh mục và tham số** (hướng dẫn sử dụng, mục 13). Phân hệ dùng chung đăng nhập, khoa/phòng, người dùng, vai trò của phần mềm; không cần cấu hình thêm trong `appsettings`.
 
-**Migration** (chỉ thêm bảng, chỉ mục, sequence; không đổi dữ liệu cũ), chạy `efbundle.exe` (mục 4.2) trước khi thay thư mục `ConsentApi` (script cập nhật tự chạy):
+**Migration** (chỉ thêm bảng, chỉ mục, sequence; không đổi dữ liệu cũ), chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi` (script cập nhật tự chạy):
 
 | Migration | Thêm |
 |---|---|
@@ -804,7 +813,7 @@ Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** mọi bảng t
 
 Trang **Thiết bị → Tài sản** có thêm nút **Xuất Excel** (theo bộ lọc đang chọn, ai xem được danh sách đều xuất được, khoa chỉ xuất khoa mình) và **Nhập Excel** (Phòng CNTT: tải file mẫu, phần mềm kiểm tra cả file, có lỗi thì không nhập dòng nào). Cấu hình máy có thêm ô **Chi tiết cấu hình** và nút **Lấy cấu hình từ máy** (hướng dẫn sử dụng, mục 13.1). Không cần cấu hình thêm trong `appsettings`, `web.config`.
 
-**Migration** `AddEquipmentConfigurationDetail`: thêm cột `ConfigurationDetail` (`nvarchar(4000)`, cho phép trống) vào bảng `EquipmentAssets`; không đổi dữ liệu cũ. Script cập nhật tự chạy `efbundle.exe` (mục 4.2).
+**Migration** `AddEquipmentConfigurationDetail`: thêm cột `ConfigurationDetail` (`nvarchar(4000)`, cho phép trống) vào bảng `EquipmentAssets`; không đổi dữ liệu cũ. Script cập nhật tự chạy `cap-nhat-csdl.ps1` (mục 4.2).
 
 **File nhập**: Excel `.xlsx` tối đa 1 MB và 1.000 dòng mỗi lần (giới hạn yêu cầu gửi lên 2 MB sẵn có của IIS và Kestrel đã đủ). Excel cũ `.xls` thì mở bằng Excel rồi lưu lại dạng `.xlsx`. Phần mềm chỉ đọc giá trị ô (công thức lấy kết quả đã tính, không chạy), chặn file hỏng hoặc độc (giải nén quá lớn, DTD).
 
@@ -814,7 +823,7 @@ Trang **Thiết bị → Tài sản** có thêm nút **Xuất Excel** (theo bộ
 
 Menu **Thiết bị CNTT** đổi tên thành **Trang thiết bị** và quản lý cả thiết bị y tế: mỗi loại thiết bị có nhóm **CNTT** hoặc **Y tế**; thêm trang **Kiểm định** (lịch kiểm định, hiệu chuẩn, kiểm xạ; ghi kết quả; nhắc quá hạn, không đạt, sắp đến hạn; dải nhắc ở trang Tổng quan) và **Dashboard** (hướng dẫn sử dụng, mục 13.8, 13.9). "Kho Phòng CNTT" đổi thành **Kho thiết bị**; nhóm quyền trên trang *Vai trò và quyền* đổi tên **Trang thiết bị** (mục 5.20 ghi tên cũ). Không cần cấu hình thêm trong `appsettings`, `web.config`.
 
-**Migration** (script cập nhật tự chạy `efbundle.exe`, mục 4.2):
+**Migration** (script cập nhật tự chạy `cap-nhat-csdl.ps1`, mục 4.2):
 
 | Migration | Thay đổi |
 |---|---|
@@ -922,6 +931,21 @@ Sau khi cài, phòng quản lý thiết bị (Phòng CNTT, Phòng VT-TBYT, Phòn
 1. **Trang thiết bị** → **Danh mục và tham số** → **Loại thiết bị**: xem cột **Cần theo dõi** (đã ghi sẵn theo lịch đang có); **Sửa** để đánh dấu thêm cho loại cần mà chưa có lịch nào, ví dụ máy X-quang: Kiểm định, Kiểm xạ; bơm tiêm điện, monitor: Hiệu chuẩn; thang máy: Kiểm định; xe máy: Bảo hiểm bắt buộc; xe ô tô: Kiểm định, Bảo hiểm bắt buộc, Bảo hiểm tự nguyện.
 2. Thẻ **Tham số tài sản**: kiểm tra **Nhắc kiểm định, bảo hiểm trước** (Gần hạn, mặc định 30) và **Báo đến hạn trước** (Đến hạn, mặc định 7), sửa theo quy định của bệnh viện rồi **Lưu tham số**.
 3. **Kiểm định, bảo hiểm** → **Chưa lập lịch**: bấm **Lập lịch** ở từng dòng, nhập hạn theo giấy chứng nhận đang có. Thiết bị không cần (máy dự phòng cất kho lâu ngày) thì lập lịch rồi tạm ngưng theo dõi.
+
+### 5.29. Gói cài không có file .exe (quyết định 83)
+
+Trình duyệt chặn tải gói 123 ("Tệp này chứa phần mềm độc hại hoặc bắt nguồn từ một trang web đáng ngờ"). Lý do: gói có file `.exe` chưa ký số và mỗi gói sinh file `.exe` mới (`efbundle.exe`, `Consent.Api.exe`, `PatientInfo.Api.exe`). Từ gói 124, gói không còn file `.exe` nào:
+
+- Thư mục `ConsentApi`, `PatientInfoApi` không có `Consent.Api.exe`, `PatientInfo.Api.exe` (đóng gói với `UseAppHost=false`). IIS vẫn chạy như cũ vì `web.config` gọi `dotnet .\Consent.Api.dll`, không gọi file `.exe`. Chép đè bằng `robocopy … /MIR` sẽ xóa file `.exe` cũ trong thư mục ứng dụng; việc này không ảnh hưởng gì.
+- Cập nhật lược đồ CSDL bằng `cap-nhat-csdl.ps1` chạy `cap-nhat-csdl.sql` (mục 4.2), thay `efbundle.exe`. `cap-nhat-moi-truong.ps1` (mục 5.10) tự chạy; cài tay thì chạy:
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Setup\goi-<mã>\cap-nhat-csdl.ps1
+  ```
+
+  Kết quả đúng: các dòng `Đã chạy migration …` rồi `Xong: CSDL đã cập nhật.` Gói không có migration mới thì in `CSDL đã có đủ migration của gói này, không cần cập nhật. Xong.`
+- Quy trình đóng gói báo lỗi, không tạo gói, nếu gói có file `.exe`.
+- Không đổi chức năng, không có migration mới. Kết quả cập nhật CSDL như `efbundle.exe`: cùng các migration, cùng lược đồ (test `MigrationScriptTests` so lược đồ hai cách trên SQL Server thật).
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
@@ -1104,7 +1128,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 | Công tắc *Bắt buộc chọn lượt tiếp nhận* ở Cấu hình hệ thống bị khóa (màu xám) | `ConsentApi` chưa cấu hình API thông tin người bệnh | Đặt `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` như mục 5.5 bước 6, rồi `Restart-WebAppPool ConsentApi` |
 | Tra cứu trả 503, hoặc màn hình báo "Chưa kết nối được hệ thống thông tin người bệnh" | API không truy vấn được CSDL bệnh viện, hoặc phần mềm phiếu không gọi được API | Xem Event Log: `Get-WinEvent -LogName Application -MaxEvents 100 \| Where-Object { $_.Message -like '*PatientInfo.Lookup*' -or $_.Message -like '*ApiPatientSource*' } \| Select-Object -First 3 \| Format-List TimeCreated, Message`. Mã lỗi SQL: `18456` sai tài khoản/mật khẩu, `208` sai tên bảng, `207` sai tên cột, `229` thiếu quyền `SELECT`, `53`/`-1` không tới được máy chủ SQL. *API thông tin người bệnh trả mã 401*: khóa của `ConsentApi` khác khóa của `PatientInfoApi` |
 | `/health/ready` trả 503 | Không kết nối được SQL Server | Kiểm tra chuỗi kết nối, tường lửa cổng 1433, chứng chỉ SQL (`TrustServerCertificate`) |
-| `Named Pipes Provider, error: 40` / `The network path was not found` (khi chạy `efbundle.exe` hoặc API) | Không tới được SQL Server: sai tên máy, bản cài theo tên riêng, TCP/IP tắt, tường lửa chặn 1433, dịch vụ SQL chưa chạy | Dùng `Server=tcp:<máy>,1433` (hoặc `<máy>\<TÊN>` + SQL Server Browser); `Get-Service *SQL*`; bật TCP/IP, cổng 1433 trong SQL Server Configuration Manager; `Test-NetConnection <máy-SQL> -Port 1433` |
+| `Named Pipes Provider, error: 40` / `The network path was not found` (khi chạy `cap-nhat-csdl.ps1` hoặc API) | Không tới được SQL Server: sai tên máy, bản cài theo tên riêng, TCP/IP tắt, tường lửa chặn 1433, dịch vụ SQL chưa chạy | Dùng `Server=tcp:<máy>,1433` (hoặc `<máy>\<TÊN>` + SQL Server Browser); `Get-Service *SQL*`; bật TCP/IP, cổng 1433 trong SQL Server Configuration Manager; `Test-NetConnection <máy-SQL> -Port 1433` |
 | `Process should have elevated status to access IIS configuration data`, rồi `Cannot find drive 'IIS'` và `No mapping between account names and security IDs` | PowerShell không chạy bằng quyền quản trị nên không tạo được Application Pool; `icacls` lỗi theo vì tài khoản `IIS AppPool\…` chưa tồn tại | Mở PowerShell bằng *Run as administrator*, chạy lại nguyên khối lệnh |
 | Không đọc được CCCD/PDF, lỗi "không khớp mã băm" sau khôi phục | Đặt sai khóa `FieldEncryptionKey` hoặc thư mục PDF khác thời điểm với CSDL | Đặt lại đúng khóa cũ; khôi phục thư mục PDF cùng thời điểm |
 | Camera không bật khi quét CCCD trên máy tính (khung đen, không báo lỗi) | Lỗi phần mềm ở các gói cài trước ngày 16/11/2026: camera không bao giờ bật (quyết định 34) | Cài gói mới. Từ gói mới, hộp thoại ghi *"Đang mở camera…"* rồi bật camera, hoặc ghi rõ lý do như dòng dưới |
