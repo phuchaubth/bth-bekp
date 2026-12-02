@@ -163,6 +163,9 @@ describe('Điểm danh: tiện ích', () => {
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=0&m=${CODE}`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=1.5&m=${CODE}`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}0`))).toBeNull()
+    // Mã đủ 20 ký tự nhưng không phải số hex (mã giả, gõ tay): bỏ qua, không gửi lên máy chủ.
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${'z'.repeat(20)}`))).toBeNull()
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE.slice(0, 19)}%20`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&m=${CODE}`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(''))).toBeNull()
     expect(parsePunchQr(`https://may-chu.test/cham-cong/diem-danh?k=${WARD}&s=9&m=${CODE}`)).toEqual({ departmentId: WARD, step: 9, code: CODE })
