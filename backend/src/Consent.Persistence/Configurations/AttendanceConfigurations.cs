@@ -20,6 +20,8 @@ internal sealed class AttendanceSymbolConfiguration : IEntityTypeConfiguration<A
         builder.Property(s => s.Category).HasConversion<string>().HasMaxLength(30);
         builder.Property(s => s.Family).HasMaxLength(AttendanceSymbol.CodeMaxLength).UseCollation(Collations.CaseInsensitiveAccentSensitive);
         builder.Property(s => s.DayKind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.FullPeriodBonusRate).HasPrecision(3, 2);
+        builder.Ignore(s => s.NotCountedForBonus);
         builder.HasRowVersion();
     }
 }

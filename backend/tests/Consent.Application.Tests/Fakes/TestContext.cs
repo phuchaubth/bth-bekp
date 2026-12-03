@@ -513,6 +513,19 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    /// <summary>Thu nhập tăng thêm (quyết định 81e): file Excel nhập Mã TCKT đọc qua <see cref="TabularReader"/>.</summary>
+    public BonusService CreateBonusService() => new(
+        new InMemoryBonusRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryPersonnelRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        TabularReader,
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
 
     public AttendanceExportService CreateAttendanceExportService() => new(

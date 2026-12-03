@@ -75,7 +75,15 @@ public sealed partial class AttendanceService(
         try
         {
             symbol = AttendanceSymbol.Create(
-                request.Code, request.Name, request.Category, request.Hazard, request.Family, request.DayKind, request.SortOrder, clock.UtcNow);
+                request.Code,
+                request.Name,
+                request.Category,
+                request.Hazard,
+                request.Family,
+                request.DayKind,
+                request.SortOrder,
+                clock.UtcNow,
+                fullPeriodBonusRate: request.FullPeriodBonusRate);
             if (!request.IsActive)
             {
                 symbol.Update(request.Name, request.Category, request.Hazard, request.Family, request.DayKind, request.SortOrder, false, clock.UtcNow);
@@ -107,6 +115,7 @@ public sealed partial class AttendanceService(
         try
         {
             symbol.Update(request.Name, request.Category, request.Hazard, request.Family, request.DayKind, request.SortOrder, request.IsActive, clock.UtcNow);
+            symbol.SetFullPeriodBonusRate(request.FullPeriodBonusRate, clock.UtcNow);
         }
         catch (DomainException exception)
         {
@@ -765,11 +774,14 @@ public sealed partial class AttendanceService(
     }
 
     private static AttendanceSymbolDto ToDto(AttendanceSymbol s) =>
-        new(s.Id, s.Code, s.Name, s.Category, s.Hazard, s.Family, s.DayKind, s.SortOrder, s.IsActive);
+        new(s.Id, s.Code, s.Name, s.Category, s.Hazard, s.Family, s.DayKind, s.SortOrder, s.IsActive, s.FullPeriodBonusRate);
 
     private static Error SymbolError(DomainException exception) =>
         Error.ValidationField(
-            exception.Message.StartsWith("Mã gốc", StringComparison.Ordinal) || exception.Message.StartsWith("Chọn loại ngày", StringComparison.Ordinal)
+            exception.Message == AttendanceSymbol.FullPeriodRateCategoryMessage
+                || exception.Message.StartsWith("Mức hưởng khi nghỉ cả kỳ", StringComparison.Ordinal)
+                ? "fullPeriodBonusRate"
+                : exception.Message.StartsWith("Mã gốc", StringComparison.Ordinal) || exception.Message.StartsWith("Chọn loại ngày", StringComparison.Ordinal)
                 ? "family"
                 : exception.Message.StartsWith("Mã", StringComparison.Ordinal) ? "code"
                 : exception.Message.Contains("tên", StringComparison.OrdinalIgnoreCase) ? "name"

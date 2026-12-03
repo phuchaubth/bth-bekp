@@ -36,6 +36,16 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// Mức hưởng thu nhập tăng thêm đề xuất cho người nghỉ ký hiệu này cả kỳ, không trừ ngày (quyết định 81e: mặc định thai sản TS,
+    /// dưỡng sức DS, đi học không làm việc H1 là 0,5 tức 50%); null là không áp dụng. Chỉ ký hiệu thuộc nhóm không tính thu nhập tăng
+    /// thêm (<see cref="NotCountedForBonus"/>) mới có; đổi sang nhóm khác thì bỏ.
+    /// </summary>
+    public decimal? FullPeriodBonusRate { get; private set; }
+
+    /// <summary>Thuộc nhóm cộng vào cột "Tổng ngày công không tính TNTT" (đi học không làm việc, nghỉ không lương, hưởng BHXH).</summary>
+    public bool NotCountedForBonus => IsNotCountedForBonus(Category);
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
@@ -49,7 +59,8 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
         AttendanceDayKind dayKind,
         int sortOrder,
         DateTimeOffset nowUtc,
-        Guid? id = null)
+        Guid? id = null,
+        decimal? fullPeriodBonusRate = null)
     {
         var symbol = new AttendanceSymbol(id ?? Guid.CreateVersion7())
         {
@@ -58,7 +69,35 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
             CreatedAtUtc = nowUtc,
         };
         symbol.Set(name, category, hazard, family, dayKind, sortOrder, nowUtc);
+        symbol.SetFullPeriodBonusRate(fullPeriodBonusRate, nowUtc);
         return symbol;
+    }
+
+    /// <summary>Nhóm cột tổng cộng vào "Tổng ngày công không tính TNTT" (cột BV = BR + BT + BU của mẫu).</summary>
+    public static bool IsNotCountedForBonus(AttendanceCategory category) =>
+        category is AttendanceCategory.StudyNoWork or AttendanceCategory.UnpaidLeave or AttendanceCategory.SocialInsurance;
+
+    public const string FullPeriodRateCategoryMessage =
+        "Chỉ ký hiệu thuộc nhóm không tính thu nhập tăng thêm (đi học không làm việc, nghỉ không lương, hưởng BHXH) mới đặt được mức hưởng khi nghỉ cả kỳ.";
+
+    /// <summary>Đặt mức hưởng thu nhập tăng thêm khi nghỉ ký hiệu này cả kỳ (null là không áp dụng).</summary>
+    public void SetFullPeriodBonusRate(decimal? rate, DateTimeOffset nowUtc)
+    {
+        if (rate is { } value)
+        {
+            if (!NotCountedForBonus)
+            {
+                throw new DomainException(FullPeriodRateCategoryMessage);
+            }
+
+            IncomeBonus.EnsureRate(value, "Mức hưởng khi nghỉ cả kỳ");
+        }
+
+        if (FullPeriodBonusRate != rate)
+        {
+            FullPeriodBonusRate = rate;
+            UpdatedAtUtc = nowUtc;
+        }
     }
 
     public void Update(
@@ -141,6 +180,11 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
 
         Name = trimmedName;
         Category = category;
+        if (!IsNotCountedForBonus(category))
+        {
+            FullPeriodBonusRate = null;
+        }
+
         Hazard = hazard;
         Family = normalizedFamily;
         DayKind = dayKind;
@@ -156,11 +200,13 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
         AttendanceCategory Category,
         bool Hazard = false,
         string? Family = null,
-        AttendanceDayKind DayKind = AttendanceDayKind.Any);
+        AttendanceDayKind DayKind = AttendanceDayKind.Any,
+        decimal? FullPeriodBonusRate = null);
 
     /// <summary>
     /// Danh mục mặc định theo trang Ký hiệu của mẫu bảng chấm công bệnh viện, theo thứ tự trang Ký hiệu. Migration
-    /// <c>AddAttendance</c> ghi đúng các dòng này (test tích hợp so khớp). Thứ tự hiển thị là thứ tự trong danh sách.
+    /// <c>AddAttendance</c> ghi đúng các dòng này, <c>AddIncomeBonus</c> đặt mức hưởng khi nghỉ cả kỳ (test tích hợp so khớp). Thứ tự
+    /// hiển thị là thứ tự trong danh sách.
     /// </summary>
     public static IReadOnlyList<Default> Defaults { get; } =
     [
@@ -178,7 +224,7 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
         new(Seed(12), "T16", "Trực từ 16g hôm nay (ngày chấm công) đến 08g00 hôm sau", AttendanceCategory.DutyShift),
         new(Seed(13), "X", "Đi làm hành chính ngày thường", AttendanceCategory.TimeWork),
         new(Seed(14), "H", "Đi học có tham gia công tác", AttendanceCategory.PaidOther),
-        new(Seed(15), "H1", "Đi học KHÔNG tham gia công tác", AttendanceCategory.StudyNoWork),
+        new(Seed(15), "H1", "Đi học KHÔNG tham gia công tác", AttendanceCategory.StudyNoWork, FullPeriodBonusRate: HalfRate),
         new(Seed(16), "ĐH", "Làm việc có độc hại (không thường xuyên)", AttendanceCategory.TimeWork, Hazard: true),
         new(Seed(17), "CK", "Chuyển khoa", AttendanceCategory.NotCounted),
         new(Seed(18), "B", "Nghỉ bù trực 24/24", AttendanceCategory.CompensatoryRest),
@@ -194,14 +240,17 @@ public sealed class AttendanceSymbol : Entity, IAuditableEntity
         new(Seed(28), "NKL", "Nghỉ không hưởng lương", AttendanceCategory.UnpaidLeave),
         new(Seed(29), "O", "Nghỉ ốm hưởng BHXH (bản thân ốm)", AttendanceCategory.SocialInsurance),
         new(Seed(30), "CO", "Nghỉ ốm hưởng BHXH (con ốm, ...)", AttendanceCategory.SocialInsurance),
-        new(Seed(31), "TS", "Nghỉ thai sản hưởng BHXH", AttendanceCategory.SocialInsurance),
-        new(Seed(32), "DS", "Nghỉ dưỡng sức hưởng BHXH", AttendanceCategory.SocialInsurance),
+        new(Seed(31), "TS", "Nghỉ thai sản hưởng BHXH", AttendanceCategory.SocialInsurance, FullPeriodBonusRate: HalfRate),
+        new(Seed(32), "DS", "Nghỉ dưỡng sức hưởng BHXH", AttendanceCategory.SocialInsurance, FullPeriodBonusRate: HalfRate),
         new(Seed(33), "KT", "Khám thai", AttendanceCategory.SocialInsurance),
     ];
 
     /// <summary>Tạo các ký hiệu mặc định (test, dữ liệu mẫu); thứ tự hiển thị theo danh sách.</summary>
     public static IReadOnlyList<AttendanceSymbol> CreateDefaults(DateTimeOffset nowUtc) =>
-        [.. Defaults.Select((d, i) => Create(d.Code, d.Name, d.Category, d.Hazard, d.Family, d.DayKind, (i + 1) * 10, nowUtc, d.Id))];
+        [.. Defaults.Select((d, i) => Create(d.Code, d.Name, d.Category, d.Hazard, d.Family, d.DayKind, (i + 1) * 10, nowUtc, d.Id, d.FullPeriodBonusRate))];
+
+    /// <summary>Mức hưởng mặc định khi nghỉ cả kỳ thai sản, dưỡng sức, đi học không làm việc: 50%.</summary>
+    private const decimal HalfRate = 0.5m;
 
     private static Guid Seed(int number) => Guid.Parse($"01938a00-0000-7000-8000-{number:D12}");
 }

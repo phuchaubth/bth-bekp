@@ -199,6 +199,16 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Đề nghị làm thêm giờ (quyết định 81d).</summary>
     public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
 
+    /// <summary>Nhóm của bảng thu nhập tăng thêm (quyết định 81e).</summary>
+    public DbSet<BonusGroup> BonusGroups => Set<BonusGroup>();
+
+    public DbSet<BonusGroupDepartment> BonusGroupDepartments => Set<BonusGroupDepartment>();
+
+    /// <summary>Bảng thu nhập tăng thêm theo tháng (TH1, TH2).</summary>
+    public DbSet<BonusSheet> BonusSheets => Set<BonusSheet>();
+
+    public DbSet<BonusRow> BonusSheetRows => Set<BonusRow>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();

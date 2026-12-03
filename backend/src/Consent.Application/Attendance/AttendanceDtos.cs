@@ -2,6 +2,10 @@ using Consent.Domain.Attendance;
 
 namespace Consent.Application.Attendance;
 
+/// <summary>
+/// Ký hiệu chấm công. <see cref="FullPeriodBonusRate"/>: mức hưởng thu nhập tăng thêm khi nghỉ ký hiệu này cả kỳ (quyết định 81e; chỉ ký
+/// hiệu thuộc nhóm không tính thu nhập tăng thêm; null là không áp dụng).
+/// </summary>
 public sealed record AttendanceSymbolDto(
     Guid Id,
     string Code,
@@ -11,9 +15,13 @@ public sealed record AttendanceSymbolDto(
     string? Family,
     AttendanceDayKind DayKind,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    decimal? FullPeriodBonusRate = null);
 
-/// <summary>Thêm, sửa ký hiệu (mã chỉ dùng khi thêm: mã không đổi sau khi tạo).</summary>
+/// <summary>
+/// Thêm, sửa ký hiệu (mã chỉ dùng khi thêm: mã không đổi sau khi tạo). <see cref="FullPeriodBonusRate"/> trống là không áp dụng mức hưởng
+/// khi nghỉ cả kỳ.
+/// </summary>
 public sealed record AttendanceSymbolRequest(
     string? Code,
     string? Name,
@@ -22,7 +30,8 @@ public sealed record AttendanceSymbolRequest(
     string? Family,
     AttendanceDayKind DayKind,
     int SortOrder,
-    bool IsActive = true);
+    bool IsActive = true,
+    decimal? FullPeriodBonusRate = null);
 
 public sealed record AttendanceHolidayDto(Guid Id, DateOnly Date, string Name);
 

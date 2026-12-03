@@ -1,3 +1,4 @@
+using Consent.Domain.Attendance;
 using Consent.Domain.Identity;
 using Consent.Domain.Personnel;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Consent.Persistence.Configurations;
 
-/// <summary>Hồ sơ nhân viên (quyết định 78): mỗi tài khoản một hồ sơ, mã nhân viên không trùng (chỉ mục lọc bỏ hồ sơ chưa có mã).</summary>
+/// <summary>
+/// Hồ sơ nhân viên (quyết định 78): mỗi tài khoản một hồ sơ, mã nhân viên, Mã TCKT (quyết định 81e) không trùng (chỉ mục lọc bỏ hồ sơ
+/// chưa có mã); nhóm thu nhập tăng thêm riêng phải là nhóm đang có.
+/// </summary>
 internal sealed class EmployeeProfileConfiguration : IEntityTypeConfiguration<EmployeeProfile>
 {
     public void Configure(EntityTypeBuilder<EmployeeProfile> builder)
@@ -17,9 +21,15 @@ internal sealed class EmployeeProfileConfiguration : IEntityTypeConfiguration<Em
         builder.Property(p => p.Position).HasMaxLength(EmployeeProfile.PositionMaxLength);
         builder.Property(p => p.JobTitle).HasMaxLength(EmployeeProfile.JobTitleMaxLength);
         builder.Property(p => p.LeaveTrack).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.FinanceCode).HasMaxLength(EmployeeProfile.FinanceCodeMaxLength);
+        builder.Property(p => p.BonusRate).HasPrecision(3, 2);
         builder.HasIndex(p => p.UserId).IsUnique();
         builder.HasIndex(p => p.EmployeeCode).IsUnique().HasFilter("[EmployeeCode] IS NOT NULL");
+        builder.HasIndex(p => p.FinanceCode).IsUnique().HasFilter("[FinanceCode] IS NOT NULL");
         builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+        // Xóa nhóm (chỉ khi không nhân viên nào đang chọn, quyết định 81e): hồ sơ của tài khoản đã xóa, tài khoản màn hình còn trỏ tới nhóm thì
+        // về "theo nhóm của khoa/phòng".
+        builder.HasOne<BonusGroup>().WithMany().HasForeignKey(p => p.BonusGroupId).OnDelete(DeleteBehavior.SetNull);
         builder.HasRowVersion();
     }
 }

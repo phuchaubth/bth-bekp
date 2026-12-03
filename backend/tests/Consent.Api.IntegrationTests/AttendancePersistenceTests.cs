@@ -1,3 +1,4 @@
+using System.Globalization;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Consent.Application.Abstractions;
 using Consent.Domain.Attendance;
@@ -30,8 +31,9 @@ public sealed class AttendancePersistenceTests(SqlServerFixture sql)
         {
             var stored = await db.AttendanceSymbols.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync();
             Assert.Equal(
-                AttendanceSymbol.Defaults.Select((d, i) => $"{d.Id}|{d.Code}|{d.Name}|{d.Category}|{d.Hazard}|{d.Family}|{d.DayKind}|{(i + 1) * 10}|True"),
-                stored.Select(s => $"{s.Id}|{s.Code}|{s.Name}|{s.Category}|{s.Hazard}|{s.Family}|{s.DayKind}|{s.SortOrder}|{s.IsActive}"));
+                AttendanceSymbol.Defaults.Select((d, i) => $"{d.Id}|{d.Code}|{d.Name}|{d.Category}|{d.Hazard}|{d.Family}|{d.DayKind}|{(i + 1) * 10}|True|{Rate(d.FullPeriodBonusRate)}"),
+                stored.Select(s => $"{s.Id}|{s.Code}|{s.Name}|{s.Category}|{s.Hazard}|{s.Family}|{s.DayKind}|{s.SortOrder}|{s.IsActive}|{Rate(s.FullPeriodBonusRate)}"));
+            Assert.Equal(["H1", "TS", "DS"], stored.Where(s => s.FullPeriodBonusRate == 0.5m).Select(s => s.Code));
 
             // Đ, ĐH đã có: D, DH là mã khác (phân biệt dấu).
             db.AttendanceSymbols.Add(Symbol("D"));
@@ -138,6 +140,9 @@ public sealed class AttendancePersistenceTests(SqlServerFixture sql)
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         }
     }
+
+    /// <summary>Mức hưởng khi nghỉ cả kỳ (quyết định 81e) dạng chữ, bỏ số 0 thừa (cột decimal(3,2) đọc ra 0,50).</summary>
+    private static string? Rate(decimal? rate) => rate?.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static AttendanceSymbol Symbol(string code) =>
         AttendanceSymbol.Create(code, $"Ký hiệu {code} (giả lập)", AttendanceCategory.TimeWork, false, null, AttendanceDayKind.Any, 999, Now);

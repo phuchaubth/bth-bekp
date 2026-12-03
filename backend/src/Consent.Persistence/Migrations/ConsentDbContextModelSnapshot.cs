@@ -601,6 +601,10 @@ namespace Consent.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .UseCollation("Latin1_General_100_CI_AS");
 
+                    b.Property<decimal?>("FullPeriodBonusRate")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
                     b.Property<bool>("Hazard")
                         .HasColumnType("bit");
 
@@ -629,6 +633,243 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("AttendanceSymbols", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Page")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BonusGroups", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusGroupDepartment", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("GroupId", "DepartmentId");
+
+                    b.HasIndex("DepartmentId")
+                        .IsUnique();
+
+                    b.ToTable("BonusGroupDepartments", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("AutoExcludedDays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<string>("AutoNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("AutoRate")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DepartmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("EditedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EditedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("EmployeeCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("ExcludedDays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<string>("ExcludedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FinanceCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("FullPeriod")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("GroupOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("HiredOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LeftOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("NoteEdited")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Page")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<string>("RateNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SheetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("SheetId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("BonusSheetRows", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusSheet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("BuiltAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("BuiltByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("LockedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LockedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("UnlockReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("UnlockedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UnlockedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("BonusSheets", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.Attendance.DutyRoster", b =>
@@ -4566,10 +4807,21 @@ namespace Consent.Persistence.Migrations
                     b.Property<int>("AnnualLeaveDays")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("BonusGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("BonusRate")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("EmployeeCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FinanceCode")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -4594,6 +4846,9 @@ namespace Consent.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateOnly?>("TerminationDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -4602,9 +4857,15 @@ namespace Consent.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BonusGroupId");
+
                     b.HasIndex("EmployeeCode")
                         .IsUnique()
                         .HasFilter("[EmployeeCode] IS NOT NULL");
+
+                    b.HasIndex("FinanceCode")
+                        .IsUnique()
+                        .HasFilter("[FinanceCode] IS NOT NULL");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -5366,6 +5627,30 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusGroupDepartment", b =>
+                {
+                    b.HasOne("Consent.Domain.Attendance.BonusGroup", null)
+                        .WithMany("Departments")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusRow", b =>
+                {
+                    b.HasOne("Consent.Domain.Attendance.BonusSheet", null)
+                        .WithMany("Rows")
+                        .HasForeignKey("SheetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Consent.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.Attendance.DutyRosterEntry", b =>
                 {
                     b.HasOne("Consent.Domain.Attendance.DutyRoster", null)
@@ -6004,6 +6289,11 @@ namespace Consent.Persistence.Migrations
 
             modelBuilder.Entity("Consent.Domain.Personnel.EmployeeProfile", b =>
                 {
+                    b.HasOne("Consent.Domain.Attendance.BonusGroup", null)
+                        .WithMany()
+                        .HasForeignKey("BonusGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Consent.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -6103,6 +6393,16 @@ namespace Consent.Persistence.Migrations
                     b.Navigation("Marks");
 
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusGroup", b =>
+                {
+                    b.Navigation("Departments");
+                });
+
+            modelBuilder.Entity("Consent.Domain.Attendance.BonusSheet", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("Consent.Domain.Attendance.DutyRoster", b =>

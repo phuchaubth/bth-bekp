@@ -221,6 +221,12 @@ internal sealed class InMemoryStore : IUnitOfWork
     /// <summary>Đề nghị làm thêm giờ (quyết định 81d).</summary>
     public List<OvertimeRequest> OvertimeRequests { get; } = [];
 
+    /// <summary>Nhóm của bảng thu nhập tăng thêm (quyết định 81e).</summary>
+    public List<BonusGroup> BonusGroups { get; } = [];
+
+    /// <summary>Bảng thu nhập tăng thêm theo tháng (quyết định 81e).</summary>
+    public List<BonusSheet> BonusSheets { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
