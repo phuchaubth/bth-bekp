@@ -109,6 +109,7 @@ export function AttendanceGrid({
                     cell.locked ? 'attendance-locked' : '',
                     cell.source === 'Manual' ? 'attendance-manual' : '',
                     cell.source === 'Punch' ? 'attendance-punch' : '',
+                    cell.source === 'Duty' ? 'attendance-duty' : '',
                     selected.has(cellKey(row.userId, index)) ? 'attendance-selected' : '',
                   ]
                     .filter(Boolean)
@@ -119,7 +120,9 @@ export function AttendanceGrid({
                       ? cell.code
                         ? `${symbolName(names, cell.code) ?? cell.code} (theo điểm danh)`
                         : 'Không có điểm danh đủ vào, ra (theo điểm danh)'
-                      : symbolName(names, cell.code)
+                      : cell.source === 'Duty'
+                        ? `${symbolName(names, cell.code) ?? cell.code} (theo lịch trực)`
+                        : symbolName(names, cell.code)
                   return (
                     <td key={index} className={classes || undefined}>
                       {editable && !cell.locked ? (

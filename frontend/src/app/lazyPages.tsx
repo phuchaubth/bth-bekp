@@ -160,6 +160,8 @@ export const PunchSettingsPage = lazy(() =>
 export const AttendanceStationPage = lazy(() =>
   import('../features/attendance/AttendanceStationPage').then((m) => ({ default: m.AttendanceStationPage })),
 )
+// Lịch trực (quyết định 81c).
+export const DutyRosterPage = lazy(() => import('../features/duty/DutyRosterPage').then((m) => ({ default: m.DutyRosterPage })))
 export const LeaveApprovalsPage = lazy(() =>
   import('../features/leave/LeaveApprovalsPage').then((m) => ({ default: m.LeaveApprovalsPage })),
 )

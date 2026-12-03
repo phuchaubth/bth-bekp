@@ -19,8 +19,8 @@ export type AttendanceCategory =
   | 'NotCounted'
 export type AttendanceDayKind = 'Any' | 'Weekday' | 'Weekend' | 'Holiday'
 export type AttendanceHalf = 'Morning' | 'Afternoon'
-/** Punch: ô tính theo điểm danh vào/ra (quyết định 81b). */
-export type AttendanceCellSource = 'Default' | 'Holiday' | 'Leave' | 'Manual' | 'Punch'
+/** Punch: ô tính theo điểm danh vào/ra (quyết định 81b); Duty: theo lịch trực đã duyệt (quyết định 81c). */
+export type AttendanceCellSource = 'Default' | 'Holiday' | 'Leave' | 'Manual' | 'Punch' | 'Duty'
 export type AttendanceSheetStatus = 'Draft' | 'Submitted' | 'Approved'
 export type AttendanceCorrectionPart = 'Morning' | 'Afternoon' | 'WholeDay'
 export type AttendanceCorrectionStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'

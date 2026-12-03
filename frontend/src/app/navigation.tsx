@@ -152,6 +152,12 @@ export const navItems: NavItem[] = [
       // Quyết định 81b: điểm danh vào/ra trên điện thoại; khoa theo dõi điểm danh trong ngày; Phòng TCCB cài đặt, duyệt điện thoại.
       { path: '/cham-cong/diem-danh', label: 'Điểm danh', permission: Permissions.AttendanceSelf },
       { path: '/cham-cong/cua-toi', label: 'Công của tôi', permission: Permissions.AttendanceSelf },
+      // Quyết định 81c: lịch trực tháng (khoa lập, Phòng KHTH duyệt), lịch trực toàn viện, đổi trực, lịch trực của tôi.
+      {
+        path: '/cham-cong/lich-truc',
+        label: 'Lịch trực',
+        permission: [Permissions.AttendanceSelf, Permissions.DutyPlan, Permissions.DutyApprove],
+      },
       {
         path: '/cham-cong/bang',
         label: 'Bảng chấm công',

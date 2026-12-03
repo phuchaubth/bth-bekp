@@ -178,6 +178,23 @@ body {
   box-shadow: inset 0 0 0 2px #1677ff;
 }
 
+/* Ô bảng chấm công điền theo lịch trực đã duyệt (quyết định 81c): chữ nghiêng màu xanh ngọc. */
+.attendance-grid .attendance-duty .attendance-cell {
+  color: #08979c;
+  font-style: italic;
+}
+
+/* Lịch trực: ô trùng ngày với lịch trực khác đã duyệt (nền đỏ nhạt, viền đỏ). */
+.attendance-grid .duty-conflict:not(.attendance-selected) {
+  background: #fff1f0;
+  box-shadow: inset 0 0 0 2px #ff4d4f;
+}
+
+/* Lịch trực: dòng của người đang xem. */
+.attendance-grid .duty-me > .attendance-name {
+  font-weight: 600;
+}
+
 .attendance-day-off > td {
   background: #fafafa;
 }

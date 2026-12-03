@@ -75,6 +75,7 @@ describe('navigation', () => {
     expect(group.children!.map((c) => [c.label, c.path])).toEqual([
       ['Điểm danh', '/cham-cong/diem-danh'],
       ['Công của tôi', '/cham-cong/cua-toi'],
+      ['Lịch trực', '/cham-cong/lich-truc'],
       ['Bảng chấm công', '/cham-cong/bang'],
       ['Theo dõi điểm danh', '/cham-cong/theo-doi-diem-danh'],
       ['Tổng hợp chấm công', '/cham-cong/tong-hop'],
@@ -89,10 +90,11 @@ describe('navigation', () => {
       filterNavItems(navItems, (p) => permissions.includes(p))
         .find((i) => i.label === 'Chấm công, nghỉ phép')!
         .children!.map((c) => c.label)
-    expect(menu(Permissions.AttendanceSelf, Permissions.LeaveRequest)).toEqual(['Điểm danh', 'Công của tôi', 'Đơn nghỉ phép của tôi'])
+    expect(menu(Permissions.AttendanceSelf, Permissions.LeaveRequest)).toEqual(['Điểm danh', 'Công của tôi', 'Lịch trực', 'Đơn nghỉ phép của tôi'])
     expect(menu(Permissions.AttendanceSelf, Permissions.AttendanceDepartment, Permissions.LeaveRequest, Permissions.LeaveApprove)).toEqual([
       'Điểm danh',
       'Công của tôi',
+      'Lịch trực',
       'Bảng chấm công',
       'Theo dõi điểm danh',
       'Đơn nghỉ phép của tôi',
@@ -101,6 +103,7 @@ describe('navigation', () => {
     expect(menu(Permissions.AttendanceSelf, Permissions.AttendanceManage, Permissions.LeaveRequest)).toEqual([
       'Điểm danh',
       'Công của tôi',
+      'Lịch trực',
       'Bảng chấm công',
       'Theo dõi điểm danh',
       'Tổng hợp chấm công',
@@ -111,6 +114,9 @@ describe('navigation', () => {
     // Quyết định 81b: tài khoản màn hình điểm danh không có mục nào trong menu.
     expect(filterNavItems(navItems, (p) => p === Permissions.AttendanceStation).find((i) => i.label === 'Chấm công, nghỉ phép')).toBeUndefined()
     expect(menu(Permissions.LeaveManage)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])
+    // Quyết định 81c: người lập lịch trực, Phòng KHTH thấy Lịch trực kể cả khi tài khoản không có quyền chấm công của mình.
+    expect(menu(Permissions.DutyPlan)).toEqual(['Lịch trực'])
+    expect(menu(Permissions.DutyApprove, Permissions.LeaveRequest)).toEqual(['Lịch trực', 'Đơn nghỉ phép của tôi'])
     // Quyết định 73: Nhật ký hệ thống, Quản trị là mục chung của hệ thống, đứng cuối menu dưới nhãn "Hệ thống"; quyết định 79:
     // Hỗ trợ đứng cuối cùng.
     expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị', 'Hỗ trợ'])

@@ -20,7 +20,7 @@
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
-15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công
+15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công; điểm danh vào/ra; [lịch trực](#lich-truc) (khoa lập, Phòng KHTH duyệt, tự điền vào bảng chấm công, đổi trực, lịch trực toàn viện)
 16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
 17. [Câu hỏi thường gặp](#hoi-dap)
 
@@ -2576,6 +2576,8 @@ Menu **Chấm công, nghỉ phép** (quyết định 81a) thay bảng chấm cô
 | Người chấm công khoa/phòng (quyền `attendance.department`; vai trò **Người chấm công khoa/phòng**, **Trưởng khoa**) | Tạo bảng chấm công của tháng, ghi ô, thêm bớt nhân viên, duyệt đề nghị sửa công, theo dõi xác nhận công và điểm danh, duyệt giải trình, gửi Phòng TCCB, xuất Excel của khoa | **Bảng chấm công**, **Theo dõi điểm danh** |
 | Phòng TCCB (quyền `attendance.manage`; vai trò **Phòng TCCB (chấm công)**) | Xem bảng của mọi khoa, duyệt hoặc trả lại; xuất Excel toàn viện; danh mục ký hiệu, ngày lễ, kỳ chấm công; cơ sở và giờ làm việc, thứ Bảy của khoa/phòng, người được miễn điểm danh, ngày áp dụng điểm danh, duyệt điện thoại | **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Cài đặt điểm danh** |
 | Màn hình điểm danh tại khoa (quyền `attendance.station`; vai trò **Màn hình điểm danh**) | Hiện mã QR điểm danh của khoa/phòng, đổi mỗi 30 giây | Tự mở màn hình mã QR khi đăng nhập |
+| Trưởng khoa, người lập lịch trực khoa/phòng (quyền `duty.plan`; vai trò **Trưởng khoa**, **Người lập lịch trực khoa/phòng**) | Lập lịch trực tháng của khoa/phòng mình, gửi Phòng KHTH duyệt, in lịch của khoa (mục 15.9) | **Lịch trực** |
+| Phòng KHTH (quyền `duty.approve`; vai trò **Phòng KHTH (lịch trực)**) | Duyệt hoặc trả lại lịch trực các khoa; lập, duyệt lịch trực toàn viện; duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký, xuất Excel (mục 15.9) | **Lịch trực** |
 
 Quy ước chung:
 
@@ -2584,6 +2586,7 @@ Quy ước chung:
 - **Điểm danh vào/ra** (quyết định 81b, mục 15.5–15.8): từ ngày Phòng TCCB chọn, ô ngày làm việc của người không được miễn điểm danh tính theo điểm danh: có điểm danh vào và ra thì **X**, không điểm danh thì để trống; ngày chưa đến để trống. Ô người chấm công ghi và ngày nghỉ phép vẫn ưu tiên như trước.
 - Ngày **nghỉ phép năm đã duyệt** (mục 14): ô là **P** và **khóa**, không chấm công, không đề nghị sửa được. Đơn có nửa ngày lẻ (ví dụ 1,5 ngày): đơn không ghi buổi nên nửa ngày lẻ là P buổi sáng, không khóa (người chấm công đổi buổi được).
 - **Ký hiệu trực tự đổi theo ngày**: ghi **T** vào thứ Bảy, Chủ nhật thành **T1**, vào ngày lễ thành **T2** (tương tự N, Đ, HC).
+- **Lịch trực đã duyệt** (quyết định 81c, mục 15.9) tự điền vào bảng chấm công: ngày có ký hiệu trên lịch thì cả hai ô sáng, chiều là ký hiệu đó (thay X, L hoặc ô theo điểm danh). Ô người chấm công ghi tay và ngày nghỉ phép đã duyệt vẫn ưu tiên; người chấm công sửa ô như trước.
 - **Trạng thái bảng**: *Khoa đang chấm* → *Đã gửi Phòng TCCB* (khoa chỉ xem) → *Phòng TCCB đã duyệt* (khóa, giữ số liệu lúc duyệt). Phòng TCCB **trả lại khoa** kèm lý do thì khoa sửa và gửi lại.
 
 ### 15.1. Công của tôi (nhân viên)
@@ -2719,7 +2722,51 @@ Bấm **Chấm công, nghỉ phép → Cài đặt điểm danh**:
    ![Khoa/phòng theo cơ sở và thứ Bảy](huong-dan-su-dung/cc-17-khoa-phong.png)
 5. Thẻ **Miễn điểm danh**: **Thêm người được miễn** (tìm theo họ tên, ghi chú không bắt buộc); **Bỏ miễn** khi không còn miễn.
 
-Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy), lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
+<a id="lich-truc"></a>
+
+### 15.9. Lịch trực
+
+Bấm **Chấm công, nghỉ phép → Lịch trực** (quyết định 81c). Lịch trực tháng của khoa/phòng do trưởng khoa hoặc người được giao lập trên phần mềm, gửi Phòng Kế hoạch tổng hợp (KHTH) duyệt; lịch đã duyệt tự điền vào bảng chấm công; đổi trực qua phần mềm. Phòng KHTH lập thêm lịch trực toàn viện (trực lãnh đạo…) và in lịch trực toàn viện trình Giám đốc ký.
+
+| Ai | Làm gì |
+|---|---|
+| Trưởng khoa, người lập lịch trực khoa/phòng (quyền `duty.plan`) | Lập lịch trực tháng của khoa/phòng mình, gửi Phòng KHTH, in lịch của khoa |
+| Phòng KHTH (quyền `duty.approve`) | Xem lịch mọi khoa/phòng, duyệt hoặc trả lại kèm lý do; lập, duyệt lịch trực toàn viện; duyệt đổi trực; in, xuất lịch trực toàn viện |
+| Mọi nhân viên (quyền `attendance.self`) | Xem lịch trực đã duyệt của khoa/phòng mình và lịch trực toàn viện; xem lịch trực của tôi; đề nghị đổi trực, trả lời đề nghị đổi trực |
+
+Quy ước:
+
+- Lịch trực theo **tháng dương lịch** (ngày 1 đến hết tháng), không theo kỳ chấm công.
+- Mỗi người mỗi ngày **một ký hiệu cả ngày**: ký hiệu trực (**T**, **N**, **Đ**, **HC**, **T16**) hoặc nghỉ bù (**B**, **B1**, **BL**) lấy từ danh mục ký hiệu chấm công (mục 15.4). Ký hiệu trực tự đổi theo ngày như bảng chấm công: ghi **T** vào thứ Bảy, Chủ nhật thành **T1**, vào ngày lễ thành **T2**.
+- **Trạng thái lịch của khoa**: *Khoa đang lập* → *Đã gửi Phòng KHTH* (khoa chỉ xem) → *Phòng KHTH đã duyệt*. Phòng KHTH **trả lại khoa** kèm lý do (trả lại được cả lịch đã duyệt) thì khoa sửa rồi gửi lại. Lịch trực toàn viện: *Phòng KHTH đang lập* → *Phòng KHTH đã duyệt*, không qua bước gửi.
+- Nhân viên chỉ thấy lịch **đã duyệt**. Lịch đã duyệt tự điền vào bảng chấm công (mục 15.2): ô điền từ lịch trực in nghiêng màu xanh ngọc, rê chuột thấy *theo lịch trực*. Lịch bị trả lại thì thôi điền cho đến khi được duyệt lại.
+- Một người không trực hai lịch cùng một ngày: ô trùng ngày với lịch khác đã duyệt (ví dụ người đó đã có trên lịch trực lãnh đạo) tô đỏ, Phòng KHTH chỉ duyệt được lịch khi hết ô trùng.
+
+**Lập lịch trực của khoa (trưởng khoa, người lập lịch trực)**
+
+1. Thẻ **Lịch trực** mở lịch của khoa/phòng chính của tài khoản; chọn tháng ở góc phải, chọn khoa/phòng khác ở ô **Lịch trực**.
+2. Khoa chưa có lịch tháng này: bấm **Lập lịch trực**. Lịch có sẵn nhân viên có khoa/phòng chính là khoa này.
+3. **Xếp lịch**: bấm ô để chọn (giữ **Shift** rồi bấm ô khác để chọn cả vùng; giữ **Ctrl**, máy Mac là **Cmd**, rồi bấm để chọn thêm hoặc bỏ từng ô), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Xóa ô** để trống các ô đã chọn. Cột **Ngày trực**, **Nghỉ bù** đếm theo từng người. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai.
+4. **Điền ca xoay vòng** (ví dụ trực ngày, trực đêm rồi nghỉ bù: N → Đ → B1): chọn các ô (ví dụ cả tháng của ba người), gõ mẫu vào ô **Mẫu ca xoay vòng** (ví dụ `N, Đ, B1`; dấu `-` là ngày để trống), bấm **Điền xoay vòng**. Mỗi người bắt đầu mẫu từ ô chọn đầu tiên của mình. Chọn **Người sau lệch một ngày** thì người thứ hai bắt đầu từ Đ, người thứ ba từ B1: ngày nào cũng đủ N, Đ, B1.
+5. **Người trên lịch**: mũi tên lên, xuống ở cột cuối đổi thứ tự dòng; thùng rác bỏ người khỏi lịch (các ô đã xếp của người đó bị xóa); **Cập nhật nhân viên của khoa** thêm người mới vào khoa; **Thêm người** tìm theo họ tên, tên đăng nhập (mọi khoa/phòng) để thêm người khoa khác trực cùng khoa.
+6. Xếp xong: bấm **Gửi Phòng KHTH**. Sau khi gửi, khoa chỉ xem. Phòng KHTH trả lại thì trang ghi lý do, khoa sửa rồi gửi lại. Lịch chưa gửi lập nhầm: **Xóa lịch** rồi lập lại.
+7. **In lịch trực**: tải PDF lịch của khoa (lịch theo ngày, có chỗ ký người lập lịch, trưởng khoa/phòng, Phòng KHTH).
+
+**Duyệt lịch trực (Phòng KHTH)**
+
+1. Thẻ **Toàn viện** (số trên thẻ là số lịch khoa chờ duyệt): số khoa chưa lập lịch, đang lập, chờ duyệt, đã duyệt; bảng các lịch của tháng (lọc theo trạng thái ở cột **Trạng thái**). Bấm tên lịch để mở.
+2. Lịch đã gửi: bấm **Duyệt**, hoặc **Trả lại khoa** kèm lý do. Lịch còn ô trùng thì nút **Duyệt** mờ, trang liệt kê ô trùng: trả lại khoa sửa, hoặc sửa lịch kia.
+3. **Lập lịch toàn viện**: đặt tên lịch (ví dụ *Trực lãnh đạo*), **Thêm người** ở mọi khoa/phòng, xếp lịch như trên rồi bấm **Duyệt**. Lịch toàn viện đã duyệt cần sửa: **Mở lại để sửa** kèm lý do. **Đổi tên** khi lịch còn đang lập.
+4. **Lịch trực toàn viện theo ngày** (cuối thẻ **Toàn viện**): mỗi ngày gồm người trực (kèm ký hiệu) và người nghỉ bù của mọi lịch đã duyệt. Lịch chưa duyệt chưa có trong lịch trực toàn viện (trang ghi tên các lịch đó). **In PDF** để trình Giám đốc ký (có chỗ ký Phòng KHTH, Giám đốc); **Xuất Excel** (mỗi người mỗi ngày một dòng, lọc, sắp xếp được).
+
+**Lịch của tôi, đổi trực (mọi nhân viên)**
+
+1. Thẻ **Lịch của tôi**: các ngày mình có trên lịch trực đã duyệt của tháng (ký hiệu, lịch nào), số ngày trực, số ngày nghỉ bù. Bấm tên lịch để xem cả lịch.
+2. **Đề nghị đổi trực** (ở thẻ **Lịch của tôi**, **Đổi trực** hoặc trên lịch đã duyệt có mình): chọn lịch, người **Đổi với** (cùng lịch), **Ngày đổi** (chỉ hiện ngày hai người khác ký hiệu: đổi ca cho nhau, hoặc nhường ngày trực cho người ngày đó trống), ghi lý do, bấm **Gửi đề nghị**.
+3. Người được đề nghị thấy số trên menu **Lịch trực** và thẻ **Đổi trực**: bấm **Đồng ý** hoặc **Không đồng ý** (ghi chú không bắt buộc). Đồng ý thì đề nghị chuyển Phòng KHTH.
+4. Phòng KHTH bấm **Duyệt** (ghi chú không bắt buộc) thì hai người đổi ký hiệu của các ngày đó cho nhau trên lịch, bảng chấm công đổi theo; **Không duyệt** phải ghi lý do. Người đề nghị **Rút đề nghị** được khi chưa xử lý xong.
+
+Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy), làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 
 ---
 

@@ -2,6 +2,7 @@ import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, Quest
 import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
+import { useDutyCounts } from '../../api/duty'
 import { useMeetingCounts } from '../../api/meetings'
 import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
@@ -83,22 +84,33 @@ export function AppLayout() {
   // danh; việc sau họp mới giao, sắp đến hạn, quá hạn và việc đã báo xong chờ xác nhận.
   const usesMeetings = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
   const meetingCounts = useMeetingCounts(usesMeetings).data
+  // Quyết định 81c: lịch trực có đề nghị đổi trực chờ tôi trả lời; Phòng KHTH: đổi trực chờ duyệt, lịch khoa chờ duyệt.
+  const usesDuty =
+    hasPermission(Permissions.AttendanceSelf) || hasPermission(Permissions.DutyPlan) || hasPermission(Permissions.DutyApprove)
+  const dutyCounts = useDutyCounts(usesDuty).data
   const badges = useMemo(
     () =>
-      meetingCounts
+      meetingCounts || dutyCounts
         ? {
-            '/phong-hop/cua-toi':
-              meetingCounts.pendingInvitations +
-              meetingCounts.substitutesToDecide +
-              meetingCounts.roomsRejected +
-              meetingCounts.changed +
-              meetingCounts.minutesToApprove +
-              meetingCounts.attendanceToLock,
-            '/phong-hop/viec-sau-hop': meetingCounts.tasksToDo + meetingCounts.tasksToConfirm,
-            '/phong-hop/duyet-phong': meetingCounts.roomRequests,
+            ...(meetingCounts
+              ? {
+                  '/phong-hop/cua-toi':
+                    meetingCounts.pendingInvitations +
+                    meetingCounts.substitutesToDecide +
+                    meetingCounts.roomsRejected +
+                    meetingCounts.changed +
+                    meetingCounts.minutesToApprove +
+                    meetingCounts.attendanceToLock,
+                  '/phong-hop/viec-sau-hop': meetingCounts.tasksToDo + meetingCounts.tasksToConfirm,
+                  '/phong-hop/duyet-phong': meetingCounts.roomRequests,
+                }
+              : {}),
+            ...(dutyCounts
+              ? { '/cham-cong/lich-truc': dutyCounts.swapsToAnswer + dutyCounts.swapsToApprove + dutyCounts.rostersToApprove }
+              : {}),
           }
         : undefined,
-    [meetingCounts],
+    [meetingCounts, dutyCounts],
   )
   const trail = navTrail(visibleItems, pathname)
   // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu
