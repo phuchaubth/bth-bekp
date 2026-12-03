@@ -1107,6 +1107,23 @@ Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** năm bảng l�
 
 Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu bảng chấm công.
 
+### 5.36. Dashboard điểm danh (quyết định 89)
+
+Trang **Chấm công, nghỉ phép → Theo dõi điểm danh** có thêm thẻ **Dashboard**, mở sẵn khi vào trang (hướng dẫn sử dụng, mục 15.7); bảng điểm danh cũ chuyển sang thẻ **Bảng điểm danh**, giữ nguyên.
+
+- **Số liệu trong ngày**, tính theo khoa/phòng chính của nhân viên: phải điểm danh, đã vào, đi trễ, về sớm, chưa điểm danh (kèm số người chưa đến giờ làm), vắng có lý do, tỉ lệ có mặt = đã vào ÷ (phải điểm danh − vắng có lý do). **Vắng có lý do** lấy từ ba nguồn: đơn nghỉ phép đã duyệt, lịch trực đã duyệt, ký hiệu người chấm công ghi trên bảng chấm công của khoa/phòng chính (ký hiệu làm việc như X không tính).
+- **Toàn viện** (Phòng TCCB, Ban Giám đốc): ô tổng và bảng các khoa/phòng, bấm tên khoa/phòng xem chi tiết. **Một khoa/phòng**: nhân viên theo nhóm, bấm ô số liệu để lọc; giải trình chờ duyệt (người chấm công, Trưởng khoa, Phòng TCCB). Cả hai có xu hướng 7 ngày (hai biểu đồ nhỏ) và nhật ký điểm danh mới nhất ở trên (300 lượt mới nhất).
+- **Hôm nay tự cập nhật mỗi 15 giây** (xu hướng 7 ngày mỗi 60 giây); ngày đã qua không tự cập nhật; không chọn được ngày tương lai. Không có nút xuất Excel.
+
+**Không có migration**, không có tham số cấu hình mới; Dashboard chỉ đọc các bảng đang có (điểm danh, bảng chấm công, nghỉ phép, lịch trực), không ghi thêm dữ liệu. Mỗi trình duyệt đang mở Dashboard của hôm nay gọi máy chủ 4 lần mỗi phút; thẻ Bảng điểm danh, trang khác, ngày đã qua không gọi.
+
+Quyền mới (nhóm **Chấm công** ở *Vai trò và quyền*): `attendance.overview` (*Ban Giám đốc: xem dashboard chấm công toàn viện và từng khoa/phòng*). Vai trò hệ thống mới tự tạo khi khởi động: **Ban Giám đốc (chấm công)** (`attendance.overview`, `attendance.self`, `leave.request`, `meetings.use`): chỉ xem Dashboard, không xem bảng điểm danh, bảng chấm công, không duyệt giải trình. Người chấm công, Trưởng khoa (`attendance.department`), Phòng TCCB (`attendance.manage`) xem Dashboard bằng quyền đang có, không cần thêm.
+
+Sau khi cài, quản trị (mục 8.1, 8.3 của hướng dẫn sử dụng):
+
+1. *Người dùng*: mở tài khoản của từng thành viên Ban Giám đốc cần xem, gán thêm vai trò **Ban Giám đốc (chấm công)** (giữ các vai trò đang có, ví dụ **Giám đốc (nghỉ phép)**), lưu.
+2. Người đó đăng xuất, đăng nhập lại; mở **Chấm công, nghỉ phép → Theo dõi điểm danh**: Dashboard mở sẵn **Toàn viện**, không có thẻ Bảng điểm danh.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

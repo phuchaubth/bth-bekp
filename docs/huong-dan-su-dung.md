@@ -143,7 +143,7 @@ Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo đi�
 
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
-Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15). Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này. Vai trò **Người lập lịch trực khoa/phòng** thấy **Lịch trực** (lập lịch của khoa mình), **Điểm danh**, **Công của tôi**; vai trò **Phòng KHTH (lịch trực)** thấy **Lịch trực** (duyệt lịch mọi khoa, lịch trực toàn viện, đổi trực) và các mục của nhân viên (mục 15.9). Máy đã cài trước khi có lịch trực: vai trò **Trưởng khoa** giữ nguyên quyền, quản trị thêm quyền `duty.plan` ở *Vai trò và quyền* thì trưởng khoa mới lập được lịch trực.
+Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Theo dõi điểm danh**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15); vai trò **Ban Giám đốc (chấm công)** thấy **Điểm danh**, **Công của tôi**, **Lịch trực**, **Theo dõi điểm danh** (chỉ thẻ Dashboard: toàn viện và từng khoa/phòng, mục 15.7), **Đơn nghỉ phép của tôi**. Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này. Vai trò **Người lập lịch trực khoa/phòng** thấy **Lịch trực** (lập lịch của khoa mình), **Điểm danh**, **Công của tôi**; vai trò **Phòng KHTH (lịch trực)** thấy **Lịch trực** (duyệt lịch mọi khoa, lịch trực toàn viện, đổi trực) và các mục của nhân viên (mục 15.9). Máy đã cài trước khi có lịch trực: vai trò **Trưởng khoa** giữ nguyên quyền, quản trị thêm quyền `duty.plan` ở *Vai trò và quyền* thì trưởng khoa mới lập được lịch trực.
 
 Vai trò **Phòng HCQT (phòng họp)** thấy thêm **Phòng họp** → **Duyệt đặt phòng**, **Phòng họp và nhóm mời** (mục 16). Máy đã cài trước khi có phòng họp: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền `meetings.use` cho các vai trò nhân viên ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Phòng họp**.
 
@@ -2573,8 +2573,9 @@ Menu **Chấm công, nghỉ phép** (quyết định 81a) thay bảng chấm cô
 | Ai | Làm gì | Ở đâu (menu **Chấm công, nghỉ phép**) |
 |---|---|---|
 | Mọi nhân viên (quyền `attendance.self`) | Điểm danh vào/ra trên điện thoại, xem công của mình, xác nhận công hằng ngày, giải trình đi trễ, về sớm, đề nghị sửa công | **Điểm danh**, **Công của tôi** |
-| Người chấm công khoa/phòng (quyền `attendance.department`; vai trò **Người chấm công khoa/phòng**, **Trưởng khoa**) | Tạo bảng chấm công của tháng, ghi ô, thêm bớt nhân viên, duyệt đề nghị sửa công và giải trình của người khác trong khoa (không tự duyệt của mình), theo dõi xác nhận công và điểm danh, gửi Phòng TCCB, xuất Excel của khoa | **Bảng chấm công**, **Theo dõi điểm danh** |
-| Phòng TCCB (quyền `attendance.manage`; vai trò **Phòng TCCB (chấm công)**) | Xem bảng của mọi khoa, duyệt hoặc trả lại; duyệt giải trình, đề nghị sửa công của người chấm công khoa/phòng và Trưởng khoa; xuất Excel toàn viện; danh mục ký hiệu, ngày lễ, kỳ chấm công; cơ sở và giờ làm việc, thứ Bảy của khoa/phòng, người được miễn điểm danh, ngày áp dụng điểm danh, duyệt điện thoại | **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Cài đặt điểm danh** |
+| Người chấm công khoa/phòng (quyền `attendance.department`; vai trò **Người chấm công khoa/phòng**, **Trưởng khoa**) | Tạo bảng chấm công của tháng, ghi ô, thêm bớt nhân viên, duyệt đề nghị sửa công và giải trình của người khác trong khoa (không tự duyệt của mình), theo dõi xác nhận công và điểm danh (Dashboard của khoa), gửi Phòng TCCB, xuất Excel của khoa | **Bảng chấm công**, **Theo dõi điểm danh** |
+| Phòng TCCB (quyền `attendance.manage`; vai trò **Phòng TCCB (chấm công)**) | Xem bảng của mọi khoa, duyệt hoặc trả lại; duyệt giải trình, đề nghị sửa công của người chấm công khoa/phòng và Trưởng khoa; xuất Excel toàn viện; danh mục ký hiệu, ngày lễ, kỳ chấm công; cơ sở và giờ làm việc, thứ Bảy của khoa/phòng, người được miễn điểm danh, ngày áp dụng điểm danh, duyệt điện thoại | **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Theo dõi điểm danh** (Dashboard toàn viện), **Cài đặt điểm danh** |
+| Ban Giám đốc (quyền `attendance.overview`; vai trò **Ban Giám đốc (chấm công)**) | Xem Dashboard điểm danh toàn viện và từng khoa/phòng (chỉ xem; không xem bảng chấm công, không duyệt giải trình) | **Theo dõi điểm danh** (mục 15.7) |
 | Màn hình điểm danh tại khoa (quyền `attendance.station`; vai trò **Màn hình điểm danh**) | Hiện mã QR điểm danh của khoa/phòng, đổi mỗi 30 giây | Tự mở màn hình mã QR khi đăng nhập |
 | Trưởng khoa, người lập lịch trực khoa/phòng (quyền `duty.plan`; vai trò **Trưởng khoa**, **Người lập lịch trực khoa/phòng**) | Lập lịch trực tháng của khoa/phòng mình, gửi Phòng KHTH duyệt, in lịch của khoa (mục 15.9) | **Lịch trực** |
 | Phòng KHTH (quyền `duty.approve`; vai trò **Phòng KHTH (lịch trực)**) | Duyệt hoặc trả lại lịch trực các khoa; lập, duyệt lịch trực toàn viện; duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký, xuất Excel (mục 15.9) | **Lịch trực** |
@@ -2697,17 +2698,45 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 
 ![Màn hình mã QR điểm danh tại khoa trên máy tính bảng](huong-dan-su-dung/cc-09-man-hinh-qr.png)
 
-### 15.7. Theo dõi điểm danh và giải trình (người chấm công)
+### 15.7. Theo dõi điểm danh: Dashboard, bảng điểm danh và giải trình
 
-1. Bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**. Trang mở sẵn khoa/phòng chính của tài khoản và ngày hôm nay. Đổi khoa/phòng ở ô **Khoa/Phòng** góc phải trên: người chấm công chọn được các khoa/phòng của tài khoản, Phòng TCCB chọn được mọi khoa/phòng. Đổi ngày ở ô bên cạnh.
-2. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này, kể cả tài khoản có vai trò **Quản trị hệ thống**; không có tài khoản chỉ dùng cho màn hình. Người khoa khác được thêm vào bảng chấm công của khoa (nút **Thêm nhân viên**) có tên ở trang này khi chọn khoa/phòng chính của người đó. Mỗi dòng có giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
-3. **Giải trình chờ duyệt** (dưới bảng): bấm **Chấp nhận** (ghi chú không bắt buộc) hoặc **Không chấp nhận** (phải ghi lý do). Người duyệt:
+Người xem: người chấm công, Trưởng khoa (các khoa/phòng của tài khoản); Phòng TCCB (toàn viện và mọi khoa/phòng); Ban Giám đốc có vai trò **Ban Giám đốc (chấm công)** (toàn viện và mọi khoa/phòng, chỉ xem số liệu).
+
+1. Bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**. Trang có hai thẻ: **Dashboard** (mở sẵn) và **Bảng điểm danh**. Ban Giám đốc chỉ có Dashboard, không xem bảng điểm danh và giải trình.
+2. Ô **Khoa/Phòng** góc phải trên: người chấm công, Trưởng khoa mở sẵn khoa/phòng chính của tài khoản và chọn được các khoa/phòng của tài khoản; Phòng TCCB, Ban Giám đốc mở sẵn **Toàn viện** và chọn được từng khoa/phòng. Ô ngày bên cạnh mở sẵn hôm nay, chọn được ngày đã qua, không chọn được ngày tương lai. Hai thẻ dùng chung khoa/phòng và ngày; thẻ **Bảng điểm danh** luôn xem một khoa/phòng (đang chọn Toàn viện thì mở khoa/phòng chính của tài khoản, không có thì khoa/phòng đầu danh sách).
+
+**Thẻ Dashboard** (quyết định 89):
+
+3. Dòng đầu ghi khoa/phòng (hoặc **Toàn viện**) và ngày. Xem hôm nay: *Tự cập nhật mỗi 15 giây · Cập nhật lúc …*, số liệu và nhật ký tự làm mới, không cần tải lại trang. Xem ngày đã qua: *Ngày đã qua, không tự cập nhật*.
+4. Bảy ô số liệu, tính theo **khoa/phòng chính** của nhân viên:
+   - **Phải điểm danh**: nhân viên có ngày làm việc, trừ người được miễn điểm danh; Chủ nhật, ngày lễ, thứ Bảy khoa/phòng không làm thì không ai phải điểm danh. Dòng nhỏ ghi tổng số nhân viên.
+   - **Đã vào**: có ít nhất một lượt điểm danh trong ngày. **Đi trễ**, **Về sớm**: trong số đã vào, trễ hoặc sớm quá số phút cho phép (mục 15.8).
+   - **Vắng có lý do**: không điểm danh và buổi phải làm nào cũng có lý do: **đơn nghỉ phép đã duyệt**, **lịch trực đã duyệt** (trực, nghỉ bù…) hoặc **ký hiệu người chấm công ghi** trên bảng chấm công (ốm, công tác, học…; ký hiệu làm việc như X không phải lý do vắng). Người vắng có lý do không tính là chưa điểm danh.
+   - **Chưa điểm danh**: phải điểm danh mà chưa có lượt nào, không có lý do vắng. Dòng nhỏ ghi số người **chưa đến giờ làm** (ví dụ người chỉ làm buổi chiều, xem lúc 9 giờ sáng).
+   - **Tỉ lệ có mặt** = Đã vào ÷ (Phải điểm danh − Vắng có lý do).
+5. Hai biểu đồ 7 ngày đến ngày đang xem: **Tỉ lệ có mặt**; số người **Đi trễ**, **Về sớm**. Ngày không ai phải điểm danh không có số. Rê chuột lên điểm để xem chi tiết; bấm **Xem bảng** để đọc số từng ngày.
+6. Xem **Toàn viện**: bảng **Các khoa/phòng** ghi phải điểm danh, đã vào, đi trễ, về sớm, chưa điểm danh (kèm số người chưa đến giờ), vắng có lý do, % có mặt; bấm tiêu đề cột để sắp xếp. **Bấm tên khoa/phòng** để xem chi tiết khoa đó; bấm **Xem toàn viện** để quay lại.
+7. Xem một khoa/phòng: nhân viên theo nhóm **Chưa điểm danh**, **Đi trễ**, **Về sớm**, **Vắng có lý do** (ghi lý do, ví dụ *Cả ngày: Phép năm (đơn nghỉ phép)*, *Sáng: Công tác (người chấm công ghi)*), **Đã vào**, **Không phải điểm danh**. Bấm một ô số liệu để chỉ xem nhóm đó; bấm lại ô đó, ô **Phải điểm danh** hoặc **Xem tất cả** để xem lại mọi nhóm.
+8. **Giải trình chờ duyệt** (người chấm công, Trưởng khoa, Phòng TCCB): duyệt ngay trên Dashboard như ở thẻ Bảng điểm danh (bước 11). Xem một khoa/phòng thì có giải trình của nhân viên khoa/phòng đó; xem toàn viện thì có giải trình mình được duyệt.
+9. **Nhật ký điểm danh**: mọi lượt điểm danh trong ngày, **mới nhất ở trên**: giờ, nhân viên (xem toàn viện thì thêm khoa/phòng chính), **Vào** hoặc **Ra** (lượt đầu tiên trong ngày là Vào), nơi điểm danh (*Quét mã QR tại* khoa/phòng nào, hoặc *Bấm trên điện thoại*), **Trễ … phút** ở lượt vào, **Sớm … phút** ở lượt ra cuối khi quá số phút cho phép. Trang hiện 300 lượt mới nhất (ghi tổng số lượt của ngày).
+
+![Dashboard điểm danh của khoa: ô số liệu, xu hướng 7 ngày, nhân viên theo nhóm](huong-dan-su-dung/cc-18-dashboard-khoa.png)
+
+![Dashboard điểm danh toàn viện (tài khoản Ban Giám đốc, chỉ có thẻ Dashboard): bảng các khoa/phòng và nhật ký điểm danh](huong-dan-su-dung/cc-19-dashboard-toan-vien.png)
+
+Phòng TCCB chưa chọn ngày áp dụng điểm danh, hoặc ngày đang xem trước ngày áp dụng: Dashboard vẫn tính theo các lượt điểm danh đã ghi và ghi rõ số liệu chỉ để theo dõi (bảng chấm công ngày đó không tính theo điểm danh).
+
+**Thẻ Bảng điểm danh:**
+
+10. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này, kể cả tài khoản có vai trò **Quản trị hệ thống**; không có tài khoản chỉ dùng cho màn hình. Người khoa khác được thêm vào bảng chấm công của khoa (nút **Thêm nhân viên**) có tên ở trang này khi chọn khoa/phòng chính của người đó. Mỗi dòng có giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
+11. **Giải trình chờ duyệt** (dưới bảng): bấm **Chấp nhận** (ghi chú không bắt buộc) hoặc **Không chấp nhận** (phải ghi lý do). Người duyệt:
    - Giải trình của nhân viên: người chấm công, Trưởng khoa của khoa/phòng chính của nhân viên.
    - Giải trình của người chấm công, Trưởng khoa: người chấm công khác, Trưởng khoa của khoa/phòng đó, hoặc Phòng TCCB. Khoa chỉ có một người chấm công vẫn có người duyệt.
    - Không ai duyệt được giải trình của chính mình: dòng của bạn không có nút, chỉ ghi *Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.*
 
-![Theo dõi điểm danh của khoa trong ngày và giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
-4. Trên **Bảng chấm công** của khoa, ô tính theo điểm danh có gạch chân chấm (rê chuột: *theo điểm danh*); cột **Điểm danh** ghi số lần trễ, sớm chưa được chấp nhận giải trình và số ngày thiếu điểm danh chưa sửa công (rê chuột xem chi tiết). Ghi ký hiệu vào ô (CT, H, T…) vẫn thay ô theo điểm danh như trước.
+![Thẻ Bảng điểm danh: điểm danh trong ngày của khoa và giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
+
+12. Trên **Bảng chấm công** của khoa, ô tính theo điểm danh có gạch chân chấm (rê chuột: *theo điểm danh*); cột **Điểm danh** ghi số lần trễ, sớm chưa được chấp nhận giải trình và số ngày thiếu điểm danh chưa sửa công (rê chuột xem chi tiết). Ghi ký hiệu vào ô (CT, H, T…) vẫn thay ô theo điểm danh như trước.
 
 ![Bảng chấm công theo điểm danh: ô X gạch chân là theo điểm danh, ô trống là thiếu điểm danh](huong-dan-su-dung/cc-14-bang-cham-cong-diem-danh.png)
 
@@ -3115,6 +3144,12 @@ Làm lần lượt:
 3. Tài khoản có vai trò **Quản trị hệ thống**, hoặc có thêm vai trò màn hình (ví dụ **Màn hình điểm danh**): bản cũ bỏ sót các tài khoản này ở trang Theo dõi điểm danh. Bảng chấm công vẫn giữ người đã có tên trên bảng từ trước, nên vẫn thấy tên. Đã sửa; sau khi cài bản sửa, tài khoản có tên ngay ở trang Theo dõi điểm danh.
 
 Bản cũ mở sẵn khoa/phòng đầu danh sách theo tên, nên Phòng TCCB và người xem nhiều khoa/phòng dễ xem nhầm khoa khác. Bản sửa mở sẵn khoa/phòng chính của tài khoản, như trang **Bảng chấm công**.
+
+**Ban Giám đốc muốn xem tình hình điểm danh toàn viện?**
+Nhờ quản trị mở tài khoản ở **Quản trị → Người dùng**, gán thêm vai trò **Ban Giám đốc (chấm công)** (giữ các vai trò đang có), lưu. Đăng nhập lại, bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**: Dashboard mở sẵn **Toàn viện**, bấm tên khoa/phòng để xem chi tiết (mục 15.7). Vai trò này chỉ xem số liệu: không xem bảng chấm công, không duyệt giải trình.
+
+**Dashboard ghi người nghỉ phép, đi trực là chưa điểm danh?**
+Người vắng có lý do không tính là chưa điểm danh khi **mọi buổi phải làm** đều có lý do: đơn nghỉ phép **đã duyệt**, lịch trực **đã duyệt**, hoặc ký hiệu người chấm công đã ghi trên **Bảng chấm công** của khoa/phòng chính (ốm, công tác, học…). Đơn còn chờ duyệt, lịch trực chưa duyệt, nghỉ nửa ngày mà buổi kia không điểm danh, hoặc ghi ký hiệu ở bảng của khoa khác thì người đó vẫn là chưa điểm danh. Duyệt đơn, duyệt lịch hoặc ghi ký hiệu xong, Dashboard đổi ở lần tự cập nhật sau (15 giây).
 
 **Giải trình, đề nghị sửa công của mình không có nút Chấp nhận, Duyệt?**
 Không ai tự duyệt được giải trình đi trễ, về sớm hay đề nghị sửa công của chính mình. Dòng của bạn ghi *Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.* Báo người chấm công khác hoặc Trưởng khoa của khoa/phòng duyệt. Khoa chỉ có một người chấm công thì báo Phòng TCCB: Phòng TCCB duyệt được giải trình, đề nghị của người chấm công và Trưởng khoa (không duyệt của nhân viên khác, việc đó của khoa).
