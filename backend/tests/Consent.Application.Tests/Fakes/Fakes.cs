@@ -198,6 +198,10 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<AttendanceSheet> AttendanceSheets { get; } = [];
 
+    public List<DutyRoster> DutyRosters { get; } = [];
+
+    public List<DutySwapRequest> DutySwapRequests { get; } = [];
+
     public List<AttendanceConfirmation> AttendanceConfirmations { get; } = [];
 
     public List<AttendanceCorrection> AttendanceCorrections { get; } = [];

@@ -90,6 +90,18 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
                 .Select(r => new AttendanceLeave(r.UserId, r.FromDate, r.ToDate, r.Days)),
         ]);
 
+    public Task<IReadOnlyList<AttendanceDutyDay>> ListApprovedDutiesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceDutyDay>>(
+        [
+            .. store.DutyRosters.Where(r => r.Status == DutyRosterStatus.Approved)
+                .OrderBy(r => r.ApprovedAtUtc)
+                .ThenBy(r => r.Id)
+                .SelectMany(r => r.Entries)
+                .Where(e => userIds.Contains(e.UserId) && e.Date >= from && e.Date <= to)
+                .Select(e => new AttendanceDutyDay(e.UserId, e.Date, e.Code)),
+        ]);
+
     public Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AttendanceConfirmation>>(

@@ -51,6 +51,13 @@ public interface IAttendanceRepository
     Task<IReadOnlyList<AttendanceLeave>> ListApprovedLeavesAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Ô lịch trực đã duyệt (quyết định 81c) của các tài khoản trong khoảng ngày, lịch duyệt trước đứng trước (trùng ngày thì lịch duyệt
+    /// sau ghi đè khi điền bảng chấm công).
+    /// </summary>
+    Task<IReadOnlyList<AttendanceDutyDay>> ListApprovedDutiesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
     /// <summary>Xác nhận công của các tài khoản trong khoảng ngày.</summary>
     Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);

@@ -595,6 +595,22 @@ public sealed partial class AttendanceService(
             await PunchSummariesAsync(sheet, rows, book, calendar, cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// Ô lịch trực đã duyệt (quyết định 81c) điền sẵn vào bảng: ký hiệu có biến thể theo ngày đổi sang biến thể đúng loại ngày theo danh
+    /// mục ngày nghỉ hiện tại (ngày lễ thêm sau khi duyệt lịch vẫn ra đúng ký hiệu ngày lễ).
+    /// </summary>
+    private async Task<IReadOnlyList<AttendanceDutyDay>> DutiesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        DateOnly from,
+        DateOnly to,
+        AttendanceCalendar calendar,
+        AttendanceSymbolCatalog catalog,
+        CancellationToken cancellationToken) =>
+    [
+        .. (await attendance.ListApprovedDutiesAsync(userIds, from, to, cancellationToken).ConfigureAwait(false))
+            .Select(d => d with { Code = catalog.ResolveForDay(d.Code, calendar.DayKind(d.Date)) ?? d.Code }),
+    ];
+
     private async Task<IReadOnlyList<AttendanceRowDto>> RowsAsync(AttendanceSheet sheet, CancellationToken cancellationToken)
     {
         var staff = await attendance.ListStaffAsync(sheet.MemberIds, cancellationToken).ConfigureAwait(false);
@@ -609,8 +625,9 @@ public sealed partial class AttendanceService(
         var calendar = await CalendarAsync(sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
         var catalog = new AttendanceSymbolCatalog(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
         var leaves = await attendance.ListApprovedLeavesAsync(members, sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
+        var duties = await DutiesAsync(members, sheet.FromDate, sheet.ToDate, calendar, catalog, cancellationToken).ConfigureAwait(false);
         var staff = staffList.ToDictionary(s => s.UserId);
-        var grid = AttendanceGrid.Build(sheet.FromDate, sheet.ToDate, members, sheet.Marks, calendar, leaves, DefaultCodes, book);
+        var grid = AttendanceGrid.Build(sheet.FromDate, sheet.ToDate, members, sheet.Marks, calendar, leaves, DefaultCodes, book, duties);
         return
         [
             .. members.Select(userId =>

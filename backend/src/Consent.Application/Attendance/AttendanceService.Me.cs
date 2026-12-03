@@ -465,7 +465,9 @@ public sealed partial class AttendanceService
 
         var marks = sheet is not null && sheet.HasMember(userId) ? sheet.Marks.Where(m => m.UserId == userId) : [];
         var leaves = await attendance.ListApprovedLeavesAsync([userId], from, to, cancellationToken).ConfigureAwait(false);
-        var cells = AttendanceGrid.Build(from, to, [userId], marks, calendar, leaves, DefaultCodes, book)[userId];
+        var catalog = new AttendanceSymbolCatalog(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
+        var duties = await DutiesAsync([userId], from, to, calendar, catalog, cancellationToken).ConfigureAwait(false);
+        var cells = AttendanceGrid.Build(from, to, [userId], marks, calendar, leaves, DefaultCodes, book, duties)[userId];
         return new MyMonth(from, to, calendar, sheet, cells, book);
     }
 

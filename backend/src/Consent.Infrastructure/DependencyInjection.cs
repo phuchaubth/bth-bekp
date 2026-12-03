@@ -1,6 +1,7 @@
 using Consent.Application.Abstractions;
 using Consent.Application.CriticalResults;
 using Consent.Application.ConsentForms;
+using Consent.Application.Attendance;
 using Consent.Application.Meetings;
 using Consent.Application.NursingReports;
 using Consent.Application.Personnel;
@@ -41,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IQcLogPdfRenderer, MigraDocQcLogPdfRenderer>();
         services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
         services.AddSingleton<IMeetingPdfRenderer, MigraDocMeetingPdfRenderer>();
+        services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();

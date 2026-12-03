@@ -95,6 +95,26 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
                 .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<AttendanceDutyDay>> ListApprovedDutiesAsync(
+        IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return userIds.Count == 0
+            ? []
+            : await db.DutyRosterEntries.AsNoTracking()
+                .Where(e => userIds.Contains(e.UserId) && e.Date >= from && e.Date <= to)
+                .Join(
+                    db.DutyRosters.Where(r => r.Status == DutyRosterStatus.Approved),
+                    e => e.RosterId,
+                    r => r.Id,
+                    (e, r) => new { e.UserId, e.Date, e.Code, r.ApprovedAtUtc, r.Id })
+                .OrderBy(x => x.ApprovedAtUtc)
+                .ThenBy(x => x.Id)
+                .Select(x => new AttendanceDutyDay(x.UserId, x.Date, x.Code))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<AttendanceConfirmation>> ListConfirmationsAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {

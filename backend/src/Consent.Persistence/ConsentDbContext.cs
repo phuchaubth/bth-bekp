@@ -184,6 +184,18 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Giải trình đi trễ, về sớm.</summary>
     public DbSet<AttendanceExplanation> AttendanceExplanations => Set<AttendanceExplanation>();
 
+    /// <summary>Lịch trực tháng của khoa và lịch trực toàn viện (quyết định 81c).</summary>
+    public DbSet<DutyRoster> DutyRosters => Set<DutyRoster>();
+
+    public DbSet<DutyRosterMember> DutyRosterMembers => Set<DutyRosterMember>();
+
+    public DbSet<DutyRosterEntry> DutyRosterEntries => Set<DutyRosterEntry>();
+
+    /// <summary>Đề nghị đổi trực (kèm lịch sử đổi trực đã duyệt).</summary>
+    public DbSet<DutySwapRequest> DutySwapRequests => Set<DutySwapRequest>();
+
+    public DbSet<DutySwapItem> DutySwapItems => Set<DutySwapItem>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();
