@@ -2736,7 +2736,7 @@ Phòng TCCB chưa chọn ngày áp dụng điểm danh, hoặc ngày đang xem t
    - Giải trình của người chấm công, Trưởng khoa: người chấm công khác, Trưởng khoa của khoa/phòng đó, hoặc Phòng TCCB. Khoa chỉ có một người chấm công vẫn có người duyệt.
    - Không ai duyệt được giải trình của chính mình: dòng của bạn không có nút, chỉ ghi *Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.*
 
-![Thẻ Bảng điểm danh: điểm danh trong ngày của khoa và giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
+![Thẻ Bảng điểm danh: điểm danh trong ngày của khoa, người vắng có lý do ghi lý do, giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
 
 12. Trên **Bảng chấm công** của khoa, ô tính theo điểm danh có gạch chân chấm (rê chuột: *theo điểm danh*); cột **Điểm danh** ghi số lần trễ, sớm chưa được chấp nhận giải trình và số ngày thiếu điểm danh chưa sửa công (rê chuột xem chi tiết). Ghi ký hiệu vào ô (CT, H, T…) vẫn thay ô theo điểm danh như trước.
 
@@ -2867,7 +2867,7 @@ Quy ước:
 - **Ai duyệt**: Trưởng khoa/phòng duyệt đề nghị của nhân viên khoa/phòng mình; duyệt là xong. Làm thêm giờ của Trưởng khoa/phòng (và của khoa/phòng chưa có tài khoản Trưởng khoa trên phần mềm) do Ban Giám đốc duyệt. Không ai duyệt đề nghị của chính mình.
 - **Lập trước, đột xuất lập sau**: thường lập trước khi làm. Việc đột xuất lập sau được (ghi *Lập sau*) đến khi khoa gửi bảng chấm công của kỳ cho Phòng TCCB; lập bù được từ đầu kỳ chấm công trước.
 - **Khóa theo bảng chấm công**: bảng chấm công của kỳ đã gửi Phòng TCCB thì không lập, hủy đề nghị của kỳ đó; đề nghị chờ duyệt vẫn duyệt được đến khi Phòng TCCB duyệt bảng. Phòng TCCB trả lại bảng thì làm tiếp được.
-- **Giờ được tính** là phần trùng giữa khoảng giờ được duyệt và thời gian có mặt (từ lần điểm danh đầu đến lần cuối trong ngày). Ví dụ điểm danh vào 7:25, ra 19:50, khoảng được duyệt 17:00 – 20:00 thì giờ được tính là 17:00 – 19:50. Mỗi lần làm thêm làm tròn **xuống 15 phút** (2 giờ 52 phút thành 2 giờ 45 phút). Không điểm danh, hoặc chỉ có một lần điểm danh trong khoảng giờ được duyệt, thì không có giờ. Đến giờ trước hoặc bằng từ giờ là làm qua đêm (ví dụ 22:00 – 06:00), tính đến sáng hôm sau.
+- **Giờ được tính** là phần trùng giữa khoảng giờ được duyệt và thời gian có mặt (từ lần điểm danh đầu đến lần cuối trong ngày). Ví dụ điểm danh vào 7:25, ra 19:50, khoảng được duyệt 17:00 – 20:00 thì giờ được tính là 17:00 – 19:50. Mỗi lần làm thêm làm tròn **xuống 15 phút** (2 giờ 52 phút thành 2 giờ 45 phút). Cả ngày không điểm danh, chỉ có một lần điểm danh, hoặc lần điểm danh cuối trước giờ bắt đầu thì không có giờ. Đến giờ trước hoặc bằng từ giờ là làm qua đêm (ví dụ 22:00 – 06:00), tính đến sáng hôm sau.
 - **Loại giờ**: ngày thường, ngày nghỉ hằng tuần (ngày khoa/phòng không phải làm theo lịch làm việc), ngày lễ, Tết (danh mục ngày lễ, mục 15.4); tách ban ngày, ban đêm (22 giờ đến 6 giờ sáng).
 - **Hình thức**: mỗi đề nghị chọn **Thanh toán** hoặc **Nghỉ bù**; bảng tổng hợp tách giờ thanh toán và giờ nghỉ bù. Nghỉ bù: khoa/phòng xếp ngày nghỉ bù, ghi ký hiệu nghỉ bù trên bảng chấm công như hiện nay (phần mềm không theo dõi số giờ nghỉ bù còn lại).
 - **Mức cảnh báo** (Phòng TCCB đặt; mặc định 4 giờ mỗi ngày thường, 12 giờ mỗi ngày nghỉ hằng tuần, lễ, Tết, 40 giờ mỗi kỳ chấm công, 200 giờ mỗi năm): vượt mức vẫn lập, duyệt được, người duyệt phải ghi lý do duyệt. Người có **lịch trực** đã duyệt trùng ngày làm thêm: cảnh báo chữ đỏ lúc lập và lúc duyệt, vẫn duyệt được.
@@ -2875,24 +2875,52 @@ Quy ước:
 **Lập đề nghị (người chấm công, Trưởng khoa)**
 
 1. Thẻ **Đề nghị của khoa/phòng** mở khoa/phòng chính của tài khoản; chọn kỳ chấm công ở góc phải, chọn khoa/phòng khác ở ô bên trái (tài khoản nhiều khoa/phòng), lọc theo trạng thái.
+
+   ![Đề nghị làm thêm giờ của khoa trong kỳ chấm công: trạng thái, giờ được tính, cảnh báo](huong-dan-su-dung/ltg-01-de-nghi.png)
+
+   *Hình 15.16. Thẻ Đề nghị của khoa/phòng, kỳ 12/2026 (21/11–20/12): đề nghị đã duyệt có giờ được tính theo điểm danh (Điều dưỡng C điểm danh ra 19:52 nên được 2,75 giờ, làm tròn xuống 15 phút); đề nghị không duyệt ghi lý do; đề nghị qua đêm vượt mức đã duyệt kèm lý do; nghỉ bù ngày Chủ nhật; làm thêm của Trưởng khoa do Ban Giám đốc duyệt; đề nghị lập sau có lịch trực trùng ngày (chữ đỏ); đề nghị chờ duyệt của hôm nay chưa có giờ (giả lập).*
 2. Bấm **Lập đề nghị**: chọn **Ngày làm thêm**, **Từ giờ**, **Đến giờ**, **Người làm thêm** (gõ họ tên để tìm, chọn được nhiều người; **Chọn tất cả** chọn cả khoa), ghi **Nội dung công việc**, chọn **Thanh toán** hoặc **Nghỉ bù**.
 3. Chọn xong ngày, giờ, người thì phần mềm kiểm tra ngay: thời lượng dự kiến; *Lập sau* (giờ bắt đầu đã qua); trùng giờ hành chính; từng người có lịch trực trùng ngày (chữ đỏ), vượt mức cảnh báo, đã có đề nghị trùng giờ (người này không lập được: bỏ chọn hoặc đổi giờ), người do Ban Giám đốc duyệt.
+
+   <img src="huong-dan-su-dung/ltg-02-lap-de-nghi.png" alt="Hộp Lập đề nghị làm thêm giờ: ngày, giờ, nhiều người, kết quả kiểm tra" width="600">
+
+   *Hình 15.17. Lập một đề nghị cho bốn người ngày thứ Bảy 05/12, 17:00 – 20:00: phần mềm kiểm tra ngay, Bác sĩ B có lịch trực T1 cùng ngày (chữ đỏ, vẫn lập được), làm thêm của Trưởng khoa do Ban Giám đốc duyệt (giả lập).*
 4. Bấm **Lập đề nghị**: mỗi người một đề nghị, chờ duyệt. Đề nghị chờ duyệt, đã duyệt hủy được (nút **Hủy**) khi bảng chấm công của kỳ còn ở khoa; hủy đề nghị đã duyệt thì giờ làm thêm không còn được tính.
 
 **Duyệt (Trưởng khoa/phòng, Ban Giám đốc)**
 
 1. Thẻ **Chờ tôi duyệt** (số trên thẻ và trên menu **Làm thêm giờ** là số đề nghị chờ bạn duyệt): mỗi dòng có ngày, khoảng giờ, người, nội dung, hình thức, giờ được tính theo điểm danh (đề nghị lập sau đã có giờ), cảnh báo.
+
+   ![Thẻ Chờ tôi duyệt của Trưởng khoa: đề nghị chờ duyệt, cảnh báo, nút Duyệt, Không duyệt](huong-dan-su-dung/ltg-03-cho-duyet.png)
+
+   *Hình 15.18. Thẻ Chờ tôi duyệt của Trưởng khoa (số 4 trên thẻ và trên menu): đề nghị lập sau đã có giờ được tính; cảnh báo lịch trực (chữ đỏ), vượt mức 4 giờ/ngày; nút Duyệt, Không duyệt ở từng dòng, hoặc đánh dấu nhiều dòng rồi bấm nút phía trên (giả lập).*
 2. Bấm **Duyệt** hoặc **Không duyệt** ở từng dòng; hoặc đánh dấu nhiều dòng rồi bấm **Duyệt đề nghị đã chọn**, **Không duyệt đề nghị đã chọn**. Không duyệt phải ghi lý do; duyệt đề nghị vượt mức cảnh báo phải ghi lý do duyệt (một lý do cho cả lần duyệt), đề nghị đó ghi *Duyệt khi vượt mức*.
+
+   <img src="huong-dan-su-dung/ltg-04-duyet.png" alt="Hộp Duyệt 2 đề nghị: cảnh báo lịch trực, vượt mức, ô lý do duyệt" width="420">
+
+   *Hình 15.19. Duyệt hai đề nghị cùng lúc: một trùng lịch trực (vẫn duyệt được), một vượt mức cảnh báo nên phải ghi lý do duyệt (giả lập).*
 
 **Bảng tổng hợp (khoa, Phòng TCCB, Ban Giám đốc)**
 
 1. Thẻ **Bảng tổng hợp**: chọn kỳ chấm công, khoa/phòng (Phòng TCCB, Ban Giám đốc mở sẵn **Toàn viện**). Mỗi người một dòng: giờ thanh toán ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết (tách ban ngày, ban đêm), cộng thanh toán, giờ nghỉ bù, tổng cộng; số giờ ghi thập phân (2,75 là 2 giờ 45 phút). Chỉ gồm đề nghị đã duyệt; còn đề nghị chờ duyệt thì trang báo số đề nghị chưa có trong bảng. Dưới bảng là chi tiết từng lần làm thêm đã duyệt.
-2. **In PDF** (một khoa/phòng): bảng A4 ngang có chỗ ký Người lập, Trưởng khoa/phòng, Phòng TCCB, Giám đốc. **Xuất Excel**: khoa/phòng cùng khung bản in; toàn viện là bảng dữ liệu có cột khoa/phòng. **Excel chi tiết từng lần**: mỗi đề nghị đã duyệt một dòng (ngày, người, giờ được duyệt, nội dung, hình thức, lập sau, giờ được tính theo loại, người duyệt, ghi chú duyệt).
+
+   ![Bảng tổng hợp làm thêm giờ của khoa: giờ thanh toán theo loại ngày, ban ngày, ban đêm, giờ nghỉ bù](huong-dan-su-dung/ltg-05-tong-hop.png)
+
+   *Hình 15.20. Bảng tổng hợp của khoa kỳ 12/2026: Hộ lý F làm 22:00 – 06:00 từ đêm thứ Bảy (khoa làm sáng thứ Bảy nên là ngày thường) sang Chủ nhật được tách 2 giờ ban đêm ngày thường, 6 giờ ban đêm ngày nghỉ hằng tuần; Điều dưỡng G làm Chủ nhật, nghỉ bù 4 giờ; dải vàng báo còn 5 đề nghị chờ duyệt chưa có trong bảng (giả lập).*
+2. **In PDF** (một khoa/phòng): bảng A4 ngang có chỗ ký Người lập, Trưởng khoa/phòng, Phòng TCCB, Giám đốc; còn đề nghị chờ duyệt thì bản in ghi chữ đỏ *Chưa chốt*. **Xuất Excel**: khoa/phòng cùng khung bản in; toàn viện là bảng dữ liệu có cột khoa/phòng. **Excel chi tiết từng lần**: mỗi đề nghị đã duyệt một dòng (ngày, người, giờ được duyệt, nội dung, hình thức, lập sau, giờ được tính theo loại, người duyệt, ghi chú duyệt).
 3. Cột **Ghi chú**: *Vượt … giờ/kỳ chấm công* (theo giờ được tính), *Có lần duyệt vượt mức cảnh báo*, *Có giờ tạm tính* (ngày làm thêm còn nhận điểm danh, số giờ có thể đổi).
+
+   ![Bản PDF bảng tổng hợp làm thêm giờ của khoa, có chỗ ký](huong-dan-su-dung/ltg-06-pdf.png)
+
+   *Hình 15.21. Bản PDF bảng tổng hợp của khoa (A4 ngang): tên đơn vị theo Cấu hình hệ thống; dòng đỏ báo chưa chốt vì còn đề nghị chờ duyệt; chỗ ký Người lập, Trưởng khoa/phòng, Phòng Tổ chức cán bộ, Giám đốc (giả lập).*
 
 **Mức cảnh báo (Phòng TCCB)**: thẻ **Mức cảnh báo**, sửa số giờ rồi bấm **Lưu mức cảnh báo**.
 
 **Làm thêm giờ của tôi (nhân viên)**: trang **Công của tôi**, thẻ **Làm thêm giờ của tôi** cuối trang: các đề nghị khoa/phòng lập cho mình trong kỳ, trạng thái, giờ được tính; tổng giờ đã duyệt (thanh toán, nghỉ bù).
+
+![Thẻ Làm thêm giờ của tôi ở trang Công của tôi](huong-dan-su-dung/ltg-07-cua-toi.png)
+
+*Hình 15.22. Làm thêm giờ của tôi (Hộ lý F): đề nghị qua đêm đã duyệt khi vượt mức; giờ được tính tách ban đêm ngày thường, ban đêm ngày nghỉ hằng tuần (giả lập).*
 
 Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy); trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 

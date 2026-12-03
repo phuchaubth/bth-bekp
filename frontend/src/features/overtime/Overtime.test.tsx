@@ -420,6 +420,10 @@ describe('Làm thêm giờ', () => {
     expect(within(night).getByText('Lập sau')).toBeInTheDocument()
     expect(within(night).getByText('Khoa Nội tổng hợp')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Duyệt đề nghị đã chọn (0)' })).toBeDisabled()
+    // Cột Nội dung công việc có độ rộng riêng: các cột khác không ép cột này còn vài chục px (chạy thật ở màn hình 1600 px).
+    const table = night.closest('table') as HTMLTableElement
+    const contentColumn = [...table.querySelectorAll('thead th')].findIndex((th) => th.textContent === 'Nội dung công việc')
+    expect(parseFloat((table.querySelectorAll('colgroup col')[contentColumn] as HTMLElement).style.width)).toBeGreaterThanOrEqual(240)
 
     // Chọn hai đề nghị: một vượt mức cảnh báo, một trùng lịch trực.
     await user.click(screen.getByRole('checkbox', { name: 'Chọn đề nghị của Điều dưỡng B (giả lập) ngày T6 04/12/2026' }))
@@ -601,6 +605,48 @@ describe('Làm thêm giờ', () => {
     expect(await screen.findByText('Đã lưu mức cảnh báo làm thêm giờ.')).toBeInTheDocument()
     expect(lastCall(calls, 'PUT', '/api/v1/overtime/limits')?.body).toEqual({ workdayHours: 4, restDayHours: 12, monthHours: 50, yearHours: 200 })
     expect(await screen.findByText(/^Mức cảnh báo: 4 giờ mỗi ngày thường; 12 giờ mỗi ngày nghỉ hằng tuần, lễ, Tết; 50 giờ mỗi kỳ chấm công;/)).toBeInTheDocument()
+  })
+
+  it('Ban Giám đốc (không có quyền duyệt của Trưởng khoa): thẻ Chờ tôi duyệt có số, duyệt làm thêm giờ của Trưởng khoa', async () => {
+    mockApi({
+      ...baseRoutes(
+        session({
+          id: 'u-bgd',
+          userName: 'bangiamdoc',
+          fullName: 'Ban Giám đốc (giả lập)',
+          title: null,
+          departmentId: 'd-bgd',
+          departmentName: 'Ban Giám đốc',
+          roles: [{ id: 'r-bgd', code: 'ATTENDANCE_DIRECTOR', name: 'Ban Giám đốc (chấm công)' }],
+          permissions: [Permissions.AttendanceSelf, Permissions.AttendanceOverview, Permissions.OvertimeDirector],
+        }),
+      ),
+      'GET /api/v1/overtime/options': options({
+        departments: [{ id: 'd-noi', name: 'Khoa Nội tổng hợp', canCreate: false }],
+        canApprove: false,
+        canApproveDirector: true,
+        seesAll: true,
+      }),
+      'GET /api/v1/overtime/requests/pending': [
+        request({
+          id: 'p-head',
+          userId: 'u-tk',
+          fullName: 'Trưởng khoa Nội (giả lập)',
+          title: 'Trưởng khoa',
+          level: 'Director',
+          content: 'Hội chẩn ca bệnh khó (giả lập)',
+          canDecide: true,
+        }),
+      ],
+      'GET /api/v1/overtime/requests': list([]),
+    })
+    renderApp('/cham-cong/lam-them-gio?tab=cho-duyet')
+
+    expect(await screen.findByText('Hội chẩn ca bệnh khó (giả lập)')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Chờ tôi duyệt/, selected: true })).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('tab', { name: /Chờ tôi duyệt/ })).getByTitle('1')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByTitle('1 việc cần chú ý').length).toBeGreaterThan(0))
+    expect(within(rowOf('Hội chẩn ca bệnh khó (giả lập)')).getByRole('button', { name: 'Duyệt' })).toBeEnabled()
   })
 
   it('tài khoản không duyệt, không đặt mức: không có thẻ Chờ tôi duyệt, Mức cảnh báo; bảng đã gửi thì không lập, hủy được nữa', async () => {

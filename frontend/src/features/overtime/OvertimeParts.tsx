@@ -140,6 +140,13 @@ function StatusCell({ request }: { request: OvertimeRequest }) {
  * Bảng đề nghị làm thêm giờ dùng chung: đề nghị của khoa, chờ tôi duyệt, chi tiết bảng tổng hợp, làm thêm giờ của tôi. Nút Duyệt, Không
  * duyệt, Hủy hiện theo quyền máy chủ trả về từng đề nghị.
  */
+/**
+ * Độ rộng cột (px). Cột nội dung có độ rộng riêng: không có thì bảng chỉ để cho cột này phần còn lại sau các cột khác (màn hình 1600 px
+ * còn chưa tới 100 px, chữ xuống dòng từng từ). Tổng các cột, cả ô chọn, vừa khung trang ở màn hình 1600 px; màn hình rộng hơn thì
+ * các cột giãn theo tỉ lệ.
+ */
+const COLUMN_WIDTH = { date: 150, person: 180, content: 240, status: 180, count: 170, warnings: 180, actions: 120 }
+
 export function OvertimeRequestTable({
   requests,
   loading,
@@ -171,7 +178,7 @@ export function OvertimeRequestTable({
   const columns: TableColumnsType<OvertimeRequest> = [
     {
       title: 'Ngày, giờ',
-      width: 175,
+      width: COLUMN_WIDTH.date,
       render: (_, r) => (
         <Space orientation="vertical" size={0}>
           <span>{formatOvertimeDate(r.date)}</span>
@@ -191,7 +198,7 @@ export function OvertimeRequestTable({
       ? [
           {
             title: showPerson ? 'Người làm thêm' : 'Khoa/phòng lập',
-            width: 210,
+            width: COLUMN_WIDTH.person,
             render: (_: unknown, r: OvertimeRequest) => (
               <Space orientation="vertical" size={0}>
                 {showPerson ? <span>{r.fullName}</span> : null}
@@ -216,6 +223,7 @@ export function OvertimeRequestTable({
       : []),
     {
       title: 'Nội dung công việc',
+      width: COLUMN_WIDTH.content,
       render: (_, r) => (
         <Space orientation="vertical" size={2}>
           <span style={{ whiteSpace: 'pre-wrap' }}>{r.content}</span>
@@ -228,13 +236,13 @@ export function OvertimeRequestTable({
         </Space>
       ),
     },
-    { title: 'Trạng thái', width: 210, render: (_, r) => <StatusCell request={r} /> },
-    { title: 'Giờ được tính', width: 200, render: (_, r) => <OvertimeCountCell request={r} /> },
+    { title: 'Trạng thái', width: COLUMN_WIDTH.status, render: (_, r) => <StatusCell request={r} /> },
+    { title: 'Giờ được tính', width: COLUMN_WIDTH.count, render: (_, r) => <OvertimeCountCell request={r} /> },
     ...(showWarnings
       ? [
           {
             title: 'Cảnh báo',
-            width: 230,
+            width: COLUMN_WIDTH.warnings,
             render: (_: unknown, r: OvertimeRequest) =>
               r.status === 'Pending' || r.status === 'Approved' ? <OvertimeWarningList warnings={r.warnings} /> : null,
           },
@@ -244,7 +252,7 @@ export function OvertimeRequestTable({
       ? [
           {
             title: '',
-            width: 120,
+            width: COLUMN_WIDTH.actions,
             render: (_: unknown, r: OvertimeRequest) => (
               <Space orientation="vertical" size={4}>
                 {onDecide && r.canDecide ? (

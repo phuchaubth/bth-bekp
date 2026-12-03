@@ -1124,6 +1124,39 @@ Sau khi cài, quản trị (mục 8.1, 8.3 của hướng dẫn sử dụng):
 1. *Người dùng*: mở tài khoản của từng thành viên Ban Giám đốc cần xem, gán thêm vai trò **Ban Giám đốc (chấm công)** (giữ các vai trò đang có, ví dụ **Giám đốc (nghỉ phép)**), lưu.
 2. Người đó đăng xuất, đăng nhập lại; mở **Chấm công, nghỉ phép → Theo dõi điểm danh**: Dashboard mở sẵn **Toàn viện**, không có thẻ Bảng điểm danh.
 
+### 5.37. Làm thêm giờ (quyết định 81d); Bảng điểm danh ghi vắng có lý do (quyết định 90)
+
+Menu **Chấm công, nghỉ phép** thêm **Làm thêm giờ** (hướng dẫn sử dụng, mục 15.10): khoa/phòng lập đề nghị làm thêm giờ trên phần mềm, Trưởng khoa duyệt; giờ được tính lấy thẳng từ điểm danh; cuối kỳ khoa in bảng tổng hợp có chỗ ký, Phòng TCCB, Ban Giám đốc xem toàn viện. Phần mềm chỉ tính giờ; Phòng TCCB, Phòng TCKT tính tiền.
+
+- **Lập đề nghị** (người chấm công của khoa/phòng, quyền `attendance.department` đã có): một lần lập cho nhiều người cùng một khoảng giờ (giờ kết thúc trước giờ bắt đầu là qua đêm), nội dung công việc, hình thức **Thanh toán** hoặc **Nghỉ bù**. Lập trước khi làm; việc đột xuất lập sau (ghi *Lập sau*) đến khi khoa gửi bảng chấm công của kỳ cho Phòng TCCB. Người đã có đề nghị chờ duyệt, đã duyệt trùng giờ thì không lập thêm được.
+- **Duyệt**: Trưởng khoa duyệt là xong (không qua Phòng TCCB); không duyệt phải ghi lý do; duyệt nhiều đề nghị một lần được. Làm thêm giờ của Trưởng khoa, và của khoa/phòng chưa có tài khoản Trưởng khoa, do Ban Giám đốc duyệt; không ai duyệt đề nghị của chính mình.
+- **Khóa theo bảng chấm công** của kỳ: lập, hủy khi bảng còn ở khoa; duyệt đến khi Phòng TCCB duyệt bảng; Phòng TCCB trả lại bảng thì mở lại.
+- **Cảnh báo, không chặn**: vượt mức (mặc định 4 giờ mỗi ngày thường, 12 giờ mỗi ngày nghỉ hằng tuần, lễ, Tết, 40 giờ mỗi kỳ chấm công, 200 giờ mỗi năm; Phòng TCCB đổi ở thẻ **Mức cảnh báo**) vẫn lập, duyệt được, người duyệt phải ghi lý do; người có lịch trực đã duyệt trùng ngày hiện chữ đỏ lúc lập và lúc duyệt; trùng giờ hành chính cũng được báo.
+- **Giờ được tính** = khoảng đã duyệt giao với thời gian có mặt (lần điểm danh đầu đến lần cuối), làm tròn xuống 15 phút mỗi lần; cả ngày không điểm danh hoặc chỉ một lần điểm danh thì không có giờ (kể cả người miễn điểm danh, kể cả trước ngày áp dụng điểm danh ở mục 5.31). Tách ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết (theo lịch làm việc của khoa/phòng lập đề nghị và danh mục ngày lễ), ban ngày, ban đêm (22 giờ đến 6 giờ sáng).
+- **Bảng tổng hợp** theo khoa/phòng và kỳ chấm công: mỗi người một dòng, giờ thanh toán theo loại (tách ban ngày, ban đêm), giờ nghỉ bù riêng, số thập phân (2,75 là 2 giờ 45 phút); chỉ gồm đề nghị đã duyệt. **In PDF** (một khoa/phòng, A4 ngang, tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**, chỗ ký Người lập, Trưởng khoa, Phòng TCCB, Giám đốc), **Xuất Excel** (khoa/phòng cùng khung bản in; toàn viện là bảng dữ liệu có cột khoa/phòng), **Excel chi tiết từng lần**.
+- **Công của tôi** có thêm thẻ **Làm thêm giờ của tôi** (nhân viên dùng quyền `attendance.self` đã có). Số trên menu **Làm thêm giờ**: đề nghị chờ tôi duyệt.
+
+**Quyết định 90**: thẻ **Bảng điểm danh** ở **Theo dõi điểm danh** (mục 5.36) ghi **Vắng có lý do** kèm lý do (nghỉ phép, trực, nghỉ bù, ký hiệu khoa ghi trên bảng chấm công của khoa/phòng chính) thay cho *Chưa điểm danh*, cùng cách tính với Dashboard. Không cần thao tác gì.
+
+**Có migration `AddOvertimeRequests`**: chỉ thêm 1 bảng (`OvertimeRequests`), không sửa, không xóa dữ liệu cũ; cài xong CSDL có 44 migration. Mức cảnh báo lưu trong tham số chấm công (bảng tham số hệ thống đang có; chưa lưu thì dùng mặc định); không có tham số cấu hình (`appsettings`) mới.
+
+Quyền mới (nhóm **Chấm công** ở *Vai trò và quyền*): `overtime.approve` (*Trưởng khoa: duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng (làm thêm giờ của Trưởng khoa do Ban Giám đốc duyệt)*), `overtime.director` (*Ban Giám đốc: duyệt làm thêm giờ của Trưởng khoa, khoa/phòng chưa có Trưởng khoa; xem làm thêm giờ mọi khoa/phòng*). Cài đặt mới thì **Trưởng khoa** có sẵn `overtime.approve`, **Ban Giám đốc (chấm công)** có sẵn `overtime.director`; **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới. Phòng TCCB xem mọi khoa/phòng, đặt mức cảnh báo bằng `attendance.manage` đã có.
+
+**Ai là Trưởng khoa của một khoa/phòng**: mọi tài khoản đang sử dụng có vai trò mang quyền `overtime.approve` và có khoa/phòng đó (khoa/phòng chính hoặc khoa/phòng thêm), kể cả tài khoản **Quản trị hệ thống** có khoa/phòng. Mỗi người này duyệt được đề nghị của khoa/phòng đó, và làm thêm giờ của chính họ ở khoa/phòng đó do Ban Giám đốc duyệt. Vì vậy chỉ gán quyền `overtime.approve` cho Trưởng khoa/phòng (hoặc người được giao duyệt thay), không gán cho Phó khoa nếu Phó khoa làm thêm giờ do Trưởng khoa duyệt.
+
+Sau khi cài, quản trị (mục 8.1, 8.3 của hướng dẫn sử dụng):
+
+1. *Vai trò và quyền*: mở vai trò **Trưởng khoa**, thêm **Trưởng khoa: duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng…** (`overtime.approve`), lưu. Mở vai trò **Ban Giám đốc (chấm công)**, thêm **Ban Giám đốc: duyệt làm thêm giờ của Trưởng khoa…** (`overtime.director`), lưu.
+2. *Người dùng*: kiểm tra tài khoản Trưởng khoa/phòng có đúng khoa/phòng; thành viên Ban Giám đốc duyệt làm thêm giờ có vai trò **Ban Giám đốc (chấm công)** (mục 5.36). Khoa/phòng không có tài khoản Trưởng khoa thì đề nghị của khoa do Ban Giám đốc duyệt.
+3. Phòng TCCB mở **Chấm công, nghỉ phép → Làm thêm giờ**, thẻ **Mức cảnh báo**: kiểm tra bốn mức, sửa nếu bệnh viện quy định khác, bấm **Lưu mức cảnh báo**. Kiểm tra **ngày lễ** của năm ở **Danh mục chấm công** (giờ ngày lễ, Tết tính theo danh sách này).
+4. Người dùng đăng xuất, đăng nhập lại để nhận quyền mới (hoặc chờ tối đa 15 phút).
+
+Quy tắc cần biết: một lần lập tối đa 300 người, một lần duyệt tối đa 300 đề nghị; lập bù được từ đầu kỳ chấm công trước, lập trước tối đa 366 ngày. Đề nghị không xóa được, chỉ hủy (giữ lịch sử); mỗi đề nghị lưu người lập, lúc lập, người duyệt, lúc duyệt, lý do, người hủy, lúc hủy (không ghi thêm vào nhật ký hệ thống). Giờ được tính không lưu sẵn mà tính lại từ điểm danh mỗi lần xem, nên lượt điểm danh nhập muộn (ví dụ từ file máy chấm công) được tính ngay; ngày làm thêm còn nhận điểm danh thì giờ ghi *tạm tính*.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảng `OvertimeRequests` (sổ của khoa và Phòng TCCB, không chứa dữ liệu người bệnh); đề nghị lập thử thì khoa hủy khi bảng chấm công còn ở khoa.
+
+Chưa có ở phiên bản này (phần sau của quyết định 81): trang TH1, TH2 (thu nhập tăng thêm) của mẫu bảng chấm công.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

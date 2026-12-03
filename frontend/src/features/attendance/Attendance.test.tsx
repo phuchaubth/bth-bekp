@@ -359,6 +359,14 @@ describe('Chấm công', () => {
         count: { state: 'NoPunch', from: null, to: null, minutes: overtimeMinutes(), final: true },
       }),
       mine({ id: 'ot-d', date: '2026-10-16', content: 'Kiểm kê thuốc tủ trực (giả lập)', canCancel: true }),
+      // Lập sau, chưa duyệt: đã có giờ tính theo điểm danh nhưng không cộng vào tổng đã duyệt.
+      mine({
+        id: 'ot-e',
+        date: '2026-10-12',
+        isLate: true,
+        content: 'Hỗ trợ cấp cứu đột xuất (giả lập)',
+        count: { state: 'Counted', from: '2026-10-12T17:00:00', to: '2026-10-12T18:00:00', minutes: overtimeMinutes({ workdayDay: 60 }), final: false },
+      }),
     ]
     const { calls } = mockApi({
       ...baseRoutes(nurseSession()),
@@ -375,7 +383,7 @@ describe('Chấm công', () => {
     const card = (await screen.findByText('Làm thêm giờ của tôi')).closest('.ant-card') as HTMLElement
     expect(await within(card).findByText('Kiểm kê thuốc tủ trực (giả lập)')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/overtime/mine')?.search).toBe('?year=2026&month=10')
-    // Tổng đã duyệt: 2,75 giờ thanh toán (đề nghị không điểm danh là 0 giờ), 3,5 giờ nghỉ bù.
+    // Tổng đã duyệt: 2,75 giờ thanh toán (đề nghị không điểm danh là 0 giờ, đề nghị chờ duyệt không cộng), 3,5 giờ nghỉ bù.
     expect(
       within(card).getByText(
         (_, element) =>

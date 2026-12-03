@@ -179,6 +179,12 @@ public sealed class OvertimeServiceTests
         Assert.Equal(3, director.Departments.Count);
         Assert.Equal((false, true, false, true), (director.CanApprove, director.CanApproveDirector, director.CanManage, director.SeesAll));
 
+        // Quyền duyệt của Ban Giám đốc tự nó cho xem làm thêm giờ mọi khoa/phòng (gán cho vai trò không có quyền xem dashboard chấm công).
+        _ctx.CurrentUser.Permissions.Remove(Permissions.AttendanceOverview);
+        var approverOnly = Ok(await Overtime.OptionsAsync(None));
+        Assert.Equal((3, true), (approverOnly.Departments.Count, approverOnly.SeesAll));
+        Assert.Equal(SurgeryName, Ok(await Overtime.ListAsync(_surgery.Id, 2026, 12, None)).DepartmentName);
+
         ActAs(_nurseA);
         Assert.Empty(Ok(await Overtime.OptionsAsync(None)).Departments);
 

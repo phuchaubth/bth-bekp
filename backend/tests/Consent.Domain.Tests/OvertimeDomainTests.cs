@@ -299,6 +299,8 @@ public sealed class OvertimeDomainTests
         var over = Request();
         var error = Assert.Throws<DomainException>(() => over.Approve(Head, " ", overLimit: true, Now));
         Assert.Contains("lý do duyệt", error.Message, StringComparison.Ordinal);
+        // Gọi API không gửi ghi chú (null) cũng phải có lý do khi vượt mức.
+        Assert.Contains("lý do duyệt", Assert.Throws<DomainException>(() => over.Approve(Head, null, overLimit: true, Now)).Message, StringComparison.Ordinal);
         Assert.Equal(OvertimeStatus.Pending, over.Status);
         over.Approve(Head, " Thiếu người trực (giả lập) ", overLimit: true, Now);
         Assert.True(over.DecidedOverLimit);
