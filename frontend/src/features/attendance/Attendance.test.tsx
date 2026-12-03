@@ -398,6 +398,7 @@ describe('Chấm công', () => {
         correction({ id: 'c-2', date: '2026-10-13', part: 'Afternoon', requestedCode: 'H', reason: 'Đi học (giả lập)', canDecide: true, canCancel: false }),
         // Quyết định 88: đề nghị của chính người chấm công không có nút duyệt, ghi rõ ai duyệt.
         correction({ id: 'c-3', userId: 'u-cc', requestedByName: 'Người chấm công (giả lập)', reason: 'Họp ở Sở (giả lập)', canDecide: false }),
+        correction({ id: 'c-4', userId: 'u-ks', requestedByName: 'Kỹ thuật viên (giả lập)', reason: 'Xe hỏng (giả lập)', canDecide: false }),
       ],
       'POST /api/v1/attendance/corrections/c-1/approve': correction({ status: 'Approved', canDecide: false }),
       'POST /api/v1/attendance/corrections/c-2/reject': correction({ id: 'c-2', status: 'Rejected', canDecide: false }),
@@ -417,6 +418,7 @@ describe('Chấm công', () => {
     expect(within(own).queryByRole('button')).not.toBeInTheDocument()
     expect(within(own).getByText('Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.')).toBeInTheDocument()
     expect(within(pending).queryByText(/^Của bạn:/)).not.toBeInTheDocument()
+    expect(within(screen.getByText('Xe hỏng (giả lập)').closest('tr')!).queryByText(/^Của bạn:/)).not.toBeInTheDocument()
     await user.click(within(pending).getByRole('button', { name: 'Duyệt' }))
     const decision = await dialogTitled('Duyệt đề nghị sửa công')
     await user.click(within(decision).getByRole('button', { name: 'Duyệt' }))
