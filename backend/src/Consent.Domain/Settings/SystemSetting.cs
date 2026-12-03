@@ -176,8 +176,14 @@ public static class SettingKeys
     /// </summary>
     public const string AttendancePrefix = "Attendance.";
 
-    /// <summary>Tên các tham số chấm công (không có tiền tố <see cref="AttendancePrefix"/>).</summary>
-    public static IReadOnlyList<string> AttendanceNames { get; } = ["PeriodStartDay", "PunchFromDate", "UpdatedBy"];
+    /// <summary>
+    /// Tên các tham số chấm công (không có tiền tố <see cref="AttendancePrefix"/>); <c>Overtime*Hours</c> là mức cảnh báo làm thêm giờ
+    /// (quyết định 81d): mỗi ngày thường, mỗi ngày nghỉ hoặc lễ, mỗi kỳ, mỗi năm.
+    /// </summary>
+    public static IReadOnlyList<string> AttendanceNames { get; } =
+    [
+        "PeriodStartDay", "PunchFromDate", "UpdatedBy", "OvertimeWorkdayHours", "OvertimeRestDayHours", "OvertimeMonthHours", "OvertimeYearHours",
+    ];
 
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(

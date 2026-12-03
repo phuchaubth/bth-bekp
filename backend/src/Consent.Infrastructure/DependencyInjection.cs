@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
         services.AddSingleton<IMeetingPdfRenderer, MigraDocMeetingPdfRenderer>();
         services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
+        services.AddSingleton<IOvertimeSummaryPdfRenderer, MigraDocOvertimeSummaryPdfRenderer>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();

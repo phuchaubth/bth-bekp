@@ -75,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Attendance.IAttendanceRepository, AttendanceRepository>();
         services.AddScoped<Application.Attendance.IAttendancePunchRepository, AttendancePunchRepository>();
         services.AddScoped<Application.Attendance.IDutyRosterRepository, DutyRosterRepository>();
+        services.AddScoped<Application.Attendance.IOvertimeRepository, OvertimeRepository>();
         services.AddScoped<ILeaveNumberGenerator, LeaveNumberGenerator>();
         services.AddScoped<IDisposalRepository, DisposalRepository>();
         services.AddScoped<IDisposalNumberGenerator, DisposalNumberGenerator>();

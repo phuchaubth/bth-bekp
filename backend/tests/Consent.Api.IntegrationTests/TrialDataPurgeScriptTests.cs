@@ -68,6 +68,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Lịch trực (quyết định 81c): lịch trực tháng của khoa/phòng và lịch toàn viện, người trên lịch, ô đã xếp, đề nghị đổi trực là sổ
         // của các khoa và Phòng KHTH (bảng chấm công đọc lịch đã duyệt), không phải phiếu chạy thử; chỉ tham chiếu Users.
         "DutyRosters", "DutyRosterMembers", "DutyRosterEntries", "DutySwapRequests", "DutySwapItems",
+        // Làm thêm giờ (quyết định 81d): đề nghị đã duyệt là căn cứ bảng tổng hợp làm thêm giờ của khoa và Phòng TCCB, không phải phiếu
+        // chạy thử; chỉ tham chiếu Users.
+        "OvertimeRequests",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -156,6 +159,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL
         SELECT 'DutySwapRequests', COUNT(*) FROM dbo.DutySwapRequests UNION ALL
         SELECT 'DutySwapItems', COUNT(*) FROM dbo.DutySwapItems UNION ALL
+        SELECT 'OvertimeRequests', COUNT(*) FROM dbo.OvertimeRequests UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

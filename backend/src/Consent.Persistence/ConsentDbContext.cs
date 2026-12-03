@@ -196,6 +196,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<DutySwapItem> DutySwapItems => Set<DutySwapItem>();
 
+    /// <summary>Đề nghị làm thêm giờ (quyết định 81d).</summary>
+    public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardAuditLogIsAppendOnly();

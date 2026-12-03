@@ -193,6 +193,18 @@ public static class Permissions
     public const string DutyApprove = "duty.approve";
 
     /// <summary>
+    /// Trưởng khoa (quyết định 81d): duyệt hoặc không duyệt đề nghị làm thêm giờ của nhân viên các khoa/phòng của mình (không duyệt của
+    /// chính mình; làm thêm giờ của người có quyền này trong khoa/phòng do Ban Giám đốc duyệt).
+    /// </summary>
+    public const string OvertimeApprove = "overtime.approve";
+
+    /// <summary>
+    /// Ban Giám đốc (quyết định 81d): duyệt làm thêm giờ của Trưởng khoa (người có quyền <see cref="OvertimeApprove"/> của khoa/phòng đó)
+    /// và của khoa/phòng chưa có tài khoản Trưởng khoa; xem làm thêm giờ, bảng tổng hợp mọi khoa/phòng.
+    /// </summary>
+    public const string OvertimeDirector = "overtime.director";
+
+    /// <summary>
     /// Phòng họp (quyết định 85), mọi nhân viên: tạo cuộc họp, đặt phòng họp (Phòng HCQT duyệt), mời dự họp, trả lời lời mời, đề nghị cử
     /// người thay, đăng ký họp mở, xem lịch phòng họp. Người tổ chức, chủ trì, thư ký của cuộc họp có thêm quyền trên cuộc họp đó.
     /// </summary>
@@ -285,6 +297,8 @@ public static class PermissionCatalog
         new(Permissions.AttendanceOverview, "Ban Giám đốc: xem dashboard chấm công toàn viện và từng khoa/phòng", AttendanceGroup),
         new(Permissions.DutyPlan, "Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt", AttendanceGroup),
         new(Permissions.DutyApprove, "Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; duyệt đổi trực", AttendanceGroup),
+        new(Permissions.OvertimeApprove, "Trưởng khoa: duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng (làm thêm giờ của Trưởng khoa do Ban Giám đốc duyệt)", AttendanceGroup),
+        new(Permissions.OvertimeDirector, "Ban Giám đốc: duyệt làm thêm giờ của Trưởng khoa, khoa/phòng chưa có Trưởng khoa; xem làm thêm giờ mọi khoa/phòng", AttendanceGroup),
         new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),
         new(Permissions.MeetingsManage, "Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp", MeetingGroup),
         new(Permissions.MeetingsScreen, "Màn hình phòng họp: chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng", MeetingGroup),

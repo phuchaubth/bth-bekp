@@ -218,6 +218,9 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<AttendanceExplanation> AttendanceExplanations { get; } = [];
 
+    /// <summary>Đề nghị làm thêm giờ (quyết định 81d).</summary>
+    public List<OvertimeRequest> OvertimeRequests { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

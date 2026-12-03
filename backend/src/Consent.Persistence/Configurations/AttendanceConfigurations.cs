@@ -232,3 +232,32 @@ internal sealed class AttendanceExplanationConfiguration : IEntityTypeConfigurat
         builder.HasRowVersion();
     }
 }
+
+/// <summary>
+/// Đề nghị làm thêm giờ (quyết định 81d): mỗi người một dòng, các người lập cùng lần chung mã đợt; khoa/phòng lưu theo mã (như bảng chấm
+/// công). Tìm theo khoa/phòng và ngày, theo người và ngày, theo trạng thái (đề nghị chờ duyệt).
+/// </summary>
+internal sealed class OvertimeRequestConfiguration : IEntityTypeConfiguration<OvertimeRequest>
+{
+    public void Configure(EntityTypeBuilder<OvertimeRequest> builder)
+    {
+        builder.ToTable("OvertimeRequests");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Content).HasMaxLength(OvertimeRequest.ContentMaxLength).IsRequired();
+        builder.Property(r => r.Compensation).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.CreatedByName).HasMaxLength(OvertimeRequest.ActorNameMaxLength).IsRequired();
+        builder.Property(r => r.DecidedByName).HasMaxLength(OvertimeRequest.ActorNameMaxLength);
+        builder.Property(r => r.DecisionNote).HasMaxLength(OvertimeRequest.NoteMaxLength);
+        builder.Property(r => r.CancelledByName).HasMaxLength(OvertimeRequest.ActorNameMaxLength);
+        builder.Ignore(r => r.IsActive);
+        builder.Ignore(r => r.PlannedMinutes);
+        builder.HasIndex(r => new { r.DepartmentId, r.Date });
+        builder.HasIndex(r => new { r.UserId, r.Date });
+        builder.HasIndex(r => new { r.Status, r.Date });
+        builder.HasIndex(r => r.BatchId);
+        builder.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasRowVersion();
+    }
+}

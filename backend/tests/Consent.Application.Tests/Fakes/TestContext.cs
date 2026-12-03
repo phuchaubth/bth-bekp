@@ -489,6 +489,24 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public CapturingOvertimeSummaryPdf OvertimePdf { get; } = new();
+
+    /// <summary>Làm thêm giờ (quyết định 81d): PDF giữ lại ở <see cref="OvertimePdf"/>, Excel ở <see cref="XlsxWriter"/>.</summary>
+    public OvertimeService CreateOvertimeService() => new(
+        new InMemoryOvertimeRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CreateSettingsService(),
+        OvertimePdf,
+        [CsvWriter, XlsxWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
 
     public AttendanceExportService CreateAttendanceExportService() => new(
