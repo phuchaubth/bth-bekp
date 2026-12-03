@@ -1,11 +1,18 @@
+using Consent.Application.Attendance;
 using Consent.Application.Auth;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.CriticalResults;
 using Consent.Application.Departments;
+using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
+using Consent.Application.Maintenance;
 using Consent.Application.NursingReports;
+using Consent.Application.QualityControl;
+using Consent.Application.Testing;
 using Consent.Application.Patients;
+using Consent.Application.Personnel;
 using Consent.Application.Reports;
 using Consent.Application.Roles;
 using Consent.Application.Settings;
@@ -107,10 +114,45 @@ internal sealed class AppTestContext
         Hasher,
         Tokens,
         Clock,
-        new FakeRequestContext(),
+        Request,
         Microsoft.Extensions.Options.Options.Create(Options),
         new LoginRequestValidator(),
-        new ChangePasswordRequestValidator());
+        new ChangePasswordRequestValidator(),
+        CreateMaintenanceService(),
+        CreateNetworkAccessService());
+
+    /// <summary>Yêu cầu đang xử lý dùng chung cho đăng nhập và truy cập theo mạng: đổi địa chỉ máy để giả lập trong/ngoài bệnh viện.</summary>
+    public FakeRequestContext Request { get; } = new();
+
+    /// <summary>Trạng thái giới hạn truy cập theo mạng (quyết định 80) như singleton của ứng dụng; mặc định không giữ trong bộ nhớ.</summary>
+    public NetworkAccessStateCache NetworkCache { get; set; } = new(TimeSpan.Zero);
+
+    public NetworkAccessService CreateNetworkAccessService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        NetworkCache,
+        CurrentUser,
+        Request,
+        Clock);
+
+    /// <summary>
+    /// Trạng thái bảo trì dùng chung như singleton của ứng dụng (quyết định 53); mặc định không giữ trong bộ nhớ để test thấy ngay
+    /// thay đổi trong kho.
+    /// </summary>
+    public MaintenanceStateCache MaintenanceCache { get; set; } = new(TimeSpan.Zero);
+
+    public MaintenanceService CreateMaintenanceService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        MaintenanceCache,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock,
+        new UpdateMaintenanceRequestValidator(Clock));
 
     public UserAdminService CreateUserAdminService() => new(
         new InMemoryUserRepository(Store),
@@ -241,6 +283,318 @@ internal sealed class AppTestContext
 
     public CapturingNursingDocuments NursingDocuments { get; } = new();
 
+    public CapturingQcLogPdf QcPdf { get; } = new();
+
+    public QcCatalogService CreateQcCatalogService() => new(
+        new InMemoryQualityControlRepository(Store), new InMemoryDepartmentRepository(Store), Store, CurrentUser, Clock);
+
+    public QcBookService CreateQcBookService() => new(
+        new InMemoryQualityControlRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock,
+        CreateSettingsService(),
+        QcPdf);
+
+    public QcDashboardService CreateQcDashboardService() => new(
+        new InMemoryQualityControlRepository(Store), new InMemoryDepartmentRepository(Store), CurrentUser, Clock);
+
+    public SequentialAssetNumbers AssetNumbers { get; } = new();
+
+    public EquipmentSettingsService CreateEquipmentSettingsService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock);
+
+    public EquipmentCatalogService CreateEquipmentCatalogService() => new(new InMemoryEquipmentRepository(Store), Store, CurrentUser, Clock);
+
+    public AssetService CreateAssetService() => new(
+        new InMemoryEquipmentRepository(Store),
+        AssetNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public FakeTabularReader TabularReader { get; } = new();
+
+    public AssetSpreadsheetService CreateAssetSpreadsheetService() => new(
+        new InMemoryEquipmentRepository(Store),
+        AssetNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        TabularReader,
+        [XlsxWriter, CsvWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
+    public SequentialRepairNumbers RepairNumbers { get; } = new();
+
+    public RepairService CreateRepairService() => new(
+        new InMemoryRepairRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        RepairNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        CreateEquipmentSettingsService(),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public SequentialMaintenanceNumbers MaintenanceNumbers { get; } = new();
+
+    public EquipmentMaintenanceService CreateEquipmentMaintenanceService() => new(
+        new InMemoryMaintenanceRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        MaintenanceNumbers,
+        new InMemoryRepairRepository(Store),
+        CreateRepairService(),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public InspectionService CreateInspectionService() => new(
+        new InMemoryInspectionRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateEquipmentSettingsService(),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public EquipmentDashboardService CreateEquipmentDashboardService() => new(
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryInspectionRepository(Store),
+        new InMemoryRepairRepository(Store),
+        new InMemoryMaintenanceRepository(Store),
+        CreateRepairService(),
+        CreateEquipmentMaintenanceService(),
+        new InMemoryDepartmentRepository(Store),
+        CreateEquipmentSettingsService(),
+        CurrentUser,
+        Clock);
+
+    public InventoryService CreateInventoryService() => new(
+        new InMemoryInventoryRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public SequentialTransferNumbers TransferNumbers { get; } = new();
+
+    public SequentialDisposalNumbers DisposalNumbers { get; } = new();
+
+    public DisposalService CreateDisposalService() => new(
+        new InMemoryDisposalRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryRepairRepository(Store),
+        new InMemoryTransferRepository(Store),
+        new InMemoryInventoryRepository(Store),
+        new InMemoryMaintenanceRepository(Store),
+        DisposalNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public TransferService CreateTransferService() => new(
+        new InMemoryTransferRepository(Store),
+        new InMemoryEquipmentRepository(Store),
+        new InMemoryInventoryRepository(Store),
+        TransferNumbers,
+        CreateEquipmentSettingsService(),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public SequentialLeaveNumbers LeaveNumbers { get; } = new();
+
+    public CapturingLeaveFormWriter LeaveForms { get; } = new();
+
+    public LeaveService CreateLeaveService() => new(
+        new InMemoryPersonnelRepository(Store),
+        LeaveNumbers,
+        new InMemoryUserRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public AttendanceService CreateAttendanceService() => new(
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    /// <summary>Điểm danh vào/ra (quyết định 81b): địa chỉ máy giả lập ở <see cref="Request"/>, mã QR tính bằng khóa thử nghiệm.</summary>
+    public AttendancePunchService CreateAttendancePunchService() => new(
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CreateNetworkAccessService(),
+        new FakeBlindIndexer(),
+        Store,
+        CurrentUser,
+        Clock);
+
+    /// <summary>Dashboard chấm công (quyết định 89).</summary>
+    public AttendanceDashboardService CreateAttendanceDashboardService() => new(
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CurrentUser,
+        Clock);
+
+    public CapturingDutyRosterPdf DutyPdf { get; } = new();
+
+    /// <summary>Lịch trực (quyết định 81c): PDF giữ lại ở <see cref="DutyPdf"/>, Excel ở <see cref="XlsxWriter"/>.</summary>
+    public DutyRosterService CreateDutyRosterService() => new(
+        new InMemoryDutyRosterRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateSettingsService(),
+        DutyPdf,
+        [XlsxWriter, CsvWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
+    public CapturingOvertimeSummaryPdf OvertimePdf { get; } = new();
+
+    public CapturingOvertimeSummaryWorkbook OvertimeWorkbook { get; } = new();
+
+    /// <summary>
+    /// Làm thêm giờ (quyết định 81d): PDF giữ lại ở <see cref="OvertimePdf"/>, Excel cùng khung bản in ở <see cref="OvertimeWorkbook"/>,
+    /// Excel dạng bảng dữ liệu (toàn viện, chi tiết) ở <see cref="XlsxWriter"/>.
+    /// </summary>
+    public OvertimeService CreateOvertimeService() => new(
+        new InMemoryOvertimeRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CreateSettingsService(),
+        OvertimePdf,
+        OvertimeWorkbook,
+        [CsvWriter, XlsxWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
+    /// <summary>Thu nhập tăng thêm (quyết định 81e): file Excel nhập Mã TCKT đọc qua <see cref="TabularReader"/>.</summary>
+    public BonusService CreateBonusService() => new(
+        new InMemoryBonusRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryPersonnelRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        TabularReader,
+        Store,
+        CurrentUser,
+        Clock);
+
+    public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
+
+    public AttendanceExportService CreateAttendanceExportService() => new(
+        CreateAttendanceService(),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        CreateSettingsService(),
+        AttendanceWorkbooks);
+
+    public PersonnelService CreatePersonnelService() => new(
+        new InMemoryPersonnelRepository(Store),
+        CreateSettingsService(),
+        LeaveForms,
+        Store,
+        CurrentUser,
+        Clock);
+
+    public CapturingCriticalLogbookPdf CriticalPdf { get; } = new();
+
+    public SequentialCriticalNumbers CriticalNumbers { get; } = new();
+
+    public CriticalSettingsService CreateCriticalSettingsService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock);
+
+    public CriticalCatalogService CreateCriticalCatalogService() => new(new InMemoryCriticalResultRepository(Store), Store, CurrentUser, Clock);
+
+    public PatientSourceService CreatePatientSourceService() => new(
+        PatientSource,
+        new InMemoryPatientRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        Clock,
+        CurrentUser,
+        new FakeRequestContext(),
+        Microsoft.Extensions.Options.Options.Create(HisOptions));
+
+    public CriticalResultService CreateCriticalResultService() => new(
+        new InMemoryCriticalResultRepository(Store),
+        CriticalNumbers,
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock,
+        CreateCriticalSettingsService(),
+        CreatePatientSourceService());
+
+    public CriticalDashboardService CreateCriticalDashboardService() => new(
+        new InMemoryCriticalResultRepository(Store), new InMemoryDepartmentRepository(Store), CurrentUser, Clock, CreateCriticalSettingsService());
+
+    public CriticalLogbookService CreateCriticalLogbookService() => new(
+        new InMemoryCriticalResultRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock,
+        CreateCriticalSettingsService(),
+        CreateSettingsService(),
+        CriticalPdf);
+
     public NursingReportService CreateNursingReportService() => new(
         new InMemoryNursingReportRepository(Store),
         new InMemoryDepartmentRepository(Store),
@@ -264,6 +618,31 @@ internal sealed class AppTestContext
         NursingDocuments,
         NursingDocuments,
         new InMemorySystemSettingRepository(Store));
+
+    public NursingDelegationService CreateNursingDelegationService() => new(
+        new InMemoryNursingReportRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        Store,
+        CurrentUser,
+        Clock,
+        new InMemorySystemSettingRepository(Store));
+
+    public TestAssignmentService CreateTestAssignmentService() => new(
+        new InMemoryTestAssignmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryRoleRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        Store,
+        CurrentUser,
+        Clock,
+        [XlsxWriter, CsvWriter]);
+
+    public NursingDashboardService CreateNursingDashboardService() => new(
+        new InMemoryNursingReportRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        Clock);
 
     /// <summary>Đã cấu hình API thông tin người bệnh và quản trị đã bật gắn lượt tiếp nhận (quyết định 25).</summary>
     public void TurnOnEncounters()

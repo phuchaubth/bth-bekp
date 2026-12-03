@@ -685,6 +685,11 @@
   font-size: calc(var(--k) * 28);
 }
 
+/* Phím ký hiệu của ô số: "/" (huyết áp 120/80), "," (số thập phân 37,5). */
+.kiosk-keypad button.symbol {
+  background: #f6fafa;
+}
+
 /* Trả lời và ký */
 .kiosk-forms {
   display: flex;

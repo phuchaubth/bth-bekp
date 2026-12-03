@@ -6,6 +6,7 @@ import type { FormData, ScoreResult } from '../../api/consentForms'
 import type { TemplateBlock, TemplateDefinition, TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
 import { evaluate, levelIndex } from './templateLogic'
+import { fieldInputMode } from './fieldKeyboard'
 
 interface Props {
   definition: TemplateDefinition
@@ -126,7 +127,7 @@ function Field({ block, error, derivedFrom }: { block: TemplateBlock; error?: st
     case 'text':
       return (
         <Form.Item {...common}>
-          <Input maxLength={block.maxLength} autoComplete="off" />
+          <Input maxLength={block.maxLength} autoComplete="off" inputMode={fieldInputMode(block)} />
         </Form.Item>
       )
     case 'date':

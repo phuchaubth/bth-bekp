@@ -52,7 +52,8 @@ internal sealed class XlsxTabularFileWriter : ITabularFileWriter
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(output);
-        var sheetName = SheetName(data.SheetName);
+        var infoSheetName = InfoName(data.InfoSheetName);
+        var sheetName = SheetName(data.SheetName, infoSheetName);
 
         int rowCount;
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8))
@@ -74,7 +75,7 @@ internal sealed class XlsxTabularFileWriter : ITabularFileWriter
             }
 
             WritePart(zip, "xl/worksheets/sheet2.xml", w => WriteInfoSheet(w, data.Properties));
-            WritePart(zip, "xl/workbook.xml", w => WriteWorkbook(w, sheetName, data.Columns.Count, rowCount));
+            WritePart(zip, "xl/workbook.xml", w => WriteWorkbook(w, sheetName, infoSheetName, data.Columns.Count, rowCount));
         }
 
         return rowCount;
@@ -164,7 +165,7 @@ internal sealed class XlsxTabularFileWriter : ITabularFileWriter
         w.WriteEndDocument();
     }
 
-    private static void WriteWorkbook(XmlWriter w, string sheetName, int columnCount, int rowCount)
+    private static void WriteWorkbook(XmlWriter w, string sheetName, string infoSheetName, int columnCount, int rowCount)
     {
         w.WriteStartDocument(standalone: true);
         w.WriteStartElement("workbook", MainNs);
@@ -175,7 +176,7 @@ internal sealed class XlsxTabularFileWriter : ITabularFileWriter
         w.WriteEndElement();
         w.WriteStartElement("sheets");
         WriteSheet(w, sheetName, 1);
-        WriteSheet(w, InfoSheetName, 2);
+        WriteSheet(w, infoSheetName, 2);
         w.WriteEndElement();
         // Vùng lọc của trang dữ liệu (Excel tự tạo tên này khi bật bộ lọc).
         w.WriteStartElement("definedNames");
@@ -545,12 +546,24 @@ internal sealed class XlsxTabularFileWriter : ITabularFileWriter
         return text;
     }
 
-    /// <summary>Tên trang tính: tối đa 31 ký tự, không chứa : \ / ? * [ ].</summary>
-    private static string SheetName(string name)
+    /// <summary>Tên trang dữ liệu: tối đa 31 ký tự, không chứa : \ / ? * [ ], khác tên trang thông tin.</summary>
+    private static string SheetName(string name, string infoSheetName)
+    {
+        var cleaned = Clean(name);
+        return cleaned.Length == 0 || string.Equals(cleaned, infoSheetName, StringComparison.OrdinalIgnoreCase) ? "Dữ liệu" : cleaned;
+    }
+
+    /// <summary>Tên trang thông tin (trang 2): mặc định "Thông tin xuất".</summary>
+    private static string InfoName(string? name)
+    {
+        var cleaned = Clean(name);
+        return cleaned.Length == 0 ? InfoSheetName : cleaned;
+    }
+
+    private static string Clean(string? name)
     {
         var cleaned = new string([.. (name ?? string.Empty).Where(c => c is not (':' or '\\' or '/' or '?' or '*' or '[' or ']'))]).Trim('\'').Trim();
-        cleaned = cleaned.Length > 31 ? cleaned[..31] : cleaned;
-        return cleaned.Length == 0 || string.Equals(cleaned, InfoSheetName, StringComparison.OrdinalIgnoreCase) ? "Dữ liệu" : cleaned;
+        return cleaned.Length > 31 ? cleaned[..31] : cleaned;
     }
 
     internal static string ColumnName(int index)

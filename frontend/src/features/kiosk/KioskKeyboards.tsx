@@ -2,35 +2,69 @@ import { useState } from 'react'
 import { appendChar, applyTone, backspace, TONES } from './vietnameseInput'
 
 interface NumberPadProps {
-  /** Chạm một chữ số. */
+  /** Chạm một chữ số (hoặc một phím ký hiệu). */
   onDigit: (digit: string) => void
   onBackspace: () => void
   /** Phím góc phải dưới, ví dụ "Ô tiếp" hoặc "Xóa hết". */
   extraKey?: { label: string; onPress: () => void }
+  /** Phím ký hiệu thêm (tối đa hai), ví dụ "/" cho huyết áp 120/80, "," cho số thập phân 37,5. */
+  symbols?: readonly string[]
 }
 
-/** Bàn phím số lớn (mã y tế, số CCCD, ngày sinh, số điện thoại). */
-export function NumberPad({ onDigit, onBackspace, extraKey }: NumberPadProps) {
+/**
+ * Bàn phím số lớn (mã y tế, số CCCD, ngày sinh, số điện thoại, chỉ số sinh tồn). Có phím ký hiệu thì hàng cuối là ký hiệu, 0,
+ * Xóa và phím tiếp tục nằm riêng một hàng.
+ */
+export function NumberPad({ onDigit, onBackspace, extraKey, symbols = [] }: NumberPadProps) {
+  const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+    <button key={digit} type="button" onClick={() => onDigit(digit)}>
+      {digit}
+    </button>
+  ))
+  const erase = (
+    <button key="erase" type="button" className="fn" aria-label="Xóa một số" onClick={onBackspace}>
+      Xóa
+    </button>
+  )
+  const zero = (
+    <button key="0" type="button" onClick={() => onDigit('0')}>
+      0
+    </button>
+  )
+  const symbol = (value: string) => (
+    <button key={value} type="button" className="symbol" onClick={() => onDigit(value)}>
+      {value}
+    </button>
+  )
+  if (symbols.length === 0) {
+    return (
+      <div className="kiosk-keypad" role="group" aria-label="Bàn phím số">
+        {digits}
+        {erase}
+        {zero}
+        {extraKey ? (
+          <button type="button" className="fn" onClick={extraKey.onPress}>
+            {extraKey.label}
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
+    )
+  }
+  const [first, second] = symbols
   return (
     <div className="kiosk-keypad" role="group" aria-label="Bàn phím số">
-      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-        <button key={digit} type="button" onClick={() => onDigit(digit)}>
-          {digit}
-        </button>
-      ))}
-      <button type="button" className="fn" aria-label="Xóa một số" onClick={onBackspace}>
-        Xóa
-      </button>
-      <button type="button" onClick={() => onDigit('0')}>
-        0
-      </button>
+      {digits}
+      {symbol(first)}
+      {zero}
+      {second ? symbol(second) : erase}
+      {second ? erase : null}
       {extraKey ? (
-        <button type="button" className="fn" onClick={extraKey.onPress}>
+        <button type="button" className="fn" style={{ gridColumn: `span ${second ? 2 : 3}` }} onClick={extraKey.onPress}>
           {extraKey.label}
         </button>
-      ) : (
-        <span />
-      )}
+      ) : null}
     </div>
   )
 }

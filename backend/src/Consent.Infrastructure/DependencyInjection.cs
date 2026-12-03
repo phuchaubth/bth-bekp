@@ -1,6 +1,11 @@
 using Consent.Application.Abstractions;
+using Consent.Application.CriticalResults;
 using Consent.Application.ConsentForms;
+using Consent.Application.Attendance;
+using Consent.Application.Meetings;
 using Consent.Application.NursingReports;
+using Consent.Application.Personnel;
+using Consent.Application.QualityControl;
 using Consent.Infrastructure.Exports;
 using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
@@ -32,9 +37,18 @@ public static class DependencyInjection
         services.AddSingleton<IConsentPdfRenderer, MigraDocConsentPdfRenderer>();
         services.AddSingleton<INursingReportPdfRenderer, MigraDocNursingReportPdfRenderer>();
         services.AddSingleton<INursingSummaryWorkbookWriter, XlsxNursingSummaryWriter>();
+        services.AddSingleton<ILeaveFormWorkbookWriter, XlsxLeaveFormWriter>();
+        services.AddSingleton<Application.Attendance.IAttendanceWorkbookWriter, XlsxAttendanceWorkbookWriter>();
+        services.AddSingleton<IQcLogPdfRenderer, MigraDocQcLogPdfRenderer>();
+        services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
+        services.AddSingleton<IMeetingPdfRenderer, MigraDocMeetingPdfRenderer>();
+        services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
+        services.AddSingleton<IOvertimeSummaryPdfRenderer, MigraDocOvertimeSummaryPdfRenderer>();
+        services.AddSingleton<IOvertimeSummaryWorkbookWriter, XlsxOvertimeSummaryWriter>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();
+        services.AddSingleton<ITabularFileReader, XlsxTableReader>();
         services.AddOptions<DocumentStorageOptions>()
             .Bind(configuration.GetSection(DocumentStorageOptions.SectionName))
             .Validate(o => !string.IsNullOrWhiteSpace(o.DocumentsPath),

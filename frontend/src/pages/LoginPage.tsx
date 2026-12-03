@@ -2,6 +2,9 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Flex, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { ApiError } from '../api/http'
+import { useMaintenanceState } from '../api/maintenanceStore'
+import { OUTSIDE_NETWORK_ERROR_CODE, useNetworkAccessNotice } from '../api/networkAccessStore'
 import { BRAND } from '../app/theme'
 import { useAuth } from '../auth/authContext'
 import { BrandMark } from '../components/layout/BrandMark'
@@ -21,6 +24,10 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const redirect = safeRedirectPath(searchParams.get('redirect'))
+  // Đang bảo trì (quyết định 53): trang này chỉ hiện khi đã chọn "Đăng nhập bằng tài khoản quản trị".
+  const { notice } = useMaintenanceState()
+  // Ngoài mạng bệnh viện (quyết định 80): lý do phiên vừa đóng hoặc lần đăng nhập vừa bị từ chối.
+  const outsideNotice = useNetworkAccessNotice()
 
   if (status === 'loading') {
     return <FullPageSpinner />
@@ -37,7 +44,8 @@ export function LoginPage() {
       await login(values.userName, values.password)
       navigate(redirect, { replace: true })
     } catch (e) {
-      setError(errorMessage(e))
+      // Bị chặn vì ở ngoài mạng bệnh viện: lý do đã hiện ở khung cảnh báo phía trên, không lặp lại.
+      setError(e instanceof ApiError && e.code === OUTSIDE_NETWORK_ERROR_CODE ? null : errorMessage(e))
     } finally {
       setSubmitting(false)
     }
@@ -59,6 +67,25 @@ export function LoginPage() {
           <Typography.Text type="secondary">Đăng nhập bằng tài khoản được cấp</Typography.Text>
         </Flex>
 
+        {notice?.kind === 'maintenance' && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Hệ thống đang bảo trì."
+            description="Trong lúc bảo trì chỉ tài khoản có quyền bảo trì hệ thống đăng nhập được."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        {outsideNotice && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Đang ở ngoài mạng của bệnh viện"
+            description={outsideNotice}
+            style={{ marginBottom: 16 }}
+            role="alert"
+          />
+        )}
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} role="alert" />}
 
         <Form<LoginValues> layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>

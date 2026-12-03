@@ -1,3 +1,4 @@
+using Consent.Domain.Attendance;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,17 +8,22 @@ using Consent.Application.Exports;
 using Consent.Application.Reports;
 using Consent.Domain.Exports;
 using Consent.Domain.Settings;
+using Consent.Domain.Testing;
 using Consent.Application.Patients;
 using Consent.Application.Users;
 using Consent.Domain.Auditing;
+using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
+using Consent.Domain.Personnel;
+using Consent.Domain.QualityControl;
 using Consent.Shared;
 using Consent.Application.ConsentForms;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
+using Consent.Domain.Equipment;
 
 namespace Consent.Application.Tests.Fakes;
 
@@ -67,7 +73,8 @@ internal sealed class FakeTokenService(IClock clock) : ITokenService
 
 internal sealed class FakeRequestContext : IRequestContext
 {
-    public string? IpAddress => "127.0.0.1";
+    /// <summary>Địa chỉ máy gửi yêu cầu (đổi được để giả lập máy trong hoặc ngoài mạng bệnh viện, quyết định 80).</summary>
+    public string? IpAddress { get; set; } = "127.0.0.1";
 
     public string? UserAgent => "unit-test";
 
@@ -139,6 +146,87 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<NursingDepartmentStatistics> NursingDepartmentStatistics { get; } = [];
 
+    public List<NursingReportDelegation> NursingDelegations { get; } = [];
+
+    public List<TestAssignment> TestAssignments { get; } = [];
+
+    public List<QcMeter> QcMeters { get; } = [];
+
+    public List<QcLot> QcLots { get; } = [];
+
+    public List<QcBook> QcBooks { get; } = [];
+
+    public List<CriticalTest> CriticalTests { get; } = [];
+
+    public List<CriticalResult> CriticalResults { get; } = [];
+
+    public List<EquipmentType> EquipmentTypes { get; } = [];
+
+    public List<Asset> Assets { get; } = [];
+
+    public List<AssetEvent> AssetEvents { get; } = [];
+
+    public List<RepairTicket> RepairTickets { get; } = [];
+
+    public List<EquipmentHoliday> EquipmentHolidays { get; } = [];
+
+    public List<EquipmentCriticalDepartment> CriticalDepartments { get; } = [];
+
+    public List<MaintenancePlan> MaintenancePlans { get; } = [];
+
+    public List<MaintenanceOrder> MaintenanceOrders { get; } = [];
+
+    public List<InventoryAudit> InventoryAudits { get; } = [];
+
+    public List<TransferTicket> Transfers { get; } = [];
+
+    public List<DisposalCase> Disposals { get; } = [];
+
+    public List<InspectionSchedule> InspectionSchedules { get; } = [];
+
+    public List<InspectionRecord> InspectionRecords { get; } = [];
+
+    public List<EmployeeProfile> EmployeeProfiles { get; } = [];
+
+    public List<LeaveEntitlement> LeaveEntitlements { get; } = [];
+
+    public List<LeaveRequest> LeaveRequests { get; } = [];
+
+    public List<AttendanceSymbol> AttendanceSymbols { get; } = [];
+
+    public List<AttendanceHoliday> AttendanceHolidays { get; } = [];
+
+    public List<AttendanceSheet> AttendanceSheets { get; } = [];
+
+    public List<DutyRoster> DutyRosters { get; } = [];
+
+    public List<DutySwapRequest> DutySwapRequests { get; } = [];
+
+    public List<AttendanceConfirmation> AttendanceConfirmations { get; } = [];
+
+    public List<AttendanceCorrection> AttendanceCorrections { get; } = [];
+
+    public List<AttendanceCampus> AttendanceCampuses { get; } = [];
+
+    public List<AttendanceDepartmentRule> AttendanceDepartmentRules { get; } = [];
+
+    public List<AttendanceExemption> AttendanceExemptions { get; } = [];
+
+    public List<AttendanceDevice> AttendanceDevices { get; } = [];
+
+    public List<AttendancePunch> AttendancePunches { get; } = [];
+
+    public List<AttendanceExplanation> AttendanceExplanations { get; } = [];
+
+    /// <summary>Đề nghị làm thêm giờ (quyết định 81d).</summary>
+    public List<OvertimeRequest> OvertimeRequests { get; } = [];
+
+    /// <summary>Nhóm của bảng thu nhập tăng thêm (quyết định 81e).</summary>
+    public List<BonusGroup> BonusGroups { get; } = [];
+
+    /// <summary>Bảng thu nhập tăng thêm theo tháng (quyết định 81e).</summary>
+    public List<BonusSheet> BonusSheets { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
@@ -156,9 +244,6 @@ internal sealed class InMemoryUserRepository(InMemoryStore store) : IUserReposit
     public Task<User?> GetByUserNameAsync(string normalizedUserName, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Find(u => u.UserName == normalizedUserName));
 
-    public Task<bool> UserNameExistsAsync(string normalizedUserName, CancellationToken cancellationToken) =>
-        Task.FromResult(store.Users.Exists(u => u.UserName == normalizedUserName));
-
     public Task<bool> AnyInDepartmentAsync(Guid departmentId, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Exists(u => u.DepartmentIds.Contains(departmentId)));
 
@@ -170,9 +255,13 @@ internal sealed class InMemoryUserRepository(InMemoryStore store) : IUserReposit
     public Task<int> CountUsersInRoleAsync(Guid roleId, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Count(u => u.RoleIds.Contains(roleId)));
 
+    public Task<IReadOnlyList<User>> ListActiveInRolesAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<User>>([.. store.Users.Where(u => u.IsActive && u.RoleIds.Any(roleIds.Contains))]);
+
     public Task<PagedResult<UserListItemDto>> SearchAsync(UserQuery query, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         var items = store.Users
+            .Where(u => !u.IsDeleted && (query.IsActive is null || u.IsActive == query.IsActive))
             .Where(u => query.Keyword is null || u.FullName.Contains(query.Keyword, StringComparison.OrdinalIgnoreCase))
             .Select(u => new UserListItemDto(u.Id, u.UserName, u.FullName, u.Title, u.DepartmentId, null, [], u.IsActive, u.IsLockedOut(nowUtc), u.LastLoginAtUtc, u.IsKioskLookupLocked(nowUtc)))
             .ToList();
@@ -636,6 +725,10 @@ internal sealed class RecordingTabularWriter(ExportFormat format) : ITabularFile
 
     public IReadOnlyList<KeyValuePair<string, string>> Properties { get; private set; } = [];
 
+    public string? SheetName { get; private set; }
+
+    public string? InfoSheetName { get; private set; }
+
     public IReadOnlyList<string> Headers => [.. Columns.Select(c => c.Header)];
 
     public object? Cell(int row, string header) => Rows[row][Headers.ToList().IndexOf(header)];
@@ -644,6 +737,8 @@ internal sealed class RecordingTabularWriter(ExportFormat format) : ITabularFile
     {
         Columns = data.Columns;
         Properties = data.Properties;
+        SheetName = data.SheetName;
+        InfoSheetName = data.InfoSheetName;
         Rows.Clear();
         await foreach (var row in data.Rows.WithCancellation(cancellationToken))
         {
@@ -693,4 +788,27 @@ internal sealed class RecordingPdfRenderer : IConsentPdfRenderer
         Last = document;
         return "%PDF-giả"u8.ToArray();
     }
+}
+
+internal sealed class InMemoryTestAssignmentRepository(InMemoryStore store) : ITestAssignmentRepository
+{
+    public void Add(TestAssignment assignment) => store.TestAssignments.Add(assignment);
+
+    public Task<TestAssignment?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.TestAssignments.Find(a => a.Id == id));
+
+    public Task<IReadOnlyList<TestAssignment>> ListAsync(string? version, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TestAssignment>>([.. store.TestAssignments
+            .Where(a => version is null || a.Version == version)
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .ThenBy(a => a.Feature, StringComparer.Ordinal)]);
+
+    public Task<IReadOnlyList<TestAssignment>> ListForAssigneeAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TestAssignment>>([.. store.TestAssignments.Where(a => a.AssigneeUserId == userId)]);
+
+    public Task<IReadOnlyList<string>> ListVersionsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([.. store.TestAssignments
+            .GroupBy(a => a.Version)
+            .OrderByDescending(g => g.Max(a => a.CreatedAtUtc))
+            .Select(g => g.Key)]);
 }

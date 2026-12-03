@@ -43,6 +43,9 @@ services:
   web:
     build:
       context: ../frontend
+      # Hướng dẫn sử dụng cho trang Hỗ trợ (quyết định 79), xem frontend/Dockerfile.
+      additional_contexts:
+        docs: ../docs
     image: consent-management-web:${APP_VERSION:-latest}
     restart: unless-stopped
     ports:

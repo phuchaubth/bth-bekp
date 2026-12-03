@@ -1,42 +1,109 @@
 import type { ReactNode } from 'react'
-import type { RouteObject } from 'react-router'
-import { RedirectKioskAccount, RequireAuth, RequirePermission } from '../auth/guards'
+import { Navigate, type RouteObject } from 'react-router'
+import { RedirectDisplayAccount, RedirectKioskAccount, RedirectStationAccount, RequireAuth, RequirePermission } from '../auth/guards'
 import { FORCED_PASSWORD_CHANGE_PATH, KIOSK_PATH, LOGIN_PATH } from '../auth/paths'
 import { AppLayout } from '../components/layout/AppLayout'
+import { MaintenanceGate } from '../components/MaintenanceGate'
 import { PagePlaceholder } from '../components/PagePlaceholder'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { ErrorPage } from '../pages/ErrorPage'
 import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { flattenNavItems } from './navigation'
+import { LEAVE_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
+  AssetCodePage,
+  AssetDetailPage,
+  AssetLabelsPage,
+  AssetsPage,
   AuditLogsPage,
   ConsentFormCreatePage,
   ConsentFormDetailPage,
   ConsentFormsPage,
   ConsentTemplateDetailPage,
   ConsentTemplatesPage,
+  CriticalDashboardPage,
+  CriticalDetailPage,
+  CriticalLogbookPage,
+  CriticalReceivedPage,
+  CriticalRecordPage,
+  CriticalScreenPage,
+  CriticalSentPage,
+  CriticalSettingsPage,
   DepartmentsPage,
+  DisposalDetailPage,
+  DisposalReportPage,
+  DisposalsPage,
+  EquipmentCatalogPage,
+  EquipmentDashboardPage,
+  HelpPage,
+  InspectionsPage,
+  InventoryAuditPage,
+  InventoryPage,
+  InventoryReportPage,
   ExportsPage,
   KioskPage,
+  AttendanceCatalogPage,
+  AttendanceSheetPage,
+  AttendanceStationPage,
+  AttendanceSummaryPage,
+  DutyRosterPage,
+  LeaveApprovalsPage,
+  LeaveRequestPage,
+  LeaveStaffPage,
   Lazy,
+  MaintenanceOrderPage,
+  MaintenancePage,
+  MaintenanceSettingsPage,
+  MeetingCatalogPage,
+  MeetingCheckInPage,
+  MeetingCodePage,
+  MeetingDetailPage,
+  MeetingFormPage,
+  MyAttendancePage,
+  MyLeavePage,
+  OvertimePage,
+  MeetingScreenPage,
+  MeetingTasksPage,
+  MyMeetingsPage,
+  MyTestAssignmentsPage,
+  NursingDashboardPage,
+  NursingDelegationsPage,
   NursingReportPage,
-  NursingSummaryPage,
   PatientIntakePage,
   PatientProfilePage,
   PatientsPage,
+  PunchBoardPage,
+  PunchPage,
+  PunchSettingsPage,
+  QcBookPage,
+  QcBooksPage,
+  QcCatalogPage,
+  QcDashboardPage,
   RemoteSigningPage,
+  RepairDetailPage,
+  RepairsPage,
   ReportsPage,
   RolesPage,
+  RoomRequestsPage,
+  RoomSchedulePage,
   SettingsPage,
   SigningKioskPage,
+  TestAssignmentsPage,
+  TransferDetailPage,
+  TransferReportPage,
+  TransfersPage,
   UsersPage,
 } from './lazyPages'
 import { SIGNING_PATH } from '../features/signing/signingSession'
 import { REMOTE_SIGNING_PATH } from '../api/remoteSigning'
+import { SCREEN_PATH, SCREEN_PERMISSIONS } from '../features/critical/criticalUtils'
+import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
+import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
+import { STATION_PATH } from '../features/attendance/punchDevice'
+import { MEETING_CODE_ROUTE, MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -47,11 +114,50 @@ const implementedPages: Record<string, ReactNode> = {
   '/bao-cao': <ReportsPage />,
   '/nhat-ky': <AuditLogsPage />,
   '/dieu-duong/bao-cao-khoa': <NursingReportPage />,
-  '/dieu-duong/tong-hop': <NursingSummaryPage />,
+  '/dieu-duong/dashboard': <NursingDashboardPage />,
+  '/dieu-duong/uy-quyen': <NursingDelegationsPage />,
+  '/noi-kiem/so': <QcBooksPage />,
+  '/noi-kiem/dashboard': <QcDashboardPage />,
+  '/noi-kiem/danh-muc': <QcCatalogPage />,
+  '/ket-qua-nguy-cap/khoa-bao': <CriticalSentPage />,
+  '/ket-qua-nguy-cap/khoa-nhan': <CriticalReceivedPage />,
+  '/ket-qua-nguy-cap/so': <CriticalLogbookPage />,
+  '/ket-qua-nguy-cap/dashboard': <CriticalDashboardPage />,
+  '/ket-qua-nguy-cap/danh-muc': <CriticalSettingsPage />,
+  '/thiet-bi/dashboard': <EquipmentDashboardPage />,
+  '/thiet-bi/tai-san': <AssetsPage />,
+  '/thiet-bi/sua-chua': <RepairsPage />,
+  '/thiet-bi/bao-tri': <MaintenancePage />,
+  '/thiet-bi/kiem-dinh': <InspectionsPage />,
+  '/thiet-bi/kiem-ke': <InventoryPage />,
+  '/thiet-bi/dieu-chuyen': <TransfersPage />,
+  '/thiet-bi/thanh-ly': <DisposalsPage />,
+  '/thiet-bi/danh-muc': <EquipmentCatalogPage />,
+  '/cham-cong/diem-danh': <PunchPage />,
+  '/cham-cong/theo-doi-diem-danh': <PunchBoardPage />,
+  '/cham-cong/cai-dat-diem-danh': <PunchSettingsPage />,
+  '/cham-cong/cua-toi': <MyAttendancePage />,
+  '/cham-cong/lich-truc': <DutyRosterPage />,
+  '/cham-cong/lam-them-gio': <OvertimePage />,
+  '/cham-cong/bang': <AttendanceSheetPage />,
+  '/cham-cong/tong-hop': <AttendanceSummaryPage />,
+  '/cham-cong/danh-muc': <AttendanceCatalogPage />,
+  '/nghi-phep/don-cua-toi': <MyLeavePage />,
+  '/nghi-phep/duyet': <LeaveApprovalsPage />,
+  '/nghi-phep/phep-nam': <LeaveStaffPage />,
+  '/phong-hop/cua-toi': <MyMeetingsPage />,
+  '/phong-hop/viec-sau-hop': <MeetingTasksPage />,
+  '/phong-hop/lich-phong': <RoomSchedulePage />,
+  '/phong-hop/diem-danh': <MeetingCheckInPage />,
+  '/phong-hop/duyet-phong': <RoomRequestsPage />,
+  '/phong-hop/danh-muc': <MeetingCatalogPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
   '/quan-tri/khoa-phong': <DepartmentsPage />,
   '/quan-tri/cau-hinh': <SettingsPage />,
+  '/quan-tri/bao-tri': <MaintenanceSettingsPage />,
+  '/quan-tri/kiem-thu': <TestAssignmentsPage />,
+  '/ho-tro': <HelpPage />,
 }
 
 const featureRoutes: RouteObject[] = flattenNavItems()
@@ -69,7 +175,8 @@ const featureRoutes: RouteObject[] = flattenNavItems()
     ),
   }))
 
-export const appRoutes: RouteObject[] = [
+/** Các trang (đều nằm dưới màn hình bảo trì). */
+const pageRoutes: RouteObject[] = [
   { path: LOGIN_PATH, element: <LoginPage />, errorElement: <ErrorPage /> },
   // Chế độ ký trên điện thoại: không dùng phiên đăng nhập (chỉ có token phiên ký), không có menu.
   {
@@ -105,6 +212,121 @@ export const appRoutes: RouteObject[] = [
     ),
     errorElement: <ErrorPage />,
   },
+  // Màn hình theo dõi kết quả nguy cấp tại khoa (quyết định 60): toàn màn hình, không có menu; tài khoản màn hình theo dõi
+  // mở trang nào cũng được chuyển về đây.
+  {
+    path: SCREEN_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={SCREEN_PERMISSIONS}>
+          <Lazy>
+            <CriticalScreenPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Màn hình điểm danh tại khoa (quyết định 81b): mã QR toàn màn hình, không có menu; tài khoản màn hình điểm danh mở trang nào cũng
+  // được chuyển về đây.
+  {
+    path: STATION_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.AttendanceStation}>
+          <Lazy>
+            <AttendanceStationPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Màn hình đặt tại phòng họp (quyết định 85b): lịch trong ngày và mã QR điểm danh toàn màn hình, không có menu; tài khoản màn hình
+  // phòng họp mở trang nào cũng được chuyển về đây.
+  {
+    path: MEETING_SCREEN_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.MeetingsScreen}>
+          <Lazy>
+            <MeetingScreenPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Mã điểm danh của cuộc họp trên máy chiếu (quyết định 85b): toàn màn hình; máy chủ chỉ cho người tổ chức, thư ký.
+  {
+    path: MEETING_CODE_ROUTE,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={MEETING_PERMISSIONS}>
+          <Lazy>
+            <MeetingCodePage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // In tem QR thiết bị CNTT (quyết định 70): khổ A4, không có menu để in đúng khổ.
+  {
+    path: ASSET_LABELS_PATH,
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={Permissions.EquipmentManage}>
+          <Lazy>
+            <AssetLabelsPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Hồ sơ thanh lý thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/thanh-ly/:id/ho-so',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+          <Lazy>
+            <DisposalReportPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Phiếu điều chuyển, biên bản bàn giao thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/dieu-chuyen/:id/bien-ban',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+          <Lazy>
+            <TransferReportPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  // Biên bản kiểm kê thiết bị CNTT: khổ A4, không có menu để in.
+  {
+    path: '/thiet-bi/kiem-ke/:id/bien-ban',
+    element: (
+      <RequireAuth>
+        <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+          <Lazy>
+            <InventoryReportPage />
+          </Lazy>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    errorElement: <ErrorPage />,
+  },
   {
     path: FORCED_PASSWORD_CHANGE_PATH,
     element: (
@@ -119,7 +341,11 @@ export const appRoutes: RouteObject[] = [
     element: (
       <RequireAuth>
         <RedirectKioskAccount>
-          <AppLayout />
+          <RedirectDisplayAccount>
+            <RedirectStationAccount>
+              <AppLayout />
+            </RedirectStationAccount>
+          </RedirectDisplayAccount>
         </RedirectKioskAccount>
       </RequireAuth>
     ),
@@ -134,7 +360,19 @@ export const appRoutes: RouteObject[] = [
           </Lazy>
         ),
       },
+      // Việc kiểm thử của tôi (quyết định 49): mọi tài khoản mở được, chỉ thấy việc được phân công cho mình.
+      {
+        path: 'kiem-thu',
+        element: (
+          <Lazy>
+            <MyTestAssignmentsPage />
+          </Lazy>
+        ),
+      },
       ...featureRoutes,
+      // Quyết định 58: trang Tổng hợp hằng ngày gộp vào Dashboard điều dưỡng (thẻ Bảng tổng hợp, mở sẵn). Đường dẫn cũ đã lưu
+      // trên trình duyệt, trong tài liệu chuyển sang Dashboard; trang Dashboard tự kiểm tra quyền.
+      { path: 'dieu-duong/tong-hop', element: <Navigate to="/dieu-duong/dashboard" replace /> },
       {
         path: 'phieu-dong-thuan/tao-moi',
         element: (
@@ -176,6 +414,130 @@ export const appRoutes: RouteObject[] = [
         ),
       },
       {
+        path: 'noi-kiem/so/:id',
+        element: (
+          <RequirePermission permission={[Permissions.QcRecord, Permissions.QcReview]}>
+            <Lazy>
+              <QcBookPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'ket-qua-nguy-cap/ghi',
+        element: (
+          <RequirePermission permission={Permissions.CriticalRecord}>
+            <Lazy>
+              <CriticalRecordPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'ket-qua-nguy-cap/ho-so/:id',
+        element: (
+          <RequirePermission
+            permission={[Permissions.CriticalRecord, Permissions.CriticalReceive, Permissions.CriticalTreat, Permissions.CriticalMonitor]}
+          >
+            <Lazy>
+              <CriticalDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/tai-san/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <AssetDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/sua-chua/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <RepairDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/bao-tri/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <MaintenanceOrderPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/thanh-ly/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+            <Lazy>
+              <DisposalDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/dieu-chuyen/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <TransferDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'thiet-bi/kiem-ke/:id',
+        element: (
+          <RequirePermission permission={EQUIPMENT_STAFF_PERMISSIONS}>
+            <Lazy>
+              <InventoryAuditPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Mã QR trên tem: …/thiet-bi/ma?ma=MÃ (mã có thể chứa "/", nên ở tham số), tra mã rồi mở hồ sơ.
+      {
+        path: ASSET_CODE_PATH.slice(1),
+        element: (
+          <RequirePermission permission={EQUIPMENT_PERMISSIONS}>
+            <Lazy>
+              <AssetCodePage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Cuộc họp (quyết định 85a): tạo, sửa, chi tiết nằm dưới "Cuộc họp của tôi"; máy chủ kiểm tra người xem được cuộc họp nào,
+      // ai sửa được.
+      ...['phong-hop/cua-toi/tao-moi', 'phong-hop/cua-toi/:id/sua', 'phong-hop/cua-toi/:id'].map((path) => ({
+        path,
+        element: (
+          <RequirePermission permission={MEETING_PERMISSIONS}>
+            <Lazy>{path.endsWith(':id') ? <MeetingDetailPage /> : <MeetingFormPage />}</Lazy>
+          </RequirePermission>
+        ),
+      })),
+      // Đơn nghỉ phép (quyết định 78): người làm đơn, các cấp duyệt, Phòng TCCB, Giám đốc; máy chủ kiểm tra người xem được đơn nào.
+      {
+        path: 'nghi-phep/don/:id',
+        element: (
+          <RequirePermission permission={LEAVE_PERMISSIONS}>
+            <Lazy>
+              <LeaveRequestPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
         path: 'nguoi-benh/:id',
         element: (
           <RequirePermission permission={Permissions.PatientsRead}>
@@ -188,4 +550,9 @@ export const appRoutes: RouteObject[] = [
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+]
+
+export const appRoutes: RouteObject[] = [
+  // Chế độ bảo trì (quyết định 53): máy chủ trả 503 thì màn hình "Hệ thống đang bảo trì" che trang đang mở (kể cả kiosk, ký QR).
+  { element: <MaintenanceGate />, errorElement: <ErrorPage />, children: pageRoutes },
 ]

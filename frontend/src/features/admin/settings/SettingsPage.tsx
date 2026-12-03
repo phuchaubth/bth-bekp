@@ -6,6 +6,7 @@ import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
 import { KioskSettingsCard } from './KioskSettingsCard'
 import { LogoCard } from './LogoCard'
+import { NetworkAccessCard } from './NetworkAccessCard'
 import { SignatureFrameCard } from './SignatureFrameCard'
 import { applyServerFieldErrors, errorMessage } from '../../../utils/formErrors'
 import { formatDateTime } from '../../../utils/format'
@@ -99,6 +100,9 @@ export function SettingsPage() {
         </Col>
         <Col xs={24} xl={12}>
           <FormInheritanceCard />
+        </Col>
+        <Col xs={24} xl={12}>
+          <NetworkAccessCard />
         </Col>
         <Col xs={24} xl={12}>
           <Card title="Cấu hình triển khai (chỉ đọc)" loading={settings.isPending}>

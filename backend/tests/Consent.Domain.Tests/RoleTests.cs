@@ -33,7 +33,9 @@ public sealed class RoleTests
         admin.GrantAllPermissions();
 
         Assert.True(admin.IsAdministrator);
-        Assert.Equal(PermissionCatalog.AllCodes.Count, admin.Permissions.Count);
+        // Toàn quyền quản trị: mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện (quyết định 80), quyền này gán thêm bằng vai trò khác.
+        Assert.Equal(PermissionCatalog.AllCodes.Count - 1, admin.Permissions.Count);
+        Assert.DoesNotContain(admin.Permissions, p => p.PermissionCode == Permissions.AccessRemote);
         Assert.Throws<DomainException>(() => admin.SetPermissions([Permissions.ConsentsRead]));
     }
 
