@@ -10,6 +10,8 @@ import {
   type AttendanceExplanation,
   type AttendancePunchBoardRow,
 } from '../../api/attendance'
+import { accountDepartments } from '../../api/auth'
+import { useAuth } from '../../auth/authContext'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
@@ -22,10 +24,14 @@ import { ExplanationStatusTag, LateEarly, PunchDayTag, PunchItemText, PunchTimes
  */
 export function PunchBoardPage() {
   const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
   // Khoa/phòng được xem: Phòng TCCB mọi khoa/phòng, người chấm công khoa/phòng của mình.
   const rules = useAttendanceDepartmentRules()
   const departments = (rules.data ?? []).filter((d) => d.isActive).map((d) => ({ id: d.departmentId, name: d.departmentName }))
-  const departmentId = params.get('khoa') ?? departments[0]?.id ?? null
+  // Mặc định khoa/phòng chính của tài khoản (như trang Bảng chấm công), rồi khoa khác của tài khoản, rồi khoa đầu danh sách. Trước
+  // đây trang mở khoa đầu danh sách theo tên: Phòng TCCB, người xem nhiều khoa không thấy tên mình vì đang xem khoa khác.
+  const mine = accountDepartments(user).map((d) => d.id)
+  const departmentId = params.get('khoa') ?? mine.find((id) => departments.some((d) => d.id === id)) ?? departments[0]?.id ?? null
   const date = params.get('ngay') && dayjs(params.get('ngay')).isValid() ? params.get('ngay')! : dayjs().format('YYYY-MM-DD')
   const board = useAttendanceBoard(departmentId, date)
   const pending = useAttendanceExplanations('Pending')
@@ -143,6 +149,10 @@ export function PunchBoardPage() {
         title={board.data ? `${board.data.departmentName}, ngày ${formatDate(board.data.date)}` : 'Điểm danh trong ngày'}
         style={{ marginBottom: 16 }}
       >
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          Gồm nhân viên có khoa/phòng chính là khoa/phòng này. Người khoa khác được thêm vào bảng chấm công của khoa xem ở khoa/phòng chính
+          của họ.
+        </Typography.Paragraph>
         <Table
           rowKey="userId"
           size="small"

@@ -2699,8 +2699,8 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 
 ### 15.7. Theo dõi điểm danh và giải trình (người chấm công)
 
-1. Bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**, chọn khoa/phòng (người chấm công: khoa/phòng của mình; Phòng TCCB: mọi khoa/phòng) và ngày (mặc định hôm nay).
-2. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này: giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
+1. Bấm **Chấm công, nghỉ phép → Theo dõi điểm danh**. Trang mở sẵn khoa/phòng chính của tài khoản và ngày hôm nay. Đổi khoa/phòng ở ô **Khoa/Phòng** góc phải trên: người chấm công chọn được các khoa/phòng của tài khoản, Phòng TCCB chọn được mọi khoa/phòng. Đổi ngày ở ô bên cạnh.
+2. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này, kể cả tài khoản có vai trò **Quản trị hệ thống**; không có tài khoản chỉ dùng cho màn hình. Người khoa khác được thêm vào bảng chấm công của khoa (nút **Thêm nhân viên**) có tên ở trang này khi chọn khoa/phòng chính của người đó. Mỗi dòng có giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
 3. **Giải trình chờ duyệt** (dưới bảng): bấm **Chấp nhận** (ghi chú không bắt buộc) hoặc **Không chấp nhận** (phải ghi lý do). Chỉ người chấm công của khoa/phòng chính của nhân viên duyệt được.
 
 ![Theo dõi điểm danh của khoa trong ngày và giải trình chờ duyệt](huong-dan-su-dung/cc-13-theo-doi-diem-danh.png)
@@ -3104,6 +3104,14 @@ Làm lần lượt:
 3. Tìm không ra: nhờ quản trị mở tài khoản ở **Quản trị → Người dùng** và xem tài khoản có ở tab **Ngưng sử dụng** không, có phải tài khoản chỉ có vai trò màn hình không (**Kiosk người bệnh**, **Màn hình theo dõi KQNC**, **Màn hình điểm danh**, **Màn hình phòng họp**). Tài khoản màn hình không phải nhân viên nên không có trên bảng chấm công, lịch trực.
 
 Tài khoản có vai trò **Quản trị hệ thống** có tên trên bảng như mọi nhân viên. Bản cũ bỏ sót tài khoản này: vai trò Quản trị hệ thống có mọi quyền, kể cả quyền màn hình, nên bị coi nhầm là tài khoản màn hình. Đã sửa; sau khi cài bản sửa, bấm **Cập nhật nhân viên của khoa** để thêm vào bảng đang làm.
+
+**Có tên trên bảng chấm công mà không có tên ở trang Theo dõi điểm danh?**
+Làm lần lượt:
+1. Xem ô **Khoa/Phòng** góc phải trên trang **Theo dõi điểm danh**: chọn khoa/phòng chính của người đó. Trang chỉ ghi nhân viên có khoa/phòng chính là khoa đang chọn; bảng chấm công có thể có thêm người khoa khác được thêm bằng nút **Thêm nhân viên**.
+2. Vẫn không có: nhờ quản trị mở tài khoản ở **Quản trị → Người dùng**, xem ô **Khoa/phòng chính** có đúng khoa/phòng không. Sửa xong là có tên ngay, không cần bấm gì thêm.
+3. Tài khoản có vai trò **Quản trị hệ thống**, hoặc có thêm vai trò màn hình (ví dụ **Màn hình điểm danh**): bản cũ bỏ sót các tài khoản này ở trang Theo dõi điểm danh. Bảng chấm công vẫn giữ người đã có tên trên bảng từ trước, nên vẫn thấy tên. Đã sửa; sau khi cài bản sửa, tài khoản có tên ngay ở trang Theo dõi điểm danh.
+
+Bản cũ mở sẵn khoa/phòng đầu danh sách theo tên, nên Phòng TCCB và người xem nhiều khoa/phòng dễ xem nhầm khoa khác. Bản sửa mở sẵn khoa/phòng chính của tài khoản, như trang **Bảng chấm công**.
 
 **Không lập được lịch trực của khoa?**
 Trang **Lịch trực** chỉ có nút **Lập lịch trực** với người có quyền lập lịch của khoa/phòng đó. Phần mềm cài trước khi có lịch trực thì vai trò **Trưởng khoa** chưa có quyền này: nhờ quản trị thêm quyền **Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt** (`duty.plan`) cho vai trò Trưởng khoa, hoặc gán vai trò **Người lập lịch trực khoa/phòng** cho người được giao lập lịch (mục 8.3). Người lập lịch lập được lịch cho khoa/phòng chính và các khoa/phòng thêm của tài khoản (mục 15.9).

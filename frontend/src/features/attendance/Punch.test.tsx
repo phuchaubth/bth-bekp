@@ -535,6 +535,66 @@ describe('Điểm danh', () => {
     await waitFor(() => expect(lastCall(calls, 'POST', '/api/v1/attendance/explanations/gt-1/accept')?.body).toEqual({ note: null }))
   })
 
+  // Quyết định 87: trang mở sẵn khoa/phòng chính của tài khoản như trang Bảng chấm công (trước đây mở khoa đầu danh sách theo tên, người
+  // xem nhiều khoa thấy khoa khác nên không thấy tên mình).
+  const boardRules: AttendanceDepartmentRule[] = [
+    { departmentId: 'd-cc', departmentName: 'Khoa Cấp cứu', isActive: true, campusId: null, campusName: 'Cơ sở 1', saturday: 'None' },
+    { departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp', isActive: true, campusId: null, campusName: 'Cơ sở 1', saturday: 'Morning' },
+  ]
+  const emptyBoard = (departmentId: string, departmentName: string): AttendancePunchBoard => ({
+    departmentId,
+    departmentName,
+    date: dayjs().format('YYYY-MM-DD'),
+    punchFromDate: '2026-10-12',
+    rows: [],
+  })
+
+  it('theo dõi điểm danh mở sẵn khoa/phòng chính của tài khoản, không phải khoa đầu danh sách', async () => {
+    const keeper = keeperSession()
+    keeper.user.departments = [
+      { id: 'd-noi', name: 'Khoa Nội tổng hợp' },
+      { id: 'd-cc', name: 'Khoa Cấp cứu' },
+    ]
+    const { calls } = mockApi({
+      ...baseRoutes(keeper),
+      'GET /api/v1/attendance/departments': boardRules,
+      'GET /api/v1/attendance/board': emptyBoard('d-noi', 'Khoa Nội tổng hợp'),
+      'GET /api/v1/attendance/explanations': [],
+    })
+    renderApp('/cham-cong/theo-doi-diem-danh')
+
+    expect(await screen.findByText(`Khoa Nội tổng hợp, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
+    expect(screen.getByText(/^Gồm nhân viên có khoa\/phòng chính là khoa\/phòng này\./)).toBeInTheDocument()
+    const boards = calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/attendance/board')
+    expect(boards.length).toBeGreaterThan(0)
+    expect(boards.every((c) => c.search === `?departmentId=d-noi&date=${dayjs().format('YYYY-MM-DD')}`)).toBe(true)
+  })
+
+  it('theo dõi điểm danh: tài khoản không có khoa/phòng chính (Phòng TCCB xem mọi khoa) thì mở khoa đầu danh sách', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(hrSession()),
+      'GET /api/v1/attendance/departments': boardRules,
+      'GET /api/v1/attendance/board': (call: { search: string }) =>
+        call.search.includes('d-noi') ? emptyBoard('d-noi', 'Khoa Nội tổng hợp') : emptyBoard('d-cc', 'Khoa Cấp cứu'),
+      'GET /api/v1/attendance/explanations': [],
+    })
+    renderApp('/cham-cong/theo-doi-diem-danh')
+    expect(await screen.findByText(`Khoa Cấp cứu, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
+    expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-cc&date=${dayjs().format('YYYY-MM-DD')}`)
+  })
+
+  it('theo dõi điểm danh: khoa trên địa chỉ trang được ưu tiên hơn khoa/phòng chính', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(keeperSession()),
+      'GET /api/v1/attendance/departments': boardRules,
+      'GET /api/v1/attendance/board': emptyBoard('d-cc', 'Khoa Cấp cứu'),
+      'GET /api/v1/attendance/explanations': [],
+    })
+    renderApp('/cham-cong/theo-doi-diem-danh?khoa=d-cc')
+    expect(await screen.findByText(`Khoa Cấp cứu, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
+    expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-cc&date=${dayjs().format('YYYY-MM-DD')}`)
+  })
+
   it('Phòng TCCB: duyệt, không duyệt điện thoại; ngày áp dụng; cơ sở; khoa/phòng; miễn điểm danh', { timeout: 60_000 }, async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: dayjs('2026-10-15T09:00:00').toDate(), shouldAdvanceTime: true })
     const user = userEvent.setup()
