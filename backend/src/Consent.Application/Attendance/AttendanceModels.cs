@@ -44,6 +44,18 @@ public interface IAttendanceRepository
     /// </summary>
     Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Nhân viên mọi khoa/phòng (dashboard chấm công toàn viện, quyết định 89): như <see cref="ListDepartmentStaffAsync"/> nhưng mọi
+    /// tài khoản có khoa/phòng chính.
+    /// </summary>
+    Task<IReadOnlyList<AttendanceStaff>> ListAllStaffAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ô người chấm công đã ghi trong khoảng ngày (cả hai đầu) trên bảng chấm công của khoa/phòng <paramref name="departmentId"/> (null:
+    /// mọi khoa/phòng), chỉ ô của người còn trên bảng, kèm khoa/phòng của bảng (dashboard chấm công, quyết định 89).
+    /// </summary>
+    Task<IReadOnlyList<AttendanceSheetMark>> ListMarksAsync(Guid? departmentId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
     /// <summary>Tài khoản chưa xóa theo mã (kể cả đã ngưng sử dụng: dòng cũ của bảng vẫn hiện tên).</summary>
     Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 
@@ -83,6 +95,9 @@ public sealed record AttendanceCorrectionSearch(
 
 /// <summary>Một nhân viên trên bảng chấm công.</summary>
 public sealed record AttendanceStaff(Guid UserId, string FullName, string? Title, Guid? DepartmentId);
+
+/// <summary>Ô người chấm công đã ghi và khoa/phòng của bảng chấm công chứa ô đó.</summary>
+public sealed record AttendanceSheetMark(Guid DepartmentId, AttendanceMark Mark);
 
 /// <summary>Tóm tắt một bảng chấm công trong danh sách của Phòng TCCB.</summary>
 public sealed record AttendanceSheetSummary(

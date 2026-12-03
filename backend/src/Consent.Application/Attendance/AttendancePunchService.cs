@@ -51,6 +51,9 @@ public sealed class AttendancePunchService(
 
     private bool Station => currentUser.HasPermission(Permissions.AttendanceStation);
 
+    /// <summary>Ban Giám đốc (quyết định 89): xem dashboard chấm công toàn viện; chỉ đọc danh sách khoa/phòng ở đây.</summary>
+    private bool Overview => currentUser.HasPermission(Permissions.AttendanceOverview);
+
     private bool CanUse => Self || Keeper || Manager;
 
     private bool Keeps(Guid departmentId) => Keeper && currentUser.DepartmentIds.Contains(departmentId);
@@ -182,10 +185,13 @@ public sealed class AttendancePunchService(
 
     // ----- Khoa/phòng: cơ sở, thứ Bảy -----
 
-    /// <summary>Khoa/phòng (Phòng TCCB: mọi khoa/phòng; người chấm công: khoa/phòng của mình) với cơ sở và cách làm thứ Bảy.</summary>
+    /// <summary>
+    /// Khoa/phòng (Phòng TCCB, Ban Giám đốc: mọi khoa/phòng; người chấm công: khoa/phòng của mình) với cơ sở và cách làm thứ Bảy. Ban
+    /// Giám đốc chỉ xem (chọn khoa/phòng trên dashboard chấm công, quyết định 89).
+    /// </summary>
     public async Task<Result<IReadOnlyList<AttendanceDepartmentRuleDto>>> ListDepartmentRulesAsync(CancellationToken cancellationToken)
     {
-        if (!Keeper && !Manager)
+        if (!Keeper && !Manager && !Overview)
         {
             return Forbidden();
         }
@@ -195,7 +201,7 @@ public sealed class AttendancePunchService(
         var rules = (await punches.ListDepartmentRulesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(r => r.DepartmentId);
         return Result.Success<IReadOnlyList<AttendanceDepartmentRuleDto>>(
         [
-            .. all.Where(d => Sees(d.Id) && (d.IsActive || rules.ContainsKey(d.Id)))
+            .. all.Where(d => (Overview || Sees(d.Id)) && (d.IsActive || rules.ContainsKey(d.Id)))
                 .OrderBy(d => d.Name, StringComparer.CurrentCulture)
                 .Select(d => ToDto(d.Id, d.Name, d.IsActive, rules.GetValueOrDefault(d.Id), campuses)),
         ]);

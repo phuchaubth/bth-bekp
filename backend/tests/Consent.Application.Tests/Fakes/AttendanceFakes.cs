@@ -63,6 +63,26 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
         ]);
     }
 
+    public Task<IReadOnlyList<AttendanceStaff>> ListAllStaffAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceStaff>>(
+        [
+            .. Staff()
+                .Where(u => u.DepartmentId is not null)
+                .OrderBy(u => u.FullName, StringComparer.Ordinal)
+                .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId)),
+        ]);
+
+    public Task<IReadOnlyList<AttendanceSheetMark>> ListMarksAsync(
+        Guid? departmentId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceSheetMark>>(
+        [
+            .. store.AttendanceSheets
+                .Where(s => departmentId is not { } d || s.DepartmentId == d)
+                .SelectMany(s => s.Marks
+                    .Where(m => m.Date >= from && m.Date <= to && s.HasMember(m.UserId))
+                    .Select(m => new AttendanceSheetMark(s.DepartmentId, m))),
+        ]);
+
     public Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AttendanceStaff>>(
         [

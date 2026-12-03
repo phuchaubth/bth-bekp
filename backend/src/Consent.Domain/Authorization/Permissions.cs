@@ -175,6 +175,12 @@ public static class Permissions
     public const string AttendanceStation = "attendance.station";
 
     /// <summary>
+    /// Ban Giám đốc (quyết định 89): xem dashboard chấm công toàn viện và từng khoa/phòng (đã vào, đi trễ, về sớm, chưa điểm danh, vắng
+    /// có lý do, nhật ký điểm danh, xu hướng 7 ngày); không ghi, không duyệt gì.
+    /// </summary>
+    public const string AttendanceOverview = "attendance.overview";
+
+    /// <summary>
     /// Lập lịch trực (quyết định 81c): trưởng khoa hoặc người được giao lập lịch trực tháng của các khoa/phòng của mình (người trên lịch,
     /// ký hiệu trực, nghỉ bù), gửi Phòng KHTH duyệt, in lịch của khoa.
     /// </summary>
@@ -276,6 +282,7 @@ public static class PermissionCatalog
         new(Permissions.AttendanceDepartment, "Người chấm công khoa/phòng: bảng chấm công của khoa/phòng, duyệt đề nghị sửa công, gửi Phòng TCCB", AttendanceGroup),
         new(Permissions.AttendanceManage, "Phòng TCCB: danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công mọi khoa, xuất toàn viện", AttendanceGroup),
         new(Permissions.AttendanceStation, "Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh", AttendanceGroup),
+        new(Permissions.AttendanceOverview, "Ban Giám đốc: xem dashboard chấm công toàn viện và từng khoa/phòng", AttendanceGroup),
         new(Permissions.DutyPlan, "Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt", AttendanceGroup),
         new(Permissions.DutyApprove, "Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; duyệt đổi trực", AttendanceGroup),
         new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),

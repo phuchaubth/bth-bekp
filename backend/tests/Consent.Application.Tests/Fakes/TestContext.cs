@@ -465,6 +465,15 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    /// <summary>Dashboard chấm công (quyết định 89).</summary>
+    public AttendanceDashboardService CreateAttendanceDashboardService() => new(
+        new InMemoryAttendancePunchRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemorySystemSettingRepository(Store),
+        CurrentUser,
+        Clock);
+
     public CapturingDutyRosterPdf DutyPdf { get; } = new();
 
     /// <summary>Lịch trực (quyết định 81c): PDF giữ lại ở <see cref="DutyPdf"/>, Excel ở <see cref="XlsxWriter"/>.</summary>

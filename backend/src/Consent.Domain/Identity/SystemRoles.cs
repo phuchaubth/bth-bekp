@@ -79,6 +79,12 @@ public static class SystemRoles
     public const string AttendanceKeeper = "ATTENDANCE_KEEPER";
 
     /// <summary>
+    /// Ban Giám đốc (chấm công, quyết định 89): xem dashboard chấm công toàn viện và từng khoa/phòng. Vai trò mới được tạo khi cập nhật
+    /// phần mềm; quản trị gán cho tài khoản Ban Giám đốc.
+    /// </summary>
+    public const string AttendanceDirector = "ATTENDANCE_DIRECTOR";
+
+    /// <summary>
     /// Tài khoản của màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh của khoa/phòng chính của tài khoản;
     /// không phải nhân viên (không có trên bảng chấm công).
     /// </summary>
@@ -187,6 +193,8 @@ public static class SystemRoles
             [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.AttendanceManage]),
         new(AttendanceKeeper, "Người chấm công khoa/phòng", "Người được phân công chấm công của khoa/phòng: ghi bảng chấm công, nhân viên trên bảng, duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa/phòng.",
             [Permissions.AttendanceSelf, Permissions.AttendanceDepartment]),
+        new(AttendanceDirector, "Ban Giám đốc (chấm công)", "Ban Giám đốc: xem dashboard chấm công toàn viện và từng khoa/phòng (đã vào, đi trễ, về sớm, chưa điểm danh, vắng có lý do, nhật ký điểm danh, xu hướng 7 ngày); không ghi, không duyệt bảng chấm công.",
+            [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.AttendanceOverview]),
         new(DutyOffice, "Phòng KHTH (lịch trực)", "Phòng Kế hoạch tổng hợp: xem lịch trực mọi khoa/phòng, duyệt hoặc trả lại kèm lý do; lập, duyệt lịch trực toàn viện (trực lãnh đạo…); duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký.",
             [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.DutyApprove]),
         new(DutyPlanner, "Người lập lịch trực khoa/phòng", "Người được trưởng khoa giao lập lịch trực tháng của khoa/phòng: xếp người trực, nghỉ bù, gửi Phòng KHTH duyệt, in lịch của khoa.",

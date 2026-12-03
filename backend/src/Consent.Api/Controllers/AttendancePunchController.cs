@@ -14,7 +14,7 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/attendance")]
 [Produces("application/json")]
-public sealed class AttendancePunchController(AttendancePunchService punches) : ControllerBase
+public sealed class AttendancePunchController(AttendancePunchService punches, AttendanceDashboardService dashboard) : ControllerBase
 {
     /// <summary>Header điện thoại gửi khóa đã cấp lúc đăng ký.</summary>
     public const string DeviceHeader = "X-Attendance-Device";
@@ -121,6 +121,19 @@ public sealed class AttendancePunchController(AttendancePunchService punches) : 
     [HttpGet("board")]
     public async Task<IActionResult> Board([FromQuery] Guid departmentId, [FromQuery] DateOnly? date, CancellationToken cancellationToken) =>
         this.ToActionResult(await punches.BoardAsync(departmentId, date, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
+    /// Dashboard chấm công một ngày (mặc định hôm nay; quyết định 89): toàn viện khi không có <paramref name="departmentId"/> (Phòng
+    /// TCCB, Ban Giám đốc) hoặc một khoa/phòng (thêm người chấm công, Trưởng khoa của khoa/phòng đó).
+    /// </summary>
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> Dashboard([FromQuery] Guid? departmentId, [FromQuery] DateOnly? date, CancellationToken cancellationToken) =>
+        this.ToActionResult(await dashboard.GetAsync(departmentId, date, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Xu hướng 7 ngày đến ngày đang xem của dashboard chấm công.</summary>
+    [HttpGet("dashboard/trend")]
+    public async Task<IActionResult> DashboardTrend([FromQuery] Guid? departmentId, [FromQuery] DateOnly? date, CancellationToken cancellationToken) =>
+        this.ToActionResult(await dashboard.TrendAsync(departmentId, date, cancellationToken).ConfigureAwait(false));
 
     [HttpPost("me/explanations")]
     public async Task<IActionResult> Explain([FromBody] AttendanceExplanationRequest request, CancellationToken cancellationToken) =>

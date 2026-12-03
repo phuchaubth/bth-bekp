@@ -66,6 +66,31 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
             .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<AttendanceStaff>> ListAllStaffAsync(CancellationToken cancellationToken) =>
+        await Staff()
+            .Where(u => u.DepartmentId != null)
+            .OrderBy(u => u.FullName).ThenBy(u => u.UserName)
+            .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<AttendanceSheetMark>> ListMarksAsync(
+        Guid? departmentId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var sheets = db.AttendanceSheets.AsNoTracking();
+        if (departmentId is { } id)
+        {
+            sheets = sheets.Where(s => s.DepartmentId == id);
+        }
+
+        return await db.AttendanceMarks.AsNoTracking()
+            .Where(m => m.Date >= from && m.Date <= to
+                && db.AttendanceSheetMembers.Any(x => x.SheetId == m.SheetId && x.UserId == m.UserId && !x.Excluded))
+            .Join(sheets, m => m.SheetId, s => s.Id, (m, s) => new AttendanceSheetMark(s.DepartmentId, m))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<AttendanceStaff>> ListStaffAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);

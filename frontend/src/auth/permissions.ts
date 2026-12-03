@@ -80,6 +80,8 @@ export const Permissions = {
   AttendanceManage: 'attendance.manage',
   /** Màn hình điểm danh tại khoa/phòng (quyết định 81b): chỉ hiện mã QR điểm danh. */
   AttendanceStation: 'attendance.station',
+  /** Ban Giám đốc (quyết định 89): xem dashboard chấm công toàn viện và từng khoa/phòng. */
+  AttendanceOverview: 'attendance.overview',
   /** Lịch trực (quyết định 81c): lập lịch trực tháng của khoa/phòng mình, gửi Phòng KHTH duyệt. */
   DutyPlan: 'duty.plan',
   /** Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; in lịch trực toàn viện; duyệt đổi trực. */
