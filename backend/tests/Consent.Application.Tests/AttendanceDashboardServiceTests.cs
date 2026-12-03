@@ -252,7 +252,7 @@ public sealed class AttendanceDashboardServiceTests
     }
 
     [Fact]
-    public async Task BeforeWorkStarts_MissingCountedAsNotDueYet_RateStillOverRequired()
+    public async Task BeforeWorkStarts_MissingCountedAsNotDueYetOnlyToday_RateStillOverRequired()
     {
         SetLocal(10, 16, 7, 10);
         ActAs(_keeper);
@@ -260,6 +260,14 @@ public sealed class AttendanceDashboardServiceTests
         Assert.Equal(new AttendanceDashboardTotalsDto(9, 8, 0, 0, 0, 3, 5, 5, 0.0m), early.Totals);
         Assert.Empty(early.Log);
         Assert.Equal(0, early.LogTotal);
+
+        // Ngày đã qua không có người "chưa đến giờ làm", kể cả khi xem lúc hôm nay chưa đến giờ làm.
+        var yesterday = Ok(await Dashboard.GetAsync(_ward.Id, D(10, 15), CancellationToken.None));
+        Assert.Equal(new AttendanceDashboardTotalsDto(9, 8, 0, 0, 0, 0, 8, 0, 0.0m), yesterday.Totals);
+        Assert.DoesNotContain(yesterday.People, p => p.NotDueYet);
+        var trend = Ok(await Dashboard.TrendAsync(_ward.Id, null, CancellationToken.None));
+        Assert.Equal(early.Totals, trend.Days[^1].Totals);
+        Assert.All(trend.Days.SkipLast(1), d => Assert.Equal(0, d.Totals.NotDueYet));
     }
 
     [Fact]
