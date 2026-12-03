@@ -205,7 +205,7 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         var (_, ward) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "CCHOISUC", name = "Khoa Hồi sức chấm công (giả lập)" });
         var (_, other) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "CCSAN", name = "Khoa Sản chấm công (giả lập)" });
         var wardId = ward.GetProperty("id").GetString();
-        var (keeper, _) = await CreateUserAsync(admin, roles, "chamcong.hoisuc", "ATTENDANCE_KEEPER", wardId);
+        var (keeper, keeperId) = await CreateUserAsync(admin, roles, "chamcong.hoisuc", "ATTENDANCE_KEEPER", wardId);
         var (nurse, nurseId) = await CreateUserAsync(admin, roles, "dieuduong.hoisuc", "NURSE", wardId);
         var (hr, _) = await CreateUserAsync(admin, roles, "tccb.xacnhan", "ATTENDANCE_HR", null);
         var (otherKeeper, _) = await CreateUserAsync(admin, roles, "chamcong.san", "ATTENDANCE_KEEPER", other.GetProperty("id").GetString());
@@ -270,6 +270,26 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(1, summary.GetProperty("confirmed").GetInt32() + summary.GetProperty("late").GetInt32());
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/cancel", nurse)).Status);
         Assert.Equal(sheet.GetProperty("id").GetString(), after.GetProperty("id").GetString());
+
+        // Quyết định 88: người chấm công không tự duyệt đề nghị của mình; Phòng TCCB duyệt, ký hiệu ghi vào bảng của khoa.
+        var (ownRequested, own) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/corrections", keeper, new
+        {
+            date,
+            part = "Afternoon",
+            code = "ct",
+            reason = "Đi công tác (giả lập)",
+        });
+        Assert.True(ownRequested == HttpStatusCode.OK, own.ToString());
+        Assert.False(own.GetProperty("canDecide").GetBoolean());
+        var ownId = own.GetProperty("id").GetString();
+        var (selfStatus, self) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{ownId}/approve", keeper, new { note = (string?)null });
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "attendance.correction.own"), (selfStatus, self.GetProperty("code").GetString()));
+        var (_, hrList) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/corrections?status=Pending", hr);
+        Assert.True(hrList.EnumerateArray().Single(c => c.GetProperty("id").GetString() == ownId).GetProperty("canDecide").GetBoolean());
+        var (hrApproved, hrBody) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{ownId}/approve", hr, new { note = (string?)null });
+        Assert.True(hrApproved == HttpStatusCode.OK, hrBody.ToString());
+        var (_, afterHr) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/sheets/{wardId}/{day.Year}/{day.Month}", keeper);
+        Assert.Equal("CT", CellCode(afterHr, keeperId, day.Day - 1, 1));
     }
 
     /// <summary>

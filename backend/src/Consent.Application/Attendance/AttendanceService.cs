@@ -21,6 +21,7 @@ public sealed partial class AttendanceService(
     IAttendancePunchRepository punches,
     IDepartmentRepository departments,
     IUserRepository users,
+    IRoleRepository roles,
     ISystemSettingRepository settings,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,

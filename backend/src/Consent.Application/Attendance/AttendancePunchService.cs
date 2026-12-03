@@ -27,6 +27,7 @@ public sealed class AttendancePunchService(
     IAttendanceRepository attendance,
     IDepartmentRepository departments,
     IUserRepository users,
+    IRoleRepository roles,
     ISystemSettingRepository settings,
     NetworkAccessService network,
     IBlindIndexer blindIndexer,
@@ -742,7 +743,7 @@ public sealed class AttendancePunchService(
 
     /// <summary>
     /// Giải trình đi trễ hoặc về sớm của mình (hôm nay hoặc ngày đã qua): chỉ khi điểm danh cho thấy trễ, sớm quá số phút cho phép; mỗi
-    /// loại mỗi ngày một lần. Người chấm công của khoa/phòng chính duyệt.
+    /// loại mỗi ngày một lần. Người chấm công của khoa/phòng chính duyệt (người chấm công không tự duyệt của mình, quyết định 88).
     /// </summary>
     public async Task<Result<AttendanceExplanationDto>> ExplainAsync(AttendanceExplanationRequest request, CancellationToken cancellationToken)
     {
@@ -833,7 +834,10 @@ public sealed class AttendancePunchService(
             .ConfigureAwait(false));
     }
 
-    /// <summary>Người chấm công của khoa/phòng chấp nhận giải trình; ghi chú không bắt buộc.</summary>
+    /// <summary>
+    /// Chấp nhận giải trình; ghi chú không bắt buộc. Người duyệt (quyết định 88): người chấm công khoa/phòng của nhân viên, trừ chính
+    /// người giải trình; Phòng TCCB duyệt được giải trình của người chấm công khoa/phòng đó.
+    /// </summary>
     public Task<Result<AttendanceExplanationDto>> AcceptExplanationAsync(Guid id, AttendanceDecisionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -860,7 +864,14 @@ public sealed class AttendancePunchService(
             return Error.NotFound("attendance.explanation.not_found", "Không tìm thấy giải trình.");
         }
 
-        if (!Keeps(explanation.DepartmentId))
+        // Quyết định 88: không tự duyệt; Phòng TCCB duyệt được giải trình của người chấm công khoa/phòng đó.
+        if (explanation.UserId == currentUser.UserId)
+        {
+            return Error.BusinessRule("attendance.explanation.own", AttendanceApprovers.OwnRequestMessage);
+        }
+
+        if (!AttendanceApprovers.CanDecide(
+            currentUser, explanation.UserId, explanation.DepartmentId, await KeepersAsync(cancellationToken).ConfigureAwait(false)))
         {
             return Forbidden();
         }
@@ -960,10 +971,20 @@ public sealed class AttendancePunchService(
             explanations.FirstOrDefault(e => e.Date == day.Date && e.Kind == AttendanceExplanationKind.Early));
 
     private async Task<IReadOnlyList<AttendanceExplanationDto>> ExplanationDtosAsync(
-        AttendanceExplanationSearch search, IReadOnlyDictionary<Guid, string> names, CancellationToken cancellationToken) =>
-        [.. (await punches.ListExplanationsAsync(search, cancellationToken).ConfigureAwait(false)).Select(e => ToDto(e, names))];
+        AttendanceExplanationSearch search, IReadOnlyDictionary<Guid, string> names, CancellationToken cancellationToken)
+    {
+        var list = await punches.ListExplanationsAsync(search, cancellationToken).ConfigureAwait(false);
+        var keepers = list.Any(e => e.Status == AttendanceExplanationStatus.Pending)
+            ? await KeepersAsync(cancellationToken).ConfigureAwait(false)
+            : AttendanceKeepers.None;
+        return [.. list.Select(e => ToDto(e, names, keepers))];
+    }
 
-    private AttendanceExplanationDto ToDto(AttendanceExplanation e, IReadOnlyDictionary<Guid, string> names) =>
+    /// <summary>Người chấm công khoa/phòng (chỉ nạp khi người xem là Phòng TCCB, quyết định 88).</summary>
+    private Task<AttendanceKeepers> KeepersAsync(CancellationToken cancellationToken) =>
+        AttendanceApprovers.KeepersAsync(currentUser, roles, users, cancellationToken);
+
+    private AttendanceExplanationDto ToDto(AttendanceExplanation e, IReadOnlyDictionary<Guid, string> names, AttendanceKeepers? keepers = null) =>
         new(
             e.Id,
             e.UserId,
@@ -979,7 +1000,8 @@ public sealed class AttendancePunchService(
             e.DecidedByName,
             e.DecisionNote,
             e.DecidedAtUtc,
-            CanDecide: e.Status == AttendanceExplanationStatus.Pending && Keeps(e.DepartmentId));
+            CanDecide: e.Status == AttendanceExplanationStatus.Pending
+                && AttendanceApprovers.CanDecide(currentUser, e.UserId, e.DepartmentId, keepers ?? AttendanceKeepers.None));
 
     private static AttendancePunchItemDto ToDto(AttendancePunch p, IReadOnlyDictionary<Guid, string> names) =>
         new(p.OccurredAtUtc, p.Time, p.Method, p.DepartmentId, p.DepartmentId is { } d ? names.GetValueOrDefault(d) : null);

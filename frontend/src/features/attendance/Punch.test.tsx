@@ -501,7 +501,12 @@ describe('Điểm danh', () => {
       ...baseRoutes(keeperSession()),
       'GET /api/v1/attendance/departments': rules,
       'GET /api/v1/attendance/board': board,
-      'GET /api/v1/attendance/explanations': [explanation(), explanation({ id: 'gt-2', kind: 'Early', minutes: 30, reason: 'Việc nhà (giả lập)' })],
+      'GET /api/v1/attendance/explanations': [
+        explanation(),
+        explanation({ id: 'gt-2', kind: 'Early', minutes: 30, reason: 'Việc nhà (giả lập)' }),
+        // Quyết định 88: giải trình của chính người chấm công không có nút duyệt, ghi rõ ai duyệt.
+        explanation({ id: 'gt-3', userId: 'u-cc', requestedByName: 'Người chấm công (giả lập)', reason: 'Họp ở Sở (giả lập)', canDecide: false }),
+      ],
       'POST /api/v1/attendance/explanations/gt-1/accept': explanation({ status: 'Accepted' }),
       'POST /api/v1/attendance/explanations/gt-2/reject': explanation({ id: 'gt-2', status: 'Rejected' }),
     })
@@ -517,6 +522,12 @@ describe('Điểm danh', () => {
     expect(within(screen.getByText('Người chấm công (giả lập)', { selector: 'td span' }).closest('tr')!).getByText('Miễn điểm danh')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-noi&date=${dayjs().format('YYYY-MM-DD')}`)
     expect(lastCall(calls, 'GET', '/api/v1/attendance/explanations')?.search).toBe('?status=Pending')
+
+    const own = screen.getByText('Họp ở Sở (giả lập)').closest('tr')!
+    expect(within(own).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(own).getByText('Chờ duyệt giải trình')).toBeInTheDocument()
+    expect(within(own).getByText('Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.')).toBeInTheDocument()
+    expect(within(screen.getByText('Việc nhà (giả lập)').closest('tr')!).queryByText(/^Của bạn:/)).not.toBeInTheDocument()
 
     const pending = screen.getByText('Việc nhà (giả lập)').closest('tr')!
     await user.click(within(pending).getByRole('button', { name: 'Không chấp nhận' }))

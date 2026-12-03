@@ -229,10 +229,16 @@ public sealed partial class AttendanceService
             new AttendanceCorrectionSearch(DepartmentIds: Manager ? null : currentUser.DepartmentIds, Status: status), cancellationToken)
             .ConfigureAwait(false);
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
-        return Result.Success<IReadOnlyList<AttendanceCorrectionDto>>([.. list.Select(c => ToDto(c, names))]);
+        var keepers = list.Any(c => c.Status == AttendanceCorrectionStatus.Pending)
+            ? await AttendanceApprovers.KeepersAsync(currentUser, roles, users, cancellationToken).ConfigureAwait(false)
+            : AttendanceKeepers.None;
+        return Result.Success<IReadOnlyList<AttendanceCorrectionDto>>([.. list.Select(c => ToDto(c, names, keepers))]);
     }
 
-    /// <summary>Người chấm công duyệt: ghi ký hiệu đề nghị vào bảng chấm công của khoa (bảng phải còn ở khoa).</summary>
+    /// <summary>
+    /// Duyệt đề nghị: ghi ký hiệu đề nghị vào bảng chấm công của khoa (bảng phải còn ở khoa). Người duyệt (quyết định 88): người chấm công
+    /// khoa/phòng của nhân viên, trừ chính người đề nghị; Phòng TCCB duyệt được đề nghị của người chấm công khoa/phòng đó.
+    /// </summary>
     public async Task<Result<AttendanceCorrectionDto>> ApproveCorrectionAsync(
         Guid id, AttendanceDecisionRequest request, CancellationToken cancellationToken)
     {
@@ -302,6 +308,7 @@ public sealed partial class AttendanceService
         return await SaveCorrectionAsync(correction, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Không duyệt đề nghị (cùng người duyệt như <see cref="ApproveCorrectionAsync"/>); lý do bắt buộc.</summary>
     public async Task<Result<AttendanceCorrectionDto>> RejectCorrectionAsync(
         Guid id, AttendanceDecisionRequest request, CancellationToken cancellationToken)
     {
@@ -358,7 +365,14 @@ public sealed partial class AttendanceService
             return NotFoundCorrection();
         }
 
-        if (!Keeps(correction.DepartmentId))
+        // Quyết định 88: không tự duyệt; Phòng TCCB duyệt được đề nghị của người chấm công khoa/phòng đó.
+        if (correction.UserId == currentUser.UserId)
+        {
+            return Error.BusinessRule("attendance.correction.own", AttendanceApprovers.OwnRequestMessage);
+        }
+
+        var keepers = await AttendanceApprovers.KeepersAsync(currentUser, roles, users, cancellationToken).ConfigureAwait(false);
+        if (!AttendanceApprovers.CanDecide(currentUser, correction.UserId, correction.DepartmentId, keepers))
         {
             return Forbidden();
         }
@@ -495,9 +509,10 @@ public sealed partial class AttendanceService
             e.DecidedByName,
             e.DecisionNote,
             e.DecidedAtUtc,
-            CanDecide: e.Status == AttendanceExplanationStatus.Pending && Keeps(e.DepartmentId));
+            CanDecide: e.Status == AttendanceExplanationStatus.Pending
+                && AttendanceApprovers.CanDecide(currentUser, e.UserId, e.DepartmentId, AttendanceKeepers.None));
 
-    private AttendanceCorrectionDto ToDto(AttendanceCorrection c, IReadOnlyDictionary<Guid, string> names)
+    private AttendanceCorrectionDto ToDto(AttendanceCorrection c, IReadOnlyDictionary<Guid, string> names, AttendanceKeepers? keepers = null)
     {
         var pending = c.Status == AttendanceCorrectionStatus.Pending;
         return new AttendanceCorrectionDto(
@@ -517,7 +532,7 @@ public sealed partial class AttendanceService
             c.DecisionNote,
             c.DecidedAtUtc,
             CanCancel: pending && c.UserId == currentUser.UserId,
-            CanDecide: pending && Keeps(c.DepartmentId));
+            CanDecide: pending && AttendanceApprovers.CanDecide(currentUser, c.UserId, c.DepartmentId, keepers ?? AttendanceKeepers.None));
     }
 
     /// <summary>Số nhân viên tối đa trả về khi tìm.</summary>

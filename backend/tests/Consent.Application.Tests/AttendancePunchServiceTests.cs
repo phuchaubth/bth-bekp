@@ -391,6 +391,52 @@ public sealed class AttendancePunchServiceTests
     }
 
     [Fact]
+    public async Task Explanation_NotSelfApproved_HeadOrOtherKeeperDecides_HrDecidesKeepersOnly()
+    {
+        // Quyết định 88: người chấm công không tự duyệt giải trình của mình; Trưởng khoa (người chấm công khác của khoa) hoặc Phòng TCCB
+        // duyệt; Phòng TCCB không duyệt giải trình của nhân viên (người chấm công của khoa duyệt).
+        SetPunchFrom(D(10, 12));
+        var head = _ctx.AddUser("truongkhoa.noi", SystemRoles.DepartmentHead, departmentId: _ward.Id);
+        AddPunch(_keeper, 10, 13, 7, 50);
+        AddPunch(_keeper, 10, 13, 17, 0);
+        AddPunch(_keeper, 10, 14, 7, 30);
+        AddPunch(_keeper, 10, 14, 16, 30);
+        AddPunch(_nurse, 10, 13, 7, 50);
+        AddPunch(_nurse, 10, 13, 17, 0);
+        ActAs(_keeper);
+        var late = Ok(await Punches.ExplainAsync(new AttendanceExplanationRequest(D(10, 13), AttendanceExplanationKind.Late, "Kẹt xe (giả lập)"), CancellationToken.None));
+        var early = Ok(await Punches.ExplainAsync(new AttendanceExplanationRequest(D(10, 14), AttendanceExplanationKind.Early, "Họp ở Sở (giả lập)"), CancellationToken.None));
+        Assert.False(late.CanDecide);
+        Assert.All(Ok(await Punches.ListExplanationsAsync(AttendanceExplanationStatus.Pending, CancellationToken.None)), e => Assert.False(e.CanDecide));
+        Fails(await Punches.AcceptExplanationAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None),
+            ErrorType.BusinessRule, "attendance.explanation.own");
+        Fails(await Punches.RejectExplanationAsync(early.Id, new AttendanceDecisionRequest("Tự không chấp nhận"), CancellationToken.None),
+            ErrorType.BusinessRule, "attendance.explanation.own");
+        ActAs(_nurse);
+        var nurseLate = Ok(await Punches.ExplainAsync(new AttendanceExplanationRequest(D(10, 13), AttendanceExplanationKind.Late, "Kẹt xe (giả lập)"), CancellationToken.None));
+
+        ActAs(_hr);
+        var forHr = Ok(await Punches.ListExplanationsAsync(AttendanceExplanationStatus.Pending, CancellationToken.None)).ToDictionary(e => e.Id, e => e.CanDecide);
+        Assert.Equal((true, true, false), (forHr[late.Id], forHr[early.Id], forHr[nurseLate.Id]));
+        Fails(await Punches.AcceptExplanationAsync(nurseLate.Id, new AttendanceDecisionRequest(null), CancellationToken.None),
+            ErrorType.Forbidden, "attendance.forbidden");
+        var accepted = Ok(await Punches.AcceptExplanationAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal((AttendanceExplanationStatus.Accepted, "tccb.chamcong Demo"), (accepted.Status, accepted.DecidedByName));
+
+        // Trưởng khoa duyệt giải trình của người chấm công và của nhân viên khoa mình.
+        ActAs(head);
+        Assert.All(Ok(await Punches.ListExplanationsAsync(AttendanceExplanationStatus.Pending, CancellationToken.None)), e => Assert.True(e.CanDecide));
+        Assert.Equal(AttendanceExplanationStatus.Rejected,
+            Ok(await Punches.RejectExplanationAsync(early.Id, new AttendanceDecisionRequest("Không báo trước (giả lập)"), CancellationToken.None)).Status);
+        Assert.Equal(AttendanceExplanationStatus.Accepted,
+            Ok(await Punches.AcceptExplanationAsync(nurseLate.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Status);
+
+        // Người chấm công khoa khác vẫn không thấy, không duyệt.
+        ActAs(_surgeryKeeper);
+        Assert.Empty(Ok(await Punches.ListExplanationsAsync(null, CancellationToken.None)));
+    }
+
+    [Fact]
     public async Task Board_KeeperSeesTodayOfOwnDepartment_ExemptMarked_StationNotListed()
     {
         SetPunchFrom(D(10, 12));

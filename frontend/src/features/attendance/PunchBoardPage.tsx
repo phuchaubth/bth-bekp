@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   ATTENDANCE_EXPLANATION_KIND_LABELS,
+  ATTENDANCE_OWN_REQUEST_HINT,
   useAttendanceBoard,
   useAttendanceDepartmentRules,
   useAttendanceExplanations,
@@ -100,7 +101,14 @@ export function PunchBoardPage() {
             </Button>
           </Space>
         ) : (
-          <ExplanationStatusTag explanation={e} />
+          <Space orientation="vertical" size={0}>
+            <ExplanationStatusTag explanation={e} />
+            {e.status === 'Pending' && e.userId === user?.id ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {ATTENDANCE_OWN_REQUEST_HINT}
+              </Typography.Text>
+            ) : null}
+          </Space>
         ),
     },
   ]

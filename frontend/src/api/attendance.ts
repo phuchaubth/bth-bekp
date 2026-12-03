@@ -331,6 +331,12 @@ export const ATTENDANCE_EXPLANATION_STATUS_LABELS: Record<AttendanceExplanationS
   Rejected: 'Không chấp nhận giải trình',
 }
 
+/**
+ * Giải trình, đề nghị sửa công của chính mình đang chờ duyệt (quyết định 88): không ai tự duyệt được; người chấm công khác, Trưởng khoa
+ * của khoa/phòng hoặc Phòng TCCB duyệt.
+ */
+export const ATTENDANCE_OWN_REQUEST_HINT = 'Của bạn: người chấm công khác, Trưởng khoa hoặc Phòng TCCB duyệt.'
+
 export const ATTENDANCE_EXPLANATION_STATUS_COLORS: Record<AttendanceExplanationStatus, string> = {
   Pending: 'gold',
   Accepted: 'success',

@@ -393,6 +393,48 @@ public sealed class AttendanceServiceTests
     }
 
     [Fact]
+    public async Task Correction_NotSelfApproved_OtherKeeperDecides_HrDecidesKeepersOnly()
+    {
+        // Quyết định 88: không ai duyệt đề nghị của chính mình; người chấm công khác của khoa duyệt; Phòng TCCB duyệt đề nghị của người
+        // chấm công khoa/phòng (khoa chỉ có một người chấm công vẫn có người duyệt), không duyệt đề nghị của nhân viên.
+        SetToday(10, 14);
+        var second = _ctx.AddUser("chamcong2.noi", SystemRoles.AttendanceKeeper, departmentId: _ward.Id);
+        await CreateWardSheetAsync();
+        var trip = Ok(await Attendance.CreateCorrectionAsync(
+            new AttendanceCorrectionRequest(D(10, 12), AttendanceCorrectionPart.WholeDay, "CT", "Đi công tác (giả lập)"), CancellationToken.None));
+        Assert.Equal((true, false), (trip.CanCancel, trip.CanDecide));
+        Assert.False(Ok(await Attendance.ListCorrectionsAsync(AttendanceCorrectionStatus.Pending, CancellationToken.None)).Single().CanDecide);
+        var own = Fail(await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal((ErrorType.BusinessRule, "attendance.correction.own"), (own.Type, own.Code));
+        Assert.Contains("Phòng TCCB", own.Message, StringComparison.Ordinal);
+        Assert.Equal("attendance.correction.own",
+            Fail(await Attendance.RejectCorrectionAsync(trip.Id, new AttendanceDecisionRequest("Tự không duyệt"), CancellationToken.None)).Code);
+        var study = Ok(await Attendance.CreateCorrectionAsync(
+            new AttendanceCorrectionRequest(D(10, 13), AttendanceCorrectionPart.Afternoon, "H", "Đi học (giả lập)"), CancellationToken.None));
+        ActAs(_nurse);
+        var nurseTrip = Ok(await Attendance.CreateCorrectionAsync(
+            new AttendanceCorrectionRequest(D(10, 12), AttendanceCorrectionPart.WholeDay, "CT", "Đi công tác (giả lập)"), CancellationToken.None));
+
+        ActAs(_hr);
+        var forHr = Ok(await Attendance.ListCorrectionsAsync(AttendanceCorrectionStatus.Pending, CancellationToken.None))
+            .ToDictionary(c => c.Id, c => c.CanDecide);
+        Assert.Equal((true, true, false), (forHr[trip.Id], forHr[study.Id], forHr[nurseTrip.Id]));
+        Assert.Equal(ErrorType.Forbidden, Fail(await Attendance.ApproveCorrectionAsync(nurseTrip.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Type);
+        var approved = Ok(await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal((AttendanceCorrectionStatus.Approved, "tccb.chamcong Demo"), (approved.Status, approved.DecidedByName));
+        ActAs(_keeper);
+        Assert.Equal("CT", Cell(Ok(await Attendance.GetSheetAsync(_ward.Id, 2026, 10, CancellationToken.None)), _keeper, D(10, 12), AttendanceHalf.Afternoon).Code);
+
+        // Người chấm công thứ hai của khoa duyệt đề nghị của người chấm công kia (và của nhân viên).
+        ActAs(second);
+        var forSecond = Ok(await Attendance.ListCorrectionsAsync(AttendanceCorrectionStatus.Pending, CancellationToken.None));
+        Assert.All(forSecond, c => Assert.True(c.CanDecide));
+        var rejected = Ok(await Attendance.RejectCorrectionAsync(study.Id, new AttendanceDecisionRequest("Chưa có quyết định cử đi học (giả lập)"), CancellationToken.None));
+        Assert.Equal(AttendanceCorrectionStatus.Rejected, rejected.Status);
+        Ok(await Attendance.ApproveCorrectionAsync(nurseTrip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task CorrectionApproval_DayApprovedAsLeaveAfterRequest_Blocked_RejectStillPossible()
     {
         SetToday(10, 14);

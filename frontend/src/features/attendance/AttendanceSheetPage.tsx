@@ -4,6 +4,7 @@ import { Alert, App, Button, Card, Collapse, Empty, Popconfirm, Select, Space, T
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
+  ATTENDANCE_OWN_REQUEST_HINT,
   ATTENDANCE_PART_LABELS,
   attendanceApi,
   attendanceKeys,
@@ -144,7 +145,7 @@ function SheetView({
   onSaved: (sheet: AttendanceSheet) => void
   onError: (error: unknown) => void
 }) {
-  const { hasPermission } = useAuth()
+  const { user, hasPermission } = useAuth()
   const { message } = App.useApp()
   const names = symbolNames(symbols)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -251,6 +252,10 @@ function SheetView({
               Không duyệt
             </Button>
           </Space>
+        ) : c.userId === user?.id ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {ATTENDANCE_OWN_REQUEST_HINT}
+          </Typography.Text>
         ) : null,
     },
   ]
