@@ -27,7 +27,8 @@ export function DutyMyTab({
     { title: 'Ngày', width: 150, render: (_, d) => `${weekday(d.date)}, ${formatDate(d.date)}` },
     {
       title: 'Ký hiệu',
-      width: 260,
+      // Đủ rộng để tên ký hiệu thường gặp (kể cả "ngày cuối tuần") nằm trên một dòng.
+      width: 360,
       render: (_, d) => (
         <Space size={4}>
           <Tag color={isRestCode(symbols, d.code) ? 'default' : 'cyan'}>
@@ -68,7 +69,7 @@ export function DutyMyTab({
         dataSource={days}
         loading={me.isLoading}
         pagination={false}
-        scroll={{ x: 640 }}
+        scroll={{ x: 720 }}
         locale={{ emptyText: 'Tháng này bạn không có lịch trực đã duyệt.' }}
       />
     </Card>

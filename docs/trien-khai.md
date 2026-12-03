@@ -966,7 +966,7 @@ Quy tắc cần biết: ngày nghỉ phép năm đã duyệt (mục 5.25) là ô
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảy bảng chấm công (sổ của khoa và Phòng TCCB, không chứa dữ liệu người bệnh); bảng chấm công thử thì người chấm công ghi lại trên phần mềm.
 
-Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): lịch trực, làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu. Giờ vào, giờ ra: mục 5.31.
+Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu. Giờ vào, giờ ra: mục 5.31. Lịch trực: mục 5.35.
 
 ### 5.31. Điểm danh vào/ra (quyết định 81b)
 
@@ -1014,7 +1014,7 @@ Lưu ý vận hành:
 - Nhật ký hệ thống ghi thêm, sửa cơ sở, khoa/phòng, miễn điểm danh, ngày áp dụng, đăng ký, duyệt, gỡ điện thoại, giải trình (mã thiết bị chỉ lưu dạng băm SHA-256 và bị che trong nhật ký); lượt điểm danh là sổ riêng (giờ, cách điểm danh, khoa quét mã, điện thoại, địa chỉ mạng).
 - Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** sáu bảng điểm danh (không chứa dữ liệu người bệnh).
 
-Chưa có ở phiên bản này: nhận lượt điểm danh từ **máy chấm công vân tay, khuôn mặt** (bệnh viện gửi hãng, mẫu máy và một file xuất mẫu từ máy thì làm), lịch trực, làm thêm giờ, trang TH1, TH2.
+Chưa có ở phiên bản này: nhận lượt điểm danh từ **máy chấm công vân tay, khuôn mặt** (bệnh viện gửi hãng, mẫu máy và một file xuất mẫu từ máy thì làm), làm thêm giờ, trang TH1, TH2. Lịch trực: mục 5.35.
 
 ### 5.32. Phòng họp (quyết định 85a)
 
@@ -1079,6 +1079,33 @@ Trang của cuộc họp thêm thẻ **Biên bản cuộc họp** (kèm file đ�
 Nội dung file đính kèm **lưu mã hóa** (AES-256-GCM, như PDF phiếu) trong thư mục `Storage__DocumentsPath`, không lưu trong CSDL; sao lưu thư mục này như mục 7 là có cả file của cuộc họp. Phần file đang tải dở lưu tạm trong bảng `MeetingUploadChunks` (mỗi người tối đa 5 file tải dở cùng lúc; phần tải dở quá 1 ngày tự xóa khi có người tải file mới). **Bỏ file** chỉ gỡ file khỏi biên bản hoặc việc; file mã hóa vẫn nằm trong thư mục tài liệu (thư mục này chỉ thêm, không xóa, như PDF phiếu) và không mở được trên phần mềm nữa.
 
 Quy tắc cần biết: biên bản, việc, file chỉ người có tên trong cuộc họp, người được giao việc xem được; người dự (không phải người tổ chức, chủ trì, thư ký) xem biên bản và file kèm biên bản khi đã duyệt; người nhận việc không có tên trong cuộc họp chỉ thấy việc của mình và file của việc đó (họp kín: tên cuộc họp là "Họp kín"). Nhật ký hệ thống ghi chốt, mở lại điểm danh, ghi, gửi duyệt, duyệt, trả lại, mở lại biên bản, thêm, bỏ file, giao, sửa, xác nhận, trả lại, hủy việc. Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** sáu bảng mới (không chứa dữ liệu người bệnh) và không xóa file đính kèm cuộc họp (chỉ xóa PDF của phiếu).
+
+### 5.35. Lịch trực (quyết định 81c)
+
+Menu **Chấm công, nghỉ phép** thêm **Lịch trực** (hướng dẫn sử dụng, mục 15.9): khoa/phòng lập lịch trực tháng trên phần mềm, gửi Phòng Kế hoạch tổng hợp (KHTH) duyệt; lịch đã duyệt tự điền vào bảng chấm công; đổi trực qua phần mềm; Phòng KHTH lập thêm lịch trực toàn viện (trực lãnh đạo…), in lịch trực toàn viện trình Giám đốc ký:
+
+- **Lịch của khoa/phòng**: theo tháng dương lịch, mỗi người mỗi ngày một ký hiệu cả ngày lấy từ danh mục ký hiệu chấm công (trực **T**, **N**, **Đ**, **HC**, **T16**; nghỉ bù **B**, **B1**, **BL**). Ký hiệu trực tự đổi theo ngày như bảng chấm công (T thứ Bảy, Chủ nhật thành T1, ngày lễ thành T2). Người lập lịch chọn nhiều ô (giữ Shift, Ctrl), ghi một ký hiệu hoặc điền ca xoay vòng (ví dụ `N, Đ, B1`), thêm người khoa khác trực cùng; gửi Phòng KHTH thì khoa chỉ xem. Phòng KHTH duyệt hoặc trả lại khoa kèm lý do (trả lại được cả lịch đã duyệt). In lịch của khoa (PDF, chỗ ký người lập lịch, trưởng khoa/phòng, Phòng KHTH).
+- **Một người không trực hai lịch cùng một ngày**: ô trùng ngày với lịch khác đã duyệt tô đỏ; Phòng KHTH chỉ duyệt được lịch khi hết ô trùng (máy chủ kiểm tra lại lúc duyệt).
+- **Lịch toàn viện** (Phòng KHTH): lịch có tên (ví dụ *Trực lãnh đạo*), thêm người ở mọi khoa/phòng, Phòng KHTH lập và duyệt, mở lại để sửa kèm lý do. **Lịch trực toàn viện theo ngày** gộp mọi lịch đã duyệt của tháng: **In PDF** (A4 dọc, tên đơn vị lấy từ **Quản trị → Cấu hình hệ thống**, chỗ ký Phòng Kế hoạch tổng hợp, Giám đốc), **Xuất Excel** (mỗi người mỗi ngày một dòng).
+- **Đổi trực**: người có tên trên lịch đã duyệt đề nghị đổi với người cùng lịch (các ngày hai người khác ký hiệu, tối đa 31 ngày); người được đề nghị đồng ý; Phòng KHTH duyệt thì hai người đổi ký hiệu của các ngày đó trên lịch, bảng chấm công đổi theo. Lịch bị trả lại thì đề nghị đổi trực còn chờ của lịch đó tự hủy.
+- **Bảng chấm công** (mục 5.30): lịch đã duyệt điền cả hai buổi của ngày vào bảng của khoa/phòng chính của từng người, kể cả ngày trực ở lịch khoa khác hoặc lịch toàn viện; ô người chấm công ghi tay và ngày nghỉ phép đã duyệt vẫn được giữ. Bảng chấm công Phòng TCCB **đã duyệt giữ số liệu lúc duyệt**: đổi lịch trực sau đó không đổi bảng đã duyệt (Phòng TCCB trả lại bảng thì bảng lấy theo lịch mới).
+- **Số trên menu Lịch trực**: đề nghị đổi trực chờ tôi đồng ý; với Phòng KHTH thêm lịch của khoa chờ duyệt, đổi trực chờ duyệt.
+
+**Có migration `AddDutyRosters`**: chỉ thêm 5 bảng (`DutyRosters`, `DutyRosterMembers`, `DutyRosterEntries`, `DutySwapRequests`, `DutySwapItems`), không sửa, không xóa dữ liệu cũ; cài xong CSDL có 43 migration. Không có tham số cấu hình mới.
+
+Quyền mới (nhóm **Chấm công** ở *Vai trò và quyền*): `duty.plan` (*Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt*), `duty.approve` (*Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; duyệt đổi trực*). Hai vai trò hệ thống mới tự tạo khi khởi động: **Phòng KHTH (lịch trực)** (`duty.approve`, `attendance.self`, `leave.request`, `meetings.use`) và **Người lập lịch trực khoa/phòng** (`duty.plan`, `attendance.self`). Cài đặt mới thì **Trưởng khoa** có sẵn `duty.plan`; **máy đã cài thì vai trò có sẵn giữ nguyên quyền**, quản trị thêm tay như bước dưới. Nhân viên xem lịch đã duyệt, lịch của tôi, đề nghị đổi trực bằng quyền `attendance.self` đã có (mục 5.30), không phải thêm quyền.
+
+Sau khi cài, quản trị (mục 8.3 của hướng dẫn sử dụng):
+
+1. *Vai trò và quyền*: mở vai trò **Trưởng khoa**, thêm **Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt** (`duty.plan`), lưu.
+2. *Người dùng*: gán thêm **Phòng KHTH (lịch trực)** cho cán bộ Phòng KHTH duyệt lịch trực; gán thêm **Người lập lịch trực khoa/phòng** cho người được trưởng khoa giao lập lịch (giữ các vai trò đang có của tài khoản). Người lập lịch lập được lịch cho khoa/phòng chính và các khoa/phòng thêm của tài khoản; lịch mới có sẵn nhân viên có **khoa/phòng chính** là khoa đó.
+3. Phòng TCCB kiểm tra **ngày lễ** của năm ở **Danh mục chấm công** (ký hiệu trực đổi sang biến thể ngày lễ theo danh sách này).
+
+Quy tắc cần biết: lịch trực đọc thẳng khi mở bảng chấm công (không chép sang bảng), nên lịch được duyệt, trả lại, đổi trực thì bảng chấm công chưa duyệt đổi theo ngay. Mỗi lần ghi ô, phần mềm kiểm tra mọi ô: có ô sai ký hiệu, sai ngày, người không có trên lịch thì không ghi ô nào; một lần ghi tối đa 5.000 ô; một lịch tối đa 500 người. Lịch đang lập (chưa gửi, hoặc đã bị trả lại) chưa từng có đề nghị đổi trực thì xóa được. Nhật ký hệ thống ghi lập, sửa (mỗi lần ghi ô, thêm, bỏ, sắp người), gửi, duyệt, trả lại, xóa lịch và các bước của đề nghị đổi trực; mỗi ô lưu người ghi, lúc ghi.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** năm bảng lịch trực (sổ của khoa và Phòng KHTH, không chứa dữ liệu người bệnh); lịch lập thử thì người lập lịch xóa khi lịch đang lập (lịch đã gửi, đã duyệt thì Phòng KHTH trả lại trước).
+
+Chưa có ở phiên bản này (làm ở các phần sau của quyết định 81): làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu bảng chấm công.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

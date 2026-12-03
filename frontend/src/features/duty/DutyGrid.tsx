@@ -39,7 +39,7 @@ export function DutyGrid({
   const off = (kind: string) => (kind === 'Weekday' ? undefined : 'attendance-off')
   return (
     <div className="attendance-grid-wrap">
-      <table className="attendance-grid" aria-label={`Lịch trực ${roster.name}`}>
+      <table className="attendance-grid duty-grid" aria-label={`Lịch trực ${roster.name}`}>
         <thead>
           <tr>
             <th rowSpan={2} className="attendance-sticky-1">

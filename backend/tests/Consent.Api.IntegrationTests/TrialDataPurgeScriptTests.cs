@@ -65,6 +65,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Sau họp (phần 85c): biên bản, việc giao và lịch sử việc, file đính kèm (nội dung trong kho tài liệu, khóa không phải PDF phiếu
         // nên script không chuyển đi), lượt tải file dở dang (ứng dụng tự xóa sau một ngày) đi theo cuộc họp; chỉ tham chiếu Users.
         "MeetingMinutes", "MeetingTasks", "MeetingTaskEvents", "MeetingFiles", "MeetingUploads", "MeetingUploadChunks",
+        // Lịch trực (quyết định 81c): lịch trực tháng của khoa/phòng và lịch toàn viện, người trên lịch, ô đã xếp, đề nghị đổi trực là sổ
+        // của các khoa và Phòng KHTH (bảng chấm công đọc lịch đã duyệt), không phải phiếu chạy thử; chỉ tham chiếu Users.
+        "DutyRosters", "DutyRosterMembers", "DutyRosterEntries", "DutySwapRequests", "DutySwapItems",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -148,6 +151,11 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'MeetingFiles', COUNT(*) FROM dbo.MeetingFiles UNION ALL
         SELECT 'MeetingUploads', COUNT(*) FROM dbo.MeetingUploads UNION ALL
         SELECT 'MeetingUploadChunks', COUNT(*) FROM dbo.MeetingUploadChunks UNION ALL
+        SELECT 'DutyRosters', COUNT(*) FROM dbo.DutyRosters UNION ALL
+        SELECT 'DutyRosterMembers', COUNT(*) FROM dbo.DutyRosterMembers UNION ALL
+        SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL
+        SELECT 'DutySwapRequests', COUNT(*) FROM dbo.DutySwapRequests UNION ALL
+        SELECT 'DutySwapItems', COUNT(*) FROM dbo.DutySwapItems UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

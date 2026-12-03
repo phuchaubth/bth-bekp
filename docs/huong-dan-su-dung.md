@@ -133,7 +133,7 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
-| **Chấm công, nghỉ phép** (mục 14, 15) | **Công của tôi**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình) | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | **Công của tôi**, **Đơn nghỉ phép của tôi** | có |
+| **Chấm công, nghỉ phép** (mục 14, 15) | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình); lập **Lịch trực** của khoa | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | có |
 | **Phòng họp** (mục 16) | **Cuộc họp của tôi**, **Lịch phòng họp**, **Điểm danh họp** | như cột bên trái | như cột bên trái | như cột bên trái | như cột bên trái | có |
 | **Nhật ký hệ thống** | không | không | không | không | có | có |
 | **Quản trị** | không | không | không | không | chỉ **Người dùng** (xem) | có |
@@ -143,7 +143,7 @@ Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo đi�
 
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
-Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15). Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này.
+Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15). Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này. Vai trò **Người lập lịch trực khoa/phòng** thấy **Lịch trực** (lập lịch của khoa mình), **Điểm danh**, **Công của tôi**; vai trò **Phòng KHTH (lịch trực)** thấy **Lịch trực** (duyệt lịch mọi khoa, lịch trực toàn viện, đổi trực) và các mục của nhân viên (mục 15.9). Máy đã cài trước khi có lịch trực: vai trò **Trưởng khoa** giữ nguyên quyền, quản trị thêm quyền `duty.plan` ở *Vai trò và quyền* thì trưởng khoa mới lập được lịch trực.
 
 Vai trò **Phòng HCQT (phòng họp)** thấy thêm **Phòng họp** → **Duyệt đặt phòng**, **Phòng họp và nhóm mời** (mục 16). Máy đã cài trước khi có phòng họp: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền `meetings.use` cho các vai trò nhân viên ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Phòng họp**.
 
@@ -2746,25 +2746,69 @@ Quy ước:
 
 1. Thẻ **Lịch trực** mở lịch của khoa/phòng chính của tài khoản; chọn tháng ở góc phải, chọn khoa/phòng khác ở ô **Lịch trực**.
 2. Khoa chưa có lịch tháng này: bấm **Lập lịch trực**. Lịch có sẵn nhân viên có khoa/phòng chính là khoa này.
-3. **Xếp lịch**: bấm ô để chọn (giữ **Shift** rồi bấm ô khác để chọn cả vùng; giữ **Ctrl**, máy Mac là **Cmd**, rồi bấm để chọn thêm hoặc bỏ từng ô), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Xóa ô** để trống các ô đã chọn. Cột **Ngày trực**, **Nghỉ bù** đếm theo từng người. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai.
+3. **Xếp lịch**: bấm ô để chọn (giữ **Shift** rồi bấm ô khác để chọn cả vùng; giữ **Ctrl**, máy Mac là **Cmd**, rồi bấm để chọn thêm hoặc bỏ từng ô), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Xóa ô** để trống các ô đã chọn. Cột **Ngày trực**, **Nghỉ bù** đếm theo từng người. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai. Màn hình rộng 1366 px: bấm nút thu gọn menu (bên trái thanh trên cùng) để thấy trọn tháng; màn hình từ khoảng 1536 px thấy trọn tháng cả khi mở menu; màn hình nhỏ hơn kéo thanh cuộn ngang dưới bảng (cột Stt, Họ tên đứng yên).
 4. **Điền ca xoay vòng** (ví dụ trực ngày, trực đêm rồi nghỉ bù: N → Đ → B1): chọn các ô (ví dụ cả tháng của ba người), gõ mẫu vào ô **Mẫu ca xoay vòng** (ví dụ `N, Đ, B1`; dấu `-` là ngày để trống), bấm **Điền xoay vòng**. Mỗi người bắt đầu mẫu từ ô chọn đầu tiên của mình. Chọn **Người sau lệch một ngày** thì người thứ hai bắt đầu từ Đ, người thứ ba từ B1: ngày nào cũng đủ N, Đ, B1.
+
+   ![Lập lịch trực tháng của khoa: chọn ô của ba điều dưỡng, gõ mẫu ca xoay vòng](huong-dan-su-dung/lt-01-xep-lich.png)
+
+   *Hình 15.7. Lập lịch trực tháng 01/2027 của khoa: bác sĩ đã xếp trực T, nghỉ bù B (trực thứ Bảy, Chủ nhật tự thành T1), trưởng khoa trực hành chính HC cuối tuần; đã chọn 93 ô của ba điều dưỡng (giữ Shift), gõ mẫu `N, Đ, B1`, chọn Người sau lệch một ngày, bấm Điền xoay vòng là xếp xong cả tháng (giả lập).*
+
 5. **Người trên lịch**: mũi tên lên, xuống ở cột cuối đổi thứ tự dòng; thùng rác bỏ người khỏi lịch (các ô đã xếp của người đó bị xóa); **Cập nhật nhân viên của khoa** thêm người mới vào khoa; **Thêm người** tìm theo họ tên, tên đăng nhập (mọi khoa/phòng) để thêm người khoa khác trực cùng khoa.
 6. Xếp xong: bấm **Gửi Phòng KHTH**. Sau khi gửi, khoa chỉ xem. Phòng KHTH trả lại thì trang ghi lý do, khoa sửa rồi gửi lại. Lịch chưa gửi lập nhầm: **Xóa lịch** rồi lập lại.
 7. **In lịch trực**: tải PDF lịch của khoa (lịch theo ngày, có chỗ ký người lập lịch, trưởng khoa/phòng, Phòng KHTH).
 
 **Duyệt lịch trực (Phòng KHTH)**
 
-1. Thẻ **Toàn viện** (số trên thẻ là số lịch khoa chờ duyệt): số khoa chưa lập lịch, đang lập, chờ duyệt, đã duyệt; bảng các lịch của tháng (lọc theo trạng thái ở cột **Trạng thái**). Bấm tên lịch để mở.
+1. Thẻ **Toàn viện** (số trên thẻ là số lịch khoa chờ duyệt): các ô đếm số lịch theo trạng thái (**Chưa lập lịch** là số khoa/phòng chưa lập; **Đang lập**, **Đã gửi Phòng KHTH, chờ duyệt**, **Đã duyệt** tính cả lịch toàn viện); bảng các lịch của tháng (lọc theo trạng thái ở cột **Trạng thái**). Bấm tên lịch để mở.
+
+   ![Thẻ Toàn viện: số lịch theo trạng thái và bảng các lịch của tháng](huong-dan-su-dung/lt-02-toan-vien.png)
+
+   *Hình 15.8. Thẻ Toàn viện của Phòng KHTH: số lịch theo trạng thái; bảng các lịch của tháng (lịch của khoa/phòng và lịch toàn viện Trực lãnh đạo) với số người, số ô đã xếp, lúc gửi, lúc duyệt; bấm tên lịch để mở (giả lập).*
+
 2. Lịch đã gửi: bấm **Duyệt**, hoặc **Trả lại khoa** kèm lý do. Lịch còn ô trùng thì nút **Duyệt** mờ, trang liệt kê ô trùng: trả lại khoa sửa, hoặc sửa lịch kia.
+
+   ![Lịch của khoa còn ô trùng với lịch khác đã duyệt: ô tô đỏ, nút Duyệt mờ](huong-dan-su-dung/lt-03-o-trung.png)
+
+   *Hình 15.9. Lịch Khoa Khám bệnh đã gửi còn một ô trùng: Bác sĩ A (người Khoa Nội được thêm vào trực cùng Khoa Khám bệnh) được xếp HC ngày 05/12 trong khi đang nghỉ bù B ở lịch Khoa Nội đã duyệt. Ô tô đỏ, nút Duyệt mờ; Phòng KHTH trả lại khoa để sửa (giả lập).*
+
 3. **Lập lịch toàn viện**: đặt tên lịch (ví dụ *Trực lãnh đạo*), **Thêm người** ở mọi khoa/phòng, xếp lịch như trên rồi bấm **Duyệt**. Lịch toàn viện đã duyệt cần sửa: **Mở lại để sửa** kèm lý do. **Đổi tên** khi lịch còn đang lập.
 4. **Lịch trực toàn viện theo ngày** (cuối thẻ **Toàn viện**): mỗi ngày gồm người trực (kèm ký hiệu) và người nghỉ bù của mọi lịch đã duyệt. Lịch chưa duyệt chưa có trong lịch trực toàn viện (trang ghi tên các lịch đó). **In PDF** để trình Giám đốc ký (có chỗ ký Phòng KHTH, Giám đốc); **Xuất Excel** (mỗi người mỗi ngày một dòng, lọc, sắp xếp được).
+
+   ![Lịch trực toàn viện theo ngày](huong-dan-su-dung/lt-04-theo-ngay.png)
+
+   *Hình 15.10. Lịch trực toàn viện theo ngày: mỗi ngày gồm người trực của từng lịch đã duyệt (kèm ký hiệu), người nghỉ bù in nhạt; dải vàng ghi các lịch chưa duyệt nên chưa có trong lịch toàn viện (giả lập).*
+
+   <img src="huong-dan-su-dung/lt-05-pdf-toan-vien.png" alt="Trang đầu bản PDF lịch trực toàn viện" width="455">
+
+   *Hình 15.11. Trang đầu bản PDF lịch trực toàn viện (A4 dọc): tên đơn vị theo Cấu hình hệ thống, bảng theo ngày, mỗi lịch một dòng; thứ Bảy, Chủ nhật, ngày lễ tô nền (giả lập).*
+
+   <img src="huong-dan-su-dung/lt-05b-pdf-ky.png" alt="Cuối bản PDF: chỗ ký Phòng Kế hoạch tổng hợp, Giám đốc" width="455">
+
+   *Hình 15.12. Cuối bản PDF: chỗ ký Phòng Kế hoạch tổng hợp và Giám đốc (giả lập).*
 
 **Lịch của tôi, đổi trực (mọi nhân viên)**
 
 1. Thẻ **Lịch của tôi**: các ngày mình có trên lịch trực đã duyệt của tháng (ký hiệu, lịch nào), số ngày trực, số ngày nghỉ bù. Bấm tên lịch để xem cả lịch.
+
+   ![Lịch trực của tôi trong tháng](huong-dan-su-dung/lt-06-lich-cua-toi.png)
+
+   *Hình 15.13. Lịch của tôi: các ngày trực, nghỉ bù của tháng trên lịch đã duyệt, số ngày trực, số ngày nghỉ bù; nút Đề nghị đổi trực ở góc phải (giả lập).*
+
 2. **Đề nghị đổi trực** (ở thẻ **Lịch của tôi**, **Đổi trực** hoặc trên lịch đã duyệt có mình): chọn lịch, người **Đổi với** (cùng lịch), **Ngày đổi** (chỉ hiện ngày hai người khác ký hiệu: đổi ca cho nhau, hoặc nhường ngày trực cho người ngày đó trống), ghi lý do, bấm **Gửi đề nghị**.
 3. Người được đề nghị thấy số trên menu **Lịch trực** và thẻ **Đổi trực**: bấm **Đồng ý** hoặc **Không đồng ý** (ghi chú không bắt buộc). Đồng ý thì đề nghị chuyển Phòng KHTH.
 4. Phòng KHTH bấm **Duyệt** (ghi chú không bắt buộc) thì hai người đổi ký hiệu của các ngày đó cho nhau trên lịch, bảng chấm công đổi theo; **Không duyệt** phải ghi lý do. Người đề nghị **Rút đề nghị** được khi chưa xử lý xong.
+
+   ![Thẻ Đổi trực của Phòng KHTH](huong-dan-su-dung/lt-07-doi-truc.png)
+
+   *Hình 15.14. Thẻ Đổi trực của Phòng KHTH: đề nghị người được đề nghị đã đồng ý chờ Phòng KHTH Duyệt hoặc Không duyệt; đề nghị còn chờ người được đề nghị đồng ý (giả lập).*
+
+**Bảng chấm công theo lịch trực**
+
+Lịch đã duyệt tự điền vào bảng chấm công của khoa/phòng chính của từng người (mục 15.2), kể cả ngày trực ở lịch khoa khác hoặc lịch toàn viện. Ô điền từ lịch trực in nghiêng màu xanh ngọc; rê chuột thấy *(theo lịch trực)*. Người chấm công ghi ký hiệu khác vào ô thì ô ghi tay được giữ.
+
+![Bảng chấm công của khoa theo lịch trực đã duyệt](huong-dan-su-dung/lt-08-bang-cham-cong.png)
+
+*Hình 15.15. Bảng chấm công tháng 12/2026 của khoa (kỳ 21/11–20/12): từ 01/12 ô theo lịch trực đã duyệt in nghiêng màu xanh ngọc, sáng và chiều cùng ký hiệu (T, B, N, Đ, B1; cuối tuần T1, N1, Đ1, HC; trưởng khoa có cả ngày trực lãnh đạo); trước 01/12 vẫn là X, cuối tuần để trống (giả lập).*
 
 Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy), làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 
@@ -3045,6 +3089,9 @@ Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở �
 
 **Không thấy menu Phòng họp?**
 Phần mềm cài trước khi có phòng họp thì vai trò cũ chưa có quyền dùng phòng họp: nhờ quản trị thêm quyền **Tạo cuộc họp, đặt phòng họp…** (`meetings.use`) cho vai trò của bạn ở *Vai trò và quyền* (mục 8.3). Phòng HCQT cần thêm vai trò **Phòng HCQT (phòng họp)**.
+
+**Không lập được lịch trực của khoa?**
+Trang **Lịch trực** chỉ có nút **Lập lịch trực** với người có quyền lập lịch của khoa/phòng đó. Phần mềm cài trước khi có lịch trực thì vai trò **Trưởng khoa** chưa có quyền này: nhờ quản trị thêm quyền **Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt** (`duty.plan`) cho vai trò Trưởng khoa, hoặc gán vai trò **Người lập lịch trực khoa/phòng** cho người được giao lập lịch (mục 8.3). Người lập lịch lập được lịch cho khoa/phòng chính và các khoa/phòng thêm của tài khoản (mục 15.9).
 
 **Tôi quên mật khẩu thì làm sao?**
 Liên hệ bộ phận CNTT. Quản trị đặt lại mật khẩu tạm (mục 8.1). Bạn đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu mới.

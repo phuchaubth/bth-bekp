@@ -195,6 +195,22 @@ body {
   font-weight: 600;
 }
 
+/* Lịch trực: ô hẹp hơn bảng chấm công (một ô mỗi ngày, ký hiệu tối đa 3 ký tự) để người lập lịch thấy trọn tháng 31 ngày không
+   phải cuộn ngang: bảng khoảng 1190 px, vừa màn hình 1366 px khi thu gọn menu trái (kể cả thanh cuộn dọc của Windows) và màn hình
+   từ khoảng 1536 px khi mở menu; màn hình hẹp hơn vẫn cuộn ngang, cột Stt, Họ tên đứng yên. */
+.attendance-grid.duty-grid .attendance-cell {
+  width: 26px;
+}
+
+.attendance-grid.duty-grid .attendance-name {
+  min-width: 140px;
+}
+
+.attendance-grid.duty-grid .attendance-total {
+  min-width: 44px;
+  padding: 2px 4px;
+}
+
 .attendance-day-off > td {
   background: #fafafa;
 }

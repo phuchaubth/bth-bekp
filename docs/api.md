@@ -937,6 +937,35 @@ Quyền: `meetings.use` (nhân viên), `meetings.manage` (Phòng HCQT); quyền 
 | POST | `/meetings/tasks/{taskId}/progress`, `/report` | `{ note }` (tối đa 1.000 ký tự) bắt buộc: người nhận ghi tiến độ (`InProgress`), báo xong kèm kết quả (`Reported`) |
 | POST | `/meetings/tasks/{taskId}/confirm`, `/return`, `/cancel` | Người giao: xác nhận hoàn thành `{ note }` không bắt buộc (`Done`); trả lại việc đã báo xong `{ note }` bắt buộc (`InProgress`); hủy `{ note }` bắt buộc (`Cancelled`) |
 
+## 6q. Lịch trực (`/api/v1/duty`, quyết định 81c)
+
+Quyền chi tiết do nghiệp vụ kiểm tra: `attendance.self` (nhân viên: lịch đã duyệt của các khoa/phòng của mình, lịch đã duyệt có mình, lịch toàn viện đã duyệt; lịch của tôi; đổi trực), `duty.plan` (người lập lịch: lịch của các khoa/phòng của tài khoản ở mọi trạng thái), `duty.approve` (Phòng KHTH: mọi lịch, lịch toàn viện, lịch trực toàn viện theo ngày, duyệt đổi trực). Không có quyền nào trong ba quyền trả 403 `duty.forbidden`; lịch không được xem trả 404 `duty.roster.not_found`. Lịch theo tháng dương lịch (`fromDate`–`toDate`); `kind`: `Department` (lịch của khoa/phòng), `Hospital` (lịch toàn viện có tên); `status`: `Draft` (đang lập; lịch bị trả lại về `Draft`, có `returnReason`), `Submitted` (khoa đã gửi), `Approved`. Ô là cả ngày; ký hiệu là ký hiệu trực (nhóm `Duty24`, `DutyShift`) hoặc nghỉ bù (`CompensatoryRest`) đang dùng của danh mục chấm công (mục 6n), không phân biệt chữ hoa, chữ thường, tự đổi sang biến thể đúng loại ngày (T thứ Bảy thành T1). Hai người cùng sửa một lịch: người lưu sau nhận 409 `duty.roster.changed` (tải lại rồi làm lại).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/duty/rosters?year=&month=` | Lịch của tháng: `departments` (các khoa/phòng được xem, khoa chưa lập lịch vẫn có dòng với `rosterId` trống; `status`, `memberCount`, `entryCount`, lúc gửi, lúc duyệt, `returnReason`, `canCreate`), `hospital` (lịch toàn viện; người không phải Phòng KHTH chỉ thấy lịch đã duyệt), `canCreateHospital` |
+| GET | `/duty/rosters/{id}` | Một lịch: `days` (ngày, loại ngày), `rows` (người trên lịch: `codes` theo thứ tự ngày, trống là chưa xếp), `conflicts` (ô trùng ngày với lịch khác đã duyệt: người, ngày, ký hiệu, lịch kia), người, giờ gửi, duyệt, trả lại, các thao tác được phép (`canEdit`, `canSubmit`, `canApprove`, `canReturn`, `canDelete`, `canRename`, `canRequestSwap`) |
+| POST | `/duty/rosters` | `{ departmentId, year, month }`: lập lịch khoa/phòng (`duty.plan` của khoa đó; có sẵn nhân viên có khoa/phòng chính là khoa này; đã có trả 409 `duty.roster.exists`); `{ title, year, month }`: lập lịch toàn viện (`duty.approve`; tên tối đa 100 ký tự, trùng tên trong tháng trả 409 `duty.roster.title_exists`) |
+| PUT | `/duty/rosters/{id}/entries` | `{ cells: [{ userId, date, code }] }` (1–5.000 ô; `code` trống là xóa ô): ghi tất cả hoặc không ghi ô nào (người không có trên lịch, ngày ngoài tháng, ký hiệu không phải trực, nghỉ bù trả 400 ô `cells`); lịch đã gửi, đã duyệt trả 422 `duty.roster.locked` |
+| POST, DELETE, PUT, POST | `/duty/rosters/{id}/members`, `/members/{userId}`, `/members/order`, `/members/refresh` | Thêm `{ userId }` (người ở mọi khoa/phòng; tối đa 500 người), bỏ người (xóa các ô của người đó), sắp thứ tự `{ userIds }`, thêm nhân viên mới của khoa (lịch toàn viện trả 422 `duty.roster.hospital`) |
+| PUT | `/duty/rosters/{id}/title` | `{ title }`: đổi tên lịch toàn viện còn đang lập (lịch khoa trả 422 `duty.roster.department`) |
+| DELETE | `/duty/rosters/{id}` | Xóa lịch đang lập; lịch đã từng có đề nghị đổi trực trả 422 `duty.roster.history`; 204 |
+| POST | `/duty/rosters/{id}/submit` | Người lập lịch gửi lịch khoa cho Phòng KHTH (sai trạng thái trả 422 `duty.roster.state`) |
+| POST | `/duty/rosters/{id}/approve` | Phòng KHTH duyệt lịch khoa đã gửi hoặc lịch toàn viện đang lập; còn ô trùng với lịch khác đã duyệt trả 422 `duty.roster.conflict` (liệt kê vài ô trùng) |
+| POST | `/duty/rosters/{id}/return` | `{ reason }` bắt buộc, tối đa 500 ký tự: Phòng KHTH trả lại lịch đã gửi hoặc đã duyệt (lịch toàn viện: mở lại để sửa); đề nghị đổi trực còn chờ của lịch tự hủy |
+| GET | `/duty/rosters/{id}/pdf` | In lịch (PDF A4, theo ngày: người trực, người nghỉ bù; chỗ ký người lập lịch, trưởng khoa/phòng, Phòng KHTH): người xem được lịch |
+| GET | `/duty/staff?search=` | Tìm nhân viên ở mọi khoa/phòng (tối đa 30) để thêm vào lịch (`duty.plan`, `duty.approve`) |
+| GET | `/duty/hospital?year=&month=` | Lịch trực toàn viện theo ngày (`duty.approve`): `days` (mỗi ngày: `groups` theo lịch đã duyệt, lịch toàn viện trước, mỗi nhóm `duty`, `rest`), `approvedCount`, `pending` (lịch chưa duyệt nên chưa có trong lịch toàn viện) |
+| GET | `/duty/hospital/pdf?year=&month=`, `/duty/hospital/export?year=&month=` | Lịch trực toàn viện (`duty.approve`): PDF A4 dọc để Giám đốc ký (tên đơn vị theo cấu hình hệ thống; chỗ ký Phòng Kế hoạch tổng hợp, Giám đốc); Excel mỗi người mỗi ngày một dòng |
+| GET | `/duty/me?year=&month=` | Lịch của tôi: `days` (ngày, ký hiệu, lịch) trên các lịch đã duyệt, `rosters` (lịch đã duyệt có tôi, để đề nghị đổi trực) |
+| GET | `/duty/swaps?year=&month=` | Đề nghị đổi trực của tháng có tôi (Phòng KHTH: mọi đề nghị): `items` (ngày, ký hiệu của hai người), `status` (`PendingCounterpart`, `PendingApproval`, `Approved`, `Declined`, `Rejected`, `Cancelled`), ý kiến, người, giờ xử lý, thao tác được phép |
+| POST | `/duty/swaps` | `{ rosterId, counterpartUserId, dates, reason }`: người trên lịch đã duyệt đề nghị đổi với người cùng lịch (1–31 ngày hai người khác ký hiệu; lịch chưa duyệt trả 422 `duty.swap.roster`; mình không có trên lịch trả 422 `duty.swap.member`; ngày đang có đề nghị khác chờ trả 422 `duty.swap.pending`) |
+| POST | `/duty/swaps/{id}/accept`, `/decline`, `/cancel` | Người được đề nghị đồng ý (chuyển Phòng KHTH), không đồng ý `{ note }` không bắt buộc; người đề nghị rút đề nghị còn chờ |
+| POST | `/duty/swaps/{id}/approve`, `/reject` | Phòng KHTH duyệt `{ note }` không bắt buộc (hai người đổi ký hiệu của các ngày đó trên lịch, bảng chấm công đổi theo) hoặc không duyệt `{ note }` bắt buộc; sai bước trả 422 `duty.swap.state` |
+| GET | `/duty/counts` | `{ swapsToAnswer, swapsToApprove, rostersToApprove }` (số trên menu; hai số sau chỉ với `duty.approve`) |
+
+Bảng chấm công (mục 6n) đọc lịch đã duyệt khi mở bảng: ô `source` = `Duty` là ô theo lịch trực (cả hai buổi của ngày, mọi lịch đã duyệt có người đó); ô người chấm công ghi (`Manual`) và ngày nghỉ phép (`Leave`) được giữ; bảng đã duyệt trả số liệu lúc duyệt.
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
