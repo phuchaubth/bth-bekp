@@ -60,6 +60,8 @@ public sealed class AttendanceServiceTests
     private static T Ok<T>(Result<T> result) =>
         result.IsSuccess ? result.Value : throw new Xunit.Sdk.XunitException($"{result.Error!.Code}: {result.Error.Message}");
 
+    private static Error Fail(Result result) => result.IsFailure ? result.Error! : throw new Xunit.Sdk.XunitException("Mong đợi lỗi.");
+
     private async Task<AttendanceSheetDto> CreateWardSheetAsync()
     {
         ActAs(_keeper);
@@ -422,15 +424,33 @@ public sealed class AttendanceServiceTests
         ActAs(_nurse);
         var trip = Ok(await Attendance.CreateCorrectionAsync(
             new AttendanceCorrectionRequest(D(10, 12), AttendanceCorrectionPart.WholeDay, "CT", "Đi công tác (giả lập)"), CancellationToken.None));
+        // Câu báo nêu rõ bảng nào (tháng, khoa, kỳ 21 → 20, ngày của đề nghị), người nào và cách làm từng bước.
+        const string which =
+            "bảng chấm công tháng 10/2026 của Khoa Nội (giả lập) (kỳ 21/09/2026–20/10/2026, là bảng chứa ngày 12/10/2026 của đề nghị)";
         ActAs(_keeper);
-        Assert.Equal("attendance.sheet.not_found", (await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Error!.Code);
+        var missing = Fail(await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal("attendance.sheet.not_found", missing.Code);
+        Assert.Equal(
+            $"Chưa có {which}. Cách làm: mở Bảng chấm công, chọn tháng 10/2026 và Khoa Nội (giả lập), bấm Tạo bảng chấm công, rồi duyệt lại đề nghị.",
+            missing.Message);
 
         var sheet = await CreateWardSheetAsync();
         Ok(await Attendance.RemoveMemberAsync(sheet.Id, _nurse.Id, CancellationToken.None));
-        Assert.Equal("attendance.not_member", (await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Error!.Code);
+        var notMember = Fail(await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal("attendance.not_member", notMember.Code);
+        Assert.Equal(
+            $"dieuduong.a Demo không có trên {which}. Cách làm: mở bảng chấm công tháng 10/2026 của Khoa Nội (giả lập), bấm Thêm nhân viên (ngay "
+            + "dưới bảng), gõ họ tên, chọn dieuduong.a Demo, bấm Thêm, rồi duyệt lại đề nghị. Nếu dieuduong.a Demo không làm ở Khoa Nội (giả lập) "
+            + "trong kỳ này thì bấm Không duyệt và ghi lý do.",
+            notMember.Message);
         Ok(await Attendance.AddMemberAsync(sheet.Id, _nurse.Id, CancellationToken.None));
         Ok(await Attendance.SubmitAsync(sheet.Id, CancellationToken.None));
-        Assert.Equal("attendance.sheet.locked", (await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Error!.Code);
+        var locked = Fail(await Attendance.ApproveCorrectionAsync(trip.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal("attendance.sheet.locked", locked.Code);
+        Assert.Equal(
+            $"Không ghi được vào {which} vì bảng đã gửi Phòng TCCB hoặc đã duyệt. Cách làm: nhờ Phòng TCCB bấm Trả lại khoa, rồi duyệt lại đề "
+            + "nghị; nếu không sửa nữa thì bấm Không duyệt và ghi lý do.",
+            locked.Message);
         Assert.Equal(AttendanceCorrectionStatus.Pending, _ctx.Store.AttendanceCorrections.Single().Status);
 
         // Bảng đã duyệt: công của tôi theo số liệu lúc duyệt (đơn nghỉ duyệt sau không đổi bảng đã duyệt).
@@ -440,6 +460,39 @@ public sealed class AttendanceServiceTests
         ActAs(_nurse);
         var me = Ok(await Attendance.MeAsync(2026, 10, CancellationToken.None));
         Assert.Equal((AttendanceSheetStatus.Approved, "X"), (me.SheetStatus, me.Days.Single(d => d.Date == D(10, 19)).Morning));
+    }
+
+    [Fact]
+    public async Task CorrectionApproval_DayFrom21st_BelongsToNextMonthSheet_MessageNamesThatSheetAndPeriod()
+    {
+        // Kỳ chấm công 21 → 20: ngày 24/08 thuộc bảng tháng 09 (21/08–20/09), không thuộc bảng tháng 08 (21/07–20/08). Có bảng tháng 08
+        // vẫn chưa duyệt được; câu báo chỉ đúng bảng cần tạo (tháng ghi hai chữ số như trên màn hình).
+        SetToday(8, 25);
+        ActAs(_nurse);
+        var late = Ok(await Attendance.CreateCorrectionAsync(
+            new AttendanceCorrectionRequest(D(8, 24), AttendanceCorrectionPart.Morning, "CT", "Đi công tác (giả lập)"), CancellationToken.None));
+        ActAs(_keeper);
+        Ok(await Attendance.CreateSheetAsync(new AttendanceCreateSheetRequest(_ward.Id, 2026, 8), CancellationToken.None));
+        var missing = Fail(await Attendance.ApproveCorrectionAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        Assert.Equal("attendance.sheet.not_found", missing.Code);
+        Assert.StartsWith(
+            "Chưa có bảng chấm công tháng 09/2026 của Khoa Nội (giả lập) (kỳ 21/08/2026–20/09/2026, là bảng chứa ngày 24/08/2026 của đề nghị).",
+            missing.Message, StringComparison.Ordinal);
+        Assert.Contains("chọn tháng 09/2026 và Khoa Nội (giả lập)", missing.Message, StringComparison.Ordinal);
+
+        // Tạo bảng tháng 09 thì duyệt được, ô ghi vào bảng tháng 09. Bảng đã gửi Phòng TCCB: làm đúng câu báo (Phòng TCCB Trả lại khoa,
+        // duyệt lại) thì được.
+        var sheet = Ok(await Attendance.CreateSheetAsync(new AttendanceCreateSheetRequest(_ward.Id, 2026, 9), CancellationToken.None));
+        Ok(await Attendance.SubmitAsync(sheet.Id, CancellationToken.None));
+        Assert.Equal(
+            "attendance.sheet.locked",
+            Fail(await Attendance.ApproveCorrectionAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None)).Code);
+        ActAs(_hr);
+        Ok(await Attendance.ReturnAsync(sheet.Id, new AttendanceReturnRequest("Bổ sung đề nghị sửa công (giả lập)"), CancellationToken.None));
+        ActAs(_keeper);
+        Ok(await Attendance.ApproveCorrectionAsync(late.Id, new AttendanceDecisionRequest(null), CancellationToken.None));
+        var september = Ok(await Attendance.GetSheetAsync(_ward.Id, 2026, 9, CancellationToken.None));
+        Assert.Equal("CT", Cell(september, _nurse, D(8, 24), AttendanceHalf.Morning).Code);
     }
 
     [Fact]

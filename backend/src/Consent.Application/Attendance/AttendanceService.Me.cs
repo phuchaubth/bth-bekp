@@ -247,20 +247,10 @@ public sealed partial class AttendanceService
         var startDay = (await ReadSettingsAsync(cancellationToken).ConfigureAwait(false)).PeriodStartDay;
         var (year, month) = AttendanceCalendar.MonthOf(correction.Date, startDay);
         var sheet = await attendance.GetSheetAsync(correction.DepartmentId, year, month, cancellationToken).ConfigureAwait(false);
-        if (sheet is null)
+        if (sheet is null || !sheet.IsEditable || !sheet.HasMember(correction.UserId))
         {
-            return Error.BusinessRule(
-                "attendance.sheet.not_found", $"Khoa/phòng chưa tạo bảng chấm công tháng {month}/{year}: tạo bảng rồi duyệt đề nghị.");
-        }
-
-        if (!sheet.IsEditable)
-        {
-            return Error.BusinessRule("attendance.sheet.locked", AttendanceSheet.NotEditableMessage);
-        }
-
-        if (!sheet.HasMember(correction.UserId))
-        {
-            return Error.BusinessRule("attendance.not_member", "Nhân viên không có trên bảng chấm công của khoa/phòng: thêm vào bảng rồi duyệt.");
+            var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
+            return SheetNotReadyForCorrection(correction, sheet, names.GetValueOrDefault(correction.DepartmentId), year, month, startDay);
         }
 
         var calendar = await CalendarAsync(sheet.FromDate, sheet.ToDate, cancellationToken).ConfigureAwait(false);
@@ -550,6 +540,42 @@ public sealed partial class AttendanceService
 
     private async Task<IReadOnlyDictionary<Guid, string>> DepartmentNamesAsync(CancellationToken cancellationToken) =>
         (await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false)).ToDictionary(d => d.Id, d => d.Name);
+
+    /// <summary>
+    /// Câu báo khi chưa ghi được đề nghị sửa công vào bảng chấm công: nêu rõ người đề nghị, khoa/phòng, tháng và kỳ của bảng (kỳ tính từ
+    /// ngày bắt đầu trong cài đặt, mặc định 21 tháng trước đến 20 tháng này, nên ngày 21 trở đi thuộc bảng tháng sau) và cách xử lý từng bước.
+    /// </summary>
+    private static Error SheetNotReadyForCorrection(
+        AttendanceCorrection correction, AttendanceSheet? sheet, string? departmentName, int year, int month, int startDay)
+    {
+        var department = string.IsNullOrWhiteSpace(departmentName) ? "khoa/phòng của người đề nghị" : departmentName;
+        var person = string.IsNullOrWhiteSpace(correction.RequestedByName) ? "Người đề nghị" : correction.RequestedByName;
+        var (from, to) = sheet is null ? AttendanceCalendar.Period(year, month, startDay) : (sheet.FromDate, sheet.ToDate);
+        var monthText = $"{month:D2}/{year}";
+        var which = $"bảng chấm công tháng {monthText} của {department} "
+            + $"(kỳ {Text(from)}–{Text(to)}, là bảng chứa ngày {Text(correction.Date)} của đề nghị)";
+        if (sheet is null)
+        {
+            return Error.BusinessRule(
+                "attendance.sheet.not_found",
+                $"Chưa có {which}. Cách làm: mở Bảng chấm công, chọn tháng {monthText} và {department}, bấm Tạo bảng chấm công, "
+                + "rồi duyệt lại đề nghị.");
+        }
+
+        if (!sheet.IsEditable)
+        {
+            return Error.BusinessRule(
+                "attendance.sheet.locked",
+                $"Không ghi được vào {which} vì bảng đã gửi Phòng TCCB hoặc đã duyệt. Cách làm: nhờ Phòng TCCB bấm Trả lại khoa, rồi duyệt lại "
+                + "đề nghị; nếu không sửa nữa thì bấm Không duyệt và ghi lý do.");
+        }
+
+        return Error.BusinessRule(
+            "attendance.not_member",
+            $"{person} không có trên {which}. Cách làm: mở bảng chấm công tháng {monthText} của {department}, bấm Thêm nhân viên (ngay dưới "
+            + $"bảng), gõ họ tên, chọn {person}, bấm Thêm, rồi duyệt lại đề nghị. Nếu {person} không làm ở {department} trong kỳ này thì bấm "
+            + "Không duyệt và ghi lý do.");
+    }
 
     private static Error NotFoundCorrection() => Error.NotFound("attendance.correction.not_found", "Không tìm thấy đề nghị sửa công.");
 

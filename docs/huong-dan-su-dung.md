@@ -2610,7 +2610,11 @@ Quy ước chung:
 2. **Ghi công**: bấm ô để chọn (bấm ô khác để chọn ô khác; giữ **Shift** rồi bấm để chọn cả vùng), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Để trống** xóa trắng ô; **Về mặc định** bỏ ô đã ghi (trở lại X, L hoặc trống). Ô người chấm công đã ghi in đậm; ô ngày nghỉ phép có ổ khóa, không chọn được. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai.
 3. **Nhân viên trên bảng**: mũi tên lên, xuống ở cột cuối đổi thứ tự dòng (như thứ tự trên bảng giấy); thùng rác bỏ người khỏi bảng (ô đã ghi vẫn giữ nếu thêm lại); **Cập nhật nhân viên của khoa** thêm người mới vào khoa (người đã bỏ ra không tự thêm lại); **Thêm nhân viên** tìm theo họ tên, tên đăng nhập (mọi khoa) để thêm người khoa khác làm việc ở khoa, hoặc thêm lại người đã bỏ.
 4. Cột **Xác nhận công**: số ngày nhân viên đã xác nhận (số ngày muộn trong ngoặc) và số ngày chưa xác nhận tính đến hôm nay; rê chuột để xem chi tiết.
-5. **Đề nghị sửa công chờ duyệt** (dưới bảng): bấm **Duyệt** (ghi chú không bắt buộc) thì ký hiệu đề nghị ghi vào bảng (phần mềm kiểm tra lại danh mục và ngày nghỉ phép lúc duyệt); **Không duyệt** phải ghi lý do. Chỉ duyệt được khi bảng còn ở khoa (chưa gửi hoặc đã được trả lại).
+5. **Đề nghị sửa công chờ duyệt** (dưới bảng, gồm đề nghị của mọi tháng): bấm **Duyệt** (ghi chú không bắt buộc) thì ký hiệu đề nghị ghi vào bảng (phần mềm kiểm tra lại danh mục và ngày nghỉ phép lúc duyệt); **Không duyệt** phải ghi lý do. Chỉ duyệt được khi bảng còn ở khoa (chưa gửi hoặc đã được trả lại).
+   Đề nghị ghi vào bảng chấm công **của kỳ chứa ngày đề nghị** (kỳ 21 → 20): ngày 12/10 vào bảng tháng 10 (21/09–20/10), ngày 26/10 vào bảng **tháng 11** (21/10–20/11). Bấm **Duyệt** mà phần mềm báo lỗi thì câu báo ghi rõ người, khoa/phòng, tháng và kỳ của bảng; làm theo câu báo:
+   - *Chưa có bảng chấm công tháng …*: chọn đúng tháng đó ở góc phải, bấm **Tạo bảng chấm công**, rồi bấm **Duyệt** lại.
+   - *… không có trên bảng chấm công tháng …*: mở bảng tháng đó, bấm **Thêm nhân viên** (ngay dưới bảng), gõ ít nhất 2 ký tự của họ tên hoặc tên đăng nhập, chọn người đó, bấm **Thêm**, rồi bấm **Duyệt** lại. Người đó không làm ở khoa/phòng trong kỳ này thì bấm **Không duyệt**, ghi lý do.
+   - *Không ghi được vào bảng chấm công tháng … vì bảng đã gửi Phòng TCCB hoặc đã duyệt*: nhờ Phòng TCCB bấm **Trả lại khoa** (mục 15.3), rồi bấm **Duyệt** lại; không sửa nữa thì bấm **Không duyệt**, ghi lý do.
 6. Chấm xong tháng: bấm **Gửi Phòng TCCB**. Sau khi gửi, khoa chỉ xem. Phòng TCCB trả lại thì trang ghi lý do, khoa sửa rồi gửi lại.
 7. **Xuất Excel**: tải bảng của khoa theo mẫu (mục 15.3) để in, ký.
 
@@ -3089,6 +3093,9 @@ Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở �
 
 **Không thấy menu Phòng họp?**
 Phần mềm cài trước khi có phòng họp thì vai trò cũ chưa có quyền dùng phòng họp: nhờ quản trị thêm quyền **Tạo cuộc họp, đặt phòng họp…** (`meetings.use`) cho vai trò của bạn ở *Vai trò và quyền* (mục 8.3). Phòng HCQT cần thêm vai trò **Phòng HCQT (phòng họp)**.
+
+**Duyệt đề nghị sửa công báo người đó không có trên bảng chấm công?**
+Câu báo ghi rõ bảng nào: tháng, khoa/phòng và kỳ chấm công (kỳ 21 tháng trước đến 20 tháng này, nên ngày 21 trở đi thuộc bảng tháng sau). Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn đúng tháng và khoa/phòng trong câu báo, bấm **Thêm nhân viên** (ngay dưới bảng), gõ họ tên, chọn người đó, bấm **Thêm**, rồi bấm **Duyệt** lại ở **Đề nghị sửa công chờ duyệt**. Báo chưa có bảng thì bấm **Tạo bảng chấm công** trước; báo bảng đã gửi Phòng TCCB thì nhờ Phòng TCCB bấm **Trả lại khoa**. Xem mục 15.2, bước 5.
 
 **Không lập được lịch trực của khoa?**
 Trang **Lịch trực** chỉ có nút **Lập lịch trực** với người có quyền lập lịch của khoa/phòng đó. Phần mềm cài trước khi có lịch trực thì vai trò **Trưởng khoa** chưa có quyền này: nhờ quản trị thêm quyền **Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt** (`duty.plan`) cho vai trò Trưởng khoa, hoặc gán vai trò **Người lập lịch trực khoa/phòng** cho người được giao lập lịch (mục 8.3). Người lập lịch lập được lịch cho khoa/phòng chính và các khoa/phòng thêm của tài khoản (mục 15.9).
