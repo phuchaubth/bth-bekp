@@ -562,6 +562,34 @@ public sealed class AttendanceServiceTests
         Assert.Equal(ErrorType.Forbidden, (await Attendance.SearchStaffAsync("a", CancellationToken.None)).Error!.Type);
     }
 
+    [Fact]
+    public async Task Staff_AdministratorAndStaffWithScreenRole_AreStaff_ScreenOnlyAccountsAreNot()
+    {
+        // Vai trò Quản trị hệ thống có mọi quyền, kể cả quyền màn hình: người có vai trò này vẫn là nhân viên của khoa chính (trước đây
+        // bị bỏ khỏi bảng chấm công như tài khoản màn hình); nhân viên được gán thêm vai trò màn hình cũng vậy. Tài khoản chỉ có quyền
+        // màn hình (kể cả màn hình điểm danh, màn hình phòng họp) thì không.
+        var admin = _ctx.AddUser("quantri.noi", SystemRoles.Administrator, departmentId: _ward.Id);
+        var nurseWithScreen = _ctx.AddUser("dieuduong.manhinh", SystemRoles.Nurse, departmentId: _ward.Id);
+        nurseWithScreen.SetRoles([_ctx.RoleByCode(SystemRoles.Nurse).Id, _ctx.RoleByCode(SystemRoles.AttendanceStation).Id]);
+        var station = _ctx.AddUser("diemdanh.noi", SystemRoles.AttendanceStation, departmentId: _ward.Id);
+        var meetingScreen = _ctx.AddUser("phonghop.noi", SystemRoles.MeetingScreen, departmentId: _ward.Id);
+
+        var sheet = await CreateWardSheetAsync();
+        Assert.Equal([_keeper.Id, _nurse.Id, nurseWithScreen.Id, admin.Id], sheet.Rows.Select(r => r.UserId));
+
+        // Tài khoản Quản trị hệ thống chuyển về khoa sau khi đã có bảng: "Cập nhật nhân viên của khoa" thêm vào.
+        var laterAdmin = _ctx.AddUser("quantri2.noi", SystemRoles.Administrator, departmentId: _ward.Id);
+        sheet = Ok(await Attendance.RefreshMembersAsync(sheet.Id, CancellationToken.None));
+        Assert.Equal([_keeper.Id, _nurse.Id, nurseWithScreen.Id, admin.Id, laterAdmin.Id], sheet.Rows.Select(r => r.UserId));
+
+        // Ô tìm "Thêm nhân viên": thấy người có vai trò Quản trị hệ thống, không thấy tài khoản chỉ có quyền màn hình.
+        var all = Ok(await Attendance.SearchStaffAsync(null, CancellationToken.None)).Select(s => s.UserId).ToList();
+        Assert.Contains(admin.Id, all);
+        Assert.Contains(nurseWithScreen.Id, all);
+        Assert.DoesNotContain(station.Id, all);
+        Assert.DoesNotContain(meetingScreen.Id, all);
+    }
+
     private List<string> Blocks(AttendanceExportFile file)
     {
         Assert.NotEmpty(file.Content);

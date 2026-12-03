@@ -2606,7 +2606,7 @@ Quy ước chung:
 
 ### 15.2. Bảng chấm công của khoa (người chấm công)
 
-1. Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn tháng và khoa/phòng. Khoa chưa có bảng tháng này: bấm **Tạo bảng chấm công**. Bảng có sẵn nhân viên có khoa/phòng chính là khoa này (trừ tài khoản kiosk, màn hình theo dõi), ô điền sẵn X, L, P như trên.
+1. Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn tháng và khoa/phòng. Khoa chưa có bảng tháng này: bấm **Tạo bảng chấm công**. Bảng có sẵn nhân viên có khoa/phòng chính là khoa này: mọi tài khoản đang sử dụng, kể cả tài khoản có vai trò **Quản trị hệ thống**; trừ tài khoản chỉ dùng cho màn hình (kiosk, màn hình theo dõi KQNC, màn hình điểm danh, màn hình phòng họp). Ô điền sẵn X, L, P như trên.
 2. **Ghi công**: bấm ô để chọn (bấm ô khác để chọn ô khác; giữ **Shift** rồi bấm để chọn cả vùng), chọn ký hiệu ở ô **Ký hiệu ghi vào ô đã chọn**, bấm **Ghi ký hiệu**. **Để trống** xóa trắng ô; **Về mặc định** bỏ ô đã ghi (trở lại X, L hoặc trống). Ô người chấm công đã ghi in đậm; ô ngày nghỉ phép có ổ khóa, không chọn được. Mỗi lần ghi, phần mềm kiểm tra mọi ô: có ô sai ký hiệu thì không ghi ô nào và báo ô sai.
 3. **Nhân viên trên bảng**: mũi tên lên, xuống ở cột cuối đổi thứ tự dòng (như thứ tự trên bảng giấy); thùng rác bỏ người khỏi bảng (ô đã ghi vẫn giữ nếu thêm lại); **Cập nhật nhân viên của khoa** thêm người mới vào khoa (người đã bỏ ra không tự thêm lại); **Thêm nhân viên** tìm theo họ tên, tên đăng nhập (mọi khoa) để thêm người khoa khác làm việc ở khoa, hoặc thêm lại người đã bỏ.
 4. Cột **Xác nhận công**: số ngày nhân viên đã xác nhận (số ngày muộn trong ngoặc) và số ngày chưa xác nhận tính đến hôm nay; rê chuột để xem chi tiết.
@@ -2690,7 +2690,7 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 
 ### 15.6. Màn hình mã QR tại khoa
 
-1. Quản trị tạo tài khoản cho màn hình (máy tính bảng, TV có trình duyệt) đặt tại khoa: **Quản trị → Người dùng → Thêm người dùng**, vai trò **Màn hình điểm danh**, khoa/phòng chính là khoa đặt màn hình. Tài khoản này không có trên bảng chấm công, không xem được dữ liệu nào khác.
+1. Quản trị tạo tài khoản cho màn hình (máy tính bảng, TV có trình duyệt) đặt tại khoa: **Quản trị → Người dùng → Thêm người dùng**, vai trò **Màn hình điểm danh**, khoa/phòng chính là khoa đặt màn hình. Tài khoản này không có trên bảng chấm công, không xem được dữ liệu nào khác. Không gán thêm vai trò khác cho tài khoản màn hình: tài khoản có thêm vai trò khác được tính là nhân viên và có tên trên bảng chấm công.
 2. Trên màn hình, mở phần mềm và đăng nhập tài khoản đó: phần mềm tự mở **màn hình mã QR** toàn màn hình (tên khoa, giờ, mã QR, *Mã đổi sau … giây*). Mã QR nằm trong khung thẻ **ĐIỂM DANH** (mẫu bệnh viện chọn, quyết định 84), ở giữa mã là **logo bệnh viện** tải lên ở **Cấu hình hệ thống** (mục 8); chưa có logo thì là dấu chữ thập trắng trên nền xanh ngọc như ảnh dưới. Mã dùng mức sửa lỗi cao nhất nên có logo vẫn quét được.
 3. Mã đổi mỗi 30 giây và chỉ nhận trong 2 phút sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. Điện thoại quét mã vẫn phải dùng Wi-Fi của bệnh viện và đúng điện thoại đã đăng ký.
 4. Màn hình mất mạng thì báo *Mất kết nối với máy chủ*; có mạng lại thì tự hiện mã mới. Để màn hình luôn sáng, cắm điện. Thoát tài khoản: nút **Thoát tài khoản màn hình** ở cuối màn hình.
@@ -3096,6 +3096,14 @@ Phần mềm cài trước khi có phòng họp thì vai trò cũ chưa có quy�
 
 **Duyệt đề nghị sửa công báo người đó không có trên bảng chấm công?**
 Câu báo ghi rõ bảng nào: tháng, khoa/phòng và kỳ chấm công (kỳ 21 tháng trước đến 20 tháng này, nên ngày 21 trở đi thuộc bảng tháng sau). Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn đúng tháng và khoa/phòng trong câu báo, bấm **Thêm nhân viên** (ngay dưới bảng), gõ họ tên, chọn người đó, bấm **Thêm**, rồi bấm **Duyệt** lại ở **Đề nghị sửa công chờ duyệt**. Báo chưa có bảng thì bấm **Tạo bảng chấm công** trước; báo bảng đã gửi Phòng TCCB thì nhờ Phòng TCCB bấm **Trả lại khoa**. Xem mục 15.2, bước 5.
+
+**Tài khoản đã có khoa/phòng chính mà không có tên trên bảng chấm công?**
+Làm lần lượt:
+1. Bấm **Chấm công, nghỉ phép → Bảng chấm công**, chọn đúng tháng và khoa/phòng, bấm **Cập nhật nhân viên của khoa**: bảng tạo trước khi tài khoản về khoa/phòng thì chưa có tên người đó. Bảng đã gửi Phòng TCCB thì nhờ Phòng TCCB bấm **Trả lại khoa** trước.
+2. Vẫn chưa có (người đã bị bỏ khỏi bảng trước đó thì không tự thêm lại): bấm **Thêm nhân viên**, gõ ít nhất 2 ký tự của họ tên, chọn người đó. Khoa/phòng ghi sau họ tên là khoa/phòng chính của tài khoản; sai thì nhờ quản trị sửa ở **Quản trị → Người dùng**.
+3. Tìm không ra: nhờ quản trị mở tài khoản ở **Quản trị → Người dùng** và xem tài khoản có ở tab **Ngưng sử dụng** không, có phải tài khoản chỉ có vai trò màn hình không (**Kiosk người bệnh**, **Màn hình theo dõi KQNC**, **Màn hình điểm danh**, **Màn hình phòng họp**). Tài khoản màn hình không phải nhân viên nên không có trên bảng chấm công, lịch trực.
+
+Tài khoản có vai trò **Quản trị hệ thống** có tên trên bảng như mọi nhân viên. Bản cũ bỏ sót tài khoản này: vai trò Quản trị hệ thống có mọi quyền, kể cả quyền màn hình, nên bị coi nhầm là tài khoản màn hình. Đã sửa; sau khi cài bản sửa, bấm **Cập nhật nhân viên của khoa** để thêm vào bảng đang làm.
 
 **Không lập được lịch trực của khoa?**
 Trang **Lịch trực** chỉ có nút **Lập lịch trực** với người có quyền lập lịch của khoa/phòng đó. Phần mềm cài trước khi có lịch trực thì vai trò **Trưởng khoa** chưa có quyền này: nhờ quản trị thêm quyền **Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt** (`duty.plan`) cho vai trò Trưởng khoa, hoặc gán vai trò **Người lập lịch trực khoa/phòng** cho người được giao lập lịch (mục 8.3). Người lập lịch lập được lịch cho khoa/phòng chính và các khoa/phòng thêm của tài khoản (mục 15.9).

@@ -1,6 +1,7 @@
 using Consent.Application.Attendance;
 using Consent.Domain.Attendance;
 using Consent.Domain.Authorization;
+using Consent.Domain.Identity;
 using Consent.Domain.Personnel;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,21 +41,17 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
 
     public void AddSheet(AttendanceSheet sheet) => db.AttendanceSheets.Add(sheet);
 
-    public async Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken)
-    {
-        var deviceRoleIds = DeviceRoleIds();
-        return await db.Users.AsNoTracking()
-            .Where(u => u.DeletedAtUtc == null && u.IsActive && u.DepartmentId == departmentId
-                && !u.Roles.Any(ur => deviceRoleIds.Contains(ur.RoleId)))
+    public async Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken) =>
+        await Staff()
+            .Where(u => u.DepartmentId == departmentId)
             .OrderBy(u => u.FullName).ThenBy(u => u.UserName)
             .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-    }
 
     public async Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken)
     {
-        var query = db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null && u.IsActive && !u.Roles.Any(ur => DeviceRoleIds().Contains(ur.RoleId)));
+        var query = Staff();
         if (!string.IsNullOrWhiteSpace(text))
         {
             var term = text.Trim();
@@ -166,14 +163,20 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
 
     public void AddCorrection(AttendanceCorrection correction) => db.AttendanceCorrections.Add(correction);
 
-    /// <summary>Vai trò của tài khoản kiosk, màn hình theo dõi, màn hình điểm danh, màn hình phòng họp: không phải nhân viên.</summary>
-    private IQueryable<Guid> DeviceRoleIds() =>
-        db.Roles
-            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.KioskUse
-                || p.PermissionCode == Permissions.CriticalDisplay
-                || p.PermissionCode == Permissions.AttendanceStation
-                || p.PermissionCode == Permissions.MeetingsScreen))
-            .Select(r => r.Id);
+    /// <summary>
+    /// Nhân viên: tài khoản đang sử dụng, chưa xóa, không phải tài khoản màn hình. Tài khoản màn hình (kiosk, màn hình theo dõi KQNC,
+    /// màn hình điểm danh, màn hình phòng họp) là tài khoản có vai trò mang quyền màn hình (<see cref="PermissionCatalog.ScreenCodes"/>)
+    /// mà không có vai trò nào mang quyền khác. Tài khoản có thêm quyền khác là nhân viên, kể cả tài khoản có vai trò Quản trị hệ thống
+    /// (vai trò này có mọi quyền, gồm cả quyền màn hình, nên trước đây bị coi nhầm là màn hình và mất tên trên bảng chấm công).
+    /// </summary>
+    private IQueryable<User> Staff()
+    {
+        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        var screenRoleIds = db.Roles.Where(r => r.Permissions.Any(p => screen.Contains(p.PermissionCode))).Select(r => r.Id);
+        var otherRoleIds = db.Roles.Where(r => r.Permissions.Any(p => !screen.Contains(p.PermissionCode))).Select(r => r.Id);
+        return db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null && u.IsActive
+            && (!u.Roles.Any(ur => screenRoleIds.Contains(ur.RoleId)) || u.Roles.Any(ur => otherRoleIds.Contains(ur.RoleId))));
+    }
 
     private IQueryable<AttendanceSheet> Sheets() => db.AttendanceSheets.Include(s => s.Members).Include(s => s.Marks).AsSplitQuery();
 }

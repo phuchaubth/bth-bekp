@@ -57,6 +57,24 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         return ((await _client.LoginAsync(userName, NewPassword)).AccessToken!, user.GetProperty("id").GetString()!);
     }
 
+    /// <summary>Quản trị tạo tài khoản có các vai trò, khoa chính; không đăng nhập (chỉ xem tài khoản có là nhân viên của khoa không).</summary>
+    private async Task<string> AddAccountAsync(string admin, JsonElement roles, string userName, string? departmentId, params string[] roleCodes)
+    {
+        var roleIds = roleCodes
+            .Select(code => roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == code).GetProperty("id").GetString())
+            .ToArray();
+        var (status, user) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/users", admin, new
+        {
+            userName,
+            fullName = $"{userName} (giả lập)",
+            departmentId,
+            roleIds,
+            password = TemporaryPassword,
+        });
+        Assert.True(status == HttpStatusCode.Created, user.ToString());
+        return user.GetProperty("id").GetString()!;
+    }
+
     private async Task<HttpResponseMessage> DownloadAsync(string url, string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -252,5 +270,51 @@ public sealed class AttendanceApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(1, summary.GetProperty("confirmed").GetInt32() + summary.GetProperty("late").GetInt32());
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/attendance/corrections/{id}/cancel", nurse)).Status);
         Assert.Equal(sheet.GetProperty("id").GetString(), after.GetProperty("id").GetString());
+    }
+
+    /// <summary>
+    /// Vai trò Quản trị hệ thống có mọi quyền, kể cả quyền màn hình: người có vai trò này, khoa chính là khoa, vẫn có tên trên bảng chấm
+    /// công khi tạo bảng, khi bấm "Cập nhật nhân viên của khoa" và trong ô tìm "Thêm nhân viên" (trước đây bị coi nhầm là tài khoản màn
+    /// hình); nhân viên được gán thêm vai trò màn hình cũng vậy. Tài khoản chỉ có quyền màn hình (màn hình điểm danh, màn hình phòng họp)
+    /// và tài khoản ngưng sử dụng thì không. Câu truy vấn chạy trên SQL Server thật.
+    /// </summary>
+    [Fact]
+    public async Task Staff_AdministratorAndStaffWithScreenRole_OnSheetRefreshSearch_ScreenOnlyAccountsAreNot()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var (_, ward) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "CCCNTT", name = "Phòng CNTT chấm công (giả lập)" });
+        var wardId = ward.GetProperty("id").GetString();
+        var (keeper, keeperId) = await CreateUserAsync(admin, roles, "chamcong.cntt", "ATTENDANCE_KEEPER", wardId);
+        var adminId = await AddAccountAsync(admin, roles, "quantri.cntt", wardId, "ADMIN");
+        var technicianId = await AddAccountAsync(admin, roles, "kythuat.cntt", wardId, "IT_TECHNICIAN", "ATTENDANCE_STATION");
+        var stationId = await AddAccountAsync(admin, roles, "diemdanh.cntt", wardId, "ATTENDANCE_STATION");
+        var meetingScreenId = await AddAccountAsync(admin, roles, "phonghop.cntt", wardId, "MEETING_SCREEN");
+        var lockedId = await AddAccountAsync(admin, roles, "quantri.nghi.cntt", wardId, "ADMIN");
+        var (locked, lockedBody) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/users/{lockedId}/lock", admin);
+        Assert.True(locked is HttpStatusCode.OK or HttpStatusCode.NoContent, lockedBody.ToString());
+        static string[] Rows(JsonElement sheet) =>
+            [.. sheet.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("userId").GetString()!).Order(StringComparer.Ordinal)];
+
+        var (created, sheet) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/sheets", keeper, new { departmentId = wardId, year = 2027, month = 5 });
+        Assert.True(created == HttpStatusCode.OK, sheet.ToString());
+        Assert.Equal(new[] { keeperId, adminId, technicianId }.Order(StringComparer.Ordinal), Rows(sheet));
+
+        // Tài khoản Quản trị hệ thống chuyển về khoa sau khi đã có bảng: "Cập nhật nhân viên của khoa" thêm vào.
+        var laterAdminId = await AddAccountAsync(admin, roles, "quantri2.cntt", wardId, "ADMIN");
+        var (refreshed, afterRefresh) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"/api/v1/attendance/sheets/{sheet.GetProperty("id").GetString()}/members/refresh", keeper);
+        Assert.True(refreshed == HttpStatusCode.OK, afterRefresh.ToString());
+        Assert.Equal(new[] { keeperId, adminId, technicianId, laterAdminId }.Order(StringComparer.Ordinal), Rows(afterRefresh));
+
+        // Ô tìm "Thêm nhân viên": thấy người có vai trò Quản trị hệ thống, không thấy tài khoản màn hình.
+        var (found, staff) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/attendance/staff?search=cntt", keeper);
+        Assert.True(found == HttpStatusCode.OK, staff.ToString());
+        var ids = staff.EnumerateArray().Select(s => s.GetProperty("userId").GetString()).ToList();
+        Assert.Contains(adminId, ids);
+        Assert.Contains(technicianId, ids);
+        Assert.DoesNotContain(stationId, ids);
+        Assert.DoesNotContain(meetingScreenId, ids);
+        Assert.DoesNotContain(lockedId, ids);
     }
 }

@@ -299,5 +299,13 @@ public static class PermissionCatalog
     /// <summary>Quyền của vai trò Quản trị hệ thống ("toàn quyền"): mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện.</summary>
     public static IReadOnlyCollection<string> AdministratorCodes => AdministratorSet;
 
+    /// <summary>
+    /// Quyền của tài khoản màn hình: kiosk người bệnh, màn hình theo dõi KQNC, màn hình điểm danh, màn hình phòng họp. Tài khoản
+    /// <b>chỉ</b> có các quyền này là tài khoản màn hình, không phải nhân viên (không có trên bảng chấm công, lịch trực); tài khoản có
+    /// thêm quyền khác là nhân viên, kể cả tài khoản có vai trò Quản trị hệ thống (vai trò này có mọi quyền, gồm cả quyền màn hình).
+    /// </summary>
+    public static IReadOnlyList<string> ScreenCodes { get; } =
+        [Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation, Permissions.MeetingsScreen];
+
     public static bool IsDefined(string code) => Codes.Contains(code);
 }

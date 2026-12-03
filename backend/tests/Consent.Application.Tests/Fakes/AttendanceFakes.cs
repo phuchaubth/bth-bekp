@@ -1,6 +1,7 @@
 using Consent.Application.Attendance;
 using Consent.Domain.Attendance;
 using Consent.Domain.Authorization;
+using Consent.Domain.Identity;
 using Consent.Domain.Personnel;
 
 namespace Consent.Application.Tests.Fakes;
@@ -38,32 +39,21 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
 
     public void AddSheet(AttendanceSheet sheet) => store.AttendanceSheets.Add(sheet);
 
-    public Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken)
-    {
-        var deviceRoles = store.Roles
-            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay or Permissions.AttendanceStation))
-            .Select(r => r.Id)
-            .ToHashSet();
-        return Task.FromResult<IReadOnlyList<AttendanceStaff>>(
+    public Task<IReadOnlyList<AttendanceStaff>> ListDepartmentStaffAsync(Guid departmentId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AttendanceStaff>>(
         [
-            .. store.Users
-                .Where(u => !u.IsDeleted && u.IsActive && u.DepartmentId == departmentId && !u.RoleIds.Any(deviceRoles.Contains))
+            .. Staff()
+                .Where(u => u.DepartmentId == departmentId)
                 .OrderBy(u => u.FullName, StringComparer.Ordinal)
                 .Select(u => new AttendanceStaff(u.Id, u.FullName, u.Title, u.DepartmentId)),
         ]);
-    }
 
     public Task<IReadOnlyList<AttendanceStaff>> SearchStaffAsync(string? text, int take, CancellationToken cancellationToken)
     {
-        var deviceRoles = store.Roles
-            .Where(r => r.PermissionCodes.Any(p => p is Permissions.KioskUse or Permissions.CriticalDisplay or Permissions.AttendanceStation))
-            .Select(r => r.Id)
-            .ToHashSet();
         var term = text?.Trim() ?? string.Empty;
         return Task.FromResult<IReadOnlyList<AttendanceStaff>>(
         [
-            .. store.Users
-                .Where(u => !u.IsDeleted && u.IsActive && !u.RoleIds.Any(deviceRoles.Contains))
+            .. Staff()
                 .Where(u => term.Length == 0
                     || u.FullName.Contains(term, StringComparison.OrdinalIgnoreCase)
                     || u.UserName.Contains(term, StringComparison.OrdinalIgnoreCase))
@@ -125,6 +115,22 @@ internal sealed class InMemoryAttendanceRepository(InMemoryStore store) : IAtten
         ]);
 
     public void AddCorrection(AttendanceCorrection correction) => store.AttendanceCorrections.Add(correction);
+
+    /// <summary>
+    /// Nhân viên, cùng quy tắc với kho thật: tài khoản đang sử dụng, chưa xóa, không phải tài khoản màn hình (chỉ có quyền màn hình
+    /// <see cref="PermissionCatalog.ScreenCodes"/>). Tài khoản có thêm quyền khác, kể cả vai trò Quản trị hệ thống, là nhân viên.
+    /// </summary>
+    private IEnumerable<User> Staff()
+    {
+        var permissions = store.Roles.ToDictionary(r => r.Id, r => r.PermissionCodes.ToList());
+        return store.Users.Where(u => !u.IsDeleted && u.IsActive && !ScreenOnly(u));
+
+        bool ScreenOnly(User user)
+        {
+            var codes = user.RoleIds.SelectMany(id => permissions.GetValueOrDefault(id) ?? []).ToList();
+            return codes.Count > 0 && codes.TrueForAll(PermissionCatalog.ScreenCodes.Contains);
+        }
+    }
 }
 
 /// <summary>Giữ lại dữ liệu file Excel bảng chấm công để test xem nội dung.</summary>
