@@ -31,8 +31,15 @@ public interface IOvertimeSummaryPdfRenderer
     byte[] Render(OvertimeSummaryDocument document);
 }
 
+/// <summary>Ghi bảng tổng hợp làm thêm giờ của một khoa/phòng ra Excel cùng khung bản in, có chỗ ký (tầng Infrastructure).</summary>
+public interface IOvertimeSummaryWorkbookWriter
+{
+    byte[] Write(OvertimeSummaryDocument document);
+}
+
 /// <summary>
-/// Bảng tổng hợp làm thêm giờ để in (A4 ngang): mỗi người một dòng, giờ thanh toán theo loại ngày và ban ngày, ban đêm, giờ nghỉ bù;
+/// Bảng tổng hợp làm thêm giờ của một khoa/phòng để in (PDF A4 ngang) và xuất Excel cùng khung: mỗi người một dòng, giờ thanh toán theo
+/// loại ngày và ban ngày, ban đêm, giờ nghỉ bù;
 /// <paramref name="StatusText"/> in chữ đỏ khi bảng chưa chốt (còn đề nghị chờ duyệt, giờ tạm tính); <paramref name="Signers"/>: chức danh
 /// ký cuối trang.
 /// </summary>
@@ -51,9 +58,9 @@ public sealed record OvertimeSummaryDocument(
 
 /// <summary>
 /// Một dòng in: số thứ tự, họ tên, chức danh, 6 cột giờ thanh toán (ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết; mỗi loại ban ngày, ban
-/// đêm), cộng thanh toán, nghỉ bù, tổng cộng (đã định dạng "2,75"), ghi chú.
+/// đêm), cộng thanh toán, nghỉ bù, tổng cộng (số giờ thập phân, 2,75 là 2 giờ 45 phút; trống là không có giờ), ghi chú.
 /// </summary>
-public sealed record OvertimeSummaryDocumentRow(string Number, string FullName, string? Title, IReadOnlyList<string> Hours, string? Note);
+public sealed record OvertimeSummaryDocumentRow(string Number, string FullName, string? Title, IReadOnlyList<decimal?> Hours, string? Note);
 
 /// <summary>Đọc, ghi mức cảnh báo làm thêm giờ trong cấu hình hệ thống (khóa <c>Attendance.Overtime*Hours</c>).</summary>
 internal static class OvertimeSettings

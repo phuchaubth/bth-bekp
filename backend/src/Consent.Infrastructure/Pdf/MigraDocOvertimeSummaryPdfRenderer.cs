@@ -258,7 +258,7 @@ internal sealed class MigraDocOvertimeSummaryPdfRenderer : IOvertimeSummaryPdfRe
         row.Cells[2].AddParagraph(data.Title ?? string.Empty);
         for (var i = 0; i < HourColumns; i++)
         {
-            var paragraph = row.Cells[3 + i].AddParagraph(i < data.Hours.Count ? data.Hours[i] : string.Empty);
+            var paragraph = row.Cells[3 + i].AddParagraph(i < data.Hours.Count ? HourText(data.Hours[i]) : string.Empty);
             paragraph.Format.Alignment = ParagraphAlignment.Right;
             if (bold || i == HourColumns - 1)
             {
@@ -270,6 +270,9 @@ internal sealed class MigraDocOvertimeSummaryPdfRenderer : IOvertimeSummaryPdfRe
         note.Format.Font.Size = 8;
         return row;
     }
+
+    /// <summary>Số giờ thập phân kiểu Việt Nam ("2,75"); trống khi không có giờ.</summary>
+    internal static string HourText(decimal? hours) => hours?.ToString("0.##", Vietnamese) ?? string.Empty;
 
     private static void AddNotes(Section section, IReadOnlyList<string> notes)
     {

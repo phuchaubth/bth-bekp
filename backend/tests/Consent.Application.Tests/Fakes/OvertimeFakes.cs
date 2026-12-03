@@ -46,3 +46,17 @@ internal sealed class CapturingOvertimeSummaryPdf : IOvertimeSummaryPdfRenderer
         return "%PDF-overtime"u8.ToArray();
     }
 }
+
+/// <summary>Bộ ghi Excel bảng tổng hợp làm thêm giờ giả: giữ lại tài liệu đã ghi.</summary>
+internal sealed class CapturingOvertimeSummaryWorkbook : IOvertimeSummaryWorkbookWriter
+{
+    public List<OvertimeSummaryDocument> Documents { get; } = [];
+
+    public OvertimeSummaryDocument Last => Documents[^1];
+
+    public byte[] Write(OvertimeSummaryDocument document)
+    {
+        Documents.Add(document);
+        return "PK-overtime"u8.ToArray();
+    }
+}

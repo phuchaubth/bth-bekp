@@ -787,39 +787,58 @@ public sealed class OvertimeServiceTests
     }
 
     [Fact]
-    public async Task Excel_summary_writes_decimal_hours_per_person_and_a_total_row()
+    public async Task Excel_of_a_department_uses_the_printed_layout_with_hours_as_numbers_and_signature_places()
     {
         await SummaryScenarioAsync();
 
         ActAs(_keeper);
         var file = Ok(await Overtime.ExportAsync(_ward.Id, 2026, 12, "xlsx", false, None));
-        Assert.Equal("lam-them-gio-2026-12.xlsx", file.FileName);
-        var writer = _ctx.XlsxWriter;
-        Assert.Equal("Tổng hợp làm thêm giờ", writer.SheetName);
-        Assert.Equal(
-            [
-                "STT", "Họ và tên", "Chức danh",
-                "Ngày thường – ban ngày", "Ngày thường – ban đêm", "Ngày nghỉ hằng tuần – ban ngày", "Ngày nghỉ hằng tuần – ban đêm",
-                "Ngày lễ, Tết – ban ngày", "Ngày lễ, Tết – ban đêm", "Cộng thanh toán", "Nghỉ bù", "Tổng cộng", "Số đề nghị", "Ghi chú",
-            ],
-            writer.Headers);
-        Assert.Equal(3, writer.Rows.Count);
-        Assert.Equal<object?>([1, "dieuduong.a Demo", null, 2.75m, 0m, 2m, 4m, 0m, 0m, 8.75m, 4m, 12.75m, 3, "Vượt 10 giờ/kỳ; Duyệt vượt mức"], writer.Rows[0]);
-        Assert.Equal<object?>([2, "dieuduong.b Demo", null, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 1, null], writer.Rows[1]);
-        Assert.Equal<object?>([null, "Cộng", null, 2.75m, 0m, 2m, 4m, 0m, 0m, 8.75m, 4m, 12.75m, 4, null], writer.Rows[2]);
-        Assert.Contains(new KeyValuePair<string, string>("Khoa/phòng", WardName), writer.Properties);
-        Assert.Contains(new KeyValuePair<string, string>("Kỳ chấm công", "Tháng 12/2026 (từ 21/11/2026 đến 20/12/2026)"), writer.Properties);
-        Assert.Contains(new KeyValuePair<string, string>("Bảng chấm công của kỳ", "Chưa tạo"), writer.Properties);
-        Assert.Contains(new KeyValuePair<string, string>("Đề nghị chờ duyệt (không có trong file)", "1"), writer.Properties);
-        Assert.Contains(new KeyValuePair<string, string>("Người xuất", "In lúc 10:00 03/12/2026 · chamcong.noi Demo"), writer.Properties);
+        Assert.Equal(("lam-them-gio-2026-12.xlsx", "application/x-test"), (file.FileName, file.ContentType));
+        Assert.Equal("PK-overtime"u8.ToArray(), file.Content);
+        var doc = _ctx.OvertimeWorkbook.Last;
+        Assert.Equal(("BẢNG TỔNG HỢP LÀM THÊM GIỜ", $"{WardName} · Kỳ chấm công tháng 12/2026 (từ 21/11/2026 đến 20/12/2026)"), (doc.Title, doc.Subtitle));
+        Assert.Equal("Chưa chốt: còn 1 đề nghị chờ duyệt (chưa có trong bảng).", doc.StatusText);
+        Assert.Equal(2, doc.Rows.Count);
+        Assert.Equal(("1", "dieuduong.a Demo", "Vượt 10 giờ/kỳ; Duyệt vượt mức"), (doc.Rows[0].Number, doc.Rows[0].FullName, doc.Rows[0].Note));
+        Assert.Equal<decimal?>([2.75m, null, 2m, 4m, null, null, 8.75m, 4m, 12.75m], doc.Rows[0].Hours);
+        Assert.Equal(("2", "dieuduong.b Demo"), (doc.Rows[1].Number, doc.Rows[1].FullName));
+        Assert.Equal<decimal?>([null, null, null, null, null, null, null, null, 0m], doc.Rows[1].Hours);
+        Assert.Equal(("", "Cộng"), (doc.Totals.Number, doc.Totals.FullName));
+        Assert.Equal<decimal?>([2.75m, null, 2m, 4m, null, null, 8.75m, 4m, 12.75m], doc.Totals.Hours);
+        Assert.Equal(["NGƯỜI LẬP", "TRƯỞNG KHOA/PHÒNG", "PHÒNG TỔ CHỨC CÁN BỘ", "GIÁM ĐỐC"], doc.Signers);
+        Assert.Equal("In lúc 10:00 03/12/2026 · chamcong.noi Demo", doc.PrintedText);
+        Assert.Empty(_ctx.OvertimePdf.Documents);
+        Assert.Null(_ctx.XlsxWriter.SheetName);
+    }
+
+    [Fact]
+    public async Task Excel_hospital_wide_is_a_data_table_with_a_department_column_and_a_total_row()
+    {
+        await SummaryScenarioAsync();
 
         ActAs(_hr);
         var all = Ok(await Overtime.ExportAsync(null, 2026, 12, "XLSX", false, None));
         Assert.Equal("lam-them-gio-toan-vien-2026-12.xlsx", all.FileName);
-        Assert.Equal("Khoa/phòng", writer.Headers[3]);
+        Assert.Empty(_ctx.OvertimeWorkbook.Documents);
+        var writer = _ctx.XlsxWriter;
+        Assert.Equal("Tổng hợp làm thêm giờ", writer.SheetName);
+        Assert.Equal(
+            [
+                "STT", "Họ và tên", "Chức danh", "Khoa/phòng",
+                "Ngày thường – ban ngày", "Ngày thường – ban đêm", "Ngày nghỉ hằng tuần – ban ngày", "Ngày nghỉ hằng tuần – ban đêm",
+                "Ngày lễ, Tết – ban ngày", "Ngày lễ, Tết – ban đêm", "Cộng thanh toán", "Nghỉ bù", "Tổng cộng", "Số đề nghị", "Ghi chú",
+            ],
+            writer.Headers);
+        Assert.Equal(4, writer.Rows.Count);
         Assert.Equal<object?>([1, "bacsi.ngoai Demo", null, SurgeryName, 4m, 0m, 0m, 0m, 0m, 0m, 4m, 0m, 4m, 1, null], writer.Rows[0]);
-        Assert.Equal(12.75m + 4m, writer.Rows[^1][^3]);
+        Assert.Equal<object?>(
+            [2, "dieuduong.a Demo", null, WardName, 2.75m, 0m, 2m, 4m, 0m, 0m, 8.75m, 4m, 12.75m, 3, "Vượt 10 giờ/kỳ; Duyệt vượt mức"], writer.Rows[1]);
+        Assert.Equal<object?>([3, "dieuduong.b Demo", null, WardName, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 1, null], writer.Rows[2]);
+        Assert.Equal<object?>([null, "Cộng", null, null, 6.75m, 0m, 2m, 4m, 0m, 0m, 12.75m, 4m, 16.75m, 5, null], writer.Rows[3]);
         Assert.Contains(new KeyValuePair<string, string>("Khoa/phòng", "Toàn viện"), writer.Properties);
+        Assert.Contains(new KeyValuePair<string, string>("Kỳ chấm công", "Tháng 12/2026 (từ 21/11/2026 đến 20/12/2026)"), writer.Properties);
+        Assert.Contains(new KeyValuePair<string, string>("Bảng chấm công của kỳ", "Xem từng khoa/phòng"), writer.Properties);
+        Assert.Contains(new KeyValuePair<string, string>("Người xuất", "In lúc 10:00 03/12/2026 · tccb.chamcong Demo"), writer.Properties);
     }
 
     [Fact]
@@ -856,10 +875,10 @@ public sealed class OvertimeServiceTests
         Assert.Equal($"{WardName} · Kỳ chấm công tháng 12/2026 (từ 21/11/2026 đến 20/12/2026)", doc.Subtitle);
         Assert.Equal("Chưa chốt: còn 1 đề nghị chờ duyệt (chưa có trong bảng).", doc.StatusText);
         Assert.Equal(("1", "dieuduong.a Demo", "Vượt 10 giờ/kỳ; Duyệt vượt mức"), (doc.Rows[0].Number, doc.Rows[0].FullName, doc.Rows[0].Note));
-        Assert.Equal(["2,75", "", "2", "4", "", "", "8,75", "4", "12,75"], doc.Rows[0].Hours);
-        Assert.Equal(["", "", "", "", "", "", "", "", "0"], doc.Rows[1].Hours);
+        Assert.Equal<decimal?>([2.75m, null, 2m, 4m, null, null, 8.75m, 4m, 12.75m], doc.Rows[0].Hours);
+        Assert.Equal<decimal?>([null, null, null, null, null, null, null, null, 0m], doc.Rows[1].Hours);
         Assert.Equal(("", "Cộng"), (doc.Totals.Number, doc.Totals.FullName));
-        Assert.Equal(["2,75", "", "2", "4", "", "", "8,75", "4", "12,75"], doc.Totals.Hours);
+        Assert.Equal<decimal?>([2.75m, null, 2m, 4m, null, null, 8.75m, 4m, 12.75m], doc.Totals.Hours);
         Assert.Equal(["NGƯỜI LẬP", "TRƯỞNG KHOA/PHÒNG", "PHÒNG TỔ CHỨC CÁN BỘ", "GIÁM ĐỐC"], doc.Signers);
         Assert.Equal(3, doc.Notes.Count);
         Assert.Contains("10 giờ mỗi kỳ chấm công", doc.Notes[1], StringComparison.Ordinal);
@@ -885,7 +904,7 @@ public sealed class OvertimeServiceTests
         Ok(await Overtime.ExportAsync(_ward.Id, 2026, 12, "pdf", false, None));
         var doc = _ctx.OvertimePdf.Last;
         Assert.Equal("Chưa chốt: có giờ tạm tính (khoảng làm thêm chưa kết thúc).", doc.StatusText);
-        Assert.Equal(("Tạm tính", "1,5"), (Assert.Single(doc.Rows).Note, doc.Rows[0].Hours[0]));
+        Assert.Equal(("Tạm tính", (decimal?)1.5m), (Assert.Single(doc.Rows).Note, doc.Rows[0].Hours[0]));
         Ok(await Overtime.ExportAsync(_ward.Id, 2026, 12, "xlsx", true, None));
         Assert.Equal("08:00–09:30 (tạm tính)", _ctx.XlsxWriter.Cell(0, "Giờ được tính (theo điểm danh)"));
 

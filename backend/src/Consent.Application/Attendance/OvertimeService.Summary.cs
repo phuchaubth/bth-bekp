@@ -11,15 +11,14 @@ namespace Consent.Application.Attendance;
 
 /// <summary>
 /// Bảng tổng hợp làm thêm giờ theo khoa/phòng và kỳ chấm công (hoặc toàn viện): chỉ đề nghị đã duyệt, giờ tính theo điểm danh, tách
-/// thanh toán (ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết; mỗi loại ban ngày, ban đêm) và nghỉ bù. Xuất Excel (khoa/phòng, toàn viện,
-/// chi tiết từng đề nghị) và PDF có chỗ ký (khoa/phòng). Phần mềm chỉ tính giờ; tiền làm thêm do Phòng Tài chính – Kế toán tính.
+/// thanh toán (ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết; mỗi loại ban ngày, ban đêm) và nghỉ bù. Bảng của một khoa/phòng xuất PDF và
+/// Excel cùng khung, có chỗ ký; bảng toàn viện và bảng chi tiết từng đề nghị xuất Excel dạng bảng dữ liệu. Phần mềm chỉ tính giờ; tiền làm
+/// thêm do Phòng Tài chính – Kế toán tính.
 /// </summary>
 public sealed partial class OvertimeService
 {
     /// <summary>Chức danh ký cuối bảng tổng hợp in.</summary>
     public static readonly IReadOnlyList<string> SummarySigners = ["NGƯỜI LẬP", "TRƯỞNG KHOA/PHÒNG", "PHÒNG TỔ CHỨC CÁN BỘ", "GIÁM ĐỐC"];
-
-    private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     /// <summary>Tiêu đề 9 cột giờ của bảng tổng hợp.</summary>
     private static readonly string[] HourHeaders =
@@ -134,8 +133,8 @@ public sealed partial class OvertimeService
     }
 
     /// <summary>
-    /// Xuất bảng tổng hợp: <paramref name="format"/> <c>xlsx</c> (khoa/phòng hoặc toàn viện; <paramref name="detail"/>: mỗi đề nghị đã
-    /// duyệt một dòng) hoặc <c>pdf</c> (khoa/phòng, A4 ngang, có chỗ ký).
+    /// Xuất bảng tổng hợp: <paramref name="format"/> <c>pdf</c> (khoa/phòng, A4 ngang, có chỗ ký) hoặc <c>xlsx</c> (khoa/phòng: cùng khung
+    /// bản in, có chỗ ký; toàn viện: bảng dữ liệu có cột khoa/phòng; <paramref name="detail"/>: mỗi đề nghị đã duyệt một dòng).
     /// </summary>
     public async Task<Result<OvertimeFile>> ExportAsync(
         Guid? departmentId, int year, int month, string? format, bool detail, CancellationToken cancellationToken)
@@ -170,6 +169,14 @@ public sealed partial class OvertimeService
         }
 
         var writer = writers.First(w => w.Format == ExportFormat.Xlsx);
+        if (!detail && dto.DepartmentId is not null)
+        {
+            return new OvertimeFile(
+                workbook.Write(await DocumentAsync(dto, printed, cancellationToken).ConfigureAwait(false)),
+                writer.ContentType,
+                $"lam-them-gio-{year}-{month:D2}.{writer.FileExtension}");
+        }
+
         var data = detail
             ? new TabularData("Chi tiết làm thêm giờ", DetailColumns(dto), DetailRows(dto), Properties(dto, printed))
             : new TabularData("Tổng hợp làm thêm giờ", SummaryColumns(dto), SummaryRows(dto), Properties(dto, printed));
@@ -185,7 +192,7 @@ public sealed partial class OvertimeService
         var logo = await hospital.ResolveLogoAsync(cancellationToken).ConfigureAwait(false);
         var rows = dto.Rows
             .Select((r, i) => new OvertimeSummaryDocumentRow(
-                (i + 1).ToString(CultureInfo.InvariantCulture), r.FullName, r.Title, HourTexts(r.Pay, r.RestMinutes, r.TotalMinutes), RowNote(r, dto.Limits)))
+                (i + 1).ToString(CultureInfo.InvariantCulture), r.FullName, r.Title, HourCells(r.Pay, r.RestMinutes, r.TotalMinutes), RowNote(r, dto.Limits)))
             .ToList();
         return new OvertimeSummaryDocument(
             info.ParentAgency,
@@ -195,7 +202,7 @@ public sealed partial class OvertimeService
             $"{dto.DepartmentName} · Kỳ chấm công tháng {dto.Month:D2}/{dto.Year} (từ {Text(dto.From)} đến {Text(dto.To)})",
             StatusText(dto),
             rows,
-            new OvertimeSummaryDocumentRow(string.Empty, "Cộng", null, HourTexts(dto.PayTotal, dto.RestTotal, dto.Total), null),
+            new OvertimeSummaryDocumentRow(string.Empty, "Cộng", null, HourCells(dto.PayTotal, dto.RestTotal, dto.Total), null),
             Notes(dto.Limits),
             SummarySigners,
             printed);
@@ -247,7 +254,7 @@ public sealed partial class OvertimeService
     }
 
     /// <summary>9 ô giờ in (6 loại, cộng thanh toán, nghỉ bù để trống khi 0; tổng cộng luôn in).</summary>
-    private static IReadOnlyList<string> HourTexts(OvertimeMinutesDto pay, int rest, int total) =>
+    private static IReadOnlyList<decimal?> HourCells(OvertimeMinutesDto pay, int rest, int total) =>
     [
         Blank(pay.WorkdayDay),
         Blank(pay.WorkdayNight),
@@ -257,14 +264,12 @@ public sealed partial class OvertimeService
         Blank(pay.HolidayNight),
         Blank(pay.Total),
         Blank(rest),
-        Hours(total),
+        HoursValue(total),
     ];
 
-    private static string Blank(int minutes) => minutes == 0 ? string.Empty : Hours(minutes);
+    private static decimal? Blank(int minutes) => minutes == 0 ? null : HoursValue(minutes);
 
-    /// <summary>Số giờ thập phân kiểu Việt Nam: 165 phút là "2,75".</summary>
-    internal static string Hours(int minutes) => HoursValue(minutes).ToString("0.##", Vietnamese);
-
+    /// <summary>Số giờ thập phân (2 chữ số): 165 phút là 2,75.</summary>
     private static decimal HoursValue(int minutes) => Math.Round(minutes / 60m, 2, MidpointRounding.AwayFromZero);
 
     private static IReadOnlyList<KeyValuePair<string, string>> Properties(OvertimeSummaryDto dto, string printed) =>

@@ -34,6 +34,7 @@ public sealed partial class OvertimeService(
     ISystemSettingRepository settings,
     SettingsService hospital,
     IOvertimeSummaryPdfRenderer pdf,
+    IOvertimeSummaryWorkbookWriter workbook,
     IEnumerable<ITabularFileWriter> writers,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
