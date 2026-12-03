@@ -1,45 +1,135 @@
-import { Alert, Button, Card, DatePicker, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, Card, DatePicker, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  ATTENDANCE_EXPLANATION_KIND_LABELS,
-  ATTENDANCE_OWN_REQUEST_HINT,
   useAttendanceBoard,
   useAttendanceDepartmentRules,
   useAttendanceExplanations,
-  type AttendanceExplanation,
   type AttendancePunchBoardRow,
 } from '../../api/attendance'
 import { accountDepartments } from '../../api/auth'
 import { useAuth } from '../../auth/authContext'
+import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
-import { formatDate, formatDateTime } from '../../utils/format'
+import { formatDate } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
-import { ExplanationDecisionModal } from './PunchModals'
-import { ExplanationStatusTag, LateEarly, PunchDayTag, PunchItemText, PunchTimes } from './PunchParts'
+import { PunchDashboard } from './PunchDashboard'
+import { PendingExplanationsCard } from './PunchExplanations'
+import { LateEarly, PunchDayTag, PunchItemText, PunchTimes } from './PunchParts'
+
+/** Giá trị "khoa" trên địa chỉ trang khi xem toàn viện. */
+const HOSPITAL = 'toan-vien'
+/** Giá trị "the" trên địa chỉ trang khi mở thẻ Bảng điểm danh; không có là thẻ Dashboard. */
+const BOARD_TAB = 'bang'
 
 /**
- * Theo dõi điểm danh (quyết định 81b): người chấm công xem điểm danh trong ngày của nhân viên khoa/phòng mình (Phòng TCCB: mọi khoa/phòng),
- * giờ vào/ra, đi trễ, về sớm, thiếu điểm danh; chấp nhận hoặc không chấp nhận giải trình của nhân viên khoa/phòng mình.
+ * Theo dõi điểm danh. Thẻ Dashboard (mở sẵn, quyết định 89): số liệu trong ngày, xu hướng 7 ngày, nhật ký điểm danh của khoa/phòng;
+ * Phòng TCCB và Ban Giám đốc xem thêm toàn viện. Thẻ Bảng điểm danh (quyết định 81b): giờ vào/ra từng nhân viên; người chấm công,
+ * Phòng TCCB duyệt giải trình. Ban Giám đốc chỉ có thẻ Dashboard.
  */
 export function PunchBoardPage() {
   const [params, setParams] = useSearchParams()
-  const { user } = useAuth()
-  // Khoa/phòng được xem: Phòng TCCB mọi khoa/phòng, người chấm công khoa/phòng của mình.
+  const { user, hasPermission } = useAuth()
+  const canBoard = hasPermission(Permissions.AttendanceDepartment) || hasPermission(Permissions.AttendanceManage)
+  const seesHospital = hasPermission(Permissions.AttendanceManage) || hasPermission(Permissions.AttendanceOverview)
+  const tab = canBoard && params.get('the') === BOARD_TAB ? 'board' : 'dashboard'
+  // Khoa/phòng được xem: Phòng TCCB, Ban Giám đốc mọi khoa/phòng; người chấm công khoa/phòng của mình.
   const rules = useAttendanceDepartmentRules()
   const departments = (rules.data ?? []).filter((d) => d.isActive).map((d) => ({ id: d.departmentId, name: d.departmentName }))
-  // Mặc định khoa/phòng chính của tài khoản (như trang Bảng chấm công), rồi khoa khác của tài khoản, rồi khoa đầu danh sách. Trước
-  // đây trang mở khoa đầu danh sách theo tên: Phòng TCCB, người xem nhiều khoa không thấy tên mình vì đang xem khoa khác.
+  // Mặc định khoa/phòng chính của tài khoản (như trang Bảng chấm công), rồi khoa khác của tài khoản, rồi khoa đầu danh sách (quyết
+  // định 87). Dashboard của Phòng TCCB, Ban Giám đốc mở sẵn toàn viện; Bảng điểm danh luôn xem một khoa/phòng.
   const mine = accountDepartments(user).map((d) => d.id)
-  const departmentId = params.get('khoa') ?? mine.find((id) => departments.some((d) => d.id === id)) ?? departments[0]?.id ?? null
-  const date = params.get('ngay') && dayjs(params.get('ngay')).isValid() ? params.get('ngay')! : dayjs().format('YYYY-MM-DD')
+  const fallback = mine.find((id) => departments.some((d) => d.id === id)) ?? departments[0]?.id ?? null
+  const khoa = params.get('khoa') || null
+  const hospital = seesHospital && tab === 'dashboard' && (khoa === null || khoa === HOSPITAL)
+  const departmentId = hospital ? null : khoa && khoa !== HOSPITAL ? khoa : fallback
+  // Ngày tương lai chưa có số liệu: không chọn được, địa chỉ trang ghi ngày tương lai thì xem hôm nay.
+  const today = dayjs().format('YYYY-MM-DD')
+  const ngay = params.get('ngay')
+  const date = ngay && dayjs(ngay).isValid() && ngay <= today ? ngay : today
+
+  const update = (next: { khoa?: string; ngay?: string; tab?: 'dashboard' | 'board' }) => {
+    const search: Record<string, string> = {}
+    const selected = next.khoa ?? khoa ?? (hospital ? HOSPITAL : departmentId)
+    if (selected) {
+      search.khoa = selected
+    }
+    search.ngay = next.ngay ?? date
+    if ((next.tab ?? tab) === 'board') {
+      search.the = BOARD_TAB
+    }
+    setParams(search, { replace: true })
+  }
+
+  const dashboard =
+    hospital || departmentId !== null ? (
+      <PunchDashboard
+        key={departmentId ?? HOSPITAL}
+        departmentId={departmentId}
+        date={date}
+        live={date === today}
+        onOpenDepartment={(id) => update({ khoa: id, tab: 'dashboard' })}
+        onOpenHospital={seesHospital ? () => update({ khoa: HOSPITAL, tab: 'dashboard' }) : undefined}
+      />
+    ) : rules.isLoading ? (
+      <Card size="small" loading />
+    ) : null
+
+  return (
+    <>
+      <PageHeader
+        title="Theo dõi điểm danh"
+        extra={
+          <Space wrap>
+            <Select
+              aria-label="Khoa/Phòng"
+              showSearch
+              optionFilterProp="label"
+              style={{ minWidth: 240 }}
+              value={hospital ? HOSPITAL : (departmentId ?? undefined)}
+              placeholder="Chọn khoa/phòng"
+              loading={rules.isLoading}
+              onChange={(value) => update({ khoa: value })}
+              options={[
+                ...(seesHospital && tab === 'dashboard' ? [{ value: HOSPITAL, label: 'Toàn viện' }] : []),
+                ...departments.map((d) => ({ value: d.id, label: d.name })),
+              ]}
+            />
+            <DatePicker
+              aria-label="Ngày"
+              format="DD/MM/YYYY"
+              allowClear={false}
+              value={dayjs(date)}
+              disabledDate={(day) => day.isAfter(dayjs(), 'day')}
+              onChange={(value) => value && update({ ngay: value.format('YYYY-MM-DD') })}
+            />
+          </Space>
+        }
+      />
+      {departments.length === 0 && rules.isSuccess && !seesHospital ? (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="Tài khoản chưa có khoa/phòng để theo dõi điểm danh." />
+      ) : null}
+      {canBoard ? (
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => update({ tab: key === 'board' ? 'board' : 'dashboard' })}
+          destroyOnHidden
+          items={[
+            { key: 'dashboard', label: 'Dashboard', children: dashboard },
+            { key: 'board', label: 'Bảng điểm danh', children: <PunchBoard departmentId={departmentId} date={date} /> },
+          ]}
+        />
+      ) : (
+        dashboard
+      )}
+    </>
+  )
+}
+
+/** Thẻ Bảng điểm danh: giờ vào/ra trong ngày của từng nhân viên khoa/phòng, giải trình chờ duyệt. */
+function PunchBoard({ departmentId, date }: { departmentId: string | null; date: string }) {
   const board = useAttendanceBoard(departmentId, date)
   const pending = useAttendanceExplanations('Pending')
-  const [deciding, setDeciding] = useState<{ explanation: AttendanceExplanation; accept: boolean } | null>(null)
-
-  const update = (next: { khoa?: string; ngay?: string }) =>
-    setParams({ khoa: next.khoa ?? departmentId ?? '', ngay: next.ngay ?? date }, { replace: true })
 
   const columns: TableColumnsType<AttendancePunchBoardRow> = [
     {
@@ -79,70 +169,8 @@ export function PunchBoardPage() {
     },
   ]
 
-  const explanationColumns: TableColumnsType<AttendanceExplanation> = [
-    { title: 'Ngày', width: 100, render: (_, e) => formatDate(e.date) },
-    { title: 'Nhân viên', dataIndex: 'requestedByName', width: 200 },
-    { title: 'Khoa/Phòng', dataIndex: 'departmentName', width: 180 },
-    { title: 'Loại', width: 140, render: (_, e) => `${ATTENDANCE_EXPLANATION_KIND_LABELS[e.kind]} ${e.minutes} phút` },
-    { title: 'Lý do', dataIndex: 'reason', width: 260 },
-    { title: 'Gửi lúc', width: 140, render: (_, e) => formatDateTime(e.createdAtUtc) },
-    {
-      title: '',
-      width: 240,
-      fixed: 'right',
-      render: (_, e) =>
-        e.canDecide ? (
-          <Space size={4}>
-            <Button size="small" type="primary" onClick={() => setDeciding({ explanation: e, accept: true })}>
-              Chấp nhận
-            </Button>
-            <Button size="small" danger onClick={() => setDeciding({ explanation: e, accept: false })}>
-              Không chấp nhận
-            </Button>
-          </Space>
-        ) : (
-          <Space orientation="vertical" size={0}>
-            <ExplanationStatusTag explanation={e} />
-            {e.status === 'Pending' && e.userId === user?.id ? (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {ATTENDANCE_OWN_REQUEST_HINT}
-              </Typography.Text>
-            ) : null}
-          </Space>
-        ),
-    },
-  ]
-
   return (
     <>
-      <PageHeader
-        title="Theo dõi điểm danh"
-        extra={
-          <Space wrap>
-            <Select
-              aria-label="Khoa/Phòng"
-              showSearch
-              optionFilterProp="label"
-              style={{ minWidth: 240 }}
-              value={departmentId ?? undefined}
-              placeholder="Chọn khoa/phòng"
-              loading={rules.isLoading}
-              onChange={(value) => update({ khoa: value })}
-              options={departments.map((d) => ({ value: d.id, label: d.name }))}
-            />
-            <DatePicker
-              aria-label="Ngày"
-              format="DD/MM/YYYY"
-              allowClear={false}
-              value={dayjs(date)}
-              onChange={(value) => value && update({ ngay: value.format('YYYY-MM-DD') })}
-            />
-          </Space>
-        }
-      />
-      {departments.length === 0 && rules.isSuccess ? (
-        <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="Tài khoản chưa có khoa/phòng để theo dõi điểm danh." />
-      ) : null}
       {board.isError ? <Alert type="error" showIcon style={{ marginBottom: 16 }} title={errorMessage(board.error)} /> : null}
       {board.data?.punchFromDate === null ? (
         <Alert
@@ -172,22 +200,7 @@ export function PunchBoardPage() {
           locale={{ emptyText: 'Khoa/phòng chưa có nhân viên.' }}
         />
       </Card>
-      <Card size="small" title="Giải trình chờ duyệt">
-        {pending.isError ? <Alert type="error" showIcon title={errorMessage(pending.error)} style={{ marginBottom: 12 }} /> : null}
-        <Table
-          rowKey="id"
-          size="small"
-          loading={pending.isFetching}
-          columns={explanationColumns}
-          dataSource={pending.data ?? []}
-          pagination={false}
-          scroll={{ x: 1260 }}
-          locale={{ emptyText: 'Không có giải trình chờ duyệt.' }}
-        />
-      </Card>
-      {deciding ? (
-        <ExplanationDecisionModal explanation={deciding.explanation} accept={deciding.accept} onClose={() => setDeciding(null)} />
-      ) : null}
+      <PendingExplanationsCard explanations={pending.data ?? []} loading={pending.isFetching} error={pending.error} />
     </>
   )
 }

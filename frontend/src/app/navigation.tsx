@@ -166,7 +166,7 @@ export const navItems: NavItem[] = [
       {
         path: '/cham-cong/theo-doi-diem-danh',
         label: 'Theo dõi điểm danh',
-        permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage],
+        permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage, Permissions.AttendanceOverview],
       },
       { path: '/cham-cong/tong-hop', label: 'Tổng hợp chấm công', permission: Permissions.AttendanceManage },
       { path: '/cham-cong/danh-muc', label: 'Danh mục chấm công', permission: Permissions.AttendanceManage },

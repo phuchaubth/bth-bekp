@@ -511,7 +511,7 @@ describe('Điểm danh', () => {
       'POST /api/v1/attendance/explanations/gt-1/accept': explanation({ status: 'Accepted' }),
       'POST /api/v1/attendance/explanations/gt-2/reject': explanation({ id: 'gt-2', status: 'Rejected' }),
     })
-    renderApp('/cham-cong/theo-doi-diem-danh')
+    renderApp('/cham-cong/theo-doi-diem-danh?the=bang')
 
     const nurseRow = (await screen.findByText('Điều dưỡng A (giả lập)', { selector: 'td span' })).closest('tr')!
     expect(within(nurseRow).getByText('07:50 – 17:01')).toBeInTheDocument()
@@ -576,7 +576,7 @@ describe('Điểm danh', () => {
       'GET /api/v1/attendance/board': emptyBoard('d-noi', 'Khoa Nội tổng hợp'),
       'GET /api/v1/attendance/explanations': [],
     })
-    renderApp('/cham-cong/theo-doi-diem-danh')
+    renderApp('/cham-cong/theo-doi-diem-danh?the=bang')
 
     expect(await screen.findByText(`Khoa Nội tổng hợp, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
     expect(screen.getByText(/^Gồm nhân viên có khoa\/phòng chính là khoa\/phòng này\./)).toBeInTheDocument()
@@ -593,7 +593,7 @@ describe('Điểm danh', () => {
         call.search.includes('d-noi') ? emptyBoard('d-noi', 'Khoa Nội tổng hợp') : emptyBoard('d-cc', 'Khoa Cấp cứu'),
       'GET /api/v1/attendance/explanations': [],
     })
-    renderApp('/cham-cong/theo-doi-diem-danh')
+    renderApp('/cham-cong/theo-doi-diem-danh?the=bang')
     expect(await screen.findByText(`Khoa Cấp cứu, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-cc&date=${dayjs().format('YYYY-MM-DD')}`)
   })
@@ -605,7 +605,7 @@ describe('Điểm danh', () => {
       'GET /api/v1/attendance/board': emptyBoard('d-cc', 'Khoa Cấp cứu'),
       'GET /api/v1/attendance/explanations': [],
     })
-    renderApp('/cham-cong/theo-doi-diem-danh?khoa=d-cc')
+    renderApp('/cham-cong/theo-doi-diem-danh?khoa=d-cc&the=bang')
     expect(await screen.findByText(`Khoa Cấp cứu, ngày ${dayjs().format('DD/MM/YYYY')}`)).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-cc&date=${dayjs().format('YYYY-MM-DD')}`)
   })

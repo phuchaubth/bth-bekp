@@ -548,6 +548,107 @@ export interface AttendancePunchSummary {
   incomplete: number
 }
 
+/** Nhóm của một nhân viên trong ngày trên dashboard chấm công (quyết định 89). */
+export type AttendancePresenceGroup = 'NotRequired' | 'Present' | 'Excused' | 'Missing'
+
+/**
+ * Số liệu một ngày của dashboard chấm công: số nhân viên, phải điểm danh, đã vào (trong đó đi trễ, về sớm quá số phút cho phép), vắng
+ * có lý do, chưa điểm danh (trong đó chưa đến giờ làm); tỉ lệ có mặt (%) = đã vào ÷ (phải điểm danh − vắng có lý do), null khi không
+ * ai phải có mặt.
+ */
+export interface AttendanceDashboardTotals {
+  staff: number
+  required: number
+  present: number
+  late: number
+  early: number
+  excused: number
+  missing: number
+  notDueYet: number
+  rate: number | null
+}
+
+export interface AttendanceDashboardDepartment {
+  departmentId: string
+  departmentName: string
+  totals: AttendanceDashboardTotals
+}
+
+/** Lý do vắng một buổi: ký hiệu, tên, nguồn (đơn nghỉ phép, lịch trực, người chấm công ghi). */
+export interface AttendanceDashboardReason {
+  half: AttendanceHalf
+  code: string
+  name: string
+  source: AttendanceCellSource
+}
+
+export interface AttendanceDashboardPerson {
+  userId: string
+  fullName: string
+  title: string | null
+  group: AttendancePresenceGroup
+  exempt: boolean
+  late: boolean
+  early: boolean
+  notDueYet: boolean
+  status: AttendancePunchDayStatus
+  in: string | null
+  out: string | null
+  lateMinutes: number
+  earlyMinutes: number
+  reasons: AttendanceDashboardReason[]
+}
+
+/** Một lượt trong nhật ký điểm danh: lượt vào hay ra, nơi quét mã QR (hoặc bấm trên điện thoại), trễ ở lượt vào, sớm ở lượt ra cuối. */
+export interface AttendanceDashboardLogEntry {
+  occurredAtUtc: string
+  /** Giờ bệnh viện "HH:mm:ss". */
+  time: string
+  userId: string
+  fullName: string
+  homeDepartmentId: string | null
+  homeDepartmentName: string | null
+  isIn: boolean
+  method: AttendancePunchMethod
+  punchDepartmentId: string | null
+  punchDepartmentName: string | null
+  lateMinutes: number
+  earlyMinutes: number
+}
+
+/** Dashboard một ngày: toàn viện (departmentId null, kèm bảng các khoa/phòng) hoặc một khoa/phòng (kèm nhân viên). */
+export interface AttendanceDashboard {
+  departmentId: string | null
+  departmentName: string | null
+  date: string
+  isToday: boolean
+  punchFromDate: string | null
+  generatedAtUtc: string
+  totals: AttendanceDashboardTotals
+  departments: AttendanceDashboardDepartment[]
+  people: AttendanceDashboardPerson[]
+  log: AttendanceDashboardLogEntry[]
+  logTotal: number
+}
+
+export interface AttendanceDashboardTrend {
+  departmentId: string | null
+  days: { date: string; totals: AttendanceDashboardTotals }[]
+}
+
+/** Dashboard hôm nay tự làm mới mỗi 15 giây (quyết định 89); ngày đã qua không tự làm mới. */
+export const ATTENDANCE_DASHBOARD_REFRESH_MS = 15_000
+
+/** Xu hướng 7 ngày của hôm nay đổi chậm: làm mới mỗi phút. */
+export const ATTENDANCE_DASHBOARD_TREND_REFRESH_MS = 60_000
+
+/** Nguồn của lý do vắng. */
+export const ATTENDANCE_REASON_SOURCE_LABELS: Partial<Record<AttendanceCellSource, string>> = {
+  Leave: 'đơn nghỉ phép',
+  Duty: 'lịch trực',
+  Manual: 'người chấm công ghi',
+}
+
 export interface AttendanceExplanationInput {
   date: string
   kind: AttendanceExplanationKind
@@ -640,6 +741,10 @@ export const attendanceApi = {
   stationCode: (signal?: AbortSignal) => apiRequest<AttendanceStationCode>(`${base}/station/code`, { signal }),
   board: (departmentId: string, date: string, signal?: AbortSignal) =>
     apiRequest<AttendancePunchBoard>(`${base}/board?departmentId=${departmentId}&date=${date}`, { signal }),
+  dashboard: (departmentId: string | null, date: string, signal?: AbortSignal) =>
+    apiRequest<AttendanceDashboard>(`${base}/dashboard?${departmentId ? `departmentId=${departmentId}&` : ''}date=${date}`, { signal }),
+  dashboardTrend: (departmentId: string | null, date: string, signal?: AbortSignal) =>
+    apiRequest<AttendanceDashboardTrend>(`${base}/dashboard/trend?${departmentId ? `departmentId=${departmentId}&` : ''}date=${date}`, { signal }),
   explain: (input: AttendanceExplanationInput) =>
     apiRequest<AttendanceExplanation>(`${base}/me/explanations`, { method: 'POST', body: input }),
   explanations: (status: AttendanceExplanationStatus | null, signal?: AbortSignal) =>
@@ -669,6 +774,8 @@ export const attendanceKeys = {
   stationCode: ['attendance', 'station-code'] as const,
   board: (departmentId: string, date: string) => ['attendance', 'board', departmentId, date] as const,
   explanations: (status: AttendanceExplanationStatus | null) => ['attendance', 'explanations', status] as const,
+  dashboard: (departmentId: string | null, date: string) => ['attendance', 'dashboard', departmentId ?? 'all', date] as const,
+  dashboardTrend: (departmentId: string | null, date: string) => ['attendance', 'dashboard-trend', departmentId ?? 'all', date] as const,
 }
 
 export function useAttendanceSymbols() {
@@ -776,6 +883,47 @@ export function useAttendanceBoard(departmentId: string | null, date: string) {
     enabled: departmentId !== null,
     placeholderData: keepPreviousData,
   })
+}
+
+/**
+ * Dashboard chấm công (quyết định 89) của khoa/phòng, hoặc toàn viện khi `departmentId` null. `live` (đang xem hôm nay): tự làm mới mỗi
+ * 15 giây; ngày đã qua không tự làm mới.
+ */
+export function useAttendanceDashboard(departmentId: string | null, date: string, live: boolean) {
+  return useQuery({
+    queryKey: attendanceKeys.dashboard(departmentId, date),
+    queryFn: ({ signal }) => attendanceApi.dashboard(departmentId, date, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: live ? ATTENDANCE_DASHBOARD_REFRESH_MS : false,
+  })
+}
+
+/** Xu hướng 7 ngày đến ngày đang xem; hôm nay làm mới mỗi phút. */
+export function useAttendanceDashboardTrend(departmentId: string | null, date: string, live: boolean) {
+  return useQuery({
+    queryKey: attendanceKeys.dashboardTrend(departmentId, date),
+    queryFn: ({ signal }) => attendanceApi.dashboardTrend(departmentId, date, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: live ? ATTENDANCE_DASHBOARD_TREND_REFRESH_MS : false,
+  })
+}
+
+/** Lý do vắng trong ngày: hai buổi cùng lý do thì "Cả ngày: Phép năm (đơn nghỉ phép)", khác nhau thì từng buổi "Sáng: Ốm (người chấm công ghi)". */
+export function describeAbsenceReasons(reasons: AttendanceDashboardReason[]): string[] {
+  const text = (reason: AttendanceDashboardReason) => {
+    const source = ATTENDANCE_REASON_SOURCE_LABELS[reason.source]
+    return source ? `${reason.name} (${source})` : reason.name
+  }
+  const [first, second] = reasons
+  if (reasons.length === 2 && first.code === second.code && first.source === second.source) {
+    return [`Cả ngày: ${text(first)}`]
+  }
+  return reasons.map((reason) => `${reason.half === 'Morning' ? 'Sáng' : 'Chiều'}: ${text(reason)}`)
+}
+
+/** Tỉ lệ có mặt "93,3%"; không ai phải có mặt thì "—". */
+export function formatPresenceRate(rate: number | null): string {
+  return rate === null ? '—' : `${rate.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`
 }
 
 /** Giờ "HH:mm:ss" của máy chủ dạng "07:30". */

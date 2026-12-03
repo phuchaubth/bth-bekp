@@ -111,6 +111,14 @@ describe('navigation', () => {
       'Cài đặt điểm danh',
       'Đơn nghỉ phép của tôi',
     ])
+    // Quyết định 89: Ban Giám đốc (chấm công) thấy Theo dõi điểm danh để xem dashboard, không thấy Bảng chấm công.
+    expect(menu(Permissions.AttendanceSelf, Permissions.AttendanceOverview, Permissions.LeaveRequest)).toEqual([
+      'Điểm danh',
+      'Công của tôi',
+      'Lịch trực',
+      'Theo dõi điểm danh',
+      'Đơn nghỉ phép của tôi',
+    ])
     // Quyết định 81b: tài khoản màn hình điểm danh không có mục nào trong menu.
     expect(filterNavItems(navItems, (p) => p === Permissions.AttendanceStation).find((i) => i.label === 'Chấm công, nghỉ phép')).toBeUndefined()
     expect(menu(Permissions.LeaveManage)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])
