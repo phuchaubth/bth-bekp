@@ -550,6 +550,13 @@ public sealed class DutyRosterServiceTests
         Assert.Equal(WardName, Ok(await Duty.GetAsync(roster.Id, None)).Name);
         Assert.True(Ok(await Duty.GetAsync(leaders.Id, None)) is { CanEdit: false, CanRequestSwap: false });
 
+        // Người lập lịch khoa xem được lịch toàn viện đã duyệt nhưng không sửa được: chỉ Phòng KHTH sửa lịch toàn viện.
+        ActAs(_planner);
+        Assert.True(Ok(await Duty.GetAsync(leaders.Id, None)) is { CanEdit: false, CanDelete: false, CanRename: false, CanReturn: false });
+        Assert.Equal(ErrorType.Forbidden, Fail(await Duty.SetEntriesAsync(leaders.Id, Cells(Cell(_surgeon, 6, "T")), None)).Type);
+        Assert.Equal(ErrorType.Forbidden, Fail(await Duty.AddMemberAsync(leaders.Id, _nurseA.Id, None)).Type);
+        Assert.Equal(ErrorType.Forbidden, Fail(await Duty.RenameAsync(leaders.Id, new DutyTitleRequest("Trực lãnh đạo (đổi tên)"), None)).Type);
+
         // Tài khoản thiết bị không dùng lịch trực.
         ActAs(_kiosk);
         Assert.Equal(ErrorType.Forbidden, Fail(await Duty.ListAsync(2026, 12, None)).Type);
