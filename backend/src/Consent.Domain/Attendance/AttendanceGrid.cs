@@ -124,7 +124,16 @@ public enum AttendanceCellSource
 
     /// <summary>Tính theo điểm danh vào/ra (quyết định 81b): X khi buổi được tính công, trống khi không.</summary>
     Punch,
+
+    /// <summary>Theo lịch trực đã duyệt (quyết định 81c): ký hiệu trực hoặc nghỉ bù của ngày, cả hai buổi.</summary>
+    Duty,
 }
+
+/// <summary>
+/// Một ngày trên lịch trực đã duyệt (quyết định 81c) dùng để điền sẵn bảng chấm công: <see cref="Code"/> là ký hiệu đã đổi sang biến
+/// thể đúng loại ngày (T thứ Bảy thành T1).
+/// </summary>
+public sealed record AttendanceDutyDay(Guid UserId, DateOnly Date, string Code);
 
 /// <summary>Một ô nửa ngày; <see cref="Locked"/> là ô của ngày nghỉ phép đã duyệt (không chấm công được).</summary>
 public sealed record AttendanceCell(string? Code, AttendanceCellSource Source, bool Locked = false);
@@ -136,7 +145,8 @@ public sealed record AttendanceCell(string? Code, AttendanceCellSource Source, b
 /// chấm công đổi buổi được). Ô khác = ô người chấm công đã ghi; không có thì nghỉ lễ (ngày lễ); không có thì theo buổi phải làm của
 /// nhân viên (thứ Hai–thứ Sáu, thứ Bảy theo khoa/phòng chính, quyết định 81b): ký hiệu làm việc, hoặc từ ngày tính công theo điểm danh
 /// (người không được miễn) thì X khi buổi được tính công theo điểm danh, trống khi không, ngày chưa đến để trống; buổi không phải làm
-/// để trống.
+/// để trống. Ngày có trên lịch trực đã duyệt (quyết định 81c): cả hai buổi là ký hiệu trên lịch (thay giá trị mặc định, kể cả ngày lễ);
+/// ô người chấm công đã ghi và ngày nghỉ phép đã duyệt vẫn được ưu tiên như trên.
 /// </summary>
 public static class AttendanceGrid
 {
@@ -185,7 +195,8 @@ public static class AttendanceGrid
         AttendanceCalendar calendar,
         IEnumerable<AttendanceLeave> leaves,
         AttendanceDefaultCodes defaults,
-        AttendancePunchBook? punches = null)
+        AttendancePunchBook? punches = null,
+        IEnumerable<AttendanceDutyDay>? duties = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(marks);
@@ -218,6 +229,17 @@ public static class AttendanceGrid
             }
 
             grid[userId] = cells;
+        }
+
+        foreach (var duty in duties ?? [])
+        {
+            if (duty.Date < from || duty.Date > to || !grid.TryGetValue(duty.UserId, out var cells))
+            {
+                continue;
+            }
+
+            var index = Index(from, duty.Date, AttendanceHalf.Morning);
+            cells[index] = cells[index + 1] = new AttendanceCell(duty.Code, AttendanceCellSource.Duty);
         }
 
         foreach (var mark in marks)

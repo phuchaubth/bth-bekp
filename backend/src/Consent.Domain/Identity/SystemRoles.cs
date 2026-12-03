@@ -85,6 +85,18 @@ public static class SystemRoles
     public const string AttendanceStation = "ATTENDANCE_STATION";
 
     /// <summary>
+    /// Phòng Kế hoạch tổng hợp (lịch trực, quyết định 81c): duyệt, trả lại lịch trực của các khoa; lập, duyệt lịch trực toàn viện; duyệt
+    /// đổi trực; in lịch trực toàn viện trình Giám đốc ký.
+    /// </summary>
+    public const string DutyOffice = "DUTY_OFFICE";
+
+    /// <summary>
+    /// Người lập lịch trực của khoa/phòng (quyết định 81c): gán cho người được trưởng khoa giao lập lịch trực (trưởng khoa đã có quyền
+    /// này khi cài mới).
+    /// </summary>
+    public const string DutyPlanner = "DUTY_PLANNER";
+
+    /// <summary>
     /// Truy cập từ ngoài bệnh viện (quyết định 80): chỉ có quyền <see cref="Permissions.AccessRemote"/>, gán thêm cho người được dùng phần
     /// mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát; cả quản trị nếu cần) khi đang giới hạn truy cập theo mạng.
     /// </summary>
@@ -135,8 +147,8 @@ public static class SystemRoles
         new(Nurse, "Điều dưỡng", "Quét CCCD, lập phiếu, ký phía bệnh viện theo cấu hình mẫu; lập và gửi báo cáo điều dưỡng của khoa; ghi kết quả nội kiểm đường huyết của khoa; xác nhận đã nhận kết quả nguy cấp gửi đến khoa.",
             [.. ClinicalStaff, Permissions.NursingReportsSubmit, Permissions.QcRecord, Permissions.CriticalReceive]),
         new(Receptionist, "Tiếp đón", "Tiếp nhận, quét CCCD, lập phiếu cam kết DV/BHYT.", ClinicalStaff),
-        new(DepartmentHead, "Trưởng khoa", "Xem, thống kê, xuất dữ liệu trong khoa; thu hồi phiếu đã ký; nghiệm thu sửa chữa, duyệt điều chuyển thiết bị CNTT của khoa; duyệt đơn nghỉ phép của khoa (Ban phụ trách khoa/phòng).",
-            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.EquipmentApprove, Permissions.LeaveApprove, Permissions.AttendanceDepartment]),
+        new(DepartmentHead, "Trưởng khoa", "Xem, thống kê, xuất dữ liệu trong khoa; thu hồi phiếu đã ký; nghiệm thu sửa chữa, duyệt điều chuyển thiết bị CNTT của khoa; duyệt đơn nghỉ phép của khoa (Ban phụ trách khoa/phòng); lập lịch trực của khoa.",
+            [.. ClinicalStaff, Permissions.ConsentsRevoke, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.EquipmentApprove, Permissions.LeaveApprove, Permissions.AttendanceDepartment, Permissions.DutyPlan]),
         new(Reporter, "Báo cáo / Xuất dữ liệu", "Phòng KHTH: tra cứu, xuất dữ liệu toàn viện.",
             [Permissions.PatientsRead, Permissions.TemplatesRead, Permissions.ConsentsRead, Permissions.ReportsRead,
              Permissions.ExportsRun, Permissions.ScopeAllDepartments, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse]),
@@ -175,6 +187,10 @@ public static class SystemRoles
             [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.AttendanceManage]),
         new(AttendanceKeeper, "Người chấm công khoa/phòng", "Người được phân công chấm công của khoa/phòng: ghi bảng chấm công, nhân viên trên bảng, duyệt đề nghị sửa công, theo dõi xác nhận công, gửi Phòng TCCB, xuất Excel của khoa/phòng.",
             [Permissions.AttendanceSelf, Permissions.AttendanceDepartment]),
+        new(DutyOffice, "Phòng KHTH (lịch trực)", "Phòng Kế hoạch tổng hợp: xem lịch trực mọi khoa/phòng, duyệt hoặc trả lại kèm lý do; lập, duyệt lịch trực toàn viện (trực lãnh đạo…); duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký.",
+            [Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.DutyApprove]),
+        new(DutyPlanner, "Người lập lịch trực khoa/phòng", "Người được trưởng khoa giao lập lịch trực tháng của khoa/phòng: xếp người trực, nghỉ bù, gửi Phòng KHTH duyệt, in lịch của khoa.",
+            [Permissions.AttendanceSelf, Permissions.DutyPlan]),
         new(AttendanceStation, "Màn hình điểm danh", "Tài khoản của màn hình (máy tính bảng, TV) đặt tại khoa/phòng: chỉ hiện mã QR điểm danh của khoa/phòng chính của tài khoản, đổi mỗi 30 giây; nhân viên quét mã bằng điện thoại đã đăng ký.",
             [Permissions.AttendanceStation]),
         new(MeetingRooms, "Phòng HCQT (phòng họp)", "Phòng Hành chính quản trị: danh mục phòng họp, duyệt hoặc không duyệt đặt phòng họp, thu hồi phòng đã duyệt, nhóm mời dự họp đặt sẵn.",

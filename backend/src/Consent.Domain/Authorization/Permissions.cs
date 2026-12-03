@@ -175,6 +175,18 @@ public static class Permissions
     public const string AttendanceStation = "attendance.station";
 
     /// <summary>
+    /// Lập lịch trực (quyết định 81c): trưởng khoa hoặc người được giao lập lịch trực tháng của các khoa/phòng của mình (người trên lịch,
+    /// ký hiệu trực, nghỉ bù), gửi Phòng KHTH duyệt, in lịch của khoa.
+    /// </summary>
+    public const string DutyPlan = "duty.plan";
+
+    /// <summary>
+    /// Phòng Kế hoạch tổng hợp (quyết định 81c): xem lịch trực mọi khoa/phòng, duyệt hoặc trả lại kèm lý do, lập và duyệt lịch trực toàn
+    /// viện (trực lãnh đạo…), duyệt đề nghị đổi trực, in lịch trực toàn viện trình Giám đốc ký.
+    /// </summary>
+    public const string DutyApprove = "duty.approve";
+
+    /// <summary>
     /// Phòng họp (quyết định 85), mọi nhân viên: tạo cuộc họp, đặt phòng họp (Phòng HCQT duyệt), mời dự họp, trả lời lời mời, đề nghị cử
     /// người thay, đăng ký họp mở, xem lịch phòng họp. Người tổ chức, chủ trì, thư ký của cuộc họp có thêm quyền trên cuộc họp đó.
     /// </summary>
@@ -264,6 +276,8 @@ public static class PermissionCatalog
         new(Permissions.AttendanceDepartment, "Người chấm công khoa/phòng: bảng chấm công của khoa/phòng, duyệt đề nghị sửa công, gửi Phòng TCCB", AttendanceGroup),
         new(Permissions.AttendanceManage, "Phòng TCCB: danh mục ký hiệu, ngày lễ, tham số chấm công; duyệt, trả lại bảng chấm công mọi khoa, xuất toàn viện", AttendanceGroup),
         new(Permissions.AttendanceStation, "Màn hình điểm danh tại khoa/phòng: chỉ hiện mã QR điểm danh", AttendanceGroup),
+        new(Permissions.DutyPlan, "Lập lịch trực của khoa/phòng, gửi Phòng KHTH duyệt", AttendanceGroup),
+        new(Permissions.DutyApprove, "Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; duyệt đổi trực", AttendanceGroup),
         new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),
         new(Permissions.MeetingsManage, "Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp", MeetingGroup),
         new(Permissions.MeetingsScreen, "Màn hình phòng họp: chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng", MeetingGroup),
