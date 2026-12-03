@@ -30,9 +30,6 @@ public sealed class AttendanceDashboardService(
     /// <summary>Số ngày của xu hướng (đến ngày đang xem).</summary>
     public const int TrendDays = 7;
 
-    /// <summary>Số tài khoản mỗi lần truy vấn theo danh sách mã (toàn viện có thể hàng nghìn người).</summary>
-    private const int IdChunkSize = 500;
-
     private bool Keeper => currentUser.HasPermission(Permissions.AttendanceDepartment);
 
     private bool Manager => currentUser.HasPermission(Permissions.AttendanceManage);
@@ -143,49 +140,16 @@ public sealed class AttendanceDashboardService(
     }
 
     /// <summary>Đọc một lần mọi dữ liệu cần để xếp nhóm nhân viên trong khoảng ngày.</summary>
-    private async Task<PresenceBook> BookAsync(DashboardScope scope, DateOnly from, DateOnly to, CancellationToken cancellationToken)
-    {
-        var staff = scope.Staff;
-        var ids = staff.Select(s => s.UserId).ToList();
-        var campuses = await punches.ListCampusesAsync(cancellationToken).ConfigureAwait(false);
-        var rules = (await punches.ListDepartmentRulesAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(r => r.DepartmentId);
-        var exempt = (await punches.ListExemptionsAsync(cancellationToken).ConfigureAwait(false)).Select(e => e.UserId).ToHashSet();
-        var calendar = new AttendanceCalendar(
-            (await attendance.ListHolidaysAsync(from, to, cancellationToken).ConfigureAwait(false)).Select(h => h.Date));
-        var catalog = new AttendanceSymbolCatalog(await attendance.ListSymbolsAsync(cancellationToken).ConfigureAwait(false));
-        var punchList = await ChunkedAsync(ids, chunk => punches.ListPunchesAsync(chunk, from, to, cancellationToken)).ConfigureAwait(false);
-        var leaves = await ChunkedAsync(ids, chunk => attendance.ListApprovedLeavesAsync(chunk, from, to, cancellationToken)).ConfigureAwait(false);
-        var duties = (await ChunkedAsync(ids, chunk => attendance.ListApprovedDutiesAsync(chunk, from, to, cancellationToken)).ConfigureAwait(false))
-            .Select(d => d with { Code = catalog.ResolveForDay(d.Code, calendar.DayKind(d.Date)) ?? d.Code });
-
-        // Ô người chấm công ghi: chỉ trên bảng chấm công của khoa/phòng chính của người đó.
-        var home = staff.ToDictionary(s => s.UserId, s => s.DepartmentId);
-        var marks = (await attendance.ListMarksAsync(scope.DepartmentId, from, to, cancellationToken).ConfigureAwait(false))
-            .Where(m => home.TryGetValue(m.Mark.UserId, out var department) && department == m.DepartmentId)
-            .Select(m => m.Mark);
-        var grid = AttendanceGrid.Build(from, to, ids, marks, calendar, leaves, AttendanceService.DefaultCodes, punches: null, duties);
-        var schedules = staff.ToDictionary(s => s.UserId, s => AttendancePunchPlans.Schedule(s.DepartmentId, campuses, rules));
-        return new PresenceBook(
-            from, Today, TimeOnly.FromDateTime(VietnamNow.DateTime), calendar, catalog, schedules, exempt, grid, punchList);
-    }
-
-    private static async Task<List<T>> ChunkedAsync<T>(IReadOnlyList<Guid> ids, Func<Guid[], Task<IReadOnlyList<T>>> load)
-    {
-        List<T> all = [];
-        foreach (var chunk in ids.Chunk(IdChunkSize))
-        {
-            all.AddRange(await load(chunk).ConfigureAwait(false));
-        }
-
-        return all;
-    }
+    private Task<AttendancePresenceBook> BookAsync(DashboardScope scope, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        AttendancePresenceBook.LoadAsync(
+            punches, attendance, scope.DepartmentId, scope.Staff, from, to, Today, TimeOnly.FromDateTime(VietnamNow.DateTime), cancellationToken);
 
     /// <summary>
     /// Nhật ký điểm danh trong ngày, mới nhất trước: lượt vào là lần đầu trong ngày (ngày đã qua chỉ có một lần sau giữa giờ làm là lượt
     /// ra); đi trễ ở lượt vào, về sớm ở lượt ra cuối khi quá số phút cho phép.
     /// </summary>
     private static List<AttendanceDashboardLogDto> Log(
-        PresenceBook book,
+        AttendancePresenceBook book,
         IEnumerable<(AttendanceStaff Staff, AttendancePresence Presence)> people,
         DateOnly day,
         IReadOnlyDictionary<Guid, string> names)
@@ -239,7 +203,7 @@ public sealed class AttendanceDashboardService(
             presence.Day.Out,
             presence.Day.LateMinutes,
             presence.Day.EarlyMinutes,
-            [.. presence.Reasons.Select(r => new AttendanceDashboardReasonDto(r.Half, r.Code, r.Name, r.Source))]);
+            AttendancePresenceBook.ReasonDtos(presence));
 
     /// <summary>Đếm theo nhóm; tỉ lệ có mặt = đã vào ÷ (đã vào + chưa điểm danh), tức đã vào ÷ (phải điểm danh − vắng có lý do).</summary>
     internal static AttendanceDashboardTotalsDto Totals(IEnumerable<AttendancePresence> list)
@@ -275,35 +239,4 @@ public sealed class AttendanceDashboardService(
         (await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false)).ToDictionary(d => d.Id, d => d.Name);
 
     private static Error NotFoundDepartment() => Error.NotFound("attendance.department.not_found", "Không tìm thấy khoa/phòng.");
-
-    /// <summary>Dữ liệu đã đọc của các nhân viên trong khoảng ngày; xếp nhóm từng người từng ngày.</summary>
-    private sealed class PresenceBook(
-        DateOnly from,
-        DateOnly today,
-        TimeOnly now,
-        AttendanceCalendar calendar,
-        AttendanceSymbolCatalog catalog,
-        IReadOnlyDictionary<Guid, AttendanceWorkSchedule> schedules,
-        HashSet<Guid> exempt,
-        IReadOnlyDictionary<Guid, AttendanceCell[]> grid,
-        IEnumerable<AttendancePunch> punches)
-    {
-        private readonly ILookup<(Guid UserId, DateOnly Date), AttendancePunch> _punches = punches.ToLookup(p => (p.UserId, p.Date));
-
-        public bool IsExempt(Guid userId) => exempt.Contains(userId);
-
-        public IReadOnlyList<AttendancePunch> PunchesOf(Guid userId, DateOnly date) =>
-            [.. _punches[(userId, date)].OrderBy(p => p.OccurredAtUtc)];
-
-        public AttendancePresence Presence(Guid userId, DateOnly date)
-        {
-            var schedule = schedules[userId];
-            var day = AttendancePunchDay.Evaluate(
-                date, _punches[(userId, date)].Select(p => p.Time), schedule, calendar, today, applies: !exempt.Contains(userId));
-            var cells = grid[userId];
-            var index = AttendanceGrid.Index(from, date, AttendanceHalf.Morning);
-            var reasons = AttendancePresence.ReasonsOf(cells[index], cells[index + 1], catalog);
-            return AttendancePresence.Classify(day, reasons, schedule.Hours, date == today ? now : null);
-        }
-    }
 }

@@ -62,6 +62,8 @@ public sealed class AttendancePunchService(
 
     private DateOnly Today => LeaveDtos.VietnamDate(clock.UtcNow);
 
+    private DateTimeOffset VietnamNow => clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset);
+
     // ----- Cơ sở -----
 
     public async Task<Result<IReadOnlyList<AttendanceCampusDto>>> ListCampusesAsync(CancellationToken cancellationToken)
@@ -725,7 +727,9 @@ public sealed class AttendancePunchService(
         var book = await AttendancePunchPlans.BookAsync(punches, current.PunchFromDate, staff, day, day, Today, cancellationToken).ConfigureAwait(false);
         var calendar = await CalendarAsync(day, day, cancellationToken).ConfigureAwait(false);
         var ids = staff.Select(s => s.UserId).ToList();
-        var dayPunches = (await punches.ListPunchesAsync(ids, day, day, cancellationToken).ConfigureAwait(false)).ToLookup(p => p.UserId);
+        var presence = await AttendancePresenceBook.LoadAsync(
+                punches, attendance, departmentId, staff, day, day, Today, TimeOnly.FromDateTime(VietnamNow.DateTime), cancellationToken)
+            .ConfigureAwait(false);
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         var explanations = (await ExplanationDtosAsync(new AttendanceExplanationSearch(ids, From: day, To: day), names, cancellationToken)
             .ConfigureAwait(false)).ToLookup(e => e.UserId);
@@ -735,13 +739,20 @@ public sealed class AttendancePunchService(
             day,
             current.PunchFromDate,
             [
-                .. staff.Select(s => new AttendancePunchBoardRowDto(
-                    s.UserId,
-                    s.FullName,
-                    s.Title,
-                    book.PlanOf(s.UserId).Exempt,
-                    DayDto(book.Day(s.UserId, day, calendar), [.. explanations[s.UserId]]),
-                    [.. dayPunches[s.UserId].OrderBy(p => p.OccurredAtUtc).Select(p => ToDto(p, names))])),
+                .. staff.Select(s =>
+                {
+                    var group = presence.Presence(s.UserId, day);
+                    return new AttendancePunchBoardRowDto(
+                        s.UserId,
+                        s.FullName,
+                        s.Title,
+                        book.PlanOf(s.UserId).Exempt,
+                        DayDto(book.Day(s.UserId, day, calendar), [.. explanations[s.UserId]]),
+                        [.. presence.PunchesOf(s.UserId, day).Select(p => ToDto(p, names))],
+                        group.Group,
+                        group.NotDueYet,
+                        AttendancePresenceBook.ReasonDtos(group));
+                }),
             ]);
     }
 

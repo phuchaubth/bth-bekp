@@ -145,6 +145,20 @@ public sealed class AttendanceDashboardApiTests(SqlServerFixture sql) : IAsyncLi
             Person(sickId).GetProperty("reasons").EnumerateArray()
                 .Select(r => $"{r.GetProperty("half").GetString()}:{r.GetProperty("code").GetString()}:{r.GetProperty("source").GetString()}"));
         Assert.Equal(("Missing", 0), (Person(removedId).GetProperty("group").GetString(), Person(removedId).GetProperty("reasons").GetArrayLength()));
+
+        // Thẻ Bảng điểm danh cùng ngày: nhóm và lý do vắng như Dashboard (quyết định 90).
+        var (boardStatus, board) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/attendance/board?departmentId={wardId}&date={Day}", keeper);
+        Assert.True(boardStatus == HttpStatusCode.OK, board.ToString());
+        static string Group(JsonElement p) =>
+            $"{p.GetProperty("group").GetString()}:{p.GetProperty("notDueYet").GetBoolean()}:" + string.Join(
+                "|", p.GetProperty("reasons").EnumerateArray().Select(r => $"{r.GetProperty("half").GetString()}:{r.GetProperty("code").GetString()}"));
+        Assert.Equal(
+            dashboard.GetProperty("people").EnumerateArray().Select(p => (p.GetProperty("userId").GetString(), Group(p))).OrderBy(p => p.Item1),
+            board.GetProperty("rows").EnumerateArray().Select(r => (r.GetProperty("userId").GetString(), Group(r))).OrderBy(r => r.Item1));
+        var sickRow = board.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("userId").GetString() == sickId);
+        Assert.Equal(
+            ("Excused:False:Morning:O|Afternoon:O", "Nghỉ ốm hưởng BHXH (bản thân ốm)"),
+            (Group(sickRow), sickRow.GetProperty("reasons")[0].GetProperty("name").GetString()));
         var entry = dashboard.GetProperty("log").EnumerateArray().Single();
         Assert.Equal(
             (nurseId, "07:50:00", true, 20, "Phone", "Khoa Nội dashboard (giả lập)"),

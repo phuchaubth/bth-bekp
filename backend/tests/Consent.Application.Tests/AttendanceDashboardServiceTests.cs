@@ -4,6 +4,7 @@ using Consent.Domain.Attendance;
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
 using Consent.Domain.Personnel;
+using Consent.Domain.Settings;
 using Consent.Shared;
 
 namespace Consent.Application.Tests;
@@ -152,6 +153,56 @@ public sealed class AttendanceDashboardServiceTests
         AddPunch(_onTime, 10, 15, 7, 25);
         AddPunch(_onTime, 10, 15, 16, 40);
         AddPunch(_late, 10, 15, 16, 0);
+    }
+
+    /// <summary>Lý do vắng gọn để so sánh: "Morning:P:Leave|Afternoon:P:Leave".</summary>
+    private static string Reasons(IEnumerable<AttendanceDashboardReasonDto> reasons) =>
+        string.Join("|", reasons.Select(r => $"{r.Half}:{r.Code}:{r.Source}"));
+
+    /// <summary>
+    /// Quyết định 90: thẻ Bảng điểm danh xếp nhóm, ghi lý do vắng (nghỉ phép, lịch trực, khoa ghi) và chưa đến giờ làm giống hệt Dashboard,
+    /// thay vì "Chưa điểm danh" cho người vắng có lý do; tình trạng điểm danh của ngày vẫn tính từ ngày Phòng TCCB chọn.
+    /// </summary>
+    [Fact]
+    public async Task Board_GroupsReasonsNotDueYetLikeDashboard_ReasonsOnlyFromHomeDepartmentSheet()
+    {
+        _ctx.Store.SystemSettings.Add(SystemSetting.Create(
+            AttendanceSettings.PunchFromDateKey, "2026-10-01", _ctx.Clock.UtcNow));
+        PunchToday();
+        ActAs(_keeper);
+        var dashboard = Ok(await Dashboard.GetAsync(_ward.Id, null, CancellationToken.None));
+        var board = Ok(await Punches.BoardAsync(_ward.Id, null, CancellationToken.None));
+        Assert.Equal(
+            dashboard.People.Select(p => (p.UserId, p.Group, p.NotDueYet, Reasons(p.Reasons))).OrderBy(p => p.UserId),
+            board.Rows.Select(r => (r.UserId, r.Group, r.NotDueYet, Reasons(r.Reasons))).OrderBy(p => p.UserId));
+        AttendancePunchBoardRowDto Row(AttendancePunchBoardDto of, User user) => of.Rows.Single(r => r.UserId == user.Id);
+
+        Assert.Equal(
+            (AttendancePresenceGroup.Excused, AttendancePunchDayStatus.InProgress, "Morning:P:Leave|Afternoon:P:Leave"),
+            (Row(board, _leave).Group, Row(board, _leave).Day.Status, Reasons(Row(board, _leave).Reasons)));
+        Assert.Equal((AttendancePresenceGroup.Excused, "Morning:T:Duty|Afternoon:T:Duty"), (Row(board, _duty).Group, Reasons(Row(board, _duty).Reasons)));
+        Assert.Equal((AttendancePresenceGroup.Excused, "Morning:O:Manual|Afternoon:O:Manual"), (Row(board, _sick).Group, Reasons(Row(board, _sick).Reasons)));
+        Assert.Equal(
+            (AttendancePresenceGroup.Missing, true, "Morning:CT:Manual"),
+            (Row(board, _halfDay).Group, Row(board, _halfDay).NotDueYet, Reasons(Row(board, _halfDay).Reasons)));
+        Assert.Equal((AttendancePresenceGroup.Missing, false, ""), (Row(board, _absent).Group, Row(board, _absent).NotDueYet, Reasons(Row(board, _absent).Reasons)));
+        Assert.Equal(
+            (AttendancePresenceGroup.Present, AttendancePunchDayStatus.InProgress, 15, 1),
+            (Row(board, _late).Group, Row(board, _late).Day.Status, Row(board, _late).Day.LateMinutes, Row(board, _late).Punches.Count));
+        Assert.Equal((AttendancePresenceGroup.NotRequired, true), (Row(board, _head).Group, Row(board, _head).Exempt));
+
+        // Ngày đã qua: không còn "chưa đến giờ làm"; người nghỉ phép vẫn vắng có lý do, người không lý do là chưa điểm danh.
+        var yesterday = Ok(await Punches.BoardAsync(_ward.Id, D(10, 15), CancellationToken.None));
+        Assert.All(yesterday.Rows, r => Assert.False(r.NotDueYet));
+        Assert.Equal(
+            (AttendancePresenceGroup.Missing, AttendancePunchDayStatus.NoPunch, ""),
+            (Row(yesterday, _leave).Group, Row(yesterday, _leave).Day.Status, Reasons(Row(yesterday, _leave).Reasons)));
+
+        // Ô công tác của điều dưỡng khoa Ngoại ghi trên bảng khoa Nội không là lý do vắng ở khoa Ngoại (khoa/phòng chính).
+        ActAs(_surgeryKeeper);
+        var surgery = Ok(await Punches.BoardAsync(_surgery.Id, null, CancellationToken.None));
+        Assert.Equal((AttendancePresenceGroup.Missing, ""), (Row(surgery, _borrowed).Group, Reasons(Row(surgery, _borrowed).Reasons)));
+        Assert.Equal((AttendancePresenceGroup.Present, 1), (Row(surgery, _surgeon).Group, Row(surgery, _surgeon).Punches.Count));
     }
 
     [Fact]

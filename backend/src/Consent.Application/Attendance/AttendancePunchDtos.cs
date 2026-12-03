@@ -166,13 +166,21 @@ public sealed record AttendancePunchBoardDto(
     DateOnly? PunchFromDate,
     IReadOnlyList<AttendancePunchBoardRowDto> Rows);
 
+/// <summary>
+/// Một nhân viên trên thẻ Bảng điểm danh. <paramref name="Group"/>, <paramref name="NotDueYet"/>, <paramref name="Reasons"/>: nhóm và lý do
+/// vắng như Dashboard chấm công (quyết định 90): chưa điểm danh mà mọi buổi phải làm có lý do (nghỉ phép, lịch trực, khoa ghi) là vắng có
+/// lý do.
+/// </summary>
 public sealed record AttendancePunchBoardRowDto(
     Guid UserId,
     string FullName,
     string? Title,
     bool Exempt,
     AttendancePunchDayDto Day,
-    IReadOnlyList<AttendancePunchItemDto> Punches);
+    IReadOnlyList<AttendancePunchItemDto> Punches,
+    AttendancePresenceGroup Group,
+    bool NotDueYet,
+    IReadOnlyList<AttendanceDashboardReasonDto> Reasons);
 
 /// <summary>
 /// Điểm danh trong kỳ của một nhân viên trên bảng chấm công (đến hôm nay, từ ngày tính công theo điểm danh): số ngày đi trễ, về sớm quá số
