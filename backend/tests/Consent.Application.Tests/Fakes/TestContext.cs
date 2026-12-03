@@ -463,6 +463,21 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public CapturingDutyRosterPdf DutyPdf { get; } = new();
+
+    /// <summary>Lịch trực (quyết định 81c): PDF giữ lại ở <see cref="DutyPdf"/>, Excel ở <see cref="XlsxWriter"/>.</summary>
+    public DutyRosterService CreateDutyRosterService() => new(
+        new InMemoryDutyRosterRepository(Store),
+        new InMemoryAttendanceRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateSettingsService(),
+        DutyPdf,
+        [XlsxWriter, CsvWriter],
+        Store,
+        CurrentUser,
+        Clock);
+
     public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
 
     public AttendanceExportService CreateAttendanceExportService() => new(
