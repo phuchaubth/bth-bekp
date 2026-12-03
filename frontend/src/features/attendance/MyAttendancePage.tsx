@@ -20,6 +20,7 @@ import { StatTile } from '../../components/DashboardCards'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
+import { MyOvertimeCard } from '../overtime/OvertimeParts'
 import { monthParam, parseMonth, symbolName, symbolNames, useAttendanceSaved, weekdayLabel } from './attendanceHelpers'
 import { CorrectionModal } from './AttendanceModals'
 import { CodeText, CorrectionStatusTag, MonthPicker, SheetStatusTag } from './AttendanceParts'
@@ -303,6 +304,7 @@ export function MyAttendancePage() {
               locale={{ emptyText: 'Chưa có đề nghị sửa công trong tháng.' }}
             />
           </Card>
+          <MyOvertimeCard year={data.year} month={data.month} />
         </>
       ) : null}
       {explaining ? (

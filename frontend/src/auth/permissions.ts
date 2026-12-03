@@ -86,6 +86,10 @@ export const Permissions = {
   DutyPlan: 'duty.plan',
   /** Phòng KHTH: duyệt, trả lại lịch trực mọi khoa; lập lịch trực toàn viện; in lịch trực toàn viện; duyệt đổi trực. */
   DutyApprove: 'duty.approve',
+  /** Làm thêm giờ (quyết định 81d): Trưởng khoa/phòng duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng mình. */
+  OvertimeApprove: 'overtime.approve',
+  /** Ban Giám đốc: duyệt làm thêm giờ của Trưởng khoa (và khoa/phòng chưa có Trưởng khoa trên phần mềm). */
+  OvertimeDirector: 'overtime.director',
   /** Phòng họp (quyết định 85): tạo cuộc họp, đặt phòng, mời, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp. */
   MeetingsUse: 'meetings.use',
   /** Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp. */

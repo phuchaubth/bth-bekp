@@ -29,6 +29,15 @@ export interface NavItem {
   children?: NavItem[]
 }
 
+/** Trang Làm thêm giờ (quyết định 81d): người chấm công khoa/phòng, Trưởng khoa, Ban Giám đốc, Phòng TCCB. */
+export const OVERTIME_PERMISSIONS = [
+  Permissions.AttendanceDepartment,
+  Permissions.OvertimeApprove,
+  Permissions.OvertimeDirector,
+  Permissions.AttendanceManage,
+  Permissions.AttendanceOverview,
+]
+
 /** Quyền mở trang chi tiết đơn nghỉ phép (quyết định 78): người làm đơn và các cấp duyệt. */
 export const LEAVE_PERMISSIONS = [
   Permissions.LeaveRequest,
@@ -167,6 +176,13 @@ export const navItems: NavItem[] = [
         path: '/cham-cong/theo-doi-diem-danh',
         label: 'Theo dõi điểm danh',
         permission: [Permissions.AttendanceDepartment, Permissions.AttendanceManage, Permissions.AttendanceOverview],
+      },
+      // Quyết định 81d: khoa lập đề nghị làm thêm giờ, Trưởng khoa duyệt (Trưởng khoa làm thêm thì Ban Giám đốc duyệt), bảng tổng hợp
+      // theo kỳ chấm công. Nhân viên xem làm thêm giờ của mình ở Công của tôi.
+      {
+        path: '/cham-cong/lam-them-gio',
+        label: 'Làm thêm giờ',
+        permission: OVERTIME_PERMISSIONS,
       },
       { path: '/cham-cong/tong-hop', label: 'Tổng hợp chấm công', permission: Permissions.AttendanceManage },
       { path: '/cham-cong/danh-muc', label: 'Danh mục chấm công', permission: Permissions.AttendanceManage },

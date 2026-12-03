@@ -520,6 +520,11 @@ export interface AttendanceStationCode {
   stepSeconds: number
 }
 
+/**
+ * Một nhân viên trên thẻ Bảng điểm danh. `group`, `notDueYet`, `reasons` tính như Dashboard (quyết định 90): vắng có lý do khi chưa
+ * điểm danh và mọi buổi phải làm đều có lý do (nghỉ phép, lịch trực, người chấm công ghi); chưa đến giờ làm khi hôm nay chưa đến giờ
+ * buổi phải làm đầu tiên không có lý do.
+ */
 export interface AttendancePunchBoardRow {
   userId: string
   fullName: string
@@ -527,6 +532,9 @@ export interface AttendancePunchBoardRow {
   exempt: boolean
   day: AttendancePunchDay
   punches: AttendancePunchItem[]
+  group: AttendancePresenceGroup
+  notDueYet: boolean
+  reasons: AttendanceDashboardReason[]
 }
 
 export interface AttendancePunchBoard {

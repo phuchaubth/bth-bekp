@@ -78,6 +78,7 @@ describe('navigation', () => {
       ['Lịch trực', '/cham-cong/lich-truc'],
       ['Bảng chấm công', '/cham-cong/bang'],
       ['Theo dõi điểm danh', '/cham-cong/theo-doi-diem-danh'],
+      ['Làm thêm giờ', '/cham-cong/lam-them-gio'],
       ['Tổng hợp chấm công', '/cham-cong/tong-hop'],
       ['Danh mục chấm công', '/cham-cong/danh-muc'],
       ['Cài đặt điểm danh', '/cham-cong/cai-dat-diem-danh'],
@@ -97,6 +98,7 @@ describe('navigation', () => {
       'Lịch trực',
       'Bảng chấm công',
       'Theo dõi điểm danh',
+      'Làm thêm giờ',
       'Đơn nghỉ phép của tôi',
       'Duyệt nghỉ phép',
     ])
@@ -106,6 +108,7 @@ describe('navigation', () => {
       'Lịch trực',
       'Bảng chấm công',
       'Theo dõi điểm danh',
+      'Làm thêm giờ',
       'Tổng hợp chấm công',
       'Danh mục chấm công',
       'Cài đặt điểm danh',
@@ -117,8 +120,14 @@ describe('navigation', () => {
       'Công của tôi',
       'Lịch trực',
       'Theo dõi điểm danh',
+      'Làm thêm giờ',
       'Đơn nghỉ phép của tôi',
     ])
+    // Quyết định 81d: nhân viên xem làm thêm giờ của mình ở Công của tôi, không có mục Làm thêm giờ; Trưởng khoa (duyệt), Ban Giám đốc
+    // (duyệt làm thêm giờ của Trưởng khoa) có mục Làm thêm giờ dù không có quyền chấm công khoa/phòng.
+    expect(menu(Permissions.AttendanceSelf)).toEqual(['Điểm danh', 'Công của tôi', 'Lịch trực'])
+    expect(menu(Permissions.AttendanceSelf, Permissions.OvertimeApprove)).toEqual(['Điểm danh', 'Công của tôi', 'Lịch trực', 'Làm thêm giờ'])
+    expect(menu(Permissions.OvertimeDirector)).toEqual(['Làm thêm giờ'])
     // Quyết định 81b: tài khoản màn hình điểm danh không có mục nào trong menu.
     expect(filterNavItems(navItems, (p) => p === Permissions.AttendanceStation).find((i) => i.label === 'Chấm công, nghỉ phép')).toBeUndefined()
     expect(menu(Permissions.LeaveManage)).toEqual(['Duyệt nghỉ phép', 'Phép năm'])

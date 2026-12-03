@@ -2,6 +2,7 @@ import { Alert, Card, DatePicker, Select, Space, Table, Tabs, Tag, Typography, t
 import dayjs from 'dayjs'
 import { useSearchParams } from 'react-router'
 import {
+  describeAbsenceReasons,
   useAttendanceBoard,
   useAttendanceDepartmentRules,
   useAttendanceExplanations,
@@ -147,11 +148,7 @@ function PunchBoard({ departmentId, date }: { departmentId: string | null; date:
       ),
     },
     { title: 'Vào – ra', width: 120, render: (_, row) => <PunchTimes day={row.day} /> },
-    {
-      title: 'Tình trạng',
-      width: 170,
-      render: (_, row) => (row.exempt ? <Tag>Miễn điểm danh</Tag> : <PunchDayTag day={row.day} />),
-    },
+    { title: 'Tình trạng', width: 230, render: (_, row) => <BoardStatus row={row} /> },
     { title: 'Trễ, sớm', width: 260, render: (_, row) => <LateEarly day={row.day} /> },
     {
       title: 'Các lần điểm danh',
@@ -196,11 +193,32 @@ function PunchBoard({ departmentId, date }: { departmentId: string | null; date:
           columns={columns}
           dataSource={board.data?.rows ?? []}
           pagination={false}
-          scroll={{ x: 1070 }}
+          scroll={{ x: 1130 }}
           locale={{ emptyText: 'Khoa/phòng chưa có nhân viên.' }}
         />
       </Card>
       <PendingExplanationsCard explanations={pending.data ?? []} loading={pending.isFetching} error={pending.error} />
     </>
+  )
+}
+
+/**
+ * Tình trạng trong ngày như thẻ Dashboard (quyết định 90): chưa điểm danh và mọi buổi phải làm đều có lý do (nghỉ phép, lịch trực, người
+ * chấm công ghi) thì "Vắng có lý do", không ghi "Chưa điểm danh"; hôm nay chưa đến giờ buổi phải làm đầu tiên thì "Chưa đến giờ làm"; kèm
+ * lý do từng buổi (ví dụ nghỉ phép buổi sáng, buổi chiều vẫn đi làm).
+ */
+function BoardStatus({ row }: { row: AttendancePunchBoardRow }) {
+  if (row.exempt) {
+    return <Tag>Miễn điểm danh</Tag>
+  }
+  return (
+    <Space orientation="vertical" size={2}>
+      {row.group === 'Excused' ? <Tag color="blue">Vắng có lý do</Tag> : row.notDueYet ? <Tag>Chưa đến giờ làm</Tag> : <PunchDayTag day={row.day} />}
+      {describeAbsenceReasons(row.reasons).map((text) => (
+        <Typography.Text key={text} type="secondary" style={{ fontSize: 12 }}>
+          {text}
+        </Typography.Text>
+      ))}
+    </Space>
   )
 }

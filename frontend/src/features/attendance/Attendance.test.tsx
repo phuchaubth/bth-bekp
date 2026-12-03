@@ -14,10 +14,12 @@ import type {
   AttendanceSymbol,
   AttendanceTotals,
 } from '../../api/attendance'
+import type { OvertimeRequest } from '../../api/overtime'
 import { Permissions } from '../../auth/permissions'
 import { choose, dialogTitled, lastCall } from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
 import { json, mockApi, noContent, problem } from '../../test/mockApi'
+import { overtimeList, overtimeMinutes, overtimeRequest } from '../../test/overtimeFixtures'
 import { renderApp } from '../../test/renderApp'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
@@ -312,6 +314,99 @@ describe('Chấm công', () => {
     await user.click(within(pendingRow).getByRole('button', { name: 'Hủy' }))
     await user.click(within(await popconfirm('Hủy đề nghị sửa công này?')).getByRole('button', { name: 'Hủy đề nghị' }))
     await waitFor(() => expect(lastCall(calls, 'POST', '/api/v1/attendance/corrections/c-1/cancel')).toBeDefined())
+  })
+
+  it('công của tôi: làm thêm giờ của tôi (giờ theo điểm danh, tổng đã duyệt tách thanh toán, nghỉ bù), hủy đề nghị chờ duyệt', { timeout: 30_000 }, async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: dayjs('2026-10-14T09:00:00').toDate(), shouldAdvanceTime: true })
+    const user = userEvent.setup()
+    const mine = (overrides: Partial<OvertimeRequest>) =>
+      overtimeRequest({ userId: 'u-dd', fullName: 'Điều dưỡng A (giả lập)', title: null, warnings: null, ...overrides })
+    let requests = [
+      mine({
+        id: 'ot-a',
+        date: '2026-10-05',
+        status: 'Approved',
+        decidedByName: 'Trưởng khoa Nội (giả lập)',
+        decidedAtUtc: '2026-10-05T01:00:00Z',
+        count: { state: 'Counted', from: '2026-10-05T17:00:00', to: '2026-10-05T19:50:00', minutes: overtimeMinutes({ workdayDay: 165 }), final: true },
+      }),
+      mine({
+        id: 'ot-b',
+        date: '2026-10-10',
+        startTime: '20:00:00',
+        endTime: '23:30:00',
+        plannedMinutes: 210,
+        compensation: 'Rest',
+        content: 'Chăm sóc người bệnh nặng (giả lập)',
+        status: 'Approved',
+        decidedByName: 'Trưởng khoa Nội (giả lập)',
+        decidedAtUtc: '2026-10-09T01:00:00Z',
+        count: {
+          state: 'Counted',
+          from: '2026-10-10T20:00:00',
+          to: '2026-10-10T23:30:00',
+          minutes: overtimeMinutes({ restDayDay: 120, restDayNight: 90 }),
+          final: false,
+        },
+      }),
+      mine({
+        id: 'ot-c',
+        date: '2026-10-07',
+        content: 'Họp giao ban mở rộng (giả lập)',
+        status: 'Approved',
+        decidedByName: 'Trưởng khoa Nội (giả lập)',
+        decidedAtUtc: '2026-10-06T01:00:00Z',
+        count: { state: 'NoPunch', from: null, to: null, minutes: overtimeMinutes(), final: true },
+      }),
+      mine({ id: 'ot-d', date: '2026-10-16', content: 'Kiểm kê thuốc tủ trực (giả lập)', canCancel: true }),
+    ]
+    const { calls } = mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/attendance/me': me(),
+      'GET /api/v1/attendance/symbols': symbols,
+      'GET /api/v1/overtime/mine': () => overtimeList(requests, { departmentId: null, departmentName: null, year: 2026, month: 10, from: '2026-09-21', to: '2026-10-20' }),
+      'POST /api/v1/overtime/requests/ot-d/cancel': () => {
+        requests = requests.map((r) => (r.id === 'ot-d' ? { ...r, status: 'Cancelled' as const, cancelledByName: 'Điều dưỡng A (giả lập)', canCancel: false } : r))
+        return requests.find((r) => r.id === 'ot-d')!
+      },
+    })
+    renderApp('/cham-cong/cua-toi')
+
+    const card = (await screen.findByText('Làm thêm giờ của tôi')).closest('.ant-card') as HTMLElement
+    expect(await within(card).findByText('Kiểm kê thuốc tủ trực (giả lập)')).toBeInTheDocument()
+    expect(lastCall(calls, 'GET', '/api/v1/overtime/mine')?.search).toBe('?year=2026&month=10')
+    // Tổng đã duyệt: 2,75 giờ thanh toán (đề nghị không điểm danh là 0 giờ), 3,5 giờ nghỉ bù.
+    expect(
+      within(card).getByText(
+        (_, element) =>
+          element?.tagName === 'DIV' &&
+          element.textContent === 'Đã duyệt: 2,75 giờ thanh toán, 3,5 giờ nghỉ bù (giờ được tính theo điểm danh, làm tròn xuống 15 phút)',
+      ),
+    ).toBeInTheDocument()
+    expect(within(card).queryByText('Người làm thêm')).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument()
+
+    const weekend = within(card).getByText('Chăm sóc người bệnh nặng (giả lập)').closest('tr')!
+    expect(within(weekend).getByText('T7 10/10/2026')).toBeInTheDocument()
+    expect(within(weekend).getByText('Khoa Nội tổng hợp')).toBeInTheDocument()
+    expect(within(weekend).getByText('3,5 giờ')).toBeInTheDocument()
+    expect(within(weekend).getByText('Tạm tính')).toBeInTheDocument()
+    expect(within(weekend).getByText('Ngày nghỉ hằng tuần ban ngày 2 giờ')).toBeInTheDocument()
+    expect(within(weekend).getByText('Ngày nghỉ hằng tuần ban đêm 1,5 giờ')).toBeInTheDocument()
+    const noPunch = within(card).getByText('Họp giao ban mở rộng (giả lập)').closest('tr')!
+    expect(within(noPunch).getByText('0 giờ')).toBeInTheDocument()
+    expect(within(noPunch).getByText('Không có lần điểm danh nào trong ngày')).toBeInTheDocument()
+
+    // Đề nghị chờ duyệt hủy được khi bảng chấm công của kỳ còn ở khoa.
+    const waiting = within(card).getByText('Kiểm kê thuốc tủ trực (giả lập)').closest('tr')!
+    expect(within(waiting).getByText('Chờ duyệt')).toBeInTheDocument()
+    await user.click(within(waiting).getByRole('button', { name: 'Hủy' }))
+    const confirm = await popconfirm('Hủy đề nghị làm thêm giờ này?')
+    expect(within(confirm).queryByText(/hủy thì giờ làm thêm không còn được tính/)).not.toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Hủy đề nghị' }))
+    expect(await screen.findByText('Đã hủy đề nghị làm thêm giờ.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', '/api/v1/overtime/requests/ot-d/cancel')).toBeDefined()
+    await waitFor(() => expect(within(within(card).getByText('Kiểm kê thuốc tủ trực (giả lập)').closest('tr')!).getByText('Đã hủy')).toBeInTheDocument())
   })
 
   it('bảng chấm công của khoa: chọn ô (Shift chọn vùng, bỏ qua ô nghỉ phép), ghi ký hiệu, đổi thứ tự, bỏ nhân viên', { timeout: 30_000 }, async () => {

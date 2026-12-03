@@ -20,7 +20,7 @@
 12. [Kết quả nguy cấp](#ket-qua-nguy-cap): khoa cận lâm sàng ghi kết quả và lần báo, khoa điều trị xác nhận đã nhận, bác sĩ ghi hướng xử trí, cảnh báo đỏ chớp tắt và chuông, [màn hình theo dõi tại khoa](#man-hinh-kqnc), sổ ST01, ST02, sổ Vi sinh in PDF, dashboard QLCL
 13. [Trang thiết bị](#thiet-bi): thiết bị CNTT, thiết bị y tế, tài sản và thiết bị HCQT; dashboard, tài sản và cấu hình, tem QR, báo hỏng và sửa chữa, bảo trì định kỳ, kiểm định, hiệu chuẩn và hạn bảo hiểm xe, kiểm kê, điều chuyển duyệt theo cấp, thanh lý và ổ lưu trữ thu hồi, danh mục và tham số
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
-15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công; điểm danh vào/ra; [lịch trực](#lich-truc) (khoa lập, Phòng KHTH duyệt, tự điền vào bảng chấm công, đổi trực, lịch trực toàn viện)
+15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công; điểm danh vào/ra; [lịch trực](#lich-truc) (khoa lập, Phòng KHTH duyệt, tự điền vào bảng chấm công, đổi trực, lịch trực toàn viện); [làm thêm giờ](#lam-them-gio) (khoa lập đề nghị, Trưởng khoa duyệt, giờ tính theo điểm danh, bảng tổng hợp in PDF có chỗ ký, xuất Excel)
 16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
 17. [Câu hỏi thường gặp](#hoi-dap)
 
@@ -143,7 +143,7 @@ Vai trò **Phòng Điều dưỡng** thấy **Tổng quan** và **Báo cáo đi�
 
 Vai trò **Phòng CNTT (thiết bị)**, **Kỹ thuật viên CNTT**, **Phòng VT-TBYT (thiết bị y tế)**, **Kỹ thuật viên thiết bị y tế**, **Phòng HCQT (tài sản)**, **Nhân viên kỹ thuật HCQT**, **Lãnh đạo (trang thiết bị)** thấy **Trang thiết bị** (mục 13). Máy đã cài trước khi có phân hệ thiết bị: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền thiết bị cho vai trò của khoa ở *Vai trò và quyền* (mục 8.3) thì khoa mới thấy menu **Trang thiết bị**.
 
-Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Theo dõi điểm danh**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15); vai trò **Ban Giám đốc (chấm công)** thấy **Điểm danh**, **Công của tôi**, **Lịch trực**, **Theo dõi điểm danh** (chỉ thẻ Dashboard: toàn viện và từng khoa/phòng, mục 15.7), **Đơn nghỉ phép của tôi**. Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này. Vai trò **Người lập lịch trực khoa/phòng** thấy **Lịch trực** (lập lịch của khoa mình), **Điểm danh**, **Công của tôi**; vai trò **Phòng KHTH (lịch trực)** thấy **Lịch trực** (duyệt lịch mọi khoa, lịch trực toàn viện, đổi trực) và các mục của nhân viên (mục 15.9). Máy đã cài trước khi có lịch trực: vai trò **Trưởng khoa** giữ nguyên quyền, quản trị thêm quyền `duty.plan` ở *Vai trò và quyền* thì trưởng khoa mới lập được lịch trực.
+Vai trò **Phòng TCCB (nghỉ phép)**, **Giám đốc (nghỉ phép)** thấy **Chấm công, nghỉ phép** → **Đơn nghỉ phép của tôi**, **Duyệt nghỉ phép**, **Phép năm** (mục 14); vai trò **Phòng Điều dưỡng** thấy thêm **Duyệt nghỉ phép** (đơn của điều dưỡng trưởng, kỹ thuật viên trưởng). Vai trò **Người chấm công khoa/phòng** thấy **Công của tôi**, **Bảng chấm công** (khoa mình); vai trò **Phòng TCCB (chấm công)** thấy **Công của tôi**, **Bảng chấm công**, **Theo dõi điểm danh**, **Tổng hợp chấm công**, **Danh mục chấm công**, **Đơn nghỉ phép của tôi** (mục 15); vai trò **Ban Giám đốc (chấm công)** thấy **Điểm danh**, **Công của tôi**, **Lịch trực**, **Theo dõi điểm danh** (chỉ thẻ Dashboard: toàn viện và từng khoa/phòng, mục 15.7), **Đơn nghỉ phép của tôi**. Máy đã cài trước khi có nghỉ phép, chấm công: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền nghỉ phép, chấm công ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy các mục này. Vai trò **Người lập lịch trực khoa/phòng** thấy **Lịch trực** (lập lịch của khoa mình), **Điểm danh**, **Công của tôi**; vai trò **Phòng KHTH (lịch trực)** thấy **Lịch trực** (duyệt lịch mọi khoa, lịch trực toàn viện, đổi trực) và các mục của nhân viên (mục 15.9). Máy đã cài trước khi có lịch trực: vai trò **Trưởng khoa** giữ nguyên quyền, quản trị thêm quyền `duty.plan` ở *Vai trò và quyền* thì trưởng khoa mới lập được lịch trực. Mục **Làm thêm giờ** (mục 15.10): người chấm công, Trưởng khoa lập đề nghị; Trưởng khoa duyệt; Phòng TCCB, Ban Giám đốc xem bảng tổng hợp. Máy đã cài trước khi có làm thêm giờ: quản trị thêm quyền `overtime.approve` cho vai trò **Trưởng khoa**, `overtime.director` cho vai trò **Ban Giám đốc (chấm công)** ở *Vai trò và quyền* thì mới duyệt được.
 
 Vai trò **Phòng HCQT (phòng họp)** thấy thêm **Phòng họp** → **Duyệt đặt phòng**, **Phòng họp và nhóm mời** (mục 16). Máy đã cài trước khi có phòng họp: các vai trò cũ giữ nguyên quyền, quản trị thêm quyền `meetings.use` cho các vai trò nhân viên ở *Vai trò và quyền* (mục 8.3) thì nhân viên mới thấy menu **Phòng họp**.
 
@@ -2579,6 +2579,8 @@ Menu **Chấm công, nghỉ phép** (quyết định 81a) thay bảng chấm cô
 | Màn hình điểm danh tại khoa (quyền `attendance.station`; vai trò **Màn hình điểm danh**) | Hiện mã QR điểm danh của khoa/phòng, đổi mỗi 30 giây | Tự mở màn hình mã QR khi đăng nhập |
 | Trưởng khoa, người lập lịch trực khoa/phòng (quyền `duty.plan`; vai trò **Trưởng khoa**, **Người lập lịch trực khoa/phòng**) | Lập lịch trực tháng của khoa/phòng mình, gửi Phòng KHTH duyệt, in lịch của khoa (mục 15.9) | **Lịch trực** |
 | Phòng KHTH (quyền `duty.approve`; vai trò **Phòng KHTH (lịch trực)**) | Duyệt hoặc trả lại lịch trực các khoa; lập, duyệt lịch trực toàn viện; duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký, xuất Excel (mục 15.9) | **Lịch trực** |
+| Trưởng khoa/phòng (quyền `overtime.approve`; vai trò **Trưởng khoa**) | Duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng mình; người chấm công, Trưởng khoa lập đề nghị (mục 15.10) | **Làm thêm giờ** |
+| Ban Giám đốc (quyền `overtime.director`; vai trò **Ban Giám đốc (chấm công)**) | Duyệt làm thêm giờ của Trưởng khoa/phòng; xem, in bảng tổng hợp làm thêm giờ mọi khoa/phòng (mục 15.10) | **Làm thêm giờ** |
 
 Quy ước chung:
 
@@ -2728,7 +2730,7 @@ Phòng TCCB chưa chọn ngày áp dụng điểm danh, hoặc ngày đang xem t
 
 **Thẻ Bảng điểm danh:**
 
-10. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này, kể cả tài khoản có vai trò **Quản trị hệ thống**; không có tài khoản chỉ dùng cho màn hình. Người khoa khác được thêm vào bảng chấm công của khoa (nút **Thêm nhân viên**) có tên ở trang này khi chọn khoa/phòng chính của người đó. Mỗi dòng có giờ vào – ra, tình trạng (*Chưa điểm danh*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại).
+10. Bảng ghi từng nhân viên có khoa/phòng chính là khoa này, kể cả tài khoản có vai trò **Quản trị hệ thống**; không có tài khoản chỉ dùng cho màn hình. Người khoa khác được thêm vào bảng chấm công của khoa (nút **Thêm nhân viên**) có tên ở trang này khi chọn khoa/phòng chính của người đó. Mỗi dòng có giờ vào – ra, tình trạng (*Chưa điểm danh*, *Chưa đến giờ làm*, *Vắng có lý do*, *Trong ngày*, *Đủ giờ vào, ra*, *Thiếu giờ ra*, *Không điểm danh*, *Miễn điểm danh*…), số phút trễ, sớm (chữ đỏ là quá số phút cho phép) và trạng thái giải trình, các lần điểm danh (giờ, quét mã QR tại khoa nào hay bấm trên điện thoại). Người không điểm danh mà vắng có lý do (quyết định 90) ghi *Vắng có lý do* kèm lý do như Dashboard: nghỉ phép (đơn nghỉ phép đã duyệt), trực, nghỉ bù (lịch trực đã duyệt), ký hiệu người chấm công ghi trên bảng chấm công (ví dụ *Sáng: Nghỉ ốm (người chấm công ghi)*); chỉ vắng một buổi có lý do thì vẫn ghi lý do của buổi đó. Trước giờ làm của buổi đầu tiên ghi *Chưa đến giờ làm*.
 11. **Giải trình chờ duyệt** (dưới bảng): bấm **Chấp nhận** (ghi chú không bắt buộc) hoặc **Không chấp nhận** (phải ghi lý do). Người duyệt:
    - Giải trình của nhân viên: người chấm công, Trưởng khoa của khoa/phòng chính của nhân viên.
    - Giải trình của người chấm công, Trưởng khoa: người chấm công khác, Trưởng khoa của khoa/phòng đó, hoặc Phòng TCCB. Khoa chỉ có một người chấm công vẫn có người duyệt.
@@ -2846,7 +2848,53 @@ Lịch đã duyệt tự điền vào bảng chấm công của khoa/phòng chí
 
 *Hình 15.15. Bảng chấm công tháng 12/2026 của khoa (kỳ 21/11–20/12): từ 01/12 ô theo lịch trực đã duyệt in nghiêng màu xanh ngọc, sáng và chiều cùng ký hiệu (T, B, N, Đ, B1; cuối tuần T1, N1, Đ1, HC; trưởng khoa có cả ngày trực lãnh đạo); trước 01/12 vẫn là X, cuối tuần để trống (giả lập).*
 
-Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy), làm thêm giờ; trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
+<a id="lam-them-gio"></a>
+
+### 15.10. Làm thêm giờ
+
+Bấm **Chấm công, nghỉ phép → Làm thêm giờ** (quyết định 81d). Khoa/phòng lập đề nghị làm thêm giờ trên phần mềm, Trưởng khoa/phòng duyệt; giờ làm thêm được tính lấy thẳng từ điểm danh; cuối kỳ khoa in bảng tổng hợp có chỗ ký gửi Phòng TCCB. Phần mềm chỉ tính giờ; Phòng TCCB, Phòng TCKT tính tiền.
+
+| Ai | Làm gì |
+|---|---|
+| Người chấm công khoa/phòng, Trưởng khoa (quyền `attendance.department`) | Lập đề nghị cho một hay nhiều nhân viên của khoa/phòng; hủy đề nghị; xem, in bảng tổng hợp của khoa |
+| Trưởng khoa/phòng (quyền `overtime.approve`) | Duyệt, không duyệt đề nghị của nhân viên khoa/phòng mình (thẻ **Chờ tôi duyệt**, số trên menu) |
+| Ban Giám đốc (quyền `overtime.director`; vai trò **Ban Giám đốc (chấm công)**) | Duyệt làm thêm giờ của Trưởng khoa/phòng và của khoa/phòng chưa có tài khoản Trưởng khoa trên phần mềm; xem, in bảng tổng hợp mọi khoa/phòng, toàn viện |
+| Phòng TCCB (quyền `attendance.manage`) | Xem đề nghị, bảng tổng hợp mọi khoa/phòng và toàn viện, xuất Excel; đặt mức cảnh báo |
+| Mọi nhân viên (quyền `attendance.self`) | Xem làm thêm giờ của mình và giờ được tính ở trang **Công của tôi** (thẻ **Làm thêm giờ của tôi**) |
+
+Quy ước:
+
+- **Ai duyệt**: Trưởng khoa/phòng duyệt đề nghị của nhân viên khoa/phòng mình; duyệt là xong. Làm thêm giờ của Trưởng khoa/phòng (và của khoa/phòng chưa có tài khoản Trưởng khoa trên phần mềm) do Ban Giám đốc duyệt. Không ai duyệt đề nghị của chính mình.
+- **Lập trước, đột xuất lập sau**: thường lập trước khi làm. Việc đột xuất lập sau được (ghi *Lập sau*) đến khi khoa gửi bảng chấm công của kỳ cho Phòng TCCB; lập bù được từ đầu kỳ chấm công trước.
+- **Khóa theo bảng chấm công**: bảng chấm công của kỳ đã gửi Phòng TCCB thì không lập, hủy đề nghị của kỳ đó; đề nghị chờ duyệt vẫn duyệt được đến khi Phòng TCCB duyệt bảng. Phòng TCCB trả lại bảng thì làm tiếp được.
+- **Giờ được tính** là phần trùng giữa khoảng giờ được duyệt và thời gian có mặt (từ lần điểm danh đầu đến lần cuối trong ngày). Ví dụ điểm danh vào 7:25, ra 19:50, khoảng được duyệt 17:00 – 20:00 thì giờ được tính là 17:00 – 19:50. Mỗi lần làm thêm làm tròn **xuống 15 phút** (2 giờ 52 phút thành 2 giờ 45 phút). Không điểm danh, hoặc chỉ có một lần điểm danh trong khoảng giờ được duyệt, thì không có giờ. Đến giờ trước hoặc bằng từ giờ là làm qua đêm (ví dụ 22:00 – 06:00), tính đến sáng hôm sau.
+- **Loại giờ**: ngày thường, ngày nghỉ hằng tuần (ngày khoa/phòng không phải làm theo lịch làm việc), ngày lễ, Tết (danh mục ngày lễ, mục 15.4); tách ban ngày, ban đêm (22 giờ đến 6 giờ sáng).
+- **Hình thức**: mỗi đề nghị chọn **Thanh toán** hoặc **Nghỉ bù**; bảng tổng hợp tách giờ thanh toán và giờ nghỉ bù. Nghỉ bù: khoa/phòng xếp ngày nghỉ bù, ghi ký hiệu nghỉ bù trên bảng chấm công như hiện nay (phần mềm không theo dõi số giờ nghỉ bù còn lại).
+- **Mức cảnh báo** (Phòng TCCB đặt; mặc định 4 giờ mỗi ngày thường, 12 giờ mỗi ngày nghỉ hằng tuần, lễ, Tết, 40 giờ mỗi kỳ chấm công, 200 giờ mỗi năm): vượt mức vẫn lập, duyệt được, người duyệt phải ghi lý do duyệt. Người có **lịch trực** đã duyệt trùng ngày làm thêm: cảnh báo chữ đỏ lúc lập và lúc duyệt, vẫn duyệt được.
+
+**Lập đề nghị (người chấm công, Trưởng khoa)**
+
+1. Thẻ **Đề nghị của khoa/phòng** mở khoa/phòng chính của tài khoản; chọn kỳ chấm công ở góc phải, chọn khoa/phòng khác ở ô bên trái (tài khoản nhiều khoa/phòng), lọc theo trạng thái.
+2. Bấm **Lập đề nghị**: chọn **Ngày làm thêm**, **Từ giờ**, **Đến giờ**, **Người làm thêm** (gõ họ tên để tìm, chọn được nhiều người; **Chọn tất cả** chọn cả khoa), ghi **Nội dung công việc**, chọn **Thanh toán** hoặc **Nghỉ bù**.
+3. Chọn xong ngày, giờ, người thì phần mềm kiểm tra ngay: thời lượng dự kiến; *Lập sau* (giờ bắt đầu đã qua); trùng giờ hành chính; từng người có lịch trực trùng ngày (chữ đỏ), vượt mức cảnh báo, đã có đề nghị trùng giờ (người này không lập được: bỏ chọn hoặc đổi giờ), người do Ban Giám đốc duyệt.
+4. Bấm **Lập đề nghị**: mỗi người một đề nghị, chờ duyệt. Đề nghị chờ duyệt, đã duyệt hủy được (nút **Hủy**) khi bảng chấm công của kỳ còn ở khoa; hủy đề nghị đã duyệt thì giờ làm thêm không còn được tính.
+
+**Duyệt (Trưởng khoa/phòng, Ban Giám đốc)**
+
+1. Thẻ **Chờ tôi duyệt** (số trên thẻ và trên menu **Làm thêm giờ** là số đề nghị chờ bạn duyệt): mỗi dòng có ngày, khoảng giờ, người, nội dung, hình thức, giờ được tính theo điểm danh (đề nghị lập sau đã có giờ), cảnh báo.
+2. Bấm **Duyệt** hoặc **Không duyệt** ở từng dòng; hoặc đánh dấu nhiều dòng rồi bấm **Duyệt đề nghị đã chọn**, **Không duyệt đề nghị đã chọn**. Không duyệt phải ghi lý do; duyệt đề nghị vượt mức cảnh báo phải ghi lý do duyệt (một lý do cho cả lần duyệt), đề nghị đó ghi *Duyệt khi vượt mức*.
+
+**Bảng tổng hợp (khoa, Phòng TCCB, Ban Giám đốc)**
+
+1. Thẻ **Bảng tổng hợp**: chọn kỳ chấm công, khoa/phòng (Phòng TCCB, Ban Giám đốc mở sẵn **Toàn viện**). Mỗi người một dòng: giờ thanh toán ngày thường, ngày nghỉ hằng tuần, ngày lễ, Tết (tách ban ngày, ban đêm), cộng thanh toán, giờ nghỉ bù, tổng cộng; số giờ ghi thập phân (2,75 là 2 giờ 45 phút). Chỉ gồm đề nghị đã duyệt; còn đề nghị chờ duyệt thì trang báo số đề nghị chưa có trong bảng. Dưới bảng là chi tiết từng lần làm thêm đã duyệt.
+2. **In PDF** (một khoa/phòng): bảng A4 ngang có chỗ ký Người lập, Trưởng khoa/phòng, Phòng TCCB, Giám đốc. **Xuất Excel**: khoa/phòng cùng khung bản in; toàn viện là bảng dữ liệu có cột khoa/phòng. **Excel chi tiết từng lần**: mỗi đề nghị đã duyệt một dòng (ngày, người, giờ được duyệt, nội dung, hình thức, lập sau, giờ được tính theo loại, người duyệt, ghi chú duyệt).
+3. Cột **Ghi chú**: *Vượt … giờ/kỳ chấm công* (theo giờ được tính), *Có lần duyệt vượt mức cảnh báo*, *Có giờ tạm tính* (ngày làm thêm còn nhận điểm danh, số giờ có thể đổi).
+
+**Mức cảnh báo (Phòng TCCB)**: thẻ **Mức cảnh báo**, sửa số giờ rồi bấm **Lưu mức cảnh báo**.
+
+**Làm thêm giờ của tôi (nhân viên)**: trang **Công của tôi**, thẻ **Làm thêm giờ của tôi** cuối trang: các đề nghị khoa/phòng lập cho mình trong kỳ, trạng thái, giờ được tính; tổng giờ đã duyệt (thanh toán, nghỉ bù).
+
+Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy); trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
 
 ---
 

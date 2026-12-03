@@ -490,8 +490,60 @@ describe('Điểm danh', () => {
             { occurredAtUtc: '2026-10-15T00:50:00Z', time: '07:50:00', method: 'Qr', departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp' },
             { occurredAtUtc: '2026-10-15T10:01:00Z', time: '17:01:00', method: 'Phone', departmentId: null, departmentName: null },
           ],
+          group: 'Present',
+          notDueYet: false,
+          reasons: [],
         },
-        { userId: 'u-cc', fullName: 'Người chấm công (giả lập)', title: null, exempt: true, day: punchDay({ status: 'NotRequired' }), punches: [] },
+        {
+          userId: 'u-cc',
+          fullName: 'Người chấm công (giả lập)',
+          title: null,
+          exempt: true,
+          day: punchDay({ status: 'NotRequired' }),
+          punches: [],
+          group: 'NotRequired',
+          notDueYet: false,
+          reasons: [],
+        },
+        // Quyết định 90: nghỉ phép cả ngày thì "Vắng có lý do" kèm lý do như Dashboard, không ghi "Chưa điểm danh".
+        {
+          userId: 'u-np',
+          fullName: 'Điều dưỡng nghỉ phép (giả lập)',
+          title: null,
+          exempt: false,
+          day: punchDay({ status: 'InProgress' }),
+          punches: [],
+          group: 'Excused',
+          notDueYet: false,
+          reasons: [
+            { half: 'Morning', code: 'P', name: 'Nghỉ phép năm', source: 'Leave' },
+            { half: 'Afternoon', code: 'P', name: 'Nghỉ phép năm', source: 'Leave' },
+          ],
+        },
+        // Nghỉ buổi sáng, buổi chiều chưa đến giờ làm.
+        {
+          userId: 'u-ns',
+          fullName: 'Hộ lý nghỉ sáng (giả lập)',
+          title: null,
+          exempt: false,
+          day: punchDay({ status: 'InProgress' }),
+          punches: [],
+          group: 'Missing',
+          notDueYet: true,
+          reasons: [{ half: 'Morning', code: 'Ô', name: 'Nghỉ ốm', source: 'Manual' }],
+        },
+        // Chưa điểm danh, không có lý do.
+        {
+          userId: 'u-cd',
+          fullName: 'Kỹ thuật viên chưa đến (giả lập)',
+          title: null,
+          exempt: false,
+          day: punchDay({ status: 'InProgress' }),
+          punches: [],
+          group: 'Missing',
+          notDueYet: false,
+          reasons: [],
+        },
       ],
     }
     const rules: AttendanceDepartmentRule[] = [
@@ -521,6 +573,15 @@ describe('Điểm danh', () => {
     expect(within(nurseRow).getByText('Quét mã QR tại Khoa Nội tổng hợp')).toBeInTheDocument()
     expect(within(nurseRow).getByText('Bấm trên điện thoại')).toBeInTheDocument()
     expect(within(screen.getByText('Người chấm công (giả lập)', { selector: 'td span' }).closest('tr')!).getByText('Miễn điểm danh')).toBeInTheDocument()
+    const onLeave = screen.getByText('Điều dưỡng nghỉ phép (giả lập)', { selector: 'td span' }).closest('tr')!
+    expect(within(onLeave).getByText('Vắng có lý do')).toBeInTheDocument()
+    expect(within(onLeave).getByText('Cả ngày: Nghỉ phép năm (đơn nghỉ phép)')).toBeInTheDocument()
+    expect(within(onLeave).queryByText('Chưa điểm danh')).not.toBeInTheDocument()
+    const morningOff = screen.getByText('Hộ lý nghỉ sáng (giả lập)', { selector: 'td span' }).closest('tr')!
+    expect(within(morningOff).getByText('Chưa đến giờ làm')).toBeInTheDocument()
+    expect(within(morningOff).getByText('Sáng: Nghỉ ốm (người chấm công ghi)')).toBeInTheDocument()
+    expect(within(morningOff).queryByText('Chưa điểm danh')).not.toBeInTheDocument()
+    expect(within(screen.getByText('Kỹ thuật viên chưa đến (giả lập)', { selector: 'td span' }).closest('tr')!).getByText('Chưa điểm danh')).toBeInTheDocument()
     expect(lastCall(calls, 'GET', '/api/v1/attendance/board')?.search).toBe(`?departmentId=d-noi&date=${dayjs().format('YYYY-MM-DD')}`)
     expect(lastCall(calls, 'GET', '/api/v1/attendance/explanations')?.search).toBe('?status=Pending')
 
