@@ -47,6 +47,8 @@ public sealed class NetworkAccessService(
     IAuditLogRepository auditLogs,
     IUnitOfWork unitOfWork,
     NetworkAccessStateCache cache,
+    IRemoteAccessRequestRepository remoteRequests,
+    RemoteAccessGrantCache grantCache,
     ICurrentUser currentUser,
     IRequestContext requestContext,
     IClock clock)
@@ -107,6 +109,40 @@ public sealed class NetworkAccessService(
         var state = await GetStateAsync(cancellationToken).ConfigureAwait(false);
         return state.Enabled && !InternalNetworks.Contains(state.Networks, ClientAddress());
     }
+
+    /// <summary>
+    /// Tài khoản đang có yêu cầu dùng từ ngoài đã duyệt, còn hạn, cho đúng địa chỉ máy đang gửi yêu cầu (quyết định 92). Danh sách
+    /// đang còn hạn giữ trong bộ nhớ vài giây (<see cref="RemoteAccessGrantCache"/>); duyệt, thu hồi trên giao diện có hiệu lực ngay.
+    /// </summary>
+    public async Task<bool> HasGrantAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (RemoteAccessGrant.Key(ClientAddress()) is not { } client)
+        {
+            return false;
+        }
+
+        var now = clock.UtcNow;
+        if (!grantCache.TryGet(now, out var grants))
+        {
+            grants =
+            [
+                .. (await remoteRequests.ListActiveAsync(now, cancellationToken).ConfigureAwait(false))
+                    .Select(r => new RemoteAccessGrant(r.UserId, r.IpAddress, r.ValidUntilUtc!.Value)),
+            ];
+            grantCache.Set(grants, now);
+        }
+
+        return grants.Any(g => g.UserId == userId && now < g.ValidUntilUtc && string.Equals(g.IpAddress, client, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Yêu cầu hiện tại của tài khoản bị chặn vì ở ngoài mạng bệnh viện: đang giới hạn, máy ở ngoài, tài khoản không có quyền dùng từ
+    /// ngoài và không có yêu cầu đã duyệt còn hạn cho địa chỉ này.
+    /// </summary>
+    public async Task<bool> IsBlockedAsync(Guid userId, bool canAccessRemotely, CancellationToken cancellationToken) =>
+        !canAccessRemotely
+        && await IsOutsideAsync(cancellationToken).ConfigureAwait(false)
+        && !await HasGrantAsync(userId, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Cấu hình cho thẻ ở Cấu hình hệ thống, đọc thẳng từ CSDL (thấy ngay cả thay đổi bằng SQL).</summary>
     public async Task<NetworkAccessSettingsDto> GetSettingsAsync(CancellationToken cancellationToken)
@@ -306,4 +342,40 @@ public sealed class NetworkAccessStateCache(TimeSpan lifetime)
     public void Set(NetworkAccessState state, DateTimeOffset nowUtc) => Volatile.Write(ref _entry, new Entry(state, nowUtc));
 
     private sealed record Entry(NetworkAccessState State, DateTimeOffset LoadedAtUtc);
+}
+
+/// <summary>Một yêu cầu dùng từ ngoài đã duyệt: tài khoản, địa chỉ máy (dạng <see cref="Key"/>), hạn dùng.</summary>
+public sealed record RemoteAccessGrant(Guid UserId, string IpAddress, DateTimeOffset ValidUntilUtc)
+{
+    /// <summary>Dạng chữ dùng để lưu và so địa chỉ: IPv4 viết dạng IPv6 (<c>::ffff:1.2.3.4</c>) đổi về IPv4.</summary>
+    public static string? Key(IPAddress? address) =>
+        address is null ? null : (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
+}
+
+/// <summary>
+/// Các yêu cầu dùng từ ngoài đang còn hạn, giữ trong bộ nhớ (dùng chung cho mọi yêu cầu) để không đọc CSDL ở mỗi yêu cầu của người
+/// đang dùng từ ngoài. Duyệt, thu hồi trên giao diện thì xóa ngay (<see cref="Clear"/>).
+/// </summary>
+public sealed class RemoteAccessGrantCache(TimeSpan lifetime)
+{
+    private Entry? _entry;
+
+    public bool TryGet(DateTimeOffset nowUtc, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyList<RemoteAccessGrant>? grants)
+    {
+        var entry = Volatile.Read(ref _entry);
+        if (entry is not null && nowUtc >= entry.LoadedAtUtc && nowUtc - entry.LoadedAtUtc < lifetime)
+        {
+            grants = entry.Grants;
+            return true;
+        }
+
+        grants = null;
+        return false;
+    }
+
+    public void Set(IReadOnlyList<RemoteAccessGrant> grants, DateTimeOffset nowUtc) => Volatile.Write(ref _entry, new Entry(grants, nowUtc));
+
+    public void Clear() => Volatile.Write(ref _entry, null);
+
+    private sealed record Entry(IReadOnlyList<RemoteAccessGrant> Grants, DateTimeOffset LoadedAtUtc);
 }

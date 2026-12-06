@@ -146,6 +146,16 @@ public static class AuditActions
     /// </summary>
     public const string NetworkAccessUpdated = "Settings.NetworkAccessUpdated";
 
+    /// <summary>
+    /// Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): gửi (chi tiết ghi địa chỉ máy), gửi không thành vì sai tên hoặc mật khẩu,
+    /// duyệt (thời hạn), không duyệt, thu hồi.
+    /// </summary>
+    public const string RemoteAccessRequested = "RemoteAccess.Requested";
+    public const string RemoteAccessRequestFailed = "RemoteAccess.RequestFailed";
+    public const string RemoteAccessApproved = "RemoteAccess.Approved";
+    public const string RemoteAccessRejected = "RemoteAccess.Rejected";
+    public const string RemoteAccessRevoked = "RemoteAccess.Revoked";
+
     /// <summary>Sửa thông số vận hành kết quả nguy cấp (quyết định 60); chi tiết ghi từng thông số: giá trị cũ, giá trị mới.</summary>
     public const string CriticalSettingsUpdated = "CriticalResults.SettingsUpdated";
 

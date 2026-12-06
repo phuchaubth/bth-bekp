@@ -138,6 +138,8 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<SystemSetting> SystemSettings { get; } = [];
 
+    public List<RemoteAccessRequest> RemoteAccessRequests { get; } = [];
+
     public List<NursingDailyReport> NursingReports { get; } = [];
 
     public List<NursingReportDepartment> NursingDepartments { get; } = [];
@@ -692,6 +694,32 @@ internal sealed class InMemoryConsentStatisticsRepository(InMemoryStore store) :
             f.Id, f.FormNo, f.Status, store.Patients.Single(p => p.Id == f.PatientId).FullName, template.Code, template.Name,
             store.Departments.FirstOrDefault(d => d.Id == f.DepartmentId)?.Name ?? string.Empty, at);
     }
+}
+
+internal sealed class InMemoryRemoteAccessRequestRepository(InMemoryStore store) : IRemoteAccessRequestRepository
+{
+    public Task<RemoteAccessRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.RemoteAccessRequests.Find(r => r.Id == id));
+
+    public Task<RemoteAccessRequest?> GetPendingByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(store.RemoteAccessRequests.Find(r => r.UserId == userId && r.Status == RemoteAccessRequestStatus.Pending));
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(store.RemoteAccessRequests.Count(r => r.Status == RemoteAccessRequestStatus.Pending));
+
+    public Task<IReadOnlyList<RemoteAccessRequest>> ListPendingAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RemoteAccessRequest>>(
+            [.. store.RemoteAccessRequests.Where(r => r.Status == RemoteAccessRequestStatus.Pending).OrderBy(r => r.RequestedAtUtc)]);
+
+    public Task<IReadOnlyList<RemoteAccessRequest>> ListActiveAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RemoteAccessRequest>>(
+            [.. store.RemoteAccessRequests.Where(r => r.IsActive(nowUtc)).OrderBy(r => r.ValidUntilUtc)]);
+
+    public Task<IReadOnlyList<RemoteAccessRequest>> ListDecidedAsync(int take, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RemoteAccessRequest>>(
+            [.. store.RemoteAccessRequests.Where(r => r.Status != RemoteAccessRequestStatus.Pending).OrderByDescending(r => r.DecidedAtUtc).Take(take)]);
+
+    public void Add(RemoteAccessRequest request) => store.RemoteAccessRequests.Add(request);
 }
 
 internal sealed class InMemorySystemSettingRepository(InMemoryStore store) : ISystemSettingRepository

@@ -78,6 +78,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // hao mòn là sổ tài sản của Phòng TCKT, đi theo tài sản; chỉ tham chiếu bảng thiết bị, Users.
         "EquipmentDepreciationRegulations", "EquipmentDepreciationCategories", "EquipmentDepreciationTypeMappings",
         "EquipmentAssetFinances", "EquipmentAssetCostChanges", "EquipmentDepreciationPeriods", "EquipmentDepreciationLines",
+        // Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): đi theo tài khoản và cấu hình truy cập theo mạng; chỉ tham chiếu Users.
+        "RemoteAccessRequests",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -97,6 +99,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'Roles', COUNT(*) FROM dbo.Roles UNION ALL
         SELECT 'RolePermissions', COUNT(*) FROM dbo.RolePermissions UNION ALL
         SELECT 'RefreshTokens', COUNT(*) FROM dbo.RefreshTokens UNION ALL
+        SELECT 'RemoteAccessRequests', COUNT(*) FROM dbo.RemoteAccessRequests UNION ALL
         SELECT 'Departments', COUNT(*) FROM dbo.Departments UNION ALL
         SELECT 'ConsentTemplates', COUNT(*) FROM dbo.ConsentTemplates UNION ALL
         SELECT 'ConsentTemplateVersions', COUNT(*) FROM dbo.ConsentTemplateVersions UNION ALL

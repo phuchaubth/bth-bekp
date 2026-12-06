@@ -49,6 +49,8 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
+    public DbSet<RemoteAccessRequest> RemoteAccessRequests => Set<RemoteAccessRequest>();
+
     public DbSet<NursingDailyReport> NursingDailyReports => Set<NursingDailyReport>();
 
     public DbSet<NursingReportDepartment> NursingReportDepartments => Set<NursingReportDepartment>();

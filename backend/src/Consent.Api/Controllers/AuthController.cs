@@ -1,6 +1,7 @@
 using Consent.Api.Infrastructure;
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
+using Consent.Application.Settings;
 using Consent.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,8 @@ public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessToken
 [ApiController]
 [Route("api/v1/auth")]
 [Produces("application/json")]
-public sealed class AuthController(AuthService auth, ICurrentUser currentUser, IHostEnvironment environment) : ControllerBase
+public sealed class AuthController(
+    AuthService auth, RemoteAccessRequestService remoteAccess, ICurrentUser currentUser, IHostEnvironment environment) : ControllerBase
 {
     /// <summary>Đăng nhập bằng tên đăng nhập và mật khẩu.</summary>
     [HttpPost("login")]
@@ -33,6 +35,16 @@ public sealed class AuthController(AuthService auth, ICurrentUser currentUser, I
         var result = await auth.LoginAsync(request, cancellationToken).ConfigureAwait(false);
         return this.ToActionResult(result, StartSession);
     }
+
+    /// <summary>
+    /// Gửi yêu cầu dùng phần mềm từ ngoài mạng bệnh viện (quyết định 92). Trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai;
+    /// chỉ ghi yêu cầu khi đúng. Quản trị duyệt ở Cấu hình hệ thống.
+    /// </summary>
+    [HttpPost("remote-access-requests")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> RequestRemoteAccess(SubmitRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.SubmitAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Làm mới access token bằng refresh token trong cookie (xoay vòng refresh token).</summary>
     [HttpPost("refresh")]

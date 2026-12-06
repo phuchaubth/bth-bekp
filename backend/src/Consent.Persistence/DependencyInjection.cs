@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IExportJobRepository, ExportJobRepository>();
         services.AddScoped<IConsentStatisticsRepository, ConsentStatisticsRepository>();
         services.AddScoped<ISystemSettingRepository, SystemSettingRepository>();
+        services.AddScoped<IRemoteAccessRequestRepository, RemoteAccessRequestRepository>();
         services.AddScoped<INursingReportRepository, NursingReportRepository>();
         services.AddScoped<ITestAssignmentRepository, TestAssignmentRepository>();
         services.AddScoped<IQualityControlRepository, QualityControlRepository>();

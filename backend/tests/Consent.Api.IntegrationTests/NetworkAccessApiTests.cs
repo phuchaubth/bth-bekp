@@ -75,6 +75,67 @@ public sealed class NetworkAccessApiTests(SqlServerFixture sql) : IAsyncLifetime
         return (int)(await command.ExecuteScalarAsync())!;
     }
 
+    /// <summary>
+    /// Yêu cầu dùng từ ngoài (quyết định 92), cả pipeline: gửi không cần đăng nhập, quản trị duyệt, tài khoản đó đăng nhập và gọi API
+    /// được từ đúng địa chỉ đã gửi; địa chỉ khác và sau khi thu hồi thì bị chặn.
+    /// </summary>
+    [Fact]
+    public async Task BlockedStaff_SendARequest_AdminApproves_ThenThatAddressWorks_UntilRevoked()
+    {
+        var admin = await _inside.LoginAsAdministratorAsync();
+        await RestrictAsync(admin);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _outside.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).Status);
+
+        // Sai mật khẩu: trả lời như đúng, không ghi yêu cầu.
+        var (wrong, wrongBody) = await _outside.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/auth/remote-access-requests", null, new { userName = "dieuduong.demo", password = "sai-mat-khau-0", reason = "Trực từ xa" });
+        Assert.Equal(HttpStatusCode.OK, wrong);
+        Assert.Equal(Outside, wrongBody.GetProperty("clientAddress").GetString());
+        Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM dbo.RemoteAccessRequests"));
+
+        var (sent, sentBody) = await _outside.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/auth/remote-access-requests", null, new { userName = "dieuduong.demo", password = TestSettings.DemoPassword, reason = "Trực từ xa" });
+        Assert.Equal(HttpStatusCode.OK, sent);
+        Assert.Equal(wrongBody.ToString(), sentBody.ToString());
+
+        // Trong bệnh viện không cần gửi.
+        var (inside, _) = await _inside.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/auth/remote-access-requests", null, new { userName = "dieuduong.demo", password = TestSettings.DemoPassword, reason = "x" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, inside);
+
+        // Nhân viên không có quyền cấu hình không xem được danh sách.
+        var nurseInside = await _inside.LoginAsync("dieuduong.demo", TestSettings.DemoPassword);
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(_inside, "/api/v1/settings/remote-access-requests", nurseInside.AccessToken));
+
+        var (_, count) = await _inside.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/remote-access-requests/pending-count", admin);
+        Assert.Equal(1, count.GetProperty("count").GetInt32());
+        var (_, list) = await _inside.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/remote-access-requests", admin);
+        var pending = list.GetProperty("pending")[0];
+        Assert.Equal(Outside, pending.GetProperty("ipAddress").GetString());
+        Assert.Equal("Trực từ xa", pending.GetProperty("reason").GetString());
+        var id = pending.GetProperty("id").GetString();
+
+        var (approved, approvedBody) = await _inside.SendJsonAsync(
+            HttpMethod.Post, $"/api/v1/settings/remote-access-requests/{id}/approve", admin, new { hours = 8 });
+        Assert.True(approved == HttpStatusCode.OK, approvedBody.ToString());
+        Assert.Equal("Approved", approvedBody.GetProperty("status").GetString());
+
+        // Đúng tài khoản, đúng địa chỉ: đăng nhập và gọi API được. Địa chỉ khác, tài khoản khác: vẫn bị chặn.
+        var nurse = await _outside.LoginAsync("dieuduong.demo", TestSettings.DemoPassword);
+        Assert.Equal(HttpStatusCode.OK, nurse.Status);
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(_outside, "/api/v1/auth/me", nurse.AccessToken));
+        using var elsewhere = Client("203.0.113.99");
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(elsewhere, "/api/v1/auth/me", nurse.AccessToken));
+        Assert.Equal(HttpStatusCode.Forbidden, (await elsewhere.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _outside.LoginAsync("bacsi.demo", TestSettings.DemoPassword)).Status);
+
+        var (revoked, _) = await _inside.SendJsonAsync(
+            HttpMethod.Post, $"/api/v1/settings/remote-access-requests/{id}/revoke", admin, new { note = "Hết đợt trực" });
+        Assert.Equal(HttpStatusCode.OK, revoked);
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(_outside, "/api/v1/auth/me", nurse.AccessToken));
+        Assert.Equal(3, await CountAsync("SELECT COUNT(*) FROM dbo.AuditLogs WHERE Action IN ('RemoteAccess.Requested', 'RemoteAccess.Approved', 'RemoteAccess.Revoked')"));
+    }
+
     [Fact]
     public async Task AdminRestrictsFromInside_StaffWorkOnlyInside_RemoteRoleWorksFromAnywhere()
     {

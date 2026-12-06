@@ -62,7 +62,7 @@ public sealed class AuthService(
         // khác (kể cả không tồn tại) không được kiểm tra mật khẩu, không bị tính lần sai (người ngoài không khóa được tài khoản của nhân
         // viên), nhận cùng một câu báo như khi sai mật khẩu từ ngoài: người dò từ Internet không biết tài khoản nào có thật.
         var outside = await network.IsOutsideAsync(cancellationToken).ConfigureAwait(false);
-        if (outside && !await CanAccessRemotelyAsync(user, cancellationToken).ConfigureAwait(false))
+        if (outside && !await CanUseFromOutsideAsync(user, cancellationToken).ConfigureAwait(false))
         {
             passwordHasher.Verify(GetDummyPasswordHash(), request.Password);
             AddAudit(AuditActions.LoginFailed, user?.Id, user?.UserName ?? userName, new { reason = "outside_network" });
@@ -172,7 +172,7 @@ public sealed class AuthService(
         // Ra ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng (quyết định 80): như bảo trì, không cấp phiên mới nhưng không
         // thu hồi (vào lại mạng bệnh viện là làm tiếp).
         if (await network.IsOutsideAsync(cancellationToken).ConfigureAwait(false)
-            && !await CanAccessRemotelyAsync(user, cancellationToken).ConfigureAwait(false))
+            && !await CanUseFromOutsideAsync(user, cancellationToken).ConfigureAwait(false))
         {
             return Result<AuthSession>.Failure(NetworkAccessService.Blocked(NetworkAccessService.BlockedMessage));
         }
@@ -315,6 +315,14 @@ public sealed class AuthService(
     private async Task<bool> CanAccessRemotelyAsync(User? user, CancellationToken cancellationToken) =>
         user is { IsDeleted: false }
         && NetworkAccessService.CanAccessRemotely(await GetPermissionsAsync(user, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
+    /// Tài khoản dùng được từ máy đang ở ngoài mạng bệnh viện: có quyền dùng từ ngoài, hoặc có yêu cầu đã duyệt còn hạn cho đúng địa
+    /// chỉ máy này (quyết định 92).
+    /// </summary>
+    private async Task<bool> CanUseFromOutsideAsync(User? user, CancellationToken cancellationToken) =>
+        await CanAccessRemotelyAsync(user, cancellationToken).ConfigureAwait(false)
+        || (user is { IsDeleted: false } && await network.HasGrantAsync(user.Id, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Quyền sẽ có trong access token: người còn phải đổi mật khẩu chưa có quyền nào.</summary>
     private async Task<IReadOnlyList<string>> GetPermissionsAsync(User user, CancellationToken cancellationToken)

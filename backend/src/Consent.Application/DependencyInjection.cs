@@ -91,6 +91,8 @@ public static class DependencyInjection
         services.AddSingleton(new MaintenanceStateCache(MaintenanceStateCache.DefaultLifetime));
         services.AddScoped<NetworkAccessService>();
         services.AddSingleton(new NetworkAccessStateCache(NetworkAccessStateCache.DefaultLifetime));
+        services.AddSingleton(new RemoteAccessGrantCache(NetworkAccessStateCache.DefaultLifetime));
+        services.AddScoped<RemoteAccessRequestService>();
 
         RegisterValidators(services);
         return services;

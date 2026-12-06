@@ -243,6 +243,46 @@ internal sealed class AuditLogRepository(ConsentDbContext db) : IAuditLogReposit
     }
 }
 
+internal sealed class RemoteAccessRequestRepository(ConsentDbContext db) : IRemoteAccessRequestRepository
+{
+    public Task<RemoteAccessRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<RemoteAccessRequest?> GetPendingByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.FirstOrDefaultAsync(
+            r => r.UserId == userId && r.Status == RemoteAccessRequestStatus.Pending, cancellationToken);
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.CountAsync(r => r.Status == RemoteAccessRequestStatus.Pending, cancellationToken);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListPendingAsync(CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status == RemoteAccessRequestStatus.Pending)
+            .OrderBy(r => r.RequestedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListActiveAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status == RemoteAccessRequestStatus.Approved && r.ValidUntilUtc > nowUtc)
+            .OrderBy(r => r.ValidUntilUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListDecidedAsync(int take, CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status != RemoteAccessRequestStatus.Pending)
+            .OrderByDescending(r => r.DecidedAtUtc)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public void Add(RemoteAccessRequest request) => db.RemoteAccessRequests.Add(request);
+}
+
 internal sealed class SystemSettingRepository(ConsentDbContext db) : ISystemSettingRepository
 {
     public async Task<IReadOnlyList<SystemSetting>> GetAllAsync(CancellationToken cancellationToken) =>

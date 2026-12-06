@@ -263,6 +263,27 @@ public interface INursingReportRepository
     Task<IReadOnlyList<NursingReportDelegation>> GetDelegationsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }
 
+/// <summary>Yêu cầu dùng phần mềm từ ngoài mạng bệnh viện (quyết định 92).</summary>
+public interface IRemoteAccessRequestRepository
+{
+    Task<RemoteAccessRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<RemoteAccessRequest?> GetPendingByUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<int> CountPendingAsync(CancellationToken cancellationToken);
+
+    /// <summary>Chờ duyệt, cũ nhất trước.</summary>
+    Task<IReadOnlyList<RemoteAccessRequest>> ListPendingAsync(CancellationToken cancellationToken);
+
+    /// <summary>Đã duyệt và chưa hết hạn, hết hạn sớm nhất trước.</summary>
+    Task<IReadOnlyList<RemoteAccessRequest>> ListActiveAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Đã xử lý (kể cả đã hết hạn), mới xử lý nhất trước.</summary>
+    Task<IReadOnlyList<RemoteAccessRequest>> ListDecidedAsync(int take, CancellationToken cancellationToken);
+
+    void Add(RemoteAccessRequest request);
+}
+
 public interface ISystemSettingRepository
 {
     Task<IReadOnlyList<SystemSetting>> GetAllAsync(CancellationToken cancellationToken);

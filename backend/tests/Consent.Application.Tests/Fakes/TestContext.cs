@@ -133,6 +133,23 @@ internal sealed class AppTestContext
         new InMemoryAuditLogRepository(Store),
         Store,
         NetworkCache,
+        new InMemoryRemoteAccessRequestRepository(Store),
+        GrantCache,
+        CurrentUser,
+        Request,
+        Clock);
+
+    /// <summary>Các yêu cầu dùng từ ngoài còn hạn (quyết định 92) như singleton của ứng dụng; mặc định không giữ trong bộ nhớ.</summary>
+    public RemoteAccessGrantCache GrantCache { get; set; } = new(TimeSpan.Zero);
+
+    public RemoteAccessRequestService CreateRemoteAccessRequestService() => new(
+        new InMemoryRemoteAccessRequestRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        Hasher,
+        CreateNetworkAccessService(),
+        GrantCache,
         CurrentUser,
         Request,
         Clock);

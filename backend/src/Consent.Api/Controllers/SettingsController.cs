@@ -17,7 +17,8 @@ public sealed class SettingsController(
     KioskSettingsService kioskSettings,
     EncounterSettingsService encounterSettings,
     FormInheritanceService formInheritance,
-    NetworkAccessService networkAccess) : ControllerBase
+    NetworkAccessService networkAccess,
+    RemoteAccessRequestService remoteAccess) : ControllerBase
 {
     /// <summary>
     /// Truy cập theo mạng (quyết định 80): các dải địa chỉ mạng của bệnh viện, đang giới hạn hay không, địa chỉ máy đang mở trang (máy
@@ -36,6 +37,36 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateNetworkAccess(UpdateNetworkAccessRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await networkAccess.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): chờ duyệt, đang được dùng, đã xử lý gần đây.</summary>
+    [HttpGet("remote-access-requests")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<RemoteAccessRequestListDto> ListRemoteAccessRequests(CancellationToken cancellationToken) =>
+        remoteAccess.ListAsync(cancellationToken);
+
+    /// <summary>Số yêu cầu dùng từ ngoài đang chờ duyệt (số trên menu Cấu hình hệ thống).</summary>
+    [HttpGet("remote-access-requests/pending-count")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> CountRemoteAccessRequests(CancellationToken cancellationToken) =>
+        Ok(new { count = await remoteAccess.CountPendingAsync(cancellationToken).ConfigureAwait(false) });
+
+    /// <summary>Duyệt: tài khoản đó dùng được từ địa chỉ đã gửi trong số giờ đã chọn (1–720).</summary>
+    [HttpPost("remote-access-requests/{id:guid}/approve")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> ApproveRemoteAccessRequest(Guid id, ApproveRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.ApproveAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Không duyệt yêu cầu đang chờ.</summary>
+    [HttpPost("remote-access-requests/{id:guid}/reject")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> RejectRemoteAccessRequest(Guid id, DecideRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.RejectAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thu hồi yêu cầu đã duyệt còn hạn, có hiệu lực ngay.</summary>
+    [HttpPost("remote-access-requests/{id:guid}/revoke")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> RevokeRemoteAccessRequest(Guid id, DecideRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.RevokeAsync(id, request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa (0 = tắt).</summary>
     [HttpGet("form-inheritance")]
