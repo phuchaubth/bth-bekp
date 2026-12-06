@@ -158,6 +158,22 @@ public sealed class Asset : Entity, IAuditableEntity
         return changes;
     }
 
+    /// <summary>
+    /// Phòng TCKT ghi nguyên giá theo sổ kế toán hoặc theo một lần thay đổi nguyên giá (quyết định 91). Số nguyên không âm; tài sản
+    /// đã thanh lý không đổi được.
+    /// </summary>
+    public void SetCost(decimal cost, DateTimeOffset nowUtc)
+    {
+        EnsureNotDisposed();
+        if (cost < 0 || cost > MaxCost || cost != decimal.Truncate(cost))
+        {
+            throw new DomainException("Nguyên giá: số nguyên không âm (VNĐ), không vượt mức tối đa.");
+        }
+
+        Cost = cost;
+        UpdatedAtUtc = nowUtc;
+    }
+
     /// <summary>Nghiệp vụ (sửa chữa, thanh lý) đổi trạng thái tài sản.</summary>
     public void SetStatus(AssetStatus status, DateTimeOffset nowUtc)
     {

@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.AddScoped<RepairService>();
         services.AddScoped<EquipmentMaintenanceService>();
         services.AddScoped<InspectionService>();
+        services.AddScoped<DepreciationService>();
         services.AddScoped<EquipmentDashboardService>();
         services.AddScoped<InventoryService>();
         services.AddScoped<TransferService>();

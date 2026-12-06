@@ -33,7 +33,8 @@ public sealed class AssetService(
     EquipmentSettingsService settings,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    IDepreciationRepository? depreciation = null)
 {
     /// <summary>Số sự kiện mới nhất hiện trên hồ sơ.</summary>
     public const int EventLimit = 200;
@@ -225,6 +226,13 @@ public sealed class AssetService(
             return invalid;
         }
 
+        if ((request.Cost ?? 0) != asset.Cost && await LastClosedDepreciationYearAsync(asset.Id, cancellationToken).ConfigureAwait(false) is { } closedYear)
+        {
+            return Error.BusinessRule(
+                "equipment.cost_locked",
+                $"Tài sản đã có hao mòn năm {closedYear} chốt: nguyên giá do Phòng Tài chính kế toán ghi ở Thay đổi nguyên giá, không sửa trên hồ sơ.");
+        }
+
         try
         {
             var now = clock.UtcNow;
@@ -295,6 +303,24 @@ public sealed class AssetService(
 
     /// <summary>Hôm nay theo giờ bệnh viện.</summary>
     internal DateOnly Today() => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
+
+    /// <summary>Năm chốt hao mòn gần nhất có tài sản này (quyết định 91); chưa có thì <c>null</c>.</summary>
+    private async Task<int?> LastClosedDepreciationYearAsync(Guid assetId, CancellationToken cancellationToken)
+    {
+        if (depreciation is null)
+        {
+            return null;
+        }
+
+        var closed = (await depreciation.ListPeriodsAsync(cancellationToken).ConfigureAwait(false)).Where(p => p.IsClosed).Select(p => p.Year).ToHashSet();
+        if (closed.Count == 0)
+        {
+            return null;
+        }
+
+        var lines = await depreciation.ListLinesForAssetAsync(assetId, cancellationToken).ConfigureAwait(false);
+        return lines.Where(l => closed.Contains(l.Year)).Select(l => (int?)l.Year).Max();
+    }
 
     internal static string? DepartmentName(Guid? id, IReadOnlyDictionary<Guid, string> names) =>
         id is { } value ? names.GetValueOrDefault(value) : null;

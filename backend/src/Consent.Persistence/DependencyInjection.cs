@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<IRepairNumberGenerator, RepairNumberGenerator>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
         services.AddScoped<IInspectionRepository, InspectionRepository>();
+        services.AddScoped<IDepreciationRepository, DepreciationRepository>();
         services.AddScoped<IMaintenanceNumberGenerator, MaintenanceNumberGenerator>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<ITransferRepository, TransferRepository>();

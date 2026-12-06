@@ -184,6 +184,20 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<InspectionSchedule> InspectionSchedules { get; } = [];
 
+    public List<DepreciationRegulation> DepreciationRegulations { get; } = [];
+
+    public List<DepreciationCategory> DepreciationCategories { get; } = [];
+
+    public List<DepreciationTypeMapping> DepreciationMappings { get; } = [];
+
+    public List<AssetFinance> AssetFinances { get; } = [];
+
+    public List<AssetCostChange> AssetCostChanges { get; } = [];
+
+    public List<DepreciationPeriod> DepreciationPeriods { get; } = [];
+
+    public List<DepreciationLine> DepreciationLines { get; } = [];
+
     public List<InspectionRecord> InspectionRecords { get; } = [];
 
     public List<EmployeeProfile> EmployeeProfiles { get; } = [];

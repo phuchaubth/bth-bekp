@@ -74,6 +74,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Thu nhập tăng thêm, trang TH1 và TH2 (quyết định 81e): nhóm, khoa/phòng của nhóm, bảng tháng và các dòng là sổ của Phòng TCCB,
         // không phải phiếu chạy thử; chỉ tham chiếu Users, Departments.
         "BonusGroups", "BonusGroupDepartments", "BonusSheets", "BonusSheetRows",
+        // Hao mòn tài sản cố định (quyết định 91): bộ quy định, danh mục loại tài sản, thông tin ghi sổ, thay đổi nguyên giá và các kỳ
+        // hao mòn là sổ tài sản của Phòng TCKT, đi theo tài sản; chỉ tham chiếu bảng thiết bị, Users.
+        "EquipmentDepreciationRegulations", "EquipmentDepreciationCategories", "EquipmentDepreciationTypeMappings",
+        "EquipmentAssetFinances", "EquipmentAssetCostChanges", "EquipmentDepreciationPeriods", "EquipmentDepreciationLines",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -129,6 +133,13 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'EquipmentDisposalEntries', COUNT(*) FROM dbo.EquipmentDisposalEntries UNION ALL
         SELECT 'EquipmentInspectionSchedules', COUNT(*) FROM dbo.EquipmentInspectionSchedules UNION ALL
         SELECT 'EquipmentInspectionRecords', COUNT(*) FROM dbo.EquipmentInspectionRecords UNION ALL
+        SELECT 'EquipmentDepreciationRegulations', COUNT(*) FROM dbo.EquipmentDepreciationRegulations UNION ALL
+        SELECT 'EquipmentDepreciationCategories', COUNT(*) FROM dbo.EquipmentDepreciationCategories UNION ALL
+        SELECT 'EquipmentDepreciationTypeMappings', COUNT(*) FROM dbo.EquipmentDepreciationTypeMappings UNION ALL
+        SELECT 'EquipmentAssetFinances', COUNT(*) FROM dbo.EquipmentAssetFinances UNION ALL
+        SELECT 'EquipmentAssetCostChanges', COUNT(*) FROM dbo.EquipmentAssetCostChanges UNION ALL
+        SELECT 'EquipmentDepreciationPeriods', COUNT(*) FROM dbo.EquipmentDepreciationPeriods UNION ALL
+        SELECT 'EquipmentDepreciationLines', COUNT(*) FROM dbo.EquipmentDepreciationLines UNION ALL
         SELECT 'EmployeeProfiles', COUNT(*) FROM dbo.EmployeeProfiles UNION ALL
         SELECT 'LeaveEntitlements', COUNT(*) FROM dbo.LeaveEntitlements UNION ALL
         SELECT 'LeaveRequests', COUNT(*) FROM dbo.LeaveRequests UNION ALL

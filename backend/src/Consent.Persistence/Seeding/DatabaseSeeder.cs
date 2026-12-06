@@ -52,6 +52,7 @@ internal sealed partial class DatabaseSeeder(
         ("cntt.demo", "Phòng CNTT Demo", "Chuyên viên CNTT", SystemRoles.ItEquipment, "CNTT"),
         ("kythuat.demo", "Kỹ thuật viên CNTT Demo", "Kỹ thuật viên", SystemRoles.ItTechnician, "CNTT"),
         ("lanhdao.demo", "Lãnh đạo Demo", "Phó Giám đốc", SystemRoles.EquipmentDirector, "KHTH"),
+        ("tckt.demo", "Phòng TCKT Demo", "Kế toán viên", SystemRoles.FinanceAssets, "KHTH"),
     ];
 
     /// <summary>Người bệnh demo: họ tên có "(giả lập)", số giấy tờ là số thử nghiệm, không phải người thật.</summary>
@@ -78,6 +79,9 @@ internal sealed partial class DatabaseSeeder(
         {
             await SeedDemoDataAsync(roles, cancellationToken).ConfigureAwait(false);
         }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await SeedDepreciationRegulationAsync(cancellationToken).ConfigureAwait(false);
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -115,6 +119,41 @@ internal sealed partial class DatabaseSeeder(
         }
 
         return existing;
+    }
+
+    /// <summary>
+    /// Bộ quy định hao mòn mặc định (quyết định 91) khi chưa có bộ nào: Thông tư 141/2025/TT-BTC với danh mục Phụ lục I. Dữ liệu demo
+    /// thì gắn sẵn các loại thiết bị demo vào loại tài sản; máy thật do Phòng TCKT gắn.
+    /// </summary>
+    private async Task SeedDepreciationRegulationAsync(CancellationToken cancellationToken)
+    {
+        if (await db.EquipmentDepreciationRegulations.AnyAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var regulation = DepreciationRegulation.Create(DepreciationDefaults.Regulation, clock.UtcNow);
+        db.EquipmentDepreciationRegulations.Add(regulation);
+        var categories = DepreciationDefaults.Categories.Select(c => DepreciationCategory.Create(regulation.Id, c)).ToDictionary(c => c.Code);
+        db.EquipmentDepreciationCategories.AddRange(categories.Values);
+        if (_options.DemoData)
+        {
+            var demo = new Dictionary<string, string>
+            {
+                ["PC"] = DepreciationDefaults.OfficeIt,
+                ["LAP"] = DepreciationDefaults.OfficeIt,
+                ["MIN"] = DepreciationDefaults.OfficeIt,
+                ["SW"] = DepreciationDefaults.OtherMachinery,
+                ["UPS"] = DepreciationDefaults.OtherMachinery,
+            };
+            foreach (var type in await db.EquipmentTypes.ToListAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (demo.TryGetValue(type.Code, out var code))
+                {
+                    db.EquipmentDepreciationTypeMappings.Add(DepreciationTypeMapping.Create(regulation.Id, type.Id, categories[code].Id));
+                }
+            }
+        }
     }
 
     private async Task SeedAdministratorAsync(Dictionary<string, Role> roles, CancellationToken cancellationToken)

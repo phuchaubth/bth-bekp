@@ -59,6 +59,12 @@ public static class SystemRoles
     public const string FacilityTechnician = "FACILITY_TECHNICIAN";
 
     /// <summary>
+    /// Phòng Tài chính kế toán (quyết định 91): quản lý bộ quy định hao mòn, nguyên giá, số dư đầu kỳ, tính và chốt hao mòn tài sản cố
+    /// định hằng năm, xuất sổ và báo cáo; xem hồ sơ mọi thiết bị.
+    /// </summary>
+    public const string FinanceAssets = "FINANCE_ASSETS";
+
+    /// <summary>
     /// Phòng Tổ chức cán bộ (quyết định 78): hồ sơ nhân viên, số phép năm; xác nhận đơn nghỉ phép, tham mưu đơn trình Giám đốc; xem, xuất
     /// đơn của mọi người.
     /// </summary>
@@ -183,6 +189,8 @@ public static class SystemRoles
             [Permissions.EquipmentManage, Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse]),
         new(FacilityTechnician, "Nhân viên kỹ thuật HCQT", "Xử lý phiếu sửa chữa tài sản, thiết bị nhóm HCQT được giao, lệnh bảo trì, quét kiểm kê.",
             [Permissions.EquipmentRepair, Permissions.EquipmentReport, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse]),
+        new(FinanceAssets, "Phòng TCKT (tài sản)", "Phòng Tài chính kế toán: bộ quy định hao mòn tài sản cố định theo ngày hiệu lực, danh mục loại tài sản; nguyên giá, số dư đầu kỳ, thay đổi nguyên giá; tính, chốt, mở chốt hao mòn năm; sổ tài sản cố định, thẻ tài sản, bảng tính hao mòn. Xem hồ sơ mọi thiết bị.",
+            [Permissions.EquipmentFinance, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse]),
         new(EquipmentDirector, "Lãnh đạo (trang thiết bị)", "Duyệt điều chuyển thiết bị giá trị lớn, phê duyệt thanh lý; xem thiết bị và dashboard toàn viện.",
             [Permissions.EquipmentDirector, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse]),
         new(LeaveHr, "Phòng TCCB (nghỉ phép)", "Phòng Tổ chức cán bộ: hồ sơ nhân viên (mã nhân viên, vị trí, chức vụ, ngày vào làm), số phép năm; xác nhận đơn nghỉ phép, tham mưu đơn trình Giám đốc; xem, xuất đơn nghỉ phép của mọi người.",

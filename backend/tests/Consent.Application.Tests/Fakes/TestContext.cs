@@ -322,7 +322,8 @@ internal sealed class AppTestContext
         CreateEquipmentSettingsService(),
         Store,
         CurrentUser,
-        Clock);
+        Clock,
+        new InMemoryDepreciationRepository(Store));
 
     public FakeTabularReader TabularReader { get; } = new();
 
@@ -360,6 +361,15 @@ internal sealed class AppTestContext
         MaintenanceNumbers,
         new InMemoryRepairRepository(Store),
         CreateRepairService(),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
+    public DepreciationService CreateDepreciationService() => new(
+        new InMemoryDepreciationRepository(Store),
+        new InMemoryEquipmentRepository(Store),
         new InMemoryDepartmentRepository(Store),
         new InMemoryUserRepository(Store),
         Store,

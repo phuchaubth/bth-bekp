@@ -109,6 +109,21 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<DisposalCase> EquipmentDisposals => Set<DisposalCase>();
 
+    /// <summary>Bộ quy định hao mòn tài sản cố định theo năm áp dụng (quyết định 91).</summary>
+    public DbSet<DepreciationRegulation> EquipmentDepreciationRegulations => Set<DepreciationRegulation>();
+
+    public DbSet<DepreciationCategory> EquipmentDepreciationCategories => Set<DepreciationCategory>();
+
+    public DbSet<DepreciationTypeMapping> EquipmentDepreciationTypeMappings => Set<DepreciationTypeMapping>();
+
+    public DbSet<AssetFinance> EquipmentAssetFinances => Set<AssetFinance>();
+
+    public DbSet<AssetCostChange> EquipmentAssetCostChanges => Set<AssetCostChange>();
+
+    public DbSet<DepreciationPeriod> EquipmentDepreciationPeriods => Set<DepreciationPeriod>();
+
+    public DbSet<DepreciationLine> EquipmentDepreciationLines => Set<DepreciationLine>();
+
     public DbSet<DisposalItem> EquipmentDisposalItems => Set<DisposalItem>();
 
     public DbSet<DisposalEntry> EquipmentDisposalEntries => Set<DisposalEntry>();

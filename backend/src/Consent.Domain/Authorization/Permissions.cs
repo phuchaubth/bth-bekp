@@ -130,6 +130,12 @@ public static class Permissions
     public const string EquipmentDirector = "equipment.director";
 
     /// <summary>
+    /// Phòng Tài chính kế toán (quyết định 91): bộ quy định hao mòn tài sản cố định, loại tài sản, nguyên giá và số dư đầu kỳ, thay đổi
+    /// nguyên giá; tính, chốt, mở chốt hao mòn năm; sổ và báo cáo tài sản cố định. Xem mọi thiết bị (chỉ xem hồ sơ).
+    /// </summary>
+    public const string EquipmentFinance = "equipment.finance";
+
+    /// <summary>
     /// Nghỉ phép năm (quyết định 78), mọi nhân viên: làm đơn nghỉ phép của mình, rút đơn, trình Giám đốc khi Ban phụ trách khoa/phòng
     /// không đồng ý, xem số phép còn lại, xuất đơn của mình.
     /// </summary>
@@ -285,6 +291,7 @@ public static class PermissionCatalog
         new(Permissions.EquipmentRepair, "Kỹ thuật viên (CNTT, thiết bị y tế, HCQT): xử lý phiếu sửa chữa, lệnh bảo trì, kiểm kê, cấu hình máy", EquipmentGroup),
         new(Permissions.EquipmentManage, "Phòng quản lý thiết bị (CNTT, VT-TBYT, HCQT): quản lý tài sản, danh mục, tham số; giao phiếu; bảo trì; kiểm kê; điều chuyển; thanh lý", EquipmentGroup),
         new(Permissions.EquipmentDirector, "Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện", EquipmentGroup),
+        new(Permissions.EquipmentFinance, "Phòng TCKT: bộ quy định hao mòn, nguyên giá, số dư đầu kỳ; tính, chốt hao mòn năm; sổ tài sản cố định", EquipmentGroup),
         new(Permissions.LeaveRequest, "Làm đơn nghỉ phép năm của mình", LeaveGroup),
         new(Permissions.LeaveApprove, "Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng", LeaveGroup),
         new(Permissions.LeaveNursing, "Phòng Điều dưỡng: ý kiến về đơn nghỉ phép của điều dưỡng trưởng, KTV trưởng", LeaveGroup),
