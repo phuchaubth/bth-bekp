@@ -17,7 +17,7 @@ public sealed class RemoteAccessRequestServiceTests
     private const string Outside = "203.0.113.7";
     private const string OtherOutside = "203.0.113.99";
     private const string Password = AppTestContext.DefaultPassword;
-    private static readonly string Inside = string.Join('.', 192, 168, 4, 20);
+    private const string Inside = "10.10.5.20";
 
     private sealed record World(AppTestContext Ctx, User Admin, User Nurse);
 
