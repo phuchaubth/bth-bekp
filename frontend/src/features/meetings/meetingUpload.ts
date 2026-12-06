@@ -34,7 +34,7 @@ export function formatFileSize(bytes: number): string {
 }
 
 /** Một phần của file thành Base64 (không có phần đầu "data:…;base64,"). */
-function toBase64(part: Blob): Promise<string> {
+export function toBase64(part: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {

@@ -190,6 +190,10 @@ export const MeetingCodePage = lazy(() => import('../features/meetings/MeetingCo
 export const MeetingScreenPage = lazy(() =>
   import('../features/meetings/MeetingScreenPage').then((m) => ({ default: m.MeetingScreenPage })),
 )
+export const DocumentsPage = lazy(() => import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })))
+export const DocumentDetailPage = lazy(() =>
+  import('../features/documents/DocumentDetailPage').then((m) => ({ default: m.DocumentDetailPage })),
+)
 export const MeetingCatalogPage = lazy(() =>
   import('../features/meetings/MeetingCatalogPage').then((m) => ({ default: m.MeetingCatalogPage })),
 )

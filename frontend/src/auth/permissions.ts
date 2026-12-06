@@ -98,6 +98,14 @@ export const Permissions = {
   MeetingsManage: 'meetings.manage',
   /** Màn hình đặt tại phòng họp (quyết định 85b): chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng. */
   MeetingsScreen: 'meetings.screen',
+  /** Trình ký văn bản (quyết định 93): soạn, lập hồ sơ, trình ký; ký duyệt hồ sơ trình tới mình. */
+  DocumentsUse: 'documents.use',
+  /** Lãnh đạo, trưởng khoa/phòng: giao nhân viên soạn văn bản. */
+  DocumentsAssign: 'documents.assign',
+  /** Văn thư: ghi số, ngày văn bản, ban hành; xem mọi hồ sơ. */
+  DocumentsIssue: 'documents.issue',
+  /** Theo dõi trình ký toàn viện: xem mọi hồ sơ. */
+  DocumentsMonitor: 'documents.monitor',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

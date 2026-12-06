@@ -64,6 +64,7 @@ describe('navigation', () => {
       'Trang thiết bị',
       'Chấm công, nghỉ phép',
       'Phòng họp',
+      'Trình ký văn bản',
       'Nhật ký hệ thống',
       'Quản trị',
       'Hỗ trợ',
@@ -141,6 +142,15 @@ describe('navigation', () => {
     // Hỗ trợ đứng cuối cùng.
     expect(navItems.filter((i) => i.section === 'system').map((i) => i.label)).toEqual(['Nhật ký hệ thống', 'Quản trị', 'Hỗ trợ'])
     expect(navItems.slice(0, -3).some((i) => i.section === 'system')).toBe(false)
+  })
+
+  it('quyết định 93: Trình ký văn bản là một mục riêng; ai soạn, ký, giao, ban hành hoặc theo dõi đều thấy; trang hồ sơ nằm dưới mục này', () => {
+    const visible = (...permissions: string[]) => filterNavItems(navItems, (p) => permissions.includes(p)).some((i) => i.path === '/trinh-ky')
+    for (const permission of [Permissions.DocumentsUse, Permissions.DocumentsAssign, Permissions.DocumentsIssue, Permissions.DocumentsMonitor]) {
+      expect(visible(permission)).toBe(true)
+    }
+    expect(visible(Permissions.MeetingsUse, Permissions.ConsentsRead)).toBe(false)
+    expect(navTrail(navItems, '/trinh-ky/doc-1').map((i) => i.label)).toEqual(['Trình ký văn bản'])
   })
 
   it('quyết định 85a, 85b, 85c: nhóm Phòng họp; nhân viên thấy Cuộc họp của tôi, Việc sau họp, Lịch phòng họp, Điểm danh họp; Phòng HCQT thấy thêm Duyệt đặt phòng, danh mục', () => {

@@ -2,14 +2,15 @@ import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, Quest
 import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
+import { useDocSummary } from '../../api/documents'
 import { useDutyCounts } from '../../api/duty'
 import { useMeetingCounts } from '../../api/meetings'
 import { useOvertimePending } from '../../api/overtime'
 import { useRemoteAccessPendingCount } from '../../api/settings'
-import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
+import { DOCUMENT_PERMISSIONS, filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
-import { Permissions } from '../../auth/permissions'
+import { Permissions, hasAnyPermission } from '../../auth/permissions'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
@@ -95,9 +96,11 @@ export function AppLayout() {
   const overtimePending = useOvertimePending(approvesOvertime, true).data
   // Quyết định 92: yêu cầu dùng từ ngoài mạng bệnh viện chờ quản trị duyệt.
   const remotePending = useRemoteAccessPendingCount(hasPermission(Permissions.SettingsManage)).data
+  // Quyết định 93: hồ sơ trình ký chờ tôi xử lý (nhận việc, soạn, sửa hồ sơ bị trả lại, ký, ban hành).
+  const docSummary = useDocSummary(hasAnyPermission(DOCUMENT_PERMISSIONS, hasPermission)).data
   const badges = useMemo(
     () =>
-      meetingCounts || dutyCounts || overtimePending || remotePending
+      meetingCounts || dutyCounts || overtimePending || remotePending || docSummary
         ? {
             ...(meetingCounts
               ? {
@@ -117,9 +120,10 @@ export function AppLayout() {
               : {}),
             ...(overtimePending ? { '/cham-cong/lam-them-gio': overtimePending.length } : {}),
             ...(remotePending ? { '/quan-tri/cau-hinh': remotePending.count } : {}),
+            ...(docSummary ? { '/trinh-ky': docSummary.todo } : {}),
           }
         : undefined,
-    [meetingCounts, dutyCounts, overtimePending, remotePending],
+    [meetingCounts, dutyCounts, overtimePending, remotePending, docSummary],
   )
   const trail = navTrail(visibleItems, pathname)
   // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu

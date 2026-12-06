@@ -4,6 +4,7 @@ import {
   CalendarOutlined,
   DashboardOutlined,
   ExperimentOutlined,
+  FileDoneOutlined,
   FileProtectOutlined,
   MedicineBoxOutlined,
   QuestionCircleOutlined,
@@ -49,6 +50,13 @@ export const LEAVE_PERMISSIONS = [
 
 /** Quyền dùng phân hệ phòng họp (quyết định 85a): nhân viên (dùng) và Phòng HCQT (quản lý). */
 export const MEETING_PERMISSIONS = [Permissions.MeetingsUse, Permissions.MeetingsManage] as const
+/** Trình ký văn bản (quyết định 93): người soạn, người ký, người giao, văn thư, người theo dõi. */
+export const DOCUMENT_PERMISSIONS = [
+  Permissions.DocumentsUse,
+  Permissions.DocumentsAssign,
+  Permissions.DocumentsIssue,
+  Permissions.DocumentsMonitor,
+] as const
 
 /** Menu chính. Dùng chung cho thanh điều hướng và định nghĩa route. */
 export const navItems: NavItem[] = [
@@ -220,6 +228,8 @@ export const navItems: NavItem[] = [
       { path: '/phong-hop/danh-muc', label: 'Phòng họp và nhóm mời', permission: Permissions.MeetingsManage },
     ],
   },
+  // Quyết định 93: giao soạn văn bản, trình ký từng bước, văn thư ban hành; trang chi tiết hồ sơ (/trinh-ky/:id) nằm ở routes.tsx.
+  { path: '/trinh-ky', label: 'Trình ký văn bản', icon: <FileDoneOutlined />, permission: DOCUMENT_PERMISSIONS },
   // Nhật ký ghi thao tác của mọi phân hệ nên đứng riêng, cạnh Quản trị (quyết định 62), trong nhóm Hệ thống (quyết định 73).
   { path: '/nhat-ky', label: 'Nhật ký hệ thống', section: 'system', icon: <AuditOutlined />, permission: Permissions.AuditRead },
   {

@@ -10,7 +10,7 @@ import { ErrorPage } from '../pages/ErrorPage'
 import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { LEAVE_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
+import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
@@ -59,6 +59,8 @@ import {
   MaintenanceOrderPage,
   MaintenancePage,
   MaintenanceSettingsPage,
+  DocumentDetailPage,
+  DocumentsPage,
   MeetingCatalogPage,
   MeetingCheckInPage,
   MeetingCodePage,
@@ -155,6 +157,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/phong-hop/diem-danh': <MeetingCheckInPage />,
   '/phong-hop/duyet-phong': <RoomRequestsPage />,
   '/phong-hop/danh-muc': <MeetingCatalogPage />,
+  '/trinh-ky': <DocumentsPage />,
   '/quan-tri/nguoi-dung': <UsersPage />,
   '/quan-tri/vai-tro': <RolesPage />,
   '/quan-tri/khoa-phong': <DepartmentsPage />,
@@ -530,6 +533,17 @@ const pageRoutes: RouteObject[] = [
           </RequirePermission>
         ),
       })),
+      // Trình ký văn bản (quyết định 93): chi tiết hồ sơ; máy chủ kiểm tra người xem được hồ sơ nào.
+      {
+        path: 'trinh-ky/:id',
+        element: (
+          <RequirePermission permission={DOCUMENT_PERMISSIONS}>
+            <Lazy>
+              <DocumentDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
       // Đơn nghỉ phép (quyết định 78): người làm đơn, các cấp duyệt, Phòng TCCB, Giám đốc; máy chủ kiểm tra người xem được đơn nào.
       {
         path: 'nghi-phep/don/:id',
