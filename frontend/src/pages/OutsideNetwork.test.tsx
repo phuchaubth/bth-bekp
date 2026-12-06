@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { networkAccessStore } from '../api/networkAccessStore'
 import { anonymous, baseRoutes, session } from '../test/fixtures'
-import { mockApi, problem } from '../test/mockApi'
+import { json, mockApi, problem } from '../test/mockApi'
 import { renderApp } from '../test/renderApp'
 
 // Quyết định 80: tài khoản chỉ dùng được trong mạng bệnh viện, máy chủ trả 403 mã auth.outside_network khi ở ngoài.
@@ -64,5 +64,42 @@ describe('Ngoài mạng bệnh viện (quyết định 80)', () => {
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/dang-nhap'))
     expect(networkAccessStore.get()).toBeNull()
     expect(screen.queryByText('Đang ở ngoài mạng của bệnh viện')).not.toBeInTheDocument()
+  })
+
+  // Quyết định 92: người bị chặn gửi yêu cầu kèm địa chỉ máy để quản trị duyệt.
+  it('bị chặn ở trang đăng nhập: gửi yêu cầu dùng từ ngoài với tên, mật khẩu đã nhập và lý do', { timeout: 20_000 }, async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(anonymous),
+      'POST /api/v1/auth/login': () => problem(403, LOGIN_BLOCKED, { code: OUTSIDE }),
+      'POST /api/v1/auth/remote-access-requests': () => json({ clientAddress: '203.0.113.7' }),
+    })
+    renderApp('/dang-nhap')
+    const user = userEvent.setup()
+
+    expect(screen.queryByRole('button', { name: 'Gửi yêu cầu dùng từ ngoài' })).not.toBeInTheDocument()
+    await user.type(await screen.findByLabelText('Tên đăng nhập'), 'dieuduong.demo')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Mat-khau-gia-lap-1')
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    await user.click(await screen.findByRole('button', { name: 'Gửi yêu cầu dùng từ ngoài' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Tên đăng nhập')).toHaveValue('dieuduong.demo')
+    // Chưa ghi lý do thì chưa gửi.
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi yêu cầu' }))
+    expect(await within(dialog).findByText('Vui lòng ghi lý do.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path.endsWith('/remote-access-requests'))).toBe(false)
+
+    await user.type(within(dialog).getByLabelText('Lý do cần dùng từ ngoài'), 'Trực từ xa')
+    await user.click(within(dialog).getByRole('button', { name: /Gửi yêu cầu/ }))
+
+    expect(await within(dialog).findByText('Đã gửi yêu cầu')).toBeInTheDocument()
+    expect(within(dialog).getByText('203.0.113.7')).toBeInTheDocument()
+    expect(calls.find((c) => c.path.endsWith('/remote-access-requests'))?.body).toEqual({
+      userName: 'dieuduong.demo',
+      password: 'Mat-khau-gia-lap-1',
+      reason: 'Trực từ xa',
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Xong' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

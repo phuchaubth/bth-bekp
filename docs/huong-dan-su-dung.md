@@ -1335,6 +1335,36 @@ Phần mềm không cho bật khi máy đang dùng không thuộc các dải v�
 
 *Hình 8.18. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
 
+**Xin dùng từ ngoài cho một máy, có thời hạn (quyết định 92).** Người không có vai trò **Truy cập từ ngoài bệnh viện** nhưng cần dùng từ ngoài một đợt (trực từ xa, đi công tác) gửi yêu cầu ngay trên trang đăng nhập:
+
+1. Ở khung **Đang ở ngoài mạng của bệnh viện**, bấm **Gửi yêu cầu dùng từ ngoài**.
+2. Kiểm tra **Tên đăng nhập**, **Mật khẩu** (phần mềm điền sẵn theo ô đã nhập), ghi **Lý do cần dùng từ ngoài**, bấm **Gửi yêu cầu**.
+3. Phần mềm tự gửi **địa chỉ máy đang dùng** tới quản trị hệ thống và hiện địa chỉ đó. Người gửi không phải tự tìm hay nhập địa chỉ.
+4. Chờ quản trị duyệt (nên gọi điện báo quản trị), rồi đăng nhập lại **trên chính máy và mạng đó**.
+
+<img src="huong-dan-su-dung/ta-05-gui-yeu-cau.png" alt="Gửi yêu cầu dùng từ ngoài ở trang đăng nhập" width="300"> <img src="huong-dan-su-dung/ta-06-da-gui-yeu-cau.png" alt="Đã gửi yêu cầu, hiện địa chỉ máy" width="300">
+
+*Hình 8.19. Trái: điều dưỡng (giả lập) gửi yêu cầu trên điện thoại dùng 4G. Phải: phần mềm báo đã gửi kèm địa chỉ máy.*
+
+Quản trị hệ thống duyệt ở **Quản trị → Cấu hình hệ thống**, thẻ **Yêu cầu dùng từ ngoài bệnh viện**. Số yêu cầu chờ duyệt hiện cạnh mục **Cấu hình hệ thống** trên menu.
+
+- **Duyệt**: chọn thời hạn (8 giờ, 1 ngày, 3 ngày, 7 ngày, 30 ngày). Từ lúc đó tới hết hạn, **đúng tài khoản đó** dùng được phần mềm trên **đúng địa chỉ máy đã gửi**. Tài khoản khác ở cùng địa chỉ, hoặc tài khoản đó ở địa chỉ khác, vẫn bị chặn.
+- **Không duyệt**: ghi chú lý do nếu cần. Người gửi vẫn bị chặn, gửi lại được.
+- **Thu hồi** (bảng **Đang được dùng từ ngoài**): có hiệu lực ngay, kể cả khi người đó đang mở phần mềm.
+- Quản trị không tự duyệt yêu cầu của chính mình.
+
+![Thẻ Yêu cầu dùng từ ngoài bệnh viện](huong-dan-su-dung/ta-07-duyet-yeu-cau.png)
+
+*Hình 8.20. Thẻ **Yêu cầu dùng từ ngoài bệnh viện**: một yêu cầu chờ duyệt, một tài khoản đang được dùng từ ngoài.*
+
+Cần biết:
+
+- Phần mềm trả lời người gửi như nhau dù tên đăng nhập, mật khẩu đúng hay sai. Yêu cầu chỉ tới quản trị khi **đúng cả hai** và tài khoản còn dùng. Gửi sai mật khẩu ở đây không làm khóa tài khoản.
+- Mạng di động (4G) và Wi-Fi nhà riêng có thể đổi địa chỉ. Địa chỉ đổi thì bị chặn lại, người dùng gửi yêu cầu mới. Người cần dùng từ ngoài thường xuyên nên được gán vai trò **Truy cập từ ngoài bệnh viện** (bước 1).
+- Nhiều người có thể chung một địa chỉ (cùng Wi-Fi quán, cùng nhà mạng). Vì vậy quyền gắn với cả tài khoản lẫn địa chỉ, và quản trị nên gọi điện xác nhận với người gửi trước khi duyệt.
+- Địa chỉ được duyệt **không** thành mạng của bệnh viện: không điểm danh, không đăng ký điện thoại điểm danh được từ đó.
+- Mỗi tài khoản có một yêu cầu chờ duyệt; gửi lại thì yêu cầu đó ghi địa chỉ và lý do mới. Gửi, duyệt, không duyệt, thu hồi đều ghi **Nhật ký hệ thống**.
+
 **Sửa dải, tắt giới hạn.** Sửa các dòng rồi bấm **Lưu cấu hình truy cập** (đang bật thì máy đang dùng vẫn phải thuộc các dải mới). Tắt công tắc rồi bấm **Lưu cấu hình truy cập** để tắt: làm ở đâu cũng được, các dải vẫn giữ để lần sau bật lại. Mọi lần lưu và mọi lần đăng nhập bị từ chối vì ở ngoài (kèm địa chỉ máy) đều ghi **Nhật ký hệ thống**. Không còn tài khoản quản trị nào vào được để tắt thì phòng CNTT tắt bằng SQL (hướng dẫn triển khai, mục 5.26).
 
 ---

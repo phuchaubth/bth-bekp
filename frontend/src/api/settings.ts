@@ -59,6 +59,8 @@ export const settingsKeys = {
   encounters: ['settings', 'encounters'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
   networkAccess: ['settings', 'network-access'] as const,
+  remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
+  remoteAccessPending: ['settings', 'remote-access-requests', 'pending-count'] as const,
 }
 
 /** Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa, 0 là tắt. */
@@ -132,4 +134,61 @@ export const networkAccessApi = {
 
 export function useNetworkAccessSettings() {
   return useQuery({ queryKey: settingsKeys.networkAccess, queryFn: ({ signal }) => networkAccessApi.get(signal) })
+}
+
+/** Yêu cầu dùng phần mềm từ ngoài mạng bệnh viện (quyết định 92). */
+export type RemoteAccessStatus = 'Pending' | 'Approved' | 'Rejected' | 'Revoked' | 'Expired'
+
+export interface RemoteAccessRequestItem {
+  id: string
+  /** "Họ tên (tên đăng nhập)" của người gửi. */
+  requesterName: string
+  /** Địa chỉ máy người gửi, máy chủ ghi lúc gửi. */
+  ipAddress: string
+  reason: string
+  requestedAtUtc: string
+  status: RemoteAccessStatus
+  decidedByName: string | null
+  decidedAtUtc: string | null
+  decisionNote: string | null
+  validUntilUtc: string | null
+}
+
+export interface RemoteAccessRequestList {
+  pending: RemoteAccessRequestItem[]
+  active: RemoteAccessRequestItem[]
+  history: RemoteAccessRequestItem[]
+}
+
+export const remoteAccessApi = {
+  /** Gửi ở trang đăng nhập (chưa đăng nhập). Máy chủ trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai. */
+  submit: (input: { userName: string; password: string; reason: string }) =>
+    apiRequest<{ clientAddress: string }>('/api/v1/auth/remote-access-requests', { method: 'POST', body: input, auth: false }),
+  list: (signal?: AbortSignal) => apiRequest<RemoteAccessRequestList>('/api/v1/settings/remote-access-requests', { signal }),
+  pendingCount: (signal?: AbortSignal) =>
+    apiRequest<{ count: number }>('/api/v1/settings/remote-access-requests/pending-count', { signal }),
+  approve: (id: string, hours: number) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/approve`, { method: 'POST', body: { hours } }),
+  reject: (id: string, note: string | null) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/reject`, { method: 'POST', body: { note } }),
+  revoke: (id: string, note: string | null) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/revoke`, { method: 'POST', body: { note } }),
+}
+
+export function useRemoteAccessRequests() {
+  return useQuery({
+    queryKey: settingsKeys.remoteAccessRequests,
+    queryFn: ({ signal }) => remoteAccessApi.list(signal),
+    refetchInterval: 30_000,
+  })
+}
+
+/** Số yêu cầu chờ duyệt, hiện trên menu Cấu hình hệ thống của quản trị. */
+export function useRemoteAccessPendingCount(enabled: boolean) {
+  return useQuery({
+    queryKey: settingsKeys.remoteAccessPending,
+    queryFn: ({ signal }) => remoteAccessApi.pendingCount(signal),
+    enabled,
+    refetchInterval: 60_000,
+  })
 }

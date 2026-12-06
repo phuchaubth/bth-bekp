@@ -5,6 +5,7 @@ import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
 import { useDutyCounts } from '../../api/duty'
 import { useMeetingCounts } from '../../api/meetings'
 import { useOvertimePending } from '../../api/overtime'
+import { useRemoteAccessPendingCount } from '../../api/settings'
 import { filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
@@ -92,9 +93,11 @@ export function AppLayout() {
   // Quyết định 81d: đề nghị làm thêm giờ chờ tôi duyệt (Trưởng khoa/phòng, Ban Giám đốc).
   const approvesOvertime = hasPermission(Permissions.OvertimeApprove) || hasPermission(Permissions.OvertimeDirector)
   const overtimePending = useOvertimePending(approvesOvertime, true).data
+  // Quyết định 92: yêu cầu dùng từ ngoài mạng bệnh viện chờ quản trị duyệt.
+  const remotePending = useRemoteAccessPendingCount(hasPermission(Permissions.SettingsManage)).data
   const badges = useMemo(
     () =>
-      meetingCounts || dutyCounts || overtimePending
+      meetingCounts || dutyCounts || overtimePending || remotePending
         ? {
             ...(meetingCounts
               ? {
@@ -113,9 +116,10 @@ export function AppLayout() {
               ? { '/cham-cong/lich-truc': dutyCounts.swapsToAnswer + dutyCounts.swapsToApprove + dutyCounts.rostersToApprove }
               : {}),
             ...(overtimePending ? { '/cham-cong/lam-them-gio': overtimePending.length } : {}),
+            ...(remotePending ? { '/quan-tri/cau-hinh': remotePending.count } : {}),
           }
         : undefined,
-    [meetingCounts, dutyCounts, overtimePending],
+    [meetingCounts, dutyCounts, overtimePending, remotePending],
   )
   const trail = navTrail(visibleItems, pathname)
   // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu

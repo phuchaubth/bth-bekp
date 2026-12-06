@@ -1193,6 +1193,30 @@ Quy tắc cần biết: mỗi năm tính theo bộ quy định áp dụng năm �
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảy bảng trên (sổ tài sản của Phòng TCKT, không chứa dữ liệu người bệnh).
 
+### 5.40. Yêu cầu dùng từ ngoài mạng bệnh viện, quản trị duyệt (quyết định 92)
+
+Bổ sung cho mục 5.26. Khi đang giới hạn truy cập theo mạng, người bị chặn ở trang đăng nhập bấm **Gửi yêu cầu dùng từ ngoài**: phần mềm ghi địa chỉ máy (máy chủ thấy, theo `X-Forwarded-For` như mục 5.26) kèm lý do. Quản trị (quyền `settings.manage`) duyệt có thời hạn 1–720 giờ, không duyệt, hoặc thu hồi ở *Cấu hình hệ thống*, thẻ **Yêu cầu dùng từ ngoài bệnh viện** (hướng dẫn sử dụng, mục 8.8). Còn hạn thì đúng tài khoản đó đăng nhập, làm mới phiên và gọi API được từ đúng địa chỉ đó.
+
+**Có migration `AddRemoteAccessRequests`**: thêm 1 bảng `RemoteAccessRequests`; không sửa, không xóa dữ liệu cũ; cài xong CSDL có 47 migration. Không có quyền, vai trò, tham số cấu hình hay thư mục mới. Chưa bật giới hạn ở mục 5.26 thì tính năng này không hiện ra với ai.
+
+Điểm an toàn cần biết:
+
+- Gửi yêu cầu không cần đăng nhập (`POST /api/v1/auth/remote-access-requests`, chung giới hạn tần suất với đăng nhập). Máy chủ chỉ ghi yêu cầu khi tên đăng nhập và mật khẩu đúng, tài khoản còn dùng và không bị khóa; trả lời như nhau trong mọi trường hợp; sai mật khẩu ở đây không tính vào số lần sai. Mỗi tài khoản một yêu cầu chờ duyệt, cả hệ thống tối đa 100 yêu cầu chờ duyệt.
+- Quyền gắn với **tài khoản + địa chỉ**. Địa chỉ được duyệt không thêm vào dải mạng của bệnh viện: điểm danh, đăng ký điện thoại điểm danh vẫn chỉ nhận các dải ở mục 5.26.
+- Điều kiện ở mục 5.26 vẫn phải đúng: nếu thiết bị đứng trước IIS (tường lửa, cân bằng tải) làm mọi người từ Internet mang cùng một địa chỉ, thì duyệt một yêu cầu là cho tài khoản đó dùng từ mọi nơi. Kiểm tra bước 4 mục 5.26 trước khi dùng tính năng này.
+- Duyệt, thu hồi có hiệu lực ngay trên máy chủ đã xử lý; máy chủ đọc lại danh sách còn hạn sau tối đa 5 giây.
+- Nhật ký hệ thống: `RemoteAccess.Requested`, `RemoteAccess.RequestFailed` (sai tên hoặc mật khẩu, kèm địa chỉ máy), `RemoteAccess.Approved`, `RemoteAccess.Rejected`, `RemoteAccess.Revoked`.
+
+**Thu hồi khẩn cấp bằng SQL** (mọi quyền dùng từ ngoài đã duyệt, có hiệu lực sau tối đa 5 giây):
+
+```sql
+-- UAT: USE ConsentManagement_UAT;
+USE ConsentManagement;
+UPDATE dbo.RemoteAccessRequests SET ValidUntilUtc = SYSDATETIMEOFFSET() WHERE Status = 1 AND ValidUntilUtc > SYSDATETIMEOFFSET();
+```
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảng này (đi theo tài khoản, không chứa dữ liệu người bệnh).
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

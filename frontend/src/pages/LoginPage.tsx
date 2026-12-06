@@ -9,6 +9,7 @@ import { BRAND } from '../app/theme'
 import { useAuth } from '../auth/authContext'
 import { BrandMark } from '../components/layout/BrandMark'
 import { FullPageSpinner } from '../auth/guards'
+import { RemoteAccessRequestModal } from './RemoteAccessRequestModal'
 import { safeRedirectPath } from '../auth/paths'
 import { errorMessage } from '../utils/formErrors'
 
@@ -28,6 +29,8 @@ export function LoginPage() {
   const { notice } = useMaintenanceState()
   // Ngoài mạng bệnh viện (quyết định 80): lý do phiên vừa đóng hoặc lần đăng nhập vừa bị từ chối.
   const outsideNotice = useNetworkAccessNotice()
+  const [form] = Form.useForm<LoginValues>()
+  const [requesting, setRequesting] = useState(false)
 
   if (status === 'loading') {
     return <FullPageSpinner />
@@ -81,14 +84,22 @@ export function LoginPage() {
             type="warning"
             showIcon
             title="Đang ở ngoài mạng của bệnh viện"
-            description={outsideNotice}
+            description={
+              <Flex vertical gap={8} align="flex-start">
+                <span>{outsideNotice}</span>
+                <span>Cần dùng từ ngoài: gửi yêu cầu để quản trị hệ thống duyệt cho máy này.</span>
+                <Button size="small" onClick={() => setRequesting(true)}>
+                  Gửi yêu cầu dùng từ ngoài
+                </Button>
+              </Flex>
+            }
             style={{ marginBottom: 16 }}
             role="alert"
           />
         )}
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} role="alert" />}
 
-        <Form<LoginValues> layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>
+        <Form<LoginValues> form={form} layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>
           <Form.Item
             label="Tên đăng nhập"
             name="userName"
@@ -108,6 +119,13 @@ export function LoginPage() {
           Hệ thống chỉ dành cho nhân viên bệnh viện. Quên mật khẩu, vui lòng liên hệ bộ phận CNTT.
         </Typography.Paragraph>
       </Card>
+      {requesting && (
+        <RemoteAccessRequestModal
+          initialUserName={(form.getFieldValue('userName') as string | undefined) ?? ''}
+          initialPassword={(form.getFieldValue('password') as string | undefined) ?? ''}
+          onClose={() => setRequesting(false)}
+        />
+      )}
     </Flex>
   )
 }
