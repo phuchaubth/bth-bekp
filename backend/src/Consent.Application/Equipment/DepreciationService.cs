@@ -792,8 +792,7 @@ public sealed partial class DepreciationService(
     private static List<DepreciationTotalDto> Totals(IEnumerable<DepreciationLineDto> lines, Func<DepreciationLineDto, string> key) =>
         [.. lines.GroupBy(key, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), ignoreCase: true)).Select(g => Total(g.Key, g))];
 
-    private static string RegulationLabel(DepreciationRegulation regulation) =>
-        regulation.DocumentNumber is { } number ? $"{regulation.Name} ({number})" : regulation.Name;
+    private static string RegulationLabel(DepreciationRegulation regulation) => regulation.Label;
 
     private static DepreciationPeriodDto ToDto(DepreciationPeriod p) => new(
         p.Year, p.Status, p.RegulationId, p.RegulationName, p.ComputedAtUtc, p.ComputedByName, p.ClosedAtUtc, p.ClosedByName, p.ReopenedAtUtc, p.ReopenedByName,

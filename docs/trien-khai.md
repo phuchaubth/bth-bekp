@@ -1176,6 +1176,23 @@ Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng t
 
 Chưa có ở phiên bản này: máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy).
 
+### 5.39. Hao mòn tài sản cố định theo Thông tư 141/2025/TT-BTC (quyết định 91)
+
+Menu **Quản lý trang thiết bị** thêm **Hao mòn tài sản** (hướng dẫn sử dụng, mục 13.11): Phòng TCKT quản lý bộ quy định hao mòn theo năm áp dụng, nhập nguyên giá và số dư đầu kỳ, tính và chốt hao mòn từng năm, xuất bảng tính hao mòn (Excel, PDF có chỗ ký), sổ tài sản cố định, thẻ tài sản cố định; phòng quản lý thiết bị và lãnh đạo xem. Hồ sơ tài sản thêm thẻ **Hao mòn tài sản**; Dashboard thiết bị thêm hai dòng tài sản đã tính đủ hao mòn còn dùng và sắp hết thời gian sử dụng.
+
+**Có migration `AddDepreciation`**: thêm 7 bảng (`EquipmentDepreciationRegulations`, `EquipmentDepreciationCategories`, `EquipmentDepreciationTypeMappings`, `EquipmentAssetFinances`, `EquipmentAssetCostChanges`, `EquipmentDepreciationPeriods`, `EquipmentDepreciationLines`); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 46 migration. Không có tham số cấu hình (`appsettings`) mới. **Có quyền mới** `equipment.finance` và vai trò hệ thống mới **Phòng TCKT (tài sản)**: API tự tạo vai trò khi khởi động lần đầu sau khi cài. Lần khởi động đó API cũng tạo sẵn bộ quy định **Thông tư 141/2025/TT-BTC** (áp dụng từ năm 2026, tiêu chuẩn tài sản cố định: nguyên giá từ 10.000.000 đồng và thời gian sử dụng từ 1 năm) kèm danh mục loại tài sản theo Phụ lục I của Thông tư và hai loại tài sản cố định vô hình theo quy định của Ủy ban nhân dân cấp tỉnh (5 năm, 20%/năm); nếu CSDL đã có bộ quy định thì không tạo lại.
+
+Việc cần làm sau khi cài (làm một lần):
+
+1. Quản trị hệ thống: *Quản trị → Người dùng*, gán vai trò **Phòng TCKT (tài sản)** cho người của Phòng TCKT. Người đó đăng xuất rồi đăng nhập lại.
+2. Phòng TCKT, thẻ **Bộ quy định**: mở bộ *Thông tư 141/2025/TT-BTC*, đối chiếu danh mục loại tài sản (thời gian sử dụng, tỷ lệ) với văn bản đang áp dụng tại đơn vị, sửa nếu khác; ở phần **Gắn loại thiết bị** chọn loại tài sản cố định cho từng loại thiết bị rồi lưu.
+3. Thẻ **Nguyên giá, số dư đầu kỳ**: bấm **Tải file số dư**, ghi nguyên giá, năm bắt đầu tính hao mòn và hao mòn lũy kế theo sổ kế toán đến 31/12 năm trước năm tính đầu tiên (ví dụ 31/12/2025), rồi **Nhập từ Excel**. Phần mềm kiểm tra cả file; có lỗi thì không nhập dòng nào.
+4. Thẻ **Hao mòn năm**: chọn năm, bấm **Tính hao mòn**, xem lại (các dòng *Thiếu thông tin* phải bổ sung), rồi **Chốt**. Trong năm chưa tính, số trên trang là ước tính.
+
+Quy tắc cần biết: mỗi năm tính theo bộ quy định áp dụng năm đó; năm đã chốt giữ nguyên số và ghi bộ quy định đã dùng; phải chốt năm trước mới tính được năm sau; mở chốt phải ghi lý do và chỉ mở được năm chốt gần nhất khi chưa tính năm sau; bộ quy định đã dùng để chốt năm thì không sửa được. Khi có quy định mới: thêm bộ quy định mới (chép danh mục từ bộ cũ rồi sửa), đặt năm bắt đầu áp dụng; các năm từ đó tính theo bộ mới, tài sản đang dùng dở chuyển tiếp theo cách ghi ở bộ mới (mặc định giá trị còn lại ÷ số năm sử dụng còn lại). Thiết bị dưới tiêu chuẩn tài sản cố định ghi **Công cụ, dụng cụ**, vẫn quản lý trên phần mềm nhưng không tính hao mòn. Phần mềm chưa tính khấu hao (tài sản dùng cho hoạt động kinh doanh, cho thuê, liên doanh liên kết).
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảy bảng trên (sổ tài sản của Phòng TCKT, không chứa dữ liệu người bệnh).
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

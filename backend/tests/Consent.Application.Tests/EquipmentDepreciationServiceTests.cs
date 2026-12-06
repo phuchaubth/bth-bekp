@@ -127,7 +127,7 @@ public sealed class EquipmentDepreciationServiceTests
         var lines = (await LinesAsync(service, 2026)).ToDictionary(l => l.AssetCode);
 
         Assert.Equal((false, DepreciationPeriodStatus.Draft, 1, 0), (year.Estimated, year.Period!.Status, year.ToolCount, year.MissingCount));
-        Assert.Equal("Thông tư 141/2025/TT-BTC (141/2025/TT-BTC)", year.RegulationName);
+        Assert.Equal("Thông tư 141/2025/TT-BTC", year.RegulationName);
         Assert.Equal(["BTD-01", "BTD-02", "PC-01", "PC-02"], lines.Keys.Order(StringComparer.Ordinal));
         // Máy mới 2026: 21.000.000 × 14,29% = 3.000.900; tăng trong năm bằng nguyên giá.
         var first = lines["PC-01"];
@@ -222,16 +222,17 @@ public sealed class EquipmentDepreciationServiceTests
         SetToday(2027, 12, 15);
         var estimate = Ok(await service.GetYearAsync(2027, CancellationToken.None));
         Assert.Equal((true, 0, 1, "Quy định mới (giả lập)"), (estimate.Estimated, estimate.Total.Count, estimate.ToolCount, estimate.RegulationName));
-        Ok(await service.UpdateRegulationAsync(created.Regulation.Id, Request("Quy định mới (giả lập)", 2027), CancellationToken.None));
+        // Tên chưa có số văn bản thì nhãn ghi thêm số văn bản; tên đã có (Thông tư 141/2025/TT-BTC) thì không ghi lặp.
+        Ok(await service.UpdateRegulationAsync(created.Regulation.Id, Request("Quy định mới (giả lập)", 2027) with { DocumentNumber = "99/2026/TT-BTC" }, CancellationToken.None));
         var year = Ok(await service.ComputeAsync(2027, CancellationToken.None));
         var line2027 = (await LinesAsync(service, 2027)).Single();
         var line2026 = (await LinesAsync(service, 2026)).Single();
 
         // Năm 2026 giữ nguyên theo Thông tư 141: 7 năm, 3.000.900.
         Assert.Equal((3_000_900m, 7, 14.29m), (line2026.Amount, line2026.LifeYears, line2026.RatePercent));
-        Assert.Equal("Thông tư 141/2025/TT-BTC (141/2025/TT-BTC)", Ok(await service.GetYearAsync(2026, CancellationToken.None)).RegulationName);
+        Assert.Equal("Thông tư 141/2025/TT-BTC", Ok(await service.GetYearAsync(2026, CancellationToken.None)).RegulationName);
         // Năm 2027 theo bộ mới (5 năm): đã dùng 1 năm, còn 4 năm: (21.000.000 − 3.000.900) ÷ 4 = 4.499.775.
-        Assert.Equal("Quy định mới (giả lập)", year.RegulationName);
+        Assert.Equal("Quy định mới (giả lập) (99/2026/TT-BTC)", year.RegulationName);
         Assert.Equal((3_000_900m, 4_499_775m, 5, 20m, DepreciationBasis.Transition), (line2027.OpeningAccumulated, line2027.Amount, line2027.LifeYears, line2027.RatePercent, line2027.Basis));
         Assert.Equal(pc.Id, line2027.AssetId);
     }
@@ -360,6 +361,21 @@ public sealed class EquipmentDepreciationServiceTests
         Assert.Equal([("PC-01", true, (int?)2024), ("PC-02", false, 2027)], alerts.Items.Select(a => (a.AssetCode, a.FullyDepreciated, a.EndYear)));
         Assert.Empty(Ok(await service.AlertsAsync(EquipmentGroup.Medical, CancellationToken.None)).Items);
         Assert.DoesNotContain(alerts.Items, a => a.AssetId == fresh.Id);
+    }
+
+    [Fact]
+    public async Task ExactlyAtTheThresholds_IsAFixedAsset()
+    {
+        // Thông tư 141: nguyên giá TỪ 10.000.000 đ và thời gian sử dụng TỪ 1 năm trở lên là tài sản cố định.
+        var atCost = AddAsset("PC-01", _pc, 10_000_000m, 2026);
+        var oneYear = AddAsset("BTD-01", _pump, 12_000_000m, 2026);
+        var service = AsFinance();
+        Ok(await service.SaveFinanceAsync(oneYear.Id, Finance(life: 1, category: "MM4"), CancellationToken.None));
+
+        Assert.Equal(AssetClassification.FixedAsset, Ok(await service.GetAssetAsync(atCost.Id, CancellationToken.None)).Classification);
+        var detail = Ok(await service.GetAssetAsync(oneYear.Id, CancellationToken.None));
+        Assert.Equal((AssetClassification.FixedAsset, 12_000_000m), (detail.Classification, detail.Current!.Amount));
+        Assert.Equal(0, Ok(await service.GetYearAsync(2026, CancellationToken.None)).ToolCount);
     }
 
     [Fact]

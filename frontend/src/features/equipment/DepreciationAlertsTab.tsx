@@ -6,6 +6,7 @@ import type { EquipmentGroup } from '../../api/equipment'
 import { depreciationApi, formatAmount, useDepreciationAlerts, type DepreciationAlert } from '../../api/equipmentDepreciation'
 import { errorMessage } from '../../utils/formErrors'
 import { useFileDownload } from './depreciationHelpers'
+import { CategoryCell } from './DepreciationParts'
 import { GROUP_OPTIONS } from './equipmentGroups'
 import { EquipmentGroupTag } from './EquipmentParts'
 
@@ -33,9 +34,17 @@ const columns: TableColumnsType<DepreciationAlert> = [
       </>
     ),
   },
-  { title: 'Loại tài sản cố định', dataIndex: 'categoryName', render: (v: string | null) => v ?? '—' },
-  { title: 'Năm bắt đầu', dataIndex: 'startYear', align: 'right', render: (v: number | null) => v ?? '—' },
-  { title: 'Số năm sử dụng', dataIndex: 'lifeYears', align: 'right', render: (v: number | null) => v ?? '—' },
+  {
+    title: 'Loại tài sản, thời gian sử dụng',
+    render: (_, row) => (
+      <>
+        <div>
+          <CategoryCell name={row.categoryName} />
+        </div>
+        <Typography.Text type="secondary">{`Từ ${row.startYear ?? '—'} · ${row.lifeYears ?? '—'} năm`}</Typography.Text>
+      </>
+    ),
+  },
   { title: 'Năm hết thời gian', dataIndex: 'endYear', align: 'right', render: (v: number | null) => v ?? '—' },
   { title: 'Nguyên giá', dataIndex: 'cost', align: 'right', render: (v: number) => formatAmount(v) },
   { title: 'Giá trị còn lại', dataIndex: 'remainingValue', align: 'right', render: (v: number) => formatAmount(v) },

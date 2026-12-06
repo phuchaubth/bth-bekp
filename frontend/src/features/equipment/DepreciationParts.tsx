@@ -49,3 +49,14 @@ export function BasisText({ line }: { line: Pick<DepreciationLine, 'basis' | 'is
   }
   return line.basis === 'Rate' ? <>{BASIS_LABELS.Rate}</> : <Tag color={BASIS_COLORS[line.basis]}>{BASIS_LABELS[line.basis]}</Tag>
 }
+
+/** Loại tài sản cố định trong bảng: mã (nếu có) và tên; tên dài thì cắt bớt, rê chuột xem đủ. */
+export function CategoryCell({ code, name }: { code?: string | null; name: string | null }) {
+  if (!name) return <Typography.Text type="secondary">Chưa gắn</Typography.Text>
+  const text = code ? `${code} · ${name}` : name
+  return (
+    <Typography.Text style={{ maxWidth: 250 }} ellipsis={{ tooltip: text }}>
+      {text}
+    </Typography.Text>
+  )
+}

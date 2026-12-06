@@ -2512,13 +2512,27 @@ Trang **Hao mòn tài sản** (menu **Trang thiết bị**) tính hao mòn tài 
 | Đã tính đủ hao mòn; tài sản đặc thù; hư hỏng chờ thanh lý; thanh lý trong năm | Không tính |
 | Thiếu loại tài sản, năm bắt đầu hoặc thời gian sử dụng | Chưa tính được: phần mềm ghi rõ thiếu gì |
 
-Số tiền làm tròn đến đồng. Cột **Cách tính** trên bảng ghi trường hợp của từng tài sản.
+Số tiền làm tròn đến đồng. Nhãn màu dưới tên loại tài sản ở bảng **Từng tài sản** ghi trường hợp (cách tính) của từng tài sản.
 
 **Làm lần đầu (Phòng TCKT), theo thứ tự:**
 
 1. **Bộ quy định**: mở thẻ **Bộ quy định**. Phần mềm có sẵn bộ **Thông tư 141/2025/TT-BTC** áp dụng từ năm 2026 với danh mục loại tài sản theo Phụ lục I của thông tư và hai loại tài sản cố định vô hình (phần mềm, tài sản vô hình khác: 5 năm, 20%/năm theo quy định của Ủy ban nhân dân cấp tỉnh). Đối chiếu với văn bản đang áp dụng tại đơn vị; sai khác thì bấm **Sửa** từng loại hoặc **Nhập từ Excel**.
 2. **Gắn loại thiết bị**: cũng ở thẻ **Bộ quy định**, bảng **Gắn loại thiết bị với loại tài sản cố định**: mỗi loại thiết bị (máy tính, máy in, máy thở, điều hòa…) chọn một loại tài sản cố định rồi bấm **Lưu phần gắn**. Loại thiết bị chưa gắn thì thiết bị thuộc loại đó chưa tính được hao mòn.
-3. **Nguyên giá, số dư đầu kỳ**: thẻ **Nguyên giá, số dư đầu kỳ** → **Tải file số dư** (Excel, mỗi tài sản một dòng theo mã tài sản) → ghi **nguyên giá**, **năm bắt đầu tính hao mòn**, **hao mòn lũy kế** theo sổ kế toán → **Nhập từ Excel**, ô **Số dư tính đến 31/12 năm** ghi năm của số dư (ví dụ 2025) → chọn file. Phần mềm kiểm tra cả file, liệt kê lỗi theo dòng; không lỗi thì xem trước rồi bấm **Nhập**. Sửa một tài sản: bấm **Sửa** ở dòng đó.
+
+   ![Bộ quy định](huong-dan-su-dung/tb-24-bo-quy-dinh.png)
+
+   *Hình 13.24. Thẻ Bộ quy định: thông số của bộ, danh mục loại tài sản cố định và bảng gắn loại thiết bị (giả lập).*
+
+3. **Nguyên giá, số dư đầu kỳ**: thẻ **Nguyên giá, số dư đầu kỳ** → **Tải file số dư** (Excel, mỗi tài sản một dòng theo mã tài sản) → ghi **nguyên giá**, **năm bắt đầu tính hao mòn**, **hao mòn lũy kế** theo sổ kế toán → **Nhập từ Excel**, ô **Số dư tính đến 31/12 năm** ghi năm của số dư (ví dụ 2025) → chọn file. Phần mềm kiểm tra cả file, liệt kê lỗi theo dòng; không lỗi thì xem trước rồi bấm **Nhập**. Sửa một tài sản: bấm **Sửa** ở dòng đó. Nút **Chưa nhập số dư: …** lọc các tài sản chưa có số dư; công cụ, dụng cụ (dưới mức tài sản cố định) không cần nhập số dư nên có thể vẫn nằm trong số này.
+
+   ![Nguyên giá, số dư đầu kỳ](huong-dan-su-dung/tb-25-so-du-dau-ky.png)
+
+   *Hình 13.25. Thẻ Nguyên giá, số dư đầu kỳ (giả lập).*
+
+   ![Nhập số dư từ Excel](huong-dan-su-dung/tb-26-nhap-so-du.png)
+
+   *Hình 13.26. Nhập số dư từ Excel: file hợp lệ, xem trước rồi bấm Nhập (giả lập).*
+
 4. **Tính hao mòn năm**: thẻ **Hao mòn năm**, chọn năm → xem số ước tính, xử lý các tài sản **Thiếu thông tin** → **Tính hao mòn năm** → xem lại → **Chốt**.
 
 **Thẻ Hao mòn năm:**
@@ -2530,19 +2544,35 @@ Số tiền làm tròn đến đồng. Cột **Cách tính** trên bảng ghi tr
 - **Tổng hợp** theo nhóm tài sản hoặc theo khoa/phòng; bảng **Từng tài sản** lọc theo nhóm thiết bị, khoa/phòng, nhóm tài sản, cách tính.
 - **Xuất Excel** (bảng tính hao mòn năm, cộng theo nhóm tài sản), **In PDF** (khổ ngang, có chỗ ký Người lập, Kế toán trưởng, Thủ trưởng đơn vị), **Sổ tài sản cố định** (Excel: nguyên giá đầu năm, tăng, giảm trong năm, hao mòn, giá trị còn lại).
 
+![Hao mòn năm đã chốt](huong-dan-su-dung/tb-23-hao-mon-nam.png)
+
+*Hình 13.23. Thẻ Hao mòn năm sau khi chốt: tổng hợp theo nhóm tài sản và bảng Từng tài sản, mỗi dòng ghi loại tài sản, thời gian sử dụng, cách tính (giả lập).*
+
 **Thẻ Hao mòn tài sản trên hồ sơ tài sản** (trang *Tài sản* → mở một tài sản): phân loại, loại tài sản cố định, thời gian sử dụng, tỷ lệ, hao mòn năm nay, lũy kế, giá trị còn lại, hao mòn từng năm. Phòng TCKT có thêm:
 
 - **Sửa thông tin kế toán**: nguyên giá theo sổ kế toán, năm bắt đầu tính hao mòn (trống: lấy năm đưa vào sử dụng), số dư đầu kỳ, **loại tài sản ghi riêng** cho tài sản này (trống: theo loại thiết bị), **thời gian sử dụng riêng** (dùng cho loại tài sản không quy định sẵn số năm), **Tài sản cố định đặc thù**.
 - **Ghi thay đổi nguyên giá**: nâng cấp, tháo dỡ hoặc lắp thêm bộ phận, mất một phần, đánh giá lại…: ngày, lý do, số tiền tăng hoặc giảm, số chứng từ. Hao mòn tính lại từ năm của ngày thay đổi; năm đã chốt giữ nguyên. Lần ghi cuối cùng xóa được khi năm đó chưa chốt.
 - **In thẻ tài sản cố định** (PDF): thông tin tài sản, các lần thay đổi nguyên giá, hao mòn từng năm.
 
+![Thẻ Hao mòn tài sản trên hồ sơ](huong-dan-su-dung/tb-27-the-hao-mon.png)
+
+*Hình 13.27. Thẻ Hao mòn tài sản trên hồ sơ một máy: nguyên giá tăng sau lần nâng cấp, hao mòn năm đã chốt (giả lập).*
+
 **Thẻ Hết hao mòn, sắp hết thời gian sử dụng**: tài sản **đã tính đủ hao mòn mà còn dùng** và tài sản **sắp hết thời gian sử dụng**, để lập kế hoạch thay thế, thanh lý; lọc nhóm thiết bị, **Xuất Excel**. Hai số này cũng hiện ở thẻ **Cần chú ý** của Dashboard trang thiết bị.
+
+![Hết hao mòn, sắp hết thời gian sử dụng](huong-dan-su-dung/tb-28-het-hao-mon.png)
+
+*Hình 13.28. Thẻ Hết hao mòn, sắp hết thời gian sử dụng (giả lập).*
 
 **Khi Nhà nước đổi quy định** (thông tư mới, đổi mức nguyên giá, đổi thời gian sử dụng, tỷ lệ):
 
 1. Thẻ **Bộ quy định** → **Thêm bộ quy định**: tên, số văn bản, ngày có hiệu lực, **Áp dụng từ năm tài chính**, mức nguyên giá và thời gian sử dụng tối thiểu, cách tính với tài sản đang dùng dở; ô **Chép danh mục … từ** chọn bộ cũ để khỏi nhập lại.
 2. Sửa các loại tài sản có thay đổi (hoặc **Nhập từ Excel**), xem lại bảng gắn loại thiết bị.
 3. Từ năm áp dụng, phần mềm tính theo bộ mới; các năm trước vẫn tính và giữ số theo bộ cũ. Mỗi năm đã tính ghi rõ bộ quy định đã dùng.
+
+![Thêm bộ quy định](huong-dan-su-dung/tb-29-them-bo-quy-dinh.png)
+
+*Hình 13.29. Thêm bộ quy định mới khi Nhà nước đổi quy định; chép danh mục từ bộ cũ rồi sửa chỗ thay đổi (giả lập).*
 
 Bộ quy định đã dùng để chốt một năm thì không sửa, không xóa được (muốn sửa phải mở chốt các năm đó), để số đã chốt luôn giải thích được.
 

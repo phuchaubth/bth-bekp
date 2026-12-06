@@ -171,6 +171,10 @@ public sealed class DepreciationRegulation : Entity, IAuditableEntity
     /// <summary>Số, ký hiệu văn bản (ví dụ 141/2025/TT-BTC).</summary>
     public string? DocumentNumber { get; private set; }
 
+    /// <summary>Tên bộ quy định kèm số văn bản; tên đã có số văn bản thì không ghi lặp.</summary>
+    public string Label =>
+        DocumentNumber is { } number && !Name.Contains(number, StringComparison.OrdinalIgnoreCase) ? $"{Name} ({number})" : Name;
+
     /// <summary>Ngày văn bản có hiệu lực (để ghi nhận).</summary>
     public DateOnly EffectiveFrom { get; private set; }
 
@@ -611,7 +615,7 @@ public sealed class DepreciationPeriod : Entity, IAuditableEntity
         EnsureOpen();
         RegulationId = regulation.Id;
         ToolCount = Math.Max(0, toolCount);
-        RegulationName = regulation.DocumentNumber is { } number ? $"{regulation.Name} ({number})" : regulation.Name;
+        RegulationName = regulation.Label;
         ComputedAtUtc = nowUtc;
         ComputedByName = by.Name;
     }

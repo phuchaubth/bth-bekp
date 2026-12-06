@@ -136,12 +136,12 @@ export function DepreciationBalancesTab({ canManage }: { canManage: boolean }) {
           </>
         ),
     },
-    { title: 'Loại ghi riêng', dataIndex: 'categoryCode', render: orDash },
-    { title: 'Số năm riêng', dataIndex: 'lifeYears', align: 'right', render: orDash },
     {
-      title: 'Ghi chú',
+      title: 'Ghi riêng, ghi chú',
       render: (_, row) => (
         <Space size={4} wrap>
+          {row.categoryCode ? <Tag>{`Loại ${row.categoryCode}`}</Tag> : null}
+          {row.lifeYears ? <Tag>{`${row.lifeYears} năm`}</Tag> : null}
           {row.special ? <Tag color="purple">Đặc thù</Tag> : null}
           {row.locked ? <Tag>Đã có năm chốt</Tag> : null}
         </Space>

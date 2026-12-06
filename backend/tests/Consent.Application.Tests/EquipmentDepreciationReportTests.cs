@@ -126,7 +126,7 @@ public sealed class EquipmentDepreciationReportTests
         Assert.Equal((50_000_000m, 0m, 10_000_000m, 10_000_000m, 40_000_000m), Money(4));
         Assert.Equal((96_000_000m, 16_000_000m, 13_000_900m + old.Amount, 29_000_900m + old.Amount, 66_999_100m - old.Amount), Money(5));
         Assert.Equal("2026", Property("Năm"));
-        Assert.Equal("Thông tư 141/2025/TT-BTC (141/2025/TT-BTC)", Property("Bộ quy định áp dụng"));
+        Assert.Equal("Thông tư 141/2025/TT-BTC", Property("Bộ quy định áp dụng"));
         Assert.Equal("Đã tính, chưa chốt", Property("Trạng thái"));
         Assert.Equal(("3", "1", "0"), (Property("Số tài sản cố định"), Property("Công cụ, dụng cụ (không vào sổ)"), Property("Tài sản thiếu thông tin")));
         Assert.Equal("Người dùng tckt (giả lập)", Property("Người xuất"));
@@ -193,7 +193,7 @@ public sealed class EquipmentDepreciationReportTests
 
         var document = Assert.Single(_ctx.DepreciationPdf.Years);
         Assert.Equal(("bang-tinh-hao-mon-2026.pdf", "application/pdf"), (file.FileName, file.ContentType));
-        Assert.Equal((2026, "Thông tư 141/2025/TT-BTC (141/2025/TT-BTC)", DepreciationReportService.DraftStatusText), (document.Year, document.RegulationName, document.StatusText));
+        Assert.Equal((2026, "Thông tư 141/2025/TT-BTC", DepreciationReportService.DraftStatusText), (document.Year, document.RegulationName, document.StatusText));
         Assert.Equal([Machinery, Intangible], document.Groups.Select(g => g.Name));
         Assert.Equal(["PC-01", "PC-02"], document.Groups[0].Lines.Select(l => l.AssetCode));
         Assert.Equal((2, 46_000_000m, 3_000_900m + lines["PC-02"].Amount), (document.Groups[0].Total.Count, document.Groups[0].Total.Cost, document.Groups[0].Total.Amount));

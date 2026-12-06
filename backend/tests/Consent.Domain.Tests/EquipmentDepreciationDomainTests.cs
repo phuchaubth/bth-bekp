@@ -191,7 +191,7 @@ public sealed class EquipmentDepreciationDomainTests
         var actor = new RepairActor(Guid.NewGuid(), "Kế toán (giả lập)");
         var period = DepreciationPeriod.Create(2026, regulation, 3, actor, now);
 
-        Assert.Equal(("Thông tư 141/2025/TT-BTC (141/2025/TT-BTC)", 3, DepreciationPeriodStatus.Draft), (period.RegulationName, period.ToolCount, period.Status));
+        Assert.Equal(("Thông tư 141/2025/TT-BTC", 3, DepreciationPeriodStatus.Draft), (period.RegulationName, period.ToolCount, period.Status));
         Assert.Throws<DomainException>(() => period.Reopen("Chưa chốt", actor, now));
         period.Close(actor, now.AddDays(1));
         Assert.True(period.IsClosed);

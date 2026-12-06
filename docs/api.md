@@ -758,7 +758,8 @@ Phân hệ quản lý trang thiết bị (thiết bị CNTT và thiết bị y t
 - `equipment.approve`: trưởng khoa nghiệm thu phiếu sửa chữa của khoa, lập và duyệt cấp khoa của phiếu điều chuyển tài sản của khoa;
 - `equipment.repair`: kỹ thuật viên xử lý phiếu sửa chữa, phiếu bảo trì, ghi kết quả kiểm định, quét kiểm kê, bàn giao điều chuyển, ghi nhận tháo ổ khi thanh lý;
 - `equipment.manage`: phòng quản lý thiết bị (Phòng CNTT, Phòng VT-TBYT) quản lý tài sản, danh mục, tham số, giao phiếu, kế hoạch bảo trì, lịch kiểm định, đợt kiểm kê, duyệt cấp phòng quản lý thiết bị, lập và ghi giảm thanh lý;
-- `equipment.director`: lãnh đạo duyệt điều chuyển từ ngưỡng giá trị, duyệt thanh lý; xem toàn viện.
+- `equipment.director`: lãnh đạo duyệt điều chuyển từ ngưỡng giá trị, duyệt thanh lý; xem toàn viện;
+- `equipment.finance`: Phòng TCKT quản lý hao mòn tài sản cố định (mục 6t); xem thiết bị mọi khoa.
 
 Phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo (và người có `scope.all_departments`) thấy mọi khoa và kho thiết bị; người khác chỉ thấy khoa mình. Vi phạm quy tắc nghiệp vụ → `422` (`equipment.rule` hoặc mã riêng như `equipment.transfer_busy`, `equipment.inventory_open`, `equipment.repair_open`); hai người cùng sửa một phiếu → `409`. Số phiếu lấy từ sequence: `SC-` sửa chữa, `BT-` bảo trì, `DC-` điều chuyển, `TL-` thanh lý (dạng `XX-yyyy-000001`).
 
@@ -1015,6 +1016,42 @@ Xem (mọi `GET`, kể cả xuất file): `attendance.manage` (Phòng TCCB) ho�
 | POST | `/attendance/bonus/staff/finance-codes/import` | `{ fileName, contentBase64, commit }`: file `.xlsx` tối đa 1 MB có cột **Mã nhân viên** và **Mã TCKT**; `commit=false` chỉ kiểm tra, trả `rows` (mã đang có, mã mới) và `errors` theo dòng; `commit=true` nhập tất cả hoặc không dòng nào (`imported`) |
 
 `GET /attendance/sheets/export` (mục 6n) thêm hai trang **TH1**, **TH2** sau trang Ký hiệu khi bảng thu nhập tăng thêm của tháng đã chốt. Ký hiệu chấm công (`/attendance/symbols`) thêm `fullPeriodBonusRate` (null hoặc 0 đến 1; chỉ nhận với ký hiệu thuộc `StudyNoWork`, `UnpaidLeave`, `SocialInsurance`): nghỉ cả kỳ bằng ký hiệu này thì hưởng mức đó, không trừ ngày.
+
+## 6t. Hao mòn tài sản cố định (`/api/v1/equipment`, quyết định 91)
+
+Theo Thông tư 141/2025/TT-BTC. Xem (mọi `GET`, kể cả xuất file, trừ file số dư): một trong `equipment.finance` (Phòng TCKT), `equipment.manage` (phòng quản lý thiết bị), `equipment.director` (lãnh đạo); khác trả 403 `equipment.forbidden`. Ghi (bộ quy định, danh mục, gắn loại, tính, chốt, mở chốt, thông tin kế toán, thay đổi nguyên giá, nhập Excel) và `GET /depreciation/balances/export`: chỉ `equipment.finance`. Người xem thấy tài sản của mọi nhóm thiết bị. Số tiền là đồng, số nguyên; tỷ lệ là phần trăm một năm.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/equipment/depreciation/regulations` | Các bộ quy định: `name`, `documentNumber`, `effectiveFrom`, `appliesFromYear`, `appliesToYear` (null: đang áp dụng), `minCost`, `minLifeYears`, `transitionMethod` (`RemainingValueOverRemainingYears`, `CostTimesRate`), `categoryCount`, `locked` (đã dùng để chốt năm), `closedYears` |
+| GET | `/equipment/depreciation/regulations/{id}` | `regulation`, `categories` (`code`, `name`, `groupName`, `lifeYears`, `ratePercent`, `sortOrder`), `mappings` (mỗi loại thiết bị một dòng, `categoryId` null là chưa gắn), `canManage`; 404 `equipment.regulation_not_found` |
+| POST | `/equipment/depreciation/regulations` | Thêm bộ: các trường trên và `copyFromId` (chép danh mục, gắn loại từ bộ khác). Sai trả 400 `equipment.regulation_invalid`; trùng năm bắt đầu trả 409 `equipment.regulation_year_exists`; năm bắt đầu rơi vào năm đã chốt trả 422 `equipment.regulation_year_closed` |
+| PUT, DELETE | `/equipment/depreciation/regulations/{id}` | Sửa, xóa; bộ đã dùng để chốt năm thì không sửa được (422 `equipment.regulation_locked`); bộ đã dùng để tính hao mòn thì không xóa được (422 `equipment.regulation_in_use`) |
+| POST | `/equipment/depreciation/regulations/{id}/categories` | Thêm loại tài sản; trùng mã trả 409 `equipment.category_code_exists`; sai trả 400 `equipment.category_invalid` |
+| PUT, DELETE | `/equipment/depreciation/regulations/{id}/categories/{categoryId}` | Sửa, xóa loại; 404 `equipment.category_not_found` |
+| PUT | `/equipment/depreciation/regulations/{id}/mappings` | `{ items: [{ typeId, categoryId }] }`: gắn loại thiết bị với loại tài sản; sai trả 400 `equipment.mapping_invalid` |
+| GET | `/equipment/depreciation/regulations/{id}/categories/export` | Danh mục dạng Excel (cũng là file mẫu để nhập) |
+| POST | `/equipment/depreciation/regulations/{id}/categories/import` | `{ fileName, contentBase64, commit }`: file `.xlsx` tối đa 1 MB; `commit=false` chỉ kiểm tra, trả `rows`, `errors` theo dòng; `commit=true` nhập tất cả hoặc không dòng nào (`added`, `updated`); mã đã có thì sửa, mã mới thì thêm |
+| GET | `/equipment/depreciation/periods` | Các năm đã tính: `year`, `status` (`Draft`, `Closed`), bộ quy định dùng, người và giờ tính, chốt, mở chốt, `reopenReason` |
+| GET | `/equipment/depreciation/years/{year}` | Tổng hợp năm: `period` (null: chưa tính, `estimated=true`, số là ước tính theo dữ liệu hiện tại), `total`, `byCategoryGroup`, `byDepartment`, `toolCount`, `missingCount`, `canCompute`, `computeBlockedReason` |
+| GET | `/equipment/depreciation/years/{year}/lines` | Từng tài sản, phân trang (`page`, `pageSize`); lọc `search`, `group`, `departmentId`, `categoryGroup`, `basis`. Mỗi dòng: `classification` (`FixedAsset`, `Tool`, `Special`), loại tài sản, `startYear`, `lifeYears`, `ratePercent`, `cost`, `costIncrease`, `costDecrease`, `openingAccumulated`, `annualAmount`, `amount`, `closingAccumulated`, `remainingValue`, `basis` (`Rate`, `Transition`, `FinalYear`, `Expired`, `FullyDepreciated`, `NotUsable`, `Special`, `Disposed`, `Missing`), `issue` |
+| POST | `/equipment/depreciation/years/{year}/compute` | Tính hoặc tính lại (kỳ nháp). Chưa có bộ quy định của năm, năm trước chưa chốt (trừ năm đầu tiên) trả 422 `equipment.depreciation_blocked`; năm đã chốt trả 422 `equipment.depreciation_closed` |
+| POST | `/equipment/depreciation/years/{year}/close` | Chốt; chưa tính trả 422 `equipment.depreciation_not_computed`; còn tài sản thiếu thông tin trả 422 `equipment.depreciation_missing` |
+| POST | `/equipment/depreciation/years/{year}/reopen` | `{ reason }` bắt buộc (400 `equipment.depreciation_reopen_invalid`); đã tính năm sau trả 422 `equipment.depreciation_later_exists` |
+| DELETE | `/equipment/depreciation/years/{year}` | Xóa kỳ nháp; kỳ đã chốt trả 422 `equipment.depreciation_closed`; 404 `equipment.depreciation_not_found` |
+| GET | `/equipment/depreciation/years/{year}/export`, `/pdf`, `/ledger` | Bảng tính hao mòn năm dạng Excel, PDF có chỗ ký (`bang-tinh-hao-mon-{năm}.pdf`), sổ tài sản cố định của năm dạng Excel; kỳ chưa chốt thì file ghi rõ chưa chốt |
+| GET | `/equipment/depreciation/alerts?group=` | Tài sản đã tính đủ hao mòn còn dùng và tài sản hết thời gian sử dụng trong năm nay hoặc năm sau: `fullyDepreciatedCount`, `expiringCount`, `items` |
+| GET | `/equipment/depreciation/alerts/export?group=` | Danh sách trên dạng Excel |
+| GET | `/equipment/depreciation/balances` | Mỗi tài sản: `cost`, `startYear`, `openingYear`, `openingAccumulated`, `categoryCode`, `lifeYears` (ghi riêng), `special`, `locked` (đã có năm chốt) |
+| GET | `/equipment/depreciation/balances/export` | File Excel số dư theo mã tài sản để điền rồi nhập lại |
+| POST | `/equipment/depreciation/balances/import` | `{ fileName, contentBase64, commit, openingYear }`: nhập nguyên giá, năm bắt đầu, hao mòn lũy kế đến 31/12 `openingYear`; kiểm tra rồi nhập như danh mục; thiếu file hoặc năm trả 400 `errors.file`, `errors.openingYear` |
+| GET | `/equipment/assets/{assetId}/depreciation` | Thẻ hao mòn của tài sản: `classification` (null: năm nay chưa có bộ quy định), `current`, `finance` (`kind`: `Auto`, `Special`; `categoryCode`, `lifeYears`, `startYear`, `openingYear`, `openingAccumulated`, `note`), `costChanges`, `years`, `categories`, `lastClosedYear`, `canManage`; 404 `equipment.asset_not_found` |
+| PUT | `/equipment/assets/{assetId}/depreciation` | Sửa thông tin kế toán (`cost` null là giữ nguyên); sai trả 400 `equipment.finance_invalid`; tài sản đã có năm chốt mà đổi nguyên giá, năm bắt đầu, số dư trả 422 `equipment.finance_locked` |
+| POST | `/equipment/assets/{assetId}/cost-changes` | `{ changedOn, reason, amount, documentNumber, note }`; `reason`: `Upgrade`, `Dismantle`, `AddPart`, `Damage`, `Revaluation`, `Other`; `amount` dương là tăng, âm là giảm; sai trả 400 `equipment.cost_change_invalid`; ngày thuộc năm đã chốt trả 422 `equipment.cost_change_closed` |
+| DELETE | `/equipment/assets/{assetId}/cost-changes/{changeId}` | Xóa lần thay đổi; đã vào năm chốt hoặc không phải lần mới nhất trả 422 `equipment.cost_change_locked`; 404 `equipment.cost_change_not_found` |
+| GET | `/equipment/assets/{assetId}/depreciation/card` | Thẻ tài sản cố định (PDF, `the-tai-san-{mã}.pdf`) |
+
+Cách tính một năm: tài sản đủ tiêu chuẩn của bộ quy định áp dụng năm đó (nguyên giá từ `minCost`, thời gian sử dụng từ `minLifeYears` năm) là tài sản cố định, còn lại là công cụ, dụng cụ (không tính hao mòn). Hao mòn năm = nguyên giá × tỷ lệ; tài sản đã dùng từ trước khi bộ quy định áp dụng tính theo `transitionMethod` (mặc định giá trị còn lại ÷ số năm sử dụng còn lại); năm cuối tính bằng giá trị còn lại. Năm đã chốt giữ nguyên số và bộ quy định đã dùng.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

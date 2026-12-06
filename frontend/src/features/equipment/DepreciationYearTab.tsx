@@ -41,7 +41,7 @@ import {
 import { formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
 import { useDepreciationSaved, useFileDownload } from './depreciationHelpers'
-import { BasisText } from './DepreciationParts'
+import { BasisText, CategoryCell } from './DepreciationParts'
 import { ReopenModal } from './DepreciationModals'
 import { GROUP_OPTIONS } from './equipmentGroups'
 import { EquipmentGroupTag } from './EquipmentParts'
@@ -65,36 +65,36 @@ const lineColumns: TableColumnsType<DepreciationLine> = [
     fixed: 'left',
     render: (_, row) => (
       <>
-        <Link to={`/thiet-bi/tai-san/${row.assetId}`}>{row.assetCode}</Link>
-        <div>{row.assetName}</div>
-      </>
-    ),
-  },
-  {
-    title: 'Khoa, loại thiết bị',
-    render: (_, row) => (
-      <>
-        <div>{row.departmentName}</div>
-        <Space size={4} wrap>
-          <Typography.Text type="secondary">{row.typeName}</Typography.Text>
+        <Space size={6}>
+          <Link to={`/thiet-bi/tai-san/${row.assetId}`}>{row.assetCode}</Link>
           <EquipmentGroupTag group={row.group} />
         </Space>
+        <div>{row.assetName}</div>
+        <Typography.Text type="secondary">{`${row.departmentName} · ${row.typeName}`}</Typography.Text>
       </>
     ),
   },
   {
-    title: 'Loại tài sản cố định',
-    render: (_, row) => (row.categoryCode ? `${row.categoryCode} · ${row.categoryName}` : <Typography.Text type="secondary">Chưa gắn</Typography.Text>),
+    title: 'Loại tài sản, thời gian sử dụng, cách tính',
+    render: (_, row) => (
+      <>
+        <div>
+          <CategoryCell code={row.categoryCode} name={row.categoryName} />
+        </div>
+        <Typography.Text type="secondary">
+          {row.lifeYears ? `Từ ${row.startYear ?? '—'} · ${row.lifeYears} năm · ${formatRate(row.ratePercent)}/năm` : `Từ ${row.startYear ?? '—'}`}
+        </Typography.Text>
+        <div>
+          <BasisText line={row} />
+        </div>
+      </>
+    ),
   },
-  { title: 'Năm bắt đầu', dataIndex: 'startYear', align: 'right', render: (v: number | null) => v ?? '—' },
-  { title: 'Số năm sử dụng', dataIndex: 'lifeYears', align: 'right', render: (v: number | null) => v ?? '—' },
-  { title: 'Tỷ lệ', dataIndex: 'ratePercent', align: 'right', render: (v: number | null) => formatRate(v) },
   { title: 'Nguyên giá', dataIndex: 'cost', align: 'right', render: money },
   { title: 'Lũy kế đầu năm', dataIndex: 'openingAccumulated', align: 'right', render: money },
   { title: 'Hao mòn năm', dataIndex: 'amount', align: 'right', render: (v: number) => <strong>{money(v)}</strong> },
   { title: 'Lũy kế cuối năm', dataIndex: 'closingAccumulated', align: 'right', render: money },
   { title: 'Giá trị còn lại', dataIndex: 'remainingValue', align: 'right', render: money },
-  { title: 'Cách tính', render: (_, row) => <BasisText line={row} /> },
 ]
 
 function StatusLine({ data }: { data: DepreciationYear }) {

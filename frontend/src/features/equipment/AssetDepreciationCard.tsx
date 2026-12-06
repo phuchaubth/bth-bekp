@@ -18,7 +18,8 @@ import { DEPRECIATION_PATH, useDepreciationSaved, useFileDownload } from './depr
 import { BasisText, ClassificationTag } from './DepreciationParts'
 import { AssetFinanceModal, CostChangeModal } from './DepreciationModals'
 
-const dong = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `${formatAmount(value)} đ`)
+const dongText = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `${formatAmount(value)} đ`)
+const dong = (value: number | null | undefined) => <span style={{ whiteSpace: 'nowrap' }}>{dongText(value)}</span>
 
 const yearColumns: TableColumnsType<AssetDepreciationYear> = [
   {
@@ -150,7 +151,7 @@ export function AssetDepreciationCard({ assetId }: { assetId: string }) {
         <Descriptions.Item label="Nguyên giá">{dong(data.cost)}</Descriptions.Item>
         {fixed && line ? (
           <>
-            <Descriptions.Item label="Loại tài sản cố định">
+            <Descriptions.Item label="Loại tài sản cố định" span="filled">
               {line.categoryCode ? `${line.categoryCode} · ${line.categoryName}` : 'Chưa gắn'}
               {data.finance.categoryCode ? <Tag style={{ marginLeft: 6 }}>Ghi riêng</Tag> : null}
             </Descriptions.Item>
@@ -168,7 +169,7 @@ export function AssetDepreciationCard({ assetId }: { assetId: string }) {
         ) : null}
         {data.finance.openingAccumulated !== null ? (
           <Descriptions.Item label={`Số dư theo sổ kế toán đến 31/12/${data.finance.openingYear}`} span="filled">
-            {`Hao mòn lũy kế ${dong(data.finance.openingAccumulated)}`}
+            {`Hao mòn lũy kế ${dongText(data.finance.openingAccumulated)}`}
           </Descriptions.Item>
         ) : null}
         {data.finance.note ? (

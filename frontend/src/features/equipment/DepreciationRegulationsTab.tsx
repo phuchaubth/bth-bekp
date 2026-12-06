@@ -116,7 +116,6 @@ function Categories({ detail }: { detail: DepreciationRegulationDetail }) {
         size="small"
         columns={columns}
         dataSource={detail.categories}
-        scroll={{ x: 'max-content' }}
         locale={{ emptyText: 'Chưa có loại tài sản: thêm từng loại hoặc nhập từ Excel.' }}
         pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
       />
@@ -181,6 +180,7 @@ function Mappings({ detail }: { detail: DepreciationRegulationDetail }) {
   const columns: TableColumnsType<DepreciationTypeMapping> = [
     {
       title: 'Loại thiết bị',
+      width: 340,
       render: (_, row) => (
         <Space size={4} wrap>
           <span>{`${row.typeCode} · ${row.typeName}`}</span>
@@ -199,7 +199,7 @@ function Mappings({ detail }: { detail: DepreciationRegulationDetail }) {
             optionFilterProp="label"
             placeholder="Chưa gắn"
             aria-label={`Loại tài sản của ${row.typeCode}`}
-            style={{ width: '100%', minWidth: 320 }}
+            style={{ width: '100%' }}
             options={options}
             value={current(row) ?? undefined}
             onChange={(value: string | undefined) => setChanges((c) => ({ ...c, [row.typeId]: value ?? null }))}
@@ -233,7 +233,7 @@ function Mappings({ detail }: { detail: DepreciationRegulationDetail }) {
           title={`${unmapped} loại thiết bị đang dùng chưa gắn loại tài sản: thiết bị thuộc các loại này chưa tính được hao mòn.`}
         />
       ) : null}
-      <Table rowKey="typeId" size="small" columns={columns} dataSource={detail.mappings} pagination={false} scroll={{ x: 'max-content' }} />
+      <Table rowKey="typeId" size="small" columns={columns} dataSource={detail.mappings} pagination={false} tableLayout="fixed" />
     </Card>
   )
 }
