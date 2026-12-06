@@ -98,7 +98,7 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
     {
         var admin = await _client.LoginAsAdministratorAsync();
         var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
-        Assert.Equal(["attendance.self", "leave.request", "meetings.manage", "meetings.use"], PermissionsOf(roles, "MEETING_ROOMS"));
+        Assert.Equal(["attendance.self", "documents.use", "leave.request", "meetings.manage", "meetings.use"], PermissionsOf(roles, "MEETING_ROOMS"));
         Assert.Contains("meetings.use", PermissionsOf(roles, "NURSE"));
         Assert.Contains("meetings.use", PermissionsOf(roles, "DEPARTMENT_HEAD"));
         Assert.DoesNotContain("meetings.use", PermissionsOf(roles, "CRITICAL_DISPLAY"));

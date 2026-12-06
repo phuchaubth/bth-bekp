@@ -88,7 +88,7 @@ public sealed class AttendanceDashboardApiTests(SqlServerFixture sql) : IAsyncLi
         var admin = await _client.LoginAsAdministratorAsync();
         var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
         Assert.Equal(
-            ["attendance.overview", "attendance.self", "leave.request", "meetings.use", "overtime.director"], PermissionsOf(roles, "ATTENDANCE_DIRECTOR"));
+            ["attendance.overview", "attendance.self", "documents.use", "leave.request", "meetings.use", "overtime.director"], PermissionsOf(roles, "ATTENDANCE_DIRECTOR"));
         Assert.Equal(
             "Ban Giám đốc (chấm công)",
             roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == "ATTENDANCE_DIRECTOR").GetProperty("name").GetString());

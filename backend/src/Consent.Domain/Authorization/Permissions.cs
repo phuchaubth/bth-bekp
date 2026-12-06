@@ -226,6 +226,21 @@ public static class Permissions
     /// mỗi 30 giây) của cuộc họp đang mở điểm danh tại phòng; không xem, không sửa dữ liệu nào khác.
     /// </summary>
     public const string MeetingsScreen = "meetings.screen";
+
+    /// <summary>
+    /// Trình ký văn bản (quyết định 93), mọi nhân viên: nhận việc soạn được giao, tự lập hồ sơ trình ký, đính kèm bản thảo, chọn người ký
+    /// và trình; ký duyệt (Đồng ý, Trả lại) hồ sơ được trình tới mình, đính kèm bản đã ký. Chỉ thấy hồ sơ có tên mình.
+    /// </summary>
+    public const string DocumentsUse = "documents.use";
+
+    /// <summary>Lãnh đạo, trưởng khoa/phòng: giao nhân viên soạn văn bản (có hạn hoàn thành), theo dõi việc đã giao.</summary>
+    public const string DocumentsAssign = "documents.assign";
+
+    /// <summary>Văn thư: ghi số, ngày văn bản, đính kèm bản đã đóng dấu, ban hành hồ sơ đã ký duyệt; xem mọi hồ sơ, sổ văn bản đã ban hành.</summary>
+    public const string DocumentsIssue = "documents.issue";
+
+    /// <summary>Theo dõi trình ký toàn viện: xem mọi hồ sơ trình ký và nhật ký, không thao tác.</summary>
+    public const string DocumentsMonitor = "documents.monitor";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -248,6 +263,7 @@ public static class PermissionCatalog
     private const string LeaveGroup = "Nghỉ phép";
     private const string AttendanceGroup = "Chấm công";
     private const string MeetingGroup = "Phòng họp";
+    private const string DocumentGroup = "Trình ký văn bản";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -309,6 +325,10 @@ public static class PermissionCatalog
         new(Permissions.MeetingsUse, "Tạo cuộc họp, đặt phòng họp, mời dự họp, trả lời lời mời, đăng ký họp mở, xem lịch phòng họp", MeetingGroup),
         new(Permissions.MeetingsManage, "Phòng HCQT: danh mục phòng họp, duyệt đặt phòng, thu hồi phòng, nhóm mời dự họp", MeetingGroup),
         new(Permissions.MeetingsScreen, "Màn hình phòng họp: chỉ hiện mã QR điểm danh của cuộc họp đang diễn ra tại phòng", MeetingGroup),
+        new(Permissions.DocumentsUse, "Soạn văn bản được giao, lập hồ sơ trình ký, chọn người ký; ký duyệt hồ sơ trình tới mình, đính kèm bản đã ký", DocumentGroup),
+        new(Permissions.DocumentsAssign, "Lãnh đạo, trưởng khoa/phòng: giao nhân viên soạn văn bản, theo dõi việc đã giao", DocumentGroup),
+        new(Permissions.DocumentsIssue, "Văn thư: ghi số, ngày văn bản, đính kèm bản đóng dấu, ban hành; xem mọi hồ sơ, sổ văn bản đã ban hành", DocumentGroup),
+        new(Permissions.DocumentsMonitor, "Theo dõi trình ký toàn viện: xem mọi hồ sơ và nhật ký trình ký, không thao tác", DocumentGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

@@ -80,6 +80,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "EquipmentAssetFinances", "EquipmentAssetCostChanges", "EquipmentDepreciationPeriods", "EquipmentDepreciationLines",
         // Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): đi theo tài khoản và cấu hình truy cập theo mạng; chỉ tham chiếu Users.
         "RemoteAccessRequests",
+        // Trình ký văn bản (quyết định 93): hồ sơ, bước ký, nhật ký, file (nội dung trong kho tài liệu, khóa không phải PDF phiếu nên script
+        // không chuyển đi), lượt tải file dở dang là sổ theo dõi văn bản của bệnh viện, không chứa dữ liệu người bệnh; chỉ tham chiếu Users.
+        "DocRequests", "DocSteps", "DocEvents", "DocFiles", "DocUploads", "DocUploadChunks",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -171,6 +174,12 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'MeetingFiles', COUNT(*) FROM dbo.MeetingFiles UNION ALL
         SELECT 'MeetingUploads', COUNT(*) FROM dbo.MeetingUploads UNION ALL
         SELECT 'MeetingUploadChunks', COUNT(*) FROM dbo.MeetingUploadChunks UNION ALL
+        SELECT 'DocRequests', COUNT(*) FROM dbo.DocRequests UNION ALL
+        SELECT 'DocSteps', COUNT(*) FROM dbo.DocSteps UNION ALL
+        SELECT 'DocEvents', COUNT(*) FROM dbo.DocEvents UNION ALL
+        SELECT 'DocFiles', COUNT(*) FROM dbo.DocFiles UNION ALL
+        SELECT 'DocUploads', COUNT(*) FROM dbo.DocUploads UNION ALL
+        SELECT 'DocUploadChunks', COUNT(*) FROM dbo.DocUploadChunks UNION ALL
         SELECT 'DutyRosters', COUNT(*) FROM dbo.DutyRosters UNION ALL
         SELECT 'DutyRosterMembers', COUNT(*) FROM dbo.DutyRosterMembers UNION ALL
         SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL

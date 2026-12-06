@@ -5,6 +5,7 @@ using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
+using Consent.Domain.Documents;
 using Consent.Domain.Equipment;
 using Consent.Domain.Exports;
 using Consent.Domain.Identity;
@@ -161,6 +162,15 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<MeetingUpload> MeetingUploads => Set<MeetingUpload>();
 
     public DbSet<MeetingUploadChunk> MeetingUploadChunks => Set<MeetingUploadChunk>();
+
+    /// <summary>Hồ sơ trình ký văn bản (quyết định 93), kèm các bước ký và nhật ký.</summary>
+    public DbSet<DocRequest> DocRequests => Set<DocRequest>();
+
+    public DbSet<DocFile> DocFiles => Set<DocFile>();
+
+    public DbSet<DocUpload> DocUploads => Set<DocUpload>();
+
+    public DbSet<DocUploadChunk> DocUploadChunks => Set<DocUploadChunk>();
 
     public DbSet<LeaveEntry> LeaveRequestEntries => Set<LeaveEntry>();
 
