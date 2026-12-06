@@ -549,3 +549,22 @@ internal sealed class FakeTabularReader : ITabularFileReader
         Sheet = new TabularSheet("Thiết bị", [.. rows.Select((cells, i) => new TabularSheetRow(i + 1, cells)).Where(r => !r.IsEmpty)]);
 }
 
+/// <summary>Giữ lại bảng tính hao mòn, thẻ tài sản được in PDF; trả về nội dung giả.</summary>
+internal sealed class CapturingDepreciationPdf : IDepreciationPdfRenderer
+{
+    public List<DepreciationYearDocument> Years { get; } = [];
+
+    public List<AssetCardDocument> Cards { get; } = [];
+
+    public byte[] RenderYear(DepreciationYearDocument document)
+    {
+        Years.Add(document);
+        return "%PDF-giả lập"u8.ToArray();
+    }
+
+    public byte[] RenderCard(AssetCardDocument document)
+    {
+        Cards.Add(document);
+        return "%PDF-giả lập"u8.ToArray();
+    }
+}

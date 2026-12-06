@@ -1,6 +1,7 @@
 using Consent.Application.Abstractions;
 using Consent.Application.CriticalResults;
 using Consent.Application.ConsentForms;
+using Consent.Application.Equipment;
 using Consent.Application.Attendance;
 using Consent.Application.Meetings;
 using Consent.Application.NursingReports;
@@ -47,6 +48,7 @@ public static class DependencyInjection
         services.AddSingleton<IOvertimeSummaryWorkbookWriter, XlsxOvertimeSummaryWriter>();
         services.AddSingleton<IBonusWorkbookWriter, XlsxBonusWorkbookWriter>();
         services.AddSingleton<IBonusPdfRenderer, MigraDocBonusPdfRenderer>();
+        services.AddSingleton<IDepreciationPdfRenderer, MigraDocDepreciationPdfRenderer>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();

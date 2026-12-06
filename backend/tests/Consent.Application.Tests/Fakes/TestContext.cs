@@ -376,6 +376,19 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock);
 
+    public CapturingDepreciationPdf DepreciationPdf { get; } = new();
+
+    /// <summary>Báo cáo hao mòn (quyết định 91): Excel giữ ở <see cref="XlsxWriter"/>, PDF ở <see cref="DepreciationPdf"/>, file nhập qua <see cref="TabularReader"/>.</summary>
+    public DepreciationReportService CreateDepreciationReportService() => new(
+        CreateDepreciationService(),
+        CreateSettingsService(),
+        TabularReader,
+        [XlsxWriter, CsvWriter],
+        DepreciationPdf,
+        new InMemoryUserRepository(Store),
+        CurrentUser,
+        Clock);
+
     public InspectionService CreateInspectionService() => new(
         new InMemoryInspectionRepository(Store),
         new InMemoryEquipmentRepository(Store),

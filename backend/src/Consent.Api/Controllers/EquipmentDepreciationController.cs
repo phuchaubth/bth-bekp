@@ -15,7 +15,7 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/equipment")]
 [Produces("application/json")]
-public sealed class EquipmentDepreciationController(DepreciationService depreciation) : ControllerBase
+public sealed class EquipmentDepreciationController(DepreciationService depreciation, DepreciationReportService reports) : ControllerBase
 {
     [HttpGet("depreciation/regulations")]
     public async Task<IActionResult> Regulations(CancellationToken cancellationToken) =>
@@ -134,4 +134,70 @@ public sealed class EquipmentDepreciationController(DepreciationService deprecia
     [HasPermission(Permissions.EquipmentFinance)]
     public async Task<IActionResult> DeleteCostChange(Guid assetId, Guid changeId, CancellationToken cancellationToken) =>
         this.ToActionResult(await depreciation.DeleteCostChangeAsync(assetId, changeId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Bảng tính hao mòn năm dạng Excel (tổng theo nhóm tài sản; tổng theo khoa ở trang thông tin).</summary>
+    [HttpGet("depreciation/years/{year:int}/export")]
+    [Produces(XlsxContentType)]
+    public async Task<IActionResult> YearExcel(int year, CancellationToken cancellationToken) =>
+        FileResult(await reports.YearExcelAsync(year, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Bảng tính hao mòn năm dạng PDF có chỗ ký.</summary>
+    [HttpGet("depreciation/years/{year:int}/pdf")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> YearPdf(int year, CancellationToken cancellationToken) =>
+        FileResult(await reports.YearPdfAsync(year, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Sổ tài sản cố định của năm (có tăng, giảm trong năm).</summary>
+    [HttpGet("depreciation/years/{year:int}/ledger")]
+    [Produces(XlsxContentType)]
+    public async Task<IActionResult> Ledger(int year, CancellationToken cancellationToken) =>
+        FileResult(await reports.LedgerExcelAsync(year, cancellationToken).ConfigureAwait(false));
+
+    [HttpGet("depreciation/alerts/export")]
+    [Produces(XlsxContentType)]
+    public async Task<IActionResult> AlertsExcel([FromQuery] EquipmentGroup? group, CancellationToken cancellationToken) =>
+        FileResult(await reports.AlertsExcelAsync(group, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thẻ tài sản cố định (PDF) của một tài sản.</summary>
+    [HttpGet("assets/{assetId:guid}/depreciation/card")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> AssetCard(Guid assetId, CancellationToken cancellationToken) =>
+        FileResult(await reports.AssetCardPdfAsync(assetId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Nguyên giá, năm bắt đầu và hao mòn lũy kế đầu kỳ của mọi tài sản.</summary>
+    [HttpGet("depreciation/balances")]
+    public async Task<IActionResult> Balances(CancellationToken cancellationToken) =>
+        this.ToActionResult(await depreciation.ListBalancesAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>File Excel số dư đầu kỳ theo mã tài sản: tải về, điền, rồi nhập lại.</summary>
+    [HttpGet("depreciation/balances/export")]
+    [HasPermission(Permissions.EquipmentFinance)]
+    [Produces(XlsxContentType)]
+    public async Task<IActionResult> BalanceFile(CancellationToken cancellationToken) =>
+        FileResult(await reports.BalanceFileAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Nhập số dư đầu kỳ: <c>commit</c> sai là chỉ kiểm tra; có lỗi thì không nhập dòng nào.</summary>
+    [HttpPost("depreciation/balances/import")]
+    [HasPermission(Permissions.EquipmentFinance)]
+    public async Task<IActionResult> ImportBalances(ImportBalancesRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await reports.ImportBalancesAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Danh mục loại tài sản của bộ quy định dạng Excel (cũng là file mẫu nhập).</summary>
+    [HttpGet("depreciation/regulations/{id:guid}/categories/export")]
+    [Produces(XlsxContentType)]
+    public async Task<IActionResult> CategoryFile(Guid id, CancellationToken cancellationToken) =>
+        FileResult(await reports.CategoryFileAsync(id, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("depreciation/regulations/{id:guid}/categories/import")]
+    [HasPermission(Permissions.EquipmentFinance)]
+    public async Task<IActionResult> ImportCategories(Guid id, ImportAssetsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await reports.ImportCategoriesAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    private IActionResult FileResult(Consent.Shared.Result<AssetFile> result)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
 }
