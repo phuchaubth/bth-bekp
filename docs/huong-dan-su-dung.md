@@ -2941,6 +2941,10 @@ Trang có ba thẻ: **Bảng tháng (TH1, TH2)**, **Nhân viên**, **Nhóm**. L�
 3. Khoa/phòng chưa xếp vào nhóm nào thì người của khoa đó nằm ở nhóm **Chưa xếp nhóm** cuối trang TH1: thấy nhóm này trên bảng là còn khoa/phòng chưa xếp.
 4. Chỉ xóa được nhóm không còn ai chọn làm nhóm riêng; nhóm không dùng nữa thì tắt **Đang dùng**. Bảng đã lập giữ tên, trang, thứ tự nhóm lúc lập; bấm **Lập lại** thì theo nhóm mới.
 
+![Thẻ Nhóm](huong-dan-su-dung/tn-01-nhom.png)
+
+*Hình 15.23. Thẻ Nhóm: mỗi nhóm thuộc trang TH1 hoặc TH2, có thứ tự in và các khoa/phòng mặc định; nhóm "Nhân viên hợp đồng" không có khoa/phòng mặc định, chỉ gồm người chọn nó làm nhóm riêng (giả lập).*
+
 **Thẻ Nhân viên** (phần thu nhập tăng thêm của hồ sơ):
 
 - **Mã TCKT**: mã của nhân viên bên Phòng TCKT, mỗi người một mã. Sửa từng người bằng nút **Sửa**, hoặc bấm **Nhập Mã TCKT từ Excel**: file `.xlsx` (tối đa 1 MB), trang đầu tiên có dòng tiêu đề với hai cột **Mã nhân viên** và **Mã TCKT**. Phần mềm kiểm tra cả file và liệt kê lỗi theo dòng (mã nhân viên không có, mã trùng trong file, Mã TCKT đang là của người khác); file không lỗi thì xem trước rồi bấm **Nhập**. Có lỗi thì không nhập dòng nào. Muốn đổi chéo mã của hai người thì nhập hai lần. Ô **Chỉ người chưa có Mã TCKT** lọc những người còn thiếu.
@@ -2948,18 +2952,48 @@ Trang có ba thẻ: **Bảng tháng (TH1, TH2)**, **Nhân viên**, **Nhóm**. L�
 - **Ngày nghỉ việc**: ngày đầu tiên không còn làm việc. Kỳ có ngày này, ghi chú của người đó có "Nghỉ việc từ …" và các ngày làm việc từ ngày đó đến cuối kỳ là ngày không tính; các kỳ sau người đó không còn trên bảng.
 - **Ngày vào làm** sửa ở hồ sơ phép năm (mục 14). Người vào làm giữa kỳ có ghi chú "Mới vào làm từ …" và các ngày làm việc trước ngày vào làm là ngày không tính.
 
+![Thẻ Nhân viên](huong-dan-su-dung/tn-02-nhan-vien.png)
+
+*Hình 15.24. Thẻ Nhân viên: Mã TCKT, mức hưởng mặc định, ngày vào làm, ngày nghỉ việc, nhóm riêng của từng người (giả lập).*
+
+![Nhập Mã TCKT từ Excel](huong-dan-su-dung/tn-03-nhap-ma-tckt.png)
+
+*Hình 15.25. Nhập Mã TCKT từ Excel: phần mềm kiểm tra cả file và cho xem trước mã đang có, mã mới rồi mới nhập (giả lập).*
+
 **Thẻ Bảng tháng**, chọn tháng ở góc trên bên phải:
 
 1. **Lập bảng**: chỉ bấm được khi mọi khoa/phòng cần chấm công đã có bảng chấm công của tháng được Phòng TCCB duyệt (mục 15.3). Còn khoa/phòng chưa duyệt thì trang liệt kê tên từng khoa và trạng thái bảng của khoa đó.
+
+   ![Chưa lập được bảng](huong-dan-su-dung/tn-04-cho-duyet.png)
+
+   *Hình 15.26. Còn khoa/phòng chưa có bảng chấm công được duyệt: trang ghi tên khoa/phòng, nút Lập bảng chưa bấm được (giả lập).*
+
 2. Phần mềm lập mỗi người **một dòng** (người có tên trên bảng của nhiều khoa chỉ tính một lần, đứng ở khoa/phòng chính), chia theo trang TH1, TH2 và theo nhóm; số thứ tự đếm lại từ 1 ở mỗi nhóm:
    - **Số ngày không tính** = số ngày có ký hiệu thuộc các cột *Đi học không làm việc*, *Nghỉ việc riêng không lương*, *Nghỉ hưởng BHXH* trên bảng chấm công đã duyệt (mỗi buổi nửa ngày), cộng các ngày làm việc trước ngày vào làm và từ ngày nghỉ việc.
    - **Nghỉ cả kỳ** bằng ký hiệu có đặt *mức hưởng khi nghỉ cả kỳ* (mặc định thai sản, dưỡng sức, đi học không làm việc: 50%; đặt ở **Danh mục chấm công**, mục 15.4): hưởng mức đó (không cao hơn mức của hồ sơ) và **không trừ ngày**.
    - **Ghi chú** tự ghi số ngày theo từng ký hiệu, "Mới vào làm từ …", "Nghỉ việc từ …".
 3. **Sửa** một dòng khi cần: mức hưởng khác số phần mềm tính phải ghi **lý do đổi mức hưởng**; số ngày không tính khác số phần mềm tính phải ghi **lý do sửa số ngày** (theo nửa ngày, ví dụ 1,5); ghi chú sửa tự do. Ô đã sửa tay có thẻ **đã sửa**, rê chuột xem số phần mềm tính và lý do.
+
+   ![Sửa một dòng](huong-dan-su-dung/tn-05-sua-dong.png)
+
+   *Hình 15.27. Sửa một dòng: đổi số ngày không tính khác số phần mềm tính thì phải ghi lý do (giả lập).*
+
 4. **Lập lại** khi có bảng chấm công được duyệt lại sau lần lập (trang có dòng nhắc), hoặc sau khi đổi nhóm, hồ sơ: phần mềm tính lại từ đầu nhưng **giữ các chỗ đã sửa tay**.
 5. **Chốt bảng**: khóa, không sửa, không lập lại được. Không chốt được khi còn khoa/phòng chưa được duyệt bảng chấm công hoặc có bảng được duyệt sau lần lập gần nhất (bấm **Lập lại** trước).
 6. **Mở chốt**: bắt buộc ghi lý do; lý do hiện trên trang đến khi chốt lại.
 7. **Xuất Excel** (hai trang TH1, TH2, có các dòng tổng hợp và chỗ ký) và **In PDF** (chỗ ký Người lập, Phòng Tổ chức cán bộ, Giám đốc). Xuất khi chưa chốt thì file ghi rõ **bản chưa chốt** và tên file có `-chua-chot`. Khi bảng **đã chốt**, file Excel bảng chấm công toàn viện (mục 15.3) có thêm hai trang TH1, TH2.
+
+   ![Bảng tháng, trang TH1 đã chốt](huong-dan-su-dung/tn-06-bang-th1.png)
+
+   *Hình 15.28. Trang TH1 đã chốt: người nghỉ việc giữa kỳ, người có số ngày đã sửa tay (thẻ "đã sửa"), người nghỉ thai sản cả kỳ hưởng 50%, nhóm "Chưa xếp nhóm" ở cuối, phần Tổng hợp (giả lập).*
+
+   ![Bảng tháng, trang TH2](huong-dan-su-dung/tn-07-bang-th2.png)
+
+   *Hình 15.29. Trang TH2: bác sĩ hợp đồng hưởng 70%, mới vào làm giữa kỳ, đứng ở nhóm riêng "Nhân viên hợp đồng" (giả lập).*
+
+   ![Bản PDF trang TH1](huong-dan-su-dung/tn-08-pdf.png)
+
+   *Hình 15.30. Bản PDF trang TH1 (hai trang đặt cạnh nhau): tên đơn vị theo Cấu hình hệ thống; sau danh sách là bảng tổng hợp và chỗ ký Người lập, Phòng Tổ chức cán bộ, Giám đốc (giả lập).*
 
 Cuối mỗi trang có phần **Tổng hợp**: tổng số người; số người theo từng mức hưởng; số người có ngày không tính và tổng số ngày không tính; số người mới vào làm, nghỉ việc trong kỳ.
 

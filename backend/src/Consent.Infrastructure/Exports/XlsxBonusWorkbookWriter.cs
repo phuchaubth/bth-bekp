@@ -201,7 +201,7 @@ internal sealed class XlsxBonusWorkbookWriter : IBonusWorkbookWriter
         sheet.Put(row, DaysColumn, Headers[4], Style.BonusHeader);
         sheet.Put(row, NoteColumn, Headers[5], Style.BonusHeader);
         sheet.Put(row, FinanceColumn, "Mã TCKT", Style.BonusHeaderPlain);
-        sheet.Heights[row] = 32;
+        sheet.Heights[row] = 44;
     }
 
     /// <summary>Một người: mức hưởng, số ngày ghi dạng số để Phòng Tài chính – Kế toán tính tiếp được; dòng cao theo chữ dài nhất.</summary>

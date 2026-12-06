@@ -71,6 +71,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Làm thêm giờ (quyết định 81d): đề nghị đã duyệt là căn cứ bảng tổng hợp làm thêm giờ của khoa và Phòng TCCB, không phải phiếu
         // chạy thử; chỉ tham chiếu Users.
         "OvertimeRequests",
+        // Thu nhập tăng thêm, trang TH1 và TH2 (quyết định 81e): nhóm, khoa/phòng của nhóm, bảng tháng và các dòng là sổ của Phòng TCCB,
+        // không phải phiếu chạy thử; chỉ tham chiếu Users, Departments.
+        "BonusGroups", "BonusGroupDepartments", "BonusSheets", "BonusSheetRows",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -160,6 +163,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'DutySwapRequests', COUNT(*) FROM dbo.DutySwapRequests UNION ALL
         SELECT 'DutySwapItems', COUNT(*) FROM dbo.DutySwapItems UNION ALL
         SELECT 'OvertimeRequests', COUNT(*) FROM dbo.OvertimeRequests UNION ALL
+        SELECT 'BonusGroups', COUNT(*) FROM dbo.BonusGroups UNION ALL
+        SELECT 'BonusGroupDepartments', COUNT(*) FROM dbo.BonusGroupDepartments UNION ALL
+        SELECT 'BonusSheets', COUNT(*) FROM dbo.BonusSheets UNION ALL
+        SELECT 'BonusSheetRows', COUNT(*) FROM dbo.BonusSheetRows UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

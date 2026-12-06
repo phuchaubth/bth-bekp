@@ -1155,7 +1155,26 @@ Quy tắc cần biết: một lần lập tối đa 300 người, một lần du
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảng `OvertimeRequests` (sổ của khoa và Phòng TCCB, không chứa dữ liệu người bệnh); đề nghị lập thử thì khoa hủy khi bảng chấm công còn ở khoa.
 
-Chưa có ở phiên bản này (phần sau của quyết định 81): trang TH1, TH2 (thu nhập tăng thêm) của mẫu bảng chấm công.
+Trang TH1, TH2 (thu nhập tăng thêm): mục 5.38.
+
+### 5.38. Thu nhập tăng thêm, trang TH1 và TH2 (quyết định 81e)
+
+Menu **Chấm công, nghỉ phép** thêm **Thu nhập tăng thêm** (hướng dẫn sử dụng, mục 15.11): Phòng TCCB lập bảng của tháng từ các bảng chấm công đã duyệt của mọi khoa/phòng, sửa (có ghi lý do), chốt, xuất Excel và in PDF có chỗ ký; Ban Giám đốc xem và xuất file. Phần mềm chỉ lập danh sách, mức hưởng và số ngày không tính; Phòng TCKT tính tiền.
+
+**Có migration `AddIncomeBonus`**: thêm 4 bảng (`BonusGroups`, `BonusGroupDepartments`, `BonusSheets`, `BonusSheetRows`), thêm 4 cột vào hồ sơ nhân viên (`FinanceCode`, `BonusRate` mặc định 1, `TerminationDate`, `BonusGroupId`) và 1 cột vào ký hiệu chấm công (`FullPeriodBonusRate`; đặt sẵn 50% cho ba ký hiệu TS, DS, H1 nếu có); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 45 migration. Không có tham số cấu hình (`appsettings`) mới, **không có quyền mới**: Phòng TCCB dùng `attendance.manage`, Ban Giám đốc dùng `attendance.overview` (vai trò **Ban Giám đốc (chấm công)**, mục 5.36) đã có.
+
+Việc cần làm sau khi cài (Phòng TCCB, làm một lần):
+
+1. Thẻ **Nhóm**: tạo các nhóm của trang TH1, TH2, chọn khoa/phòng mặc định của từng nhóm, đặt thứ tự in. Khoa/phòng chưa xếp nhóm thì người của khoa nằm ở **Chưa xếp nhóm** cuối trang TH1.
+2. Thẻ **Nhân viên**: nhập **Mã TCKT** (từng người, hoặc **Nhập Mã TCKT từ Excel** với hai cột *Mã nhân viên*, *Mã TCKT*; mã nhân viên ghi ở hồ sơ phép năm); đặt **mức hưởng mặc định** cho người không hưởng 100% (ví dụ bác sĩ hợp đồng 70%), **nhóm riêng** cho người xếp khác khoa/phòng, **ngày nghỉ việc** cho người đã nghỉ.
+3. *Danh mục chấm công*: kiểm tra ô **Mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ** của các ký hiệu nghỉ thai sản, dưỡng sức, đi học không làm việc (mặc định 50%); sửa nếu bệnh viện quy định khác.
+4. Mỗi tháng: sau khi duyệt bảng chấm công của mọi khoa/phòng, mở thẻ **Bảng tháng**, bấm **Lập bảng**, xem lại, **Chốt bảng**, rồi **Xuất Excel** hoặc **In PDF**. File Excel bảng chấm công toàn viện của tháng đã chốt có thêm hai trang TH1, TH2.
+
+Quy tắc cần biết: chỉ lập được khi mọi khoa/phòng cần chấm công (khoa/phòng đã tạo bảng của tháng, hoặc đang dùng và có nhân viên) đã có bảng được Phòng TCCB duyệt; mỗi người một dòng ở khoa/phòng chính; ngày trước ngày vào làm và từ ngày nghỉ việc (chỉ tính ngày làm việc) cộng vào số ngày không tính; lập lại giữ các chỗ đã sửa tay; không chốt được khi có bảng chấm công được duyệt lại sau lần lập; mở chốt phải ghi lý do.
+
+Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng trên (sổ của Phòng TCCB, không chứa dữ liệu người bệnh).
+
+Chưa có ở phiên bản này: máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy).
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

@@ -264,7 +264,8 @@ function PageView({
       ? [
           {
             title: '',
-            width: 80,
+            width: 90,
+            fixed: 'right' as const,
             render: (_: unknown, r: BonusRow) => (
               <Button size="small" icon={<EditOutlined />} aria-label={`Sửa dòng ${r.fullName}`} onClick={() => onEdit(r)}>
                 Sửa

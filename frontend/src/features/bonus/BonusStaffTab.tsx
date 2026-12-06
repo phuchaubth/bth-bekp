@@ -44,7 +44,7 @@ export function BonusStaffTab({ canManage }: { canManage: boolean }) {
   const columns: TableColumnsType<BonusStaff> = [
     {
       title: 'Họ và tên',
-      width: 240,
+      width: 220,
       render: (_, s) => (
         <>
           {s.fullName} {s.isActive ? null : <Tag>Ngưng sử dụng</Tag>}
@@ -56,7 +56,7 @@ export function BonusStaffTab({ canManage }: { canManage: boolean }) {
         </>
       ),
     },
-    { title: 'Khoa/phòng chính', width: 220, render: (_, s) => s.departmentName ?? '—' },
+    { title: 'Khoa/phòng chính', width: 200, render: (_, s) => s.departmentName ?? '—' },
     { title: 'Mã nhân viên', width: 120, render: (_, s) => s.employeeCode ?? '—' },
     { title: 'Mã TCKT', width: 120, render: (_, s) => s.financeCode ?? <Typography.Text type="warning">Chưa có</Typography.Text> },
     { title: 'Mức hưởng', width: 110, align: 'right', render: (_, s) => formatBonusRate(s.bonusRate) },
@@ -64,14 +64,15 @@ export function BonusStaffTab({ canManage }: { canManage: boolean }) {
     { title: 'Ngày nghỉ việc', width: 130, render: (_, s) => (s.terminationDate ? formatDate(s.terminationDate) : '—') },
     {
       title: 'Nhóm riêng',
-      width: 200,
+      width: 170,
       render: (_, s) => s.bonusGroupName ?? <Typography.Text type="secondary">Theo khoa/phòng</Typography.Text>,
     },
     ...(canManage
       ? [
           {
             title: '',
-            width: 80,
+            width: 90,
+            fixed: 'right' as const,
             render: (_: unknown, s: BonusStaff) => (
               <Button size="small" icon={<EditOutlined />} aria-label={`Sửa hồ sơ ${s.fullName}`} onClick={() => setEditing(s)}>
                 Sửa
@@ -120,7 +121,7 @@ export function BonusStaffTab({ canManage }: { canManage: boolean }) {
         columns={columns}
         dataSource={rows}
         loading={staff.isLoading}
-        scroll={{ x: 1300 }}
+        scroll={{ x: 1200 }}
         pagination={{ pageSize: 50, showSizeChanger: false, hideOnSinglePage: true, showTotal: (total) => `${total} người` }}
       />
       {editing ? <StaffModal staff={editing} groups={groups.data ?? []} onClose={() => setEditing(null)} /> : null}

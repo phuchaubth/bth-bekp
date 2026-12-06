@@ -213,7 +213,9 @@ internal sealed class MigraDocBonusPdfRenderer : IBonusPdfRenderer
         foreach (var line in lines)
         {
             var row = table.AddRow();
-            row.KeepWith = 0;
+
+            // Cả bảng tổng hợp nằm trên một trang (dòng đầu giữ các dòng sau đi cùng).
+            row.KeepWith = table.Rows.Count == 1 ? lines.Count - 1 : 0;
             row.Cells[0].AddParagraph(line.Label);
             var value = row.Cells[1].AddParagraph();
             value.Format.Alignment = ParagraphAlignment.Center;

@@ -995,6 +995,27 @@ Quyền chi tiết do nghiệp vụ kiểm tra: `attendance.self` (làm thêm gi
 
 Công của tôi (`GET /attendance/me`, mục 6n) không đổi; trang Công của tôi gọi thêm `GET /overtime/mine` để hiện làm thêm giờ của tôi.
 
+## 6s. Thu nhập tăng thêm, trang TH1 và TH2 (`/api/v1/attendance/bonus`, quyết định 81e)
+
+Xem (mọi `GET`, kể cả xuất file): `attendance.manage` (Phòng TCCB) hoặc `attendance.overview` (Ban Giám đốc); khác trả 403 `bonus.forbidden`. Ghi (lập, sửa, chốt, mở chốt, nhóm, hồ sơ, nhập Excel): chỉ `attendance.manage`, khác trả 403 `bonus.manage_only`. Mức hưởng là số từ 0 đến 1, hai chữ số thập phân (0,7 là 70%); số ngày tính theo nửa ngày. Phần mềm không tính tiền.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/attendance/bonus/options` | `year`, `month` (kỳ chấm công hiện tại), `periodStartDay`, `canManage` |
+| GET | `/attendance/bonus/months/{year}/{month}` | Trạng thái tháng: `fromDate`, `toDate`, `pending` (khoa/phòng chưa có bảng chấm công được Phòng TCCB duyệt), `changed` (khoa/phòng có bảng được duyệt sau lần lập gần nhất), `sheet` (null khi chưa lập): `status` (`Draft`, `Locked`), người và giờ lập, chốt, mở chốt, `unlockReason`, `pages` (`Th1`, `Th2`; mỗi trang có `groups` với các dòng và `summary`) |
+| POST | `/attendance/bonus/build` | `{ year, month }`: lập hoặc lập lại; giữ các chỗ đã sửa tay của người còn trên bảng. Còn khoa/phòng chưa duyệt trả 422 `bonus.pending`; không có ai trả 422 `bonus.empty`; bảng đã chốt trả 422 `bonus.locked` |
+| PUT | `/attendance/bonus/months/{year}/{month}/rows/{rowId}` | `{ rate, rateNote, excludedDays, excludedReason, note }`: mức hưởng khác số phần mềm tính phải có `rateNote`; số ngày khác số phần mềm tính phải có `excludedReason` (0 đến số ngày của kỳ, bội của 0,5); sai trả 400 `errors.<tên ô>`; 404 `bonus.row.not_found`; 422 `bonus.locked` |
+| POST | `/attendance/bonus/months/{year}/{month}/lock` | Chốt; còn khoa/phòng chưa duyệt trả 422 `bonus.pending`, có bảng chấm công duyệt sau lần lập trả 422 `bonus.changed` |
+| POST | `/attendance/bonus/months/{year}/{month}/unlock` | `{ reason }` bắt buộc (400 `errors.reason`); bảng chưa chốt trả 422 `bonus.not_locked` |
+| GET | `/attendance/bonus/months/{year}/{month}/export?format=` | `format=xlsx` (hai trang TH1, TH2) hoặc `pdf` (A4 dọc, chỗ ký Người lập, Phòng Tổ chức cán bộ, Giám đốc): `thu-nhap-tang-them-{năm}-{tháng}.xlsx|pdf`; bảng chưa chốt thì file ghi rõ chưa chốt và tên có `-chua-chot`; chưa lập trả 404 `bonus.not_found` |
+| GET, POST | `/attendance/bonus/groups` | Nhóm: `{ name, page, sortOrder, departmentIds, isActive }`; trùng tên hoặc khoa/phòng đã thuộc nhóm khác trả 400 `errors.name`, `errors.departmentIds` |
+| PUT, DELETE | `/attendance/bonus/groups/{id}` | Sửa, xóa; 404 `bonus.group.not_found`; còn người chọn làm nhóm riêng thì không xóa được (422 `bonus.group.in_use`) |
+| GET | `/attendance/bonus/staff` | Hồ sơ: `employeeCode`, `hireDate` (đặt ở hồ sơ phép năm), `financeCode`, `bonusRate`, `terminationDate`, `bonusGroupId`, `bonusGroupName` |
+| PUT | `/attendance/bonus/staff/{userId}` | `{ financeCode, bonusRate, terminationDate, bonusGroupId }`; Mã TCKT trùng người khác trả 400 `errors.financeCode`; 404 `bonus.staff.not_found` |
+| POST | `/attendance/bonus/staff/finance-codes/import` | `{ fileName, contentBase64, commit }`: file `.xlsx` tối đa 1 MB có cột **Mã nhân viên** và **Mã TCKT**; `commit=false` chỉ kiểm tra, trả `rows` (mã đang có, mã mới) và `errors` theo dòng; `commit=true` nhập tất cả hoặc không dòng nào (`imported`) |
+
+`GET /attendance/sheets/export` (mục 6n) thêm hai trang **TH1**, **TH2** sau trang Ký hiệu khi bảng thu nhập tăng thêm của tháng đã chốt. Ký hiệu chấm công (`/attendance/symbols`) thêm `fullPeriodBonusRate` (null hoặc 0 đến 1; chỉ nhận với ký hiệu thuộc `StudyNoWork`, `UnpaidLeave`, `SocialInsurance`): nghỉ cả kỳ bằng ký hiệu này thì hưởng mức đó, không trừ ngày.
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

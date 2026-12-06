@@ -125,6 +125,9 @@ public sealed class IncomeBonusDomainTests
         Assert.Null(result.LeftOn);
         Assert.Equal("Nghỉ không hưởng lương 1 ngày; Nghỉ thai sản hưởng BHXH 3 ngày; Mới vào làm từ 09/12/2026", result.Note);
 
+        // Ngày vào làm đã là ngày làm việc: chỉ trừ hai ngày trước đó.
+        Assert.Equal(2m, Compute(Profile(hired: D(9)), Week("X", "X", "X", "X", "X", null, null)).ExcludedDays);
+
         // Vào làm từ ngày đầu kỳ trở về trước: không phải mới vào làm.
         Assert.Null(Compute(Profile(hired: From), Week("X", "X", "X", "X", "X", null, null)).HiredOn);
     }
@@ -137,6 +140,11 @@ public sealed class IncomeBonusDomainTests
 
         // Từ thứ Năm 10/12: thứ Năm 2 buổi; thứ Sáu là ngày lễ giả lập, cuối tuần: không tính.
         Assert.Equal(new BonusComputation(0.7m, 1m, "Nghỉ việc từ 10/12/2026", false, null, D(10)), result);
+
+        // Nghỉ việc từ đúng ngày cuối kỳ (Chủ nhật): vẫn là nghỉ việc trong kỳ, không trọn kỳ nên thai sản tính theo ngày.
+        Assert.Equal(
+            new BonusComputation(1m, 5m, "Nghỉ thai sản hưởng BHXH 5 ngày; Nghỉ việc từ 13/12/2026", false, null, To),
+            Compute(Profile(left: To), Week("TS", "TS", "TS", "TS", "TS", null, null)));
 
         // Nghỉ việc sau cuối kỳ: không ghi, không trừ.
         Assert.Equal(
@@ -352,6 +360,9 @@ public sealed class IncomeBonusDomainTests
         Assert.Equal(
             "Số ngày không tính TNTT từ 0 đến 30, theo nửa ngày (ví dụ 1,5).",
             Assert.Throws<DomainException>(() => sheet.EditRow(id, 1m, null, 1.3m, "Sửa (giả lập)", null, Hr, Now)).Message);
+        Assert.Equal(
+            "Số ngày không tính TNTT từ 0 đến 30, theo nửa ngày (ví dụ 1,5).",
+            Assert.Throws<DomainException>(() => sheet.EditRow(id, 1m, null, 1.25m, "Sửa (giả lập)", null, Hr, Now)).Message);
         Assert.Equal(
             "Số ngày không tính TNTT từ 0 đến 30, theo nửa ngày (ví dụ 1,5).",
             Assert.Throws<DomainException>(() => sheet.EditRow(id, 1m, null, 30.5m, "Sửa (giả lập)", null, Hr, Now)).Message);
