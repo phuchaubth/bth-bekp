@@ -431,6 +431,111 @@ public sealed class BonusServiceTests
         Ok(await Bonus.UpdateRowAsync(2026, 12, row.Id, new(1m, null, 2m, null, "Sửa sau khi mở chốt (giả lập)"), None));
     }
 
+    // ----- Xuất Excel, PDF -----
+
+    [Fact]
+    public async Task Export_HrAndDirector_DraftMarked_LockedFileName_DocumentFollowsSheet_OthersForbidden()
+    {
+        var (_, contract, _) = await CreateGroupsAsync();
+        Profile(_nurse, "NV-002");
+        Profile(_doctor, "NV-003").UpdateBonus("TC-003", 0.7m, null, contract.Id, D(12, 3), _ctx.Clock.UtcNow);
+        ActAs(_hr);
+        Fails(await Bonus.ExportAsync(2026, 12, "xlsx", None), ErrorType.NotFound, "bonus.not_found");
+        await ApproveStandardSheetsAsync();
+        ActAs(_hr);
+        Ok(await Bonus.BuildAsync(December, None));
+        Assert.Equal("format", Field(Fail(await Bonus.ExportAsync(2026, 12, "docx", None))));
+        Assert.Equal("format", Field(Fail(await Bonus.ExportAsync(2026, 12, null, None))));
+
+        // Bảng chưa chốt: vẫn xuất được, tên file và dòng chữ đỏ ghi rõ chưa chốt.
+        var draft = Ok(await Bonus.ExportAsync(2026, 12, "XLSX", None));
+        Assert.Equal((BonusService.XlsxContentType, "thu-nhap-tang-them-2026-12-chua-chot.xlsx"), (draft.ContentType, draft.FileName));
+        Assert.Equal("xlsx-giả lập"u8.ToArray(), draft.Content);
+        var document = Assert.Single(_ctx.BonusWorkbook.Documents);
+        Assert.Equal(BonusService.DraftStatusText, document.StatusText);
+        Assert.Equal((2026, 12, D(11, 21), D(12, 20)), (document.Year, document.Month, document.FromDate, document.ToDate));
+        Assert.Equal(["NGƯỜI LẬP", "PHÒNG TỔ CHỨC CÁN BỘ", "GIÁM ĐỐC"], document.Signers);
+        Assert.Equal("In lúc 09:00 03/12/2026 · tccb.tntt Demo", document.PrintedText);
+        Assert.Equal(2, document.Notes.Count);
+        Assert.Equal(
+            [("TH1", "BẢNG TỔNG HỢP THU NHẬP TĂNG THÊM THÁNG 12/2026 (TH1)"), ("TH2", "BẢNG TỔNG HỢP THU NHẬP TĂNG THÊM THÁNG 12/2026 (TH2)")],
+            document.Pages.Select(p => (p.SheetName, p.Title)));
+        var th1 = document.Pages[0];
+        Assert.Equal(["Khối lâm sàng (giả lập)", "Nhân viên hợp đồng (giả lập)"], th1.Groups.Select(g => g.Name));
+        Assert.Equal(
+            new BonusDocumentRow(2, _nurse.FullName, "Khoa Nội (giả lập)", "NV-002", null, 1m, 2m, "Nghỉ không hưởng lương 2 ngày"),
+            th1.Groups[0].Rows[1]);
+        Assert.Equal(new BonusDocumentRow(1, _doctor.FullName, "Khoa Nội (giả lập)", "NV-003", "TC-003", 0.7m, 0m, null), Assert.Single(th1.Groups[1].Rows));
+        Assert.Equal(
+            [
+                new BonusDocumentSummaryLine("Tổng số người", 3, true),
+                new BonusDocumentSummaryLine("Số người hưởng mức 100%", 2),
+                new BonusDocumentSummaryLine("Số người hưởng mức 70%", 1),
+                new BonusDocumentSummaryLine("Số người có ngày không tính thu nhập tăng thêm", 1),
+                new BonusDocumentSummaryLine("Tổng số ngày không tính thu nhập tăng thêm", 2m),
+                new BonusDocumentSummaryLine("Số người mới vào làm trong kỳ", 0),
+                new BonusDocumentSummaryLine("Số người nghỉ việc trong kỳ", 0),
+            ],
+            th1.Summary);
+        Assert.Contains(new BonusDocumentSummaryLine("Số người hưởng mức 50%", 1), document.Pages[1].Summary);
+        Assert.Null(await Bonus.LockedDocumentAsync(2026, 12, None));
+
+        // Đã chốt: Ban Giám đốc in PDF, không còn dòng chưa chốt.
+        Ok(await Bonus.LockAsync(2026, 12, None));
+        ActAs(_director);
+        var pdf = Ok(await Bonus.ExportAsync(2026, 12, "pdf", None));
+        Assert.Equal(("application/pdf", "thu-nhap-tang-them-2026-12.pdf"), (pdf.ContentType, pdf.FileName));
+        Assert.Null(Assert.Single(_ctx.BonusPdf.Documents).StatusText);
+        Assert.Equal("In lúc 09:00 03/12/2026 · giamdoc.tntt Demo", _ctx.BonusPdf.Documents[0].PrintedText);
+        Assert.Equal(["TH1", "TH2"], (await Bonus.LockedDocumentAsync(2026, 12, None))!.Pages.Select(p => p.SheetName));
+        Assert.Null(await Bonus.LockedDocumentAsync(2026, 11, None));
+
+        foreach (var user in new[] { _wardKeeper, _nurse })
+        {
+            ActAs(user);
+            Fails(await Bonus.ExportAsync(2026, 12, "xlsx", None), ErrorType.Forbidden, "bonus.forbidden");
+            Assert.Null(await Bonus.LockedDocumentAsync(2026, 12, None));
+        }
+
+        Assert.Single(_ctx.BonusWorkbook.Documents);
+        Assert.Single(_ctx.BonusPdf.Documents);
+    }
+
+    [Fact]
+    public async Task TimesheetMonthExport_AddsTh1Th2OnlyWhenLocked_AndOnlyForThoseWhoMayViewBonus()
+    {
+        await CreateGroupsAsync();
+        await ApproveStandardSheetsAsync();
+        var exports = _ctx.CreateAttendanceExportService();
+        ActAs(_hr);
+        Ok(await Bonus.BuildAsync(December, None));
+
+        Ok(await exports.ExportMonthAsync(2026, 12, None));
+        Assert.Null(_ctx.AttendanceWorkbooks.Last!.Bonus);
+
+        Ok(await Bonus.LockAsync(2026, 12, None));
+        Ok(await exports.ExportMonthAsync(2026, 12, None));
+        var workbook = _ctx.AttendanceWorkbooks.Last!;
+        Assert.Equal(2, workbook.Blocks.Count);
+        Assert.Equal(["TH1", "TH2"], workbook.Bonus!.Pages.Select(p => p.SheetName));
+        Assert.Null(workbook.Bonus.StatusText);
+
+        // File của một khoa không có TH1, TH2; người chấm công của khoa tải các bảng mình xem được cũng không có.
+        Ok(await exports.ExportSheetAsync(_ward.Id, 2026, 12, None));
+        Assert.Null(_ctx.AttendanceWorkbooks.Last!.Bonus);
+        ActAs(_wardKeeper);
+        Ok(await exports.ExportMonthAsync(2026, 12, None));
+        Assert.Null(_ctx.AttendanceWorkbooks.Last!.Bonus);
+    }
+
+    [Theory]
+    [InlineData("1", "100%")]
+    [InlineData("0.7", "70%")]
+    [InlineData("0.125", "12,5%")]
+    [InlineData("0", "0%")]
+    public void RateText_VietnamesePercent(string rate, string expected) =>
+        Assert.Equal(expected, BonusService.RateText(decimal.Parse(rate, System.Globalization.CultureInfo.InvariantCulture)));
+
     // ----- Nhóm -----
 
     [Fact]

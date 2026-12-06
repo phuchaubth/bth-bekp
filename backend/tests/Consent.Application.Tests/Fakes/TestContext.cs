@@ -521,10 +521,17 @@ internal sealed class AppTestContext
         new InMemoryDepartmentRepository(Store),
         new InMemoryUserRepository(Store),
         new InMemorySystemSettingRepository(Store),
+        CreateSettingsService(),
         TabularReader,
+        BonusWorkbook,
+        BonusPdf,
         Store,
         CurrentUser,
         Clock);
+
+    public CapturingBonusPdf BonusPdf { get; } = new();
+
+    public CapturingBonusWorkbook BonusWorkbook { get; } = new();
 
     public CapturingAttendanceWorkbookWriter AttendanceWorkbooks { get; } = new();
 
@@ -533,6 +540,7 @@ internal sealed class AppTestContext
         new InMemoryAttendanceRepository(Store),
         new InMemoryDepartmentRepository(Store),
         CreateSettingsService(),
+        CreateBonusService(),
         AttendanceWorkbooks);
 
     public PersonnelService CreatePersonnelService() => new(

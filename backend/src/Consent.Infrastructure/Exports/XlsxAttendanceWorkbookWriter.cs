@@ -58,6 +58,9 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
     private const string RelNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private const string PackageRelNs = "http://schemas.openxmlformats.org/package/2006/relationships";
 
+    /// <summary>Định dạng số ngày không tính thu nhập tăng thêm như mẫu: hai chữ số thập phân, số 0 hiện dấu gạch.</summary>
+    internal const string BonusDaysFormat = "_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-";
+
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     private static readonly DateOnly ExcelEpoch = new(1899, 12, 30);
@@ -113,6 +116,28 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         LegendCode = 29,
         LegendText = 30,
         HeaderBlank = 31,
+
+        // Trang TH1, TH2 (thu nhập tăng thêm, quyết định 81e).
+        BonusUnit = 32,
+        BonusUnitBold = 33,
+        BonusTitle = 34,
+        BonusLine = 35,
+        BonusStatus = 36,
+        BonusGroup = 37,
+        BonusHeader = 38,
+        BonusHeaderPlain = 39,
+        BonusStt = 40,
+        BonusText = 41,
+        BonusCenter = 42,
+        BonusRate = 43,
+        BonusDays = 44,
+        BonusPlain = 45,
+        BonusSummaryLabel = 46,
+        BonusSummaryValue = 47,
+        BonusSummaryValueBold = 48,
+        BonusNote = 49,
+        BonusDate = 50,
+        BonusEmpty = 51,
     }
 
     internal sealed record TotalColumn(TotalKind Kind, AttendanceCategory? Category, string Header, Func<AttendanceTotals, decimal> Value);
@@ -135,6 +160,18 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         public List<int> PageBreaks { get; } = [];
 
         public double[] Widths { get; init; } = [];
+
+        /// <summary>Cột ẩn (đánh số từ 0).</summary>
+        public IReadOnlySet<int> HiddenColumns { get; init; } = new HashSet<int>();
+
+        /// <summary>Tắt đường lưới: chỉ bảng có viền như bản in.</summary>
+        public bool HideGridLines { get; init; }
+
+        /// <summary>Lề in (inch): trái, phải, trên, dưới; null là lề mặc định của bảng chấm công.</summary>
+        public (double Left, double Right, double Top, double Bottom)? Margins { get; init; }
+
+        /// <summary>Chân trang in (mã chân trang của Excel); null là không có.</summary>
+        public string? Footer { get; init; }
 
         public Cell? Get(int row, int column) =>
             Rows.TryGetValue(row, out var cells) && cells.TryGetValue(column, out var cell) ? cell : null;
@@ -182,26 +219,66 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         var (main, positions) = Layout(workbook);
         var legend = SymbolLayout(workbook);
         var single = workbook.Blocks.Count == 1;
+        // Một khoa: cố định cột Stt, Họ tên và các dòng tiêu đề; nhiều khoa: chỉ cố định hai cột đầu.
+        var freezeRows = single ? positions[0].FirstStaffRow - 1 : 0;
+        var parts = new List<SheetPart>
+        {
+            new(SheetName, main, FreezeColumns: 2, freezeRows, LandscapeA3: true),
+            new(SymbolSheetName, legend, FreezeColumns: 0, FreezeRows: 2, LandscapeA3: false),
+        };
+        var names = new List<DefinedName>();
+        if (single)
+        {
+            names.Add(new DefinedName(
+                "_xlnm.Print_Titles",
+                0,
+                string.Create(CultureInfo.InvariantCulture, $"'{SheetName}'!${positions[0].Top + 4}:${positions[0].FirstStaffRow - 1}")));
+        }
+
+        if (workbook.Bonus is { } bonus)
+        {
+            XlsxBonusWorkbookWriter.AddSheets(bonus, parts, names);
+        }
+
+        return WritePackage(parts, names);
+    }
+
+    /// <summary>Một trang tính của file: tên, nội dung, cột và dòng cố định, khổ in (A3 ngang hoặc A4 dọc).</summary>
+    internal sealed record SheetPart(string Name, SheetModel Model, int FreezeColumns, int FreezeRows, bool LandscapeA3);
+
+    /// <summary>Tên định nghĩa của một trang tính (in lặp tiêu đề, vùng in); <paramref name="SheetIndex"/> đánh số từ 0.</summary>
+    internal sealed record DefinedName(string Name, int SheetIndex, string Value);
+
+    /// <summary>Ghi file .xlsx gồm các trang tính theo thứ tự, dùng chung bảng kiểu ô của bảng chấm công.</summary>
+    internal static byte[] WritePackage(IReadOnlyList<SheetPart> parts, IReadOnlyList<DefinedName> names)
+    {
+        const string worksheet = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8))
         {
-            WritePart(zip, "[Content_Types].xml", WriteContentTypes);
+            WritePart(zip, "[Content_Types].xml", w => WriteContentTypes(w, parts.Count));
             WritePart(zip, "_rels/.rels", w => WriteRelationships(w,
                 ("rId1", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "xl/workbook.xml")));
             WritePart(zip, "xl/_rels/workbook.xml.rels", w => WriteRelationships(w,
-                ("rId1", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet", "worksheets/sheet1.xml"),
-                ("rId2", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet", "worksheets/sheet2.xml"),
-                ("rId3", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles", "styles.xml")));
-            WritePart(zip, "xl/workbook.xml", w => WriteWorkbook(w, single ? positions[0] : null));
+            [
+                .. parts.Select((_, i) => (Id(i + 1), worksheet, Number(i + 1, "worksheets/sheet", ".xml"))),
+                (Id(parts.Count + 1), "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles", "styles.xml"),
+            ]));
+            WritePart(zip, "xl/workbook.xml", w => WriteWorkbook(w, parts, names));
             WritePart(zip, "xl/styles.xml", WriteStyles);
-
-            // Một khoa: cố định cột Stt, Họ tên và các dòng tiêu đề; nhiều khoa: chỉ cố định hai cột đầu.
-            var freezeRows = single ? positions[0].FirstStaffRow - 1 : 0;
-            WritePart(zip, "xl/worksheets/sheet1.xml", w => WriteSheet(w, main, freezeColumns: 2, freezeRows, landscapeA3: true));
-            WritePart(zip, "xl/worksheets/sheet2.xml", w => WriteSheet(w, legend, freezeColumns: 0, freezeRows: 2, landscapeA3: false));
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                WritePart(zip, Number(i + 1, "xl/worksheets/sheet", ".xml"), w => WriteSheet(w, part));
+            }
         }
 
         return output.ToArray();
+
+        static string Id(int index) => Number(index, "rId", string.Empty);
+
+        static string Number(int index, string before, string after) =>
+            string.Create(CultureInfo.InvariantCulture, $"{before}{index}{after}");
     }
 
     /// <summary>Trang "Bảng chấm công": các khối khoa/phòng liên tiếp; tách riêng để test xem được nội dung.</summary>
@@ -399,11 +476,12 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
 
     private static string Text(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-    private static string Ref(int row, int column) =>
+    internal static string Ref(int row, int column) =>
         string.Create(CultureInfo.InvariantCulture, $"{XlsxTabularFileWriter.ColumnName(column)}{row}");
 
-    private static void WriteSheet(XmlWriter w, SheetModel sheet, int freezeColumns, int freezeRows, bool landscapeA3)
+    private static void WriteSheet(XmlWriter w, SheetPart part)
     {
+        var (sheet, freezeColumns, freezeRows, landscapeA3) = (part.Model, part.FreezeColumns, part.FreezeRows, part.LandscapeA3);
         w.WriteStartDocument(standalone: true);
         w.WriteStartElement("worksheet", MainNs);
         w.WriteAttributeString("xmlns", "r", null, RelNs);
@@ -416,6 +494,11 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
 
         w.WriteStartElement("sheetViews");
         w.WriteStartElement("sheetView");
+        if (sheet.HideGridLines)
+        {
+            w.WriteAttributeString("showGridLines", "0");
+        }
+
         w.WriteAttributeString("zoomScale", landscapeA3 ? "85" : "100");
         w.WriteAttributeString("workbookViewId", "0");
         if (freezeColumns > 0 || freezeRows > 0)
@@ -453,6 +536,11 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
             w.WriteAttributeString("max", (i + 1).ToString(CultureInfo.InvariantCulture));
             w.WriteAttributeString("width", sheet.Widths[i].ToString("0.##", CultureInfo.InvariantCulture));
             w.WriteAttributeString("customWidth", "1");
+            if (sheet.HiddenColumns.Contains(i))
+            {
+                w.WriteAttributeString("hidden", "1");
+            }
+
             w.WriteEndElement();
         }
 
@@ -494,7 +582,11 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         }
 
         w.WriteStartElement("pageMargins");
-        foreach (var (name, value) in new[] { ("left", "0.25"), ("right", "0.25"), ("top", "0.3"), ("bottom", "0.3"), ("header", "0.2"), ("footer", "0.2") })
+        var (left, right, top, bottom) = sheet.Margins ?? (0.25, 0.25, 0.3, 0.3);
+        foreach (var (name, value) in new[]
+                 {
+                     ("left", Inch(left)), ("right", Inch(right)), ("top", Inch(top)), ("bottom", Inch(bottom)), ("header", "0.2"), ("footer", "0.2"),
+                 })
         {
             w.WriteAttributeString(name, value);
         }
@@ -508,6 +600,13 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         w.WriteAttributeString("fitToWidth", "1");
         w.WriteAttributeString("fitToHeight", "0");
         w.WriteEndElement();
+
+        if (sheet.Footer is { Length: > 0 } footer)
+        {
+            w.WriteStartElement("headerFooter");
+            w.WriteElementString("oddFooter", MainNs, footer);
+            w.WriteEndElement();
+        }
 
         if (sheet.PageBreaks.Count > 0)
         {
@@ -530,6 +629,8 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         w.WriteEndElement(); // worksheet
         w.WriteEndDocument();
     }
+
+    private static string Inch(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
     private static void WriteCell(XmlWriter w, string reference, Cell cell)
     {
@@ -570,30 +671,35 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
     }
 
     /// <summary>Hai trang tính; một khoa thì in lặp các dòng tiêu đề bảng ở mỗi trang; Excel tính lại công thức khi mở file.</summary>
-    private static void WriteWorkbook(XmlWriter w, BlockPosition? single)
+    private static void WriteWorkbook(XmlWriter w, IReadOnlyList<SheetPart> parts, IReadOnlyList<DefinedName> names)
     {
         w.WriteStartDocument(standalone: true);
         w.WriteStartElement("workbook", MainNs);
         w.WriteAttributeString("xmlns", "r", null, RelNs);
         w.WriteStartElement("sheets");
-        foreach (var (name, index) in new[] { (SheetName, 1), (SymbolSheetName, 2) })
+        for (var i = 0; i < parts.Count; i++)
         {
+            var index = (i + 1).ToString(CultureInfo.InvariantCulture);
             w.WriteStartElement("sheet");
-            w.WriteAttributeString("name", name);
-            w.WriteAttributeString("sheetId", index.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("id", RelNs, $"rId{index}");
+            w.WriteAttributeString("name", parts[i].Name);
+            w.WriteAttributeString("sheetId", index);
+            w.WriteAttributeString("id", RelNs, "rId" + index);
             w.WriteEndElement();
         }
 
         w.WriteEndElement();
-        if (single is not null)
+        if (names.Count > 0)
         {
             w.WriteStartElement("definedNames");
-            w.WriteStartElement("definedName");
-            w.WriteAttributeString("name", "_xlnm.Print_Titles");
-            w.WriteAttributeString("localSheetId", "0");
-            w.WriteString(string.Create(CultureInfo.InvariantCulture, $"'{SheetName}'!${single.Top + 4}:${single.FirstStaffRow - 1}"));
-            w.WriteEndElement();
+            foreach (var name in names)
+            {
+                w.WriteStartElement("definedName");
+                w.WriteAttributeString("name", name.Name);
+                w.WriteAttributeString("localSheetId", name.SheetIndex.ToString(CultureInfo.InvariantCulture));
+                w.WriteString(name.Value);
+                w.WriteEndElement();
+            }
+
             w.WriteEndElement();
         }
 
@@ -605,7 +711,7 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         w.WriteEndDocument();
     }
 
-    private static void WriteContentTypes(XmlWriter w)
+    private static void WriteContentTypes(XmlWriter w, int sheets)
     {
         const string ns = "http://schemas.openxmlformats.org/package/2006/content-types";
         w.WriteStartDocument(standalone: true);
@@ -622,13 +728,15 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
             w.WriteEndElement();
         }
 
-        foreach (var (part, type) in new[]
-                 {
-                     ("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"),
-                     ("/xl/styles.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"),
-                     ("/xl/worksheets/sheet1.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"),
-                     ("/xl/worksheets/sheet2.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"),
-                 })
+        (string Part, string Type)[] overrides =
+        [
+            ("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"),
+            ("/xl/styles.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"),
+            .. Enumerable.Range(1, sheets).Select(i => (
+                string.Create(CultureInfo.InvariantCulture, $"/xl/worksheets/sheet{i}.xml"),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml")),
+        ];
+        foreach (var (part, type) in overrides)
         {
             w.WriteStartElement("Override", ns);
             w.WriteAttributeString("PartName", part);
@@ -668,24 +776,33 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         w.WriteStartElement("styleSheet", MainNs);
 
         w.WriteStartElement("numFmts");
-        w.WriteAttributeString("count", "1");
-        w.WriteStartElement("numFmt");
-        w.WriteAttributeString("numFmtId", "164");
-        w.WriteAttributeString("formatCode", "dd/mm");
-        w.WriteEndElement();
+        w.WriteAttributeString("count", "2");
+        foreach (var (id, code) in new[] { ("164", "dd/mm"), ("165", BonusDaysFormat) })
+        {
+            w.WriteStartElement("numFmt");
+            w.WriteAttributeString("numFmtId", id);
+            w.WriteAttributeString("formatCode", code);
+            w.WriteEndElement();
+        }
+
         w.WriteEndElement();
 
-        var fonts = new (double Size, bool Bold, bool Italic)[]
+        var fonts = new (double Size, bool Bold, bool Italic, string? Color)[]
         {
-            (11, false, false), (14, true, false), (18, true, false), (9, false, true), (7, true, false), (9, true, false), (6, true, false),
-            (6, false, false), (8, false, false), (7, false, false), (9, false, false), (11, true, false), (10, false, true), (12, true, false),
-            (10, true, false), (10, false, false),
+            (11, false, false, null), (14, true, false, null), (18, true, false, null), (9, false, true, null), (7, true, false, null),
+            (9, true, false, null), (6, true, false, null), (6, false, false, null), (8, false, false, null), (7, false, false, null),
+            (9, false, false, null), (11, true, false, null), (10, false, true, null), (12, true, false, null), (10, true, false, null),
+            (10, false, false, null),
+
+            // Trang TH1, TH2: 16 thường 12, 17 đậm 17 (tên bảng), 18 thường 14, 19 đậm 12 đỏ (chưa chốt), 20 thường 13, 21 đậm 13, 22 nghiêng 11.
+            (12, false, false, null), (17, true, false, null), (14, false, false, null), (12, true, false, "FFB42318"), (13, false, false, null),
+            (13, true, false, null), (11, false, true, null),
         };
         w.WriteStartElement("fonts");
         w.WriteAttributeString("count", fonts.Length.ToString(CultureInfo.InvariantCulture));
-        foreach (var (size, bold, italic) in fonts)
+        foreach (var (size, bold, italic, color) in fonts)
         {
-            WriteFont(w, size, bold, italic);
+            WriteFont(w, size, bold, italic, color);
         }
 
         w.WriteEndElement();
@@ -770,6 +887,26 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
             (14, 0, 1, 0, "center", false), // LegendCode
             (15, 0, 1, 0, "left", true), // LegendText
             (0, 0, 1, 0, null, false), // HeaderBlank
+            (16, 0, 0, 0, "center", true), // BonusUnit
+            (13, 0, 0, 0, "center", true), // BonusUnitBold
+            (17, 0, 0, 0, "center", true), // BonusTitle
+            (18, 0, 0, 0, "center", true), // BonusLine
+            (19, 0, 0, 0, "center", true), // BonusStatus
+            (1, 0, 1, 0, "left", true), // BonusGroup
+            (14, 0, 1, 0, "center", true), // BonusHeader
+            (15, 0, 0, 0, "center", true), // BonusHeaderPlain
+            (0, 0, 1, 0, "center", false), // BonusStt
+            (0, 0, 1, 0, "left", true), // BonusText
+            (0, 0, 1, 0, "center", true), // BonusCenter
+            (0, 0, 1, 9, "center", false), // BonusRate
+            (0, 0, 1, 165, "center", false), // BonusDays
+            (0, 0, 0, 0, "center", false), // BonusPlain
+            (16, 0, 1, 0, "left", true), // BonusSummaryLabel
+            (20, 0, 1, 0, "center", false), // BonusSummaryValue
+            (21, 0, 1, 0, "center", false), // BonusSummaryValueBold
+            (16, 0, 0, 0, "left", true), // BonusNote
+            (22, 0, 0, 0, "center", false), // BonusDate
+            (22, 0, 1, 0, "center", false), // BonusEmpty
         };
         w.WriteStartElement("cellXfs");
         w.WriteAttributeString("count", xfs.Length.ToString(CultureInfo.InvariantCulture));
@@ -792,7 +929,7 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
         w.WriteEndElement();
         w.WriteEndDocument();
 
-        static void WriteFont(XmlWriter w, double size, bool bold, bool italic)
+        static void WriteFont(XmlWriter w, double size, bool bold, bool italic, string? color)
         {
             w.WriteStartElement("font");
             foreach (var (on, name) in new[] { (bold, "b"), (italic, "i") })
@@ -807,6 +944,13 @@ internal sealed class XlsxAttendanceWorkbookWriter : IAttendanceWorkbookWriter
             w.WriteStartElement("sz");
             w.WriteAttributeString("val", size.ToString(CultureInfo.InvariantCulture));
             w.WriteEndElement();
+            if (color is not null)
+            {
+                w.WriteStartElement("color");
+                w.WriteAttributeString("rgb", color);
+                w.WriteEndElement();
+            }
+
             w.WriteStartElement("name");
             w.WriteAttributeString("val", "Times New Roman");
             w.WriteEndElement();

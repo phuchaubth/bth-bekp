@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
         services.AddSingleton<IOvertimeSummaryPdfRenderer, MigraDocOvertimeSummaryPdfRenderer>();
         services.AddSingleton<IOvertimeSummaryWorkbookWriter, XlsxOvertimeSummaryWriter>();
+        services.AddSingleton<IBonusWorkbookWriter, XlsxBonusWorkbookWriter>();
+        services.AddSingleton<IBonusPdfRenderer, MigraDocBonusPdfRenderer>();
         services.AddSingleton<IDocumentStore, EncryptedFileDocumentStore>();
         services.AddSingleton<ITabularFileWriter, XlsxTabularFileWriter>();
         services.AddSingleton<ITabularFileWriter, CsvTabularFileWriter>();

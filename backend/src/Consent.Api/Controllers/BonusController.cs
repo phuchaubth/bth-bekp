@@ -51,6 +51,15 @@ public sealed class BonusController(BonusService bonus) : ControllerBase
     public async Task<IActionResult> Unlock(int year, int month, [FromBody] BonusUnlockRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await bonus.UnlockAsync(year, month, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Xuất bảng của tháng: Excel theo mẫu (trang tính TH1, TH2) hoặc PDF có chỗ ký; Phòng TCCB và Ban Giám đốc.</summary>
+    [HttpGet("months/{year:int}/{month:int}/export")]
+    public async Task<IActionResult> Export(int year, int month, [FromQuery] string? format, CancellationToken cancellationToken)
+    {
+        var result = await bonus.ExportAsync(year, month, format, cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, file.ContentType, file.FileName));
+    }
+
     /// <summary>Các nhóm (tên, trang TH1/TH2, thứ tự, khoa/phòng mặc định, số người chọn làm nhóm riêng).</summary>
     [HttpGet("groups")]
     public async Task<IActionResult> Groups(CancellationToken cancellationToken) =>

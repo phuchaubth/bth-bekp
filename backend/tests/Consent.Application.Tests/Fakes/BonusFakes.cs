@@ -93,3 +93,27 @@ internal sealed class InMemoryBonusRepository(InMemoryStore store) : IBonusRepos
         }
     }
 }
+
+/// <summary>Giữ lại bảng thu nhập tăng thêm được in PDF; trả về nội dung giả.</summary>
+internal sealed class CapturingBonusPdf : IBonusPdfRenderer
+{
+    public List<BonusDocument> Documents { get; } = [];
+
+    public byte[] Render(BonusDocument document)
+    {
+        Documents.Add(document);
+        return "%PDF-giả lập"u8.ToArray();
+    }
+}
+
+/// <summary>Giữ lại bảng thu nhập tăng thêm được xuất Excel; trả về nội dung giả.</summary>
+internal sealed class CapturingBonusWorkbook : IBonusWorkbookWriter
+{
+    public List<BonusDocument> Documents { get; } = [];
+
+    public byte[] Write(BonusDocument document)
+    {
+        Documents.Add(document);
+        return "xlsx-giả lập"u8.ToArray();
+    }
+}

@@ -26,7 +26,10 @@ public sealed partial class BonusService(
     IDepartmentRepository departments,
     IUserRepository users,
     ISystemSettingRepository settings,
+    SettingsService hospital,
     ITabularFileReader reader,
+    IBonusWorkbookWriter workbook,
+    IBonusPdfRenderer pdf,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock)

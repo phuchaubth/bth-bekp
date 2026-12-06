@@ -14,14 +14,16 @@ public interface IAttendanceWorkbookWriter
 
 /// <summary>
 /// Dữ liệu file Excel bảng chấm công: tên đơn vị (Cấu hình hệ thống), tháng, mỗi khoa/phòng một khối, danh mục ký hiệu (cả ký hiệu đã
-/// ngưng dùng: công thức cột tổng đếm theo nhóm của mọi ký hiệu, như cách phần mềm tính tổng).
+/// ngưng dùng: công thức cột tổng đếm theo nhóm của mọi ký hiệu, như cách phần mềm tính tổng). <paramref name="Bonus"/>: bảng thu nhập
+/// tăng thêm đã chốt của tháng, thêm thành trang tính TH1, TH2 (file toàn viện, người xuất được xem thu nhập tăng thêm).
 /// </summary>
 public sealed record AttendanceWorkbook(
     string HospitalName,
     int Year,
     int Month,
     IReadOnlyList<AttendanceWorkbookBlock> Blocks,
-    IReadOnlyList<AttendanceWorkbookSymbol> Symbols);
+    IReadOnlyList<AttendanceWorkbookSymbol> Symbols,
+    BonusDocument? Bonus = null);
 
 /// <summary>Khối một khoa/phòng: ngày của kỳ (loại ngày để tô cuối tuần, ngày lễ), dòng nhân viên theo thứ tự trên bảng.</summary>
 public sealed record AttendanceWorkbookBlock(
@@ -47,6 +49,7 @@ public sealed class AttendanceExportService(
     IAttendanceRepository repository,
     IDepartmentRepository departments,
     SettingsService settings,
+    BonusService bonus,
     IAttendanceWorkbookWriter writer)
 {
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -90,11 +93,13 @@ public sealed class AttendanceExportService(
             return Error.BusinessRule("attendance.export.empty", $"Tháng {month}/{year} chưa có khoa/phòng nào tạo bảng chấm công.");
         }
 
-        return await FileAsync(sheets, year, month, $"bang-cham-cong-{Period(year, month)}.xlsx", cancellationToken).ConfigureAwait(false);
+        var th = await bonus.LockedDocumentAsync(year, month, cancellationToken).ConfigureAwait(false);
+        return await FileAsync(sheets, year, month, $"bang-cham-cong-{Period(year, month)}.xlsx", cancellationToken, th).ConfigureAwait(false);
     }
 
     private async Task<Result<AttendanceExportFile>> FileAsync(
-        IReadOnlyList<AttendanceSheetDto> sheets, int year, int month, string fileName, CancellationToken cancellationToken)
+        IReadOnlyList<AttendanceSheetDto> sheets, int year, int month, string fileName, CancellationToken cancellationToken,
+        BonusDocument? th = null)
     {
         var symbols = await repository.ListSymbolsAsync(cancellationToken).ConfigureAwait(false);
         var catalog = new AttendanceSymbolCatalog(symbols);
@@ -115,7 +120,8 @@ public sealed class AttendanceExportService(
             year,
             month,
             [.. blocks],
-            [.. symbols.Select(s => new AttendanceWorkbookSymbol(s.Code, s.Name, s.Category, s.Hazard, s.IsActive))]));
+            [.. symbols.Select(s => new AttendanceWorkbookSymbol(s.Code, s.Name, s.Category, s.Hazard, s.IsActive))],
+            th));
         return new AttendanceExportFile(content, ContentType, fileName);
     }
 

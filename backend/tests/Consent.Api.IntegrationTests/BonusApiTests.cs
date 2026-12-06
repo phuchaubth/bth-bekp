@@ -100,6 +100,20 @@ public sealed class BonusApiTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static string FieldError(JsonElement problem, string field) => problem.GetProperty("errors").GetProperty(field)[0].GetString()!;
 
+    private async Task<HttpResponseMessage> DownloadAsync(string url, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await _client.SendAsync(request);
+    }
+
+    private static string[] SheetNames(byte[] workbook)
+    {
+        using var zip = new ZipArchive(new MemoryStream(workbook), ZipArchiveMode.Read);
+        using var stream = zip.GetEntry("xl/workbook.xml")!.Open();
+        return [.. System.Xml.Linq.XDocument.Load(stream).Descendants().Where(e => e.Name.LocalName == "sheet").Select(e => e.Attribute("name")!.Value)];
+    }
+
     private async Task ExecuteAsync(string sqlText)
     {
         await using var connection = new SqlConnection(_factory.ConnectionString);
@@ -270,6 +284,36 @@ public sealed class BonusApiTests(SqlServerFixture sql) : IAsyncLifetime
         var viewed = await OkAsync(HttpMethod.Get, $"{Bonus}/months/2027/3", director);
         Assert.Equal(("Locked", false, 0.5m), (viewed.GetProperty("sheet").GetProperty("status").GetString(), viewed.GetProperty("canManage").GetBoolean(),
             RowOf(viewed, nurseId).GetProperty("excludedDays").GetDecimal()));
+        // Xuất: Excel hai trang tính TH1, TH2; PDF; file bảng chấm công toàn viện có thêm TH1, TH2 khi đã chốt (người chấm công khoa thì không).
+        await FailAsync(HttpStatusCode.Forbidden, HttpMethod.Get, $"{Bonus}/months/2027/3/export?format=xlsx", nurse);
+        Assert.Equal("Chọn định dạng xlsx hoặc pdf.", FieldError(await FailAsync(HttpStatusCode.BadRequest, HttpMethod.Get, $"{Bonus}/months/2027/3/export", hr), "format"));
+        await FailAsync(HttpStatusCode.NotFound, HttpMethod.Get, $"{Bonus}/months/2027/2/export?format=pdf", director);
+        using (var excel = await DownloadAsync($"{Bonus}/months/2027/3/export?format=xlsx", director))
+        {
+            Assert.Equal(HttpStatusCode.OK, excel.StatusCode);
+            Assert.Equal("thu-nhap-tang-them-2027-03.xlsx", excel.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+            Assert.True(excel.Headers.CacheControl?.NoStore);
+            Assert.Equal(["TH1", "TH2"], SheetNames(await excel.Content.ReadAsByteArrayAsync()));
+        }
+
+        using (var pdf = await DownloadAsync($"{Bonus}/months/2027/3/export?format=pdf", hr))
+        {
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("thu-nhap-tang-them-2027-03.pdf", pdf.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+            Assert.Equal("%PDF"u8.ToArray(), (await pdf.Content.ReadAsByteArrayAsync())[..4]);
+        }
+
+        using (var all = await DownloadAsync("/api/v1/attendance/sheets/export?year=2027&month=3", hr))
+        {
+            Assert.Equal(["Bảng chấm công", "Ký hiệu", "TH1", "TH2"], SheetNames(await all.Content.ReadAsByteArrayAsync()));
+        }
+
+        using (var own = await DownloadAsync("/api/v1/attendance/sheets/export?year=2027&month=3", wardKeeper))
+        {
+            Assert.Equal(["Bảng chấm công", "Ký hiệu"], SheetNames(await own.Content.ReadAsByteArrayAsync()));
+        }
+
         await FailAsync(HttpStatusCode.BadRequest, HttpMethod.Post, $"{Bonus}/months/2027/3/unlock", hr, new { reason = " " });
         var unlocked = (await OkAsync(HttpMethod.Post, $"{Bonus}/months/2027/3/unlock", hr, new { reason = "Sửa Mã TCKT (giả lập)" })).GetProperty("sheet");
         Assert.Equal(("Draft", "Sửa Mã TCKT (giả lập)"), (unlocked.GetProperty("status").GetString(), unlocked.GetProperty("unlockReason").GetString()));
