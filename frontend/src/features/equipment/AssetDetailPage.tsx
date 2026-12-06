@@ -19,6 +19,7 @@ import { useTransfers, type TransferListItem } from '../../api/equipmentTransfer
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
+import { AssetDepreciationCard } from './AssetDepreciationCard'
 import { AssetInspectionsCard } from './AssetInspectionsCard'
 import { AssetFormModal, ConfigurationModal } from './AssetModals'
 import { useEquipmentAccess } from './equipmentAccess'
@@ -223,6 +224,8 @@ export function AssetDetailPage() {
         )}
       </Card>
       ) : null}
+      {/* Quyết định 91: Phòng TCKT, phòng quản lý thiết bị, lãnh đạo thấy hao mòn của tài sản. */}
+      {access.depreciation ? <AssetDepreciationCard assetId={data.id} /> : null}
       <AssetInspectionsCard assetId={data.id} assetLabel={`${data.code} · ${data.name}`} assetStatus={data.status} />
       <Card
         title="Phiếu sửa chữa"

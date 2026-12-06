@@ -120,6 +120,9 @@ export const InventoryAuditPage = lazy(() =>
 export const InventoryReportPage = lazy(() =>
   import('../features/equipment/InventoryReportPage').then((m) => ({ default: m.InventoryReportPage })),
 )
+export const DepreciationPage = lazy(() =>
+  import('../features/equipment/DepreciationPage').then((m) => ({ default: m.DepreciationPage })),
+)
 export const EquipmentCatalogPage = lazy(() =>
   import('../features/equipment/EquipmentCatalogPage').then((m) => ({ default: m.EquipmentCatalogPage })),
 )

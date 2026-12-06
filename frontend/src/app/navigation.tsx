@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { Permissions, hasAnyPermission } from '../auth/permissions'
-import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
+import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -148,6 +148,8 @@ export const navItems: NavItem[] = [
       { path: '/thiet-bi/dieu-chuyen', label: 'Điều chuyển', permission: EQUIPMENT_PERMISSIONS },
       { path: '/thiet-bi/kiem-ke', label: 'Kiểm kê', permission: EQUIPMENT_STAFF_PERMISSIONS },
       { path: '/thiet-bi/thanh-ly', label: 'Thanh lý', permission: EQUIPMENT_STAFF_PERMISSIONS },
+      // Quyết định 91: hao mòn tài sản cố định theo Thông tư 141/2025/TT-BTC; Phòng TCKT thao tác, phòng quản lý thiết bị và lãnh đạo xem.
+      { path: '/thiet-bi/hao-mon', label: 'Hao mòn tài sản', permission: DEPRECIATION_PERMISSIONS },
       { path: '/thiet-bi/danh-muc', label: 'Danh mục và tham số', permission: Permissions.EquipmentManage },
     ],
   },

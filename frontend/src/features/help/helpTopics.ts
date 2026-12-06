@@ -59,6 +59,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/thiet-bi/danh-muc', topic: '13.7' },
   { path: '/thiet-bi/kiem-dinh', topic: '13.8' },
   { path: '/thiet-bi/dashboard', topic: '13.9' },
+  { path: '/thiet-bi/hao-mon', topic: '13.11' },
   { path: '/nghi-phep/don-cua-toi', topic: '14.1' },
   { path: '/cham-cong/cua-toi', topic: '15.1' },
   { path: '/cham-cong/lich-truc', topic: '15.9' },

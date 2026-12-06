@@ -87,6 +87,7 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
       ...baseRoutes(itSession()),
       ...equipmentRoutes,
       'GET /api/v1/equipment/assets': { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 },
+      'GET /api/v1/equipment/depreciation/alerts': { year: 2026, fullyDepreciatedCount: 4, expiringCount: 2, items: [] },
       'GET /api/v1/equipment/dashboard': (call) =>
         call.search === '?group=Medical'
           ? dashboard({ group: 'Medical', assets: 32, totalCost: 1_500_000_000, byGroup: [], byType: [{ key: 't-xq', label: 'Máy X-quang', count: 2 }] })
@@ -117,6 +118,11 @@ describe('Dashboard trang thiết bị (quyết định 75)', () => {
     expect(within(attention).getByRole('link', { name: 'Bảo trì quá hạn' })).toHaveAttribute('href', '/thiet-bi/bao-tri?xem=Overdue')
     expect(within(attention).getByRole('link', { name: 'Thiết bị hỏng, chưa sửa' })).toHaveAttribute('href', '/thiet-bi/tai-san?tt=Broken')
     expect(within(attention).getByRole('link', { name: 'Chờ thanh lý' })).toHaveAttribute('href', '/thiet-bi/tai-san?tt=PendingDisposal')
+    // Quyết định 91: phòng quản lý thiết bị thấy số tài sản đã tính đủ hao mòn, sắp hết thời gian sử dụng.
+    const full = await within(attention).findByRole('link', { name: 'Đã tính đủ hao mòn, còn dùng' })
+    expect(full).toHaveAttribute('href', '/thiet-bi/hao-mon?tab=canh-bao')
+    expect(within(full.closest('li') as HTMLElement).getByText('4')).toBeInTheDocument()
+    expect(within(attention).getByRole('link', { name: 'Sắp hết thời gian sử dụng (hao mòn)' })).toHaveAttribute('href', '/thiet-bi/hao-mon?tab=canh-bao')
     const warranty = within(attention).getByText('Hết bảo hành trong 60 ngày tới').closest('li') as HTMLElement
     expect(within(warranty).getByText('5')).toBeInTheDocument()
     expect(within(within(attention).getByText('Đã quá tuổi thọ dự kiến').closest('li') as HTMLElement).getByText('12')).toBeInTheDocument()

@@ -241,8 +241,11 @@ describe('navigation', () => {
     expect(equipment([Permissions.EquipmentReport])).toEqual(everyone)
     expect(equipment([Permissions.EquipmentApprove])).toEqual(everyone)
     expect(equipment([Permissions.EquipmentRepair])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý'])
-    expect(equipment([Permissions.EquipmentDirector])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý'])
-    expect(equipment([Permissions.EquipmentManage])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý', 'Danh mục và tham số'])
+    // Quyết định 91: Phòng TCKT, phòng quản lý thiết bị, lãnh đạo thấy Hao mòn tài sản; khoa, kỹ thuật viên không thấy.
+    expect(equipment([Permissions.EquipmentDirector])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý', 'Hao mòn tài sản'])
+    expect(equipment([Permissions.EquipmentManage])).toEqual([...everyone, 'Kiểm kê', 'Thanh lý', 'Hao mòn tài sản', 'Danh mục và tham số'])
+    expect(equipment([Permissions.EquipmentFinance])).toEqual([...everyone, 'Hao mòn tài sản'])
+    expect(openNavKeys(navItems, '/thiet-bi/hao-mon')).toEqual(['/thiet-bi'])
     expect(equipment([Permissions.ConsentsRead])).toBeUndefined()
     expect(openNavKeys(navItems, '/thiet-bi/tai-san/a-1')).toEqual(['/thiet-bi'])
     expect(openNavKeys(navItems, '/thiet-bi/sua-chua/r-1')).toEqual(['/thiet-bi'])

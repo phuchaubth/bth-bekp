@@ -2227,6 +2227,7 @@ Mỗi loại thiết bị thuộc nhóm **CNTT**, **Y tế** hoặc **HCQT** (m�
 | Phòng quản lý thiết bị: vai trò **Phòng CNTT (thiết bị)**, **Phòng VT-TBYT (thiết bị y tế)** hoặc **Phòng HCQT (tài sản)** | Lập, sửa hồ sơ tài sản (cả nhập danh sách từ Excel), in tem; giao và xử lý phiếu sửa chữa; kế hoạch bảo trì; lịch kiểm định và ghi kết quả; đợt kiểm kê; duyệt cấp **phòng quản lý thiết bị**; lập, ghi giảm thanh lý; danh mục và tham số | mọi trang |
 | Kỹ thuật viên: vai trò **Kỹ thuật viên CNTT**, **Kỹ thuật viên thiết bị y tế** hoặc **Nhân viên kỹ thuật HCQT** | Tiếp nhận, xử lý phiếu sửa chữa, phiếu bảo trì; ghi kết quả kiểm định, ghi gia hạn bảo hiểm; sửa cấu hình máy; quét kiểm kê; bàn giao điều chuyển; ghi nhận tháo ổ lưu trữ khi thanh lý | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển**, **Kiểm kê**, **Thanh lý** |
 | Lãnh đạo: vai trò **Lãnh đạo (trang thiết bị)** | Xem dashboard, thiết bị, phiếu toàn viện; duyệt điều chuyển giá trị lớn; duyệt thanh lý | **Dashboard**, **Điều chuyển**, **Thanh lý** và các trang xem |
+| Phòng TCKT: vai trò **Phòng TCKT (tài sản)** | Xem thiết bị mọi khoa; nhập nguyên giá, số dư, tính và chốt **hao mòn tài sản cố định** (mục 13.11) | **Hao mòn tài sản**, **Dashboard**, **Tài sản** và các trang xem |
 
 Quyền do quản trị gán ở *Vai trò và quyền* (mục 8.3), nhóm **Trang thiết bị**. Người dùng phải đặt đúng khoa: khoa chỉ thấy thiết bị, phiếu của khoa mình; phòng quản lý thiết bị, kỹ thuật viên, lãnh đạo thấy mọi khoa và **Kho thiết bị**.
 
@@ -2488,6 +2489,62 @@ Phòng Hành chính quản trị quản lý tài sản, thiết bị nhóm **HCQ
 ![Ghi gia hạn bảo hiểm](huong-dan-su-dung/tb-17-ghi-gia-han-bao-hiem.png)
 
 *Hình 13.22. Ghi gia hạn bảo hiểm bắt buộc: mua trước khi hết hạn nên hiệu lực gợi ý nối tiếp hạn cũ (giả lập).*
+
+### 13.11. Hao mòn tài sản cố định (Phòng TCKT)
+
+Trang **Hao mòn tài sản** (menu **Trang thiết bị**) tính hao mòn tài sản cố định theo **Thông tư 141/2025/TT-BTC** của Bộ Tài chính (quyết định 91). Phần mềm chỉ tính **hao mòn** (ghi sổ mỗi năm một lần); **khấu hao** của tài sản dùng vào hoạt động kinh doanh, cho thuê, liên doanh chưa làm trên phần mềm.
+
+| Ai | Làm gì |
+|---|---|
+| **Phòng TCKT**: vai trò **Phòng TCKT (tài sản)** (quyền `equipment.finance`) | Quản lý bộ quy định; gắn loại thiết bị với loại tài sản cố định; nhập nguyên giá, số dư đầu kỳ; ghi thay đổi nguyên giá; mỗi năm **Tính hao mòn**, **Chốt**; xuất Excel, in PDF. Xem được thiết bị của mọi khoa |
+| Phòng quản lý thiết bị (CNTT, VT-TBYT, HCQT), lãnh đạo | Xem mọi số liệu hao mòn, xuất Excel, in PDF, in thẻ tài sản cố định; không sửa |
+| Khoa | Không thấy trang này và không thấy thẻ **Hao mòn tài sản** trên hồ sơ |
+
+**Tài sản cố định hay công cụ, dụng cụ.** Thiết bị có nguyên giá từ **10.000.000 đ** và thời gian sử dụng từ **1 năm** trở lên là **tài sản cố định**: tính hao mòn, vào sổ. Thiết bị dưới mức đó là **công cụ, dụng cụ**: vẫn quản lý ở trang Tài sản như mọi thiết bị (tem QR, sửa chữa, kiểm kê…), không tính hao mòn, không vào sổ tài sản cố định. Thiết bị dưới mức nhưng cần theo dõi như tài sản cố định thì Phòng TCKT đánh dấu **Tài sản cố định đặc thù** (có trên sổ, không tính hao mòn). Hai mức trên là tham số của bộ quy định, không cố định trong phần mềm.
+
+**Cách tính của một năm:**
+
+| Trường hợp | Hao mòn năm |
+|---|---|
+| Tài sản đưa vào dùng từ khi áp dụng bộ quy định | **Nguyên giá × tỷ lệ hao mòn** của loại tài sản |
+| Tài sản đã dùng từ trước, loại tài sản đổi thời gian sử dụng | **Giá trị còn lại ÷ số năm sử dụng còn lại** (giá trị còn lại tại ngày 31/12 trước năm áp dụng; số năm còn lại = thời gian sử dụng mới − số năm đã dùng) |
+| Năm cuối, hoặc đã hết thời gian sử dụng mà còn giá trị | Bằng **giá trị còn lại** (lũy kế không vượt nguyên giá) |
+| Đã tính đủ hao mòn; tài sản đặc thù; hư hỏng chờ thanh lý; thanh lý trong năm | Không tính |
+| Thiếu loại tài sản, năm bắt đầu hoặc thời gian sử dụng | Chưa tính được: phần mềm ghi rõ thiếu gì |
+
+Số tiền làm tròn đến đồng. Cột **Cách tính** trên bảng ghi trường hợp của từng tài sản.
+
+**Làm lần đầu (Phòng TCKT), theo thứ tự:**
+
+1. **Bộ quy định**: mở thẻ **Bộ quy định**. Phần mềm có sẵn bộ **Thông tư 141/2025/TT-BTC** áp dụng từ năm 2026 với danh mục loại tài sản theo Phụ lục I của thông tư và hai loại tài sản cố định vô hình (phần mềm, tài sản vô hình khác: 5 năm, 20%/năm theo quy định của Ủy ban nhân dân cấp tỉnh). Đối chiếu với văn bản đang áp dụng tại đơn vị; sai khác thì bấm **Sửa** từng loại hoặc **Nhập từ Excel**.
+2. **Gắn loại thiết bị**: cũng ở thẻ **Bộ quy định**, bảng **Gắn loại thiết bị với loại tài sản cố định**: mỗi loại thiết bị (máy tính, máy in, máy thở, điều hòa…) chọn một loại tài sản cố định rồi bấm **Lưu phần gắn**. Loại thiết bị chưa gắn thì thiết bị thuộc loại đó chưa tính được hao mòn.
+3. **Nguyên giá, số dư đầu kỳ**: thẻ **Nguyên giá, số dư đầu kỳ** → **Tải file số dư** (Excel, mỗi tài sản một dòng theo mã tài sản) → ghi **nguyên giá**, **năm bắt đầu tính hao mòn**, **hao mòn lũy kế** theo sổ kế toán → **Nhập từ Excel**, ô **Số dư tính đến 31/12 năm** ghi năm của số dư (ví dụ 2025) → chọn file. Phần mềm kiểm tra cả file, liệt kê lỗi theo dòng; không lỗi thì xem trước rồi bấm **Nhập**. Sửa một tài sản: bấm **Sửa** ở dòng đó.
+4. **Tính hao mòn năm**: thẻ **Hao mòn năm**, chọn năm → xem số ước tính, xử lý các tài sản **Thiếu thông tin** → **Tính hao mòn năm** → xem lại → **Chốt**.
+
+**Thẻ Hao mòn năm:**
+
+- Chưa bấm tính, trang hiện **số ước tính** theo dữ liệu hiện tại (nhãn *Chưa tính: số ước tính*), dùng để xem trước trong năm.
+- **Tính hao mòn năm …** lưu bảng tính của năm (nhãn *Đã tính, chưa chốt*); sửa hồ sơ xong bấm **Tính lại**. **Xóa kỳ tính** đưa năm về số ước tính.
+- **Chốt** khóa số liệu của năm (nhãn *Đã chốt*): từ đó sửa hồ sơ tài sản, sửa bộ quy định không làm đổi số năm đã chốt. **Mở chốt** phải ghi lý do; lý do, người mở, thời điểm hiện ngay trên trang.
+- Tính lần lượt từng năm: chốt năm trước rồi mới tính năm sau; năm chưa đến thì chưa tính được. Phần mềm ghi lý do khi chưa tính được.
+- **Tổng hợp** theo nhóm tài sản hoặc theo khoa/phòng; bảng **Từng tài sản** lọc theo nhóm thiết bị, khoa/phòng, nhóm tài sản, cách tính.
+- **Xuất Excel** (bảng tính hao mòn năm, cộng theo nhóm tài sản), **In PDF** (khổ ngang, có chỗ ký Người lập, Kế toán trưởng, Thủ trưởng đơn vị), **Sổ tài sản cố định** (Excel: nguyên giá đầu năm, tăng, giảm trong năm, hao mòn, giá trị còn lại).
+
+**Thẻ Hao mòn tài sản trên hồ sơ tài sản** (trang *Tài sản* → mở một tài sản): phân loại, loại tài sản cố định, thời gian sử dụng, tỷ lệ, hao mòn năm nay, lũy kế, giá trị còn lại, hao mòn từng năm. Phòng TCKT có thêm:
+
+- **Sửa thông tin kế toán**: nguyên giá theo sổ kế toán, năm bắt đầu tính hao mòn (trống: lấy năm đưa vào sử dụng), số dư đầu kỳ, **loại tài sản ghi riêng** cho tài sản này (trống: theo loại thiết bị), **thời gian sử dụng riêng** (dùng cho loại tài sản không quy định sẵn số năm), **Tài sản cố định đặc thù**.
+- **Ghi thay đổi nguyên giá**: nâng cấp, tháo dỡ hoặc lắp thêm bộ phận, mất một phần, đánh giá lại…: ngày, lý do, số tiền tăng hoặc giảm, số chứng từ. Hao mòn tính lại từ năm của ngày thay đổi; năm đã chốt giữ nguyên. Lần ghi cuối cùng xóa được khi năm đó chưa chốt.
+- **In thẻ tài sản cố định** (PDF): thông tin tài sản, các lần thay đổi nguyên giá, hao mòn từng năm.
+
+**Thẻ Hết hao mòn, sắp hết thời gian sử dụng**: tài sản **đã tính đủ hao mòn mà còn dùng** và tài sản **sắp hết thời gian sử dụng**, để lập kế hoạch thay thế, thanh lý; lọc nhóm thiết bị, **Xuất Excel**. Hai số này cũng hiện ở thẻ **Cần chú ý** của Dashboard trang thiết bị.
+
+**Khi Nhà nước đổi quy định** (thông tư mới, đổi mức nguyên giá, đổi thời gian sử dụng, tỷ lệ):
+
+1. Thẻ **Bộ quy định** → **Thêm bộ quy định**: tên, số văn bản, ngày có hiệu lực, **Áp dụng từ năm tài chính**, mức nguyên giá và thời gian sử dụng tối thiểu, cách tính với tài sản đang dùng dở; ô **Chép danh mục … từ** chọn bộ cũ để khỏi nhập lại.
+2. Sửa các loại tài sản có thay đổi (hoặc **Nhập từ Excel**), xem lại bảng gắn loại thiết bị.
+3. Từ năm áp dụng, phần mềm tính theo bộ mới; các năm trước vẫn tính và giữ số theo bộ cũ. Mỗi năm đã tính ghi rõ bộ quy định đã dùng.
+
+Bộ quy định đã dùng để chốt một năm thì không sửa, không xóa được (muốn sửa phải mở chốt các năm đó), để số đã chốt luôn giải thích được.
 
 ---
 

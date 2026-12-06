@@ -3,11 +3,13 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EQUIPMENT_GROUP_LABELS, EQUIPMENT_GROUPS, formatMoney, type EquipmentGroup } from '../../api/equipment'
 import { useEquipmentDashboard } from '../../api/equipmentDashboard'
+import { useDepreciationAlerts } from '../../api/equipmentDepreciation'
 import { INSPECTION_KIND_LABELS, type InspectionListItem } from '../../api/equipmentInspections'
 import { BarChart } from '../../components/BarChart'
 import { Busy, StatTile } from '../../components/DashboardCards'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
+import { DEPRECIATION_PATH } from './depreciationHelpers'
 import { useEquipmentAccess } from './equipmentAccess'
 import { parseGroup } from './equipmentGroups'
 import { WAREHOUSE_LABEL } from './EquipmentParts'
@@ -72,6 +74,8 @@ export function EquipmentDashboardPage() {
   const access = useEquipmentAccess()
   const group = parseGroup(params.get('nhom'))
   const dashboard = useEquipmentDashboard(group)
+  // Quyết định 91: Phòng TCKT, phòng quản lý thiết bị, lãnh đạo thấy số tài sản đã tính đủ hao mòn, sắp hết thời gian sử dụng.
+  const depreciation = useDepreciationAlerts(group, access.depreciation).data
   const d = dashboard.data
 
   const setGroup = (value: GroupView) => {
@@ -136,6 +140,22 @@ export function EquipmentDashboardPage() {
       count: status('PendingDisposal'),
       to: href('/thiet-bi/tai-san', { tt: 'PendingDisposal', nhom: group }),
     },
+    ...(depreciation
+      ? [
+          {
+            key: 'fully-depreciated',
+            label: 'Đã tính đủ hao mòn, còn dùng',
+            count: depreciation.fullyDepreciatedCount,
+            to: href(DEPRECIATION_PATH, { tab: 'canh-bao' }),
+          },
+          {
+            key: 'depreciation-expiring',
+            label: 'Sắp hết thời gian sử dụng (hao mòn)',
+            count: depreciation.expiringCount,
+            to: href(DEPRECIATION_PATH, { tab: 'canh-bao' }),
+          },
+        ]
+      : []),
   ]
 
   const columns: TableColumnsType<InspectionListItem> = [

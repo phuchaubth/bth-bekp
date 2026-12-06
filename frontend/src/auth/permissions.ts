@@ -62,6 +62,8 @@ export const Permissions = {
   EquipmentManage: 'equipment.manage',
   /** Lãnh đạo: duyệt điều chuyển giá trị lớn, phê duyệt thanh lý; xem toàn viện. */
   EquipmentDirector: 'equipment.director',
+  /** Phòng TCKT (quyết định 91): bộ quy định hao mòn, nguyên giá, tính và chốt hao mòn tài sản cố định; xem thiết bị mọi khoa. */
+  EquipmentFinance: 'equipment.finance',
   /** Nghỉ phép năm (quyết định 78): làm đơn nghỉ phép của mình. */
   LeaveRequest: 'leave.request',
   /** Ban phụ trách khoa/phòng: duyệt đơn nghỉ phép của khoa/phòng mình. */
