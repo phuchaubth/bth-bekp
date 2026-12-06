@@ -206,6 +206,22 @@ public sealed class RemoteAccessRequestServiceTests
     }
 
     [Fact]
+    public async Task Expiry_IsExact_EvenWhileTheGrantListIsStillCached()
+    {
+        var w = Restricted();
+        w.Ctx.GrantCache = new RemoteAccessGrantCache(TimeSpan.FromSeconds(5));
+        await SubmitAndApprove(w, hours: 1);
+
+        // Còn 2 giây: vẫn dùng được, danh sách đã duyệt được giữ trong bộ nhớ 5 giây.
+        w.Ctx.Clock.Advance(TimeSpan.FromHours(1) - TimeSpan.FromSeconds(2));
+        Assert.True(await w.Ctx.CreateNetworkAccessService().HasGrantAsync(w.Nurse.Id, CancellationToken.None));
+
+        // 3 giây sau đã quá hạn 1 giây, danh sách trong bộ nhớ chưa làm mới: vẫn phải chặn.
+        w.Ctx.Clock.Advance(TimeSpan.FromSeconds(3));
+        Assert.False(await w.Ctx.CreateNetworkAccessService().HasGrantAsync(w.Nurse.Id, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ApprovedAddress_WrittenAsIpv6MappedIpv4_StillMatches()
     {
         var w = Restricted();
