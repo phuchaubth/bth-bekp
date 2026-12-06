@@ -32,6 +32,7 @@ const symbol = (code: string, category: AttendanceCategory, extra: Partial<Atten
   dayKind: 'Any',
   sortOrder: 10,
   isActive: true,
+  fullPeriodBonusRate: null,
   ...extra,
 })
 

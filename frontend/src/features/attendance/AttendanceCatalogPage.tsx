@@ -24,6 +24,7 @@ import {
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import {
+  ATTENDANCE_BONUS_EXCLUDED_CATEGORIES,
   ATTENDANCE_CATEGORY_LABELS,
   ATTENDANCE_DAY_KIND_LABELS,
   attendanceApi,
@@ -36,6 +37,7 @@ import {
   type AttendanceSymbol,
   type AttendanceSymbolInput,
 } from '../../api/attendance'
+import { formatBonusRate } from '../../api/bonus'
 import { ApiError } from '../../api/http'
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate } from '../../utils/format'
@@ -76,6 +78,12 @@ function SymbolsTab() {
       width: 170,
       render: (_, s) => (s.family ? `Nhóm ${s.family}: ${ATTENDANCE_DAY_KIND_LABELS[s.dayKind].toLocaleLowerCase('vi')}` : ''),
     },
+    {
+      title: 'Mức hưởng TNTT khi nghỉ cả kỳ',
+      width: 150,
+      align: 'right',
+      render: (_, s) => (s.fullPeriodBonusRate === null ? '' : formatBonusRate(s.fullPeriodBonusRate)),
+    },
     { title: 'Thứ tự', dataIndex: 'sortOrder', width: 80, align: 'right' },
     { title: 'Trạng thái', width: 120, render: (_, s) => (s.isActive ? <Tag color="green">Đang dùng</Tag> : <Tag>Ngưng dùng</Tag>) },
     {
@@ -99,7 +107,7 @@ function SymbolsTab() {
         </Typography.Text>
       </Space>
       {symbols.isError ? <Alert type="error" showIcon title={errorMessage(symbols.error)} style={{ marginBottom: 12 }} /> : null}
-      <Table rowKey="id" size="small" columns={columns} dataSource={symbols.data} loading={symbols.isLoading} pagination={false} scroll={{ x: 1050 }} />
+      <Table rowKey="id" size="small" columns={columns} dataSource={symbols.data} loading={symbols.isLoading} pagination={false} scroll={{ x: 1200 }} />
       {editing ? <SymbolModal symbol={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </>
   )
@@ -114,6 +122,8 @@ interface SymbolValues {
   dayKind: AttendanceDayKind
   sortOrder: number
   isActive: boolean
+  /** Phần trăm (0 đến 100); trống là không áp dụng. */
+  fullPeriodBonusRate?: number | null
 }
 
 function SymbolModal({ symbol, onClose }: { symbol: AttendanceSymbol | null; onClose: () => void }) {
@@ -121,8 +131,11 @@ function SymbolModal({ symbol, onClose }: { symbol: AttendanceSymbol | null; onC
   const [error, setError] = useState<string | null>(null)
   const saved = useAttendanceSaved()
   const { message } = App.useApp()
+  const category = Form.useWatch('category', form)
+  const bonusExcluded = category !== undefined && ATTENDANCE_BONUS_EXCLUDED_CATEGORIES.includes(category)
   const save = useMutation({
     mutationFn: (values: SymbolValues) => {
+      const percent = ATTENDANCE_BONUS_EXCLUDED_CATEGORIES.includes(values.category) ? values.fullPeriodBonusRate : null
       const input: AttendanceSymbolInput = {
         code: symbol ? null : (values.code ?? null),
         name: values.name,
@@ -132,6 +145,7 @@ function SymbolModal({ symbol, onClose }: { symbol: AttendanceSymbol | null; onC
         dayKind: values.family?.trim() ? values.dayKind : 'Any',
         sortOrder: values.sortOrder,
         isActive: values.isActive,
+        fullPeriodBonusRate: percent === null || percent === undefined ? null : Math.round(percent) / 100,
       }
       return symbol ? attendanceApi.updateSymbol(symbol.id, input) : attendanceApi.createSymbol(input)
     },
@@ -160,7 +174,11 @@ function SymbolModal({ symbol, onClose }: { symbol: AttendanceSymbol | null; onC
         onFinish={(values) => save.mutate(values)}
         initialValues={
           symbol
-            ? { ...symbol, family: symbol.family ?? undefined }
+            ? {
+                ...symbol,
+                family: symbol.family ?? undefined,
+                fullPeriodBonusRate: symbol.fullPeriodBonusRate === null ? null : Math.round(symbol.fullPeriodBonusRate * 100),
+              }
             : { category: 'TimeWork', hazard: false, dayKind: 'Any', sortOrder: 1000, isActive: true }
         }
       >
@@ -182,6 +200,15 @@ function SymbolModal({ symbol, onClose }: { symbol: AttendanceSymbol | null; onC
             options={(Object.keys(ATTENDANCE_CATEGORY_LABELS) as AttendanceCategory[]).map((c) => ({ value: c, label: ATTENDANCE_CATEGORY_LABELS[c] }))}
           />
         </Form.Item>
+        {bonusExcluded ? (
+          <Form.Item
+            name="fullPeriodBonusRate"
+            label="Mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ (%)"
+            extra="Người nghỉ ký hiệu này trọn kỳ chấm công hưởng mức này và không trừ ngày (ví dụ thai sản: 50). Để trống: trừ ngày như thường."
+          >
+            <InputNumber min={0} max={100} precision={0} style={{ width: 140 }} />
+          </Form.Item>
+        ) : null}
         <Form.Item name="hazard" valuePropName="checked">
           <Checkbox>Làm việc có độc hại (tính thêm cột phụ cấp độc hại)</Checkbox>
         </Form.Item>

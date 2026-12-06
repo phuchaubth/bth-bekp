@@ -64,6 +64,7 @@ const symbol = (code: string, name: string, category: AttendanceCategory, extra:
   dayKind: 'Any',
   sortOrder: 10,
   isActive: true,
+  fullPeriodBonusRate: null,
   ...extra,
 })
 
@@ -614,10 +615,15 @@ describe('Chấm công', () => {
   it('danh mục chấm công: thêm ký hiệu, thêm và xóa ngày lễ, đổi kỳ chấm công', { timeout: 30_000 }, async () => {
     const user = userEvent.setup()
     const year = dayjs().year()
+    const maternity = symbol('TS', 'Nghỉ thai sản (giả lập)', 'SocialInsurance', { sortOrder: 60, fullPeriodBonusRate: 0.5 })
     const { calls } = mockApi({
       ...baseRoutes(hrSession()),
-      'GET /api/v1/attendance/symbols': symbols,
+      'GET /api/v1/attendance/symbols': [...symbols, maternity],
       'POST /api/v1/attendance/symbols': symbol('TQ', 'Trực thay (giả lập)', 'DutyShift'),
+      'PUT /api/v1/attendance/symbols/sym-TS': (call) =>
+        (call.body as { fullPeriodBonusRate: number | null }).fullPeriodBonusRate === 1
+          ? problem(400, 'Dữ liệu không hợp lệ.', { errors: { fullPeriodBonusRate: ['Mức hưởng khi nghỉ cả kỳ (giả lập lỗi).'] } })
+          : maternity,
       'GET /api/v1/attendance/holidays': [{ id: 'h-1', date: `${year}-09-02`, name: 'Quốc khánh' }],
       'POST /api/v1/attendance/holidays': { id: 'h-2', date: `${year}-01-01`, name: 'Tết Dương lịch' },
       'DELETE /api/v1/attendance/holidays/h-1': () => noContent(),
@@ -647,8 +653,43 @@ describe('Chấm công', () => {
         dayKind: 'Any',
         sortOrder: 1000,
         isActive: true,
+        fullPeriodBonusRate: null,
       }),
     )
+
+    // Quyết định 81e: mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ chỉ đặt được cho ký hiệu không tính thu nhập tăng thêm.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(screen.getByText('Nghỉ thai sản (giả lập)').closest('tr')!).getByText('50%')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sửa ký hiệu X' }))
+    const working = await dialogTitled('Sửa ký hiệu X')
+    expect(within(working).queryByLabelText('Mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ (%)')).not.toBeInTheDocument()
+    await user.click(within(working).getAllByRole('button', { name: 'Đóng' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Sửa ký hiệu TS' }))
+    const leave = await dialogTitled('Sửa ký hiệu TS')
+    const rate = within(leave).getByLabelText('Mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ (%)')
+    expect(rate).toHaveValue('50')
+    await user.clear(rate)
+    await user.type(rate, '100')
+    await user.click(within(leave).getByRole('button', { name: 'Lưu' }))
+    expect(await within(leave).findByText('Mức hưởng khi nghỉ cả kỳ (giả lập lỗi).')).toBeInTheDocument()
+    await user.clear(rate)
+    await user.type(rate, '70')
+    await user.click(within(leave).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(lastCall(calls, 'PUT', '/api/v1/attendance/symbols/sym-TS')?.body).toEqual({
+        code: null,
+        name: 'Nghỉ thai sản (giả lập)',
+        category: 'SocialInsurance',
+        hazard: false,
+        family: null,
+        dayKind: 'Any',
+        sortOrder: 60,
+        isActive: true,
+        fullPeriodBonusRate: 0.7,
+      }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     await user.click(screen.getByRole('tab', { name: 'Ngày lễ' }))
     expect(await screen.findByText('Quốc khánh')).toBeInTheDocument()

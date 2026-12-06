@@ -80,6 +80,7 @@ describe('navigation', () => {
       ['Theo dõi điểm danh', '/cham-cong/theo-doi-diem-danh'],
       ['Làm thêm giờ', '/cham-cong/lam-them-gio'],
       ['Tổng hợp chấm công', '/cham-cong/tong-hop'],
+      ['Thu nhập tăng thêm', '/cham-cong/thu-nhap-tang-them'],
       ['Danh mục chấm công', '/cham-cong/danh-muc'],
       ['Cài đặt điểm danh', '/cham-cong/cai-dat-diem-danh'],
       ['Đơn nghỉ phép của tôi', '/nghi-phep/don-cua-toi'],
@@ -110,6 +111,7 @@ describe('navigation', () => {
       'Theo dõi điểm danh',
       'Làm thêm giờ',
       'Tổng hợp chấm công',
+      'Thu nhập tăng thêm',
       'Danh mục chấm công',
       'Cài đặt điểm danh',
       'Đơn nghỉ phép của tôi',
@@ -121,6 +123,7 @@ describe('navigation', () => {
       'Lịch trực',
       'Theo dõi điểm danh',
       'Làm thêm giờ',
+      'Thu nhập tăng thêm',
       'Đơn nghỉ phép của tôi',
     ])
     // Quyết định 81d: nhân viên xem làm thêm giờ của mình ở Công của tôi, không có mục Làm thêm giờ; Trưởng khoa (duyệt), Ban Giám đốc

@@ -164,6 +164,7 @@ export const AttendanceStationPage = lazy(() =>
 export const DutyRosterPage = lazy(() => import('../features/duty/DutyRosterPage').then((m) => ({ default: m.DutyRosterPage })))
 // Làm thêm giờ (quyết định 81d).
 export const OvertimePage = lazy(() => import('../features/overtime/OvertimePage').then((m) => ({ default: m.OvertimePage })))
+export const BonusPage = lazy(() => import('../features/bonus/BonusPage').then((m) => ({ default: m.BonusPage })))
 export const LeaveApprovalsPage = lazy(() =>
   import('../features/leave/LeaveApprovalsPage').then((m) => ({ default: m.LeaveApprovalsPage })),
 )

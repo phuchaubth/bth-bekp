@@ -89,6 +89,8 @@ export interface AttendanceSymbol {
   dayKind: AttendanceDayKind
   sortOrder: number
   isActive: boolean
+  /** Mức hưởng thu nhập tăng thêm khi nghỉ ký hiệu này cả kỳ (0 đến 1; quyết định 81e); null là không áp dụng. */
+  fullPeriodBonusRate: number | null
 }
 
 export interface AttendanceSymbolInput {
@@ -101,7 +103,12 @@ export interface AttendanceSymbolInput {
   dayKind: AttendanceDayKind
   sortOrder: number
   isActive: boolean
+  /** Chỉ ký hiệu không tính thu nhập tăng thêm (đi học không làm việc, nghỉ không lương, hưởng BHXH); sửa mà không gửi là xóa. */
+  fullPeriodBonusRate: number | null
 }
+
+/** Cột tổng của ký hiệu không tính thu nhập tăng thêm: chỉ các ký hiệu này đặt được mức hưởng khi nghỉ cả kỳ. */
+export const ATTENDANCE_BONUS_EXCLUDED_CATEGORIES: AttendanceCategory[] = ['StudyNoWork', 'UnpaidLeave', 'SocialInsurance']
 
 export interface AttendanceHoliday {
   id: string

@@ -2581,6 +2581,7 @@ Menu **Chấm công, nghỉ phép** (quyết định 81a) thay bảng chấm cô
 | Phòng KHTH (quyền `duty.approve`; vai trò **Phòng KHTH (lịch trực)**) | Duyệt hoặc trả lại lịch trực các khoa; lập, duyệt lịch trực toàn viện; duyệt đổi trực; in lịch trực toàn viện trình Giám đốc ký, xuất Excel (mục 15.9) | **Lịch trực** |
 | Trưởng khoa/phòng (quyền `overtime.approve`; vai trò **Trưởng khoa**) | Duyệt đề nghị làm thêm giờ của nhân viên khoa/phòng mình; người chấm công, Trưởng khoa lập đề nghị (mục 15.10) | **Làm thêm giờ** |
 | Ban Giám đốc (quyền `overtime.director`; vai trò **Ban Giám đốc (chấm công)**) | Duyệt làm thêm giờ của Trưởng khoa/phòng; xem, in bảng tổng hợp làm thêm giờ mọi khoa/phòng (mục 15.10) | **Làm thêm giờ** |
+| Phòng TCCB (quyền `attendance.manage`); Ban Giám đốc (quyền `attendance.overview`) chỉ xem | Lập, chốt bảng thu nhập tăng thêm (trang TH1, TH2) từ bảng chấm công đã duyệt, xuất Excel, in PDF (mục 15.11) | **Thu nhập tăng thêm** |
 
 Quy ước chung:
 
@@ -2647,7 +2648,7 @@ Quy ước chung:
 ### 15.4. Danh mục chấm công (Phòng TCCB)
 
 1. Bấm **Chấm công, nghỉ phép → Danh mục chấm công**.
-2. Thẻ **Ký hiệu**: có sẵn 33 ký hiệu theo bảng ký hiệu của bệnh viện. **Thêm ký hiệu** hoặc **Sửa**: nội dung, cột tổng được tính vào (quyết định công thức trong file Excel), độc hại, nhóm biến thể theo ngày (mã gốc T, N, Đ, HC và loại ngày), thứ tự, đang dùng. Mã không đổi được sau khi thêm. Ký hiệu ngưng dùng không ghi vào ô mới, ô cũ giữ nguyên.
+2. Thẻ **Ký hiệu**: có sẵn 33 ký hiệu theo bảng ký hiệu của bệnh viện. **Thêm ký hiệu** hoặc **Sửa**: nội dung, cột tổng được tính vào (quyết định công thức trong file Excel), độc hại, nhóm biến thể theo ngày (mã gốc T, N, Đ, HC và loại ngày), thứ tự, đang dùng. Mã không đổi được sau khi thêm. Ký hiệu ngưng dùng không ghi vào ô mới, ô cũ giữ nguyên. Ký hiệu thuộc cột *Đi học không làm việc*, *Nghỉ việc riêng không lương*, *Nghỉ hưởng BHXH* có thêm ô **Mức hưởng thu nhập tăng thêm khi nghỉ cả kỳ (%)**: người nghỉ ký hiệu đó trọn kỳ hưởng mức này và không trừ ngày (mục 15.11); để trống thì trừ ngày như thường.
 3. Thẻ **Ngày lễ**: chọn năm, **Thêm ngày lễ** (ngày, tên), xóa ngày khai nhầm. Ngày lễ: ô mặc định L, ký hiệu trực đổi sang biến thể ngày lễ, hạn xác nhận công không tính ngày lễ.
 4. Thẻ **Kỳ chấm công**: ngày bắt đầu kỳ (1–28), mặc định 21; 1 là tháng dương lịch. Đổi kỳ chỉ áp dụng cho bảng tạo sau.
 
@@ -2922,7 +2923,47 @@ Quy ước:
 
 *Hình 15.22. Làm thêm giờ của tôi (Hộ lý F): đề nghị qua đêm đã duyệt khi vượt mức; giờ được tính tách ban đêm ngày thường, ban đêm ngày nghỉ hằng tuần (giả lập).*
 
-Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy); trang TH1, TH2 (thu nhập tăng thêm) của mẫu.
+### 15.11. Thu nhập tăng thêm (trang TH1, TH2)
+
+Bấm **Chấm công, nghỉ phép → Thu nhập tăng thêm** (quyết định 81e). Trang này thay hai trang TH1, TH2 của file bảng chấm công: sau khi duyệt xong bảng chấm công của mọi khoa/phòng, Phòng TCCB bấm lập bảng, phần mềm tự tính mức hưởng, số ngày không tính thu nhập tăng thêm và ghi chú của từng người; Phòng TCCB xem lại, sửa chỗ cần sửa, chốt, rồi xuất Excel hoặc in PDF có chỗ ký. Phần mềm chỉ lập danh sách và số ngày; Phòng TCKT tính tiền.
+
+| Ai | Làm gì |
+|---|---|
+| Phòng TCCB (quyền `attendance.manage`) | Lập, lập lại, sửa, chốt, mở chốt bảng của tháng; xuất Excel, in PDF; đặt nhóm; sửa phần thu nhập tăng thêm của hồ sơ nhân viên, nhập Mã TCKT từ Excel |
+| Ban Giám đốc (quyền `attendance.overview`) | Xem cả ba thẻ, xuất Excel, in PDF (không sửa) |
+
+Trang có ba thẻ: **Bảng tháng (TH1, TH2)**, **Nhân viên**, **Nhóm**. Lần đầu dùng nên làm theo thứ tự: đặt nhóm, bổ sung hồ sơ nhân viên, rồi mới lập bảng.
+
+**Thẻ Nhóm** (làm một lần, sửa khi tổ chức thay đổi):
+
+1. Bấm **Thêm nhóm**, ghi tên nhóm, chọn trang **TH1** hoặc **TH2**, thứ tự in, và các **khoa/phòng mặc định** của nhóm. Mỗi khoa/phòng chỉ thuộc một nhóm.
+2. Nhân viên thuộc nhóm của **khoa/phòng chính** của mình. Người cần xếp khác khoa (ví dụ nhân viên hợp đồng) thì chọn **Nhóm riêng** ở thẻ Nhân viên.
+3. Khoa/phòng chưa xếp vào nhóm nào thì người của khoa đó nằm ở nhóm **Chưa xếp nhóm** cuối trang TH1: thấy nhóm này trên bảng là còn khoa/phòng chưa xếp.
+4. Chỉ xóa được nhóm không còn ai chọn làm nhóm riêng; nhóm không dùng nữa thì tắt **Đang dùng**. Bảng đã lập giữ tên, trang, thứ tự nhóm lúc lập; bấm **Lập lại** thì theo nhóm mới.
+
+**Thẻ Nhân viên** (phần thu nhập tăng thêm của hồ sơ):
+
+- **Mã TCKT**: mã của nhân viên bên Phòng TCKT, mỗi người một mã. Sửa từng người bằng nút **Sửa**, hoặc bấm **Nhập Mã TCKT từ Excel**: file `.xlsx` (tối đa 1 MB), trang đầu tiên có dòng tiêu đề với hai cột **Mã nhân viên** và **Mã TCKT**. Phần mềm kiểm tra cả file và liệt kê lỗi theo dòng (mã nhân viên không có, mã trùng trong file, Mã TCKT đang là của người khác); file không lỗi thì xem trước rồi bấm **Nhập**. Có lỗi thì không nhập dòng nào. Muốn đổi chéo mã của hai người thì nhập hai lần. Ô **Chỉ người chưa có Mã TCKT** lọc những người còn thiếu.
+- **Mức hưởng mặc định (%)**: thường là 100; người hưởng mức khác (ví dụ bác sĩ hợp đồng hưởng 70%) thì ghi mức đó.
+- **Ngày nghỉ việc**: ngày đầu tiên không còn làm việc. Kỳ có ngày này, ghi chú của người đó có "Nghỉ việc từ …" và các ngày làm việc từ ngày đó đến cuối kỳ là ngày không tính; các kỳ sau người đó không còn trên bảng.
+- **Ngày vào làm** sửa ở hồ sơ phép năm (mục 14). Người vào làm giữa kỳ có ghi chú "Mới vào làm từ …" và các ngày làm việc trước ngày vào làm là ngày không tính.
+
+**Thẻ Bảng tháng**, chọn tháng ở góc trên bên phải:
+
+1. **Lập bảng**: chỉ bấm được khi mọi khoa/phòng cần chấm công đã có bảng chấm công của tháng được Phòng TCCB duyệt (mục 15.3). Còn khoa/phòng chưa duyệt thì trang liệt kê tên từng khoa và trạng thái bảng của khoa đó.
+2. Phần mềm lập mỗi người **một dòng** (người có tên trên bảng của nhiều khoa chỉ tính một lần, đứng ở khoa/phòng chính), chia theo trang TH1, TH2 và theo nhóm; số thứ tự đếm lại từ 1 ở mỗi nhóm:
+   - **Số ngày không tính** = số ngày có ký hiệu thuộc các cột *Đi học không làm việc*, *Nghỉ việc riêng không lương*, *Nghỉ hưởng BHXH* trên bảng chấm công đã duyệt (mỗi buổi nửa ngày), cộng các ngày làm việc trước ngày vào làm và từ ngày nghỉ việc.
+   - **Nghỉ cả kỳ** bằng ký hiệu có đặt *mức hưởng khi nghỉ cả kỳ* (mặc định thai sản, dưỡng sức, đi học không làm việc: 50%; đặt ở **Danh mục chấm công**, mục 15.4): hưởng mức đó (không cao hơn mức của hồ sơ) và **không trừ ngày**.
+   - **Ghi chú** tự ghi số ngày theo từng ký hiệu, "Mới vào làm từ …", "Nghỉ việc từ …".
+3. **Sửa** một dòng khi cần: mức hưởng khác số phần mềm tính phải ghi **lý do đổi mức hưởng**; số ngày không tính khác số phần mềm tính phải ghi **lý do sửa số ngày** (theo nửa ngày, ví dụ 1,5); ghi chú sửa tự do. Ô đã sửa tay có thẻ **đã sửa**, rê chuột xem số phần mềm tính và lý do.
+4. **Lập lại** khi có bảng chấm công được duyệt lại sau lần lập (trang có dòng nhắc), hoặc sau khi đổi nhóm, hồ sơ: phần mềm tính lại từ đầu nhưng **giữ các chỗ đã sửa tay**.
+5. **Chốt bảng**: khóa, không sửa, không lập lại được. Không chốt được khi còn khoa/phòng chưa được duyệt bảng chấm công hoặc có bảng được duyệt sau lần lập gần nhất (bấm **Lập lại** trước).
+6. **Mở chốt**: bắt buộc ghi lý do; lý do hiện trên trang đến khi chốt lại.
+7. **Xuất Excel** (hai trang TH1, TH2, có các dòng tổng hợp và chỗ ký) và **In PDF** (chỗ ký Người lập, Phòng Tổ chức cán bộ, Giám đốc). Xuất khi chưa chốt thì file ghi rõ **bản chưa chốt** và tên file có `-chua-chot`. Khi bảng **đã chốt**, file Excel bảng chấm công toàn viện (mục 15.3) có thêm hai trang TH1, TH2.
+
+Cuối mỗi trang có phần **Tổng hợp**: tổng số người; số người theo từng mức hưởng; số người có ngày không tính và tổng số ngày không tính; số người mới vào làm, nghỉ việc trong kỳ.
+
+Phần sau của chấm công (chưa có ở phiên bản này): máy chấm công vân tay, khuôn mặt (làm khi có thông tin máy).
 
 ---
 

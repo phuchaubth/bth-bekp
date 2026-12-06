@@ -185,6 +185,12 @@ export const navItems: NavItem[] = [
         permission: OVERTIME_PERMISSIONS,
       },
       { path: '/cham-cong/tong-hop', label: 'Tổng hợp chấm công', permission: Permissions.AttendanceManage },
+      // Quyết định 81e: Phòng TCCB lập, chốt bảng thu nhập tăng thêm (trang TH1, TH2) từ bảng chấm công đã duyệt; Ban Giám đốc xem, xuất file.
+      {
+        path: '/cham-cong/thu-nhap-tang-them',
+        label: 'Thu nhập tăng thêm',
+        permission: [Permissions.AttendanceManage, Permissions.AttendanceOverview],
+      },
       { path: '/cham-cong/danh-muc', label: 'Danh mục chấm công', permission: Permissions.AttendanceManage },
       { path: '/cham-cong/cai-dat-diem-danh', label: 'Cài đặt điểm danh', permission: Permissions.AttendanceManage },
       { path: '/nghi-phep/don-cua-toi', label: 'Đơn nghỉ phép của tôi', permission: Permissions.LeaveRequest },
