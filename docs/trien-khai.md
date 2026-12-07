@@ -1309,6 +1309,16 @@ Restart-WebAppPool ConsentApi
 
 **Có migration `AddMeetingMinutesDigitalSigning`**: thêm 4 cột cho phép trống vào bảng `MeetingMinutes` (`SecretarySignedByName`, `SecretarySignedAtUtc`, `ChairSignedByName`, `ChairSignedAtUtc`) và bảng mới `MeetingMinutesSignedFiles` (bản PDF đã ký, tối đa 20 MB mỗi biên bản, và chỗ ký của chủ trì); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 51 migration. Không có quyền hay vai trò mới.
 
+### 5.45. Cài phần mềm lên màn hình chính điện thoại (quyết định 97)
+
+Từ gói này, người dùng có thể cài phần mềm lên màn hình chính điện thoại như một ứng dụng (iPhone: Safari → **Chia sẻ** → **Thêm vào MH chính**; Android: Chrome → **⋮** → **Cài đặt ứng dụng**; hướng dẫn sử dụng mục 1.8). Không có ứng dụng trên App Store, Google Play; không cần cài gì thêm trên máy chủ.
+
+- Giao diện có thêm tệp `manifest.json` và các biểu tượng `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` (biểu tượng của phần mềm, không phải logo bệnh viện). IIS đã phục vụ tệp `.json` và `.png` sẵn: **không phải sửa `web.config`**.
+- **Android chỉ cho cài khi phần mềm chạy bằng `https://`** với chứng chỉ hợp lệ (mục 2a). Chạy bằng `http://` thì vẫn dùng trên trình duyệt được, nhưng không có mục cài.
+- Không có service worker, không lưu dữ liệu để dùng ngoại tuyến: điện thoại phải có mạng, dữ liệu bệnh nhân không nằm lại trên máy.
+- Trên iPhone, ứng dụng ngoài màn hình chính không dùng chung phiên đăng nhập với Safari: người dùng đăng nhập lại một lần; điện thoại chấm công phải **đăng ký lại trong ứng dụng** và chờ Phòng TCCB duyệt.
+- Không đổi cơ sở dữ liệu.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

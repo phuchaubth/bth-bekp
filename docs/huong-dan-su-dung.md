@@ -6,7 +6,7 @@
 
 ## Mục lục
 
-1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro)
+1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai)
 2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
@@ -247,6 +247,33 @@ Lưu ý:
 - Hướng dẫn đi kèm bản cài phần mềm: cài bản mới thì hướng dẫn cũng mới theo, đúng với bản đang dùng.
 - Ai đăng nhập cũng mở được **Hỗ trợ**, không cần quyền riêng. Tài khoản kiosk và tài khoản màn hình theo dõi (TV) chỉ dùng màn hình riêng của mình nên không có.
 - Trang Hỗ trợ báo **Bản cài này chưa kèm hướng dẫn sử dụng**: báo phòng CNTT cài lại gói cài đầy đủ.
+
+<a id="cai-dien-thoai"></a>
+
+### 1.8. Cài phần mềm lên màn hình chính điện thoại
+
+Phần mềm cài được lên màn hình chính của điện thoại như một ứng dụng (quyết định 97). Sau khi cài, điện thoại có biểu tượng chữ thập xanh ngọc tên **Phiếu đồng thuận**; bấm vào là mở thẳng phần mềm, toàn màn hình, không có thanh địa chỉ của trình duyệt. Không cần tải từ App Store hay Google Play. Phần mềm cài bản mới trên máy chủ thì ứng dụng trên điện thoại cũng mới theo, không phải cài lại.
+
+**iPhone (Safari):**
+
+1. Mở **Safari** (không dùng Chrome hay Zalo trên iPhone), vào địa chỉ phần mềm `<địa chỉ phần mềm>`.
+2. Bấm nút **Chia sẻ** (ô vuông có mũi tên lên) ở thanh dưới.
+3. Kéo xuống, chọn **Thêm vào MH chính** (*Add to Home Screen*), rồi bấm **Thêm**.
+4. Mở phần mềm từ biểu tượng mới trên màn hình chính và **đăng nhập lại một lần**: trên iPhone, ứng dụng ở màn hình chính có bộ nhớ riêng, không dùng chung với Safari.
+
+**Android (Chrome):**
+
+1. Mở **Chrome**, vào địa chỉ phần mềm.
+2. Bấm nút **⋮** (góc phải trên), chọn **Cài đặt ứng dụng** (*Install app*) hoặc **Thêm vào màn hình chính**, rồi bấm **Cài đặt**.
+3. Mở phần mềm từ biểu tượng mới. Thường không phải đăng nhập lại.
+
+Lưu ý:
+
+- **Điểm danh trên iPhone:** điện thoại điểm danh đăng ký trong Safari thì ứng dụng ở màn hình chính chưa nhận ra (bộ nhớ riêng). Mở **Chấm công, nghỉ phép → Điểm danh** trong ứng dụng, bấm **Đăng ký điện thoại này** rồi chờ Phòng TCCB duyệt lại (mục 15). Từ đó điểm danh bằng ứng dụng, không điểm danh bằng Safari nữa. Android không phải đăng ký lại.
+- Ứng dụng chỉ chạy khi có mạng: phần mềm không lưu dữ liệu trên điện thoại để dùng khi mất mạng.
+- Điện thoại dùng chung của khoa vẫn đăng xuất khi đổi ca (mục 1.6).
+- Không thấy mục **Cài đặt ứng dụng** trên Android: kiểm tra địa chỉ phần mềm bắt đầu bằng `https://`. Vẫn không thấy thì dùng **Thêm vào màn hình chính**.
+- Gỡ: nhấn giữ biểu tượng trên màn hình chính, chọn **Xóa ứng dụng** (iPhone) hoặc **Gỡ cài đặt** (Android). Dữ liệu trên máy chủ không mất.
 
 ---
 
@@ -2780,7 +2807,7 @@ Mỗi ngày làm việc điểm danh **hai lần**: vào buổi sáng, ra buổi
 
 **Đăng ký điện thoại (làm một lần)**
 
-1. Bật Wi-Fi của bệnh viện trên điện thoại (tắt 4G nếu cần). Mở phần mềm bằng trình duyệt của điện thoại (Chrome, Safari…), đăng nhập tài khoản của mình.
+1. Bật Wi-Fi của bệnh viện trên điện thoại (tắt 4G nếu cần). Mở phần mềm bằng trình duyệt của điện thoại (Chrome, Safari…) hoặc bằng biểu tượng đã cài trên màn hình chính (mục 1.8), đăng nhập tài khoản của mình. **iPhone:** nếu định dùng biểu tượng trên màn hình chính thì cài biểu tượng trước rồi đăng ký trong đó; đăng ký trong Safari thì biểu tượng trên màn hình chính phải đăng ký lại.
 2. Bấm **Chấm công, nghỉ phép → Điểm danh**. Ở phần **Điện thoại điểm danh**, tên điện thoại có gợi ý sẵn (ví dụ *Android · Chrome*), sửa nếu muốn, bấm **Đăng ký điện thoại này**.
 3. Trạng thái là *Chờ Phòng TCCB duyệt*. Phòng TCCB duyệt xong (mục 15.8) thì trạng thái là *Đã duyệt*, nút điểm danh bấm được.
 
