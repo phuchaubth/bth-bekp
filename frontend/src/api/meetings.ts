@@ -230,6 +230,8 @@ export interface MeetingListItem {
    * đã duyệt; chưa có biên bản (hoặc chưa được xem) thì null.
    */
   minutesStatus: MeetingMinutesStatus | null
+  /** Lúc thư ký bấm Bắt đầu (quyết định 95); null: chưa bắt đầu ("Chờ bắt đầu"). */
+  startedAtUtc: string | null
 }
 
 export interface MeetingInvitee {
@@ -313,6 +315,27 @@ export interface MeetingActions {
   printMinutes: boolean
   /** Giao việc (người tổ chức, chủ trì, thư ký; từ giờ họp). */
   assignTasks: boolean
+  /** Quyết định 95: bấm Bắt đầu (từ lúc mở điểm danh, chưa bắt đầu), Kết thúc họp (đã bắt đầu), đổi giờ họp (trước khi kết thúc). */
+  start: boolean
+  end: boolean
+  reschedule: boolean
+}
+
+/** Quyết định 95: ai bấm Bắt đầu, Kết thúc họp; lần đổi giờ gần nhất và lý do. */
+export interface MeetingProgress {
+  startedAtUtc: string | null
+  startedByName: string | null
+  endedAtUtc: string | null
+  endedByName: string | null
+  rescheduleNote: string | null
+  rescheduledByName: string | null
+  rescheduledAtUtc: string | null
+}
+
+export interface RescheduleMeetingInput {
+  startsAt: string
+  endsAt: string
+  reason: string
 }
 
 /** Biên bản cuộc họp: thư ký ghi, chủ trì duyệt. Lý do trả lại hoặc mở lại lần gần nhất ở `returnNote`. */
@@ -441,6 +464,8 @@ export interface Meeting {
   files: MeetingFile[] | null
   /** Việc giao sau họp (người có tên trong cuộc họp). */
   tasks: MeetingTask[] | null
+  /** Bắt đầu, kết thúc, đổi giờ (null với người không được xem nội dung họp kín). */
+  progress: MeetingProgress | null
 }
 
 export interface MeetingPerson {
@@ -593,6 +618,8 @@ export interface MeetingCode {
   expected: number
   /** Số thứ tự mã trong bước khi đang mở điểm danh (mã dùng một lần, quyết định 94). */
   seq: number | null
+  /** Lúc thư ký bấm Bắt đầu (quyết định 95); null: chưa bắt đầu, chưa ai bị tính đi trễ. */
+  startedAtUtc: string | null
 }
 
 export interface MeetingPersonalCode {
@@ -740,6 +767,10 @@ export const meetingsApi = {
   markAttendance: (id: string, inviteeId: string, input: MeetingAttendanceInput) =>
     apiRequest<Meeting>(`${base}/${id}/invitees/${inviteeId}/attendance`, { method: 'PUT', body: input }),
   // ----- Sau họp (quyết định 85c) -----
+  start: (id: string) => apiRequest<Meeting>(`${base}/${id}/start`, { method: 'POST' }),
+  end: (id: string) => apiRequest<Meeting>(`${base}/${id}/end`, { method: 'POST' }),
+  reschedule: (id: string, input: RescheduleMeetingInput) =>
+    apiRequest<Meeting>(`${base}/${id}/reschedule`, { method: 'POST', body: input }),
   lockAttendance: (id: string) => apiRequest<Meeting>(`${base}/${id}/attendance/lock`, { method: 'POST' }),
   reopenAttendance: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/attendance/reopen`, { method: 'POST', body: { note } }),
   attendancePdf: (id: string) => apiGetFile(`${base}/${id}/attendance/pdf`),

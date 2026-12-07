@@ -180,6 +180,7 @@ const code = (overrides: Partial<MeetingCode> = {}): MeetingCode => {
     present: 3,
     expected: 12,
     seq: 0,
+    startedAtUtc: null,
     ...overrides,
   }
 }
@@ -446,8 +447,16 @@ describe('Điểm danh họp', () => {
     await queryClient.invalidateQueries()
     const qr = await screen.findByRole('img', { name: 'Mã QR điểm danh họp Giao ban chuyên môn (giả lập)' })
     expect(within(qr).getByText('ĐIỂM DANH HỌP')).toBeInTheDocument()
-    expect(screen.getByText(/Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau \d+ giây · Đã điểm danh 3\/12 người · Sau /)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau \d+ giây · Đã điểm danh 3\/12 người · Chờ thư ký bấm Bắt đầu họp$/),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quay lại cuộc họp' })).toBeInTheDocument()
+
+    // Quyết định 95: thư ký bấm Bắt đầu thì đi trễ tính từ lúc bấm cộng số phút cho phép.
+    const started = dayjs().subtract(2, 'minute')
+    current = code({ startedAtUtc: started.toISOString() })
+    await queryClient.invalidateQueries()
+    expect(await screen.findByText(new RegExp(`Đến sau ${started.add(10, 'minute').format('HH:mm')} là đi trễ$`))).toBeInTheDocument()
   })
 
   it('màn hình phòng họp: tài khoản màn hình mở trang nào cũng về màn hình; họp kín chỉ ghi Họp kín; phòng trống', { timeout: 30_000 }, async () => {

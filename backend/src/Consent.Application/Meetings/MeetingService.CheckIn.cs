@@ -325,7 +325,8 @@ public sealed partial class MeetingService
             AttendanceQr.StepSeconds,
             meeting.PresentCount,
             meeting.AttendingCount,
-            open ? seq : null);
+            open ? seq : null,
+            meeting.StartedAtUtc);
     }
 
     private string Code(string payload) => blindIndexer.Compute(payload)[..QrCodeLength];

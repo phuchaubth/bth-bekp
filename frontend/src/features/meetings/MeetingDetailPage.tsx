@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, EditOutlined, StopOutlined, UserAddOutlined, UserSwitchOutlined } from '@ant-design/icons'
+import { CheckOutlined, ClockCircleOutlined, CloseOutlined, EditOutlined, PlayCircleOutlined, PoweroffOutlined, StopOutlined, UserAddOutlined, UserSwitchOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Empty, Flex, Popconfirm, Result, Skeleton, Space, Table, Tag, Typography, type DescriptionsProps, type TableColumnsType } from 'antd'
 import { useEffect, useRef, useState } from 'react'
@@ -20,7 +20,7 @@ import { attendanceText, editMeetingPath, meetingPlace, meetingWhen, MEETINGS_PA
 import { CheckInCard, CheckInCell, MarkAttendanceModal, ScanPersonalModal } from './MeetingCheckInParts'
 import { MinutesCard } from './MeetingMinutesCard'
 import { useMeetingSaved } from './meetingMutations'
-import { InviteModal, ReasonModal, SubstituteModal } from './MeetingModals'
+import { InviteModal, ReasonModal, RescheduleModal, SubstituteModal } from './MeetingModals'
 import { MeetingTags, MyResponse, ResponseTag, RoomStatusTag } from './MeetingParts'
 import { TasksCard } from './MeetingTaskParts'
 
@@ -36,13 +36,15 @@ type Dialog =
   | { kind: 'mark'; invitee: MeetingInvitee }
   | { kind: 'scan' }
   | { kind: 'reopenAttendance' }
+  | { kind: 'reschedule' }
 
 /**
  * Chi tiết cuộc họp (quyết định 85a): thông tin, đặt phòng, danh sách người có tên và câu trả lời; thao tác theo vai trò do máy chủ
  * cho biết (trả lời, cử người thay, đăng ký họp mở; người tổ chức, thư ký sửa, hủy, mời thêm, bỏ tên; chủ trì, thư ký duyệt người
  * dự thay; Phòng HCQT duyệt, không duyệt, thu hồi phòng). Điểm danh (quyết định 85b): người tổ chức, thư ký mở mã trên máy chiếu, quét
  * mã cá nhân, điểm danh từng người trên danh sách. Sau họp (quyết định 85c): chốt điểm danh, in, xuất danh sách dự họp, biên bản (thư ký
- * ghi, chủ trì duyệt) và file đính kèm, giao việc sau họp. Mở trang thì bỏ dấu "Có thay đổi".
+ * ghi, chủ trì duyệt) và file đính kèm, giao việc sau họp. Quyết định 95: thư ký (người tổ chức) bấm Bắt đầu, Kết thúc họp; đổi giờ họp
+ * mọi lúc trước khi kết thúc, có lý do. Mở trang thì bỏ dấu "Có thay đổi".
  */
 export function MeetingDetailPage() {
   const { id = '' } = useParams()
@@ -113,6 +115,37 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
         title={s.title}
         extra={
           <Space wrap>
+            {actions.start ? (
+              <Popconfirm
+                title="Bắt đầu cuộc họp?"
+                description="Người điểm danh sau giờ bắt đầu cộng số phút cho phép bị tính đi trễ."
+                okText="Bắt đầu"
+                cancelText="Không"
+                onConfirm={() => act(() => meetingsApi.start(s.id), 'Đã bắt đầu cuộc họp.')}
+              >
+                <Button type="primary" icon={<PlayCircleOutlined />} loading={run.isPending}>
+                  Bắt đầu họp
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {actions.end ? (
+              <Popconfirm
+                title="Kết thúc cuộc họp?"
+                description="Giờ kết thúc là lúc bấm; điểm danh bằng mã đóng lại."
+                okText="Kết thúc"
+                cancelText="Không"
+                onConfirm={() => act(() => meetingsApi.end(s.id), 'Đã kết thúc cuộc họp.')}
+              >
+                <Button icon={<PoweroffOutlined />} loading={run.isPending}>
+                  Kết thúc họp
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {actions.reschedule ? (
+              <Button icon={<ClockCircleOutlined />} onClick={() => setDialog({ kind: 'reschedule' })}>
+                Đổi giờ họp
+              </Button>
+            ) : null}
             {actions.edit ? (
               <Button icon={<EditOutlined />} onClick={() => void navigate(editMeetingPath(s.id))}>
                 Sửa
@@ -144,6 +177,14 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
             showIcon
             title={`Cuộc họp đã hủy${meeting.cancelledByName ? ` (${meeting.cancelledByName}, ${formatDateTime(meeting.cancelledAtUtc)})` : ''}.`}
             description={meeting.cancelReason ? `Lý do: ${meeting.cancelReason}` : undefined}
+          />
+        ) : null}
+        {s.status === 'Scheduled' && meeting.progress?.rescheduleNote ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Giờ họp đã đổi${meeting.progress.rescheduledByName ? ` (${meeting.progress.rescheduledByName}, ${formatDateTime(meeting.progress.rescheduledAtUtc)})` : ''}: ${meetingWhen(s.startsAtUtc, s.endsAtUtc)}.`}
+            description={`Lý do: ${meeting.progress.rescheduleNote}`}
           />
         ) : null}
         {open && s.roomStatus === 'Rejected' && (s.me.organizer || s.me.secretary) ? (
@@ -261,6 +302,7 @@ function MeetingView({ meeting }: { meeting: Meeting }) {
           onClose={close}
         />
       ) : null}
+      {dialog?.kind === 'reschedule' ? <RescheduleModal meeting={meeting} onClose={close} /> : null}
       {dialog?.kind === 'mark' ? <MarkAttendanceModal meeting={meeting} invitee={dialog.invitee} onClose={close} /> : null}
       {dialog?.kind === 'scan' ? <ScanPersonalModal meeting={meeting} onClose={close} /> : null}
       {dialog?.kind === 'reopenAttendance' ? (
@@ -294,6 +336,15 @@ function detailItems(meeting: Meeting, onRevoke: () => void): NonNullable<Descri
   const { summary: s, actions } = meeting
   const items: NonNullable<DescriptionsProps['items']> = [
     { key: 'time', label: 'Thời gian', children: meetingWhen(s.startsAtUtc, s.endsAtUtc) },
+    ...(meeting.progress?.startedAtUtc
+      ? [
+          {
+            key: 'progress',
+            label: 'Diễn biến',
+            children: progressText(meeting.progress),
+          },
+        ]
+      : []),
     { key: 'place', label: 'Địa điểm', children: meetingPlace(s) },
     {
       key: 'room',
@@ -338,6 +389,15 @@ function detailItems(meeting: Meeting, onRevoke: () => void): NonNullable<Descri
   ]
   items[items.length - 1] = { ...items[items.length - 1], span: 'filled' }
   return items
+}
+
+/** Ai bấm Bắt đầu, Kết thúc họp, lúc nào. */
+function progressText(p: NonNullable<Meeting['progress']>): string {
+  const parts = [`Bắt đầu ${formatDateTime(p.startedAtUtc)}${p.startedByName ? ` (${p.startedByName})` : ''}`]
+  if (p.endedAtUtc) {
+    parts.push(`kết thúc ${formatDateTime(p.endedAtUtc)}${p.endedByName ? ` (${p.endedByName})` : ''}`)
+  }
+  return parts.join(', ')
 }
 
 interface ActProps {

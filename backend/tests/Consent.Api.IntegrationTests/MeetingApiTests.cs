@@ -499,6 +499,10 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("Điều dưỡng Demo", started.GetProperty("progress").GetProperty("startedByName").GetString());
         Assert.False(started.GetProperty("actions").GetProperty("start").GetBoolean());
         Assert.True(started.GetProperty("actions").GetProperty("end").GetBoolean());
+        // Màn hình mã điểm danh biết lúc bắt đầu để ghi giờ tính đi trễ.
+        Assert.NotEqual(
+            JsonValueKind.Null,
+            (await OkAsync(HttpMethod.Get, $"/api/v1/meetings/{id}/checkin-code", nurse)).GetProperty("startedAtUtc").ValueKind);
         var (again, _) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/start", nurse);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, again);
         var extended = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/reschedule", nurse, new

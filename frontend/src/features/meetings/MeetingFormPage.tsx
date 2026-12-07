@@ -323,7 +323,7 @@ function MeetingForm({ editing }: { editing?: Meeting }) {
               <Form.Item
                 name="lateAfterMinutes"
                 label="Tính đi trễ sau (phút)"
-                extra={`Điểm danh mở ${MEETING_LIMITS.checkInOpensBefore} phút trước giờ họp; đến sau giờ họp quá số phút này là đi trễ.`}
+                extra={`Điểm danh mở ${MEETING_LIMITS.checkInOpensBefore} phút trước giờ họp; đến sau lúc thư ký bấm Bắt đầu họp quá số phút này là đi trễ.`}
               >
                 <InputNumber min={0} max={MEETING_LIMITS.lateAfterMinutes} precision={0} style={{ width: 160 }} />
               </Form.Item>

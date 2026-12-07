@@ -2,7 +2,7 @@ import dayjs from 'dayjs'
 import { MEETING_LIMITS, type MeetingCode } from '../../api/meetings'
 import { StationQrCard } from '../attendance/StationQrCard'
 import { codeSecondsLeft, meetingQrUrl } from './meetingCheckIn'
-import { meetingWhen } from './meetingHelpers'
+import { lateRuleText, meetingWhen } from './meetingHelpers'
 
 const INK = '#12343b'
 const MUTED = '#4d6b70'
@@ -26,7 +26,6 @@ export function MeetingCodeView({
   qrWidth: number
 }) {
   const place = [code.roomName, code.location].filter(Boolean).join(' – ')
-  const lateAt = dayjs(code.startsAtUtc).add(code.lateAfterMinutes, 'minute').format('HH:mm')
   const notYet = Date.parse(code.serverTimeUtc) + (nowMs - receivedAtMs) < Date.parse(code.opensAtUtc)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
@@ -45,7 +44,7 @@ export function MeetingCodeView({
             Mở camera hoặc trang <strong>Điểm danh họp</strong> trên điện thoại đã đăng ký (đang dùng Wi-Fi của bệnh viện) và quét mã.
           </div>
           <div style={{ fontSize: 18, color: MUTED }} aria-live="polite">
-            Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau {codeSecondsLeft(code, receivedAtMs, nowMs)} giây · Đã điểm danh {code.present}/{code.expected} người · Sau {lateAt} là đi trễ
+            Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau {codeSecondsLeft(code, receivedAtMs, nowMs)} giây · Đã điểm danh {code.present}/{code.expected} người · {code.startedAtUtc ? lateRuleText(code.startedAtUtc, code.lateAfterMinutes) : 'Chờ thư ký bấm Bắt đầu họp'}
           </div>
         </>
       ) : (

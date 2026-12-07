@@ -30,6 +30,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { meetingDocumentName } from './meetingAfter'
 import { checkInColor, checkInText, MEETING_CHECKIN_PATH, meetingCodePath, parsePersonalQr } from './meetingCheckIn'
+import { lateRuleText } from './meetingHelpers'
 import { meetingFormErrors, useMeetingSaved } from './meetingMutations'
 
 const CameraScannerModal = lazy(() => import('../patients/CameraScannerModal'))
@@ -89,7 +90,6 @@ export function CheckInCard({ meeting, onScan, onReopen }: { meeting: Meeting; o
     return null
   }
   const opens = dayjs(checkIn.opensAtUtc).format('HH:mm')
-  const lateAt = dayjs(s.startsAtUtc).add(checkIn.lateAfterMinutes, 'minute').format('HH:mm')
   const overseer = checkIn.present !== null
   const notChecked = overseer ? Math.max((checkIn.expected ?? 0) - (checkIn.present ?? 0) - (checkIn.absent ?? 0), 0) : 0
   return (
@@ -97,7 +97,7 @@ export function CheckInCard({ meeting, onScan, onReopen }: { meeting: Meeting; o
       <Flex align="center" justify="space-between" gap={12} wrap>
         <Space orientation="vertical" size={4}>
           <Typography.Text>
-            Mở điểm danh lúc {opens} (15 phút trước giờ họp); đến sau {lateAt} là đi trễ ({checkIn.lateAfterMinutes} phút).
+            Mở điểm danh lúc {opens} (15 phút trước giờ họp). {lateRuleText(s.startedAtUtc, checkIn.lateAfterMinutes)}.
           </Typography.Text>
           {overseer ? (
             <Typography.Text strong>
@@ -255,7 +255,7 @@ export function MarkAttendanceModal({ meeting, invitee, onClose }: { meeting: Me
             name="arrivedAt"
             label="Giờ đến"
             rules={[{ required: true, message: 'Chọn giờ đến.' }]}
-            extra={`Đến sau ${day.add(meeting.checkIn.lateAfterMinutes, 'minute').format('HH:mm')} là đi trễ.`}
+            extra={`${lateRuleText(meeting.summary.startedAtUtc, meeting.checkIn.lateAfterMinutes)}.`}
           >
             <TimePicker format="HH:mm" minuteStep={1} needConfirm={false} style={{ width: 160 }} />
           </Form.Item>

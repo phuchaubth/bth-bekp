@@ -117,3 +117,13 @@ export function describeRepeat(first: Dayjs, repeat: MeetingRepeat, interval: nu
   if (repeat === 'Monthly') return `${interval === 1 ? 'Hằng tháng' : `${interval} tháng một lần`}, ngày ${first.date()}, đến ${end}`
   return ''
 }
+
+/**
+ * Câu báo giờ đi trễ (quyết định 95): đi trễ tính từ lúc thư ký bấm Bắt đầu cộng số phút cho phép; chưa bấm Bắt đầu thì chưa ai bị
+ * tính đi trễ.
+ */
+export function lateRuleText(startedAtUtc: string | null, lateAfterMinutes: number): string {
+  return startedAtUtc
+    ? `Đến sau ${dayjs(startedAtUtc).add(lateAfterMinutes, 'minute').format('HH:mm')} là đi trễ`
+    : `Chưa bắt đầu họp: đi trễ tính từ lúc thư ký bấm Bắt đầu thêm ${lateAfterMinutes} phút`
+}

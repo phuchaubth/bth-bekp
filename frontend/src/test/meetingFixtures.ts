@@ -6,7 +6,17 @@ import type { MeetingActions, MeetingCheckInInfo, MeetingCounts, MeetingFile, Me
  */
 export const NO_AFTER_ACTIONS: Pick<
   MeetingActions,
-  'lockAttendance' | 'reopenAttendance' | 'exportAttendance' | 'writeMinutes' | 'decideMinutes' | 'reopenMinutes' | 'printMinutes' | 'assignTasks'
+  | 'lockAttendance'
+  | 'reopenAttendance'
+  | 'exportAttendance'
+  | 'writeMinutes'
+  | 'decideMinutes'
+  | 'reopenMinutes'
+  | 'printMinutes'
+  | 'assignTasks'
+  | 'start'
+  | 'end'
+  | 'reschedule'
 > = {
   lockAttendance: false,
   reopenAttendance: false,
@@ -16,6 +26,9 @@ export const NO_AFTER_ACTIONS: Pick<
   reopenMinutes: false,
   printMinutes: false,
   assignTasks: false,
+  start: false,
+  end: false,
+  reschedule: false,
 }
 
 export const NOT_LOCKED: Pick<MeetingCheckInInfo, 'locked' | 'lockedAtUtc' | 'lockedByName' | 'reopenNote' | 'reopenedByName' | 'reopenedAtUtc'> = {
@@ -27,9 +40,13 @@ export const NOT_LOCKED: Pick<MeetingCheckInInfo, 'locked' | 'lockedAtUtc' | 'lo
   reopenedAtUtc: null,
 }
 
-export const NO_AFTER_MEETING = { minutes: null, files: null, tasks: null } as const
+export const NO_AFTER_MEETING = { minutes: null, files: null, tasks: null, progress: null } as const
 
-export const LIST_AFTER: Pick<MeetingListItem, 'attendanceLocked' | 'minutesStatus'> = { attendanceLocked: false, minutesStatus: null }
+export const LIST_AFTER: Pick<MeetingListItem, 'attendanceLocked' | 'minutesStatus' | 'startedAtUtc'> = {
+  attendanceLocked: false,
+  minutesStatus: null,
+  startedAtUtc: null,
+}
 
 export const NO_AFTER_COUNTS: Pick<MeetingCounts, 'tasksToDo' | 'tasksToConfirm' | 'minutesToApprove' | 'attendanceToLock'> = {
   tasksToDo: 0,

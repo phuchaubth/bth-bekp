@@ -479,7 +479,8 @@ public sealed record MeetingCodeDto(
     int StepSeconds,
     int Present,
     int Expected,
-    int? Seq = null);
+    int? Seq = null,
+    DateTimeOffset? StartedAtUtc = null);
 
 /// <summary>Mã cá nhân của người dùng (đổi mỗi 30 giây, dùng một lần: thư ký quét xong thì đổi ngay, quyết định 94) để thư ký quét.</summary>
 public sealed record MeetingPersonalCodeDto(

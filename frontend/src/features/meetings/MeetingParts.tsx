@@ -1,4 +1,5 @@
 import { Form, Select, Space, Tag, Typography } from 'antd'
+import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useDepartments } from '../../api/admin'
 import {
@@ -26,10 +27,24 @@ export function ResponseTag({ response }: { response: MeetingResponse }) {
 }
 
 /** Thẻ trạng thái của cuộc họp: đã hủy, đã kết thúc, họp mở, họp kín, định kỳ, phòng, có thay đổi, biên bản (quyết định 85c). */
+/**
+ * Quyết định 95: thư ký bấm Bắt đầu thì "Đang họp"; đến giờ họp mà chưa bấm thì "Chờ bắt đầu" (điểm danh vẫn mở từ 15 phút trước giờ
+ * họp, chưa bắt đầu thì không ai bị tính đi trễ).
+ */
+export function ProgressTag({ item }: { item: MeetingListItem }) {
+  if (item.status !== 'Scheduled' || item.ended) {
+    return null
+  }
+  if (item.startedAtUtc) {
+    return <Tag color="green">Đang họp</Tag>
+  }
+  return dayjs(item.startsAtUtc).isAfter(dayjs()) ? null : <Tag color="gold">Chờ bắt đầu</Tag>
+}
+
 export function MeetingTags({ item }: { item: MeetingListItem }) {
   return (
     <Space size={4} wrap>
-      {item.status === 'Cancelled' ? <Tag color="error">Đã hủy</Tag> : item.ended ? <Tag>Đã kết thúc</Tag> : null}
+      {item.status === 'Cancelled' ? <Tag color="error">Đã hủy</Tag> : item.ended ? <Tag>Đã kết thúc</Tag> : <ProgressTag item={item} />}
       {item.kind === 'Open' ? <Tag color="cyan">Họp mở</Tag> : null}
       {item.isConfidential && !item.hidden ? <Tag color="purple">Họp kín</Tag> : null}
       {item.seriesId ? <Tag title={item.seriesRule ?? undefined}>Định kỳ</Tag> : null}
