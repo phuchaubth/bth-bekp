@@ -86,7 +86,7 @@ export function MeetingCheckInPage() {
         <Col xs={24} lg={12}>
           <Card title="Quét mã tại phòng họp" size="small" style={{ marginBottom: 16 }}>
             <Typography.Paragraph type="secondary">
-              Mã QR điểm danh hiện trên màn hình tại phòng họp hoặc máy chiếu của thư ký từ 15 phút trước giờ họp, đổi mỗi 30 giây. Quét
+              Mã QR điểm danh hiện trên màn hình tại phòng họp hoặc máy chiếu của thư ký từ 15 phút trước giờ họp, đổi mỗi 30 giây; mỗi mã chỉ dùng được một lần (có người quét là đổi mã mới). Quét
               bằng điện thoại đã đăng ký điểm danh, đang dùng Wi-Fi của bệnh viện (mở camera của điện thoại hoặc bấm nút dưới đây).
             </Typography.Paragraph>
             {!token ? (
@@ -148,7 +148,7 @@ export function MeetingCheckInPage() {
           <Card title="Mã cá nhân" size="small" style={{ marginBottom: 16 }}>
             <Typography.Paragraph type="secondary">
               Không quét được mã tại phòng (điện thoại chưa đăng ký, không có Wi-Fi của bệnh viện): mở mã cá nhân, đưa thư ký quét. Mã đổi mỗi
-              30 giây, chỉ dùng tại cuộc họp.
+              30 giây, mỗi mã thư ký quét được một lần, chỉ dùng tại cuộc họp.
             </Typography.Paragraph>
             {showCode ? (
               <PersonalCode />

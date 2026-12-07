@@ -152,6 +152,7 @@ const stationCode = (overrides: Partial<AttendanceStationCode> = {}): Attendance
   expiresAtUtc: '2026-10-15T00:28:30Z',
   serverTimeUtc: '2026-10-15T00:28:12Z',
   stepSeconds: 30,
+  seq: 2,
   ...overrides,
 })
 
@@ -159,7 +160,14 @@ describe('Điểm danh: tiện ích', () => {
   afterEach(() => window.localStorage.clear())
 
   it('đọc mã QR trong địa chỉ trang và nội dung mã quét được; sai dạng thì bỏ qua', () => {
-    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}`))).toEqual({ departmentId: WARD, step: 123, code: CODE })
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=7`))).toEqual({ departmentId: WARD, step: 123, code: CODE, seq: 7 })
+    // Mã in từ trước quyết định 94 (không có số thứ tự): số thứ tự 0.
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}`))).toEqual({ departmentId: WARD, step: 123, code: CODE, seq: 0 })
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=9999`))?.seq).toBe(9999)
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=10000`))).toBeNull()
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=-1`))).toBeNull()
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=1.5`))).toBeNull()
+    expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE}&n=`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE.toUpperCase()}`))).not.toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=khoa&s=123&m=${CODE}`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=0&m=${CODE}`))).toBeNull()
@@ -170,21 +178,22 @@ describe('Điểm danh: tiện ích', () => {
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&s=123&m=${CODE.slice(0, 19)}%20`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(`k=${WARD}&m=${CODE}`))).toBeNull()
     expect(qrFromParams(new URLSearchParams(''))).toBeNull()
-    expect(parsePunchQr(`https://may-chu.test/cham-cong/diem-danh?k=${WARD}&s=9&m=${CODE}`)).toEqual({ departmentId: WARD, step: 9, code: CODE })
-    expect(parsePunchQr(`  /cham-cong/diem-danh?k=${WARD}&s=9&m=${CODE}  `)).toEqual({ departmentId: WARD, step: 9, code: CODE })
+    expect(parsePunchQr(`https://may-chu.test/cham-cong/diem-danh?k=${WARD}&s=9&m=${CODE}&n=3`)).toEqual({ departmentId: WARD, step: 9, code: CODE, seq: 3 })
+    expect(parsePunchQr(`  /cham-cong/diem-danh?k=${WARD}&s=9&m=${CODE}  `)).toEqual({ departmentId: WARD, step: 9, code: CODE, seq: 0 })
     expect(parsePunchQr('079123456789|Nguyễn Văn A (giả lập)')).toBeNull()
     expect(parsePunchQr('http://[')).toBeNull()
   })
 
   it('địa chỉ trong mã QR, giây còn lại, lúc tải lại mã', () => {
-    expect(punchQrUrl(stationCode(), 'https://may-chu.test')).toBe(`https://may-chu.test/cham-cong/diem-danh?k=${WARD}&s=59200000&m=${CODE}`)
+    expect(punchQrUrl(stationCode(), 'https://may-chu.test')).toBe(`https://may-chu.test/cham-cong/diem-danh?k=${WARD}&s=59200000&m=${CODE}&n=2`)
+    expect(parsePunchQr(punchQrUrl(stationCode(), 'https://may-chu.test'))).toEqual({ departmentId: WARD, step: 59_200_000, code: CODE, seq: 2 })
     expect(secondsUntilChange(stationCode(), 1000, 1000)).toBe(18)
     expect(secondsUntilChange(stationCode(), 1000, 6500)).toBe(13)
     expect(secondsUntilChange(stationCode(), 1000, 60_000)).toBe(0)
     expect(nextCodeRefreshMs(undefined)).toBe(5000)
-    expect(nextCodeRefreshMs(stationCode())).toBe(18_300)
-    expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:28:30Z' }))).toBe(1000)
-    expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:27:00Z' }))).toBe(30_300)
+    // Mã dùng một lần (quyết định 94): đang hiện mã thì tải lại mỗi giây, có người quét là thấy mã mới ngay.
+    expect(nextCodeRefreshMs(stationCode())).toBe(1000)
+    expect(nextCodeRefreshMs(stationCode({ serverTimeUtc: '2026-10-15T00:27:00Z' }))).toBe(1000)
     // Khung thẻ mã QR vừa chiều ngang và chiều cao còn lại sau các dòng chữ: TV 1920×1080, máy tính bảng nằm ngang, điện thoại dựng đứng.
     expect(stationQrSize(1920, 1080)).toBe(520)
     expect(stationQrSize(1280, 800)).toBe(358)
@@ -402,12 +411,13 @@ describe('Điểm danh', () => {
       ...baseRoutes(nurseSession()),
       'GET /api/v1/attendance/me/punch': myPunch(),
       'POST /api/v1/attendance/me/punch': () =>
-        problem(422, 'Mã QR đã hết hạn: quét lại mã đang hiện trên màn hình điểm danh.', { code: 'attendance.punch.qr_expired' }),
+        problem(422, 'Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện trên màn hình điểm danh.', { code: 'attendance.punch.qr_used' }),
     })
-    const { router } = renderApp(`/cham-cong/diem-danh?k=${WARD}&s=59200000&m=${CODE}`)
+    const { router } = renderApp(`/cham-cong/diem-danh?k=${WARD}&s=59200000&m=${CODE}&n=3`)
 
-    expect(await screen.findByText('Mã QR đã hết hạn: quét lại mã đang hiện trên màn hình điểm danh.')).toBeInTheDocument()
-    expect(lastCall(calls, 'POST', '/api/v1/attendance/me/punch')?.body).toEqual({ qr: { departmentId: WARD, step: 59_200_000, code: CODE } })
+    // Mã dùng một lần (quyết định 94): mã đã có người quét thì máy chủ từ chối, trang báo quét mã mới.
+    expect(await screen.findByText('Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện trên màn hình điểm danh.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', '/api/v1/attendance/me/punch')?.body).toEqual({ qr: { departmentId: WARD, step: 59_200_000, code: CODE, seq: 3 } })
     expect(lastCall(calls, 'POST', '/api/v1/attendance/me/punch')?.headers['X-Attendance-Device']).toBe('khoa-1')
     await waitFor(() => expect(router.state.location.search).toBe(''))
     expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/attendance/me/punch')).toHaveLength(1)

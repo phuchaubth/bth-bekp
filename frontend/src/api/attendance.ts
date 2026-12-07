@@ -515,6 +515,8 @@ export interface AttendanceQrInput {
   departmentId: string
   step: number
   code: string
+  /** Số thứ tự mã trong bước 30 giây (mã dùng một lần, quyết định 94); mã cũ không có thì 0. */
+  seq: number
 }
 
 export interface AttendanceStationCode {
@@ -525,6 +527,8 @@ export interface AttendanceStationCode {
   expiresAtUtc: string
   serverTimeUtc: string
   stepSeconds: number
+  /** Số thứ tự mã trong bước: tăng ngay khi có người điểm danh bằng mã đang hiện (quyết định 94). */
+  seq: number
 }
 
 /**

@@ -11,7 +11,7 @@ namespace Consent.Application.Meetings;
 /// Điểm danh họp (quyết định 85b). Mở từ 15 phút trước giờ họp; đến sau giờ họp quá số phút của cuộc họp (mặc định 10) là đi trễ.
 /// <list type="bullet">
 /// <item>
-/// Mã của cuộc họp đổi mỗi 30 giây, hiện trên màn hình phòng họp (tài khoản <see cref="Permissions.MeetingsScreen"/> được gán cho phòng)
+/// Mã của cuộc họp đổi mỗi 30 giây (mỗi mã dùng một lần: có người điểm danh thì đổi ngay, quyết định 94), hiện trên màn hình phòng họp (tài khoản <see cref="Permissions.MeetingsScreen"/> được gán cho phòng)
 /// hoặc máy chiếu (người tổ chức, thư ký mở). Người dự quét bằng điện thoại đã đăng ký, đã duyệt, đang dùng mạng của bệnh viện (như
 /// điểm danh vào/ra, quyết định 81b).
 /// </item>
@@ -42,8 +42,16 @@ public sealed partial class MeetingService
         var person = await PersonAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.UtcNow;
         var step = AttendanceQr.Step(now);
+        var seq = await AttendancePhones.CurrentSeqAsync(punches, AttendanceQrKind.MeetingPerson, me, step, cancellationToken).ConfigureAwait(false);
         return new MeetingPersonalCodeDto(
-            me, person.Name, step, Code(MeetingQr.PersonPayload(me, step)), AttendanceQr.StepEndUtc(step), now, AttendanceQr.StepSeconds);
+            me,
+            person.Name,
+            step,
+            Code(MeetingQr.PersonPayload(me, step, seq)),
+            AttendanceQr.StepEndUtc(step),
+            now,
+            AttendanceQr.StepSeconds,
+            seq);
     }
 
     /// <summary>Mã điểm danh của cuộc họp để mở trên máy chiếu (người tổ chức, thư ký); chưa đến giờ điểm danh thì chưa có mã.</summary>
@@ -62,7 +70,7 @@ public sealed partial class MeetingService
         }
 
         var names = await NamesAsync(cancellationToken).ConfigureAwait(false);
-        return CodeDto(meeting, hidden: false, names, clock.UtcNow);
+        return await CodeDtoAsync(meeting, hidden: false, names, clock.UtcNow, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -95,7 +103,12 @@ public sealed partial class MeetingService
             return device.Error!;
         }
 
-        if (VerifyCode(request.Code, request.Step, MeetingQr.MeetingPayload(request.MeetingId, request.Step), MeetingCodeInvalid()) is { } invalid)
+        if (await VerifyCodeAsync(
+                    new QrScan(AttendanceQrKind.Meeting, request.MeetingId, request.Step, request.Seq, request.Code),
+                    seq => MeetingQr.MeetingPayload(request.MeetingId, request.Step, seq),
+                    MeetingCodeInvalid(),
+                    cancellationToken)
+                .ConfigureAwait(false) is { } invalid)
         {
             return invalid;
         }
@@ -116,6 +129,8 @@ public sealed partial class MeetingService
         {
             return Error.BusinessRule("meetings.checkin.rule", exception.Message);
         }
+
+        UseQr(result, AttendanceQrKind.Meeting, request.MeetingId, request.Step, request.Seq, me);
 
         if (await SaveCheckInAsync(cancellationToken).ConfigureAwait(false) is { } busy)
         {
@@ -145,7 +160,12 @@ public sealed partial class MeetingService
         }
 
         var invalidPersonal = Error.BusinessRule("meetings.checkin.personal_invalid", "Mã vừa quét không phải mã cá nhân điểm danh họp: quét lại mã trên điện thoại của người dự.");
-        if (VerifyCode(request.Code, request.Step, MeetingQr.PersonPayload(request.UserId, request.Step), invalidPersonal) is { } invalid)
+        if (await VerifyCodeAsync(
+                    new QrScan(AttendanceQrKind.MeetingPerson, request.UserId, request.Step, request.Seq, request.Code),
+                    seq => MeetingQr.PersonPayload(request.UserId, request.Step, seq),
+                    invalidPersonal,
+                    cancellationToken)
+                .ConfigureAwait(false) is { } invalid)
         {
             return invalid;
         }
@@ -167,6 +187,8 @@ public sealed partial class MeetingService
         {
             return Error.BusinessRule("meetings.checkin.rule", exception.Message);
         }
+
+        UseQr(result, AttendanceQrKind.MeetingPerson, request.UserId, request.Step, request.Seq, user.Id);
 
         if (await SaveCheckInAsync(cancellationToken).ConfigureAwait(false) is { } busy)
         {
@@ -245,7 +267,7 @@ public sealed partial class MeetingService
         MeetingCodeDto? code = null;
         if (current is not null && await meetings.GetMeetingAsync(current.Id, cancellationToken).ConfigureAwait(false) is { } meeting)
         {
-            code = CodeDto(meeting, hidden: meeting.IsConfidential, names, now);
+            code = await CodeDtoAsync(meeting, hidden: meeting.IsConfidential, names, now, cancellationToken).ConfigureAwait(false);
         }
 
         return new MeetingScreenDto(
@@ -277,10 +299,13 @@ public sealed partial class MeetingService
             : Error.Forbidden("meetings.not_marker", "Người tổ chức hoặc thư ký cuộc họp mới điểm danh, mở mã điểm danh được.");
     }
 
-    private MeetingCodeDto CodeDto(Meeting meeting, bool hidden, Names names, DateTimeOffset now)
+    private async Task<MeetingCodeDto> CodeDtoAsync(Meeting meeting, bool hidden, Names names, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var open = meeting.IsCheckInOpen(now);
         var step = AttendanceQr.Step(now);
+        var seq = open
+            ? await AttendancePhones.CurrentSeqAsync(punches, AttendanceQrKind.Meeting, meeting.Id, step, cancellationToken).ConfigureAwait(false)
+            : 0;
         return new MeetingCodeDto(
             meeting.Id,
             hidden ? HiddenScreenTitle : meeting.Title,
@@ -294,32 +319,58 @@ public sealed partial class MeetingService
             meeting.CheckInOpensAtUtc,
             open,
             open ? step : null,
-            open ? Code(MeetingQr.MeetingPayload(meeting.Id, step)) : null,
+            open ? Code(MeetingQr.MeetingPayload(meeting.Id, step, seq)) : null,
             open ? AttendanceQr.StepEndUtc(step) : null,
             now,
             AttendanceQr.StepSeconds,
             meeting.PresentCount,
-            meeting.AttendingCount);
+            meeting.AttendingCount,
+            open ? seq : null);
     }
 
     private string Code(string payload) => blindIndexer.Compute(payload)[..QrCodeLength];
 
-    /// <summary>Kiểm tra mã xác thực của mã QR: đúng dạng, còn hạn (2 phút), đúng mã máy chủ tính; <c>null</c> khi đúng.</summary>
-    private Error? VerifyCode(string? code, long step, string payload, Error invalid)
+    /// <summary>Mã QR vừa quét: loại mã, đối tượng (cuộc họp, người dự), bước thời gian, số thứ tự trong bước, mã xác thực.</summary>
+    private sealed record QrScan(AttendanceQrKind Kind, Guid ScopeId, long Step, int Seq, string? Code);
+
+    /// <summary>
+    /// Kiểm tra mã QR: đúng dạng, còn hạn (2 phút), đúng mã máy chủ tính, chưa ai dùng (mã dùng một lần, quyết định 94); <c>null</c> khi
+    /// đúng.
+    /// </summary>
+    private async Task<Error?> VerifyCodeAsync(QrScan scan, Func<int, string> payload, Error invalid, CancellationToken cancellationToken)
     {
-        var given = code?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (given.Length != QrCodeLength)
+        var given = scan.Code?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (given.Length != QrCodeLength || !AttendanceQrUse.IsValidSeq(scan.Seq))
         {
             return invalid;
         }
 
-        if (!AttendanceQr.IsFresh(step, clock.UtcNow))
+        if (!AttendanceQr.IsFresh(scan.Step, clock.UtcNow))
         {
             return Error.BusinessRule("meetings.checkin.qr_expired", "Mã QR đã hết hạn: quét lại mã đang hiện.");
         }
 
-        return AttendancePhones.SameCode(given, Code(payload)) ? null : invalid;
+        if (!AttendancePhones.SameCode(given, Code(payload(scan.Seq))))
+        {
+            return invalid;
+        }
+
+        return await punches.IsQrUsedAsync(scan.Kind, scan.ScopeId, scan.Step, scan.Seq, cancellationToken).ConfigureAwait(false)
+            ? QrUsed()
+            : null;
     }
+
+    /// <summary>Ghi mã QR đã dùng khi lần quét này ghi nhận điểm danh (người đã có mặt từ trước quét lại thì mã vẫn còn dùng được).</summary>
+    private void UseQr(MeetingCheckIn result, AttendanceQrKind kind, Guid scopeId, long step, int seq, Guid userId)
+    {
+        if (!result.Duplicate)
+        {
+            punches.AddQrUse(AttendanceQrUse.Create(kind, scopeId, step, seq, userId, clock.UtcNow));
+        }
+    }
+
+    private static Error QrUsed() =>
+        AttendancePhones.UsedQr("meetings.checkin.qr_used", "Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện.");
 
     private static Error MeetingCodeInvalid() =>
         Error.BusinessRule("meetings.checkin.qr_invalid", "Mã QR không đúng: quét mã điểm danh đang hiện tại phòng họp.");
@@ -334,7 +385,7 @@ public sealed partial class MeetingService
         }
         catch (Common.ConflictException)
         {
-            return Error.Conflict("meetings.checkin_busy", "Có người vừa điểm danh cùng lúc: quét lại mã.");
+            return Error.Conflict("meetings.checkin_busy", "Có người vừa điểm danh cùng lúc hoặc mã vừa được dùng: quét lại mã mới đang hiện.");
         }
     }
 }

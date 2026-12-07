@@ -282,7 +282,8 @@ public sealed class AttendancePunchBook
 /// <summary>
 /// Mã QR điểm danh tại khoa (quyết định 81b): màn hình đặt tại khoa hiện mã đổi mỗi <see cref="StepSeconds"/> giây. Mã gồm khoa, số
 /// bước thời gian và mã xác thực máy chủ tính bằng khóa bí mật (không tự tạo được mã). Mã chỉ còn nhận trong
-/// <see cref="AcceptedPastSteps"/> bước sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn.
+/// <see cref="AcceptedPastSteps"/> bước sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. Mỗi mã chỉ dùng được một lần
+/// (quyết định 94, <see cref="AttendanceQrUse"/>): có người điểm danh bằng mã thì màn hình hiện ngay mã kế tiếp.
 /// </summary>
 public static class AttendanceQr
 {
@@ -303,7 +304,10 @@ public static class AttendanceQr
         return step >= current - AcceptedPastSteps && step <= current + 1;
     }
 
-    /// <summary>Chuỗi tính mã xác thực của mã QR (có tiền tố riêng để không trùng mục đích khác của khóa).</summary>
-    public static string Payload(Guid departmentId, long step) =>
-        string.Create(CultureInfo.InvariantCulture, $"attendance-qr:{departmentId:N}:{step}");
+    /// <summary>
+    /// Chuỗi tính mã xác thực của mã QR (có tiền tố riêng để không trùng mục đích khác của khóa). Mã dùng một lần (quyết định 94): mỗi mã
+    /// trong bước có số thứ tự riêng <paramref name="seq"/>.
+    /// </summary>
+    public static string Payload(Guid departmentId, long step, int seq) =>
+        string.Create(CultureInfo.InvariantCulture, $"attendance-qr:{departmentId:N}:{step}:{seq}");
 }

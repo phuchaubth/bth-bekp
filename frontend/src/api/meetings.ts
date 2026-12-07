@@ -591,6 +591,8 @@ export interface MeetingCode {
   stepSeconds: number
   present: number
   expected: number
+  /** Số thứ tự mã trong bước khi đang mở điểm danh (mã dùng một lần, quyết định 94). */
+  seq: number | null
 }
 
 export interface MeetingPersonalCode {
@@ -601,6 +603,8 @@ export interface MeetingPersonalCode {
   expiresAtUtc: string
   serverTimeUtc: string
   stepSeconds: number
+  /** Số thứ tự mã trong bước (mã dùng một lần, quyết định 94). */
+  seq: number
 }
 
 /** Mã QR của cuộc họp vừa quét. */
@@ -608,6 +612,7 @@ export interface MeetingQrInput {
   meetingId: string
   step: number
   code: string
+  seq: number
 }
 
 /** Mã cá nhân thư ký vừa quét. */
@@ -615,6 +620,7 @@ export interface MeetingPersonalQrInput {
   userId: string
   step: number
   code: string
+  seq: number
 }
 
 export interface MeetingCheckInResult {

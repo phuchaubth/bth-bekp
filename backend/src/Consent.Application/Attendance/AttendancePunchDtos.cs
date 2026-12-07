@@ -75,7 +75,7 @@ public sealed record AttendanceDeviceRegisterRequest(string? Name);
 public sealed record AttendanceDeviceRegistrationDto(AttendanceDeviceDto Device, string Token);
 
 /// <summary>Mã QR tại khoa: khoa, bước thời gian, mã xác thực (đọc từ địa chỉ trong mã QR).</summary>
-public sealed record AttendanceQrRequest(Guid DepartmentId, long Step, string? Code);
+public sealed record AttendanceQrRequest(Guid DepartmentId, long Step, string? Code, int Seq = 0);
 
 /// <summary>Điểm danh: bấm trên điện thoại (không có mã QR) hoặc quét mã QR tại khoa.</summary>
 public sealed record AttendancePunchRequest(AttendanceQrRequest? Qr);
@@ -129,7 +129,10 @@ public sealed record AttendancePunchMeDto(
     AttendancePunchDayDto Day,
     IReadOnlyList<AttendancePunchItemDto> Punches);
 
-/// <summary>Mã QR đang hiện trên màn hình điểm danh của khoa: đổi lúc <paramref name="ExpiresAtUtc"/>.</summary>
+/// <summary>
+/// Mã QR đang hiện trên màn hình điểm danh của khoa: đổi lúc <paramref name="ExpiresAtUtc"/>, hoặc ngay khi có người dùng mã để điểm danh
+/// (mã dùng một lần, quyết định 94; <paramref name="Seq"/> là số thứ tự của mã trong bước).
+/// </summary>
 public sealed record AttendanceStationCodeDto(
     Guid DepartmentId,
     string DepartmentName,
@@ -137,7 +140,8 @@ public sealed record AttendanceStationCodeDto(
     string Code,
     DateTimeOffset ExpiresAtUtc,
     DateTimeOffset ServerTimeUtc,
-    int StepSeconds);
+    int StepSeconds,
+    int Seq = 0);
 
 public sealed record AttendanceExplanationRequest(DateOnly Date, AttendanceExplanationKind Kind, string? Reason);
 

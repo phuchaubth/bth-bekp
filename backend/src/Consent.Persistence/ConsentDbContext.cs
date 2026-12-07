@@ -208,6 +208,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Lượt điểm danh vào/ra.</summary>
     public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
 
+    /// <summary>Mã QR điểm danh đã dùng (mã dùng một lần, quyết định 94).</summary>
+    public DbSet<AttendanceQrUse> AttendanceQrUses => Set<AttendanceQrUse>();
+
     /// <summary>Giải trình đi trễ, về sớm.</summary>
     public DbSet<AttendanceExplanation> AttendanceExplanations => Set<AttendanceExplanation>();
 

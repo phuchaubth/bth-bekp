@@ -312,9 +312,11 @@ public sealed class MeetingCheckInDomainTests
     {
         var id = Guid.NewGuid();
 
-        Assert.NotEqual(MeetingQr.MeetingPayload(id, 5), MeetingQr.PersonPayload(id, 5));
-        Assert.NotEqual(MeetingQr.MeetingPayload(id, 5), MeetingQr.MeetingPayload(id, 6));
-        Assert.StartsWith("meeting-qr:", MeetingQr.MeetingPayload(id, 5), StringComparison.Ordinal);
-        Assert.StartsWith("meeting-person:", MeetingQr.PersonPayload(id, 5), StringComparison.Ordinal);
+        Assert.NotEqual(MeetingQr.MeetingPayload(id, 5, 0), MeetingQr.PersonPayload(id, 5, 0));
+        Assert.NotEqual(MeetingQr.MeetingPayload(id, 5, 0), MeetingQr.MeetingPayload(id, 6, 0));
+        Assert.NotEqual(MeetingQr.MeetingPayload(id, 5, 0), MeetingQr.MeetingPayload(id, 5, 1));
+        Assert.NotEqual(MeetingQr.MeetingPayload(id, 51, 0), MeetingQr.MeetingPayload(id, 5, 10));
+        Assert.StartsWith("meeting-qr:", MeetingQr.MeetingPayload(id, 5, 0), StringComparison.Ordinal);
+        Assert.StartsWith("meeting-person:", MeetingQr.PersonPayload(id, 5, 0), StringComparison.Ordinal);
     }
 }

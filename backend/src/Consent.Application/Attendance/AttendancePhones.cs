@@ -53,6 +53,14 @@ internal static class AttendancePhones
         };
     }
 
+    /// <summary>Số thứ tự của mã QR đang hiện trong bước (quyết định 94): kế sau mã lớn nhất đã dùng, 0 khi chưa dùng mã nào.</summary>
+    public static async Task<int> CurrentSeqAsync(
+        IAttendancePunchRepository punches, AttendanceQrKind kind, Guid scopeId, long step, CancellationToken cancellationToken) =>
+        AttendanceQrUse.NextSeq(await punches.MaxUsedQrSeqAsync(kind, scopeId, step, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Mã QR đã được dùng để điểm danh (mã dùng một lần, quyết định 94).</summary>
+    public static Error UsedQr(string code, string message) => Error.BusinessRule(code, message);
+
     /// <summary>So mã xác thực trong mã QR với mã máy chủ tính (không lộ thời gian so sánh).</summary>
     public static bool SameCode(string given, string expected) =>
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(given), Encoding.ASCII.GetBytes(expected));

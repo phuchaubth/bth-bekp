@@ -210,6 +210,14 @@ internal sealed class InMemoryAttendancePunchRepository(InMemoryStore store) : I
 
     public void AddPunch(AttendancePunch punch) => store.AttendancePunches.Add(punch);
 
+    public Task<int?> MaxUsedQrSeqAsync(AttendanceQrKind kind, Guid scopeId, long step, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceQrUses.Where(u => u.Kind == kind && u.ScopeId == scopeId && u.Step == step).Max(u => (int?)u.Seq));
+
+    public Task<bool> IsQrUsedAsync(AttendanceQrKind kind, Guid scopeId, long step, int seq, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AttendanceQrUses.Any(u => u.Kind == kind && u.ScopeId == scopeId && u.Step == step && u.Seq == seq));
+
+    public void AddQrUse(AttendanceQrUse use) => store.PendingQrUses.Add(use);
+
     public Task<IReadOnlyList<AttendanceExplanation>> ListExplanationsAsync(AttendanceExplanationSearch search, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AttendanceExplanation>>(
         [

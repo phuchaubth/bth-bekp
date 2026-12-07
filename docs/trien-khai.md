@@ -1241,6 +1241,17 @@ Việc cần làm sau khi cài: ở *Quản trị → Người dùng*, gán vai 
 - Nhật ký trình ký nằm trong hồ sơ (bảng `DocEvents`), chỉ thêm, không sửa, không xóa qua phần mềm.
 - Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** 6 bảng này (văn bản hành chính, không chứa dữ liệu người bệnh). Muốn xóa hồ sơ trình ký chạy thử thì hủy từng hồ sơ trên phần mềm.
 
+### 5.42. Mã QR điểm danh dùng một lần (quyết định 94)
+
+Mã QR điểm danh đi làm (màn hình tại khoa) và điểm danh họp (màn hình phòng họp, máy chiếu, mã cá nhân) **chỉ dùng được một lần**: người đầu tiên quét được ghi điểm danh, mã đó hết hiệu lực, người quét sau nhận *Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện*. Màn hình đang hiện mã tải mã mỗi giây, nên khoảng 1 giây sau lần quét thành công đã có mã mới. Mã vẫn đổi mỗi 30 giây và máy chủ chỉ nhận mã trong 2 phút như trước.
+
+- Mỗi mã có **số thứ tự trong bước 30 giây** (tham số `n` trong địa chỉ của mã QR, phần thứ năm của mã cá nhân `DDHOP:…`), nằm trong chuỗi ký HMAC bằng khóa chỉ mục mù nên không sửa tay được. Mã cũ không có số thứ tự vẫn đọc được (số thứ tự 0).
+- Quét lại khi đã điểm danh (bấm lại trong 1 phút, đã có mặt ở cuộc họp) và quét thất bại (ngoài mạng bệnh viện, điện thoại chưa duyệt, không có tên trong họp mời) **không** làm mất mã đang hiện.
+- Đông người cùng điểm danh thì mỗi người chờ mã mới khoảng 1 giây; ai không chờ được thì bấm **Điểm danh** trên điện thoại đã đăng ký (điểm danh đi làm) hoặc nhờ thư ký điểm danh trên danh sách (họp).
+- Mỗi màn hình đang hiện mã gửi 1 yêu cầu mỗi giây tới máy chủ (trước đây 1 yêu cầu mỗi 30 giây), rất nhẹ với số màn hình của bệnh viện.
+
+**Có migration `AddAttendanceQrUses`**: thêm 1 bảng `AttendanceQrUses` (loại mã, khoa/cuộc họp/người, bước, số thứ tự, người dùng, giờ) có chỉ mục không trùng `IX_AttendanceQrUses_Kind_ScopeId_Step_Seq` (hai người quét cùng lúc một mã thì chỉ một người được ghi); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 49 migration. Bảng tăng khoảng một dòng mỗi lượt quét thành công, không tự xóa. Không có tham số cấu hình, quyền hay vai trò mới; không phải cài lại màn hình (trang màn hình tự tải bản giao diện mới).
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

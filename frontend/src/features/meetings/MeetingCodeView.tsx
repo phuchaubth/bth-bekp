@@ -9,7 +9,7 @@ const MUTED = '#4d6b70'
 
 /**
  * Mã điểm danh của một cuộc họp (quyết định 85b) trên màn hình phòng họp hoặc máy chiếu: tên (họp kín trên màn hình phòng chỉ "Họp
- * kín"), giờ, phòng; trong giờ điểm danh là mã QR khung thẻ (đổi mỗi 30 giây), lời nhắc, thời gian đổi mã, số người đã điểm danh;
+ * kín"), giờ, phòng; trong giờ điểm danh là mã QR khung thẻ (đổi mỗi 30 giây và ngay khi có người quét: mã dùng một lần, quyết định 94), lời nhắc, thời gian đổi mã, số người đã điểm danh;
  * chưa đến giờ thì giờ mở điểm danh.
  */
 export function MeetingCodeView({
@@ -45,7 +45,7 @@ export function MeetingCodeView({
             Mở camera hoặc trang <strong>Điểm danh họp</strong> trên điện thoại đã đăng ký (đang dùng Wi-Fi của bệnh viện) và quét mã.
           </div>
           <div style={{ fontSize: 18, color: MUTED }} aria-live="polite">
-            Mã đổi sau {codeSecondsLeft(code, receivedAtMs, nowMs)} giây · Đã điểm danh {code.present}/{code.expected} người · Sau {lateAt} là đi trễ
+            Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau {codeSecondsLeft(code, receivedAtMs, nowMs)} giây · Đã điểm danh {code.present}/{code.expected} người · Sau {lateAt} là đi trễ
           </div>
         </>
       ) : (

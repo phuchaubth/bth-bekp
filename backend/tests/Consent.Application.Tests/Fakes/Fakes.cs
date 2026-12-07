@@ -243,11 +243,29 @@ internal sealed class InMemoryStore : IUnitOfWork
     /// <summary>Bảng thu nhập tăng thêm theo tháng (quyết định 81e).</summary>
     public List<BonusSheet> BonusSheets { get; } = [];
 
+    /// <summary>Mã QR điểm danh đã dùng (quyết định 94), đã lưu.</summary>
+    public List<AttendanceQrUse> AttendanceQrUses { get; } = [];
+
+    /// <summary>Mã QR vừa ghi, chưa lưu: lưu thì kiểm tra khóa duy nhất như cơ sở dữ liệu.</summary>
+    public List<AttendanceQrUse> PendingQrUses { get; } = [];
+
     public int SaveCount { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
+        if (PendingQrUses.Count > 0)
+        {
+            var pending = PendingQrUses.ToList();
+            PendingQrUses.Clear();
+            if (pending.Any(p => AttendanceQrUses.Any(u => u.Kind == p.Kind && u.ScopeId == p.ScopeId && u.Step == p.Step && u.Seq == p.Seq)))
+            {
+                throw new Consent.Application.Common.ConflictException("Dữ liệu bị trùng với bản ghi đã có.");
+            }
+
+            AttendanceQrUses.AddRange(pending);
+        }
+
         return Task.CompletedTask;
     }
 }

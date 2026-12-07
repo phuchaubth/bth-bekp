@@ -64,9 +64,9 @@ public sealed class AttendancePunchApiTests(SqlServerFixture sql) : IAsyncLifeti
     }
 
     /// <summary>Mã QR như màn hình điểm danh của khoa hiện (HMAC-SHA256 bằng khóa chỉ mục mù, 20 ký tự hex đầu).</summary>
-    private static string QrCode(Guid departmentId, long step) =>
+    private static string QrCode(Guid departmentId, long step, int seq = 0) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(
-            Convert.FromBase64String(TestSettings.BlindIndexKey), Encoding.UTF8.GetBytes(AttendanceQr.Payload(departmentId, step))))[..20];
+            Convert.FromBase64String(TestSettings.BlindIndexKey), Encoding.UTF8.GetBytes(AttendanceQr.Payload(departmentId, step, seq))))[..20];
 
     [Fact]
     public async Task RegisterOnHospitalNetwork_HrApproves_PunchByQrOnlyFromRegisteredPhone_TokenHashedAndMaskedInAudit()
@@ -131,6 +131,13 @@ public sealed class AttendancePunchApiTests(SqlServerFixture sql) : IAsyncLifeti
         Assert.False(punch.GetProperty("duplicate").GetBoolean());
         var (_, again) = await phone.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/punch", nurse, new { });
         Assert.True(again.GetProperty("duplicate").GetBoolean());
+        // Mã dùng một lần (quyết định 94): mã đã quét bị từ chối, lượt dùng ghi trong bảng có chỉ mục không trùng.
+        var (reused, reusedBody) = await phone.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/punch", nurse, qr);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reused);
+        Assert.Equal("attendance.punch.qr_used", reusedBody.GetProperty("code").GetString());
+        Assert.Equal(1, await ScalarAsync<int>($"SELECT COUNT(*) FROM dbo.AttendanceQrUses WHERE Kind = 'Station' AND ScopeId = '{ward}' AND Step = {step} AND Seq = 0"));
+        var (_, nextSeq) = await phone.SendJsonAsync(HttpMethod.Post, "/api/v1/attendance/me/punch", nurse, new { qr = new { departmentId = ward, step, code = QrCode(ward, step, 1), seq = 1 } });
+        Assert.True(nextSeq.GetProperty("duplicate").GetBoolean());
 
         Assert.Equal(1, await ScalarAsync<int>("SELECT COUNT(*) FROM dbo.AttendancePunches"));
         Assert.Equal(Inside, await ScalarAsync<string>("SELECT ClientAddress FROM dbo.AttendancePunches"));

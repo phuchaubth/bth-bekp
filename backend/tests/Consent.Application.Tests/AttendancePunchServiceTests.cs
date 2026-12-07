@@ -283,7 +283,7 @@ public sealed class AttendancePunchServiceTests
         Fails(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_surgery.Id, code.Step, code.Code)), token, CancellationToken.None),
             ErrorType.BusinessRule, "attendance.punch.qr_invalid");
         var unknown = Guid.NewGuid();
-        var forged = new FakeBlindIndexer().Compute(AttendanceQr.Payload(unknown, code.Step))[..AttendancePunchService.QrCodeLength];
+        var forged = new FakeBlindIndexer().Compute(AttendanceQr.Payload(unknown, code.Step, code.Seq))[..AttendancePunchService.QrCodeLength];
         Fails(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(unknown, code.Step, forged)), token, CancellationToken.None),
             ErrorType.BusinessRule, "attendance.punch.qr_invalid");
         var qr = Ok(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, code.Step, code.Code.ToUpperInvariant())), token, CancellationToken.None));
@@ -302,6 +302,60 @@ public sealed class AttendancePunchServiceTests
         ActAs(lost);
         Fails(await Punches.StationCodeAsync(CancellationToken.None), ErrorType.BusinessRule, "attendance.station.no_department");
         Fails(await Punches.PunchAsync(new AttendancePunchRequest(null), token, CancellationToken.None), ErrorType.Forbidden, "attendance.forbidden");
+    }
+
+    [Fact]
+    public async Task QrCode_IsSingleUse_ScreenShowsNextCodeRightAway_RepeatWithinMinuteDoesNotUseCode()
+    {
+        ConfigureNetworks();
+        SetPunchFrom(D(10, 12));
+        var nurseToken = await ApprovedDeviceAsync(_nurse);
+        var keeperToken = await ApprovedDeviceAsync(_keeper);
+        SetLocal(10, 15, 7, 20);
+
+        ActAs(_station);
+        var first = Ok(await Punches.StationCodeAsync(CancellationToken.None));
+        Assert.Equal(0, first.Seq);
+        Assert.Equal(first, Ok(await Punches.StationCodeAsync(CancellationToken.None)));
+
+        // Điều dưỡng quét mã đầu: mã bị khóa, màn hình hiện ngay mã kế tiếp (cùng bước 30 giây, số thứ tự 1).
+        ActAs(_nurse);
+        Ok(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, first.Step, first.Code, first.Seq)), nurseToken, CancellationToken.None));
+        var use = Assert.Single(_ctx.Store.AttendanceQrUses);
+        Assert.Equal((AttendanceQrKind.Station, _ward.Id, first.Step, 0, _nurse.Id), (use.Kind, use.ScopeId, use.Step, use.Seq, use.UsedByUserId));
+        ActAs(_station);
+        var second = Ok(await Punches.StationCodeAsync(CancellationToken.None));
+        Assert.Equal((first.Step, 1), (second.Step, second.Seq));
+        Assert.NotEqual(first.Code, second.Code);
+
+        // Người khác dùng lại mã đã quét (vd. ảnh chụp): bị từ chối, không ghi giờ.
+        ActAs(_keeper);
+        Fails(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, first.Step, first.Code, first.Seq)), keeperToken, CancellationToken.None),
+            ErrorType.BusinessRule, "attendance.punch.qr_used");
+        Assert.Single(_ctx.Store.AttendancePunches);
+        // Sửa số thứ tự để ghép với mã cũ: sai mã.
+        Fails(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, first.Step, first.Code, 1)), keeperToken, CancellationToken.None),
+            ErrorType.BusinessRule, "attendance.punch.qr_invalid");
+        Fails(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, first.Step, first.Code, -1)), keeperToken, CancellationToken.None),
+            ErrorType.BusinessRule, "attendance.punch.qr_invalid");
+
+        // Điều dưỡng quét lại trong 1 phút: trùng, không ghi thêm và không làm mất mã đang hiện của người kế tiếp.
+        ActAs(_nurse);
+        Assert.True(Ok(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, second.Step, second.Code, second.Seq)), nurseToken, CancellationToken.None)).Duplicate);
+        Assert.Single(_ctx.Store.AttendanceQrUses);
+
+        // Người kế tiếp quét mã mới được; màn hình lại đổi.
+        ActAs(_keeper);
+        Assert.False(Ok(await Punches.PunchAsync(new AttendancePunchRequest(new AttendanceQrRequest(_ward.Id, second.Step, second.Code, second.Seq)), keeperToken, CancellationToken.None)).Duplicate);
+        Assert.Equal(2, _ctx.Store.AttendancePunches.Count);
+        ActAs(_station);
+        Assert.Equal(2, Ok(await Punches.StationCodeAsync(CancellationToken.None)).Seq);
+
+        // Sang bước 30 giây mới: số thứ tự bắt đầu lại từ 0.
+        SetLocal(10, 15, 7, 21);
+        var next = Ok(await Punches.StationCodeAsync(CancellationToken.None));
+        Assert.Equal(0, next.Seq);
+        Assert.True(next.Step > first.Step);
     }
 
     [Fact]

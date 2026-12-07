@@ -466,7 +466,38 @@ public sealed class AttendancePunchDomainTests
         Assert.False(AttendanceQr.IsFresh(step + 2, start));
 
         var ward = new Guid("0f8fad5b-d9cb-469f-a165-70867728950e");
-        Assert.Equal("attendance-qr:0f8fad5bd9cb469fa16570867728950e:12345", AttendanceQr.Payload(ward, 12345));
+        Assert.Equal("attendance-qr:0f8fad5bd9cb469fa16570867728950e:12345:0", AttendanceQr.Payload(ward, 12345, 0));
+        Assert.Equal("attendance-qr:0f8fad5bd9cb469fa16570867728950e:12345:7", AttendanceQr.Payload(ward, 12345, 7));
+    }
+
+    [Fact]
+    public void QrUse_Create_Validates_SeqRange_NextSeqStartsAtZeroAndCapsAtMax()
+    {
+        var scope = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 10, 15, 7, 20, 0, TimeSpan.FromHours(7));
+        var use = AttendanceQrUse.Create(AttendanceQrKind.Meeting, scope, 12345, 3, user, at);
+        Assert.Equal((AttendanceQrKind.Meeting, scope, 12345L, 3, user, at.ToUniversalTime()), (use.Kind, use.ScopeId, use.Step, use.Seq, use.UsedByUserId, use.UsedAtUtc));
+        Assert.Equal(TimeSpan.Zero, use.UsedAtUtc.Offset);
+        Assert.NotEqual(Guid.Empty, use.Id);
+
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create(AttendanceQrKind.Station, Guid.Empty, 1, 0, user, at));
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create(AttendanceQrKind.Station, scope, 1, 0, Guid.Empty, at));
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create((AttendanceQrKind)9, scope, 1, 0, user, at));
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create(AttendanceQrKind.Station, scope, 1, -1, user, at));
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create(AttendanceQrKind.Station, scope, 1, AttendanceQrUse.MaxSeq + 1, user, at));
+        Assert.Throws<DomainException>(() => AttendanceQrUse.Create(AttendanceQrKind.Station, scope, 0, 0, user, at));
+        Assert.Equal(AttendanceQrUse.MaxSeq, AttendanceQrUse.Create(AttendanceQrKind.MeetingPerson, scope, 1, AttendanceQrUse.MaxSeq, user, at).Seq);
+
+        Assert.True(AttendanceQrUse.IsValidSeq(0));
+        Assert.True(AttendanceQrUse.IsValidSeq(AttendanceQrUse.MaxSeq));
+        Assert.False(AttendanceQrUse.IsValidSeq(-1));
+        Assert.False(AttendanceQrUse.IsValidSeq(AttendanceQrUse.MaxSeq + 1));
+
+        Assert.Equal(0, AttendanceQrUse.NextSeq(null));
+        Assert.Equal(1, AttendanceQrUse.NextSeq(0));
+        Assert.Equal(8, AttendanceQrUse.NextSeq(7));
+        Assert.Equal(AttendanceQrUse.MaxSeq, AttendanceQrUse.NextSeq(AttendanceQrUse.MaxSeq));
     }
 
     // ----- Giải trình -----

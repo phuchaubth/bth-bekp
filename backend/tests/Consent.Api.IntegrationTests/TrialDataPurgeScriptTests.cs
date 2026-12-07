@@ -59,6 +59,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // trình là dữ liệu chấm công, giữ như bảng chấm công; chỉ tham chiếu Users.
         "AttendanceCampuses", "AttendanceDepartmentRules", "AttendanceExemptions", "AttendanceDevices", "AttendancePunches",
         "AttendanceExplanations",
+        // Mã QR đã dùng (quyết định 94): đi theo lượt điểm danh (mã dùng một lần), giữ như lượt điểm danh; không có khóa ngoại.
+        "AttendanceQrUses",
         // Phòng họp (quyết định 85): phòng họp, nhóm mời, cuộc họp và danh sách người dự là lịch làm việc của bệnh viện, không phải phiếu
         // chạy thử; chỉ tham chiếu Users.
         "MeetingRooms", "MeetingGroups", "MeetingGroupMembers", "Meetings", "MeetingInvitees",
@@ -163,6 +165,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'AttendanceDevices', COUNT(*) FROM dbo.AttendanceDevices UNION ALL
         SELECT 'AttendancePunches', COUNT(*) FROM dbo.AttendancePunches UNION ALL
         SELECT 'AttendanceExplanations', COUNT(*) FROM dbo.AttendanceExplanations UNION ALL
+        SELECT 'AttendanceQrUses', COUNT(*) FROM dbo.AttendanceQrUses UNION ALL
         SELECT 'MeetingRooms', COUNT(*) FROM dbo.MeetingRooms UNION ALL
         SELECT 'MeetingGroups', COUNT(*) FROM dbo.MeetingGroups UNION ALL
         SELECT 'MeetingGroupMembers', COUNT(*) FROM dbo.MeetingGroupMembers UNION ALL

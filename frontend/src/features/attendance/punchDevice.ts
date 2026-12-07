@@ -57,13 +57,30 @@ export const punchDeviceStore = {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CODE = /^[0-9a-f]{20}$/i
+/** Số thứ tự lớn nhất của mã trong một bước 30 giây (như máy chủ). */
+export const QR_MAX_SEQ = 9999
 
-/** Mã QR trong địa chỉ trang (?k=khoa&s=bước&m=mã); null khi thiếu hoặc sai dạng. */
+/** Số thứ tự mã trong địa chỉ trang (tham số n, mã dùng một lần); mã cũ không có tham số thì 0; sai dạng thì null. */
+export function qrSeqFromParam(value: string | null): number | null {
+  if (value === null) {
+    return 0
+  }
+  if (!/^\d{1,4}$/.test(value)) {
+    return null
+  }
+  const seq = Number(value)
+  return seq <= QR_MAX_SEQ ? seq : null
+}
+
+/** Mã QR trong địa chỉ trang (?k=khoa&s=bước&m=mã&n=số thứ tự); null khi thiếu hoặc sai dạng. */
 export function qrFromParams(params: URLSearchParams): AttendanceQrInput | null {
   const departmentId = params.get('k') ?? ''
   const step = Number(params.get('s'))
   const code = params.get('m') ?? ''
-  return GUID.test(departmentId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 ? { departmentId, step, code } : null
+  const seq = qrSeqFromParam(params.get('n'))
+  return GUID.test(departmentId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 && seq !== null
+    ? { departmentId, step, code, seq }
+    : null
 }
 
 /** Nội dung mã QR vừa quét bằng camera trong phần mềm: địa chỉ trang điểm danh có mã của khoa. */
@@ -77,7 +94,7 @@ export function parsePunchQr(raw: string): AttendanceQrInput | null {
 
 /** Địa chỉ đưa vào mã QR trên màn hình điểm danh của khoa. */
 export function punchQrUrl(code: AttendanceStationCode, origin: string = window.location.origin): string {
-  const params = new URLSearchParams({ k: code.departmentId, s: String(code.step), m: code.code })
+  const params = new URLSearchParams({ k: code.departmentId, s: String(code.step), m: code.code, n: String(code.seq) })
   return `${origin}${PUNCH_PATH}?${params.toString()}`
 }
 
@@ -125,12 +142,10 @@ export function stationQrSize(width: number, height: number): number {
   return Math.max(200, Math.min(520, Math.floor(Math.min(width * 0.6, (height - STATION_RESERVED_HEIGHT) / STATION_CARD_RATIO))))
 }
 
-/** Lúc tải lại mã QR: ngay sau khi mã đổi (ít nhất 1 giây, nhiều nhất 1 bước); chưa có mã thì 5 giây. */
-export function nextCodeRefreshMs(code: AttendanceStationCode | undefined): number {
-  if (!code) {
-    return 5000
-  }
+/** Màn hình đang hiện mã tải lại mã mỗi giây: mã dùng một lần (quyết định 94), có người điểm danh thì hiện ngay mã mới. */
+export const CODE_REFRESH_MS = 1000
 
-  const untilChange = Date.parse(code.expiresAtUtc) - Date.parse(code.serverTimeUtc) + 300
-  return Math.min(Math.max(untilChange, 1000), code.stepSeconds * 1000 + 300)
+/** Lúc tải lại mã QR: đang có mã thì mỗi giây (mã vừa được dùng hoặc vừa hết bước thì thay ngay); chưa có mã thì 5 giây. */
+export function nextCodeRefreshMs(code: AttendanceStationCode | undefined): number {
+  return code ? CODE_REFRESH_MS : 5000
 }

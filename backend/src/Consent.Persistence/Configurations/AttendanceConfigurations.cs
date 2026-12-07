@@ -214,6 +214,22 @@ internal sealed class AttendancePunchConfiguration : IEntityTypeConfiguration<At
     }
 }
 
+/// <summary>
+/// Mã QR điểm danh đã dùng (quyết định 94): khóa duy nhất (loại, đối tượng, bước, số thứ tự) bảo đảm mỗi mã chỉ ghi nhận một lần điểm
+/// danh, kể cả khi hai người quét cùng lúc. Không khóa ngoại tới đối tượng (khoa, cuộc họp, người dự tùy loại mã).
+/// </summary>
+internal sealed class AttendanceQrUseConfiguration : IEntityTypeConfiguration<AttendanceQrUse>
+{
+    public void Configure(EntityTypeBuilder<AttendanceQrUse> builder)
+    {
+        builder.ToTable("AttendanceQrUses");
+        builder.HasKey(u => u.Id);
+        builder.Property(u => u.Id).ValueGeneratedNever();
+        builder.Property(u => u.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.HasIndex(u => new { u.Kind, u.ScopeId, u.Step, u.Seq }).IsUnique();
+    }
+}
+
 /// <summary>Giải trình đi trễ, về sớm: mỗi người mỗi ngày mỗi loại một lần; khoa xem giải trình chờ duyệt.</summary>
 internal sealed class AttendanceExplanationConfiguration : IEntityTypeConfiguration<AttendanceExplanation>
 {

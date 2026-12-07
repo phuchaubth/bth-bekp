@@ -620,7 +620,8 @@ public sealed class AttendancePunchService(
 
     /// <summary>
     /// Điểm danh: phải dùng mạng của bệnh viện và đúng điện thoại đã đăng ký, đã được Phòng TCCB duyệt (<paramref name="deviceToken"/>);
-    /// quét mã QR thì mã phải đúng và còn hạn (ghi nhận khoa đặt màn hình). Bấm lại trong vòng 1 phút không ghi thêm lượt.
+    /// quét mã QR thì mã phải đúng, còn hạn và chưa ai dùng (mã dùng một lần, quyết định 94; ghi nhận khoa đặt màn hình). Bấm lại trong
+    /// vòng 1 phút không ghi thêm lượt (mã vừa quét chưa bị dùng).
     /// </summary>
     public async Task<Result<AttendancePunchResultDto>> PunchAsync(AttendancePunchRequest request, string? deviceToken, CancellationToken cancellationToken)
     {
@@ -649,7 +650,8 @@ public sealed class AttendancePunchService(
 
         var method = AttendancePunchMethod.Phone;
         Guid? stationDepartment = null;
-        if (request.Qr is { } qr)
+        var qr = request.Qr;
+        if (qr is not null)
         {
             if (await VerifyQrAsync(qr, cancellationToken).ConfigureAwait(false) is { } invalid)
             {
@@ -673,7 +675,21 @@ public sealed class AttendancePunchService(
         if (!duplicate)
         {
             punches.AddPunch(punch);
-            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            // Mã QR dùng một lần (quyết định 94): ghi mã đã dùng cùng lượt điểm danh; người khác vừa dùng mã này thì lưu báo trùng.
+            if (qr is not null)
+            {
+                punches.AddQrUse(AttendanceQrUse.Create(AttendanceQrKind.Station, qr.DepartmentId, qr.Step, qr.Seq, me, now));
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ConflictException)
+            {
+                return QrUsed();
+            }
         }
 
         var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
@@ -681,7 +697,7 @@ public sealed class AttendancePunchService(
         return new AttendancePunchResultDto(ToDto(punch, names), duplicate, day);
     }
 
-    /// <summary>Mã QR đang hiện trên màn hình điểm danh: khoa/phòng chính của tài khoản màn hình, đổi mỗi 30 giây.</summary>
+    /// <summary>Mã QR đang hiện trên màn hình điểm danh: khoa/phòng chính của tài khoản màn hình, đổi mỗi 30 giây và ngay khi có người điểm danh bằng mã đang hiện (số thứ tự tăng 1, mã dùng một lần).</summary>
     public async Task<Result<AttendanceStationCodeDto>> StationCodeAsync(CancellationToken cancellationToken)
     {
         if (!Station)
@@ -699,8 +715,16 @@ public sealed class AttendancePunchService(
 
         var now = clock.UtcNow;
         var step = AttendanceQr.Step(now);
+        var seq = await AttendancePhones.CurrentSeqAsync(punches, AttendanceQrKind.Station, departmentId, step, cancellationToken).ConfigureAwait(false);
         return new AttendanceStationCodeDto(
-            departmentId, department.Name, step, QrCode(departmentId, step), AttendanceQr.StepEndUtc(step), now, AttendanceQr.StepSeconds);
+            departmentId,
+            department.Name,
+            step,
+            QrCode(departmentId, step, seq),
+            AttendanceQr.StepEndUtc(step),
+            now,
+            AttendanceQr.StepSeconds,
+            seq);
     }
 
     /// <summary>Điểm danh trong ngày của nhân viên khoa/phòng (khoa/phòng chính là khoa này): người chấm công khoa, Phòng TCCB.</summary>
@@ -934,7 +958,7 @@ public sealed class AttendancePunchService(
         var invalid = Error.BusinessRule(
             "attendance.punch.qr_invalid", "Mã QR không đúng: quét mã đang hiện trên màn hình điểm danh của khoa/phòng.");
         var given = qr.Code?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (qr.DepartmentId == Guid.Empty || given.Length != QrCodeLength)
+        if (qr.DepartmentId == Guid.Empty || given.Length != QrCodeLength || !AttendanceQrUse.IsValidSeq(qr.Seq))
         {
             return invalid;
         }
@@ -945,15 +969,27 @@ public sealed class AttendancePunchService(
                 "attendance.punch.qr_expired", "Mã QR đã hết hạn: quét lại mã đang hiện trên màn hình điểm danh.");
         }
 
-        if (!AttendancePhones.SameCode(given, QrCode(qr.DepartmentId, qr.Step)))
+        if (!AttendancePhones.SameCode(given, QrCode(qr.DepartmentId, qr.Step, qr.Seq)))
         {
             return invalid;
         }
 
-        return await departments.GetByIdAsync(qr.DepartmentId, cancellationToken).ConfigureAwait(false) is null ? invalid : null;
+        if (await departments.GetByIdAsync(qr.DepartmentId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return invalid;
+        }
+
+        return await punches.IsQrUsedAsync(AttendanceQrKind.Station, qr.DepartmentId, qr.Step, qr.Seq, cancellationToken).ConfigureAwait(false)
+            ? QrUsed()
+            : null;
     }
 
-    private string QrCode(Guid departmentId, long step) => blindIndexer.Compute(AttendanceQr.Payload(departmentId, step))[..QrCodeLength];
+    /// <summary>Mã QR đã có người dùng để điểm danh (mã dùng một lần, quyết định 94).</summary>
+    private static Error QrUsed() => AttendancePhones.UsedQr(
+        "attendance.punch.qr_used", "Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện trên màn hình điểm danh.");
+
+    private string QrCode(Guid departmentId, long step, int seq) =>
+        blindIndexer.Compute(AttendanceQr.Payload(departmentId, step, seq))[..QrCodeLength];
 
     private static bool SameToken(AttendanceDevice device, string? deviceToken)
     {

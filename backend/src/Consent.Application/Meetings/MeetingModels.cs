@@ -427,7 +427,7 @@ public sealed record MeetingCountsDto(
 // ----- Điểm danh họp (quyết định 85b) -----
 
 /// <summary>Mã QR của cuộc họp người dự vừa quét: cuộc họp, bước thời gian, mã xác thực.</summary>
-public sealed record MeetingCheckInRequest(Guid MeetingId, long Step, string? Code);
+public sealed record MeetingCheckInRequest(Guid MeetingId, long Step, string? Code, int Seq = 0);
 
 /// <summary>Kết quả điểm danh: giờ đến, số phút đi trễ, đã có mặt từ trước, vừa tự đăng ký họp mở.</summary>
 public sealed record MeetingCheckInResultDto(
@@ -455,14 +455,15 @@ public sealed record MeetingCodeDto(
     DateTimeOffset ServerTimeUtc,
     int StepSeconds,
     int Present,
-    int Expected);
+    int Expected,
+    int? Seq = null);
 
-/// <summary>Mã cá nhân của người dùng (đổi mỗi 30 giây) để thư ký quét.</summary>
+/// <summary>Mã cá nhân của người dùng (đổi mỗi 30 giây, dùng một lần: thư ký quét xong thì đổi ngay, quyết định 94) để thư ký quét.</summary>
 public sealed record MeetingPersonalCodeDto(
-    Guid UserId, string FullName, long Step, string Code, DateTimeOffset ExpiresAtUtc, DateTimeOffset ServerTimeUtc, int StepSeconds);
+    Guid UserId, string FullName, long Step, string Code, DateTimeOffset ExpiresAtUtc, DateTimeOffset ServerTimeUtc, int StepSeconds, int Seq = 0);
 
 /// <summary>Mã cá nhân thư ký vừa quét: tài khoản, bước thời gian, mã xác thực.</summary>
-public sealed record MeetingPersonalScanRequest(Guid UserId, long Step, string? Code);
+public sealed record MeetingPersonalScanRequest(Guid UserId, long Step, string? Code, int Seq = 0);
 
 /// <summary>Kết quả thư ký quét mã cá nhân: người được điểm danh, giờ đến, đi trễ, đã có mặt từ trước, vừa thêm vào danh sách.</summary>
 public sealed record MeetingScanResultDto(

@@ -203,7 +203,7 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal("Họp kín", live.GetProperty("today").EnumerateArray().Single().GetProperty("title").GetString());
         var step = current.GetProperty("step").GetInt64();
         var code = current.GetProperty("code").GetString()!;
-        Assert.Equal(Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), step)), code);
+        Assert.Equal(Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), step, 0)), code);
 
         // Mã máy chiếu: người tổ chức, thư ký; người dự không mở được.
         var projector = await OkAsync(_inside, HttpMethod.Get, $"/api/v1/meetings/{meetingId}/checkin-code", secretary);
@@ -228,7 +228,7 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal("meetings.checkin.qr_invalid", wrongBody.GetProperty("code").GetString());
         var old = step - 10;
         var (expired, expiredBody) = await phone.SendJsonAsync(
-            HttpMethod.Post, "/api/v1/meetings/checkin", nurse, new { meetingId, step = old, code = Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), old)) });
+            HttpMethod.Post, "/api/v1/meetings/checkin", nurse, new { meetingId, step = old, code = Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), old, 0)) });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, expired);
         Assert.Equal("meetings.checkin.qr_expired", expiredBody.GetProperty("code").GetString());
         var otherMeeting = Guid.NewGuid();
@@ -239,14 +239,32 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.False(checkedIn.GetProperty("duplicate").GetBoolean());
         Assert.Equal(0, checkedIn.GetProperty("lateMinutes").GetInt32());
         Assert.Equal("Present", checkedIn.GetProperty("meeting").GetProperty("me").GetProperty("attendance").GetString());
-        var again = await OkAsync(phone, HttpMethod.Post, "/api/v1/meetings/checkin", nurse, scan);
+        // Mã dùng một lần (quyết định 94): mã vừa quét bị khóa, màn hình hiện ngay mã khác.
+        var (reused, reusedBody) = await phone.SendJsonAsync(HttpMethod.Post, "/api/v1/meetings/checkin", nurse, scan);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reused);
+        Assert.Equal("meetings.checkin.qr_used", reusedBody.GetProperty("code").GetString());
+        Assert.Equal(1, await ScalarAsync<int>($"SELECT COUNT(*) FROM dbo.AttendanceQrUses WHERE Kind = 'Meeting' AND ScopeId = '{meetingId}' AND Step = {step} AND Seq = 0"));
+        var fresh = (await OkAsync(_inside, HttpMethod.Get, "/api/v1/meetings/screen", screen)).GetProperty("current");
+        var freshStep = fresh.GetProperty("step").GetInt64();
+        var freshSeq = fresh.GetProperty("seq").GetInt32();
+        Assert.Equal(freshStep == step ? 1 : 0, freshSeq);
+        var freshCode = fresh.GetProperty("code").GetString()!;
+        Assert.Equal(Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), freshStep, freshSeq)), freshCode);
+        var freshScan = new { meetingId, step = freshStep, code = freshCode, seq = freshSeq };
+        var again = await OkAsync(phone, HttpMethod.Post, "/api/v1/meetings/checkin", nurse, freshScan);
         Assert.True(again.GetProperty("duplicate").GetBoolean());
+        // Quét lại khi đã điểm danh không khóa mã của người kế tiếp.
+        Assert.Equal(0, await ScalarAsync<int>($"SELECT COUNT(*) FROM dbo.AttendanceQrUses WHERE Kind = 'Meeting' AND ScopeId = '{meetingId}' AND Step = {freshStep} AND Seq = {freshSeq}"));
+        // Chỉ mục không trùng trên CSDL chặn ghi hai lần cùng một mã (hai người quét cùng lúc).
+        var duplicateUse = await Assert.ThrowsAsync<SqlException>(() => ScalarAsync<int>(
+            $"INSERT INTO dbo.AttendanceQrUses (Id, Kind, ScopeId, Step, Seq, UsedByUserId, UsedAtUtc) VALUES (NEWID(), 'Meeting', '{meetingId}', {step}, 0, '{nurseId}', SYSDATETIMEOFFSET()); SELECT 1"));
+        Assert.Equal(2601, duplicateUse.Number);
 
         // Người không có tên quét mã tại phòng: báo thư ký. Thư ký quét mã cá nhân thì được thêm vào danh sách.
         var walkInRegistration = await OkAsync(_inside, HttpMethod.Post, "/api/v1/attendance/me/device", walkIn, new { name = "iPhone · Safari" });
         await OkAsync(_inside, HttpMethod.Post, $"/api/v1/attendance/devices/{walkInRegistration.GetProperty("device").GetProperty("id").GetString()}/approve", admin);
         using var walkInPhone = Client(Inside, walkInRegistration.GetProperty("token").GetString());
-        var (stranger, strangerBody) = await walkInPhone.SendJsonAsync(HttpMethod.Post, "/api/v1/meetings/checkin", walkIn, scan);
+        var (stranger, strangerBody) = await walkInPhone.SendJsonAsync(HttpMethod.Post, "/api/v1/meetings/checkin", walkIn, freshScan);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, stranger);
         Assert.StartsWith("Bạn không có tên trong cuộc họp này", strangerBody.GetProperty("title").GetString(), StringComparison.Ordinal);
 
@@ -254,7 +272,7 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(walkInId, personal.GetProperty("userId").GetString());
         var personalStep = personal.GetProperty("step").GetInt64();
         var personalCode = personal.GetProperty("code").GetString()!;
-        Assert.Equal(Hmac(MeetingQr.PersonPayload(Guid.Parse(walkInId), personalStep)), personalCode);
+        Assert.Equal(Hmac(MeetingQr.PersonPayload(Guid.Parse(walkInId), personalStep, 0)), personalCode);
         var (tampered, tamperedBody) = await _inside.SendJsonAsync(
             HttpMethod.Post, $"/api/v1/meetings/{meetingId}/attendance/scan", secretary, new { userId = nurseId, step = personalStep, code = personalCode });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, tampered);
@@ -264,6 +282,12 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.Forbidden, nurseScans);
         var scanned = await OkAsync(_inside, HttpMethod.Post, $"/api/v1/meetings/{meetingId}/attendance/scan", secretary, new { userId = walkInId, step = personalStep, code = personalCode });
         Assert.True(scanned.GetProperty("added").GetBoolean());
+        var (personalReused, personalReusedBody) = await _inside.SendJsonAsync(
+            HttpMethod.Post, $"/api/v1/meetings/{meetingId}/attendance/scan", secretary, new { userId = walkInId, step = personalStep, code = personalCode });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, personalReused);
+        Assert.Equal("meetings.checkin.qr_used", personalReusedBody.GetProperty("code").GetString());
+        var nextPersonal = await OkAsync(_inside, HttpMethod.Get, "/api/v1/meetings/my-code", walkIn);
+        Assert.NotEqual(personalCode, nextPersonal.GetProperty("code").GetString());
         Assert.Equal("Kỹ thuật viên dự họp (giả lập)", scanned.GetProperty("fullName").GetString());
         var walkInRow = Invitee(scanned.GetProperty("meeting"), walkInId);
         Assert.Equal("WalkIn", walkInRow.GetProperty("source").GetString());

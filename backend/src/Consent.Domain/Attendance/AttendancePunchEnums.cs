@@ -76,3 +76,16 @@ public enum AttendancePunchDayStatus
     /// <summary>Có giờ vào và giờ ra.</summary>
     Complete,
 }
+
+/// <summary>Loại mã QR điểm danh dùng một lần (quyết định 94).</summary>
+public enum AttendanceQrKind
+{
+    /// <summary>Mã trên màn hình điểm danh đặt tại khoa (điểm danh đi làm).</summary>
+    Station,
+
+    /// <summary>Mã của cuộc họp trên màn hình phòng họp hoặc máy chiếu.</summary>
+    Meeting,
+
+    /// <summary>Mã cá nhân trên điện thoại người dự họp (thư ký quét).</summary>
+    MeetingPerson,
+}

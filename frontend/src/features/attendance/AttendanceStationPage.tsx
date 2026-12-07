@@ -13,7 +13,7 @@ const STALE_AFTER_MS = 90_000
 
 /**
  * Màn hình điểm danh đặt tại khoa/phòng (quyết định 81b): tài khoản "Màn hình điểm danh" mở trang này toàn màn hình trên máy tính bảng
- * hoặc TV. Mã QR của khoa/phòng chính của tài khoản đổi mỗi 30 giây (máy chủ nhận mã trong 2 phút): nhân viên quét bằng điện thoại đã
+ * hoặc TV. Mã QR của khoa/phòng chính của tài khoản đổi mỗi 30 giây (máy chủ nhận mã trong 2 phút) và dùng một lần (quyết định 94: có người điểm danh thì màn hình hiện ngay mã mới): nhân viên quét bằng điện thoại đã
  * đăng ký, đang dùng Wi-Fi của bệnh viện. Mã theo mẫu 9 "Khung thẻ" có logo bệnh viện ở giữa (quyết định 84).
  */
 export function AttendanceStationPage() {
@@ -71,7 +71,7 @@ export function AttendanceStationPage() {
             Mở camera hoặc trang <strong>Điểm danh</strong> trên điện thoại đã đăng ký (đang dùng Wi-Fi của bệnh viện) và quét mã.
           </div>
           <div style={{ fontSize: 18, color: '#4d6b70' }} aria-live="polite">
-            Mã đổi sau {secondsUntilChange(data, code.dataUpdatedAt, now)} giây
+            Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau {secondsUntilChange(data, code.dataUpdatedAt, now)} giây
           </div>
         </>
       ) : data ? (

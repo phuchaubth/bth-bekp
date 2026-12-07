@@ -179,6 +179,7 @@ const code = (overrides: Partial<MeetingCode> = {}): MeetingCode => {
     stepSeconds: 30,
     present: 3,
     expected: 12,
+    seq: 0,
     ...overrides,
   }
 }
@@ -196,10 +197,13 @@ const room: MeetingRoom = {
 
 describe('Điểm danh họp – hàm dùng chung', () => {
   it('mã của cuộc họp: địa chỉ trang Điểm danh họp, đọc lại đúng; mã sai dạng, trang khác thì bỏ qua', () => {
-    const url = meetingQrUrl({ meetingId: MEETING_ID, step: 59_000_000, code: CODE }, 'https://pdt.example')
-    expect(url).toBe(`https://pdt.example/phong-hop/diem-danh?h=${MEETING_ID}&s=59000000&m=${CODE}`)
-    expect(parseMeetingQr(url)).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE })
-    expect(meetingQrFromParams(new URLSearchParams(`h=${MEETING_ID}&s=59000000&m=${CODE}`))).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE })
+    const url = meetingQrUrl({ meetingId: MEETING_ID, step: 59_000_000, code: CODE, seq: 4 }, 'https://pdt.example')
+    expect(url).toBe(`https://pdt.example/phong-hop/diem-danh?h=${MEETING_ID}&s=59000000&m=${CODE}&n=4`)
+    expect(parseMeetingQr(url)).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE, seq: 4 })
+    // Mã cũ không có số thứ tự: 0; số thứ tự sai dạng thì bỏ qua.
+    expect(meetingQrFromParams(new URLSearchParams(`h=${MEETING_ID}&s=59000000&m=${CODE}`))).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE, seq: 0 })
+    expect(meetingQrFromParams(new URLSearchParams(`h=${MEETING_ID}&s=59000000&m=${CODE}&n=abc`))).toBeNull()
+    expect(meetingQrFromParams(new URLSearchParams(`h=${MEETING_ID}&s=59000000&m=${CODE}&n=10000`))).toBeNull()
     // Mã điểm danh tại khoa (trang khác) không phải mã họp.
     expect(parseMeetingQr(`https://pdt.example/cham-cong/diem-danh?h=${MEETING_ID}&s=1&m=${CODE}`)).toBeNull()
     expect(parseMeetingQr(`https://pdt.example/phong-hop/diem-danh?h=khong-phai-guid&s=1&m=${CODE}`)).toBeNull()
@@ -208,14 +212,18 @@ describe('Điểm danh họp – hàm dùng chung', () => {
     expect(parseMeetingQr('chữ bất kỳ')).toBeNull()
   })
 
-  it('mã cá nhân: DDHOP:tài khoản:bước:mã; chuỗi khác thì bỏ qua', () => {
-    const text = personalQrText({ userId: USER_ID, step: 59_000_001, code: CODE })
-    expect(text).toBe(`DDHOP:${USER_ID}:59000001:${CODE}`)
-    expect(parsePersonalQr(` ${text} `)).toEqual({ userId: USER_ID, step: 59_000_001, code: CODE })
+  it('mã cá nhân: DDHOP:tài khoản:bước:mã:số thứ tự; chuỗi khác thì bỏ qua', () => {
+    const text = personalQrText({ userId: USER_ID, step: 59_000_001, code: CODE, seq: 5 })
+    expect(text).toBe(`DDHOP:${USER_ID}:59000001:${CODE}:5`)
+    expect(parsePersonalQr(` ${text} `)).toEqual({ userId: USER_ID, step: 59_000_001, code: CODE, seq: 5 })
+    // Mã cá nhân cũ (4 phần): số thứ tự 0.
+    expect(parsePersonalQr(`DDHOP:${USER_ID}:59000001:${CODE}`)).toEqual({ userId: USER_ID, step: 59_000_001, code: CODE, seq: 0 })
+    expect(parsePersonalQr(`DDHOP:${USER_ID}:59000001:${CODE}:x`)).toBeNull()
+    expect(parsePersonalQr(`DDHOP:${USER_ID}:59000001:${CODE}:1:2`)).toBeNull()
     expect(parsePersonalQr(`KHAC:${USER_ID}:59000001:${CODE}`)).toBeNull()
     expect(parsePersonalQr(`DDHOP:${USER_ID}:59000001`)).toBeNull()
     expect(parsePersonalQr(`DDHOP:${USER_ID}:-3:${CODE}`)).toBeNull()
-    expect(parsePersonalQr(meetingQrUrl({ meetingId: MEETING_ID, step: 1, code: CODE }))).toBeNull()
+    expect(parsePersonalQr(meetingQrUrl({ meetingId: MEETING_ID, step: 1, code: CODE, seq: 0 }))).toBeNull()
   })
 
   it('chữ điểm danh: có mặt, đi trễ, vắng, chưa điểm danh', () => {
@@ -227,9 +235,9 @@ describe('Điểm danh họp – hàm dùng chung', () => {
     expect(checkInText(null, null, 0)).toBe('Chưa điểm danh')
   })
 
-  it('tải lại mã: ngay sau khi mã đổi; chưa mở điểm danh thì lúc mở (nhiều nhất 30 giây)', () => {
+  it('tải lại mã: đang mở điểm danh thì mỗi giây (mã dùng một lần); chưa mở điểm danh thì lúc mở (nhiều nhất 30 giây)', () => {
     const server = '2026-12-07T00:15:00Z'
-    expect(nextMeetingCodeRefreshMs({ open: true, expiresAtUtc: '2026-12-07T00:15:12Z', serverTimeUtc: server, stepSeconds: 30 })).toBe(12_300)
+    expect(nextMeetingCodeRefreshMs({ open: true, expiresAtUtc: '2026-12-07T00:15:12Z', serverTimeUtc: server, stepSeconds: 30 })).toBe(1000)
     expect(nextMeetingCodeRefreshMs({ open: true, expiresAtUtc: '2026-12-07T00:15:00Z', serverTimeUtc: server, stepSeconds: 30 })).toBe(1000)
     expect(nextMeetingCodeRefreshMs({ open: false, expiresAtUtc: null, serverTimeUtc: server, stepSeconds: 30, opensAtUtc: '2026-12-07T00:15:08Z' })).toBe(8300)
     expect(nextMeetingCodeRefreshMs({ open: false, expiresAtUtc: null, serverTimeUtc: server, stepSeconds: 30, opensAtUtc: '2026-12-07T02:00:00Z' })).toBe(30_000)
@@ -260,11 +268,11 @@ describe('Điểm danh họp', () => {
       'GET /api/v1/meetings/mine': [item({ me: { ...item().me, attendance: 'Present', checkedInAtUtc: arrived.toISOString() } })],
       'POST /api/v1/meetings/checkin': result,
     })
-    const { router } = renderApp(`/phong-hop/diem-danh?h=${MEETING_ID}&s=59000000&m=${CODE}`)
+    const { router } = renderApp(`/phong-hop/diem-danh?h=${MEETING_ID}&s=59000000&m=${CODE}&n=1`)
 
     expect(await screen.findByText(`Đã điểm danh lúc ${arrived.format('HH:mm')}.`)).toBeInTheDocument()
     const post = lastCall(calls, 'POST', '/api/v1/meetings/checkin')!
-    expect(post.body).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE })
+    expect(post.body).toEqual({ meetingId: MEETING_ID, step: 59_000_000, code: CODE, seq: 1 })
     expect(post.headers['X-Attendance-Device']).toBe('khoa-dien-thoai')
     expect(router.state.location.search).toBe('')
     expect(screen.getByText('Đã điểm danh: Giao ban chuyên môn (giả lập)')).toBeInTheDocument()
@@ -332,6 +340,7 @@ describe('Điểm danh họp', () => {
       expiresAtUtc: now.add(25, 'second').toISOString(),
       serverTimeUtc: now.toISOString(),
       stepSeconds: 30,
+      seq: 0,
     }
     const { calls } = mockApi({ ...baseRoutes(staffSession()), 'GET /api/v1/meetings/mine': [], 'GET /api/v1/meetings/my-code': personal })
     renderApp('/phong-hop/diem-danh')
@@ -437,7 +446,7 @@ describe('Điểm danh họp', () => {
     await queryClient.invalidateQueries()
     const qr = await screen.findByRole('img', { name: 'Mã QR điểm danh họp Giao ban chuyên môn (giả lập)' })
     expect(within(qr).getByText('ĐIỂM DANH HỌP')).toBeInTheDocument()
-    expect(screen.getByText(/Mã đổi sau \d+ giây · Đã điểm danh 3\/12 người · Sau /)).toBeInTheDocument()
+    expect(screen.getByText(/Mã dùng một lần, có người quét là đổi mã mới · Mã đổi sau \d+ giây · Đã điểm danh 3\/12 người · Sau /)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quay lại cuộc họp' })).toBeInTheDocument()
   })
 

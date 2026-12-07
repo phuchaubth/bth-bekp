@@ -2814,7 +2814,7 @@ Lưu ý: mỗi người **một điện thoại**, mỗi điện thoại **một
 
 1. Quản trị tạo tài khoản cho màn hình (máy tính bảng, TV có trình duyệt) đặt tại khoa: **Quản trị → Người dùng → Thêm người dùng**, vai trò **Màn hình điểm danh**, khoa/phòng chính là khoa đặt màn hình. Tài khoản này không có trên bảng chấm công, không xem được dữ liệu nào khác. Không gán thêm vai trò khác cho tài khoản màn hình: tài khoản có thêm vai trò khác được tính là nhân viên và có tên trên bảng chấm công.
 2. Trên màn hình, mở phần mềm và đăng nhập tài khoản đó: phần mềm tự mở **màn hình mã QR** toàn màn hình (tên khoa, giờ, mã QR, *Mã đổi sau … giây*). Mã QR nằm trong khung thẻ **ĐIỂM DANH** (mẫu bệnh viện chọn, quyết định 84), ở giữa mã là **logo bệnh viện** tải lên ở **Cấu hình hệ thống** (mục 8); chưa có logo thì là dấu chữ thập trắng trên nền xanh ngọc như ảnh dưới. Mã dùng mức sửa lỗi cao nhất nên có logo vẫn quét được.
-3. Mã đổi mỗi 30 giây và chỉ nhận trong 2 phút sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. Điện thoại quét mã vẫn phải dùng Wi-Fi của bệnh viện và đúng điện thoại đã đăng ký.
+3. Mã đổi mỗi 30 giây và chỉ nhận trong 2 phút sau khi đổi: chụp mã gửi cho người ở nơi khác thì mã đã hết hạn. **Mỗi mã chỉ dùng được một lần** (quyết định 94): người đầu tiên quét được ghi điểm danh, khoảng 1 giây sau màn hình hiện mã mới; người quét lại mã đã dùng (kể cả ảnh chụp mã) nhận *Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện trên màn hình điểm danh*. Đông người thì lần lượt quét, mỗi người chờ mã mới khoảng 1 giây. Điện thoại quét mã vẫn phải dùng Wi-Fi của bệnh viện và đúng điện thoại đã đăng ký.
 4. Màn hình mất mạng thì báo *Mất kết nối với máy chủ*; có mạng lại thì tự hiện mã mới. Để màn hình luôn sáng, cắm điện. Thoát tài khoản: nút **Thoát tài khoản màn hình** ở cuối màn hình.
 
 ![Màn hình mã QR điểm danh tại khoa trên máy tính bảng](huong-dan-su-dung/cc-09-man-hinh-qr.png)
@@ -3247,7 +3247,7 @@ Bấm tên cuộc họp để mở. Trang có thông tin cuộc họp (thời gi
 
 ### 16.7. Điểm danh họp (người dự)
 
-Điểm danh mở **15 phút trước giờ họp**. Mã QR điểm danh của cuộc họp hiện trên **màn hình tại phòng họp** (mục 16.9) hoặc **máy chiếu** của thư ký (mục 16.8), đổi mỗi 30 giây; mã chụp lại gửi cho người khác hết hạn sau 2 phút. Đến sau giờ họp quá số phút của cuộc họp (mặc định 10 phút) là **đi trễ**.
+Điểm danh mở **15 phút trước giờ họp**. Mã QR điểm danh của cuộc họp hiện trên **màn hình tại phòng họp** (mục 16.9) hoặc **máy chiếu** của thư ký (mục 16.8), đổi mỗi 30 giây; mã chụp lại gửi cho người khác hết hạn sau 2 phút. **Mỗi mã chỉ dùng được một lần** (quyết định 94): có người quét là khoảng 1 giây sau màn hình hiện mã mới; quét mã đã dùng thì phần mềm báo *Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện*. Đến sau giờ họp quá số phút của cuộc họp (mặc định 10 phút) là **đi trễ**.
 
 **Quét mã tại phòng họp** (cần điện thoại đã đăng ký điểm danh, mục 15.5, và đang dùng Wi-Fi của bệnh viện):
 
@@ -3255,7 +3255,7 @@ Bấm tên cuộc họp để mở. Trang có thông tin cuộc họp (thời gi
 2. Phần mềm báo **Đã điểm danh lúc …** (đi trễ thì ghi số phút). Quét lại không ghi thêm: giờ đến là lần quét đầu tiên.
 3. Họp mời mà bạn không có tên thì phần mềm báo **Bạn không có tên trong cuộc họp này: báo thư ký điểm danh**. Họp mở mà bạn chưa đăng ký thì quét mã là đăng ký và có mặt luôn (còn chỗ).
 
-**Mã cá nhân** (điện thoại chưa đăng ký, không có Wi-Fi của bệnh viện): mở **Điểm danh họp**, bấm **Hiện mã cá nhân**, đưa thư ký quét. Mã cá nhân đổi mỗi 30 giây.
+**Mã cá nhân** (điện thoại chưa đăng ký, không có Wi-Fi của bệnh viện): mở **Điểm danh họp**, bấm **Hiện mã cá nhân**, đưa thư ký quét. Mã cá nhân đổi mỗi 30 giây và mỗi mã thư ký quét được một lần; thư ký quét xong, điện thoại hiện mã mới.
 
 Trang **Điểm danh họp** có thêm **Cuộc họp hôm nay** và điểm danh của bạn ở từng cuộc họp (**Có mặt 07:28**, **Đi trễ 12 phút**, **Vắng**, **Chưa điểm danh**). Đã điểm danh có mặt thì không báo vắng, không cử người thay được nữa; đã báo vắng mà vẫn đến họp thì điểm danh bình thường (câu trả lời thành **Tham dự**).
 
@@ -3281,7 +3281,7 @@ Người tổ chức và thư ký của cuộc họp làm được các việc s
 Máy tính bảng hoặc TV đặt tại cửa phòng họp đăng nhập tài khoản có vai trò **Màn hình phòng họp** (Phòng HCQT gán tài khoản cho phòng ở **Phòng họp và nhóm mời**, mục 16.6; quản trị cài đặt theo `docs/trien-khai.md` mục 5.33). Màn hình chỉ hiện:
 
 - tên phòng, giờ hiện tại;
-- cuộc họp đang mở điểm danh (từ 15 phút trước giờ họp đến giờ kết thúc) với mã QR đổi mỗi 30 giây, số người đã điểm danh, giờ tính đi trễ; họp kín chỉ ghi **Họp kín** và đơn vị tổ chức;
+- cuộc họp đang mở điểm danh (từ 15 phút trước giờ họp đến giờ kết thúc) với mã QR đổi mỗi 30 giây và ngay khi có người quét (mã dùng một lần), số người đã điểm danh, giờ tính đi trễ; họp kín chỉ ghi **Họp kín** và đơn vị tổ chức;
 - các cuộc họp đã duyệt phòng trong ngày (ô của cuộc họp đang diễn ra có viền xanh);
 - không có cuộc họp nào đang mở điểm danh thì ghi **Phòng đang trống**.
 

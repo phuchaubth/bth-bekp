@@ -140,21 +140,21 @@ describe('Điểm danh họp – quét bằng camera', () => {
     expect(within(camera).getByText('Quét liên tục')).toBeInTheDocument()
 
     const input = within(camera).getByLabelText('Nội dung mã giả lập')
-    await user.type(input, personalQrText({ userId: WALK_IN, step: 59_000_003, code: CODE }))
+    await user.type(input, personalQrText({ userId: WALK_IN, step: 59_000_003, code: CODE, seq: 0 }))
     await user.click(within(camera).getByRole('button', { name: 'Quét mã giả lập' }))
     expect(await within(camera).findByText(`Kỹ thuật viên Demo (giả lập): có mặt ${arrived.format('HH:mm')} – đã thêm vào danh sách.`)).toBeInTheDocument()
-    expect(lastCall(calls, 'POST', `/api/v1/meetings/${MEETING_ID}/attendance/scan`)?.body).toEqual({ userId: WALK_IN, step: 59_000_003, code: CODE })
+    expect(lastCall(calls, 'POST', `/api/v1/meetings/${MEETING_ID}/attendance/scan`)?.body).toEqual({ userId: WALK_IN, step: 59_000_003, code: CODE, seq: 0 })
 
     // Mã của cuộc họp (không phải mã cá nhân): báo ngay, không gửi máy chủ.
     await user.clear(input)
-    await user.type(input, meetingQrUrl({ meetingId: MEETING_ID, step: 1, code: CODE }))
+    await user.type(input, meetingQrUrl({ meetingId: MEETING_ID, step: 1, code: CODE, seq: 0 }))
     await user.click(within(camera).getByRole('button', { name: 'Quét mã giả lập' }))
     expect(await within(camera).findByText('Mã vừa quét không phải mã cá nhân điểm danh họp.')).toBeInTheDocument()
     expect(scans).toBe(1)
 
     // Máy chủ từ chối (mã hết hạn): câu báo của máy chủ.
     await user.clear(input)
-    await user.type(input, personalQrText({ userId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a8e', step: 59_000_003, code: CODE }))
+    await user.type(input, personalQrText({ userId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a8e', step: 59_000_003, code: CODE, seq: 0 }))
     await user.click(within(camera).getByRole('button', { name: 'Quét mã giả lập' }))
     expect(await within(camera).findByText('Mã QR đã hết hạn: quét lại mã đang hiện.')).toBeInTheDocument()
     expect(scans).toBe(2)
@@ -183,18 +183,18 @@ describe('Điểm danh họp – quét bằng camera', () => {
     await user.click(await screen.findByRole('button', { name: /Quét mã QR tại phòng họp/ }))
     let camera = await screen.findByRole('dialog', { name: 'Quét mã QR điểm danh họp' })
     expect(within(camera).getByText('Quét một lần')).toBeInTheDocument()
-    await user.type(within(camera).getByLabelText('Nội dung mã giả lập'), personalQrText({ userId: WALK_IN, step: 1, code: CODE }))
+    await user.type(within(camera).getByLabelText('Nội dung mã giả lập'), personalQrText({ userId: WALK_IN, step: 1, code: CODE, seq: 0 }))
     await user.click(within(camera).getByRole('button', { name: 'Quét mã giả lập' }))
     expect(await screen.findByText(/Mã vừa quét không phải mã điểm danh họp/)).toBeInTheDocument()
     expect(lastCall(calls, 'POST', '/api/v1/meetings/checkin')).toBeUndefined()
 
     await user.click(screen.getByRole('button', { name: /Quét mã QR tại phòng họp/ }))
     camera = await screen.findByRole('dialog', { name: 'Quét mã QR điểm danh họp' })
-    await user.type(within(camera).getByLabelText('Nội dung mã giả lập'), meetingQrUrl({ meetingId: MEETING_ID, step: 59_000_004, code: CODE }))
+    await user.type(within(camera).getByLabelText('Nội dung mã giả lập'), meetingQrUrl({ meetingId: MEETING_ID, step: 59_000_004, code: CODE, seq: 0 }))
     await user.click(within(camera).getByRole('button', { name: 'Quét mã giả lập' }))
 
     expect(await screen.findByText(`Đã điểm danh lúc ${arrived.format('HH:mm')} (đi trễ 3 phút).`)).toBeInTheDocument()
-    expect(lastCall(calls, 'POST', '/api/v1/meetings/checkin')?.body).toEqual({ meetingId: MEETING_ID, step: 59_000_004, code: CODE })
+    expect(lastCall(calls, 'POST', '/api/v1/meetings/checkin')?.body).toEqual({ meetingId: MEETING_ID, step: 59_000_004, code: CODE, seq: 0 })
     expect(screen.getByText(`Đi trễ 3 phút (${arrived.format('HH:mm')})`)).toBeInTheDocument()
   })
 })

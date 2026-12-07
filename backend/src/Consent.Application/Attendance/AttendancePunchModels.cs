@@ -42,6 +42,15 @@ public interface IAttendancePunchRepository
 
     void AddPunch(AttendancePunch punch);
 
+    /// <summary>Số thứ tự lớn nhất của mã QR đã dùng trong bước (quyết định 94); <c>null</c> khi chưa dùng mã nào.</summary>
+    Task<int?> MaxUsedQrSeqAsync(AttendanceQrKind kind, Guid scopeId, long step, CancellationToken cancellationToken);
+
+    /// <summary>Mã QR (loại, đối tượng, bước, số thứ tự) đã được dùng.</summary>
+    Task<bool> IsQrUsedAsync(AttendanceQrKind kind, Guid scopeId, long step, int seq, CancellationToken cancellationToken);
+
+    /// <summary>Ghi mã QR đã dùng; lưu cùng lượt điểm danh. Trùng mã (người khác vừa dùng) thì lưu báo xung đột.</summary>
+    void AddQrUse(AttendanceQrUse use);
+
     /// <summary>Giải trình theo điều kiện, mới nhất trước.</summary>
     Task<IReadOnlyList<AttendanceExplanation>> ListExplanationsAsync(AttendanceExplanationSearch search, CancellationToken cancellationToken);
 

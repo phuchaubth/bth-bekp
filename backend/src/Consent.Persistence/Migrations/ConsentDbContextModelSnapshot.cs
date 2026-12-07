@@ -471,6 +471,39 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("AttendancePunches", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.Attendance.AttendanceQrUse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Step")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UsedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UsedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "ScopeId", "Step", "Seq")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceQrUses", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.Attendance.AttendanceSheet", b =>
                 {
                     b.Property<Guid>("Id")

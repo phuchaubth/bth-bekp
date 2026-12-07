@@ -69,6 +69,18 @@ internal sealed class AttendancePunchRepository(ConsentDbContext db) : IAttendan
 
     public void AddPunch(AttendancePunch punch) => db.AttendancePunches.Add(punch);
 
+    public async Task<int?> MaxUsedQrSeqAsync(AttendanceQrKind kind, Guid scopeId, long step, CancellationToken cancellationToken) =>
+        await db.AttendanceQrUses.AsNoTracking()
+            .Where(u => u.Kind == kind && u.ScopeId == scopeId && u.Step == step)
+            .MaxAsync(u => (int?)u.Seq, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<bool> IsQrUsedAsync(AttendanceQrKind kind, Guid scopeId, long step, int seq, CancellationToken cancellationToken) =>
+        db.AttendanceQrUses.AsNoTracking()
+            .AnyAsync(u => u.Kind == kind && u.ScopeId == scopeId && u.Step == step && u.Seq == seq, cancellationToken);
+
+    public void AddQrUse(AttendanceQrUse use) => db.AttendanceQrUses.Add(use);
+
     public async Task<IReadOnlyList<AttendanceExplanation>> ListExplanationsAsync(AttendanceExplanationSearch search, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);

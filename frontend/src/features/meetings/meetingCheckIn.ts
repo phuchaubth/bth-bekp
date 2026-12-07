@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { CODE_REFRESH_MS, qrSeqFromParam } from '../attendance/punchDevice'
 import type { MeetingAttendance, MeetingCode, MeetingPersonalCode, MeetingPersonalQrInput, MeetingQrInput } from '../../api/meetings'
 
 /**
@@ -21,9 +22,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CODE = /^[0-9a-f]{20}$/i
 const PERSONAL_PREFIX = 'DDHOP'
 
-/** Địa chỉ đưa vào mã QR của cuộc họp (?h=cuộc họp&s=bước&m=mã). */
-export function meetingQrUrl(code: Pick<MeetingCode, 'meetingId' | 'step' | 'code'>, origin: string = window.location.origin): string {
-  const params = new URLSearchParams({ h: code.meetingId, s: String(code.step ?? ''), m: code.code ?? '' })
+/** Địa chỉ đưa vào mã QR của cuộc họp (?h=cuộc họp&s=bước&m=mã&n=số thứ tự). */
+export function meetingQrUrl(code: Pick<MeetingCode, 'meetingId' | 'step' | 'code' | 'seq'>, origin: string = window.location.origin): string {
+  const params = new URLSearchParams({ h: code.meetingId, s: String(code.step ?? ''), m: code.code ?? '', n: String(code.seq ?? 0) })
   return `${origin}${MEETING_CHECKIN_PATH}?${params.toString()}`
 }
 
@@ -32,7 +33,8 @@ export function meetingQrFromParams(params: URLSearchParams): MeetingQrInput | n
   const meetingId = params.get('h') ?? ''
   const step = Number(params.get('s'))
   const code = params.get('m') ?? ''
-  return GUID.test(meetingId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 ? { meetingId, step, code } : null
+  const seq = qrSeqFromParam(params.get('n'))
+  return GUID.test(meetingId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 && seq !== null ? { meetingId, step, code, seq } : null
 }
 
 /** Nội dung mã QR vừa quét bằng camera trong phần mềm: địa chỉ trang Điểm danh họp có mã của cuộc họp. */
@@ -45,20 +47,22 @@ export function parseMeetingQr(raw: string): MeetingQrInput | null {
   }
 }
 
-/** Nội dung mã cá nhân: DDHOP:tài khoản:bước:mã. */
-export function personalQrText(code: Pick<MeetingPersonalCode, 'userId' | 'step' | 'code'>): string {
-  return `${PERSONAL_PREFIX}:${code.userId}:${code.step}:${code.code}`
+/** Nội dung mã cá nhân: DDHOP:tài khoản:bước:mã:số thứ tự. */
+export function personalQrText(code: Pick<MeetingPersonalCode, 'userId' | 'step' | 'code' | 'seq'>): string {
+  return `${PERSONAL_PREFIX}:${code.userId}:${code.step}:${code.code}:${code.seq}`
 }
 
 /** Mã cá nhân thư ký vừa quét; null khi không phải mã cá nhân điểm danh họp. */
 export function parsePersonalQr(raw: string): MeetingPersonalQrInput | null {
   const parts = raw.trim().split(':')
-  if (parts.length !== 4 || parts[0] !== PERSONAL_PREFIX) {
+  // Mã cũ (trước quyết định 94) không có số thứ tự: 4 phần, số thứ tự 0.
+  if ((parts.length !== 4 && parts.length !== 5) || parts[0] !== PERSONAL_PREFIX) {
     return null
   }
-  const [, userId, stepText, code] = parts
+  const [, userId, stepText, code, seqText] = parts
   const step = Number(stepText)
-  return GUID.test(userId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 ? { userId, step, code } : null
+  const seq = qrSeqFromParam(seqText ?? null)
+  return GUID.test(userId) && CODE.test(code) && Number.isSafeInteger(step) && step > 0 && seq !== null ? { userId, step, code, seq } : null
 }
 
 /** Số giây còn lại đến khi mã đổi, theo giờ máy chủ lúc tải mã. */
@@ -71,8 +75,8 @@ export function codeSecondsLeft(code: { expiresAtUtc: string | null; serverTimeU
 }
 
 /**
- * Lúc tải lại mã: đang mở điểm danh thì ngay sau khi mã đổi (ít nhất 1 giây, nhiều nhất 1 bước); chưa mở thì lúc mở (nhiều nhất 30
- * giây, để số người và lịch luôn mới); chưa có mã thì 5 giây.
+ * Lúc tải lại mã: đang mở điểm danh thì mỗi giây (mã dùng một lần, quyết định 94: có người điểm danh thì hiện ngay mã mới); chưa mở
+ * thì lúc mở (nhiều nhất 30 giây, để số người và lịch luôn mới); chưa có mã thì 5 giây.
  */
 export function nextMeetingCodeRefreshMs(
   code: { open: boolean; expiresAtUtc: string | null; serverTimeUtc: string; stepSeconds: number; opensAtUtc?: string } | null | undefined,
@@ -81,8 +85,7 @@ export function nextMeetingCodeRefreshMs(
     return 5000
   }
   if (code.open && code.expiresAtUtc) {
-    const untilChange = Date.parse(code.expiresAtUtc) - Date.parse(code.serverTimeUtc) + 300
-    return Math.min(Math.max(untilChange, 1000), code.stepSeconds * 1000 + 300)
+    return CODE_REFRESH_MS
   }
   const untilOpen = code.opensAtUtc ? Date.parse(code.opensAtUtc) - Date.parse(code.serverTimeUtc) + 300 : Number.POSITIVE_INFINITY
   return Math.min(Math.max(untilOpen, 1000), 30_000)
