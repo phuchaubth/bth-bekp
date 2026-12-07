@@ -77,19 +77,26 @@ interface PersonSelectProps {
   'aria-label'?: string
 }
 
-/** Chọn nhân viên dùng được phòng họp: gõ ít nhất 2 ký tự của họ tên, tên đăng nhập hoặc chức danh (máy chủ tìm, tối đa 50 người). */
+/**
+ * Chọn nhân viên (mọi nhân viên, không gồm tài khoản màn hình; quyết định 95): mở ô chọn là thấy danh sách theo tên, gõ ít nhất 2 ký tự
+ * của họ tên, tên đăng nhập hoặc chức danh để tìm (máy chủ tìm, tối đa 50 người).
+ */
 export function PersonSelect({ id, value, onChange, multiple = false, known = [], exclude = [], placeholder, ...rest }: PersonSelectProps) {
   const [search, setSearch] = useState('')
+  const [opened, setOpened] = useState(false)
   const term = search.trim()
-  const people = useMeetingPeople(term, term.length >= 2)
+  const searching = term.length >= 2
+  // Mở ô chọn mà chưa gõ: lấy danh sách đầu tiên theo tên; gõ 1 ký tự: giữ danh sách cũ, chờ gõ thêm.
+  const listing = opened && term.length === 0
+  const people = useMeetingPeople(searching ? term : '', searching || listing)
   // Tên của người đã chọn (kết quả tìm đổi theo chữ gõ nên giữ riêng để ô đã chọn vẫn hiện tên).
   const [labels, setLabels] = useState<Record<string, string>>({})
-  const found = term.length >= 2 ? (people.data ?? []).map(personOption) : []
+  const found = searching || listing ? (people.data ?? []).map(personOption) : []
   const selected = value === null || value === undefined ? [] : Array.isArray(value) ? value : [value]
   const nameOf = (userId: string) => labels[userId] ?? known.find((k) => k.value === userId)?.label ?? found.find((f) => f.value === userId)?.label
   const options = [
     ...selected.map((userId) => ({ value: userId, label: nameOf(userId) ?? 'Người đã chọn' })),
-    ...(term.length >= 2 ? found : known).filter((o) => !selected.includes(o.value) && !exclude.includes(o.value)),
+    ...(searching || listing ? [...found, ...known.filter((k) => !found.some((f) => f.value === k.value))] : known).filter((o) => !selected.includes(o.value) && !exclude.includes(o.value)),
   ]
 
   const remember = (ids: string[]) => {
@@ -107,6 +114,7 @@ export function PersonSelect({ id, value, onChange, multiple = false, known = []
       filterOption={false}
       searchValue={search}
       onSearch={setSearch}
+      onOpenChange={setOpened}
       value={multiple ? selected : (selected[0] ?? undefined)}
       onChange={(next: string | string[] | undefined) => {
         const ids = next === undefined ? [] : Array.isArray(next) ? next : [next]
@@ -115,8 +123,8 @@ export function PersonSelect({ id, value, onChange, multiple = false, known = []
         onChange?.(multiple ? ids : (ids[0] ?? null))
       }}
       loading={people.isFetching}
-      placeholder={placeholder ?? 'Gõ ít nhất 2 ký tự của họ tên để tìm'}
-      notFoundContent={term.length >= 2 ? (people.isFetching ? 'Đang tìm…' : 'Không tìm thấy nhân viên.') : 'Gõ họ tên để tìm.'}
+      placeholder={placeholder ?? 'Chọn hoặc gõ họ tên để tìm'}
+      notFoundContent={people.isFetching ? 'Đang tìm…' : searching || listing ? 'Không tìm thấy nhân viên.' : 'Gõ họ tên để tìm.'}
       options={options}
       style={{ width: '100%' }}
     />

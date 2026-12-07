@@ -123,7 +123,7 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, duplicate);
         Assert.StartsWith("Đã có phòng họp tên", duplicateBody.GetProperty("errors").GetProperty("name")[0].GetString(), StringComparison.Ordinal);
 
-        // Tìm người để mời: chỉ nhân viên có quyền dùng phòng họp (màn hình theo dõi KQNC không có).
+        // Tìm người để mời: mọi nhân viên, không có tài khoản màn hình (màn hình theo dõi KQNC; quyết định 95).
         var (_, everyone) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/meetings/people?search=demo", nurse);
         var names = everyone.EnumerateArray().Select(p => p.GetProperty("userName").GetString()).ToList();
         Assert.Contains("truongkhoa.demo", names);
@@ -362,5 +362,80 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         var registered = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{openId}/registration", reception);
         Assert.Equal("SelfRegistered", Invitee(registered, receptionId).GetProperty("source").GetString());
         Assert.True(registered.GetProperty("actions").GetProperty("unregister").GetBoolean());
+    }
+
+    /// <summary>
+    /// Quyết định 95: chủ trì, thư ký, người được mời chọn được trong mọi nhân viên (cả vai trò chưa có quyền dùng phòng họp), không có
+    /// tài khoản màn hình; mở ô chọn chưa gõ vẫn có danh sách. Nhân viên chưa có quyền dùng phòng họp thấy, trả lời cuộc họp mình được mời,
+    /// làm thư ký thì sửa được cuộc họp, nhưng không tạo cuộc họp, không xem lịch phòng, họp mở.
+    /// </summary>
+    [Fact]
+    public async Task Meetings_AnyStaff_CanBeChosen_And_TakePart_WithoutMeetingsUse()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (created, role) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/roles", admin, new
+        {
+            name = "Nhân viên chỉ nghỉ phép (giả lập)",
+            permissions = new[] { "leave.request" },
+        });
+        Assert.True(created == HttpStatusCode.Created, role.ToString());
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var plain = await CreateUserAndLoginAsync(admin, roles, "nhanvien.thuong", role.GetProperty("code").GetString()!);
+        var nurse = await Demo("dieuduong.demo");
+
+        // Mở ô chọn (chưa gõ): có danh sách; có nhân viên mới, không có tài khoản màn hình.
+        var listed = await OkAsync(HttpMethod.Get, "/api/v1/meetings/people", nurse);
+        Assert.InRange(listed.GetArrayLength(), 1, 50);
+        var names = (await OkAsync(HttpMethod.Get, "/api/v1/meetings/people?search=nhanvien.thuong", nurse)).EnumerateArray()
+            .Select(p => p.GetProperty("userName").GetString()).ToList();
+        Assert.Equal(["nhanvien.thuong"], names);
+        var demo = (await OkAsync(HttpMethod.Get, "/api/v1/meetings/people?search=demo", nurse)).EnumerateArray()
+            .Select(p => p.GetProperty("userName").GetString()).ToList();
+        Assert.Contains("dieuduong.demo", demo);
+        Assert.DoesNotContain("manhinh.demo", demo);
+        Assert.Contains(
+            role.GetProperty("id").GetString(),
+            (await OkAsync(HttpMethod.Get, "/api/v1/meetings/roles", nurse)).EnumerateArray().Select(r => r.GetProperty("id").GetString()));
+
+        // Tài khoản màn hình không tìm người.
+        var screen = await Demo("manhinh.demo");
+        var (screenPeople, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/meetings/people", screen);
+        Assert.Equal(HttpStatusCode.Forbidden, screenPeople);
+
+        // Nhân viên thường tìm được người, xem phòng (để sửa cuộc họp mình làm thư ký) nhưng không tạo cuộc họp, không xem lịch phòng, họp mở.
+        var plainId = (await PersonAsync(plain, "nhanvien.thuong")).GetProperty("userId").GetString()!;
+        var nurseId = (await PersonAsync(plain, "dieuduong.demo")).GetProperty("userId").GetString()!;
+        await OkAsync(HttpMethod.Get, "/api/v1/meetings/rooms", plain);
+        var (createForbidden, _) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/meetings", plain, new
+        {
+            title = "Tự tạo (giả lập)", kind = "Invited", startsAt = At(5, 4, 9), endsAt = At(5, 4, 10), location = "Hội trường (giả lập)",
+            chairUserId = plainId, secretaryUserId = plainId,
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, createForbidden);
+        var (openForbidden, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/meetings/open", plain);
+        Assert.Equal(HttpStatusCode.Forbidden, openForbidden);
+
+        // Điều dưỡng tạo cuộc họp, nhân viên thường làm thư ký: thấy trong Cuộc họp của tôi, xem, sửa được.
+        var meeting = await OkAsync(HttpMethod.Post, "/api/v1/meetings", nurse, new
+        {
+            title = "Họp tổ (giả lập)", kind = "Invited", startsAt = At(5, 4, 9), endsAt = At(5, 4, 10), location = "Hội trường (giả lập)",
+            chairUserId = nurseId, secretaryUserId = plainId,
+        });
+        var meetingId = meeting.GetProperty("summary").GetProperty("id").GetString()!;
+        var mine = await OkAsync(HttpMethod.Get, $"/api/v1/meetings/mine?from={Date(5, 1)}&to={Date(5, 31)}", plain);
+        Assert.Contains(meetingId, mine.EnumerateArray().Select(m => m.GetProperty("id").GetString()));
+        var seen = await OkAsync(HttpMethod.Get, $"/api/v1/meetings/{meetingId}", plain);
+        Assert.True(seen.GetProperty("actions").GetProperty("edit").GetBoolean());
+        Assert.True((await OkAsync(HttpMethod.Get, "/api/v1/meetings/counts", plain)).GetProperty("pendingInvitations").GetInt32() >= 0);
+
+        // Mời nhân viên thường vào cuộc họp khác: trả lời được.
+        var other = await OkAsync(HttpMethod.Post, "/api/v1/meetings", nurse, new
+        {
+            title = "Họp khoa (giả lập)", kind = "Invited", startsAt = At(5, 5, 9), endsAt = At(5, 5, 10), location = "Hội trường (giả lập)",
+            chairUserId = nurseId, secretaryUserId = nurseId, invitees = new { userIds = new[] { plainId } },
+        });
+        var otherId = other.GetProperty("summary").GetProperty("id").GetString()!;
+        var answered = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{otherId}/answer", plain, new { response = "Accepted" });
+        Assert.Equal("Accepted", Invitee(answered, plainId).GetProperty("response").GetString());
     }
 }

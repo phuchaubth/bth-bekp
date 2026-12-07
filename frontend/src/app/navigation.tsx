@@ -13,7 +13,7 @@ import {
   ToolOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
-import { Permissions, hasAnyPermission } from '../auth/permissions'
+import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 
 export interface NavItem {
@@ -50,6 +50,8 @@ export const LEAVE_PERMISSIONS = [
 
 /** Quyền dùng phân hệ phòng họp (quyết định 85a): nhân viên (dùng) và Phòng HCQT (quản lý). */
 export const MEETING_PERMISSIONS = [Permissions.MeetingsUse, Permissions.MeetingsManage] as const
+/** Tham gia cuộc họp của mình (quyết định 95): người dùng phòng họp hoặc mọi nhân viên (tài khoản không phải màn hình). */
+export const MEETING_PARTICIPANT_PERMISSIONS = [...MEETING_PERMISSIONS, STAFF_ACCESS] as const
 /** Trình ký văn bản (quyết định 93): người soạn, người ký, người giao, văn thư, người theo dõi. */
 export const DOCUMENT_PERMISSIONS = [
   Permissions.DocumentsUse,
@@ -220,10 +222,10 @@ export const navItems: NavItem[] = [
     label: 'Phòng họp',
     icon: <TeamOutlined />,
     children: [
-      { path: '/phong-hop/cua-toi', label: 'Cuộc họp của tôi', permission: MEETING_PERMISSIONS },
-      { path: '/phong-hop/viec-sau-hop', label: 'Việc sau họp', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/cua-toi', label: 'Cuộc họp của tôi', permission: MEETING_PARTICIPANT_PERMISSIONS },
+      { path: '/phong-hop/viec-sau-hop', label: 'Việc sau họp', permission: MEETING_PARTICIPANT_PERMISSIONS },
       { path: '/phong-hop/lich-phong', label: 'Lịch phòng họp', permission: MEETING_PERMISSIONS },
-      { path: '/phong-hop/diem-danh', label: 'Điểm danh họp', permission: MEETING_PERMISSIONS },
+      { path: '/phong-hop/diem-danh', label: 'Điểm danh họp', permission: MEETING_PARTICIPANT_PERMISSIONS },
       { path: '/phong-hop/duyet-phong', label: 'Duyệt đặt phòng', permission: Permissions.MeetingsManage },
       { path: '/phong-hop/danh-muc', label: 'Phòng họp và nhóm mời', permission: Permissions.MeetingsManage },
     ],

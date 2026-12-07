@@ -34,7 +34,7 @@ public sealed partial class MeetingService
             return MeetingErrors.Unauthorized();
         }
 
-        if (!CanUse)
+        if (!CanTakePart)
         {
             return MeetingErrors.Forbidden();
         }
@@ -85,7 +85,7 @@ public sealed partial class MeetingService
             return MeetingErrors.Unauthorized();
         }
 
-        if (!CanUse)
+        if (!CanTakePart)
         {
             return MeetingErrors.Forbidden();
         }

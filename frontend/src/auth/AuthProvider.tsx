@@ -6,6 +6,7 @@ import { environmentKeys } from '../api/environment'
 import { ApiError, setRefreshHandler } from '../api/http'
 import { maintenanceStore } from '../api/maintenanceStore'
 import { networkAccessStore } from '../api/networkAccessStore'
+import { isStaffPermissions, STAFF_ACCESS } from './permissions'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContext'
 import { tokenStore } from './tokenStore'
 
@@ -143,7 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       applySession,
-      hasPermission: (permission: string) => user?.permissions.includes(permission) ?? false,
+      hasPermission: (permission: string) =>
+        user ? (permission === STAFF_ACCESS ? isStaffPermissions(user.permissions) : user.permissions.includes(permission)) : false,
     }),
     [status, user, signedOutByUser, login, logout, applySession],
   )

@@ -274,6 +274,21 @@ describe('Phòng họp', () => {
     expect(lastCall(calls, 'POST', '/api/v1/meetings/m-2/registration')).toBeDefined()
   })
 
+  it('quyết định 95: nhân viên chưa có quyền dùng phòng họp thấy cuộc họp của mình, không tạo cuộc họp, không có lịch phòng, họp mở', { timeout: 30_000 }, async () => {
+    mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.LeaveRequest] })),
+      'GET /api/v1/meetings/counts': counts({ pendingInvitations: 1 }),
+      'GET /api/v1/meetings/mine': [item()],
+    })
+    renderApp('/phong-hop/cua-toi')
+
+    expect(await screen.findByRole('heading', { name: 'Cuộc họp của tôi' })).toBeInTheDocument()
+    expect(await screen.findByText('Giao ban chuyên môn (giả lập)')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tạo cuộc họp/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lịch phòng họp/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Họp mở để đăng ký' })).not.toBeInTheDocument()
+  })
+
   it('tạo cuộc họp định kỳ từ lịch phòng: lịch phòng trong ngày, chủ trì, mời theo khoa và nhóm, lỗi trùng phòng hiện ở ô Phòng họp', { timeout: 40_000 }, async () => {
     const user = userEvent.setup()
     let attempts = 0
@@ -317,6 +332,11 @@ describe('Phòng họp', () => {
     expect(screen.getByText('14:00–15:00 Họp kín (Khoa Khám bệnh) – Chờ duyệt phòng')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Tên cuộc họp'), 'Giao ban tuần (giả lập)')
+    // Quyết định 95: mở ô chọn chưa gõ đã có danh sách nhân viên.
+    await user.click(screen.getByLabelText('Chủ trì'))
+    expect(await screen.findByTitle('Kỹ thuật viên Demo (giả lập) – Kỹ thuật viên – Khoa Khám bệnh')).toBeInTheDocument()
+    expect(new URLSearchParams(lastCall(calls, 'GET', '/api/v1/meetings/people')!.search).get('search') ?? '').toBe('')
+    await user.keyboard('{Escape}')
     await pickPerson(user, screen.getByLabelText('Chủ trì'), 'Trưởng', 'Trưởng khoa Demo (giả lập) – Trưởng khoa – Khoa Nội tổng hợp')
     // Thư ký mặc định là người tạo.
     expect(screen.getAllByTitle('Bác sĩ Demo – Bác sĩ – Khoa Nội tổng hợp').length).toBeGreaterThan(0)

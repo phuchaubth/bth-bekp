@@ -107,6 +107,8 @@ internal sealed class FakeCurrentUser : ICurrentUser
 
     public bool HasPermission(string permission) => Permissions.Contains(permission);
 
+    public bool IsStaff => Consent.Domain.Authorization.PermissionCatalog.IsStaff(Permissions);
+
     public bool IsInRole(string roleCode) => Roles.Contains(roleCode);
 }
 

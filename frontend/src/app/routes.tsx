@@ -10,7 +10,7 @@ import { ErrorPage } from '../pages/ErrorPage'
 import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
+import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions } from '../auth/permissions'
 import {
   AccountPage,
@@ -269,7 +269,7 @@ const pageRoutes: RouteObject[] = [
     path: MEETING_CODE_ROUTE,
     element: (
       <RequireAuth>
-        <RequirePermission permission={MEETING_PERMISSIONS}>
+        <RequirePermission permission={MEETING_PARTICIPANT_PERMISSIONS}>
           <Lazy>
             <MeetingCodePage />
           </Lazy>
@@ -528,7 +528,7 @@ const pageRoutes: RouteObject[] = [
       ...['phong-hop/cua-toi/tao-moi', 'phong-hop/cua-toi/:id/sua', 'phong-hop/cua-toi/:id'].map((path) => ({
         path,
         element: (
-          <RequirePermission permission={MEETING_PERMISSIONS}>
+          <RequirePermission permission={path.endsWith('tao-moi') ? MEETING_PERMISSIONS : MEETING_PARTICIPANT_PERMISSIONS}>
             <Lazy>{path.endsWith(':id') ? <MeetingDetailPage /> : <MeetingFormPage />}</Lazy>
           </RequirePermission>
         ),

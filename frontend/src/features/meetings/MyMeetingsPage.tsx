@@ -4,6 +4,8 @@ import { Alert, App, Button, Empty, Space, Table, Tabs, Typography, type TableCo
 import dayjs from 'dayjs'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MEETING_KIND_LABELS, meetingsApi, useMeetingCounts, useMyMeetings, useOpenMeetings, type MeetingListItem } from '../../api/meetings'
+import { useAuth } from '../../auth/authContext'
+import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { afterMeetingNotes } from './meetingAfter'
@@ -23,7 +25,10 @@ const RANGE_DAYS = 60
  */
 export function MyMeetingsPage() {
   const [params, setParams] = useSearchParams()
-  const view: View = params.get('xem') === 'hop-mo' ? 'open' : params.get('xem') === 'da-qua' ? 'past' : 'upcoming'
+  const { hasPermission } = useAuth()
+  // Quyết định 95: nhân viên chưa có quyền dùng phòng họp vẫn xem cuộc họp của mình, không tạo cuộc họp, không xem lịch phòng, họp mở.
+  const booksRooms = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
+  const view: View = params.get('xem') === 'hop-mo' && booksRooms ? 'open' : params.get('xem') === 'da-qua' ? 'past' : 'upcoming'
   const today = dayjs().startOf('day')
   const from = (view === 'past' ? today.subtract(RANGE_DAYS, 'day') : today).format(API_DATE)
   const to = (view === 'past' ? today : today.add(RANGE_DAYS, 'day')).format(API_DATE)
@@ -52,14 +57,16 @@ export function MyMeetingsPage() {
       <PageHeader
         title="Cuộc họp của tôi"
         extra={
-          <Space wrap>
-            <Link to="/phong-hop/lich-phong">
-              <Button icon={<CalendarOutlined />}>Lịch phòng họp</Button>
-            </Link>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => void navigate(NEW_MEETING_PATH)}>
-              Tạo cuộc họp
-            </Button>
-          </Space>
+          booksRooms ? (
+            <Space wrap>
+              <Link to="/phong-hop/lich-phong">
+                <Button icon={<CalendarOutlined />}>Lịch phòng họp</Button>
+              </Link>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => void navigate(NEW_MEETING_PATH)}>
+                Tạo cuộc họp
+              </Button>
+            </Space>
+          ) : null
         }
       />
       {notices.length > 0 ? <Alert type="warning" showIcon title={`Cần chú ý: ${notices.join('; ')}.`} style={{ marginBottom: 16 }} /> : null}
@@ -73,7 +80,7 @@ export function MyMeetingsPage() {
         }}
         items={[
           { key: 'upcoming', label: `Sắp tới (${RANGE_DAYS} ngày)` },
-          { key: 'open', label: 'Họp mở để đăng ký' },
+          ...(booksRooms ? [{ key: 'open', label: 'Họp mở để đăng ký' }] : []),
           { key: 'past', label: `Đã qua (${RANGE_DAYS} ngày)` },
         ]}
       />

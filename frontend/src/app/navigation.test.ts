@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Permissions } from '../auth/permissions'
+import { isStaffPermissions, Permissions, STAFF_ACCESS } from '../auth/permissions'
 import { safeRedirectPath } from '../auth/paths'
 import { filterNavItems, flattenNavItems, matchesNavPath, navItems, navTrail, openNavKeys, selectedNavKey, type NavItem } from './navigation'
 
@@ -173,6 +173,8 @@ describe('navigation', () => {
     expect(menu(Permissions.ConsentsRead)).toBeUndefined()
     // Tài khoản màn hình phòng họp (quyết định 85b) không có menu Phòng họp: chỉ dùng trang màn hình.
     expect(menu(Permissions.MeetingsScreen)).toBeUndefined()
+    // Quyết định 95: nhân viên chưa có quyền dùng phòng họp vẫn có Cuộc họp của tôi, Việc sau họp, Điểm danh họp (không có Lịch phòng họp).
+    expect(menu(Permissions.LeaveRequest, STAFF_ACCESS)).toEqual(['Cuộc họp của tôi', 'Việc sau họp', 'Điểm danh họp'])
     // Trang tạo, sửa, chi tiết cuộc họp nằm dưới Cuộc họp của tôi: menu và đường dẫn vị trí đúng chỗ.
     expect(navTrail(navItems, '/phong-hop/cua-toi/m-1').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])
     expect(navTrail(navItems, '/phong-hop/cua-toi/tao-moi').map((i) => i.label)).toEqual(['Phòng họp', 'Cuộc họp của tôi'])
@@ -284,5 +286,12 @@ describe('safeRedirectPath', () => {
     ['https://trang-gia-mao.example', '/'],
   ])('%s → %s', (input, expected) => {
     expect(safeRedirectPath(input)).toBe(expected)
+  })
+
+  it('quyết định 95: nhân viên là tài khoản có ít nhất một quyền không phải quyền màn hình', () => {
+    expect(isStaffPermissions([])).toBe(false)
+    expect(isStaffPermissions([Permissions.MeetingsScreen, Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation])).toBe(false)
+    expect(isStaffPermissions([Permissions.LeaveRequest])).toBe(true)
+    expect(isStaffPermissions([Permissions.AttendanceStation, Permissions.AttendanceSelf])).toBe(true)
   })
 })

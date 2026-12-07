@@ -356,4 +356,7 @@ public static class PermissionCatalog
         [Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation, Permissions.MeetingsScreen];
 
     public static bool IsDefined(string code) => Codes.Contains(code);
+
+    /// <summary>Nhân viên: có ít nhất một quyền không phải quyền màn hình (<see cref="ScreenCodes"/>).</summary>
+    public static bool IsStaff(IEnumerable<string> codes) => codes.Any(code => !ScreenCodes.Contains(code));
 }

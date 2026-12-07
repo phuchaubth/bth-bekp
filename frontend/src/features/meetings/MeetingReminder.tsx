@@ -2,7 +2,7 @@ import { Alert, Space } from 'antd'
 import { Link } from 'react-router'
 import { useMeetingCounts } from '../../api/meetings'
 import { useAuth } from '../../auth/authContext'
-import { Permissions } from '../../auth/permissions'
+import { Permissions, STAFF_ACCESS } from '../../auth/permissions'
 import { MEETING_TASKS_PATH } from './meetingAfter'
 import { MEETINGS_PATH } from './meetingHelpers'
 
@@ -13,7 +13,7 @@ import { MEETINGS_PATH } from './meetingHelpers'
  */
 export function MeetingReminder() {
   const { hasPermission } = useAuth()
-  const enabled = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
+  const enabled = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage) || hasPermission(STAFF_ACCESS)
   const counts = useMeetingCounts(enabled).data
   if (!enabled || !counts) {
     return null

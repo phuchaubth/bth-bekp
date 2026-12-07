@@ -95,4 +95,13 @@ public sealed class RoleTests
         Assert.Equal(PermissionCatalog.All.Count, PermissionCatalog.AllCodes.Count);
         Assert.All(PermissionCatalog.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Name)));
     }
+
+    /// <summary>Quyết định 95: nhân viên là tài khoản có ít nhất một quyền không phải quyền màn hình.</summary>
+    [Theory]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { Permissions.MeetingsScreen }, false)]
+    [InlineData(new[] { Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation }, false)]
+    [InlineData(new[] { Permissions.LeaveRequest }, true)]
+    [InlineData(new[] { Permissions.AttendanceStation, Permissions.AttendanceSelf }, true)]
+    public void IsStaff_NeedsANonScreenPermission(string[] codes, bool staff) => Assert.Equal(staff, PermissionCatalog.IsStaff(codes));
 }

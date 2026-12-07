@@ -148,9 +148,13 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
     public async Task<IReadOnlyList<MeetingPersonDto>> ListPeopleAsync(MeetingPeopleFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var roleIds = db.Roles.Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.MeetingsUse)).Select(r => r.Id);
+        // Quyết định 95: mọi nhân viên đang sử dụng (không phải tài khoản màn hình), không chỉ vai trò có quyền dùng phòng họp.
+        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        var screenRoleIds = db.Roles.Where(r => r.Permissions.Any(p => screen.Contains(p.PermissionCode))).Select(r => r.Id);
+        var staffRoleIds = StaffRoles().Select(r => r.Id);
         var users = db.Users.AsNoTracking()
-            .Where(u => u.DeletedAtUtc == null && u.IsActive && u.Roles.Any(ur => roleIds.Contains(ur.RoleId)));
+            .Where(u => u.DeletedAtUtc == null && u.IsActive
+                && (!u.Roles.Any(ur => screenRoleIds.Contains(ur.RoleId)) || u.Roles.Any(ur => staffRoleIds.Contains(ur.RoleId))));
         if (filter.UserIds is { } userIds)
         {
             var ids = userIds.ToList();
@@ -192,7 +196,7 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
     public async Task<IReadOnlyList<MeetingRoleDto>> ListRolesAsync(CancellationToken cancellationToken) =>
         await db.Roles
             .AsNoTracking()
-            .Where(r => r.Permissions.Any(p => p.PermissionCode == Permissions.MeetingsUse))
+            .Where(r => StaffRoles().Select(s => s.Id).Contains(r.Id))
             .OrderBy(r => r.Name)
             .Select(r => new MeetingRoleDto(
                 r.Id,
@@ -356,4 +360,11 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
                 && m.EndsAtUtc <= nowUtc
                 && m.EndsAtUtc > fromUtc,
             cancellationToken);
+
+    /// <summary>Vai trò của nhân viên: có ít nhất một quyền không phải quyền màn hình (quyết định 95).</summary>
+    private IQueryable<Role> StaffRoles()
+    {
+        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        return db.Roles.Where(r => r.Permissions.Any(p => !screen.Contains(p.PermissionCode)));
+    }
 }

@@ -10,7 +10,7 @@ import { useRemoteAccessPendingCount } from '../../api/settings'
 import { DOCUMENT_PERMISSIONS, filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
-import { Permissions, hasAnyPermission } from '../../auth/permissions'
+import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
@@ -85,7 +85,7 @@ export function AppLayout() {
   // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
   // cuộc họp có thay đổi chưa xem; Phòng HCQT: đặt phòng chờ duyệt). Quyết định 85c: biên bản chờ chủ trì duyệt, cuộc họp chưa chốt điểm
   // danh; việc sau họp mới giao, sắp đến hạn, quá hạn và việc đã báo xong chờ xác nhận.
-  const usesMeetings = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage)
+  const usesMeetings = hasPermission(Permissions.MeetingsUse) || hasPermission(Permissions.MeetingsManage) || hasPermission(STAFF_ACCESS)
   const meetingCounts = useMeetingCounts(usesMeetings).data
   // Quyết định 81c: lịch trực có đề nghị đổi trực chờ tôi trả lời; Phòng KHTH: đổi trực chờ duyệt, lịch khoa chờ duyệt.
   const usesDuty =

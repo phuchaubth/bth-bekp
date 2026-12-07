@@ -23,10 +23,16 @@ public sealed class MeetingCatalogService(
 
     private bool CanUse => Manages || currentUser.HasPermission(Permissions.MeetingsUse);
 
+    /// <summary>
+    /// Xem danh mục đang dùng (phòng, nhóm mời, vai trò) và tìm người: người dùng phòng họp và mọi nhân viên (quyết định 95: thư ký là
+    /// nhân viên chưa có quyền dùng phòng họp vẫn sửa được cuộc họp mình làm thư ký).
+    /// </summary>
+    private bool CanRead => CanUse || currentUser.IsStaff;
+
     /// <summary>Phòng họp; phòng ngưng sử dụng chỉ Phòng HCQT xem (<paramref name="includeInactive"/>).</summary>
     public async Task<Result<IReadOnlyList<MeetingRoomDto>>> ListRoomsAsync(bool includeInactive, CancellationToken cancellationToken)
     {
-        if (!CanUse)
+        if (!CanRead)
         {
             return MeetingErrors.Forbidden();
         }
@@ -125,7 +131,7 @@ public sealed class MeetingCatalogService(
     /// <summary>Nhóm mời dự họp; nhóm ngưng sử dụng chỉ Phòng HCQT xem (<paramref name="includeInactive"/>).</summary>
     public async Task<Result<IReadOnlyList<MeetingGroupDto>>> ListGroupsAsync(bool includeInactive, CancellationToken cancellationToken)
     {
-        if (!CanUse)
+        if (!CanRead)
         {
             return MeetingErrors.Forbidden();
         }
@@ -214,7 +220,7 @@ public sealed class MeetingCatalogService(
     public async Task<Result<IReadOnlyList<MeetingPersonDto>>> SearchPeopleAsync(
         string? search, Guid? departmentId, CancellationToken cancellationToken)
     {
-        if (!CanUse)
+        if (!CanRead)
         {
             return MeetingErrors.Forbidden();
         }
@@ -233,10 +239,10 @@ public sealed class MeetingCatalogService(
         return Result<IReadOnlyList<MeetingPersonDto>>.Success(people);
     }
 
-    /// <summary>Vai trò để mời theo vai trò (chỉ vai trò mang quyền dùng phòng họp).</summary>
+    /// <summary>Vai trò để mời theo vai trò (vai trò của nhân viên, không gồm vai trò chỉ mang quyền màn hình; quyết định 95).</summary>
     public async Task<Result<IReadOnlyList<MeetingRoleDto>>> ListRolesAsync(CancellationToken cancellationToken)
     {
-        if (!CanUse)
+        if (!CanRead)
         {
             return MeetingErrors.Forbidden();
         }

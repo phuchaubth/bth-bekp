@@ -52,6 +52,13 @@ public sealed partial class MeetingService(
 
     private bool CanUse => Manages || currentUser.HasPermission(Permissions.MeetingsUse);
 
+    /// <summary>
+    /// Tham gia cuộc họp của mình (xem, trả lời, cử người thay, điểm danh, việc được giao): người dùng phòng họp hoặc nhân viên bất kỳ
+    /// (quyết định 95: chủ trì, thư ký, người được mời là mọi nhân viên, kể cả vai trò chưa có quyền dùng phòng họp). Tạo cuộc họp, đặt
+    /// phòng, họp mở, lịch phòng vẫn cần quyền dùng phòng họp.
+    /// </summary>
+    private bool CanTakePart => CanUse || currentUser.IsStaff;
+
     private DateOnly Today => MeetingErrors.LocalDate(clock.UtcNow);
 
     /// <summary>Cuộc họp của tôi (tổ chức, chủ trì, thư ký, có tên trong danh sách) có giờ trong khoảng ngày (giờ Việt Nam), sớm trước.</summary>
@@ -62,7 +69,7 @@ public sealed partial class MeetingService(
             return MeetingErrors.Unauthorized();
         }
 
-        if (!CanUse)
+        if (!CanTakePart)
         {
             return MeetingErrors.Forbidden();
         }
@@ -184,7 +191,7 @@ public sealed partial class MeetingService(
             return MeetingErrors.Unauthorized();
         }
 
-        if (!CanUse)
+        if (!CanTakePart)
         {
             return MeetingErrors.Forbidden();
         }
@@ -228,7 +235,7 @@ public sealed partial class MeetingService(
             return MeetingErrors.Unauthorized();
         }
 
-        if (!CanUse)
+        if (!CanTakePart)
         {
             return MeetingErrors.Forbidden();
         }
@@ -239,7 +246,7 @@ public sealed partial class MeetingService(
             return MeetingErrors.NotFound();
         }
 
-        return IsParticipant(meeting, me) || Manages || meeting.Kind == MeetingKind.Open
+        return IsParticipant(meeting, me) || Manages || (meeting.Kind == MeetingKind.Open && CanUse)
             ? meeting
             : Error.Forbidden("meetings.not_invited", "Bạn không có tên trong cuộc họp này.");
     }

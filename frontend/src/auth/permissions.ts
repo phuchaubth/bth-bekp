@@ -110,6 +110,24 @@ export const Permissions = {
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]
 
+/** Quyền của tài khoản màn hình (khớp PermissionCatalog.ScreenCodes của máy chủ). */
+export const SCREEN_PERMISSION_CODES: readonly string[] = [
+  Permissions.KioskUse,
+  Permissions.CriticalDisplay,
+  Permissions.AttendanceStation,
+  Permissions.MeetingsScreen,
+]
+
+/**
+ * "Quyền" giả của nhân viên: tài khoản có ít nhất một quyền không phải quyền màn hình (quyết định 95). Dùng cho mục menu mở cho mọi
+ * nhân viên, ví dụ Cuộc họp của tôi: người được mời là mọi nhân viên, kể cả vai trò chưa có quyền dùng phòng họp.
+ */
+export const STAFF_ACCESS = '@staff'
+
+export function isStaffPermissions(permissions: readonly string[]): boolean {
+  return permissions.some((p) => !SCREEN_PERMISSION_CODES.includes(p))
+}
+
 /** Mã vai trò Kiosk: tài khoản máy kiosk chỉ dùng màn hình kiosk. */
 export const KIOSK_ROLE_CODE = 'KIOSK'
 
