@@ -1,6 +1,7 @@
 using Consent.Application.Abstractions;
 using Consent.Application.Attendance;
 using Consent.Application.Common;
+using Consent.Application.Notifications;
 using Consent.Application.Settings;
 using Consent.Domain.Authorization;
 using Consent.Domain.Meetings;
@@ -30,7 +31,8 @@ public sealed partial class MeetingService(
     SettingsService hospital,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    PushNotifier push)
 {
     /// <summary>Danh sách cuộc họp của tôi mặc định từ hôm nay đến 60 ngày tới.</summary>
     public const int UpcomingDays = 60;
@@ -458,7 +460,8 @@ public sealed partial class MeetingService(
     private async Task<IReadOnlyDictionary<Guid, string>> DepartmentNamesAsync(CancellationToken cancellationToken) =>
         (await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false)).ToDictionary(d => d.Id, d => d.Name);
 
-    private async Task<Result<T>> SaveAsync<T>(Func<Task<T>> result, CancellationToken cancellationToken)
+    /// <summary>Lưu; lưu được thì chạy <paramref name="saved"/> (thông báo đẩy, quyết định 98) rồi dựng kết quả.</summary>
+    private async Task<Result<T>> SaveAsync<T>(Func<Task<T>> result, CancellationToken cancellationToken, Func<Task>? saved = null)
     {
         try
         {
@@ -467,6 +470,11 @@ public sealed partial class MeetingService(
         catch (ConflictException)
         {
             return MeetingErrors.Changed();
+        }
+
+        if (saved is not null)
+        {
+            await saved().ConfigureAwait(false);
         }
 
         return await result().ConfigureAwait(false);

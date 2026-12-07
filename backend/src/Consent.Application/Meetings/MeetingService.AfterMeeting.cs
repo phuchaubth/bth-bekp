@@ -321,7 +321,8 @@ public sealed partial class MeetingService
             return signed;
         }
 
-        return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken, Then(() => PushMinutes(meeting, minutes.Status)))
+            .ConfigureAwait(false);
     }
 
     /// <summary>

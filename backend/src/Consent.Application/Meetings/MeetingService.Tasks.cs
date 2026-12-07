@@ -83,6 +83,7 @@ public sealed partial class MeetingService
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PushTasks(meeting, created);
         var departmentNames = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
         return Result.Success<IReadOnlyList<MeetingTaskDto>>(
             [.. created.Select(t => ToDto(t, meeting, by.UserId, departmentNames, [], true))]);

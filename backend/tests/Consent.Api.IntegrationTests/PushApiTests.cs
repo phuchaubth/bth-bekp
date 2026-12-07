@@ -1,5 +1,10 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Consent.Application.Notifications;
@@ -198,6 +203,158 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.IsType<OptionsValidationException>(exception.GetBaseException());
     }
 
+    [Fact]
+    public async Task Meetings_NotifyPeopleInvolved_AndHideConfidentialTitles()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var hcqt = await CreateUserAndLoginAsync(admin, roles, "hcqt.thongbao", "MEETING_ROOMS");
+        var nurse = await Demo("dieuduong.demo");
+        var head = await Demo("truongkhoa.demo");
+        var doctor = await Demo("bacsi.demo");
+        var phones = new Dictionary<string, Phone>
+        {
+            ["hcqt"] = await PhoneAsync(hcqt, "hcqt", "meetings"),
+            ["nurse"] = await PhoneAsync(nurse, "nurse", "meetings", "work"),
+            ["head"] = await PhoneAsync(head, "head", "meetings"),
+            ["doctor"] = await PhoneAsync(doctor, "doctor"),
+        };
+        var room = await OkAsync(HttpMethod.Post, "/api/v1/meetings/rooms", hcqt, new { name = "Phòng họp thông báo (giả lập)", capacity = 20 });
+        var roomId = room.GetProperty("id").GetString()!;
+        var ids = await UserIdsAsync("truongkhoa.demo", "dieuduong.demo", "bacsi.demo");
+        var (headId, nurseId, doctorId) = (ids[0].ToString(), ids[1].ToString(), ids[2].ToString());
+
+        // Thư ký tạo cuộc họp có phòng, mời bác sĩ: chủ trì và bác sĩ nhận lời mời (bác sĩ chưa chọn loại Phòng họp nên không nhận),
+        // Phòng HCQT nhận đặt phòng chờ duyệt; người tạo không tự nhận.
+        var meeting = await OkAsync(HttpMethod.Post, "/api/v1/meetings", nurse, new
+        {
+            title = "Giao ban thông báo (giả lập)", kind = "Invited", startsAt = At(5, 4, 9), endsAt = At(5, 4, 10), roomId,
+            chairUserId = headId, secretaryUserId = nurseId, invitees = new { userIds = new[] { doctorId } },
+        });
+        var meetingId = meeting.GetProperty("summary").GetProperty("id").GetString()!;
+        var created = await ReceivedAsync(phones, 2);
+        Assert.Equal("Lời mời họp", created["head"].Single().Title);
+        Assert.Equal($"\"Giao ban thông báo (giả lập)\" lúc 09:00 ngày 04/05. Mở phần mềm để trả lời.", created["head"].Single().Body);
+        Assert.Equal($"/phong-hop/cua-toi/{meetingId}", created["head"].Single().Url);
+        Assert.Equal("Đặt phòng họp chờ duyệt", created["hcqt"].Single().Title);
+        Assert.Equal("Cuộc họp lúc 09:00 ngày 04/05 chờ duyệt phòng.", created["hcqt"].Single().Body);
+        Assert.Equal("/phong-hop/duyet-phong", created["hcqt"].Single().Url);
+
+        // HCQT duyệt phòng: người tổ chức (thư ký) nhận kết quả.
+        await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{meetingId}/room-decision", hcqt, new { approve = true });
+        var decided = await ReceivedAsync(phones, 1);
+        Assert.Equal("Phòng họp đã được duyệt", decided["nurse"].Single().Title);
+
+        // Hủy họp: mọi người có tên trong cuộc họp (trừ người hủy) nhận.
+        await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{meetingId}/cancel", nurse, new { reason = "Đổi lịch (giả lập)" });
+        var cancelled = await ReceivedAsync(phones, 1);
+        Assert.Equal("Cuộc họp bị hủy", cancelled["head"].Single().Title);
+
+        // Họp kín: lời mời và đặt phòng không có tên cuộc họp.
+        await OkAsync(HttpMethod.Post, "/api/v1/meetings", nurse, new
+        {
+            title = "Họp kín thông báo (giả lập)", content = "Nội dung kín (giả lập)", kind = "Invited", isConfidential = true,
+            startsAt = At(5, 5, 14), endsAt = At(5, 5, 15), roomId, chairUserId = headId, secretaryUserId = nurseId,
+        });
+        var secret = await ReceivedAsync(phones, 2);
+        Assert.Equal("Một cuộc họp kín lúc 14:00 ngày 05/05. Mở phần mềm để trả lời.", secret["head"].Single().Body);
+        Assert.All(secret.Values.SelectMany(m => m), m => Assert.DoesNotContain("Họp kín thông báo", m.Title + m.Body, StringComparison.Ordinal));
+    }
+
+    private sealed record Phone(ECDiffieHellman Key, byte[] Auth, string Endpoint);
+
+    private sealed record Message(string Title, string Body, string Url, string Topic);
+
+    /// <summary>Một điện thoại giả lập có khóa thật để đọc được nội dung thông báo đã mã hóa.</summary>
+    private async Task<Phone> PhoneAsync(string token, string id, params string[] topics)
+    {
+        var key = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var auth = RandomNumberGenerator.GetBytes(16);
+        await OkAsync(HttpMethod.Post, "/api/v1/push/subscriptions", token, new
+        {
+            endpoint = Endpoint(id), p256dh = Base64Url.Encode(WebPushCrypto.ExportPublicKey(key)), auth = Base64Url.Encode(auth),
+            deviceName = "Android · Chrome", topics,
+        });
+        return new Phone(key, auth, Endpoint(id));
+    }
+
+    /// <summary>Chờ thêm <paramref name="count"/> thông báo, giải mã theo từng điện thoại.</summary>
+    private async Task<Dictionary<string, List<Message>>> ReceivedAsync(Dictionary<string, Phone> phones, int count)
+    {
+        await _push.WaitForAsync(_seen + count);
+        await Task.Delay(300);
+        var fresh = _push.Requests.Skip(_seen).ToList();
+        _seen += fresh.Count;
+        Assert.Equal(count, fresh.Count);
+        return phones.ToDictionary(
+            p => p.Key,
+            p => fresh.Where(r => r.Uri == p.Value.Endpoint).Select(r => Read(Decrypt(r.Body, p.Value))).ToList());
+    }
+
+    private int _seen;
+
+    private static Message Read(byte[] json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        return new Message(
+            root.GetProperty("title").GetString()!, root.GetProperty("body").GetString()!, root.GetProperty("url").GetString()!, root.GetProperty("topic").GetString()!);
+    }
+
+    /// <summary>Giải mã aes128gcm (RFC 8291, RFC 8188) như trình duyệt.</summary>
+    private static byte[] Decrypt(byte[] body, Phone phone)
+    {
+        var salt = body[..16];
+        var idLength = body[20];
+        var serverPublic = body[21..(21 + idLength)];
+        var record = body[(21 + idLength)..];
+        using var server = ECDiffieHellman.Create(new ECParameters
+        {
+            Curve = ECCurve.NamedCurves.nistP256,
+            Q = new ECPoint { X = serverPublic[1..33], Y = serverPublic[33..65] },
+        });
+        var secret = phone.Key.DeriveRawSecretAgreement(server.PublicKey);
+        var info = Encoding.ASCII.GetBytes("WebPush: info\0").Concat(WebPushCrypto.ExportPublicKey(phone.Key)).Concat(serverPublic).ToArray();
+        var ikm = HKDF.Expand(HashAlgorithmName.SHA256, HKDF.Extract(HashAlgorithmName.SHA256, secret, phone.Auth), 32, info);
+        var prk = HKDF.Extract(HashAlgorithmName.SHA256, ikm, salt);
+        var cek = HKDF.Expand(HashAlgorithmName.SHA256, prk, 16, Encoding.ASCII.GetBytes("Content-Encoding: aes128gcm\0"));
+        var nonce = HKDF.Expand(HashAlgorithmName.SHA256, prk, 12, Encoding.ASCII.GetBytes("Content-Encoding: nonce\0"));
+        var plain = new byte[record.Length - 16];
+        using (var aes = new AesGcm(cek, 16))
+        {
+            aes.Decrypt(nonce, record[..^16], record[^16..], plain);
+        }
+
+        var end = Array.LastIndexOf(plain, (byte)0x02);
+        return plain[..end];
+    }
+
+    private static readonly int Year = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).Year + 1;
+
+    private static string At(int month, int day, int hour) =>
+        new DateTimeOffset(Year, month, day, hour, 0, 0, TimeSpan.FromHours(7)).ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    private async Task<string> CreateUserAndLoginAsync(string admin, JsonElement roles, string userName, string roleCode)
+    {
+        const string temporary = "TamThoi@ThongBao2026";
+        const string changed = "ThongBao@DaDoi2026";
+        var roleId = roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == roleCode).GetProperty("id").GetString()!;
+        var (status, user) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/users", admin, new
+        {
+            userName, fullName = $"Nhân viên {userName} (giả lập)", title = "Chuyên viên", roleIds = new[] { roleId }, password = temporary,
+        });
+        Assert.True(status == HttpStatusCode.Created, user.ToString());
+        var login = await _client.LoginAsync(userName, temporary);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/change-password")
+        {
+            Content = JsonContent.Create(new { currentPassword = temporary, newPassword = changed }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await _client.LoginAsync(userName, changed)).AccessToken!;
+    }
+
     private async Task SubscribeAs(string token, string id, params string[] topics) => await SubscribeAsync(token, id, topics);
 
     private async Task<Guid[]> UserIdsAsync(params string[] userNames)
@@ -215,7 +372,7 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         return [.. ids];
     }
 
-    private sealed record PushRequest(string Uri, string? ContentEncoding, string? Urgency, string Authorization);
+    private sealed record PushRequest(string Uri, string? ContentEncoding, string? Urgency, string Authorization, byte[] Body);
 
     /// <summary>Dịch vụ thông báo giả lập: ghi lại yêu cầu, trả 201 hoặc mã đặt trước theo địa chỉ.</summary>
     private sealed class FakePushService : HttpMessageHandler
@@ -243,7 +400,8 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
                 uri,
                 request.Content?.Headers.ContentEncoding.SingleOrDefault(),
                 request.Headers.TryGetValues("Urgency", out var urgency) ? urgency.Single() : null,
-                request.Headers.GetValues("Authorization").Single()));
+                request.Headers.GetValues("Authorization").Single(),
+                request.Content?.ReadAsByteArrayAsync(cancellationToken).GetAwaiter().GetResult() ?? []));
             _arrived.Release();
             return Task.FromResult(new HttpResponseMessage(Status.TryGetValue(uri, out var status) ? status : HttpStatusCode.Created));
         }

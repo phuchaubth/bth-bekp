@@ -110,6 +110,8 @@ public sealed partial class MeetingService
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PushInvited(created[0], Participants(created[0]), created.Count);
+        await PushRoomPendingAsync(created[0], created.Count, cancellationToken).ConfigureAwait(false);
         return await ToDetailAsync(created[0], cancellationToken).ConfigureAwait(false);
     }
 
@@ -138,7 +140,8 @@ public sealed partial class MeetingService
 
         var startsAt = request.StartsAt.ToUniversalTime();
         var endsAt = request.EndsAt.ToUniversalTime();
-        var rebook = request.RoomId != meeting.RoomId || startsAt != meeting.StartsAtUtc || endsAt != meeting.EndsAtUtc;
+        var retimed = startsAt != meeting.StartsAtUtc || endsAt != meeting.EndsAtUtc;
+        var rebook = request.RoomId != meeting.RoomId || retimed;
         try
         {
             meeting.Update(
@@ -163,7 +166,21 @@ public sealed partial class MeetingService
             }
         }
 
-        return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(
+            () => ToDetailAsync(meeting, cancellationToken),
+            cancellationToken,
+            async () =>
+            {
+                if (retimed)
+                {
+                    PushRescheduled(meeting);
+                }
+
+                if (rebook)
+                {
+                    await PushRoomPendingAsync(meeting, 1, cancellationToken).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Bắt đầu cuộc họp (thư ký, người tổ chức; quyết định 95): đi trễ tính từ lúc này.</summary>
@@ -207,7 +224,14 @@ public sealed partial class MeetingService
             }
         }
 
-        return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(
+            () => ToDetailAsync(meeting, cancellationToken),
+            cancellationToken,
+            () =>
+            {
+                PushRescheduled(meeting);
+                return PushRoomPendingAsync(meeting, 1, cancellationToken);
+            }).ConfigureAwait(false);
     }
 
     /// <summary>Hủy cuộc họp (người tổ chức, thư ký), ghi lý do.</summary>
@@ -230,7 +254,8 @@ public sealed partial class MeetingService
             return MeetingErrors.Field(exception);
         }
 
-        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken, Then(() => PushCancelled(found.Value)))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Hủy các buổi chưa diễn ra của cuộc họp định kỳ, từ buổi <c>FromMeetingId</c> trở đi (người tổ chức, thư ký của buổi đó).</summary>
@@ -251,9 +276,10 @@ public sealed partial class MeetingService
         var actor = await ActorAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.UtcNow;
         var series = await meetings.ListSeriesAsync(seriesId, cancellationToken).ConfigureAwait(false);
+        var cancelled = series.Where(m => m.StartsAtUtc >= found.Value.StartsAtUtc && !m.IsCancelled && !m.HasEnded(now)).ToList();
         try
         {
-            foreach (var meeting in series.Where(m => m.StartsAtUtc >= found.Value.StartsAtUtc && !m.IsCancelled && !m.HasEnded(now)))
+            foreach (var meeting in cancelled)
             {
                 meeting.Cancel(request.Reason, actor, now);
             }
@@ -264,7 +290,17 @@ public sealed partial class MeetingService
         }
 
         var from = series.FirstOrDefault(m => m.Id == found.Value.Id) ?? found.Value;
-        return await SaveAsync(() => ToDetailAsync(from, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(
+                () => ToDetailAsync(from, cancellationToken),
+                cancellationToken,
+                Then(() =>
+                {
+                    if (cancelled.Count > 0)
+                    {
+                        PushCancelled(cancelled[0], cancelled.Count);
+                    }
+                }))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Mời thêm (người tổ chức, thư ký): từng người, cả khoa/phòng, nhóm, vai trò; bỏ qua người đã có tên.</summary>
@@ -288,6 +324,7 @@ public sealed partial class MeetingService
             return Error.ValidationField("invitees", "Chọn người, khoa/phòng, nhóm hoặc vai trò để mời.");
         }
 
+        var before = Participants(found.Value).ToHashSet();
         try
         {
             found.Value.Invite(invitees.Value, clock.UtcNow);
@@ -297,7 +334,11 @@ public sealed partial class MeetingService
             return MeetingErrors.Field(exception);
         }
 
-        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(
+                () => ToDetailAsync(found.Value, cancellationToken),
+                cancellationToken,
+                Then(() => PushInvited(found.Value, Participants(found.Value).Where(id => !before.Contains(id)))))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Bỏ một người khỏi danh sách (người tổ chức, thư ký).</summary>
@@ -506,7 +547,8 @@ public sealed partial class MeetingService
             return MeetingErrors.Field(exception);
         }
 
-        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken, Then(() => PushRoomDecided(found.Value)))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Phòng HCQT duyệt hoặc không duyệt cùng lúc mọi buổi đang chờ duyệt của cuộc họp định kỳ. Trả về số buổi đã xử lý.</summary>
@@ -546,7 +588,11 @@ public sealed partial class MeetingService
             return MeetingErrors.Field(exception);
         }
 
-        return await SaveAsync(() => Task.FromResult(new MeetingBatchResultDto(pending.Count)), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(
+                () => Task.FromResult(new MeetingBatchResultDto(pending.Count)),
+                cancellationToken,
+                Then(() => PushRoomDecided(pending.MinBy(m => m.StartsAtUtc)!, pending.Count)))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Phòng HCQT thu hồi phòng đã duyệt (ghi lý do).</summary>
@@ -574,7 +620,8 @@ public sealed partial class MeetingService
             return MeetingErrors.Field(exception);
         }
 
-        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken, Then(() => PushRoomRevoked(found.Value)))
+            .ConfigureAwait(false);
     }
 
     private async Task<Result<MeetingDto>> RunStepAsync(Guid id, Action<Meeting, MeetingActor, DateTimeOffset> step, CancellationToken cancellationToken)
