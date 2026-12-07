@@ -332,10 +332,10 @@ describe('Phòng họp', () => {
     expect(screen.getByText('14:00–15:00 Họp kín (Khoa Khám bệnh) – Chờ duyệt phòng')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Tên cuộc họp'), 'Giao ban tuần (giả lập)')
-    // Quyết định 95: mở ô chọn chưa gõ đã có danh sách nhân viên.
+    // Anh chọn giữ cách cũ: mở ô chọn chưa gõ thì chưa tải danh sách, gõ ít nhất 2 ký tự mới tìm.
     await user.click(screen.getByLabelText('Chủ trì'))
-    expect(await screen.findByTitle('Kỹ thuật viên Demo (giả lập) – Kỹ thuật viên – Khoa Khám bệnh')).toBeInTheDocument()
-    expect(new URLSearchParams(lastCall(calls, 'GET', '/api/v1/meetings/people')!.search).get('search') ?? '').toBe('')
+    expect(screen.queryByTitle('Kỹ thuật viên Demo (giả lập) – Kỹ thuật viên – Khoa Khám bệnh')).not.toBeInTheDocument()
+    expect(lastCall(calls, 'GET', '/api/v1/meetings/people')).toBeUndefined()
     await user.keyboard('{Escape}')
     await pickPerson(user, screen.getByLabelText('Chủ trì'), 'Trưởng', 'Trưởng khoa Demo (giả lập) – Trưởng khoa – Khoa Nội tổng hợp')
     // Thư ký mặc định là người tạo.
