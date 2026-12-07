@@ -176,7 +176,7 @@ public sealed class PushSubscriptionService(
         }
 
         var payload = new PushPayload(
-            PushTopics.Critical, "Thông báo thử", "Điện thoại này đã nhận được thông báo của phần mềm.", "/thong-bao", "push-test");
+            PushTopics.Critical, "Thông báo thử", "Điện thoại này đã nhận được thông báo của phần mềm.", "/tai-khoan", "push-test");
         PushSendStatus status;
         try
         {

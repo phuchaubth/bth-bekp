@@ -6,7 +6,8 @@ import { BRAND } from './theme'
 
 /**
  * Cài lên màn hình chính điện thoại (quyết định 97): trang có manifest, biểu tượng PNG đúng kích thước, thẻ meta cho iPhone;
- * không đăng ký service worker (không lưu dữ liệu người bệnh để dùng ngoại tuyến, không giữ giao diện cũ sau khi cài gói mới).
+ * không đăng ký service worker khi mở trang (không lưu dữ liệu để dùng ngoại tuyến, không giữ giao diện cũ sau khi cài gói mới). Service
+ * worker duy nhất là /sw.js, chỉ đăng ký khi người dùng bật thông báo đẩy (quyết định 98), không có fetch, không có bộ nhớ đệm.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PUBLIC = join(ROOT, 'public')
@@ -63,9 +64,12 @@ describe('cài lên màn hình chính (quyết định 97)', () => {
     expect(app.icons.some((icon) => icon.purpose === 'maskable')).toBe(true)
   })
 
-  it('không có service worker: điện thoại không giữ dữ liệu, không giữ giao diện cũ', () => {
+  it('không có service worker lưu trang: điện thoại không giữ dữ liệu, không giữ giao diện cũ', () => {
     expect(readFileSync(join(ROOT, 'index.html'), 'utf8')).not.toMatch(/serviceWorker/)
-    expect(existsSync(join(PUBLIC, 'sw.js'))).toBe(false)
     expect(existsSync(join(PUBLIC, 'service-worker.js'))).toBe(false)
+    // sw.js chỉ nhận thông báo đẩy (quyết định 98).
+    const worker = readFileSync(join(PUBLIC, 'sw.js'), 'utf8')
+    expect(worker).not.toMatch(/addEventListener\(['"]fetch['"]/)
+    expect(worker).not.toMatch(/caches/)
   })
 })

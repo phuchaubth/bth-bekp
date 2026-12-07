@@ -16,6 +16,7 @@ import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { APP_TITLE, Sidebar } from './Sidebar'
+import { usePushMessages } from './usePushMessages'
 
 const { Header, Sider, Content, Footer } = Layout
 
@@ -69,6 +70,7 @@ function saveCollapsed(collapsed: boolean) {
  * và nút Lập phiếu mới. Nội dung căn giữa, rộng tối đa 1280 px.
  */
 export function AppLayout() {
+  usePushMessages()
   const screens = Grid.useBreakpoint()
   const isDesktop = screens.lg ?? true
   const [drawerOpen, setDrawerOpen] = useState(false)

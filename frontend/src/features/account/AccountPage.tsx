@@ -2,6 +2,7 @@ import { Card, Col, Descriptions, Row, Space, Tag, Typography } from 'antd'
 import { accountDepartments } from '../../api/auth'
 import { useAuth } from '../../auth/authContext'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { PushSettings } from './PushSettings'
 import { SignatureSpecimenCard } from './SignatureSpecimen'
 
 export function AccountPage() {
@@ -46,6 +47,11 @@ export function AccountPage() {
         <Col xs={24} lg={12}>
           <Card title="Chữ ký mẫu">
             <SignatureSpecimenCard />
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card title="Thông báo trên điện thoại" id="thong-bao">
+            <PushSettings />
           </Card>
         </Col>
         <Col xs={24} lg={12}>

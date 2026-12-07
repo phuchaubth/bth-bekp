@@ -177,10 +177,11 @@ Trang có:
 
 ### 1.5. Tài khoản của tôi và chữ ký mẫu
 
-Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản của tôi**. Trang có ba phần:
+Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản của tôi**. Trang có bốn phần:
 
 - **Thông tin tài khoản**: họ tên, tên đăng nhập, chức danh, khoa/phòng chính (và các khoa/phòng khác nếu bạn làm ở nhiều khoa), vai trò.
 - **Chữ ký mẫu**: chữ ký của bạn, dùng khi ký xác nhận phiếu.
+- **Thông báo trên điện thoại**: bật thông báo có chuông, chọn loại nhận (mục 1.9).
 - **Đổi mật khẩu**: đổi mật khẩu như mục 1.2.
 
 ![Trang Tài khoản của tôi](huong-dan-su-dung/07-tai-khoan-cua-toi.png)
@@ -274,6 +275,37 @@ Lưu ý:
 - Điện thoại dùng chung của khoa vẫn đăng xuất khi đổi ca (mục 1.6).
 - Không thấy mục **Cài đặt ứng dụng** trên Android: kiểm tra địa chỉ phần mềm bắt đầu bằng `https://`. Vẫn không thấy thì dùng **Thêm vào màn hình chính**.
 - Gỡ: nhấn giữ biểu tượng trên màn hình chính, chọn **Xóa ứng dụng** (iPhone) hoặc **Gỡ cài đặt** (Android). Dữ liệu trên máy chủ không mất.
+
+### 1.9. Thông báo trên điện thoại (chuông, rung)
+
+Phần mềm gửi thông báo về điện thoại, máy tính của bạn kể cả khi đang không mở phần mềm (quyết định 98). Điện thoại **kêu chuông và rung** theo âm thanh thông báo của máy; bấm vào thông báo là mở đúng màn hình cần làm. Mỗi người tự bật trên máy của mình và chọn loại muốn nhận:
+
+| Loại | Khi nào có thông báo |
+|---|---|
+| **Kết quả nguy cấp** (luôn nhận) | Khoa có kết quả nguy cấp mới; người báo biết khoa nhận đã trả lại. Rung dài, thông báo nằm lại trên màn hình đến khi bấm |
+| **Phòng họp** | Lời mời họp, đổi giờ, hủy họp; đặt phòng chờ duyệt (Phòng HCQT), kết quả duyệt, thu hồi phòng; biên bản chờ duyệt, cần sửa, đã duyệt |
+| **Nghỉ phép, làm thêm giờ, đổi trực** | Đơn chờ bạn duyệt; kết quả duyệt đơn của bạn; đề nghị đổi trực gửi tới bạn |
+| **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp |
+
+Thông báo **không có tên, mã người bệnh**; họp kín không hiện tên cuộc họp; trình ký chỉ ghi mã hồ sơ (TK-năm-số). Bạn tự thao tác thì không nhận thông báo của chính thao tác đó.
+
+**Bật thông báo:**
+
+1. **iPhone, iPad:** cài phần mềm lên màn hình chính trước (mục 1.8) và mở phần mềm **từ biểu tượng trên màn hình chính** (cần iOS 16.4 trở lên). Mở bằng Safari thường thì không bật được. Android, máy tính: dùng Chrome, Edge hoặc Firefox như bình thường.
+2. Bấm vào tên của bạn ở cuối menu bên trái (trên điện thoại: mở menu ☰) → **Tài khoản của tôi**, tìm thẻ **Thông báo trên điện thoại**.
+3. Chọn loại muốn nhận (Kết quả nguy cấp luôn chọn, không bỏ được).
+4. Bấm **Bật thông báo trên máy này**, trình duyệt hỏi thì chọn **Cho phép**.
+5. Bấm **Gửi thử**: trong ít giây điện thoại kêu chuông và hiện thông báo **Thông báo thử**.
+
+Đổi loại thông báo: đánh dấu hoặc bỏ dấu, phần mềm lưu ngay cho máy này. Dùng nhiều máy (điện thoại và máy tính): bật trên từng máy; danh sách **Các máy đã bật** cho biết các máy đang nhận, bấm biểu tượng thùng rác để gỡ máy không dùng nữa (ví dụ điện thoại cũ).
+
+Lưu ý:
+
+- **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **Phiếu đồng thuận** (iPhone) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
+- Đang mở phần mềm trên máy tính thì phần mềm cũng kêu chuông (sau khi bạn đã bấm chuột một lần trên trang).
+- Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.
+- **Đăng xuất** thì máy đó thôi nhận thông báo của tài khoản vừa đăng xuất. Điện thoại dùng chung của khoa: người đăng nhập sau bật lại cho mình.
+- Thẻ báo **Máy chủ chưa bật thông báo đẩy**: báo phòng CNTT (tài liệu triển khai, mục 5.46).
 
 ---
 

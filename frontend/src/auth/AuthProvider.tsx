@@ -6,6 +6,7 @@ import { environmentKeys } from '../api/environment'
 import { ApiError, setRefreshHandler } from '../api/http'
 import { maintenanceStore } from '../api/maintenanceStore'
 import { networkAccessStore } from '../api/networkAccessStore'
+import { forgetPushOnLogout } from '../api/push'
 import { isStaffPermissions, STAFF_ACCESS } from './permissions'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContext'
 import { tokenStore } from './tokenStore'
@@ -126,6 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
+    // Điện thoại không nhận tiếp thông báo của tài khoản vừa đăng xuất (quyết định 98): gỡ trước khi đóng phiên trên máy chủ.
+    await forgetPushOnLogout()
     try {
       await authApi.logout()
     } catch {

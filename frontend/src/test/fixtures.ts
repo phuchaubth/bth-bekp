@@ -66,6 +66,8 @@ export const baseRoutes = (refresh: object | (() => Response)) => ({
   'GET /api/v1/environment': { label: null },
   // Không bảo trì (quyết định 53).
   'GET /api/v1/maintenance': { enabled: false, reason: null, expectedEndAtUtc: null },
+  // Máy chủ chưa bật thông báo đẩy (quyết định 98).
+  'GET /api/v1/push': { enabled: false, publicKey: null, devices: [] },
 })
 
 export const departments: Department[] = [

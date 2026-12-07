@@ -1319,6 +1319,55 @@ Từ gói này, người dùng có thể cài phần mềm lên màn hình chín
 - Trên iPhone, ứng dụng ngoài màn hình chính không dùng chung phiên đăng nhập với Safari: người dùng đăng nhập lại một lần; điện thoại chấm công phải **đăng ký lại trong ứng dụng** và chờ Phòng TCCB duyệt.
 - Không đổi cơ sở dữ liệu.
 
+### 5.46. Thông báo đẩy về điện thoại (quyết định 98)
+
+Từ gói này, phần mềm gửi được thông báo có chuông, rung về điện thoại, máy tính của nhân viên (kết quả nguy cấp, phòng họp, nghỉ phép, làm thêm giờ, đổi trực, trình ký văn bản, việc sau họp; hướng dẫn sử dụng mục 1.9). Dùng chuẩn Web Push của trình duyệt: không có ứng dụng riêng, không cần tài khoản Google, Apple của bệnh viện, không mất phí. **Mặc định tắt**: chưa làm các bước dưới thì phần mềm chạy như cũ, thẻ **Thông báo trên điện thoại** báo "Máy chủ chưa bật thông báo đẩy".
+
+**Có migration `AddPushSubscriptions`**: thêm 1 bảng `PushSubscriptions` (máy đã bật thông báo: tài khoản, địa chỉ nhận do dịch vụ thông báo cấp, hai khóa mã hóa của trình duyệt, tên máy, loại nhận); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 52 migration. Không có quyền hay vai trò mới: mọi tài khoản nhân viên tự bật được; tài khoản màn hình, kiosk không bật được.
+
+**Bật thông báo (làm một lần, trên máy chủ API):**
+
+1. **Mở tường lửa ra Internet** cho máy chủ API (chỉ chiều đi, HTTPS cổng 443) tới dịch vụ thông báo của các trình duyệt:
+
+   | Trình duyệt | Tên miền |
+   |---|---|
+   | Chrome, Android, Samsung Internet | `fcm.googleapis.com` |
+   | Safari trên iPhone, iPad, Mac | `web.push.apple.com` (tên miền con của `push.apple.com`) |
+   | Firefox | `updates.push.services.mozilla.com` (tên miền con của `push.services.mozilla.com`) |
+   | Edge trên Windows | các tên miền con của `notify.windows.com` |
+
+   Máy chủ dùng proxy ra Internet: đặt biến môi trường `HTTPS_PROXY` cho application pool API. Phần mềm **chỉ gửi tới các tên miền này** (cấu hình `WebPush__AllowedHosts__0`, `__1`… để thay danh sách khi cần); điện thoại đăng ký địa chỉ nhận khác thì máy chủ từ chối.
+
+2. **Tạo cặp khóa VAPID** (khóa để dịch vụ thông báo biết thông báo đến từ máy chủ của bệnh viện), trên máy chủ API, PowerShell:
+
+   ```powershell
+   cd <thư mục cài API>
+   dotnet Consent.Api.dll --tao-khoa-thong-bao
+   ```
+
+   Lệnh in ra một dòng `{"publicKey":"…","privateKey":"…"}` rồi thoát (không kết nối CSDL, không chạy web). Giá trị `publicKey` đặt cho `WebPush__PublicKey`, `privateKey` cho `WebPush__PrivateKey` (bước 3). **Khóa bí mật chỉ đặt bằng biến môi trường**, không ghi vào `appsettings.json`, không gửi qua chat, email; cất vào kho mật khẩu của phòng CNTT cùng các khóa ở mục 3. Mỗi môi trường (UAT, Production) **một cặp khóa riêng**.
+
+3. **Đặt 3 biến môi trường** cho application pool của API (cách đặt như mục 3):
+
+   | Biến | Giá trị |
+   |---|---|
+   | `WebPush__PublicKey` | Dòng khóa công khai vừa tạo |
+   | `WebPush__PrivateKey` | Dòng khóa bí mật vừa tạo |
+   | `WebPush__Subject` | Địa chỉ liên hệ của phòng CNTT dạng `mailto:<email của phòng CNTT>` hoặc `https://<địa chỉ phần mềm>`; dịch vụ thông báo dùng để liên hệ khi có sự cố |
+
+   Sai định dạng khóa, khóa công khai không khớp khóa bí mật, thiếu `WebPush__Subject` thì API **dừng khi khởi động** và ghi rõ biến cần sửa vào nhật ký.
+
+4. Khởi động lại application pool API. Đăng nhập trên điện thoại, vào **Tài khoản của tôi → Thông báo trên điện thoại → Bật thông báo trên máy này → Gửi thử**. Gửi thử báo "Chưa gửi được" thì máy chủ chưa ra được Internet: kiểm tra tường lửa, proxy (bước 1).
+
+Lưu ý:
+
+- **Phải chạy bằng `https://`** với chứng chỉ hợp lệ (mục 2a): trình duyệt chỉ cho bật thông báo trên trang HTTPS. iPhone phải cài phần mềm lên màn hình chính (mục 5.45) và chạy iOS 16.4 trở lên.
+- Nội dung thông báo **mã hóa đầu-cuối** (RFC 8291): Google, Apple chỉ chuyển tiếp, không đọc được. Dù vậy thông báo **không có tên, mã người bệnh, nội dung kết quả**; họp kín không có tên cuộc họp; trình ký chỉ có mã hồ sơ.
+- Giao diện có thêm tệp `sw.js` (service worker **chỉ nhận thông báo**: không lưu trang, không lưu dữ liệu, không chặn yêu cầu mạng). Trình duyệt chỉ đăng ký tệp này khi người dùng bấm **Bật thông báo**. IIS đã phục vụ tệp `.js` sẵn: **không phải sửa `web.config`**.
+- Gửi chạy nền, không làm chậm thao tác: dịch vụ thông báo chậm, lỗi thì thao tác vẫn lưu bình thường. Máy nhận báo địa chỉ không còn (gỡ ứng dụng, xóa dữ liệu trình duyệt) thì phần mềm tự xóa; lỗi liên tiếp 20 lần cũng tự xóa.
+- Đổi cặp khóa VAPID thì mọi máy đã bật phải vào **Tài khoản của tôi** bấm **Bật thông báo trên máy này** lại.
+- Tắt thông báo đẩy: xóa hai biến `WebPush__PublicKey`, `WebPush__PrivateKey`, khởi động lại application pool.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

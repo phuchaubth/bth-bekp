@@ -205,7 +205,7 @@ public sealed class PushNotificationTests
         Assert.Equal(expected, result.Value!.Status);
         Assert.Equal(remaining, ctx.Store.PushSubscriptions.Count);
         var sent = Assert.Single(ctx.PushSender.Sent);
-        Assert.Equal("/thong-bao", sent.Payload.Url);
+        Assert.Equal("/tai-khoan", sent.Payload.Url);
     }
 
     [Fact]
