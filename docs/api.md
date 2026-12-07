@@ -1093,6 +1093,18 @@ Trạng thái `status`: `Requested` (chờ nhận việc), `Drafting`, `InReview
 | POST | `/documents/uploads/{uploadId}/complete` | Ghép, kiểm tra nội dung đầu file, lưu mã hóa; trả chi tiết hồ sơ |
 | GET, DELETE | `/documents/files/{fileId}` | Tải file về; bỏ file (người tải lên, khi còn được thêm loại file đó) |
 
+## 6v. Thông báo đẩy về điện thoại (`/api/v1/push`, quyết định 98)
+
+Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hình). Mỗi người chỉ thấy, sửa, gỡ máy của chính mình. Loại thông báo `topics`: `critical` (kết quả nguy cấp, luôn có), `meetings` (phòng họp), `personnel` (nghỉ phép, làm thêm giờ, đổi trực), `work` (trình ký văn bản, việc sau họp). Nội dung thông báo không có tên, mã người bệnh, không có tên họp kín, không có trích yếu văn bản (chỉ mã TK-năm-số).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/push` | `enabled` (máy chủ đã đặt khóa VAPID), `publicKey` (khóa công khai để trình duyệt đăng ký), `devices` (`endpoint`, `deviceName`, `topics`, `updatedAtUtc`) |
+| POST | `/push/subscriptions` | Bật trên máy này: `{ endpoint, p256dh, auth, deviceName, topics }`. Địa chỉ nhận phải là HTTPS của dịch vụ thông báo được phép (`WebPush:AllowedHosts`); địa chỉ đã thuộc tài khoản khác thì chuyển sang người gọi |
+| PUT | `/push/subscriptions/topics` | Đổi loại nhận: `{ endpoint, topics }` |
+| POST | `/push/subscriptions/remove` | Gỡ một máy: `{ endpoint }`; gọi lại nhiều lần không lỗi (phần mềm gọi khi đăng xuất) |
+| POST | `/push/subscriptions/test` | Gửi thông báo thử "Thông báo thử" tới máy đó, trả kết quả gửi |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
