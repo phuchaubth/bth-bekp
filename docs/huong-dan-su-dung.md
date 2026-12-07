@@ -3127,7 +3127,9 @@ Menu **Phòng họp** (quyết định 85a) thay cách đặt phòng họp, gử
 
 | Ai | Làm gì | Ở đâu (menu **Phòng họp**) |
 |---|---|---|
+| Mọi nhân viên có tên trong cuộc họp (quyết định 95, kể cả vai trò chưa có quyền `meetings.use`) | Xem cuộc họp, trả lời lời mời, điểm danh, làm chủ trì, thư ký | **Cuộc họp của tôi** |
 | Mọi nhân viên (quyền `meetings.use`) | Tạo cuộc họp, đặt phòng, mời dự họp; trả lời lời mời (tham dự, vắng, cử người dự thay); đăng ký họp mở; xem lịch phòng họp | **Cuộc họp của tôi**, **Lịch phòng họp** |
+| Người tổ chức và thư ký của cuộc họp | **Bắt đầu họp**, **Kết thúc họp**, **Đổi giờ họp** có lý do (quyết định 95) | Trang của cuộc họp |
 | Người tổ chức và thư ký của cuộc họp | Sửa, hủy cuộc họp (một buổi hoặc các buổi họp định kỳ từ một buổi trở đi), mời thêm, bỏ tên người được mời | Trang của cuộc họp |
 | Chủ trì và thư ký của cuộc họp | Đồng ý hoặc không đồng ý người dự thay | Trang của cuộc họp |
 | Người dự họp | Điểm danh: quét mã QR tại phòng họp bằng điện thoại đã đăng ký, hoặc mở mã cá nhân để thư ký quét (quyết định 85b) | **Điểm danh họp** |
@@ -3144,7 +3146,9 @@ Quy ước chung:
 - **Họp mời**: chỉ người được mời dự. **Họp mở**: ai cũng thấy ở thẻ **Họp mở để đăng ký** và tự đăng ký (có thể giới hạn số chỗ).
 - **Họp kín**: người không có tên trong cuộc họp chỉ thấy chữ **Họp kín** và đơn vị tổ chức trên lịch phòng (không thấy tên, nội dung, danh sách người). Họp mở không đặt là họp kín được.
 - **Chủ trì, thư ký** tự có tên trong cuộc họp và coi như tham dự (không báo vắng, không cử người thay; muốn đổi thì người tổ chức hoặc thư ký sửa cuộc họp).
-- **Đặt phòng**: chọn phòng họp thì đặt phòng **chờ Phòng HCQT duyệt**; một phòng chỉ giữ cho một cuộc họp trong cùng khoảng giờ (đặt trùng thì phần mềm báo cuộc họp đang giữ phòng). Không dùng phòng họp thì nhập **Địa điểm** (ví dụ hội trường khoa, họp trực tuyến). Đổi giờ hoặc đổi phòng thì đặt phòng chờ duyệt lại.
+- **Đặt phòng**: chọn phòng họp thì đặt phòng **chờ Phòng HCQT duyệt**; một phòng chỉ giữ cho một cuộc họp trong cùng khoảng giờ (đặt trùng thì phần mềm báo cuộc họp đang giữ phòng). Không dùng phòng họp thì nhập **Địa điểm** (ví dụ hội trường khoa, họp trực tuyến). Bấm **Sửa** đổi giờ hoặc đổi phòng thì đặt phòng chờ duyệt lại; đổi giờ bằng nút **Đổi giờ họp** (mục 16.13) thì giữ phòng đã duyệt.
+- **Chọn người** (chủ trì, thư ký, mời từng người): gõ ít nhất 2 ký tự của họ tên hoặc tên đăng nhập; tìm được **mọi nhân viên**, không gồm tài khoản màn hình (quyết định 95).
+- **Chờ bắt đầu, Đang họp**: đến giờ họp mà thư ký chưa bấm **Bắt đầu họp** thì cuộc họp có thẻ **Chờ bắt đầu**; bấm rồi là **Đang họp**.
 - **Có thay đổi**: cuộc họp đổi giờ, phòng, địa điểm, bị hủy hoặc bị thu hồi phòng thì người có tên thấy thẻ **Có thay đổi** cho đến khi mở cuộc họp xem.
 - Thời gian theo giờ Việt Nam; một buổi họp dài tối đa 12 giờ.
 
@@ -3247,7 +3251,7 @@ Bấm tên cuộc họp để mở. Trang có thông tin cuộc họp (thời gi
 
 ### 16.7. Điểm danh họp (người dự)
 
-Điểm danh mở **15 phút trước giờ họp**. Mã QR điểm danh của cuộc họp hiện trên **màn hình tại phòng họp** (mục 16.9) hoặc **máy chiếu** của thư ký (mục 16.8), đổi mỗi 30 giây; mã chụp lại gửi cho người khác hết hạn sau 2 phút. **Mỗi mã chỉ dùng được một lần** (quyết định 94): có người quét là khoảng 1 giây sau màn hình hiện mã mới; quét mã đã dùng thì phần mềm báo *Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện*. Đến sau giờ họp quá số phút của cuộc họp (mặc định 10 phút) là **đi trễ**.
+Điểm danh mở **15 phút trước giờ họp**. Mã QR điểm danh của cuộc họp hiện trên **màn hình tại phòng họp** (mục 16.9) hoặc **máy chiếu** của thư ký (mục 16.8), đổi mỗi 30 giây; mã chụp lại gửi cho người khác hết hạn sau 2 phút. **Mỗi mã chỉ dùng được một lần** (quyết định 94): có người quét là khoảng 1 giây sau màn hình hiện mã mới; quét mã đã dùng thì phần mềm báo *Mã QR này đã được dùng để điểm danh: quét mã mới đang hiện*. Đến sau lúc thư ký bấm **Bắt đầu họp** quá số phút của cuộc họp (mặc định 10 phút) là **đi trễ**; thư ký chưa bấm Bắt đầu thì chưa ai bị tính đi trễ (quyết định 95, mục 16.13). Màn hình mã QR ghi *Chờ thư ký bấm Bắt đầu họp* hoặc *Đến sau 07:42 là đi trễ*.
 
 **Quét mã tại phòng họp** (cần điện thoại đã đăng ký điểm danh, mục 15.5, và đang dùng Wi-Fi của bệnh viện):
 
@@ -3383,6 +3387,20 @@ Thẻ trạng thái của việc: **Mới giao**, **Đang làm**, **Đã báo xo
 ---
 
 <a id="trinh-ky"></a>
+
+### 16.13. Bắt đầu họp, kết thúc họp, đổi giờ họp (thư ký)
+
+Quyết định 95: cuộc họp bắt đầu khi **thư ký (hoặc người tổ chức) bấm Bắt đầu họp**; đi trễ tính từ lúc bấm.
+
+1. **Bắt đầu họp**: nút có từ lúc mở điểm danh (15 phút trước giờ họp). Bấm, chọn **Bắt đầu**. Cuộc họp chuyển **Đang họp**; trang ghi dòng **Diễn biến** (bắt đầu lúc nào, ai bấm). Người điểm danh sau lúc bấm cộng số phút cho phép (mặc định 10 phút) là đi trễ. **Không bấm Bắt đầu thì không ai bị tính đi trễ** (điểm danh vẫn ghi giờ đến).
+2. **Kết thúc họp** (đã bắt đầu): bấm, chọn **Kết thúc**. Giờ kết thúc là lúc bấm, điểm danh bằng mã đóng lại; chốt điểm danh, ghi biên bản được ngay (mục 16.10, 16.11). Không bấm thì cuộc họp kết thúc theo giờ hẹn.
+3. **Đổi giờ họp** (mọi lúc trước khi kết thúc, kể cả đang họp): bấm **Đổi giờ họp**.
+   - Chưa bắt đầu: chọn ngày họp, giờ bắt đầu và kết thúc mới.
+   - Đang họp: chỉ chọn **Giờ kết thúc mới** (kéo dài hoặc rút ngắn); muốn dừng ngay thì bấm **Kết thúc họp**.
+   - Ghi **Lý do đổi giờ** (bắt buộc), bấm **Đổi giờ**. Phòng đã duyệt được giữ; giờ mới trùng cuộc họp khác cùng phòng thì phần mềm báo ở ô giờ.
+   - Người có tên trong cuộc họp thấy thẻ **Có thay đổi** và dải vàng *Giờ họp đã đổi (người đổi, lúc đổi): giờ mới. Lý do: …*.
+
+Chủ trì và người dự không có các nút này.
 
 ## 17. Trình ký văn bản
 

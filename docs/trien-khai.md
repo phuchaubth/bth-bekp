@@ -1252,6 +1252,14 @@ Mã QR điểm danh đi làm (màn hình tại khoa) và điểm danh họp (mà
 
 **Có migration `AddAttendanceQrUses`**: thêm 1 bảng `AttendanceQrUses` (loại mã, khoa/cuộc họp/người, bước, số thứ tự, người dùng, giờ) có chỉ mục không trùng `IX_AttendanceQrUses_Kind_ScopeId_Step_Seq` (hai người quét cùng lúc một mã thì chỉ một người được ghi); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 49 migration. Bảng tăng khoảng một dòng mỗi lượt quét thành công, không tự xóa. Không có tham số cấu hình, quyền hay vai trò mới; không phải cài lại màn hình (trang màn hình tự tải bản giao diện mới).
 
+### 5.43. Phòng họp: chọn mọi nhân viên, Bắt đầu / Kết thúc họp, đổi giờ họp (quyết định 95)
+
+- **Chọn người:** ô Chủ trì, Thư ký, Mời từng người tìm trong mọi nhân viên (tài khoản có ít nhất một quyền không phải quyền màn hình: `kiosk.use`, `critical.display`, `attendance.station`, `meetings.screen`), gõ ít nhất 2 ký tự. Nhân viên có tên trong cuộc họp không cần quyền `meetings.use` để xem, trả lời, điểm danh, làm thư ký; tạo cuộc họp, đặt phòng, họp mở, lịch phòng họp vẫn cần `meetings.use`. **Không phải sửa vai trò.**
+- **Bắt đầu họp, Kết thúc họp** (thư ký, người tổ chức): đi trễ tính từ lúc bấm Bắt đầu cộng số phút cho phép, chưa bấm thì không ai đi trễ; Kết thúc đặt giờ kết thúc là lúc bấm. Nên dặn thư ký bấm **Bắt đầu họp** khi bắt đầu họp.
+- **Đổi giờ họp** (thư ký, người tổ chức, trước khi kết thúc, lý do bắt buộc): giữ trạng thái đặt phòng đã duyệt, vẫn chặn trùng phòng.
+
+**Có migration `AddMeetingStartEnd`**: thêm 7 cột cho phép trống vào bảng `Meetings` (`StartedAtUtc`, `StartedByName`, `EndedAtUtc`, `EndedByName`, `RescheduleNote`, `RescheduledByName`, `RescheduledAtUtc`), rồi ghi `StartedAtUtc = StartsAtUtc` cho các cuộc họp chưa hủy **đã đến giờ** lúc cài, để số phút đi trễ đã ghi không đổi. Không xóa dữ liệu; cài xong CSDL có 50 migration. Không có tham số cấu hình, quyền hay vai trò mới; không phải cài lại màn hình.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).
