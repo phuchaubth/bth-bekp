@@ -4,6 +4,7 @@ using Consent.Application.Users;
 using Consent.Domain.Auditing;
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
+using Consent.Domain.Notifications;
 using Consent.Domain.Settings;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -281,6 +282,39 @@ internal sealed class RemoteAccessRequestRepository(ConsentDbContext db) : IRemo
             .ConfigureAwait(false);
 
     public void Add(RemoteAccessRequest request) => db.RemoteAccessRequests.Add(request);
+}
+
+internal sealed class PushSubscriptionRepository(ConsentDbContext db) : IPushSubscriptionRepository
+{
+    public Task<PushSubscription?> GetByEndpointAsync(string endpoint, CancellationToken cancellationToken) =>
+        db.PushSubscriptions.FirstOrDefaultAsync(s => s.Endpoint == endpoint, cancellationToken);
+
+    public async Task<IReadOnlyList<PushSubscription>> ListByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.PushSubscriptions
+            .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.UpdatedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<PushSubscription>> ListForActiveUsersAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = userIds.Distinct().ToList();
+        return await db.PushSubscriptions
+            .Where(s => ids.Contains(s.UserId) && db.Users.Any(u => u.Id == s.UserId && u.IsActive && u.DeletedAtUtc == null))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public void Add(PushSubscription subscription) => db.PushSubscriptions.Add(subscription);
+
+    public void Remove(PushSubscription subscription) => db.PushSubscriptions.Remove(subscription);
 }
 
 internal sealed class SystemSettingRepository(ConsentDbContext db) : ISystemSettingRepository

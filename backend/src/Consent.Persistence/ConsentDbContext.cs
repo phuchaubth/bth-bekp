@@ -12,6 +12,7 @@ using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
 using Consent.Domain.Meetings;
+using Consent.Domain.Notifications;
 using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
 using Consent.Domain.Settings;
@@ -51,6 +52,8 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
     public DbSet<RemoteAccessRequest> RemoteAccessRequests => Set<RemoteAccessRequest>();
+
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
     public DbSet<NursingDailyReport> NursingDailyReports => Set<NursingDailyReport>();
 

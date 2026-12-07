@@ -4,6 +4,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.Equipment;
 using Consent.Application.Attendance;
 using Consent.Application.Meetings;
+using Consent.Application.Notifications;
 using Consent.Application.NursingReports;
 using Consent.Application.Personnel;
 using Consent.Application.QualityControl;
@@ -12,6 +13,7 @@ using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
 using Consent.Infrastructure.DigitalSigning;
 using Consent.Infrastructure.PatientSource;
+using Consent.Infrastructure.Push;
 using Consent.Infrastructure.Security;
 using Consent.Infrastructure.Storage;
 using Consent.Infrastructure.Time;
@@ -100,6 +102,20 @@ public static class DependencyInjection
         services.AddSingleton<IDigitalSigner>(sp => sp.GetRequiredService<IOptions<DigitalSigningOptions>>().Value.IsEasySign
             ? ActivatorUtilities.CreateInstance<EasySignDigitalSigner>(sp)
             : new DisabledDigitalSigner());
+
+        // Thông báo đẩy (quyết định 98): mặc định tắt; bật khi đặt cặp khóa VAPID và địa chỉ liên hệ bằng biến môi trường WebPush__*.
+        services.AddOptions<WebPushOptions>()
+            .Bind(configuration.GetSection(WebPushOptions.SectionName))
+            .Validate(o => !o.IsEnabled || o.HasValidKeys,
+                "WebPush__PublicKey (65 byte) và WebPush__PrivateKey (32 byte) phải là cặp khóa VAPID Base64url; tạo bằng lệnh: dotnet Consent.Api.dll --tao-khoa-thong-bao.")
+            .Validate(o => !o.IsEnabled || o.HasValidSubject,
+                "Thiếu WebPush__Subject: địa chỉ liên hệ dạng mailto:email hoặc https://… gửi kèm cho dịch vụ thông báo.")
+            .Validate(o => o.HasValidTimeout, "WebPush:TimeoutSeconds nhận từ 3 đến 120 giây.")
+            .ValidateOnStart();
+        services.TryAddSingleton(_ => WebPushHttp.CreateDefault());
+        services.AddSingleton<IPushSender>(sp => sp.GetRequiredService<IOptions<WebPushOptions>>().Value.IsEnabled
+            ? ActivatorUtilities.CreateInstance<WebPushSender>(sp)
+            : new DisabledPushSender());
 
         // Nguồn thông tin hành chính người bệnh: mặc định tắt; "Api" gọi dịch vụ riêng PatientInfo.Api (chỉ đọc CSDL bệnh viện).
         services.AddOptions<PatientSourceOptions>()

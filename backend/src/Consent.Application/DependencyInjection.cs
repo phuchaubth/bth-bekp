@@ -94,6 +94,12 @@ public static class DependencyInjection
         services.AddSingleton(new NetworkAccessStateCache(NetworkAccessStateCache.DefaultLifetime));
         services.AddSingleton(new RemoteAccessGrantCache(NetworkAccessStateCache.DefaultLifetime));
         services.AddScoped<RemoteAccessRequestService>();
+        // Thông báo đẩy (quyết định 98): hàng đợi dùng chung cả ứng dụng; tiến trình nền ở tầng Api đọc hàng đợi và gửi.
+        services.AddSingleton<Notifications.PushQueue>();
+        services.AddScoped<Notifications.PushNotifier>();
+        services.AddScoped<Notifications.PushAudience>();
+        services.AddScoped<Notifications.PushDispatcher>();
+        services.AddScoped<Notifications.PushSubscriptionService>();
 
         RegisterValidators(services);
         return services;

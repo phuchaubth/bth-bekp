@@ -8,6 +8,7 @@ using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
 using Consent.Application.Maintenance;
+using Consent.Application.Notifications;
 using Consent.Application.NursingReports;
 using Consent.Application.QualityControl;
 using Consent.Application.Testing;
@@ -140,6 +141,32 @@ internal sealed class AppTestContext
         Clock);
 
     /// <summary>Các yêu cầu dùng từ ngoài còn hạn (quyết định 92) như singleton của ứng dụng; mặc định không giữ trong bộ nhớ.</summary>
+    /// <summary>Thông báo đẩy (quyết định 98): mặc định đã bật, ghi lại các lần gửi.</summary>
+    public FakePushSender PushSender { get; } = new();
+
+    public PushQueue PushQueue { get; } = new();
+
+    public PushNotifier CreatePushNotifier() => new(PushSender, PushQueue, CurrentUser);
+
+    public PushAudience CreatePushAudience() => new(PushSender, new InMemoryRoleRepository(Store), new InMemoryUserRepository(Store));
+
+    public PushSubscriptionService CreatePushSubscriptionService() =>
+        new(new InMemoryPushSubscriptionRepository(Store), PushSender, Store, CurrentUser, Clock);
+
+    public PushDispatcher CreatePushDispatcher() => new(new InMemoryPushSubscriptionRepository(Store), PushSender, Store);
+
+    /// <summary>Các thông báo đã xếp hàng chờ gửi (lấy ra khỏi hàng đợi).</summary>
+    public List<PushDispatch> DrainPushQueue()
+    {
+        var items = new List<PushDispatch>();
+        while (PushQueue.Reader.TryRead(out var item))
+        {
+            items.Add(item);
+        }
+
+        return items;
+    }
+
     public RemoteAccessGrantCache GrantCache { get; set; } = new(TimeSpan.Zero);
 
     public RemoteAccessRequestService CreateRemoteAccessRequestService() => new(

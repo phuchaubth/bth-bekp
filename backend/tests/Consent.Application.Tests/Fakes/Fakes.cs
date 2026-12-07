@@ -142,6 +142,8 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<RemoteAccessRequest> RemoteAccessRequests { get; } = [];
 
+    public List<Consent.Domain.Notifications.PushSubscription> PushSubscriptions { get; } = [];
+
     public List<NursingDailyReport> NursingReports { get; } = [];
 
     public List<NursingReportDepartment> NursingDepartments { get; } = [];

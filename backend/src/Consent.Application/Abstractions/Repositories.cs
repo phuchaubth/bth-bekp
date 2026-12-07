@@ -11,6 +11,7 @@ using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Departments;
 using Consent.Domain.Exports;
 using Consent.Domain.Identity;
+using Consent.Domain.Notifications;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
 using Consent.Domain.QualityControl;
@@ -282,6 +283,22 @@ public interface IRemoteAccessRequestRepository
     Task<IReadOnlyList<RemoteAccessRequest>> ListDecidedAsync(int take, CancellationToken cancellationToken);
 
     void Add(RemoteAccessRequest request);
+}
+
+/// <summary>Trình duyệt đã bật thông báo đẩy (quyết định 98).</summary>
+public interface IPushSubscriptionRepository
+{
+    Task<PushSubscription?> GetByEndpointAsync(string endpoint, CancellationToken cancellationToken);
+
+    /// <summary>Các trình duyệt của một tài khoản, mới bật trước.</summary>
+    Task<IReadOnlyList<PushSubscription>> ListByUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Các trình duyệt của những tài khoản đang sử dụng (bỏ tài khoản ngưng sử dụng, đã xóa) trong danh sách.</summary>
+    Task<IReadOnlyList<PushSubscription>> ListForActiveUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    void Add(PushSubscription subscription);
+
+    void Remove(PushSubscription subscription);
 }
 
 public interface ISystemSettingRepository
