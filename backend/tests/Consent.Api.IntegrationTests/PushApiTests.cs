@@ -261,6 +261,75 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.All(secret.Values.SelectMany(m => m), m => Assert.DoesNotContain("Họp kín thông báo", m.Title + m.Body, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Documents_NotifyWhoMustActNow_WithCodeOnly()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var clerk = await CreateUserAndLoginAsync(admin, roles, "vanthu.thongbao", "DOC_CLERK");
+        var head = await Demo("truongkhoa.demo");
+        var nurse = await Demo("dieuduong.demo");
+        var phones = new Dictionary<string, Phone>
+        {
+            ["clerk"] = await PhoneAsync(clerk, "clerk-doc", "work"),
+            ["head"] = await PhoneAsync(head, "head-doc", "work"),
+            ["nurse"] = await PhoneAsync(nurse, "nurse-doc", "work"),
+        };
+        var ids = await UserIdsAsync("truongkhoa.demo", "dieuduong.demo");
+        const string title = "Kế hoạch thông báo trình ký (giả lập)";
+
+        // Trưởng khoa giao điều dưỡng soạn: điều dưỡng nhận việc mới.
+        var created = await OkAsync(HttpMethod.Post, "/api/v1/documents", head, new
+        {
+            title, docType = "Plan", dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            drafterUserId = ids[1],
+        });
+        var id = created.GetProperty("info").GetProperty("id").GetString()!;
+        var code = created.GetProperty("info").GetProperty("code").GetString()!;
+        var assigned = await ReceivedAsync(phones, 1);
+        Assert.Equal("Việc soạn văn bản mới", assigned["nurse"].Single().Title);
+        Assert.Equal($"/trinh-ky/{id}", assigned["nurse"].Single().Url);
+        Assert.Equal("work", assigned["nurse"].Single().Topic);
+
+        // Nhận việc, thêm bản thảo không báo ai; trình trưởng khoa: trưởng khoa nhận "chờ ký".
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/{id}/accept", nurse);
+        await UploadDraftAsync(nurse, id);
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/{id}/submit", nurse, new { signerUserIds = new[] { ids[0] } });
+        var submitted = await ReceivedAsync(phones, 1);
+        Assert.Equal("Văn bản chờ ký", submitted["head"].Single().Title);
+        Assert.Contains(code, submitted["head"].Single().Body, StringComparison.Ordinal);
+
+        // Trưởng khoa trả lại: người soạn nhận (người giao là chính trưởng khoa, không tự nhận).
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/{id}/return", head, new { note = "Sửa mục 2 (giả lập)" });
+        var returned = await ReceivedAsync(phones, 1);
+        Assert.Equal("Văn bản bị trả lại", returned["nurse"].Single().Title);
+
+        // Trình lại, ký duyệt đủ: người soạn nhận kết quả, văn thư nhận hồ sơ chờ ban hành.
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/{id}/submit", nurse, new { signerUserIds = new[] { ids[0] } });
+        await ReceivedAsync(phones, 1);
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/{id}/approve", head, new { note = (string?)null });
+        var approved = await ReceivedAsync(phones, 2);
+        Assert.Equal("Văn bản đã ký duyệt", approved["nurse"].Single().Title);
+        Assert.Equal("Văn bản chờ ban hành", approved["clerk"].Single().Title);
+
+        // Không thông báo nào có tên văn bản.
+        Assert.All(
+            _push.Requests.Select(r => phones.Values.FirstOrDefault(p => p.Endpoint == r.Uri) is { } phone ? Read(Decrypt(r.Body, phone)) : null).OfType<Message>(),
+            m => Assert.DoesNotContain("Kế hoạch thông báo", m.Title + m.Body, StringComparison.Ordinal));
+    }
+
+    private async Task UploadDraftAsync(string token, string docId)
+    {
+        var content = new byte[2000];
+        Array.Fill(content, (byte)'a');
+        "%PDF-1.7\n"u8.CopyTo(content);
+        var started = await OkAsync(
+            HttpMethod.Post, $"/api/v1/documents/{docId}/uploads", token, new { fileName = "ban-thao.pdf", size = content.Length, kind = "Draft" });
+        var uploadId = started.GetProperty("uploadId").GetString()!;
+        await OkAsync(HttpMethod.Put, $"/api/v1/documents/uploads/{uploadId}/chunks/0", token, new { content = Convert.ToBase64String(content) });
+        await OkAsync(HttpMethod.Post, $"/api/v1/documents/uploads/{uploadId}/complete", token);
+    }
+
     private sealed record Phone(ECDiffieHellman Key, byte[] Auth, string Endpoint);
 
     private sealed record Message(string Title, string Body, string Url, string Topic);

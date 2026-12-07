@@ -15,14 +15,15 @@ namespace Consent.Application.Documents;
 /// văn thư (<c>documents.issue</c>) ghi số, ngày, đính kèm bản đóng dấu và ban hành. Chỉ người có tên trong hồ sơ, văn thư và người theo dõi
 /// (<c>documents.monitor</c>) xem được hồ sơ. Mọi thao tác ghi mốc thời gian vào nhật ký của hồ sơ.
 /// </summary>
-public sealed class DocService(
+public sealed partial class DocService(
     IDocRepository docs,
     IUserRepository users,
     IDepartmentRepository departments,
     IDocumentStore store,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    Notifications.PushNotifier push)
 {
     /// <summary>Số hồ sơ tối đa mỗi lần xem danh sách.</summary>
     public const int MaxList = 300;
@@ -158,7 +159,7 @@ public sealed class DocService(
         }
 
         docs.Add(doc);
-        return await SaveAsync(doc, cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(doc, cancellationToken, notify: true).ConfigureAwait(false);
     }
 
     public Task<Result<DocDetailDto>> EditAsync(Guid id, SaveDocRequest request, CancellationToken cancellationToken)
@@ -210,19 +211,19 @@ public sealed class DocService(
             return Field(exception);
         }
 
-        return await SaveAsync(doc, cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(doc, cancellationToken, notify: true).ConfigureAwait(false);
     }
 
     public Task<Result<DocDetailDto>> ApproveAsync(Guid id, DocNoteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ActAsync(id, (doc, by, now) => doc.Approve(request.Note, by, now), cancellationToken);
+        return ActAsync(id, (doc, by, now) => doc.Approve(request.Note, by, now), cancellationToken, notify: true);
     }
 
     public Task<Result<DocDetailDto>> ReturnAsync(Guid id, DocNoteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ActAsync(id, (doc, by, now) => doc.Return(request.Note, by, now), cancellationToken);
+        return ActAsync(id, (doc, by, now) => doc.Return(request.Note, by, now), cancellationToken, notify: true);
     }
 
     public Task<Result<DocDetailDto>> WithdrawAsync(Guid id, DocNoteRequest request, CancellationToken cancellationToken)
@@ -234,7 +235,7 @@ public sealed class DocService(
     public Task<Result<DocDetailDto>> CancelAsync(Guid id, DocNoteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ActAsync(id, (doc, by, now) => doc.Cancel(request.Note, by, now), cancellationToken);
+        return ActAsync(id, (doc, by, now) => doc.Cancel(request.Note, by, now), cancellationToken, notify: true);
     }
 
     /// <summary>Văn thư ban hành: ghi số, ngày văn bản; phải có bản ban hành đính kèm.</summary>
@@ -264,7 +265,7 @@ public sealed class DocService(
             return Field(exception);
         }
 
-        return await SaveAsync(doc, cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(doc, cancellationToken, notify: true).ConfigureAwait(false);
     }
 
     // ----- File -----
@@ -507,7 +508,7 @@ public sealed class DocService(
     }
 
     private async Task<Result<DocDetailDto>> ActAsync(
-        Guid id, Action<DocRequest, DocActor, DateTimeOffset> action, CancellationToken cancellationToken)
+        Guid id, Action<DocRequest, DocActor, DateTimeOffset> action, CancellationToken cancellationToken, bool notify = false)
     {
         var found = await VisibleAsync(id, cancellationToken).ConfigureAwait(false);
         if (found.IsFailure)
@@ -525,10 +526,10 @@ public sealed class DocService(
             return Field(exception);
         }
 
-        return await SaveAsync(found.Value, cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(found.Value, cancellationToken, notify).ConfigureAwait(false);
     }
 
-    private async Task<Result<DocDetailDto>> SaveAsync(DocRequest doc, CancellationToken cancellationToken)
+    private async Task<Result<DocDetailDto>> SaveAsync(DocRequest doc, CancellationToken cancellationToken, bool notify = false)
     {
         try
         {
@@ -537,6 +538,11 @@ public sealed class DocService(
         catch (ConflictException)
         {
             return Error.Conflict("documents.changed", "Hồ sơ vừa được người khác cập nhật: tải lại để xem thông tin mới.");
+        }
+
+        if (notify)
+        {
+            await PushAsync(doc, cancellationToken).ConfigureAwait(false);
         }
 
         return await DetailAsync(doc, cancellationToken).ConfigureAwait(false);
