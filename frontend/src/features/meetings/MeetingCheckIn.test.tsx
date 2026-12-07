@@ -419,7 +419,10 @@ describe('Điểm danh họp', () => {
     await user.click(within(again).getByRole('button', { name: 'Lưu' }))
     await waitFor(() => expect(lastCall(calls, 'PUT', `/api/v1/meetings/${MEETING_ID}/invitees/i-tp/attendance`)?.body).toMatchObject({ attendance: 'Present' }))
     const sent = lastCall(calls, 'PUT', `/api/v1/meetings/${MEETING_ID}/invitees/i-tp/attendance`)!.body as { arrivedAt: string }
-    expect(dayjs(sent.arrivedAt).format('YYYY-MM-DD HH:mm')).toBe(dayjs().format('YYYY-MM-DD HH:mm'))
+    // Giờ đến gợi ý là phút hiện tại khi mở hộp; test có thể chạy qua mốc đổi phút nên cho lệch tối đa 1 phút.
+    const minutesAgo = dayjs().startOf('minute').diff(dayjs(sent.arrivedAt).startOf('minute'), 'minute')
+    expect(minutesAgo).toBeGreaterThanOrEqual(0)
+    expect(minutesAgo).toBeLessThanOrEqual(1)
   })
 
   it('người dự: thấy điểm danh của mình và đường dẫn Điểm danh, không có nút của thư ký', { timeout: 30_000 }, async () => {
