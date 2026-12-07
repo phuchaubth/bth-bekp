@@ -87,6 +87,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Trình ký văn bản (quyết định 93): hồ sơ, bước ký, nhật ký, file (nội dung trong kho tài liệu, khóa không phải PDF phiếu nên script
         // không chuyển đi), lượt tải file dở dang là sổ theo dõi văn bản của bệnh viện, không chứa dữ liệu người bệnh; chỉ tham chiếu Users.
         "DocRequests", "DocSteps", "DocEvents", "DocFiles", "DocUploads", "DocUploadChunks",
+        // Thông báo đẩy (quyết định 98): điện thoại nhân viên đã bật nhận thông báo đi theo tài khoản (giữ như tài khoản), không chứa dữ
+        // liệu người bệnh; chỉ tham chiếu Users.
+        "PushSubscriptions",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -186,6 +189,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'DocFiles', COUNT(*) FROM dbo.DocFiles UNION ALL
         SELECT 'DocUploads', COUNT(*) FROM dbo.DocUploads UNION ALL
         SELECT 'DocUploadChunks', COUNT(*) FROM dbo.DocUploadChunks UNION ALL
+        SELECT 'PushSubscriptions', COUNT(*) FROM dbo.PushSubscriptions UNION ALL
         SELECT 'DutyRosters', COUNT(*) FROM dbo.DutyRosters UNION ALL
         SELECT 'DutyRosterMembers', COUNT(*) FROM dbo.DutyRosterMembers UNION ALL
         SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL
