@@ -3345,6 +3345,13 @@ Thư ký ghi biên bản, chủ trì duyệt (quyết định 85c). Biên bản 
 
 *Hình 16.15. Bản in **Biên bản cuộc họp** đã duyệt: thời gian, địa điểm; thành phần và điểm danh; nội dung; kết luận; bảng giao việc; tài liệu kèm theo; chỗ ký của thư ký, chủ trì; dòng ghi đã duyệt (giả lập).*
 
+**Ký số biên bản** (quyết định 96; chỉ có khi quản trị hệ thống đã bật ký số, triển khai mục 5.44). Thẻ **Biên bản cuộc họp** có dải xanh **Biên bản được ký số**. Thư ký và chủ trì cần có **chứng thư số** của mình (số serial và mã PIN do nhà cung cấp chữ ký số cấp).
+
+1. **Thư ký**: viết xong, bấm **Gửi chủ trì duyệt**. Hộp **Ký số và gửi chủ trì duyệt** hiện ra: nhập **Số serial chứng thư số** (chữ và số, không dấu cách; máy nhớ cho lần sau) và **Mã PIN chứng thư số** (phần mềm không lưu), bấm **Ký số và gửi duyệt**. Ký được thì biên bản thành **Chờ chủ trì duyệt**, dòng dưới biên bản ghi **Thư ký ký số: …**. Khi bật ký số, chỉ **thư ký cuộc họp** gửi duyệt được; người tổ chức không phải thư ký vẫn ghi, lưu nháp.
+2. **Chủ trì**: bấm **Ký số và duyệt**, nhập serial và mã PIN của mình, bấm **Ký số và duyệt**. Biên bản thành **Đã duyệt** kèm thẻ **Đã ký số**; dòng dưới biên bản ghi **Chủ trì ký số: …**.
+3. Sai mã PIN, serial không đúng hoặc chứng thư số hết hạn thì hộp báo đỏ ngay dưới ô; sửa rồi bấm ký lại. Dịch vụ ký số không trả lời thì thử lại sau ít phút hoặc báo quản trị hệ thống. Ký không được thì biên bản giữ nguyên trạng thái.
+4. **In biên bản** của biên bản đã ký số mở **file PDF đã ký số** (chữ ký số của thư ký và chủ trì nằm ở chỗ ký cuối biên bản); mở file bằng phần mềm đọc PDF (ví dụ Adobe Acrobat Reader) để xem thông tin chữ ký. Trả lại hoặc mở lại biên bản thì bản đã ký bị bỏ; gửi duyệt lại thì ký lại.
+
 ### 16.12. Việc sau họp
 
 Người tổ chức, chủ trì, thư ký giao việc sau họp; người nhận làm, báo xong; người giao xác nhận hoàn thành (quyết định 85c). Mọi người có tên trong cuộc họp xem được các việc ở thẻ **Việc sau họp** của trang cuộc họp; mỗi thao tác được ghi vào **Lịch sử** của việc.

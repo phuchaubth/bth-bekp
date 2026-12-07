@@ -48,7 +48,20 @@ public sealed class MeetingMinutes : Entity, IAuditableEntity
 
     public DateTimeOffset? ApprovedAtUtc { get; private set; }
 
+    /// <summary>Thư ký đã ký số biên bản khi gửi duyệt (quyết định 96); bỏ khi chủ trì trả lại hoặc mở lại.</summary>
+    public string? SecretarySignedByName { get; private set; }
+
+    public DateTimeOffset? SecretarySignedAtUtc { get; private set; }
+
+    /// <summary>Chủ trì đã ký số biên bản khi duyệt (quyết định 96); bỏ khi mở lại.</summary>
+    public string? ChairSignedByName { get; private set; }
+
+    public DateTimeOffset? ChairSignedAtUtc { get; private set; }
+
     public bool IsApproved => Status == MeetingMinutesStatus.Approved;
+
+    /// <summary>Biên bản đã duyệt có đủ chữ ký số của chủ trì (bản PDF đã ký là bản chính thức).</summary>
+    public bool IsDigitallySigned => IsApproved && ChairSignedAtUtc is not null;
 
     /// <summary>Bản nháp trống của cuộc họp (khi thư ký ghi lần đầu hoặc đính kèm file trước khi ghi).</summary>
     public static MeetingMinutes Start(Guid meetingId, MeetingActor by, DateTimeOffset nowUtc)
@@ -136,6 +149,32 @@ public sealed class MeetingMinutes : Entity, IAuditableEntity
         ApprovedAtUtc = null;
     }
 
+    /// <summary>Ghi nhận thư ký đã ký số khi gửi duyệt (gọi ngay sau <see cref="Submit"/>).</summary>
+    public void MarkSecretarySigned(MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status != MeetingMinutesStatus.Submitted)
+        {
+            throw new DomainException("Biên bản chưa được gửi duyệt.");
+        }
+
+        SecretarySignedByName = PersonnelText.Clip(by.Name, Meeting.NameMaxLength);
+        SecretarySignedAtUtc = nowUtc;
+    }
+
+    /// <summary>Ghi nhận chủ trì đã ký số khi duyệt (gọi ngay sau <see cref="Approve"/>).</summary>
+    public void MarkChairSigned(MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status != MeetingMinutesStatus.Approved)
+        {
+            throw new DomainException("Biên bản chưa được duyệt.");
+        }
+
+        ChairSignedByName = PersonnelText.Clip(by.Name, Meeting.NameMaxLength);
+        ChairSignedAtUtc = nowUtc;
+    }
+
     /// <summary>Biên bản đang là bản nháp (đính kèm, bỏ file chỉ làm được lúc này).</summary>
     public void EnsureDraft(string action)
     {
@@ -157,5 +196,11 @@ public sealed class MeetingMinutes : Entity, IAuditableEntity
         ReturnedByName = PersonnelText.Clip(by.Name, Meeting.NameMaxLength);
         ReturnedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
+
+        // Nội dung sẽ sửa: chữ ký số cũ không còn giá trị, ký lại khi gửi duyệt, duyệt lần sau.
+        SecretarySignedByName = null;
+        SecretarySignedAtUtc = null;
+        ChairSignedByName = null;
+        ChairSignedAtUtc = null;
     }
 }

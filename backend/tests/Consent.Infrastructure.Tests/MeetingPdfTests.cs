@@ -209,5 +209,47 @@ public sealed class MeetingPdfTests
         Assert.True(PdfSharp.Pdf.IO.PdfReader.Open(stream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import).PageCount >= 3);
     }
 
+    [Theory]
+    [InlineData(5)]
+    [InlineData(60)]
+    [InlineData(300)]
+    public void MinutesForSigning_PlacesBothSignatureBoxesBetweenTitleAndName_OnTheSignaturePage(int lines)
+    {
+        var body = string.Join('\n', Enumerable.Range(1, lines).Select(i => $"Dòng nội dung thứ {i} của biên bản (giả lập)."));
+
+        var signable = new MigraDocMeetingPdfRenderer().RenderMinutesForSigning(Minutes(approved: true) with { Body = body });
+
+        using var stream = new MemoryStream(signable.Pdf);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        var (secretary, chair) = (signable.Secretary, signable.Chair);
+
+        // Chỗ ký nằm cuối biên bản: trang cuối (hoặc trang trước nếu chỉ dòng ghi chú cuối sang trang).
+        Assert.Equal(secretary.Page, chair.Page);
+        Assert.InRange(chair.Page, Math.Max(1, pdf.PageCount - 1), pdf.PageCount);
+
+        // Hai ô cùng hàng, thư ký bên trái, chủ trì bên phải, không chồng nhau, nằm trong vùng in (lề trái 15 mm ≈ 42,5 điểm, A4 595 × 842).
+        Assert.Equal(secretary.Y, chair.Y);
+        Assert.Equal((MigraDocMeetingPdfRenderer.SignatureWidth, MigraDocMeetingPdfRenderer.SignatureHeight), (secretary.Width, secretary.Height));
+        Assert.Equal((secretary.Width, secretary.Height), (chair.Width, chair.Height));
+        Assert.True(secretary.X >= 42 && secretary.X + secretary.Width < chair.X, $"{secretary} / {chair}");
+        Assert.True(chair.X + chair.Width <= 595 - 34, chair.ToString());
+        Assert.InRange(secretary.Y, 45, 842 - 36 - secretary.Height);
+    }
+
+    [Fact]
+    public void MinutesForSigning_IsTheSamePrintoutAsTheApprovedMinutes()
+    {
+        var renderer = new MigraDocMeetingPdfRenderer();
+
+        var signable = renderer.RenderMinutesForSigning(Minutes(approved: true));
+
+        Assert.Equal("%PDF"u8.ToArray(), signable.Pdf[..4]);
+        using var a = new MemoryStream(signable.Pdf);
+        using var b = new MemoryStream(renderer.RenderMinutes(Minutes(approved: true)));
+        Assert.Equal(
+            PdfSharp.Pdf.IO.PdfReader.Open(b, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import).PageCount,
+            PdfSharp.Pdf.IO.PdfReader.Open(a, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import).PageCount);
+    }
+
     private static LogoImage Logo() => LogoImage.Read(Convert.FromBase64String(TestLogos.Png64))!;
 }

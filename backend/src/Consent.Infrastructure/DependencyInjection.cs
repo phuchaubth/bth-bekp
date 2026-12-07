@@ -10,6 +10,7 @@ using Consent.Application.QualityControl;
 using Consent.Infrastructure.Exports;
 using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
+using Consent.Infrastructure.DigitalSigning;
 using Consent.Infrastructure.PatientSource;
 using Consent.Infrastructure.Security;
 using Consent.Infrastructure.Storage;
@@ -84,6 +85,21 @@ public static class DependencyInjection
         services.AddSingleton<IHisGateway>(sp => sp.GetRequiredService<IOptions<HisGatewayOptions>>().Value.IsFake
             ? ActivatorUtilities.CreateInstance<FakeHisGateway>(sp)
             : new DisabledHisGateway());
+
+        // Ký số biên bản họp (quyết định 96): mặc định tắt; "EasySign" gọi dịch vụ ký số theo địa chỉ cấu hình (demo hoặc chính thức).
+        services.AddOptions<DigitalSigningOptions>()
+            .Bind(configuration.GetSection(DigitalSigningOptions.SectionName))
+            .Validate(o => o.IsKnownProvider, "DigitalSigning:Provider chỉ nhận 'None' (mặc định) hoặc 'EasySign'.")
+            .Validate(o => !o.IsEasySign || o.HasValidBaseUrl,
+                "DigitalSigning:BaseUrl phải là địa chỉ HTTPS của dịch vụ ký số (HTTP chỉ khi bật DigitalSigning:AllowInsecureHttp để thử bản demo).")
+            .Validate(o => !o.IsEasySign || o.HasCredentials,
+                "Thiếu tài khoản kết nối dịch vụ ký số: đặt biến môi trường DigitalSigning__Username và DigitalSigning__Password.")
+            .Validate(o => o.HasValidTimeout, "DigitalSigning:TimeoutSeconds nhận từ 5 đến 300 giây.")
+            .ValidateOnStart();
+        services.TryAddSingleton(_ => new DigitalSigningHttp(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }));
+        services.AddSingleton<IDigitalSigner>(sp => sp.GetRequiredService<IOptions<DigitalSigningOptions>>().Value.IsEasySign
+            ? ActivatorUtilities.CreateInstance<EasySignDigitalSigner>(sp)
+            : new DisabledDigitalSigner());
 
         // Nguồn thông tin hành chính người bệnh: mặc định tắt; "Api" gọi dịch vụ riêng PatientInfo.Api (chỉ đọc CSDL bệnh viện).
         services.AddOptions<PatientSourceOptions>()

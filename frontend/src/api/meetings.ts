@@ -170,6 +170,8 @@ export const MEETING_LIMITS = {
   /** Một file tối đa 10 MB; biên bản tối đa 20 file, mỗi việc tối đa 10 file. */
   fileBytes: 10 * 1024 * 1024,
   minutesFiles: 20,
+  signSerial: 64,
+  signPin: 32,
   taskFiles: 10,
   fileName: 200,
 } as const
@@ -319,6 +321,8 @@ export interface MeetingActions {
   start: boolean
   end: boolean
   reschedule: boolean
+  /** Quyết định 96: biên bản được ký số (thư ký ký khi gửi duyệt, chủ trì ký khi duyệt; nhập serial và mã PIN chứng thư số). */
+  minutesSigning: boolean
 }
 
 /** Quyết định 95: ai bấm Bắt đầu, Kết thúc họp; lần đổi giờ gần nhất và lý do. */
@@ -352,6 +356,18 @@ export interface MeetingMinutes {
   returnedAtUtc: string | null
   approvedByName: string | null
   approvedAtUtc: string | null
+  /** Quyết định 96: biên bản được ký số; người ký, giờ ký của thư ký (khi gửi duyệt) và chủ trì (khi duyệt). */
+  signingEnabled: boolean
+  secretarySignedByName: string | null
+  secretarySignedAtUtc: string | null
+  chairSignedByName: string | null
+  chairSignedAtUtc: string | null
+}
+
+/** Serial và mã PIN chứng thư số để ký biên bản (quyết định 96). Mã PIN chỉ gửi một lần khi ký, không lưu ở đâu. */
+export interface MeetingSignInput {
+  serial: string
+  pin: string
 }
 
 /** File đính kèm: kèm biên bản (`taskId` trống) hoặc của một việc. */
@@ -777,8 +793,10 @@ export const meetingsApi = {
   attendanceExcel: (id: string) => apiGetFile(`${base}/${id}/attendance/excel`),
   saveMinutes: (id: string, body: string | null, conclusion: string | null) =>
     apiRequest<Meeting>(`${base}/${id}/minutes`, { method: 'PUT', body: { body, conclusion } }),
-  submitMinutes: (id: string) => apiRequest<Meeting>(`${base}/${id}/minutes/submit`, { method: 'POST' }),
-  approveMinutes: (id: string) => apiRequest<Meeting>(`${base}/${id}/minutes/approve`, { method: 'POST' }),
+  submitMinutes: (id: string, sign?: MeetingSignInput) =>
+    apiRequest<Meeting>(`${base}/${id}/minutes/submit`, sign ? { method: 'POST', body: sign } : { method: 'POST' }),
+  approveMinutes: (id: string, sign?: MeetingSignInput) =>
+    apiRequest<Meeting>(`${base}/${id}/minutes/approve`, sign ? { method: 'POST', body: sign } : { method: 'POST' }),
   returnMinutes: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/minutes/return`, { method: 'POST', body: { note } }),
   reopenMinutes: (id: string, note: string | null) => apiRequest<Meeting>(`${base}/${id}/minutes/reopen`, { method: 'POST', body: { note } }),
   minutesPdf: (id: string) => apiGetFile(`${base}/${id}/minutes/pdf`),

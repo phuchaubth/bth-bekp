@@ -1260,6 +1260,55 @@ Mã QR điểm danh đi làm (màn hình tại khoa) và điểm danh họp (mà
 
 **Có migration `AddMeetingStartEnd`**: thêm 7 cột cho phép trống vào bảng `Meetings` (`StartedAtUtc`, `StartedByName`, `EndedAtUtc`, `EndedByName`, `RescheduleNote`, `RescheduledByName`, `RescheduledAtUtc`), rồi ghi `StartedAtUtc = StartsAtUtc` cho các cuộc họp chưa hủy **đã đến giờ** lúc cài, để số phút đi trễ đã ghi không đổi. Không xóa dữ liệu; cài xong CSDL có 50 migration. Không có tham số cấu hình, quyền hay vai trò mới; không phải cài lại màn hình.
 
+### 5.44. Ký số biên bản họp (quyết định 96)
+
+Khi bật, thư ký ký số biên bản bằng chứng thư số của mình lúc **Gửi chủ trì duyệt**, chủ trì ký lúc **Duyệt** (mỗi lần ký nhập serial và mã PIN chứng thư số; hướng dẫn sử dụng mục 16.11). Phần mềm gửi bản PDF biên bản tới dịch vụ ký số EasySign (EasyCA), nhận lại bản đã ký và lưu; **In biên bản** mở bản đã ký số. Mặc định **tắt** (`DigitalSigning__Provider` là `None`): biên bản duyệt như trước.
+
+Biến môi trường của Application Pool `ConsentApi`:
+
+| Biến | Giá trị |
+|---|---|
+| `DigitalSigning__Provider` | `EasySign` để bật; `None` (hoặc không đặt) để tắt |
+| `DigitalSigning__BaseUrl` | Địa chỉ gốc của dịch vụ ký số do nhà cung cấp cấp, dạng `https://<địa chỉ ký số>/`. **Bản demo và bản chính thức chỉ khác nhau ở biến này và tài khoản kết nối** |
+| `DigitalSigning__Username`, `DigitalSigning__Password` | Tài khoản kết nối dịch vụ ký số của bệnh viện (nhà cung cấp cấp). Chỉ đặt bằng biến môi trường; không ghi vào `appsettings.json`, không gửi qua chat, email |
+| `DigitalSigning__AllowInsecureHttp` | `true` **chỉ** khi thử với bản demo chưa có HTTPS (địa chỉ `http://…`). Mật khẩu kết nối và mã PIN đi trên đường truyền không mã hóa: **không bật khi chạy chính thức** |
+| `DigitalSigning__TimeoutSeconds` | Tùy chọn, mặc định 60 (từ 5 đến 300) |
+
+Đặt bằng PowerShell (Run as administrator); mật khẩu nhập ẩn, không ghi ra màn hình:
+
+```powershell
+Import-Module WebAdministration
+function Set-PoolEnv([string]$Pool, [string]$Name, [string]$Value) {
+  $f = "system.applicationHost/applicationPools/add[@name='$Pool']/environmentVariables"
+  try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name=$Name} -ErrorAction Stop } catch { }
+  Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -Value @{name=$Name; value=$Value}
+}
+$user = Read-Host 'Tai khoan ket noi ky so'
+$pw = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau ket noi ky so' -AsSecureString)).Password
+Set-PoolEnv ConsentApi 'DigitalSigning__Provider' 'EasySign'
+Set-PoolEnv ConsentApi 'DigitalSigning__BaseUrl' 'https://<địa chỉ ký số>/'
+Set-PoolEnv ConsentApi 'DigitalSigning__Username' $user
+Set-PoolEnv ConsentApi 'DigitalSigning__Password' $pw
+# Chỉ khi thử bản demo địa chỉ http://…:
+# Set-PoolEnv ConsentApi 'DigitalSigning__AllowInsecureHttp' 'true'
+Restart-WebAppPool ConsentApi
+```
+
+**Chuyển từ demo sang chính thức:** đổi `DigitalSigning__BaseUrl` sang địa chỉ chính thức, đặt lại `DigitalSigning__Username`, `DigitalSigning__Password` bằng tài khoản chính thức, bỏ `DigitalSigning__AllowInsecureHttp` (hoặc đặt `false`), rồi `Restart-WebAppPool ConsentApi`. Không phải cài lại gói, không sửa CSDL. Thiếu tài khoản, địa chỉ không phải HTTPS (khi chưa bật `AllowInsecureHttp`) hoặc `Provider` sai thì API dừng khi khởi động (HTTP 500.30); Event Log ghi rõ biến cần sửa (mục 11).
+
+Điểm cần biết:
+
+- Mã PIN chỉ gửi một lần tới dịch vụ ký số khi ký; phần mềm không lưu, không ghi nhật ký. Trình duyệt nhớ serial trên máy cho lần ký sau.
+- Khi bật, chỉ **thư ký** cuộc họp gửi duyệt được (vì phải ký bằng chứng thư số của thư ký); người tổ chức không phải thư ký vẫn ghi, lưu nháp được.
+- Ký không được (sai PIN, chứng thư số hết hạn hoặc không đúng, dịch vụ không trả lời) thì biên bản giữ nguyên trạng thái, không lưu gì; người dùng sửa rồi ký lại.
+- Trả lại hoặc mở lại biên bản thì bỏ bản đã ký; gửi duyệt lại thì thư ký ký lại, duyệt lại thì chủ trì ký lại.
+- Biên bản đã duyệt trước khi bật ký số giữ nguyên (không ký bổ sung). Biên bản đang chờ duyệt lúc bật thì khi duyệt chỉ chủ trì ký.
+- Máy chủ API phải gọi được tới địa chỉ dịch vụ ký số (mở tường lửa chiều ra nếu cần).
+- Chữ ký số đặt vào chỗ ký của thư ký và chủ trì ở cuối biên bản (tọa độ tính bằng điểm PDF từ góc dưới trái trang). **Sau khi bật, ký thử một biên bản trên bản demo và mở file PDF để xem chữ ký nằm đúng chỗ**; nếu lệch thì báo để chỉnh.
+- Script xóa dữ liệu chạy thử (mục 5.11) xóa cả bảng `MeetingMinutesSignedFiles` cùng nhóm Sau họp.
+
+**Có migration `AddMeetingMinutesDigitalSigning`**: thêm 4 cột cho phép trống vào bảng `MeetingMinutes` (`SecretarySignedByName`, `SecretarySignedAtUtc`, `ChairSignedByName`, `ChairSignedAtUtc`) và bảng mới `MeetingMinutesSignedFiles` (bản PDF đã ký, tối đa 20 MB mỗi biên bản, và chỗ ký của chủ trì); không sửa, không xóa dữ liệu cũ; cài xong CSDL có 51 migration. Không có quyền hay vai trò mới.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

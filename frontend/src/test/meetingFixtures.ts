@@ -17,6 +17,7 @@ export const NO_AFTER_ACTIONS: Pick<
   | 'start'
   | 'end'
   | 'reschedule'
+  | 'minutesSigning'
 > = {
   lockAttendance: false,
   reopenAttendance: false,
@@ -29,6 +30,7 @@ export const NO_AFTER_ACTIONS: Pick<
   start: false,
   end: false,
   reschedule: false,
+  minutesSigning: false,
 }
 
 export const NOT_LOCKED: Pick<MeetingCheckInInfo, 'locked' | 'lockedAtUtc' | 'lockedByName' | 'reopenNote' | 'reopenedByName' | 'reopenedAtUtc'> = {

@@ -221,6 +221,8 @@ public sealed class MeetingAfterApiTests(SqlServerFixture sql) : IAsyncLifetime
         var startsAt = held.GetProperty("summary").GetProperty("startsAtUtc").GetDateTimeOffset();
         Assert.True(Action(held, "lockAttendance"));
         Assert.True(Action(held, "writeMinutes"));
+        // Chưa cấu hình ký số (mặc định): gửi duyệt, duyệt không hỏi serial, PIN.
+        Assert.False(Action(held, "minutesSigning"));
         Assert.True(Action(held, "assignTasks"));
         Assert.False(Action(held, "reopenAttendance"));
         var nurseRow = Invitee(held, nurseId).GetProperty("id").GetString()!;

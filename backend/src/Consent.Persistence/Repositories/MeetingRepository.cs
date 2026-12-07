@@ -248,6 +248,13 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
     public Task<MeetingMinutes?> GetMinutesAsync(Guid meetingId, CancellationToken cancellationToken) =>
         db.MeetingMinutes.FirstOrDefaultAsync(m => m.MeetingId == meetingId, cancellationToken);
 
+    public void Add(MeetingMinutesSignedFile file) => db.MeetingMinutesSignedFiles.Add(file);
+
+    public void Remove(MeetingMinutesSignedFile file) => db.MeetingMinutesSignedFiles.Remove(file);
+
+    public Task<MeetingMinutesSignedFile?> GetSignedMinutesAsync(Guid minutesId, CancellationToken cancellationToken) =>
+        db.MeetingMinutesSignedFiles.FirstOrDefaultAsync(f => f.MinutesId == minutesId, cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, MeetingMinutesStatus>> MinutesStatusesAsync(
         IReadOnlyCollection<Guid> meetingIds, CancellationToken cancellationToken) =>
         meetingIds.Count == 0

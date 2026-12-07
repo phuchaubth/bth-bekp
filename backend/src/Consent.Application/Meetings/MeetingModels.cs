@@ -92,6 +92,13 @@ public interface IMeetingRepository
     /// <summary>Biên bản của cuộc họp (theo dõi thay đổi để lưu).</summary>
     Task<MeetingMinutes?> GetMinutesAsync(Guid meetingId, CancellationToken cancellationToken);
 
+    void Add(MeetingMinutesSignedFile file);
+
+    void Remove(MeetingMinutesSignedFile file);
+
+    /// <summary>Bản PDF đã ký số của biên bản (theo dõi thay đổi để lưu), quyết định 96.</summary>
+    Task<MeetingMinutesSignedFile?> GetSignedMinutesAsync(Guid minutesId, CancellationToken cancellationToken);
+
     /// <summary>Trạng thái biên bản của các cuộc họp (cuộc họp chưa có biên bản thì không có trong kết quả).</summary>
     Task<IReadOnlyDictionary<Guid, MeetingMinutesStatus>> MinutesStatusesAsync(IReadOnlyCollection<Guid> meetingIds, CancellationToken cancellationToken);
 
@@ -338,7 +345,7 @@ public sealed record MeetingInviteeAttendanceDto(
 /// danh sách (người tổ chức, chủ trì, thư ký); ghi biên bản (người tổ chức, thư ký), duyệt hoặc trả lại, mở lại (chủ trì), in biên bản
 /// (người tổ chức, chủ trì, thư ký; người có tên khi đã duyệt); giao việc (người tổ chức, chủ trì, thư ký). Quyết định 95: Bắt đầu (người
 /// tổ chức, thư ký, từ lúc mở điểm danh, chưa bắt đầu), Kết thúc (đã bắt đầu, chưa kết thúc), Đổi giờ (người tổ chức, thư ký, trước khi
-/// kết thúc).
+/// kết thúc). Quyết định 96: <paramref name="MinutesSigning"/> biên bản được ký số (thư ký ký khi gửi duyệt, chủ trì ký khi duyệt).
 /// </summary>
 public sealed record MeetingActionsDto(
     bool Edit,
@@ -362,7 +369,8 @@ public sealed record MeetingActionsDto(
     bool AssignTasks = false,
     bool Start = false,
     bool End = false,
-    bool Reschedule = false);
+    bool Reschedule = false,
+    bool MinutesSigning = false);
 
 /// <summary>
 /// Chi tiết cuộc họp. <paramref name="SeriesIndex"/>/<paramref name="SeriesTotal"/>: buổi thứ mấy của cuộc họp định kỳ. Sau họp (quyết
@@ -524,7 +532,12 @@ public sealed record MeetingMinutesDto(
     string? ReturnedByName,
     DateTimeOffset? ReturnedAtUtc,
     string? ApprovedByName,
-    DateTimeOffset? ApprovedAtUtc);
+    DateTimeOffset? ApprovedAtUtc,
+    bool SigningEnabled = false,
+    string? SecretarySignedByName = null,
+    DateTimeOffset? SecretarySignedAtUtc = null,
+    string? ChairSignedByName = null,
+    DateTimeOffset? ChairSignedAtUtc = null);
 
 /// <summary>File đính kèm (kèm biên bản khi <paramref name="TaskId"/> trống). <paramref name="CanDelete"/>: người xem bỏ được file.</summary>
 public sealed record MeetingFileDto(
@@ -587,6 +600,18 @@ public sealed record UpdateMeetingTaskRequest(string? Title, string? Detail, Dat
 /// <summary>Ghi chú của một thao tác: tiến độ, kết quả, lý do trả lại, lý do hủy, ghi chú khi xác nhận.</summary>
 public sealed record MeetingNoteRequest(string? Note);
 
+/// <summary>
+/// Ký số khi gửi duyệt, duyệt biên bản (quyết định 96): số serial chứng thư số của người ký và mã PIN. Mã PIN chỉ dùng cho lần ký này,
+/// không lưu. Khi chưa cấu hình ký số thì không cần gửi.
+/// </summary>
+public sealed record MeetingSignRequest(string? Serial, string? Pin)
+{
+    public const int SerialMaxLength = 64;
+    public const int PinMaxLength = 32;
+
+    public override string ToString() => $"{nameof(MeetingSignRequest)} {{ Serial = {Serial} }}";
+}
+
 /// <summary>Bắt đầu tải một file: kèm biên bản (<paramref name="TaskId"/> trống) hoặc của một việc.</summary>
 public sealed record StartMeetingUploadRequest(string? FileName, long Size, Guid? TaskId = null);
 
@@ -605,7 +630,13 @@ public interface IMeetingPdfRenderer
     byte[] RenderAttendance(MeetingAttendanceDocument document);
 
     byte[] RenderMinutes(MeetingMinutesDocument document);
+
+    /// <summary>Biên bản để ký số kèm vị trí ô ký của thư ký và chủ trì trên PDF (quyết định 96).</summary>
+    SignableMeetingMinutes RenderMinutesForSigning(MeetingMinutesDocument document);
 }
+
+/// <summary>PDF biên bản để ký số và ô ký của thư ký, chủ trì.</summary>
+public sealed record SignableMeetingMinutes(byte[] Pdf, SignatureBox Secretary, SignatureBox Chair);
 
 /// <summary>Đầu trang của tài liệu cuộc họp: cơ quan chủ quản, tên bệnh viện, logo; tên, thời gian, địa điểm, chủ trì, thư ký.</summary>
 public sealed record MeetingDocumentHead(

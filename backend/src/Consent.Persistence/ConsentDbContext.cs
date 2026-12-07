@@ -152,6 +152,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Biên bản cuộc họp (quyết định 85c).</summary>
     public DbSet<MeetingMinutes> MeetingMinutes => Set<MeetingMinutes>();
 
+    /// <summary>Bản PDF biên bản đã ký số (quyết định 96).</summary>
+    public DbSet<MeetingMinutesSignedFile> MeetingMinutesSignedFiles => Set<MeetingMinutesSignedFile>();
+
     /// <summary>File đính kèm biên bản và việc giao sau họp (nội dung trong kho tài liệu mã hóa).</summary>
     public DbSet<MeetingFile> MeetingFiles => Set<MeetingFile>();
 

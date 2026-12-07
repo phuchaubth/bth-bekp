@@ -1,6 +1,7 @@
 using Consent.Api.Infrastructure;
 using Consent.Application.Meetings;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Consent.Api.Controllers;
 
@@ -242,15 +243,17 @@ public sealed class MeetingsController(MeetingService meetings, MeetingCatalogSe
     public async Task<IActionResult> SaveMinutes(Guid id, MeetingMinutesRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await meetings.SaveMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
 
-    /// <summary>Gửi biên bản cho chủ trì duyệt.</summary>
+    /// <summary>Gửi biên bản cho chủ trì duyệt; khi đã cấu hình ký số, thư ký gửi kèm serial chứng thư số và mã PIN để ký (quyết định 96).</summary>
     [HttpPost("{id:guid}/minutes/submit")]
-    public async Task<IActionResult> SubmitMinutes(Guid id, CancellationToken cancellationToken) =>
-        this.ToActionResult(await meetings.SubmitMinutesAsync(id, cancellationToken).ConfigureAwait(false));
+    public async Task<IActionResult> SubmitMinutes(
+        Guid id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] MeetingSignRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.SubmitMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
 
-    /// <summary>Chủ trì duyệt biên bản.</summary>
+    /// <summary>Chủ trì duyệt biên bản; khi đã cấu hình ký số, gửi kèm serial chứng thư số và mã PIN để ký (quyết định 96).</summary>
     [HttpPost("{id:guid}/minutes/approve")]
-    public async Task<IActionResult> ApproveMinutes(Guid id, CancellationToken cancellationToken) =>
-        this.ToActionResult(await meetings.ApproveMinutesAsync(id, cancellationToken).ConfigureAwait(false));
+    public async Task<IActionResult> ApproveMinutes(
+        Guid id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] MeetingSignRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.ApproveMinutesAsync(id, request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Chủ trì trả lại biên bản (ghi lý do).</summary>
     [HttpPost("{id:guid}/minutes/return")]

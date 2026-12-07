@@ -99,25 +99,29 @@ public sealed partial class MeetingService
     }
 
     /// <summary>Gửi biên bản cho chủ trì duyệt (người tổ chức, thư ký).</summary>
-    public Task<Result<MeetingDto>> SubmitMinutesAsync(Guid id, CancellationToken cancellationToken) =>
-        ChangeMinutesAsync(id, MinutesRole.Writer, (minutes, by, now) => minutes.Submit(by, now), cancellationToken);
+    public Task<Result<MeetingDto>> SubmitMinutesAsync(Guid id, MeetingSignRequest? sign, CancellationToken cancellationToken) =>
+        ChangeMinutesAsync(
+            id, MinutesRole.Writer, (minutes, by, now) => minutes.Submit(by, now), MinutesSignStep.Secretary, sign, cancellationToken);
 
     /// <summary>Chủ trì duyệt biên bản đang chờ duyệt.</summary>
-    public Task<Result<MeetingDto>> ApproveMinutesAsync(Guid id, CancellationToken cancellationToken) =>
-        ChangeMinutesAsync(id, MinutesRole.Chair, (minutes, by, now) => minutes.Approve(by, now), cancellationToken);
+    public Task<Result<MeetingDto>> ApproveMinutesAsync(Guid id, MeetingSignRequest? sign, CancellationToken cancellationToken) =>
+        ChangeMinutesAsync(
+            id, MinutesRole.Chair, (minutes, by, now) => minutes.Approve(by, now), MinutesSignStep.Chair, sign, cancellationToken);
 
     /// <summary>Chủ trì trả lại biên bản đang chờ duyệt (ghi lý do).</summary>
     public Task<Result<MeetingDto>> ReturnMinutesAsync(Guid id, MeetingNoteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ChangeMinutesAsync(id, MinutesRole.Chair, (minutes, by, now) => minutes.Return(request.Note, by, now), cancellationToken);
+        return ChangeMinutesAsync(
+            id, MinutesRole.Chair, (minutes, by, now) => minutes.Return(request.Note, by, now), MinutesSignStep.Discard, null, cancellationToken);
     }
 
     /// <summary>Chủ trì mở lại biên bản đã duyệt để sửa (ghi lý do).</summary>
     public Task<Result<MeetingDto>> ReopenMinutesAsync(Guid id, MeetingNoteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ChangeMinutesAsync(id, MinutesRole.Chair, (minutes, by, now) => minutes.Reopen(request.Note, by, now), cancellationToken);
+        return ChangeMinutesAsync(
+            id, MinutesRole.Chair, (minutes, by, now) => minutes.Reopen(request.Note, by, now), MinutesSignStep.Discard, null, cancellationToken);
     }
 
     /// <summary>
@@ -210,30 +214,46 @@ public sealed partial class MeetingService
             return Error.BusinessRule("meetings.minutes_empty", "Biên bản chưa có nội dung.");
         }
 
+        var fileName = $"bien-ban-hop-{MeetingErrors.Local(meeting.StartsAtUtc):yyyyMMdd-HHmm}.pdf";
+        if (minutes.IsDigitallySigned
+            && await meetings.GetSignedMinutesAsync(minutes.Id, cancellationToken).ConfigureAwait(false) is { } signed)
+        {
+            // Biên bản đã ký số: bản chính thức là file PDF đã ký (mở bằng phần mềm đọc PDF để xem chữ ký số).
+            return new MeetingDocumentFile(signed.Content, "application/pdf", fileName);
+        }
+
+        var document = await MinutesDocumentAsync(meeting, minutes, forSigning: false, cancellationToken).ConfigureAwait(false);
+        return new MeetingDocumentFile(meetingPdf.RenderMinutes(document), "application/pdf", fileName);
+    }
+
+    /// <summary>Nội dung in biên bản. Bản để ký số (quyết định 96) in như bản đã duyệt, không có chữ "Bản nháp".</summary>
+    private async Task<MeetingMinutesDocument> MinutesDocumentAsync(
+        Meeting meeting, MeetingMinutes minutes, bool forSigning, CancellationToken cancellationToken)
+    {
         var names = await NamesAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.UtcNow;
         var listed = Listed(meeting);
         var tasks = await meetings.ListTasksAsync(meeting.Id, cancellationToken).ConfigureAwait(false);
         var files = await meetings.ListFilesAsync(meeting.Id, cancellationToken).ConfigureAwait(false);
-        var document = new MeetingMinutesDocument(
+        return new MeetingMinutesDocument(
             await HeadAsync(meeting, names, cancellationToken).ConfigureAwait(false),
             AttendanceSummary(meeting, listed),
             [.. listed.Where(i => i.Attendance == MeetingAttendance.Present).Select(i => i.FullName)],
             [.. listed.Where(i => i.Attendance == MeetingAttendance.Absent)
                 .Select(i => i.AttendanceNote is { Length: > 0 } note ? $"{i.FullName} ({note})" : i.FullName)],
-            minutes.Body,
+            minutes.Body ?? string.Empty,
             minutes.Conclusion ?? string.Empty,
             [.. tasks.Where(t => t.Status != MeetingTaskStatus.Cancelled)
                 .OrderBy(t => t.AssignedAtUtc)
                 .Select((t, index) => new MeetingMinutesTaskRow(index + 1, t.Title, t.AssigneeName, t.DueDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)))],
             [.. files.Where(f => f.TaskId is null).Select(f => f.FileName)],
-            minutes.IsApproved,
-            minutes.IsApproved
-                ? $"Đã được chủ trì {minutes.ApprovedByName} duyệt lúc {Local(minutes.ApprovedAtUtc!.Value)}."
-                : "BẢN NHÁP – chưa được chủ trì duyệt.",
+            forSigning || minutes.IsApproved,
+            forSigning
+                ? "Biên bản được ký số: thư ký ký khi gửi chủ trì duyệt, chủ trì ký khi duyệt."
+                : minutes.IsApproved
+                    ? $"Đã được chủ trì {minutes.ApprovedByName} duyệt lúc {Local(minutes.ApprovedAtUtc!.Value)}."
+                    : "BẢN NHÁP – chưa được chủ trì duyệt.",
             await PrintedTextAsync(now, cancellationToken).ConfigureAwait(false));
-        return new MeetingDocumentFile(
-            meetingPdf.RenderMinutes(document), "application/pdf", $"bien-ban-hop-{MeetingErrors.Local(meeting.StartsAtUtc):yyyyMMdd-HHmm}.pdf");
     }
 
     private enum MinutesRole
@@ -242,9 +262,28 @@ public sealed partial class MeetingService
         Chair,
     }
 
-    private async Task<Result<MeetingDto>> ChangeMinutesAsync(
-        Guid id, MinutesRole role, Action<MeetingMinutes, MeetingActor, DateTimeOffset> change, CancellationToken cancellationToken)
+    /// <summary>Bước ký số đi kèm thao tác trên biên bản (quyết định 96).</summary>
+    private enum MinutesSignStep
     {
+        /// <summary>Thư ký ký khi gửi duyệt.</summary>
+        Secretary,
+
+        /// <summary>Chủ trì ký khi duyệt.</summary>
+        Chair,
+
+        /// <summary>Trả lại, mở lại: bỏ bản đã ký (nội dung sẽ sửa, ký lại từ đầu).</summary>
+        Discard,
+    }
+
+    private async Task<Result<MeetingDto>> ChangeMinutesAsync(
+        Guid id,
+        MinutesRole role,
+        Action<MeetingMinutes, MeetingActor, DateTimeOffset> change,
+        MinutesSignStep step,
+        MeetingSignRequest? sign,
+        CancellationToken cancellationToken)
+    {
+
         var found = role == MinutesRole.Writer
             ? await MarkerMeetingAsync(id, cancellationToken).ConfigureAwait(false)
             : await ChairMeetingAsync(id, cancellationToken).ConfigureAwait(false);
@@ -261,6 +300,7 @@ public sealed partial class MeetingService
         }
 
         var by = await ActorAsync(cancellationToken).ConfigureAwait(false);
+        var now = clock.UtcNow;
         try
         {
             if (meeting.IsCancelled)
@@ -268,15 +308,134 @@ public sealed partial class MeetingService
                 throw new DomainException("Cuộc họp đã hủy.");
             }
 
-            change(minutes, by, clock.UtcNow);
+            change(minutes, by, now);
         }
         catch (DomainException exception)
         {
             return MeetingErrors.Field(exception);
         }
 
+        var signed = await SignMinutesAsync(meeting, minutes, by, now, step, sign, cancellationToken).ConfigureAwait(false);
+        if (signed is not null)
+        {
+            return signed;
+        }
+
         return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Ký số biên bản (quyết định 96), chạy sau khi đổi trạng thái và trước khi lưu: ký không được thì không lưu gì (biên bản giữ trạng thái
+    /// cũ). Thư ký ký bản in của biên bản khi gửi duyệt; chủ trì ký tiếp trên bản thư ký đã ký (biên bản gửi duyệt trước khi bật ký số thì
+    /// chủ trì ký bản in mới). Trả lại, mở lại thì bỏ bản đã ký. Chưa cấu hình ký số thì không làm gì.
+    /// </summary>
+    private async Task<Error?> SignMinutesAsync(
+        Meeting meeting,
+        MeetingMinutes minutes,
+        MeetingActor by,
+        DateTimeOffset now,
+        MinutesSignStep step,
+        MeetingSignRequest? sign,
+        CancellationToken cancellationToken)
+    {
+        var file = await meetings.GetSignedMinutesAsync(minutes.Id, cancellationToken).ConfigureAwait(false);
+        if (step == MinutesSignStep.Discard)
+        {
+            if (file is not null)
+            {
+                meetings.Remove(file);
+            }
+
+            return null;
+        }
+
+        if (!signer.IsEnabled)
+        {
+            return null;
+        }
+
+        if (step == MinutesSignStep.Secretary && meeting.SecretaryUserId != currentUser.UserId)
+        {
+            return Error.Forbidden(
+                "meetings.sign_secretary_only", "Biên bản được ký số: thư ký cuộc họp gửi chủ trì duyệt (ký bằng chứng thư số của thư ký).");
+        }
+
+        var serial = sign?.Serial?.Trim();
+        if (string.IsNullOrEmpty(serial) || serial.Length > MeetingSignRequest.SerialMaxLength || !serial.All(char.IsAsciiLetterOrDigit))
+        {
+            return Error.ValidationField("serial", "Nhập số serial chứng thư số (chữ và số, không dấu cách).");
+        }
+
+        var pin = sign!.Pin;
+        if (string.IsNullOrEmpty(pin) || pin.Length > MeetingSignRequest.PinMaxLength)
+        {
+            return Error.ValidationField("pin", "Nhập mã PIN chứng thư số.");
+        }
+
+        var resume = step == MinutesSignStep.Chair && file is not null && minutes.SecretarySignedAtUtc is not null;
+        SignatureBox box;
+        SignatureBox chairBox;
+        byte[] pdf;
+        if (resume)
+        {
+            (pdf, box, chairBox) = (file!.Content, file.ChairBox, file.ChairBox);
+        }
+        else
+        {
+            var document = await MinutesDocumentAsync(meeting, minutes, forSigning: true, cancellationToken).ConfigureAwait(false);
+            var layout = meetingPdf.RenderMinutesForSigning(document);
+            (pdf, box, chairBox) = (layout.Pdf, step == MinutesSignStep.Secretary ? layout.Secretary : layout.Chair, layout.Chair);
+        }
+
+        var name = $"bien-ban-hop-{MeetingErrors.Local(meeting.StartsAtUtc):yyyyMMdd-HHmm}.pdf";
+        var result = await signer.SignPdfAsync(new DigitalSignRequest(pdf, name, serial, pin, box), cancellationToken).ConfigureAwait(false);
+        if (result.Status != DigitalSignStatus.Signed)
+        {
+            return SignError(result.Status);
+        }
+
+        try
+        {
+            if (file is null)
+            {
+                meetings.Add(MeetingMinutesSignedFile.Create(minutes.Id, result.SignedPdf!, chairBox, now));
+            }
+            else if (resume)
+            {
+                file.Replace(result.SignedPdf!, now);
+            }
+            else
+            {
+                file.Restart(result.SignedPdf!, chairBox, now);
+            }
+
+            if (step == MinutesSignStep.Secretary)
+            {
+                minutes.MarkSecretarySigned(by, now);
+            }
+            else
+            {
+                minutes.MarkChairSigned(by, now);
+            }
+        }
+        catch (DomainException exception)
+        {
+            return Error.BusinessRule("meetings.sign_failed", exception.Message);
+        }
+
+        return null;
+    }
+
+    private static Error SignError(DigitalSignStatus status) => status switch
+    {
+        DigitalSignStatus.WrongPin => Error.ValidationField("pin", "Mã PIN chứng thư số không đúng."),
+        DigitalSignStatus.CertificateInvalid => Error.ValidationField(
+            "serial", "Không ký được bằng chứng thư số này: kiểm tra số serial, chứng thư còn hạn và đã đăng ký với dịch vụ ký số."),
+        DigitalSignStatus.Failed => Error.BusinessRule("meetings.sign_failed", "Dịch vụ ký số báo lỗi khi ký: thử lại sau ít phút."),
+        _ => Error.Unavailable(
+            "meetings.sign_unavailable", "Không kết nối được dịch vụ ký số: thử lại sau ít phút hoặc báo quản trị hệ thống."),
+    };
+
 
     /// <summary>Biên bản, file, việc của cuộc họp người có tên xem được (chi tiết cuộc họp).</summary>
     private async Task<AfterMeetingView> AfterMeetingAsync(Meeting m, Guid me, bool overseer, CancellationToken cancellationToken)
@@ -296,7 +455,7 @@ public sealed partial class MeetingService
             [.. tasks.OrderBy(t => t.AssignedAtUtc).Select(t => ToDto(t, m, me, departmentNames, files.Where(f => f.TaskId == t.Id), true))]);
     }
 
-    private static MeetingMinutesDto ToDto(MeetingMinutes minutes) => new(
+    private MeetingMinutesDto ToDto(MeetingMinutes minutes) => new(
         minutes.Status,
         minutes.Body,
         minutes.Conclusion,
@@ -308,7 +467,12 @@ public sealed partial class MeetingService
         minutes.ReturnedByName,
         minutes.ReturnedAtUtc,
         minutes.ApprovedByName,
-        minutes.ApprovedAtUtc);
+        minutes.ApprovedAtUtc,
+        signer.IsEnabled,
+        minutes.SecretarySignedByName,
+        minutes.SecretarySignedAtUtc,
+        minutes.ChairSignedByName,
+        minutes.ChairSignedAtUtc);
 
     private static MeetingFileDto ToDto(MeetingFile file, bool canDelete) => new(
         file.Id, file.TaskId, file.FileName, file.ContentType, file.SizeBytes, file.UploadedByName, file.UploadedAtUtc, canDelete);

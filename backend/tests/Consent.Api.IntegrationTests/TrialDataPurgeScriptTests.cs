@@ -65,8 +65,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // chạy thử; chỉ tham chiếu Users.
         "MeetingRooms", "MeetingGroups", "MeetingGroupMembers", "Meetings", "MeetingInvitees",
         // Sau họp (phần 85c): biên bản, việc giao và lịch sử việc, file đính kèm (nội dung trong kho tài liệu, khóa không phải PDF phiếu
-        // nên script không chuyển đi), lượt tải file dở dang (ứng dụng tự xóa sau một ngày) đi theo cuộc họp; chỉ tham chiếu Users.
+        // nên script không chuyển đi), lượt tải file dở dang (ứng dụng tự xóa sau một ngày) đi theo cuộc họp; chỉ tham chiếu Users. Bản PDF
+        // biên bản đã ký số (quyết định 96) đi theo biên bản.
         "MeetingMinutes", "MeetingTasks", "MeetingTaskEvents", "MeetingFiles", "MeetingUploads", "MeetingUploadChunks",
+        "MeetingMinutesSignedFiles",
         // Lịch trực (quyết định 81c): lịch trực tháng của khoa/phòng và lịch toàn viện, người trên lịch, ô đã xếp, đề nghị đổi trực là sổ
         // của các khoa và Phòng KHTH (bảng chấm công đọc lịch đã duyệt), không phải phiếu chạy thử; chỉ tham chiếu Users.
         "DutyRosters", "DutyRosterMembers", "DutyRosterEntries", "DutySwapRequests", "DutySwapItems",
@@ -177,6 +179,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'MeetingFiles', COUNT(*) FROM dbo.MeetingFiles UNION ALL
         SELECT 'MeetingUploads', COUNT(*) FROM dbo.MeetingUploads UNION ALL
         SELECT 'MeetingUploadChunks', COUNT(*) FROM dbo.MeetingUploadChunks UNION ALL
+        SELECT 'MeetingMinutesSignedFiles', COUNT(*) FROM dbo.MeetingMinutesSignedFiles UNION ALL
         SELECT 'DocRequests', COUNT(*) FROM dbo.DocRequests UNION ALL
         SELECT 'DocSteps', COUNT(*) FROM dbo.DocSteps UNION ALL
         SELECT 'DocEvents', COUNT(*) FROM dbo.DocEvents UNION ALL

@@ -154,9 +154,27 @@ internal sealed class MeetingMinutesConfiguration : IEntityTypeConfiguration<Mee
         builder.Property(m => m.ReturnNote).HasMaxLength(MeetingMinutes.NoteMaxLength);
         builder.Property(m => m.ReturnedByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(m => m.ApprovedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.SecretarySignedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.ChairSignedByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Ignore(m => m.IsApproved);
+        builder.Ignore(m => m.IsDigitallySigned);
         builder.HasOne<Meeting>().WithMany().HasForeignKey(m => m.MeetingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasRowVersion();
+    }
+}
+
+/// <summary>Bản PDF biên bản đã ký số (quyết định 96): một bản mỗi biên bản, xóa theo biên bản.</summary>
+internal sealed class MeetingMinutesSignedFileConfiguration : IEntityTypeConfiguration<MeetingMinutesSignedFile>
+{
+    public void Configure(EntityTypeBuilder<MeetingMinutesSignedFile> builder)
+    {
+        builder.ToTable("MeetingMinutesSignedFiles");
+        builder.HasKey(f => f.Id);
+        builder.Property(f => f.Id).ValueGeneratedNever();
+        builder.Property(f => f.Content).IsRequired();
+        builder.Ignore(f => f.ChairBox);
+        builder.HasIndex(f => f.MinutesId).IsUnique();
+        builder.HasOne<MeetingMinutes>().WithMany().HasForeignKey(f => f.MinutesId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

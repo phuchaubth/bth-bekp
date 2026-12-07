@@ -4919,6 +4919,13 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(20000)
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("ChairSignedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ChairSignedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Conclusion")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
@@ -4941,6 +4948,13 @@ namespace Consent.Persistence.Migrations
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("SecretarySignedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SecretarySignedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4968,6 +4982,44 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("MeetingMinutes", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Meetings.MeetingMinutesSignedFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ChairHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChairPage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChairWidth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChairX")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChairY")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("MinutesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MinutesId")
+                        .IsUnique();
+
+                    b.ToTable("MeetingMinutesSignedFiles", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.Meetings.MeetingRoom", b =>
@@ -7169,6 +7221,15 @@ namespace Consent.Persistence.Migrations
                     b.HasOne("Consent.Domain.Meetings.Meeting", null)
                         .WithMany()
                         .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Consent.Domain.Meetings.MeetingMinutesSignedFile", b =>
+                {
+                    b.HasOne("Consent.Domain.Meetings.MeetingMinutes", null)
+                        .WithMany()
+                        .HasForeignKey("MinutesId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

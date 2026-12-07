@@ -514,4 +514,63 @@ public sealed class MeetingAfterDomainTests
         Assert.Equal(End, file.UploadedAtUtc);
         Assert.Throws<ArgumentException>(() => MeetingFile.Create(meetingId, null, "a.pdf", 1, " ", Organizer, End));
     }
+
+    [Fact]
+    public void DigitalSignatures_AreRecordedPerStep_AndClearedWhenReturnedOrReopened()
+    {
+        var minutes = MeetingMinutes.Start(Guid.NewGuid(), Organizer, Start);
+        minutes.Save("Nội dung (giả lập)", "Kết luận (giả lập)", Organizer, End);
+        Assert.Throws<DomainException>(() => minutes.MarkSecretarySigned(Organizer, End));
+
+        minutes.Submit(Organizer, End);
+        minutes.MarkSecretarySigned(Organizer, End.AddMinutes(1));
+        Assert.Throws<DomainException>(() => minutes.MarkChairSigned(ChairActor, End));
+        Assert.Equal((Organizer.Name, End.AddMinutes(1)), (minutes.SecretarySignedByName, minutes.SecretarySignedAtUtc!.Value));
+        Assert.False(minutes.IsDigitallySigned);
+
+        // Chủ trì trả lại: chữ ký của thư ký không còn giá trị (nội dung sẽ sửa).
+        minutes.Return("Bổ sung (giả lập)", ChairActor, End.AddMinutes(2));
+        Assert.Null(minutes.SecretarySignedByName);
+        Assert.Null(minutes.SecretarySignedAtUtc);
+
+        minutes.Submit(Organizer, End.AddMinutes(3));
+        minutes.MarkSecretarySigned(Organizer, End.AddMinutes(3));
+        minutes.Approve(ChairActor, End.AddMinutes(4));
+        Assert.False(minutes.IsDigitallySigned);
+        minutes.MarkChairSigned(ChairActor, End.AddMinutes(4));
+        Assert.True(minutes.IsDigitallySigned);
+        Assert.Equal((ChairActor.Name, End.AddMinutes(4)), (minutes.ChairSignedByName, minutes.ChairSignedAtUtc!.Value));
+
+        // Mở lại biên bản đã duyệt: bỏ cả hai chữ ký.
+        minutes.Reopen("Sửa tên (giả lập)", ChairActor, End.AddMinutes(5));
+        Assert.False(minutes.IsDigitallySigned);
+        Assert.Equal((null, null, null, null), (minutes.SecretarySignedByName, minutes.SecretarySignedAtUtc, minutes.ChairSignedByName, minutes.ChairSignedAtUtc));
+    }
+
+    [Fact]
+    public void SignedFile_AcceptsOnlyPdf_KeepsTheChairBox_AndRestartsWithANewBox()
+    {
+        var pdf = "%PDF-1.4 thu ky da ky"u8.ToArray();
+        var box = new SignatureBox(2, 330, 120, 170, 50);
+
+        var file = MeetingMinutesSignedFile.Create(Guid.NewGuid(), pdf, box, End);
+
+        Assert.Equal(pdf, file.Content);
+        Assert.Equal(box, file.ChairBox);
+        Assert.Throws<DomainException>(() => file.Replace("<html>"u8.ToArray(), End));
+        Assert.Throws<DomainException>(() => file.Replace([], End));
+        Assert.Throws<DomainException>(() => MeetingMinutesSignedFile.Create(Guid.NewGuid(), "MZ"u8.ToArray(), box, End));
+        Assert.Throws<DomainException>(() => file.Replace(new byte[MeetingMinutesSignedFile.MaxBytes + 1], End));
+
+        var both = "%PDF-1.4 thu ky va chu tri da ky"u8.ToArray();
+        file.Replace(both, End.AddMinutes(1));
+        Assert.Equal(both, file.Content);
+        Assert.Equal(box, file.ChairBox);
+        Assert.Equal(End.AddMinutes(1), file.UpdatedAtUtc);
+
+        var moved = new SignatureBox(3, 331, 500, 170, 50);
+        file.Restart(pdf, moved, End.AddMinutes(2));
+        Assert.Equal(moved, file.ChairBox);
+        Assert.Equal(pdf, file.Content);
+    }
 }

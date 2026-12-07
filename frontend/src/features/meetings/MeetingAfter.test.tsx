@@ -165,6 +165,11 @@ const minutes = (overrides: Partial<MeetingMinutes> = {}): MeetingMinutes => ({
   returnedAtUtc: null,
   approvedByName: null,
   approvedAtUtc: null,
+  signingEnabled: false,
+  secretarySignedByName: null,
+  secretarySignedAtUtc: null,
+  chairSignedByName: null,
+  chairSignedAtUtc: null,
   ...overrides,
 })
 
@@ -616,6 +621,148 @@ describe('Sau họp', () => {
     expect(await screen.findByText('Đã mở lại biên bản.')).toBeInTheDocument()
     expect(lastCall(calls, 'POST', `${MEETING_PATH}/minutes/reopen`)?.body).toEqual({ note: 'Sửa số liệu ở kết luận (giả lập)' })
     expect(await screen.findByText('Bản nháp: thư ký đang ghi, chưa gửi chủ trì duyệt.')).toBeInTheDocument()
+  })
+
+  it('ký số (quyết định 96): thư ký nhập serial, mã PIN khi gửi duyệt; PIN sai báo dưới ô; máy nhớ serial, không nhớ PIN', { timeout: 40_000 }, async () => {
+    const user = userEvent.setup()
+    const signedAt = start.add(75, 'minute').toISOString()
+    let current = meeting(
+      { actions: { ...NO_ACTIONS, writeMinutes: true, minutesSigning: true }, minutes: minutes({ signingEnabled: true }), files: [] },
+      { me: role({ organizer: true, secretary: true }) },
+    )
+    let attempts = 0
+    const { calls } = mockApi({
+      ...baseRoutes(secretarySession()),
+      [`GET ${MEETING_PATH}`]: () => current,
+      [`PUT ${MEETING_PATH}/minutes`]: (call) => {
+        const sent = call.body as { body: string | null; conclusion: string | null }
+        current = { ...current, minutes: minutes({ signingEnabled: true, body: sent.body, conclusion: sent.conclusion }) }
+        return current
+      },
+      [`POST ${MEETING_PATH}/minutes/submit`]: () => {
+        attempts += 1
+        if (attempts === 1) {
+          return problem(400, 'Dữ liệu không hợp lệ.', { errors: { pin: ['Mã PIN chứng thư số không đúng.'] } })
+        }
+        current = {
+          ...current,
+          actions: { ...current.actions, writeMinutes: false, printMinutes: true },
+          minutes: {
+            ...current.minutes!,
+            status: 'Submitted',
+            submittedByName: 'Trưởng khoa Demo (giả lập)',
+            submittedAtUtc: signedAt,
+            secretarySignedByName: 'Trưởng khoa Demo (giả lập)',
+            secretarySignedAtUtc: signedAt,
+          },
+        }
+        return current
+      },
+    })
+    renderApp(`/phong-hop/cua-toi/${MEETING_ID}`)
+
+    expect(
+      await screen.findByText('Biên bản được ký số: khi gửi chủ trì duyệt, bạn ký bằng chứng thư số của mình (nhập serial và mã PIN).'),
+    ).toBeInTheDocument()
+    // Chưa đủ nội dung: báo ô bắt buộc, chưa mở hộp ký số.
+    await user.click(screen.getByRole('button', { name: /Gửi chủ trì duyệt/ }))
+    expect(await screen.findByText('Nhập nội dung cuộc họp trước khi gửi chủ trì duyệt.')).toBeInTheDocument()
+    expect(screen.queryByText('Ký số và gửi chủ trì duyệt')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Nội dung cuộc họp'), 'Nội dung (giả lập)')
+    await user.type(screen.getByLabelText('Kết luận'), 'Kết luận (giả lập)')
+    await user.click(screen.getByRole('button', { name: /Gửi chủ trì duyệt/ }))
+    const dialog = await dialogTitled('Ký số và gửi chủ trì duyệt')
+    // Ký số không hỏi lại "Gửi biên bản cho chủ trì duyệt?".
+    expect(screen.queryByText('Gửi biên bản cho chủ trì duyệt?')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Ký số và gửi duyệt' }))
+    expect(await within(dialog).findByText('Nhập số serial chứng thư số.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Nhập mã PIN chứng thư số.')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Số serial chứng thư số'), 'AB 12')
+    expect(await within(dialog).findByText('Serial chỉ gồm chữ và số, không dấu cách.')).toBeInTheDocument()
+    expect(lastCall(calls, 'PUT', `${MEETING_PATH}/minutes`)).toBeUndefined()
+
+    await user.clear(within(dialog).getByLabelText('Số serial chứng thư số'))
+    await user.type(within(dialog).getByLabelText('Số serial chứng thư số'), 'GIALAP0001')
+    await user.type(within(dialog).getByLabelText('Mã PIN chứng thư số'), '000000')
+    await user.click(within(dialog).getByRole('button', { name: 'Ký số và gửi duyệt' }))
+    // Dịch vụ ký số báo PIN sai: lỗi dưới ô PIN, hộp vẫn mở; biên bản đã lưu nháp, chưa gửi duyệt.
+    expect(await within(dialog).findByText('Mã PIN chứng thư số không đúng.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', `${MEETING_PATH}/minutes/submit`)?.body).toEqual({ serial: 'GIALAP0001', pin: '000000' })
+    expect(lastCall(calls, 'PUT', `${MEETING_PATH}/minutes`)?.body).toEqual({ body: 'Nội dung (giả lập)', conclusion: 'Kết luận (giả lập)' })
+    expect(window.localStorage.getItem('bekp.meetingSignSerial')).toBeNull()
+
+    await user.clear(within(dialog).getByLabelText('Mã PIN chứng thư số'))
+    await user.type(within(dialog).getByLabelText('Mã PIN chứng thư số'), '246810')
+    await user.click(within(dialog).getByRole('button', { name: 'Ký số và gửi duyệt' }))
+    expect(await screen.findByText('Đã ký số và gửi biên bản cho chủ trì duyệt.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', `${MEETING_PATH}/minutes/submit`)?.body).toEqual({ serial: 'GIALAP0001', pin: '246810' })
+    expect(await screen.findByText('Chờ chủ trì duyệt')).toBeInTheDocument()
+    expect(screen.getByText(/Thư ký ký số: Trưởng khoa Demo \(giả lập\)/)).toBeInTheDocument()
+    // Máy nhớ serial cho lần ký sau; mã PIN không lưu ở đâu trên máy.
+    expect(window.localStorage.getItem('bekp.meetingSignSerial')).toBe('GIALAP0001')
+    const stored = Object.keys(window.localStorage).map((key) => window.localStorage.getItem(key) ?? '')
+    expect(stored.join(' ')).not.toContain('246810')
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it('ký số: người tổ chức không phải thư ký chỉ lưu nháp; chủ trì bấm Ký số và duyệt, serial điền sẵn, biên bản Đã ký số', { timeout: 40_000 }, async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('bekp.meetingSignSerial', 'GIALAP0002')
+    const draft = meeting(
+      { actions: { ...NO_ACTIONS, writeMinutes: true, minutesSigning: true }, minutes: minutes({ signingEnabled: true }), files: [] },
+      { me: role({ organizer: true }) },
+    )
+    const organizer = mockApi({ ...baseRoutes(secretarySession()), [`GET ${MEETING_PATH}`]: draft })
+    const { unmount } = renderApp(`/phong-hop/cua-toi/${MEETING_ID}`)
+    expect(await screen.findByText(/chỉ thư ký cuộc họp \(.+\) gửi chủ trì duyệt được/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Gửi chủ trì duyệt/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Lưu nháp/ })).toBeEnabled()
+    expect(lastCall(organizer.calls, 'POST', `${MEETING_PATH}/minutes/submit`)).toBeUndefined()
+    unmount()
+
+    const submitted = minutes({
+      status: 'Submitted',
+      body: 'Nội dung cuộc họp (giả lập)',
+      conclusion: 'Kết luận (giả lập)',
+      submittedByName: 'Trưởng khoa Demo (giả lập)',
+      submittedAtUtc: start.add(75, 'minute').toISOString(),
+      signingEnabled: true,
+      secretarySignedByName: 'Trưởng khoa Demo (giả lập)',
+      secretarySignedAtUtc: start.add(75, 'minute').toISOString(),
+    })
+    let current = meeting(
+      { minutes: submitted, files: [], actions: { ...NO_ACTIONS, decideMinutes: true, printMinutes: true, minutesSigning: true } },
+      { me: role({ chair: true }) },
+    )
+    const { calls } = mockApi({
+      ...baseRoutes(chairSession()),
+      [`GET ${MEETING_PATH}`]: () => current,
+      [`POST ${MEETING_PATH}/minutes/approve`]: () =>
+        (current = {
+          ...current,
+          actions: { ...current.actions, decideMinutes: false, reopenMinutes: true },
+          minutes: {
+            ...submitted,
+            status: 'Approved',
+            approvedByName: 'Bác sĩ Demo (giả lập)',
+            approvedAtUtc: start.add(95, 'minute').toISOString(),
+            chairSignedByName: 'Bác sĩ Demo (giả lập)',
+            chairSignedAtUtc: start.add(95, 'minute').toISOString(),
+          },
+        }),
+    })
+    renderApp(`/phong-hop/cua-toi/${MEETING_ID}`)
+    await user.click(await screen.findByRole('button', { name: /Ký số và duyệt/ }))
+    const dialog = await dialogTitled('Ký số và duyệt biên bản')
+    expect(within(dialog).getByLabelText('Số serial chứng thư số')).toHaveValue('GIALAP0002')
+    expect(within(dialog).getByLabelText('Mã PIN chứng thư số')).toHaveValue('')
+    await user.type(within(dialog).getByLabelText('Mã PIN chứng thư số'), '246810')
+    await user.click(within(dialog).getByRole('button', { name: 'Ký số và duyệt' }))
+    expect(await screen.findByText('Đã ký số và duyệt biên bản: người có tên trong cuộc họp xem được biên bản.')).toBeInTheDocument()
+    expect(lastCall(calls, 'POST', `${MEETING_PATH}/minutes/approve`)?.body).toEqual({ serial: 'GIALAP0002', pin: '246810' })
+    expect(await screen.findByText('Đã ký số')).toBeInTheDocument()
+    expect(screen.getByText(/Chủ trì ký số: Bác sĩ Demo \(giả lập\)/)).toBeInTheDocument()
   })
 
   it('người dự chỉ thấy biên bản đã duyệt và file đính kèm, tải file về; không ghi, không bỏ file', { timeout: 30_000 }, async () => {

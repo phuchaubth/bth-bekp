@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- Khởi động SQL Server trong container có thử lại, dùng chung cho các project test cần CSDL. -->
     <Compile Include="..\TestSupport\SqlServerContainers.cs" Link="TestSupport\SqlServerContainers.cs" />
+    <!-- Dịch vụ ký số EasySign giả lập (quyết định 96), dùng chung với test tầng Infrastructure. -->
+    <Compile Include="..\TestSupport\FakeEasySign.cs" Link="TestSupport\FakeEasySign.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Testcontainers.MsSql" />

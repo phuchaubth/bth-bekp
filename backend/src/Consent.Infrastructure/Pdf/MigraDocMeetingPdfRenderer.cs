@@ -2,6 +2,7 @@ using System.Globalization;
 using Consent.Application.Meetings;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using Consent.Domain.Meetings;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
 
@@ -26,6 +27,9 @@ internal sealed class MigraDocMeetingPdfRenderer : IMeetingPdfRenderer
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
     private static readonly Lock FontGate = new();
 
+    /// <summary>Đánh dấu bảng chỗ ký trong bố cục để tìm vị trí ô ký sau khi dàn trang.</summary>
+    private static readonly object SignatureTag = new();
+
     public MigraDocMeetingPdfRenderer()
     {
         lock (FontGate)
@@ -40,6 +44,62 @@ internal sealed class MigraDocMeetingPdfRenderer : IMeetingPdfRenderer
     public byte[] RenderAttendance(MeetingAttendanceDocument document) => Render(BuildAttendance(document));
 
     public byte[] RenderMinutes(MeetingMinutesDocument document) => Render(BuildMinutes(document));
+
+    /// <summary>
+    /// Biên bản để ký số (quyết định 96): dàn trang, tìm bảng chỗ ký trên trang của nó rồi lấy ô ký giữa chức danh và họ tên của từng bên
+    /// (thư ký bên trái, chủ trì bên phải), đổi sang điểm PDF gốc ở góc dưới trái trang.
+    /// </summary>
+    public SignableMeetingMinutes RenderMinutesForSigning(MeetingMinutesDocument document)
+    {
+        var renderer = new PdfDocumentRenderer { Document = BuildMinutes(document) };
+        renderer.RenderDocument();
+        var (page, area) = FindSignatures(renderer.DocumentRenderer);
+        var pageHeight = renderer.PdfDocument.Pages[page - 1].Height.Point;
+        using var stream = new MemoryStream();
+        renderer.PdfDocument.Save(stream, false);
+        return new SignableMeetingMinutes(
+            stream.ToArray(), SignatureBoxOf(page, pageHeight, area, left: true), SignatureBoxOf(page, pageHeight, area, left: false));
+    }
+
+    /// <summary>Bề rộng, chiều cao ô ký số (điểm PDF): vừa khoảng trống 20 mm giữa chức danh và họ tên.</summary>
+    internal const int SignatureWidth = 170;
+
+    internal const int SignatureHeight = 50;
+
+    /// <summary>Họ tên in dưới ô ký: chừa một dòng (điểm PDF) để chữ ký không đè lên họ tên.</summary>
+    private const double NameLine = 16;
+
+    private static (int Page, (double X, double Top, double Width, double Bottom) Area) FindSignatures(DocumentRenderer renderer)
+    {
+        var pages = renderer.FormattedDocument?.PageCount ?? 0;
+        for (var page = pages; page >= 1; page--)
+        {
+            foreach (var info in renderer.GetRenderInfoFromPage(page) ?? [])
+            {
+                if (info.DocumentObject is Table { Tag: { } tag } && ReferenceEquals(tag, SignatureTag))
+                {
+                    var area = info.LayoutInfo.ContentArea;
+                    return (page, (area.X.Point, area.Y.Point, area.Width.Point, area.Y.Point + area.Height.Point));
+                }
+            }
+        }
+
+        throw new InvalidOperationException("Không tìm thấy chỗ ký trên biên bản.");
+    }
+
+    private static SignatureBox SignatureBoxOf(
+        int page, double pageHeight, (double X, double Top, double Width, double Bottom) area, bool left)
+    {
+        var half = area.Width / 2;
+        var x = area.X + (left ? 0 : half) + ((half - SignatureWidth) / 2);
+        var bottomFromTop = area.Bottom - NameLine;
+        return new SignatureBox(
+            page,
+            (int)Math.Round(x),
+            (int)Math.Round(pageHeight - bottomFromTop),
+            SignatureWidth,
+            SignatureHeight);
+    }
 
     /// <summary>Bố cục danh sách dự họp (MigraDoc) trước khi in; test xem được từng phần.</summary>
     internal static Document BuildAttendance(MeetingAttendanceDocument document)
@@ -342,6 +402,7 @@ internal sealed class MigraDocMeetingPdfRenderer : IMeetingPdfRenderer
         var spacer = section.AddParagraph();
         spacer.Format.SpaceBefore = Unit.FromMillimeter(6);
         var table = section.AddTable();
+        table.Tag = SignatureTag;
         table.AddColumn(Unit.FromMillimeter(ContentWidthMm / 2));
         table.AddColumn(Unit.FromMillimeter(ContentWidthMm / 2));
         var row = table.AddRow();

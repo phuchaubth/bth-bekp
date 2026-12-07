@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, FilePdfOutlined, RollbackOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
+import { CheckOutlined, CloseOutlined, FilePdfOutlined, RollbackOutlined, SafetyCertificateOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Flex, Form, Input, Popconfirm, Space, Tag, Typography } from 'antd'
 import { useRef, useState } from 'react'
@@ -18,13 +18,15 @@ import { meetingDocumentName } from './meetingAfter'
 import { MeetingFileList, MeetingFileUpload } from './MeetingFiles'
 import { meetingFormErrors, useMeetingSaved } from './meetingMutations'
 import { ReasonModal } from './MeetingModals'
+import { MeetingSignModal } from './MeetingSignModal'
 
-type MinutesDialog = 'return' | 'reopen' | 'pdf'
+type MinutesDialog = 'return' | 'reopen' | 'pdf' | 'approve'
 
 /**
  * Biên bản cuộc họp (quyết định 85c): thư ký (người tổ chức) ghi nội dung, kết luận, đính kèm file từ giờ họp, lưu nháp rồi gửi chủ trì
  * duyệt; chủ trì duyệt hoặc trả lại (ghi lý do), mở lại biên bản đã duyệt (ghi lý do). Người có tên khác chỉ thấy biên bản đã duyệt
- * (máy chủ không gửi bản nháp, bản chờ duyệt); in biên bản PDF có chỗ ký của thư ký và chủ trì.
+ * (máy chủ không gửi bản nháp, bản chờ duyệt); in biên bản PDF có chỗ ký của thư ký và chủ trì. Quyết định 96: khi bật ký số, thư ký
+ * ký bằng chứng thư số khi gửi duyệt, chủ trì ký khi duyệt (nhập serial và mã PIN); bản in là file PDF đã ký số.
  */
 export function MinutesCard({ meeting }: { meeting: Meeting }) {
   const { summary: s, actions, minutes } = meeting
@@ -32,12 +34,16 @@ export function MinutesCard({ meeting }: { meeting: Meeting }) {
   const [dialog, setDialog] = useState<MinutesDialog | null>(null)
   const { message } = App.useApp()
   const saved = useMeetingSaved()
+  const signing = actions.minutesSigning
+  const approved = (result: Meeting) => {
+    saved(result)
+    void message.success(
+      signing ? 'Đã ký số và duyệt biên bản: người có tên trong cuộc họp xem được biên bản.' : 'Đã duyệt biên bản: người có tên trong cuộc họp xem được biên bản.',
+    )
+  }
   const approve = useMutation({
     mutationFn: () => meetingsApi.approveMinutes(s.id),
-    onSuccess: (result) => {
-      saved(result)
-      void message.success('Đã duyệt biên bản: người có tên trong cuộc họp xem được biên bản.')
-    },
+    onSuccess: approved,
     onError: (error) => void message.error(errorMessage(error)),
   })
   if (!actions.writeMinutes && !minutes) {
@@ -51,6 +57,11 @@ export function MinutesCard({ meeting }: { meeting: Meeting }) {
         <Space size={8} wrap>
           <span>Biên bản cuộc họp</span>
           {minutes ? <Tag color={MEETING_MINUTES_STATUS_COLORS[minutes.status]}>{MEETING_MINUTES_STATUS_LABELS[minutes.status]}</Tag> : null}
+          {minutes?.status === 'Approved' && minutes.chairSignedAtUtc ? (
+            <Tag color="green" icon={<SafetyCertificateOutlined />}>
+              Đã ký số
+            </Tag>
+          ) : null}
         </Space>
       }
       extra={
@@ -82,9 +93,18 @@ export function MinutesCard({ meeting }: { meeting: Meeting }) {
             type="info"
             showIcon
             title="Biên bản chờ bạn duyệt."
-            description="Duyệt thì người có tên trong cuộc họp xem được biên bản và file đính kèm; trả lại thì thư ký sửa rồi gửi lại."
+            description={
+              signing
+                ? 'Duyệt thì bạn ký số biên bản (nhập serial và mã PIN chứng thư số); người có tên trong cuộc họp xem được biên bản và file đính kèm. Trả lại thì thư ký sửa rồi gửi lại.'
+                : 'Duyệt thì người có tên trong cuộc họp xem được biên bản và file đính kèm; trả lại thì thư ký sửa rồi gửi lại.'
+            }
             action={
               <Space orientation="vertical" size={4}>
+                {signing ? (
+                  <Button size="small" type="primary" icon={<SafetyCertificateOutlined />} onClick={() => setDialog('approve')}>
+                    Ký số và duyệt
+                  </Button>
+                ) : (
                 <Popconfirm
                   title="Duyệt biên bản?"
                   description="Sau khi duyệt, thư ký không sửa được nữa (bạn mở lại được, phải ghi lý do)."
@@ -96,6 +116,7 @@ export function MinutesCard({ meeting }: { meeting: Meeting }) {
                     Duyệt biên bản
                   </Button>
                 </Popconfirm>
+                )}
                 <Button size="small" danger icon={<CloseOutlined />} onClick={() => setDialog('return')}>
                   Trả lại
                 </Button>
@@ -112,6 +133,16 @@ export function MinutesCard({ meeting }: { meeting: Meeting }) {
           </Flex>
         ) : null}
       </Flex>
+      {dialog === 'approve' ? (
+        <MeetingSignModal
+          title="Ký số và duyệt biên bản"
+          description="Chủ trì ký số biên bản bằng chứng thư số của mình. Sau khi duyệt, thư ký không sửa được nữa (bạn mở lại được, phải ghi lý do; mở lại thì phải ký lại)."
+          okText="Ký số và duyệt"
+          submit={(sign) => meetingsApi.approveMinutes(s.id, sign)}
+          onSigned={approved}
+          onClose={close}
+        />
+      ) : null}
       {dialog === 'return' ? (
         <ReasonModal
           title="Trả lại biên bản"
@@ -155,6 +186,8 @@ function minutesTrail(minutes: MeetingMinutes): string {
     `Thư ký ghi: ${minutes.writtenByName}, cập nhật ${formatDateTime(minutes.updatedAtUtc)}`,
     minutes.submittedByName && minutes.status !== 'Draft' ? `Gửi duyệt: ${minutes.submittedByName}, ${formatDateTime(minutes.submittedAtUtc)}` : null,
     minutes.approvedByName ? `Duyệt: ${minutes.approvedByName}, ${formatDateTime(minutes.approvedAtUtc)}` : null,
+    minutes.secretarySignedByName ? `Thư ký ký số: ${minutes.secretarySignedByName}, ${formatDateTime(minutes.secretarySignedAtUtc)}` : null,
+    minutes.chairSignedByName ? `Chủ trì ký số: ${minutes.chairSignedByName}, ${formatDateTime(minutes.chairSignedAtUtc)}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -200,12 +233,17 @@ const clean = (text: string | undefined) => (text?.trim() ? text.trim() : null)
 
 /**
  * Thư ký ghi biên bản: lưu nháp bất cứ lúc nào; gửi chủ trì duyệt thì phải có nội dung và kết luận (lưu rồi gửi). Đang chờ duyệt thì không
- * sửa được (máy chủ cũng chặn).
+ * sửa được (máy chủ cũng chặn). Quyết định 96: khi bật ký số, chỉ thư ký cuộc họp gửi duyệt được; bấm gửi thì kiểm tra biểu mẫu rồi mở
+ * hộp ký số, lưu nháp và ký, gửi trong cùng một lần bấm Ký số và gửi duyệt.
  */
 function MinutesForm({ meeting }: { meeting: Meeting }) {
   const id = meeting.summary.id
+  const signing = meeting.actions.minutesSigning
+  const canSubmit = !signing || meeting.summary.me.secretary
   const [form] = Form.useForm<MinutesValues>()
   const [errors, setErrors] = useState<string[]>([])
+  // Biểu mẫu đã kiểm tra, chờ thư ký nhập serial và mã PIN để ký rồi gửi duyệt.
+  const [toSign, setToSign] = useState<MinutesValues | null>(null)
   // Gửi duyệt hay chỉ lưu nháp: ô nội dung, kết luận chỉ bắt buộc khi gửi duyệt.
   const submitting = useRef(false)
   const saved = useMeetingSaved()
@@ -241,9 +279,22 @@ function MinutesForm({ meeting }: { meeting: Meeting }) {
       layout="vertical"
       requiredMark={false}
       initialValues={{ body: meeting.minutes?.body ?? '', conclusion: meeting.minutes?.conclusion ?? '' }}
-      onFinish={(values) => mutation.mutate({ values, submit: submitting.current })}
+      onFinish={(values) => (submitting.current && signing ? setToSign(values) : mutation.mutate({ values, submit: submitting.current }))}
     >
       {errors.length > 0 ? <Alert type="error" showIcon title={errors.join(' ')} style={{ marginBottom: 16 }} /> : null}
+      {signing ? (
+        <Alert
+          type="info"
+          showIcon
+          icon={<SafetyCertificateOutlined />}
+          style={{ marginBottom: 16 }}
+          title={
+            canSubmit
+              ? 'Biên bản được ký số: khi gửi chủ trì duyệt, bạn ký bằng chứng thư số của mình (nhập serial và mã PIN).'
+              : `Biên bản được ký số: chỉ thư ký cuộc họp (${meeting.summary.secretaryName}) gửi chủ trì duyệt được, vì phải ký bằng chứng thư số của thư ký. Bạn vẫn lưu nháp được.`
+          }
+        />
+      ) : null}
       <Form.Item name="body" label="Nội dung cuộc họp" rules={[requiredToSubmit('Nhập nội dung cuộc họp trước khi gửi chủ trì duyệt.')]}>
         <Input.TextArea
           autoSize={{ minRows: 6, maxRows: 24 }}
@@ -264,13 +315,39 @@ function MinutesForm({ meeting }: { meeting: Meeting }) {
           description="Trong lúc chờ duyệt, thư ký không sửa biên bản, không thêm hay bỏ file được."
           okText="Gửi duyệt"
           cancelText="Không"
+          // Ký số: hộp ký số đã hỏi lại, không cần hỏi "Gửi biên bản cho chủ trì duyệt?" nữa.
+          disabled={!canSubmit || signing}
           onConfirm={() => send(true)}
         >
-          <Button type="primary" icon={<SendOutlined />} loading={pendingSubmit} disabled={pendingSave}>
+          <Button
+            type="primary"
+            icon={signing ? <SafetyCertificateOutlined /> : <SendOutlined />}
+            loading={pendingSubmit}
+            disabled={pendingSave || !canSubmit}
+            onClick={signing ? () => send(true) : undefined}
+          >
             Gửi chủ trì duyệt
           </Button>
         </Popconfirm>
       </Space>
+      {toSign ? (
+        <MeetingSignModal
+          title="Ký số và gửi chủ trì duyệt"
+          description="Thư ký ký số biên bản bằng chứng thư số của mình rồi gửi chủ trì duyệt. Trong lúc chờ duyệt, thư ký không sửa biên bản, không thêm hay bỏ file được."
+          okText="Ký số và gửi duyệt"
+          submit={async (sign) => {
+            await meetingsApi.saveMinutes(id, clean(toSign.body), clean(toSign.conclusion))
+            return meetingsApi.submitMinutes(id, sign)
+          }}
+          onSigned={(result) => {
+            saved(result)
+            void message.success('Đã ký số và gửi biên bản cho chủ trì duyệt.')
+          }}
+          // Bản nháp có thể đã lưu trước khi ký lỗi: tải lại biên bản, giữ chữ đang gõ trên biểu mẫu.
+          onFailed={() => saved()}
+          onClose={() => setToSign(null)}
+        />
+      ) : null}
     </Form>
   )
 }
