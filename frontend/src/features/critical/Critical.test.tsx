@@ -955,8 +955,11 @@ describe('Kết quả nguy cấp: báo trên phần mềm, gọi sau để ghi n
     await user.click(within(dialog).getByRole('button', { name: 'Lưu, đã báo' }))
     expect(await within(dialog).findByText('Nhập họ tên người nhận.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Lưu, gọi sau' }))
-    await waitFor(() => expect(within(dialog).queryByText('Nhập họ tên người nhận.')).not.toBeInTheDocument())
-    expect(within(dialog).queryByText('Chọn kết quả người nhận đọc lại.')).not.toBeInTheDocument()
+    // Lỗi cũ của antd còn hiệu ứng mờ dần một lúc mới gỡ khỏi trang: chờ cả hai lỗi biến mất.
+    await waitFor(() => {
+      expect(within(dialog).queryByText('Nhập họ tên người nhận.')).not.toBeInTheDocument()
+      expect(within(dialog).queryByText('Chọn kết quả người nhận đọc lại.')).not.toBeInTheDocument()
+    })
     expect(within(dialog).getByText('Chọn khoa nhận.')).toBeInTheDocument()
     expect(calls.some((c) => c.path === `${base}/kq-2/notifications`)).toBe(false)
     await pick(user, dialog, 'Khoa nhận', 'Khoa Nội tổng hợp')
