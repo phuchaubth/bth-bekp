@@ -1059,6 +1059,31 @@ Theo Thông tư 141/2025/TT-BTC. Xem (mọi `GET`, kể cả xuất file, trừ 
 
 Cách tính một năm: tài sản đủ tiêu chuẩn của bộ quy định áp dụng năm đó (nguyên giá từ `minCost`, thời gian sử dụng từ `minLifeYears` năm) là tài sản cố định, còn lại là công cụ, dụng cụ (không tính hao mòn). Hao mòn năm = nguyên giá × tỷ lệ; tài sản đã dùng từ trước khi bộ quy định áp dụng tính theo `transitionMethod` (mặc định giá trị còn lại ÷ số năm sử dụng còn lại); năm cuối tính bằng giá trị còn lại. Năm đã chốt giữ nguyên số và bộ quy định đã dùng.
 
+## 6u. Trình ký văn bản (`/api/v1/documents`, quyết định 93)
+
+Cần một trong `documents.use`, `documents.assign`, `documents.issue`, `documents.monitor`. Người gọi chỉ thấy hồ sơ có tên mình (người giao, người soạn, người ký); `documents.issue` và `documents.monitor` thấy mọi hồ sơ. Hồ sơ không xem được trả 404 `documents.not_found`. Sai dữ liệu nhập trả 400 kèm lỗi theo ô (`title`, `docType`, `summary`, `dueDate`, `drafterUserId`, `signerUserIds`, `note`, `number`, `issuedDate`, `fileName`); trái quy tắc nghiệp vụ trả 422 `documents.rule`; không đủ quyền trả 403 (`documents.assign_forbidden`, `documents.issue_forbidden`, `documents.file_forbidden`); hai người thao tác cùng lúc trả 409 `documents.changed`. Enum là chuỗi.
+
+Trạng thái `status`: `Requested` (chờ nhận việc), `Drafting`, `InReview`, `Returned`, `Approved` (ký đủ, chờ ban hành), `Issued`, `Cancelled`. Bước ký `Waiting`, `Current`, `Approved`, `Returned`, `Skipped`. Loại file `Draft`, `Signed`, `Issued`.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/documents/summary` | `todo` (số hồ sơ chờ người gọi xử lý), `canAssign`, `canIssue`, `canSeeAll` |
+| GET | `/documents?box=&status=&text=` | Danh sách (tối đa 300). `box`: `Todo`, `Mine` (tôi soạn), `Assigned` (tôi giao), `Signing` (trình tôi ký), `All`. Mỗi dòng: `code` (TK-năm-số), `title`, `docType`, `status`, `round`, `drafterName`, `requestedByName`, `dueDate`, `isOverdue`, `currentSignerName`, `stepsDone`, `stepsTotal`, các mốc `createdAtUtc`, `submittedAtUtc`, `waitingSinceUtc`, `approvedAtUtc`, `issuedAtUtc`, `issuedNumber`, `issuedDate`, `needsMe` |
+| GET | `/documents/people?text=` | Tìm nhân viên dùng được phân hệ (ít nhất 2 ký tự, tối đa 30 người) để chọn người soạn, người ký |
+| GET | `/documents/{id}` | Chi tiết: `info`, `summary`, `steps` (từng lần trình, `receivedAtUtc`, `decidedAtUtc`, `comment`, `canAttach`), `files` (`canRemove`), `events` (nhật ký: `kind`, `round`, `note`, `byName`, `atUtc`), `can` (thao tác người gọi làm được) |
+| POST | `/documents` | Lập hồ sơ: `{ title, docType, summary, dueDate, drafterUserId }`. Có `drafterUserId` là giao người khác soạn (cần `documents.assign`, bắt buộc `dueDate`); trống là tự soạn |
+| PUT | `/documents/{id}` | Sửa khi chưa trình hoặc bị trả lại (người giao, người soạn; chỉ người giao hoặc người tự lập đổi hạn) |
+| POST | `/documents/{id}/accept` | Người soạn nhận việc |
+| POST | `/documents/{id}/submit` | Trình ký: `{ signerUserIds (theo thứ tự, 1–10 người), note }`; phải có bản thảo |
+| POST | `/documents/{id}/approve`, `/return` | Người đang giữ lượt ký đồng ý hoặc trả lại: `{ note }` (trả lại bắt buộc có ý kiến) |
+| POST | `/documents/{id}/withdraw` | Người soạn rút hồ sơ đang trình: `{ note }` |
+| POST | `/documents/{id}/issue` | Văn thư ban hành: `{ number, issuedDate }`; phải có bản ban hành đính kèm |
+| POST | `/documents/{id}/cancel` | Người giao (hoặc người tự lập) hủy: `{ note }` |
+| POST | `/documents/{id}/uploads` | Bắt đầu tải file: `{ fileName, size, kind, stepId }` (`stepId` chỉ với `Signed`) → `uploadId`, `chunkBytes`, `chunkCount` |
+| PUT | `/documents/uploads/{uploadId}/chunks/{index}` | Một phần của file: `{ content }` (Base64) |
+| POST | `/documents/uploads/{uploadId}/complete` | Ghép, kiểm tra nội dung đầu file, lưu mã hóa; trả chi tiết hồ sơ |
+| GET, DELETE | `/documents/files/{fileId}` | Tải file về; bỏ file (người tải lên, khi còn được thêm loại file đó) |
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

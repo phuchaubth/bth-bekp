@@ -19,7 +19,7 @@ describe('Trang Hỗ trợ', () => {
     expect(within(toc()).getByRole('link', { name: 'Giới thiệu, mục lục' })).toHaveAttribute('aria-current', 'page')
     expect(within(toc()).getByRole('link', { name: '8. Quản trị hệ thống' })).toHaveAttribute('href', '/ho-tro?muc=8')
     expect(within(toc()).getByRole('link', { name: '15. Chấm công' })).toHaveAttribute('href', '/ho-tro?muc=15')
-    expect(within(toc()).getByRole('link', { name: '17. Câu hỏi thường gặp' })).toHaveAttribute('href', '/ho-tro?muc=17')
+    expect(within(toc()).getByRole('link', { name: '18. Câu hỏi thường gặp' })).toHaveAttribute('href', '/ho-tro?muc=18')
     const article = screen.getByRole('article')
     expect(within(article).getByRole('heading', { name: 'Hướng dẫn sử dụng — Quản lý Phiếu đồng thuận' })).toBeInTheDocument()
     expect(within(article).getByRole('heading', { name: 'Mục lục' })).toBeInTheDocument()

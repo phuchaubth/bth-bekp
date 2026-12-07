@@ -1217,6 +1217,30 @@ UPDATE dbo.RemoteAccessRequests SET ValidUntilUtc = SYSDATETIMEOFFSET() WHERE St
 
 Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bảng này (đi theo tài khoản, không chứa dữ liệu người bệnh).
 
+### 5.41. Trình ký văn bản (quyết định 93)
+
+Menu **Trình ký văn bản**: lãnh đạo giao soạn văn bản có hạn, người soạn đính kèm bản thảo và trình ký theo thứ tự người ký, từng người Đồng ý hoặc Trả lại, đính kèm bản đã ký; văn thư ghi số, ban hành (hướng dẫn sử dụng, mục 17). Chưa ký số: bản đã ký là file đính kèm.
+
+**Có migration `AddDocumentSigning`**: thêm 6 bảng `DocRequests`, `DocSteps`, `DocEvents`, `DocFiles`, `DocUploads`, `DocUploadChunks`; không sửa, không xóa dữ liệu cũ; cài xong CSDL có 48 migration. Không có tham số cấu hình hay thư mục mới: file đính kèm lưu mã hóa trong thư mục lưu trữ hiện có (`Storage:DocumentsPath`), nên sao lưu thư mục này như trước.
+
+**Quyền và vai trò mới** (nhóm quyền **Trình ký văn bản**):
+
+| Quyền | Ý nghĩa | Ai có sẵn sau khi cài |
+|---|---|---|
+| `documents.use` | Soạn, lập hồ sơ, trình ký; ký hồ sơ trình tới mình | Mọi vai trò đang có quyền dùng phòng họp (`meetings.use`): migration tự cấp, kể cả vai trò bệnh viện tự tạo |
+| `documents.assign` | Giao nhân viên soạn văn bản | Vai trò **Trưởng khoa** (migration tự cấp), **Lãnh đạo (trình ký văn bản)** |
+| `documents.issue` | Văn thư: ghi số, ban hành; xem mọi hồ sơ | Vai trò mới **Văn thư** |
+| `documents.monitor` | Xem mọi hồ sơ trình ký | Vai trò mới **Lãnh đạo (trình ký văn bản)** |
+
+Việc cần làm sau khi cài: ở *Quản trị → Người dùng*, gán vai trò **Văn thư** cho người ghi số, ban hành và vai trò **Lãnh đạo (trình ký văn bản)** cho Ban Giám đốc, trưởng phòng cần giao việc, theo dõi. Chưa có ai là Văn thư thì hồ sơ ký xong dừng ở trạng thái *Đã ký duyệt, chờ ban hành*.
+
+Điểm cần biết:
+
+- Người dùng chỉ xem được hồ sơ có tên mình (người giao, người soạn, người ký); hồ sơ khác trả 404. Văn thư và người có `documents.monitor` xem mọi hồ sơ.
+- File: PDF, Word, Excel, PowerPoint, ảnh JPG, PNG; tối đa 10 MB mỗi file, 60 file mỗi hồ sơ; tải lên theo từng phần 768 KB nên không cần đổi giới hạn kích thước yêu cầu của IIS. Máy chủ kiểm tra cả đuôi lẫn nội dung đầu file.
+- Nhật ký trình ký nằm trong hồ sơ (bảng `DocEvents`), chỉ thêm, không sửa, không xóa qua phần mềm.
+- Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** 6 bảng này (văn bản hành chính, không chứa dữ liệu người bệnh). Muốn xóa hồ sơ trình ký chạy thử thì hủy từng hồ sơ trên phần mềm.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

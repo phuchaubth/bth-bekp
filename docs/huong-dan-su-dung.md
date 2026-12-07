@@ -22,7 +22,8 @@
 14. [Nghỉ phép năm](#nghi-phep): nhân viên làm đơn nghỉ phép, Ban phụ trách khoa/phòng, Phòng Điều dưỡng, Phòng TCCB, Giám đốc duyệt theo cấp, trình Giám đốc khi khoa không đồng ý; Phòng TCCB ghi hồ sơ nhân viên, chốt số phép năm, xuất Đơn xin nghỉ phép năm ra Excel theo mẫu
 15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công; điểm danh vào/ra; [lịch trực](#lich-truc) (khoa lập, Phòng KHTH duyệt, tự điền vào bảng chấm công, đổi trực, lịch trực toàn viện); [làm thêm giờ](#lam-them-gio) (khoa lập đề nghị, Trưởng khoa duyệt, giờ tính theo điểm danh, bảng tổng hợp in PDF có chỗ ký, xuất Excel)
 16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
-17. [Câu hỏi thường gặp](#hoi-dap)
+17. [Trình ký văn bản](#trinh-ky): lãnh đạo giao soạn văn bản có hạn, người soạn đính kèm bản thảo và trình ký theo thứ tự người ký, đồng ý hoặc trả lại, đính kèm bản đã ký từng bước, văn thư ghi số và ban hành, sổ văn bản đã ban hành, nhật ký các mốc thời gian
+18. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
 
@@ -3381,9 +3382,129 @@ Thẻ trạng thái của việc: **Mới giao**, **Đang làm**, **Đã báo xo
 
 ---
 
+<a id="trinh-ky"></a>
+
+## 17. Trình ký văn bản
+
+Menu **Trình ký văn bản** (quyết định 93) theo dõi một văn bản từ lúc lãnh đạo yêu cầu soạn tới lúc ban hành: ai giao, ai soạn, trình ai ký, hồ sơ đang nằm ở ai, đã nằm bao lâu, ai trả lại vì sao. Mỗi thao tác được ghi thành một mốc thời gian trong **Nhật ký trình ký** của hồ sơ, không sửa, không xóa được.
+
+| Ai | Làm gì | Quyền |
+|---|---|---|
+| Lãnh đạo, Trưởng khoa/phòng | **Giao soạn văn bản** cho nhân viên (có hạn); ký hồ sơ trình tới mình | Giao soạn văn bản |
+| Nhân viên (người soạn) | Nhận việc, đính kèm bản thảo, chọn người ký và **Trình ký**; sửa và trình lại khi bị trả lại | Trình ký văn bản |
+| Người ký | **Đồng ý** hoặc **Trả lại** (ghi ý kiến), đính kèm bản đã ký | Trình ký văn bản |
+| Văn thư | Đính kèm bản đã đóng dấu, **Ghi số, ban hành**; xem mọi hồ sơ, sổ văn bản đã ban hành | Văn thư: ghi số, ban hành |
+| Lãnh đạo theo dõi | Xem mọi hồ sơ trình ký của bệnh viện | Theo dõi trình ký toàn viện |
+
+Phần mềm chưa ký số (SmartCA tạm hoãn): người ký bấm **Đồng ý** trên phần mềm, bản đã ký tay hoặc ký số bên ngoài được đính kèm thành file ở đúng bước ký.
+
+Một hồ sơ đi qua các trạng thái: **Chờ nhận việc** (mới giao) → **Đang soạn** → **Đang trình ký** → **Đã ký duyệt, chờ ban hành** → **Đã ban hành**. Người ký trả lại thì hồ sơ thành **Bị trả lại**, người soạn sửa rồi trình lại (lần trình 2, 3…). Hồ sơ còn chưa ký xong mà quá **Hạn hoàn thành** thì có thẻ đỏ **Quá hạn**.
+
+### 17.1. Trang Trình ký văn bản
+
+Bấm **Trình ký văn bản** trên menu. Số đỏ cạnh tên menu là số hồ sơ đang chờ bạn xử lý.
+
+![Trang Trình ký văn bản](huong-dan-su-dung/tk-01-danh-sach.png)
+
+*Hình 17.1. Trang **Trình ký văn bản**, ngăn **Tôi soạn** (giả lập): mỗi hồ sơ có trích yếu, loại văn bản, mã hồ sơ, trạng thái, hồ sơ đang ở ai và đã chờ bao lâu, hạn.*
+
+Các ngăn:
+
+- **Chờ tôi xử lý**: việc mới giao chờ bạn nhận, hồ sơ bạn đang soạn hoặc bị trả lại, hồ sơ đang chờ bạn ký, và (văn thư) hồ sơ đã ký đủ chờ ban hành.
+- **Tôi soạn**: hồ sơ bạn là người soạn.
+- **Tôi giao**: hồ sơ bạn giao người khác soạn (chỉ hiện với người có quyền giao soạn).
+- **Trình tôi ký**: hồ sơ có tên bạn trong danh sách người ký, kể cả đã ký xong.
+- **Tất cả hồ sơ của tôi**: mọi hồ sơ có tên bạn. Văn thư và người có quyền theo dõi toàn viện thấy **Tất cả hồ sơ**.
+- **Sổ văn bản đã ban hành**: các văn bản đã ban hành, có số, ký hiệu và ngày văn bản.
+
+Ô **Tìm hồ sơ** tìm theo mã hồ sơ (ví dụ TK-2026-0001), trích yếu hoặc số văn bản; ô **Trạng thái** lọc theo trạng thái. Cột **Đang ở** cho biết hồ sơ nằm ở ai: người soạn, người ký thứ mấy (kèm thời gian đã chờ), hay văn thư. Bấm trích yếu để mở hồ sơ.
+
+Bạn chỉ xem được hồ sơ có tên mình (người giao, người soạn, người ký). Mở hồ sơ của người khác, phần mềm báo **Không tìm thấy hồ sơ**.
+
+### 17.2. Giao soạn văn bản và nhận việc
+
+**Lãnh đạo, Trưởng khoa/phòng giao soạn:**
+
+1. Bấm **Giao soạn văn bản**.
+2. Nhập **Trích yếu (tên văn bản)**, chọn **Loại văn bản** (Tờ trình, Kế hoạch, Quyết định, Công văn, Báo cáo, Thông báo, Khác).
+3. Chọn **Người soạn**: gõ ít nhất 2 ký tự của họ tên để tìm.
+4. Chọn **Hạn hoàn thành** (bắt buộc): ngày văn bản phải được ký duyệt xong.
+5. Ghi **Nội dung yêu cầu** (không bắt buộc), bấm **Giao việc**.
+
+![Hộp Giao soạn văn bản](huong-dan-su-dung/tk-02-giao-soan.png)
+
+*Hình 17.2. Trưởng khoa giao bác sĩ soạn tờ trình, hạn 15/12/2026 (giả lập).*
+
+Hồ sơ có mã dạng **TK-năm-số thứ tự** và ở trạng thái **Chờ nhận việc**. Người giao sửa được nội dung và hạn khi hồ sơ chưa trình, và hủy được hồ sơ (phải ghi lý do).
+
+**Người soạn nhận việc:** menu **Trình ký văn bản** có số đỏ; mở hồ sơ ở ngăn **Chờ tôi xử lý**, bấm **Nhận việc**. Giờ nhận việc được ghi vào nhật ký, người giao thấy bạn đã nhận.
+
+**Tự lập hồ sơ (không ai giao):** bấm **Lập hồ sơ trình ký**, nhập trích yếu, loại văn bản; hạn hoàn thành không bắt buộc. Hồ sơ ở ngay trạng thái **Đang soạn**.
+
+### 17.3. Đính kèm bản thảo và trình ký
+
+1. Mở hồ sơ. Ở thẻ **File của hồ sơ**, bấm **Đính kèm bản thảo**, chọn một hoặc nhiều file (PDF, Word, Excel, PowerPoint, ảnh JPG, PNG; tối đa 10 MB mỗi file). Bỏ file đính kèm nhầm bằng nút thùng rác cạnh file.
+2. Bấm **Trình ký**.
+3. Ở ô **Thêm người ký**, gõ họ tên rồi chọn lần lượt từng người. Người đứng trên ký trước; đổi thứ tự bằng nút mũi tên lên, xuống, bỏ một người bằng nút ✕. Mỗi lần trình tối đa 10 người ký.
+4. Ghi **Lời trình** (không bắt buộc), bấm **Trình ký**.
+
+![Hộp Trình ký](huong-dan-su-dung/tk-03-trinh-ky.png)
+
+*Hình 17.3. Chọn người ký theo thứ tự: Trưởng khoa ký trước, Lãnh đạo ký sau (giả lập).*
+
+Phải có ít nhất một bản thảo mới trình được. Hồ sơ đi lần lượt: người thứ nhất đồng ý thì người thứ hai mới nhận. Trong lúc hồ sơ đang trình, người soạn không sửa, không thêm bớt bản thảo; cần sửa thì bấm **Rút hồ sơ về sửa** (ghi lý do), sửa xong trình lại từ đầu.
+
+**Khi bị trả lại:** hồ sơ về ngăn **Chờ tôi xử lý** với trạng thái **Bị trả lại**. Xem ý kiến ở thẻ **Tiến trình ký**, đính kèm bản thảo đã sửa (bản của lần trình trước vẫn được giữ để đối chiếu), bấm **Trình ký lại**. Phần mềm gợi ý sẵn những người ký của lần trước; bạn đổi được danh sách và thứ tự.
+
+### 17.4. Ký duyệt: Đồng ý hoặc Trả lại
+
+1. Hồ sơ tới lượt bạn thì menu có số đỏ. Mở hồ sơ ở ngăn **Chờ tôi xử lý**; dải xanh đầu trang ghi **Hồ sơ đang chờ bạn ký**.
+2. Bấm tên file ở mục **Bản thảo** để tải về xem.
+3. Nếu có bản đã ký (ký tay rồi quét, hoặc ký số bên ngoài), bấm **Đính kèm bản đã ký** ở bước của bạn trong thẻ **Tiến trình ký**. Đính kèm trước hoặc sau khi bấm Đồng ý đều được (tới khi văn bản ban hành). Người ký ký trên giấy thì người soạn hoặc văn thư đính kèm giúp bản đã ký vào bước đã đồng ý.
+4. Bấm **Đồng ý** (ý kiến không bắt buộc): hồ sơ chuyển tới người ký kế tiếp; bạn là người ký cuối thì hồ sơ chuyển văn thư.
+5. Hoặc bấm **Trả lại** và ghi **Ý kiến trả lại** (bắt buộc): hồ sơ về người soạn; những người ký sau bạn chưa nhận hồ sơ.
+
+![Hồ sơ đang chờ ký](huong-dan-su-dung/tk-04-nguoi-ky.png)
+
+*Hình 17.4. Hồ sơ ở lượt Trưởng khoa (lần trình 2): các mốc thời gian, nút **Đồng ý**, **Trả lại**; thẻ **Tiến trình ký** ghi từng bước của từng lần trình (nhận lúc nào, quyết định lúc nào, giữ bao lâu, ý kiến, bản đã ký); bản thảo xếp theo lần trình; nhật ký ở cuối (giả lập).*
+
+### 17.5. Văn thư ghi số và ban hành
+
+1. Hồ sơ đã ký đủ có trạng thái **Đã ký duyệt, chờ ban hành** và nằm ở ngăn **Chờ tôi xử lý** của văn thư.
+2. Mở hồ sơ, bấm **Đính kèm bản ban hành**, chọn bản đã ký, đóng dấu (bắt buộc có trước khi ban hành).
+3. Bấm **Ghi số, ban hành**, nhập **Số, ký hiệu văn bản** và **Ngày văn bản** (không sau hôm nay), bấm **Ban hành**.
+
+![Hộp Ban hành](huong-dan-su-dung/tk-05-ban-hanh.png)
+
+*Hình 17.5. Văn thư ghi số, ký hiệu và ngày văn bản (giả lập).*
+
+Hồ sơ thành **Đã ban hành** và vào ngăn **Sổ văn bản đã ban hành**. Người soạn, người giao, người ký tải được bản ban hành trong hồ sơ.
+
+![Sổ văn bản đã ban hành](huong-dan-su-dung/tk-07-so-van-ban.png)
+
+*Hình 17.6. **Sổ văn bản đã ban hành**: số, ký hiệu, ngày văn bản, trích yếu, người soạn, giờ ban hành (giả lập).*
+
+### 17.6. Theo dõi mốc thời gian và nhật ký
+
+Trang hồ sơ có ba chỗ xem thời gian:
+
+- **Các mốc thời gian**: giao việc (hoặc lập hồ sơ), nhận việc, trình lần đầu, lần trình gần nhất, ký duyệt xong, ban hành, và tổng thời gian từ trình lần đầu tới ký xong.
+- **Tiến trình ký**: từng lần trình, từng người ký: nhận hồ sơ lúc nào, đồng ý hoặc trả lại lúc nào, giữ hồ sơ bao lâu, ý kiến, bản đã ký. Người đang giữ hồ sơ có dòng **đã chờ…**.
+- **Nhật ký trình ký**: mọi thao tác theo thứ tự thời gian, kèm người làm và khoảng cách tới mốc trước: giao soạn, nhận việc, sửa hồ sơ, đính kèm và bỏ file, trình ký, đồng ý, trả lại, rút hồ sơ, ký duyệt đủ, ban hành, hủy.
+
+![Hồ sơ đã ban hành](huong-dan-su-dung/tk-06-ho-so-da-ban-hanh.png)
+
+*Hình 17.7. Hồ sơ đã ban hành: hai lần trình (lần 1 bị trả lại, lần 2 ký đủ), file theo từng lần, nhật ký đủ các mốc từ giao soạn tới ban hành (giả lập).*
+
+**Hủy hồ sơ:** người giao (hoặc người tự lập hồ sơ) bấm **Hủy hồ sơ** và ghi lý do khi văn bản chưa ban hành. Hồ sơ đã hủy vẫn còn trong danh sách và nhật ký.
+
+**Phân quyền** (quản trị, trang **Quản trị → Vai trò và quyền**, nhóm quyền **Trình ký văn bản**): mọi vai trò nhân viên có sẵn quyền *Trình ký văn bản*; vai trò **Trưởng khoa** có thêm *Giao soạn văn bản*. Gán vai trò **Văn thư** cho người ghi số, ban hành và vai trò **Lãnh đạo (trình ký văn bản)** cho lãnh đạo cần giao việc và theo dõi mọi hồ sơ.
+
+---
+
 <a id="hoi-dap"></a>
 
-## 17. Câu hỏi thường gặp
+## 18. Câu hỏi thường gặp
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
 Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
