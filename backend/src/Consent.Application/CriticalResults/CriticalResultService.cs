@@ -1,10 +1,12 @@
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
+using Consent.Application.Notifications;
 using Consent.Application.Patients;
 using Consent.Domain.Authorization;
 using Consent.Domain.Common;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
+using Consent.Domain.Notifications;
 using Consent.Shared;
 
 namespace Consent.Application.CriticalResults;
@@ -26,7 +28,8 @@ public sealed class CriticalResultService(
     ICurrentUser currentUser,
     IClock clock,
     CriticalSettingsService settings,
-    PatientSourceService patientSource)
+    PatientSourceService patientSource,
+    PushNotifier push)
 {
     /// <summary>Dải cảnh báo, màn hình theo dõi: tối đa bấy nhiêu hồ sơ vừa hoàn tất.</summary>
     public const int RecentLimit = 10;
@@ -132,6 +135,7 @@ public sealed class CriticalResultService(
 
         critical.Add(result);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await PushChangeAsync(result, null, all, cancellationToken).ConfigureAwait(false);
         return ToDto(result, all);
     }
 
@@ -433,6 +437,7 @@ public sealed class CriticalResultService(
         }
 
         var all = await DepartmentsAsync(cancellationToken).ConfigureAwait(false);
+        var before = result.Status;
         try
         {
             if (change(result, actor, clock.UtcNow, all) is { } error)
@@ -446,7 +451,66 @@ public sealed class CriticalResultService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await PushChangeAsync(result, before, all, cancellationToken).ConfigureAwait(false);
         return ToDto(result, all);
+    }
+
+    /// <summary>
+    /// Thông báo đẩy (quyết định 98) khi hồ sơ chuyển bước: vừa báo thì người nghe máy, bác sĩ của khoa nhận; khoa nhận đã nhận thì bác sĩ
+    /// khoa nhận (ghi hướng xử trí); khoa nhận trả lại thì khoa báo. Chỉ ghi tên khoa, không có thông tin người bệnh, kết quả xét nghiệm.
+    /// </summary>
+    private async Task PushChangeAsync(
+        CriticalResult result, CriticalResultStatus? before, IReadOnlyDictionary<Guid, Department> all, CancellationToken cancellationToken)
+    {
+        if (result.Status == before || !push.IsEnabled)
+        {
+            return;
+        }
+
+        var sending = Name(all, result.SendingDepartmentId);
+        var tag = $"critical-{result.Id:N}";
+        switch (result.Status)
+        {
+            case CriticalResultStatus.AwaitingAcknowledgement when result.ReceivingDepartmentId is { } receiving:
+                await push.NotifyDepartmentAsync(
+                    [Permissions.CriticalReceive, Permissions.CriticalTreat],
+                    receiving,
+                    new PushPayload(
+                        PushTopics.Critical,
+                        "Kết quả nguy cấp mới",
+                        $"{sending} báo kết quả nguy cấp cho {Name(all, receiving)}. Mở phần mềm để xác nhận đã nhận.",
+                        "/ket-qua-nguy-cap/khoa-nhan",
+                        tag,
+                        Urgent: true),
+                    cancellationToken).ConfigureAwait(false);
+                break;
+            case CriticalResultStatus.AwaitingAction when result.ReceivingDepartmentId is { } receiving:
+                await push.NotifyDepartmentAsync(
+                    [Permissions.CriticalTreat],
+                    receiving,
+                    new PushPayload(
+                        PushTopics.Critical,
+                        "Kết quả nguy cấp chờ xử trí",
+                        $"{Name(all, receiving)} đã nhận kết quả nguy cấp từ {sending}. Bác sĩ ghi hướng xử trí.",
+                        "/ket-qua-nguy-cap/khoa-nhan",
+                        tag,
+                        Urgent: true),
+                    cancellationToken).ConfigureAwait(false);
+                break;
+            case CriticalResultStatus.AwaitingNotification when before == CriticalResultStatus.AwaitingAcknowledgement:
+                await push.NotifyDepartmentAsync(
+                    [Permissions.CriticalRecord],
+                    result.SendingDepartmentId,
+                    new PushPayload(
+                        PushTopics.Critical,
+                        "Kết quả nguy cấp bị trả lại",
+                        $"Khoa nhận trả lại lần báo kết quả nguy cấp của {sending}. Kiểm tra và báo lại.",
+                        "/ket-qua-nguy-cap/khoa-bao",
+                        tag,
+                        Urgent: true),
+                    cancellationToken).ConfigureAwait(false);
+                break;
+        }
     }
 
     private async Task<CriticalActor?> ActorAsync(CancellationToken cancellationToken)

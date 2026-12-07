@@ -9,7 +9,7 @@ namespace Consent.Application.Notifications;
 /// Nghiệp vụ gọi sau khi đã lưu thay đổi để báo cho người liên quan (quyết định 98). Không báo cho chính người đang thao tác; tắt thông
 /// báo đẩy thì không làm gì. Chỉ đưa vào hàng đợi, không chờ gửi xong.
 /// </summary>
-public sealed class PushNotifier(IPushSender sender, PushQueue queue, ICurrentUser currentUser)
+public sealed class PushNotifier(IPushSender sender, PushQueue queue, ICurrentUser currentUser, PushAudience audience)
 {
     public bool IsEnabled => sender.IsEnabled;
 
@@ -31,6 +31,37 @@ public sealed class PushNotifier(IPushSender sender, PushQueue queue, ICurrentUs
     }
 
     public void Notify(Guid userId, PushPayload payload) => Notify([userId], payload);
+
+    /// <summary>
+    /// Báo cho các tài khoản đang sử dụng có một trong <paramref name="permissions"/> và thỏa <paramref name="who"/> (xét như lúc họ đăng
+    /// nhập). Gọi sau khi đã lưu: lỗi khi tìm người nhận không làm hỏng thao tác vừa lưu, chỉ là không gửi thông báo.
+    /// </summary>
+    public async Task NotifyAsync(
+        IReadOnlyCollection<string> permissions, Func<PushRecipient, bool> who, PushPayload payload, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        if (!sender.IsEnabled)
+        {
+            return;
+        }
+
+        IReadOnlyList<PushRecipient> recipients;
+        try
+        {
+            recipients = await audience.WithAnyPermissionAsync(permissions, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return;
+        }
+
+        Notify(recipients.Where(who).Select(r => r.Id), payload);
+    }
+
+    /// <summary>Báo cho người có quyền và thuộc khoa/phòng <paramref name="departmentId"/> (khoa chính hoặc khoa kiêm nhiệm).</summary>
+    public Task NotifyDepartmentAsync(
+        IReadOnlyCollection<string> permissions, Guid departmentId, PushPayload payload, CancellationToken cancellationToken) =>
+        NotifyAsync(permissions, r => r.DepartmentIds.Contains(departmentId), payload, cancellationToken);
 }
 
 /// <summary>

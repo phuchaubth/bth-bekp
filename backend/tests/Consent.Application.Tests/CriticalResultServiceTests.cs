@@ -736,4 +736,59 @@ public sealed class CriticalResultServiceTests
     [InlineData("", "")]
     public void Initials_TakeFirstLetterOfEachWord(string name, string expected) =>
         Assert.Equal(expected, CriticalResultService.Initials(name));
+
+    [Fact]
+    public async Task PushNotifications_GoToTheReceivingWard_ThenItsDoctors_AndBackToTheLabWhenReturned()
+    {
+        await CatalogAsync();
+        _ctx.DrainPushQueue();
+
+        var created = await RecordAsync(App(_wardA.Id));
+        var notified = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal(Domain.Notifications.PushTopics.Critical, notified.Payload.Topic);
+        Assert.True(notified.Payload.Urgent);
+        Assert.Equal(new[] { _nurseA.Id, _doctorA.Id }.Order(), notified.UserIds.Order());
+        Assert.DoesNotContain(_doctorB.Id, notified.UserIds);
+        Assert.DoesNotContain(_screen.Id, notified.UserIds);
+        Assert.DoesNotContain(_quality.Id, notified.UserIds);
+        Assert.Contains("Khoa Nội A (giả lập)", notified.Payload.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Người Bệnh Giả Lập", notified.Payload.Body + notified.Payload.Title, StringComparison.Ordinal);
+        Assert.DoesNotContain("NB-GL-0001", notified.Payload.Body + notified.Payload.Title, StringComparison.Ordinal);
+
+        ActAs(_nurseA);
+        Ok(await Results.AcknowledgeAsync(created.Id, CancellationToken.None));
+        var toDoctors = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_doctorA.Id], toDoctors.UserIds);
+        Assert.Contains("hướng xử trí", toDoctors.Payload.Body, StringComparison.Ordinal);
+
+        ActAs(_doctorA);
+        Ok(await Results.ActAsync(created.Id, new("Xử trí (giả lập)", null, true), CancellationToken.None));
+        Assert.Empty(_ctx.DrainPushQueue());
+    }
+
+    [Fact]
+    public async Task PushNotifications_ReturnedCall_GoesToTheLab_NotToTheActor()
+    {
+        await CatalogAsync();
+        var created = await RecordAsync(App(_wardB.Id));
+        _ctx.DrainPushQueue();
+
+        ActAs(_doctorB);
+        Ok(await Results.RejectAsync(created.Id, new("Không phải người bệnh của khoa"), CancellationToken.None));
+
+        var returned = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_technician.Id], returned.UserIds);
+        Assert.Equal("/ket-qua-nguy-cap/khoa-bao", returned.Payload.Url);
+    }
+
+    [Fact]
+    public async Task PushNotifications_Disabled_QueueNothing()
+    {
+        await CatalogAsync();
+        _ctx.PushSender.IsEnabled = false;
+
+        await RecordAsync(App(_wardA.Id));
+
+        Assert.Empty(_ctx.DrainPushQueue());
+    }
 }

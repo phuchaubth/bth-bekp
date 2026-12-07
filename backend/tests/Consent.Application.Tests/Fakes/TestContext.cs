@@ -146,7 +146,7 @@ internal sealed class AppTestContext
 
     public PushQueue PushQueue { get; } = new();
 
-    public PushNotifier CreatePushNotifier() => new(PushSender, PushQueue, CurrentUser);
+    public PushNotifier CreatePushNotifier() => new(PushSender, PushQueue, CurrentUser, CreatePushAudience());
 
     public PushAudience CreatePushAudience() => new(PushSender, new InMemoryRoleRepository(Store), new InMemoryUserRepository(Store));
 
@@ -652,7 +652,8 @@ internal sealed class AppTestContext
         CurrentUser,
         Clock,
         CreateCriticalSettingsService(),
-        CreatePatientSourceService());
+        CreatePatientSourceService(),
+        CreatePushNotifier());
 
     public CriticalDashboardService CreateCriticalDashboardService() => new(
         new InMemoryCriticalResultRepository(Store), new InMemoryDepartmentRepository(Store), CurrentUser, Clock, CreateCriticalSettingsService());
