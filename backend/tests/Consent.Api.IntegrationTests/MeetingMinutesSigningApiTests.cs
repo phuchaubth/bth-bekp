@@ -146,7 +146,9 @@ public sealed class MeetingMinutesSigningApiTests(SqlServerFixture sql) : IAsync
         // Thiếu serial, PIN; sai PIN; chứng thư hết hạn; mất kết nối: không gửi duyệt, không lưu gì.
         await AssertFailsAsync(HttpStatusCode.BadRequest, "serial", HttpMethod.Post, $"{path}/minutes/submit", secretary);
         await AssertFailsAsync(HttpStatusCode.BadRequest, "serial", HttpMethod.Post, $"{path}/minutes/submit", secretary, Sign("54 01 AA"));
+        var signRequestsBefore = _easySign.SignRequests.Count;
         await AssertFailsAsync(HttpStatusCode.BadRequest, "pin", HttpMethod.Post, $"{path}/minutes/submit", secretary, Sign(FakeEasySign.SecretarySerial, ""));
+        Assert.Equal(signRequestsBefore, _easySign.SignRequests.Count); // PIN trống bị chặn ở máy chủ, không gửi sang dịch vụ ký số.
         await AssertFailsAsync(
             HttpStatusCode.BadRequest, "Mã PIN chứng thư số không đúng.", HttpMethod.Post, $"{path}/minutes/submit", secretary,
             Sign(FakeEasySign.SecretarySerial, "000000"));

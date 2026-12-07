@@ -237,6 +237,21 @@ public sealed class MeetingPdfTests
     }
 
     [Fact]
+    public void MinutesForSigning_MeasuresYFromTheBottomOfThePage_SoLongerMinutesPutTheBoxLower()
+    {
+        // EasySign đặt chữ ký theo điểm PDF tính từ góc dưới trái: thêm nội dung trên cùng trang làm chỗ ký dời xuống, Y nhỏ đi.
+        var renderer = new MigraDocMeetingPdfRenderer();
+        static string Body(int lines) => string.Join('\n', Enumerable.Range(1, lines).Select(i => $"Dòng {i} (giả lập)."));
+
+        var shorter = renderer.RenderMinutesForSigning(Minutes(approved: true) with { Body = Body(2) }).Chair;
+        var longer = renderer.RenderMinutesForSigning(Minutes(approved: true) with { Body = Body(12) }).Chair;
+
+        Assert.Equal(1, shorter.Page);
+        Assert.Equal(shorter.Page, longer.Page);
+        Assert.True(longer.Y < shorter.Y - 50, $"{shorter} / {longer}");
+    }
+
+    [Fact]
     public void MinutesForSigning_IsTheSamePrintoutAsTheApprovedMinutes()
     {
         var renderer = new MigraDocMeetingPdfRenderer();
