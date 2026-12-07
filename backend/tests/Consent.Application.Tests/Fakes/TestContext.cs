@@ -505,7 +505,8 @@ internal sealed class AppTestContext
         new InMemoryDepartmentRepository(Store),
         Store,
         CurrentUser,
-        Clock);
+        Clock,
+        CreatePushNotifier());
 
     public AttendanceService CreateAttendanceService() => new(
         new InMemoryAttendanceRepository(Store),
@@ -554,7 +555,8 @@ internal sealed class AppTestContext
         [XlsxWriter, CsvWriter],
         Store,
         CurrentUser,
-        Clock);
+        Clock,
+        CreatePushNotifier());
 
     public CapturingOvertimeSummaryPdf OvertimePdf { get; } = new();
 
@@ -578,7 +580,8 @@ internal sealed class AppTestContext
         [CsvWriter, XlsxWriter],
         Store,
         CurrentUser,
-        Clock);
+        Clock,
+        CreatePushNotifier());
 
     /// <summary>Thu nhập tăng thêm (quyết định 81e): file Excel nhập Mã TCKT đọc qua <see cref="TabularReader"/>.</summary>
     public BonusService CreateBonusService() => new(

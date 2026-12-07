@@ -346,4 +346,43 @@ public sealed class LeaveServiceTests
         Assert.EndsWith(" (2)", again, StringComparison.Ordinal);
         Assert.True(again.Length <= 31);
     }
+
+    [Fact]
+    public async Task PushNotifications_GoToTheApproverOfEachStep_ThenTheResultToTheRequester()
+    {
+        _ctx.DrainPushQueue();
+        var leave = await SubmitAsync(_nurse, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8), 2);
+        var pending = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_head.Id], pending.UserIds);
+        Assert.Equal(Domain.Notifications.PushTopics.Personnel, pending.Payload.Topic);
+        Assert.Equal("Đơn nghỉ phép chờ duyệt", pending.Payload.Title);
+        Assert.Equal("/nghi-phep/duyet", pending.Payload.Url);
+
+        await DecideAsync(_head, leave.Id, approve: true);
+        Assert.Equal([_hr.Id], Assert.Single(_ctx.DrainPushQueue()).UserIds);
+
+        await DecideAsync(_hr, leave.Id, approve: true);
+        var result = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_nurse.Id], result.UserIds);
+        Assert.Equal("Đơn nghỉ phép đã được duyệt", result.Payload.Title);
+        Assert.Equal($"/nghi-phep/don/{leave.Id}", result.Payload.Url);
+    }
+
+    [Fact]
+    public async Task PushNotifications_Rejection_GoesToTheRequester_AndWithdrawalNotifiesNobody()
+    {
+        var rejected = await SubmitAsync(_nurse, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 7), 1);
+        _ctx.DrainPushQueue();
+        await DecideAsync(_head, rejected.Id, approve: false, note: "Khoa thiếu người (giả lập)");
+        var result = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_nurse.Id], result.UserIds);
+        Assert.Equal("Đơn nghỉ phép không được duyệt", result.Payload.Title);
+        var withdrawn = await SubmitAsync(_nurse, new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 14), 1);
+        _ctx.DrainPushQueue();
+
+        ActAs(_nurse);
+        Assert.True((await Leave.CancelAsync(withdrawn.Id, new LeaveReasonRequest("Đổi kế hoạch (giả lập)"), CancellationToken.None)).IsSuccess);
+
+        Assert.Empty(_ctx.DrainPushQueue());
+    }
 }

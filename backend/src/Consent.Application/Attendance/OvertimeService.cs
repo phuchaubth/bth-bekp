@@ -38,7 +38,8 @@ public sealed partial class OvertimeService(
     IEnumerable<ITabularFileWriter> writers,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    Notifications.PushNotifier push)
 {
     /// <summary>Số người tối đa mỗi lần lập.</summary>
     public const int MaxPeoplePerBatch = 300;
@@ -203,7 +204,8 @@ public sealed partial class OvertimeService(
         return await SaveAsync<IReadOnlyList<OvertimeRequestDto>>(
                 () => [.. created.Select(r => ToDto(r, draft.Book))],
                 "Dữ liệu vừa được người khác thay đổi, tải lại trang rồi lập lại.",
-                cancellationToken)
+                cancellationToken,
+                () => PushCreatedAsync(created, draft.Book, cancellationToken))
             .ConfigureAwait(false);
     }
 
@@ -343,7 +345,12 @@ public sealed partial class OvertimeService(
         return await SaveAsync<IReadOnlyList<OvertimeRequestDto>>(
                 () => [.. Ordered(list, book).Select(r => ToDto(r, book))],
                 "Đề nghị vừa được người khác xử lý, tải lại trang.",
-                cancellationToken)
+                cancellationToken,
+                () =>
+                {
+                    PushDecided(list, request.Approve);
+                    return Task.CompletedTask;
+                })
             .ConfigureAwait(false);
     }
 
@@ -752,7 +759,7 @@ public sealed partial class OvertimeService(
         }
     }
 
-    private async Task<Result<T>> SaveAsync<T>(Func<T> map, string conflictMessage, CancellationToken cancellationToken)
+    private async Task<Result<T>> SaveAsync<T>(Func<T> map, string conflictMessage, CancellationToken cancellationToken, Func<Task>? saved = null)
     {
         try
         {
@@ -761,6 +768,11 @@ public sealed partial class OvertimeService(
         catch (ConflictException)
         {
             return Error.Conflict("overtime.conflict", conflictMessage);
+        }
+
+        if (saved is not null)
+        {
+            await saved().ConfigureAwait(false);
         }
 
         return map();

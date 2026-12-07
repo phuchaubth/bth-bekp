@@ -26,7 +26,8 @@ public sealed partial class DutyRosterService(
     IEnumerable<ITabularFileWriter> writers,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    Notifications.PushNotifier push)
 {
     /// <summary>Số ô tối đa mỗi lần ghi.</summary>
     public const int MaxCellsPerSave = 5000;

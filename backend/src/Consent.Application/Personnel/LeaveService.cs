@@ -1,7 +1,10 @@
+using System.Globalization;
 using Consent.Application.Abstractions;
 using Consent.Application.Common;
+using Consent.Application.Notifications;
 using Consent.Domain.Authorization;
 using Consent.Domain.Common;
+using Consent.Domain.Notifications;
 using Consent.Domain.Personnel;
 using Consent.Shared;
 
@@ -20,8 +23,13 @@ public sealed class LeaveService(
     IDepartmentRepository departments,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock)
+    IClock clock,
+    PushNotifier push)
 {
+    /// <summary>Quyền của người có thể được hỏi duyệt ở một cấp nào đó (để tìm người nhận thông báo đẩy).</summary>
+    private static readonly string[] DeciderPermissions =
+        [Permissions.LeaveApprove, Permissions.LeaveNursing, Permissions.LeaveManage, Permissions.LeaveDirector];
+
     private bool CanRequest => currentUser.HasPermission(Permissions.LeaveRequest);
 
     private bool DepartmentApprover => currentUser.HasPermission(Permissions.LeaveApprove);
@@ -238,6 +246,7 @@ public sealed class LeaveService(
 
         personnel.Add(leave);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await PushAsync(leave, cancellationToken).ConfigureAwait(false);
         return await ToDetailAsync(leave, cancellationToken).ConfigureAwait(false);
     }
 
@@ -365,7 +374,38 @@ public sealed class LeaveService(
             return Error.Conflict("leave.changed", "Đơn vừa được người khác xử lý: tải lại để xem trạng thái mới.");
         }
 
+        await PushAsync(leave, cancellationToken).ConfigureAwait(false);
         return await ToDetailAsync(leave, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Thông báo đẩy (quyết định 98) sau khi lưu: đơn đang chờ thì báo người duyệt cấp đang chờ (xét như lúc họ đăng nhập); đơn đã có kết
+    /// quả hoặc bị Phòng TCCB hủy thì báo người làm đơn. Không báo người đang thao tác.
+    /// </summary>
+    private Task PushAsync(LeaveRequest leave, CancellationToken cancellationToken)
+    {
+        var when = leave.FromDate == leave.ToDate
+            ? $"ngày {leave.FromDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}"
+            : $"từ {leave.FromDate.ToString("dd/MM", CultureInfo.InvariantCulture)} đến {leave.ToDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}";
+        if (leave.IsPending)
+        {
+            return push.NotifyAsync(
+                DeciderPermissions,
+                r => CanDecide(r, leave),
+                new PushPayload(PushTopics.Personnel, "Đơn nghỉ phép chờ duyệt", $"{leave.FullName} xin nghỉ {when}.", "/nghi-phep/duyet", $"leave-{leave.Id:N}"),
+                cancellationToken);
+        }
+
+        var title = leave.Status switch
+        {
+            LeaveStatus.Approved => "Đơn nghỉ phép đã được duyệt",
+            LeaveStatus.Rejected => "Đơn nghỉ phép không được duyệt",
+            _ => "Đơn nghỉ phép đã bị hủy",
+        };
+        push.Notify(
+            leave.UserId,
+            new PushPayload(PushTopics.Personnel, title, $"Đơn {leave.Number} nghỉ {when}. Mở phần mềm để xem.", $"/nghi-phep/don/{leave.Id}", $"leave-{leave.Id:N}"));
+        return Task.CompletedTask;
     }
 
     /// <summary>Câu báo khi đơn trùng ngày nghỉ với đơn đang chờ duyệt hoặc đã duyệt; <c>null</c> khi không trùng.</summary>
@@ -396,15 +436,18 @@ public sealed class LeaveService(
         || (DepartmentApprover && leave.DepartmentId is { } department && currentUser.DepartmentIds.Contains(department))
         || (Nursing && leave.Track == LeaveTrack.HeadNurse);
 
-    private bool CanDecide(LeaveRequest leave) =>
-        currentUser.UserId is { } me
+    private bool CanDecide(LeaveRequest leave) => CanDecide(currentUser, leave);
+
+    /// <summary>Người <paramref name="user"/> duyệt được cấp đang chờ của đơn (dùng cho người đang đăng nhập và người nhận thông báo).</summary>
+    private static bool CanDecide(ICurrentUser user, LeaveRequest leave) =>
+        user.UserId is { } me
         && leave.UserId != me
         && leave.CurrentStep switch
         {
-            LeaveStep.Department => DepartmentApprover && leave.DepartmentId is { } department && currentUser.DepartmentIds.Contains(department),
-            LeaveStep.Nursing => Nursing,
-            LeaveStep.Hr => Manages,
-            LeaveStep.Director => Director,
+            LeaveStep.Department => user.HasPermission(Permissions.LeaveApprove) && leave.DepartmentId is { } department && user.DepartmentIds.Contains(department),
+            LeaveStep.Nursing => user.HasPermission(Permissions.LeaveNursing),
+            LeaveStep.Hr => user.HasPermission(Permissions.LeaveManage),
+            LeaveStep.Director => user.HasPermission(Permissions.LeaveDirector),
             _ => false,
         };
 

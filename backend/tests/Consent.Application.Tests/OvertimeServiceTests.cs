@@ -919,4 +919,29 @@ public sealed class OvertimeServiceTests
         Assert.Null(_ctx.OvertimePdf.Last.StatusText);
         Assert.Null(Assert.Single(_ctx.OvertimePdf.Last.Rows).Note);
     }
+
+    // ----- Thông báo đẩy (quyết định 98) -----
+
+    [Fact]
+    public async Task Push_new_requests_go_to_the_ward_head_or_the_directors_and_results_to_each_person()
+    {
+        _ctx.DrainPushQueue();
+        var created = await CreateAsync(Ask(_ward, D(12, 7), T(17), T(20), _nurseA, _nurseB, _head));
+
+        var sent = _ctx.DrainPushQueue();
+        Assert.Equal(2, sent.Count);
+        var toHead = sent.Single(d => d.UserIds.Contains(_head.Id));
+        Assert.Equal([_head.Id], toHead.UserIds);
+        Assert.Equal((Domain.Notifications.PushTopics.Personnel, "Làm thêm giờ chờ duyệt"), (toHead.Payload.Topic, toHead.Payload.Title));
+        Assert.Equal($"{WardName}: 2 người làm thêm giờ ngày 07/12/2026.", toHead.Payload.Body);
+        Assert.Equal("/cham-cong/lam-them-gio", toHead.Payload.Url);
+        var toDirector = sent.Single(d => !d.UserIds.Contains(_head.Id));
+        Assert.Equal([_director.Id], toDirector.UserIds);
+        Assert.Contains("truongkhoa.noi", toDirector.Payload.Body, StringComparison.Ordinal);
+
+        await DecideAsync(_head, false, "Không cần làm thêm (giả lập)", created[0], created[1]);
+        var results = _ctx.DrainPushQueue();
+        Assert.Equal(new[] { _nurseA.Id, _nurseB.Id }.Order(), results.SelectMany(d => d.UserIds).Order());
+        Assert.All(results, d => Assert.Equal("Làm thêm giờ không được duyệt", d.Payload.Title));
+    }
 }

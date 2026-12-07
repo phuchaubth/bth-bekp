@@ -793,4 +793,31 @@ public sealed class DutyRosterServiceTests
         ActAs(_nurseA);
         Assert.Equal(ErrorType.Forbidden, Fail(await Duty.SearchStaffAsync("noi", None)).Type);
     }
+
+    [Fact]
+    public async Task Push_SwapGoesToTheCounterpart_ThenToKhth_ThenTheResultToBoth()
+    {
+        var roster = await ApprovedWardRosterAsync(Cell(_nurseA, 3, "N"), Cell(_nurseB, 4, "Đ"));
+        _ctx.DrainPushQueue();
+
+        ActAs(_nurseA);
+        var swap = Ok(await Duty.CreateSwapAsync(Swap(roster, _nurseB, 3), None));
+        var asked = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal([_nurseB.Id], asked.UserIds);
+        Assert.Equal(Domain.Notifications.PushTopics.Personnel, asked.Payload.Topic);
+        Assert.Equal("dieuduong.a Demo đề nghị đổi trực với bạn ngày 03/12/2026. Mở phần mềm để trả lời.", asked.Payload.Body);
+        Assert.Equal("/cham-cong/lich-truc", asked.Payload.Url);
+
+        ActAs(_nurseB);
+        Ok(await Duty.AcceptSwapAsync(swap.Id, None));
+        var accepted = _ctx.DrainPushQueue();
+        Assert.Equal([_nurseA.Id], accepted.Single(d => d.Payload.Title == "Đổi trực: người kia đã đồng ý").UserIds);
+        Assert.Equal([_khth.Id], accepted.Single(d => d.Payload.Title == "Đổi trực chờ duyệt").UserIds);
+
+        ActAs(_khth);
+        Ok(await Duty.ApproveSwapAsync(swap.Id, new DutySwapNoteRequest(null), None));
+        var approved = Assert.Single(_ctx.DrainPushQueue());
+        Assert.Equal(new[] { _nurseA.Id, _nurseB.Id }.Order(), approved.UserIds.Order());
+        Assert.Equal("Đổi trực đã được duyệt", approved.Payload.Title);
+    }
 }

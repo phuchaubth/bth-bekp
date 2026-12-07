@@ -367,7 +367,49 @@ public sealed partial class DutyRosterService
             return Error.Conflict("duty.swap.changed", "Đề nghị đổi trực hoặc lịch trực vừa được người khác cập nhật: tải lại rồi làm lại.");
         }
 
+        await PushSwapAsync(swap, cancellationToken).ConfigureAwait(false);
         return (await ToSwapDtosAsync([swap], cancellationToken).ConfigureAwait(false))[0];
+    }
+
+    /// <summary>
+    /// Thông báo đẩy đổi trực (quyết định 98) sau khi lưu: đề nghị mới báo người được đề nghị; người kia đồng ý thì báo Phòng KHTH duyệt;
+    /// kết quả (đồng ý/không, duyệt/không duyệt) báo người đề nghị, duyệt thì báo cả người kia; rút đề nghị thì báo người kia. Không báo
+    /// người đang thao tác.
+    /// </summary>
+    private Task PushSwapAsync(DutySwapRequest swap, CancellationToken cancellationToken)
+    {
+        var dates = swap.Dates;
+        var when = dates.Count == 1 ? $"ngày {Text(dates[0])}" : $"{dates.Count} ngày từ {Text(dates[0])}";
+        Domain.Notifications.PushTopics topic = Domain.Notifications.PushTopics.Personnel;
+        const string url = "/cham-cong/lich-truc";
+        var tag = $"duty-swap-{swap.Id:N}";
+        switch (swap.Status)
+        {
+            case DutySwapStatus.PendingCounterpart:
+                push.Notify(swap.CounterpartUserId, new Notifications.PushPayload(topic, "Đề nghị đổi trực", $"{swap.RequesterName} đề nghị đổi trực với bạn {when}. Mở phần mềm để trả lời.", url, tag));
+                break;
+            case DutySwapStatus.PendingApproval:
+                push.Notify(swap.RequesterUserId, new Notifications.PushPayload(topic, "Đổi trực: người kia đã đồng ý", $"{swap.CounterpartName} đồng ý đổi trực {when}, chờ duyệt.", url, tag));
+                return push.NotifyAsync(
+                    [Domain.Authorization.Permissions.DutyApprove],
+                    _ => true,
+                    new Notifications.PushPayload(topic, "Đổi trực chờ duyệt", $"{swap.RequesterName} đổi trực với {swap.CounterpartName} {when}.", url, tag),
+                    cancellationToken);
+            case DutySwapStatus.Declined:
+                push.Notify(swap.RequesterUserId, new Notifications.PushPayload(topic, "Đổi trực không được đồng ý", $"{swap.CounterpartName} không đồng ý đổi trực {when}.", url, tag));
+                break;
+            case DutySwapStatus.Approved:
+                push.Notify([swap.RequesterUserId, swap.CounterpartUserId], new Notifications.PushPayload(topic, "Đổi trực đã được duyệt", $"Đổi trực giữa {swap.RequesterName} và {swap.CounterpartName} {when} đã được duyệt.", url, tag));
+                break;
+            case DutySwapStatus.Rejected:
+                push.Notify([swap.RequesterUserId, swap.CounterpartUserId], new Notifications.PushPayload(topic, "Đổi trực không được duyệt", $"Đổi trực giữa {swap.RequesterName} và {swap.CounterpartName} {when} không được duyệt.", url, tag));
+                break;
+            case DutySwapStatus.Cancelled:
+                push.Notify(swap.CounterpartUserId, new Notifications.PushPayload(topic, "Đề nghị đổi trực đã rút", $"{swap.RequesterName} đã rút đề nghị đổi trực {when}.", url, tag));
+                break;
+        }
+
+        return Task.CompletedTask;
     }
 
     private async Task<IReadOnlyList<DutySwapDto>> ToSwapDtosAsync(IReadOnlyList<DutySwapRequest> swaps, CancellationToken cancellationToken)
