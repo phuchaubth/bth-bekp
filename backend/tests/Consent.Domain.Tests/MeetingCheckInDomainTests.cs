@@ -90,6 +90,7 @@ public sealed class MeetingCheckInDomainTests
     public void LateMinutes_CountsWholeMinutesAfterStart_OverAllowance(int allowance, int secondsAfterStart, int expected)
     {
         var meeting = Invited(late: allowance);
+        meeting.Start(Organizer, Start);
 
         meeting.CheckIn(NurseA, MeetingCheckInMethod.RoomCode, null, Start.AddSeconds(secondsAfterStart));
 
@@ -193,6 +194,7 @@ public sealed class MeetingCheckInDomainTests
     public void MarkAttendance_PresentWithArrivalTime_AbsentWithNote_Clear()
     {
         var meeting = Invited();
+        meeting.Start(Organizer, Start);
         var a = Row(meeting, NurseA);
         var b = Row(meeting, NurseB);
 

@@ -222,6 +222,22 @@ public sealed record UpdateMeetingRequest(
 
 public sealed record MeetingReasonRequest(string? Reason);
 
+/// <summary>Đổi giờ họp (quyết định 95): giờ mới (giờ Việt Nam kèm múi giờ) và lý do.</summary>
+public sealed record RescheduleMeetingRequest(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Reason);
+
+/// <summary>
+/// Diễn biến cuộc họp (quyết định 95): lúc bấm Bắt đầu, Kết thúc (người bấm) và lần đổi giờ gần nhất (lý do, người đổi). Chưa bấm Bắt đầu
+/// thì cuộc họp "Chờ bắt đầu", chưa ai đi trễ.
+/// </summary>
+public sealed record MeetingProgressDto(
+    DateTimeOffset? StartedAtUtc,
+    string? StartedByName,
+    DateTimeOffset? EndedAtUtc,
+    string? EndedByName,
+    string? RescheduleNote,
+    string? RescheduledByName,
+    DateTimeOffset? RescheduledAtUtc);
+
 /// <summary>Hủy các buổi của cuộc họp định kỳ từ buổi <paramref name="FromMeetingId"/> trở đi.</summary>
 public sealed record CancelMeetingSeriesRequest(Guid FromMeetingId, string? Reason);
 
@@ -279,7 +295,8 @@ public sealed record MeetingListItemDto(
     bool Changed,
     int PendingSubstitutes,
     bool AttendanceLocked = false,
-    MeetingMinutesStatus? MinutesStatus = null);
+    MeetingMinutesStatus? MinutesStatus = null,
+    DateTimeOffset? StartedAtUtc = null);
 
 public sealed record MeetingInviteeDto(
     Guid Id,
@@ -319,7 +336,9 @@ public sealed record MeetingInviteeAttendanceDto(
 /// <paramref name="MarkAttendance"/>: điểm danh trên danh sách, quét mã cá nhân (người tổ chức, thư ký, từ lúc mở điểm danh, chưa chốt).
 /// Sau họp (quyết định 85c): chốt điểm danh (người tổ chức, thư ký, sau giờ kết thúc), mở lại (người tổ chức, thư ký, chủ trì), in, xuất
 /// danh sách (người tổ chức, chủ trì, thư ký); ghi biên bản (người tổ chức, thư ký), duyệt hoặc trả lại, mở lại (chủ trì), in biên bản
-/// (người tổ chức, chủ trì, thư ký; người có tên khi đã duyệt); giao việc (người tổ chức, chủ trì, thư ký).
+/// (người tổ chức, chủ trì, thư ký; người có tên khi đã duyệt); giao việc (người tổ chức, chủ trì, thư ký). Quyết định 95: Bắt đầu (người
+/// tổ chức, thư ký, từ lúc mở điểm danh, chưa bắt đầu), Kết thúc (đã bắt đầu, chưa kết thúc), Đổi giờ (người tổ chức, thư ký, trước khi
+/// kết thúc).
 /// </summary>
 public sealed record MeetingActionsDto(
     bool Edit,
@@ -340,7 +359,10 @@ public sealed record MeetingActionsDto(
     bool DecideMinutes = false,
     bool ReopenMinutes = false,
     bool PrintMinutes = false,
-    bool AssignTasks = false);
+    bool AssignTasks = false,
+    bool Start = false,
+    bool End = false,
+    bool Reschedule = false);
 
 /// <summary>
 /// Chi tiết cuộc họp. <paramref name="SeriesIndex"/>/<paramref name="SeriesTotal"/>: buổi thứ mấy của cuộc họp định kỳ. Sau họp (quyết
@@ -366,7 +388,8 @@ public sealed record MeetingDto(
     MeetingCheckInInfoDto CheckIn,
     MeetingMinutesDto? Minutes = null,
     IReadOnlyList<MeetingFileDto>? Files = null,
-    IReadOnlyList<MeetingTaskDto>? Tasks = null);
+    IReadOnlyList<MeetingTaskDto>? Tasks = null,
+    MeetingProgressDto? Progress = null);
 
 /// <summary>
 /// Giờ điểm danh của cuộc họp (quyết định 85b): mở từ <paramref name="OpensAtUtc"/> (15 phút trước giờ họp), đến sau giờ họp quá

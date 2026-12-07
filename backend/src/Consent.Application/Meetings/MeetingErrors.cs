@@ -21,7 +21,7 @@ internal static class MeetingErrors
         ("Tên cuộc họp", "title"), ("Nội dung", "content"), ("Giờ kết thúc", "endsAt"), ("Thời gian họp", "endsAt"),
         ("Giờ bắt đầu", "startsAt"), ("Chọn phòng họp hoặc nhập địa điểm", "roomId"), ("Địa điểm", "location"), ("Số chỗ", "capacity"),
         ("Họp mở không đặt là họp kín", "isConfidential"), ("Chọn loại cuộc họp", "kind"), ("Chọn người chủ trì", "chairUserId"),
-        ("Chọn thư ký", "secretaryUserId"), ("Lý do hủy họp", "reason"), ("Lý do không duyệt", "note"), ("Lý do thu hồi phòng", "note"),
+        ("Chọn thư ký", "secretaryUserId"), ("Lý do hủy họp", "reason"), ("Lý do đổi giờ", "reason"), ("Lý do không duyệt", "note"), ("Lý do thu hồi phòng", "note"),
         ("Lý do vắng", "note"), ("Lý do không đồng ý", "note"), ("Lý do cử người thay", "note"), ("Chọn người dự thay", "substituteUserId"),
         ("Người dự thay", "substituteUserId"), ("Chọn Tham dự hoặc Vắng", "response"), ("Lặp lại mỗi", "repeatInterval"),
         ("Ngày kết thúc lặp lại", "repeatUntil"), ("Họp định kỳ", "repeatUntil"), ("Cách lặp lại", "repeat"),

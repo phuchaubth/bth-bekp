@@ -43,6 +43,15 @@ public sealed record MeetingCheckIn(MeetingInvitee Invitee, bool Duplicate, bool
 /// đổi dòng của người dự, không đổi dòng cuộc họp (nhiều người quét cùng lúc không phải quét lại).
 /// </item>
 /// <item>
+/// Bắt đầu, kết thúc (quyết định 95): điểm danh vẫn mở từ 15 phút trước giờ họp; cuộc họp "Chờ bắt đầu" đến khi thư ký (hoặc người
+/// tổ chức) bấm Bắt đầu; đi trễ tính từ lúc bấm Bắt đầu (<see cref="StartedAtUtc"/>), không bấm thì không ai đi trễ. Bấm Kết thúc thì
+/// giờ kết thúc là lúc bấm (đóng điểm danh bằng mã); không bấm thì kết thúc theo giờ đã hẹn.
+/// </item>
+/// <item>
+/// Đổi giờ họp (quyết định 95): người tổ chức, thư ký đổi giờ mọi lúc trước khi cuộc họp kết thúc (kể cả đang họp: kéo dài, rút ngắn,
+/// dời giờ), phải ghi lý do; người được mời thấy cuộc họp có thay đổi.
+/// </item>
+/// <item>
 /// Chốt điểm danh (quyết định 85c): sau giờ kết thúc, người tổ chức hoặc thư ký chốt: người chưa điểm danh thành vắng, không sửa được
 /// nữa; thư ký, người tổ chức hoặc chủ trì mở lại phải ghi lý do.
 /// </item>
@@ -167,7 +176,26 @@ public sealed class Meeting : Entity, IAuditableEntity
 
     public DateTimeOffset? AttendanceReopenedAtUtc { get; private set; }
 
+    /// <summary>Lúc thư ký (hoặc người tổ chức) bấm Bắt đầu (quyết định 95); <c>null</c> khi chưa bấm: chưa ai đi trễ.</summary>
+    public DateTimeOffset? StartedAtUtc { get; private set; }
+
+    public string? StartedByName { get; private set; }
+
+    /// <summary>Lúc bấm Kết thúc họp (quyết định 95); giờ kết thúc <see cref="EndsAtUtc"/> thành lúc này.</summary>
+    public DateTimeOffset? EndedAtUtc { get; private set; }
+
+    public string? EndedByName { get; private set; }
+
+    /// <summary>Lý do lần đổi giờ họp gần nhất (quyết định 95).</summary>
+    public string? RescheduleNote { get; private set; }
+
+    public string? RescheduledByName { get; private set; }
+
+    public DateTimeOffset? RescheduledAtUtc { get; private set; }
+
     public IReadOnlyList<MeetingInvitee> Invitees => _invitees;
+
+    public bool IsStarted => StartedAtUtc is not null;
 
     public bool IsAttendanceLocked => AttendanceLockedAtUtc is not null;
 
@@ -191,18 +219,18 @@ public sealed class Meeting : Entity, IAuditableEntity
     public int PresentCount => _invitees.Count(i => i.Attendance == MeetingAttendance.Present);
 
     /// <summary>
-    /// Số phút đi trễ của người có mặt, tính từ giờ họp theo phút đồng hồ (giờ đến hiện theo giờ:phút); 0 khi đến không quá
-    /// <see cref="LateAfterMinutes"/> phút sau giờ họp hoặc chưa có mặt.
+    /// Số phút đi trễ của người có mặt, tính từ lúc bấm Bắt đầu theo phút đồng hồ (giờ đến hiện theo giờ:phút; quyết định 95); 0 khi
+    /// đến không quá <see cref="LateAfterMinutes"/> phút sau lúc bắt đầu, chưa có mặt hoặc cuộc họp chưa bấm Bắt đầu.
     /// </summary>
     public int LateMinutes(MeetingInvitee invitee)
     {
         ArgumentNullException.ThrowIfNull(invitee);
-        if (invitee.Attendance != MeetingAttendance.Present || invitee.CheckedInAtUtc is not { } arrived)
+        if (invitee.Attendance != MeetingAttendance.Present || invitee.CheckedInAtUtc is not { } arrived || StartedAtUtc is not { } started)
         {
             return 0;
         }
 
-        var minutes = (int)Math.Floor((arrived - StartsAtUtc).TotalMinutes);
+        var minutes = (int)Math.Floor((arrived - started).TotalMinutes);
         return minutes > LateAfterMinutes ? minutes : 0;
     }
 
@@ -268,6 +296,106 @@ public sealed class Meeting : Entity, IAuditableEntity
         }
 
         SetLeads(chair, secretary, nowUtc);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Bắt đầu cuộc họp (thư ký, người tổ chức; quyết định 95): từ lúc mở điểm danh (15 phút trước giờ họp) đến trước giờ kết thúc; đi trễ
+    /// tính từ lúc này.
+    /// </summary>
+    public void Start(MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "bắt đầu");
+        if (IsStarted)
+        {
+            throw new DomainException("Cuộc họp đã bắt đầu.");
+        }
+
+        if (nowUtc < CheckInOpensAtUtc)
+        {
+            throw new DomainException("Chưa đến giờ: bắt đầu được từ 15 phút trước giờ họp.");
+        }
+
+        StartedAtUtc = nowUtc;
+        StartedByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Kết thúc cuộc họp (thư ký, người tổ chức; quyết định 95) sau khi đã bắt đầu: giờ kết thúc thành lúc này, điểm danh bằng mã đóng, trả
+    /// phòng sớm. Bắt đầu sớm và kết thúc trước giờ hẹn thì giờ bắt đầu thành lúc bấm Bắt đầu (giờ kết thúc luôn sau giờ bắt đầu).
+    /// </summary>
+    public void End(MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "kết thúc");
+        if (StartedAtUtc is not { } started)
+        {
+            throw new DomainException("Cuộc họp chưa bắt đầu: bấm Bắt đầu trước, hoặc hủy cuộc họp nếu không họp.");
+        }
+
+        if (nowUtc <= StartsAtUtc)
+        {
+            StartsAtUtc = started;
+        }
+
+        EndsAtUtc = nowUtc > StartsAtUtc ? nowUtc : StartsAtUtc.AddMinutes(1);
+        EndedAtUtc = nowUtc;
+        EndedByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Đổi giờ họp (người tổ chức, thư ký; quyết định 95) mọi lúc trước khi cuộc họp kết thúc, kể cả đang họp; phải ghi lý do. Đã bấm Bắt
+    /// đầu thì chỉ đổi giờ kết thúc (kéo dài, rút ngắn); chưa bắt đầu thì dời được giờ bắt đầu nhưng không về trước lúc đổi. Giờ kết thúc
+    /// phải sau lúc đổi (kết thúc ngay thì bấm Kết thúc). Người được mời thấy cuộc họp có thay đổi; đặt phòng giữ nguyên trạng thái (nơi gọi
+    /// kiểm tra phòng còn trống ở giờ mới).
+    /// </summary>
+    public void Reschedule(DateTimeOffset startsAtUtc, DateTimeOffset endsAtUtc, string? reason, MeetingActor by, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        EnsureOpen(nowUtc, "đổi giờ");
+        var note = PersonnelText.RequiredMultiline(reason, NoteMaxLength, "Lý do đổi giờ");
+        if (startsAtUtc == StartsAtUtc && endsAtUtc == EndsAtUtc)
+        {
+            throw new DomainException("Giờ họp chưa đổi.");
+        }
+
+        if (startsAtUtc != StartsAtUtc)
+        {
+            if (IsStarted)
+            {
+                throw new DomainException("Cuộc họp đã bắt đầu: chỉ đổi được giờ kết thúc.");
+            }
+
+            if (startsAtUtc < nowUtc)
+            {
+                throw new DomainException("Giờ bắt đầu đã qua.");
+            }
+        }
+
+        if (endsAtUtc <= startsAtUtc)
+        {
+            throw new DomainException("Giờ kết thúc phải sau giờ bắt đầu.");
+        }
+
+        if (endsAtUtc <= nowUtc)
+        {
+            throw new DomainException("Giờ kết thúc đã qua: muốn kết thúc ngay thì bấm Kết thúc họp.");
+        }
+
+        if (endsAtUtc - startsAtUtc > MaxDuration)
+        {
+            throw new DomainException("Thời gian họp tối đa 12 giờ: họp nhiều ngày thì tạo mỗi ngày một cuộc họp.");
+        }
+
+        StartsAtUtc = startsAtUtc;
+        EndsAtUtc = endsAtUtc;
+        RescheduleNote = note;
+        RescheduledByName = PersonnelText.Clip(by.Name, NameMaxLength);
+        RescheduledAtUtc = nowUtc;
+        ChangedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
     }
 

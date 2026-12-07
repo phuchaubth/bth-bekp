@@ -166,6 +166,50 @@ public sealed partial class MeetingService
         return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Bắt đầu cuộc họp (thư ký, người tổ chức; quyết định 95): đi trễ tính từ lúc này.</summary>
+    public Task<Result<MeetingDto>> StartAsync(Guid id, CancellationToken cancellationToken) =>
+        RunStepAsync(id, (meeting, actor, now) => meeting.Start(actor, now), cancellationToken);
+
+    /// <summary>Kết thúc cuộc họp (thư ký, người tổ chức; quyết định 95): giờ kết thúc là lúc này, đóng điểm danh bằng mã.</summary>
+    public Task<Result<MeetingDto>> EndAsync(Guid id, CancellationToken cancellationToken) =>
+        RunStepAsync(id, (meeting, actor, now) => meeting.End(actor, now), cancellationToken);
+
+    /// <summary>
+    /// Đổi giờ họp (người tổ chức, thư ký; quyết định 95) mọi lúc trước khi kết thúc, có lý do; kiểm tra phòng còn trống ở giờ mới; người
+    /// được mời thấy cuộc họp có thay đổi.
+    /// </summary>
+    public async Task<Result<MeetingDto>> RescheduleAsync(Guid id, RescheduleMeetingRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var found = await RunAsync(id, cancellationToken).ConfigureAwait(false);
+        if (found.IsFailure)
+        {
+            return found.Error!;
+        }
+
+        var meeting = found.Value;
+        var actor = await ActorAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            meeting.Reschedule(request.StartsAt.ToUniversalTime(), request.EndsAt.ToUniversalTime(), request.Reason, actor, clock.UtcNow);
+        }
+        catch (DomainException exception)
+        {
+            return MeetingErrors.Field(exception);
+        }
+
+        if (meeting.HoldsRoom && await meetings.GetRoomAsync(meeting.RoomId!.Value, cancellationToken).ConfigureAwait(false) is { } room)
+        {
+            var busy = await ConflictsAsync(room, [meeting], cancellationToken).ConfigureAwait(false);
+            if (busy is not null)
+            {
+                return Error.ValidationField("startsAt", busy);
+            }
+        }
+
+        return await SaveAsync(() => ToDetailAsync(meeting, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Hủy cuộc họp (người tổ chức, thư ký), ghi lý do.</summary>
     public async Task<Result<MeetingDto>> CancelAsync(Guid id, MeetingReasonRequest request, CancellationToken cancellationToken)
     {
@@ -524,6 +568,27 @@ public sealed partial class MeetingService
         try
         {
             found.Value.RevokeRoom(request.Reason, actor, clock.UtcNow);
+        }
+        catch (DomainException exception)
+        {
+            return MeetingErrors.Field(exception);
+        }
+
+        return await SaveAsync(() => ToDetailAsync(found.Value, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Result<MeetingDto>> RunStepAsync(Guid id, Action<Meeting, MeetingActor, DateTimeOffset> step, CancellationToken cancellationToken)
+    {
+        var found = await RunAsync(id, cancellationToken).ConfigureAwait(false);
+        if (found.IsFailure)
+        {
+            return found.Error!;
+        }
+
+        var actor = await ActorAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            step(found.Value, actor, clock.UtcNow);
         }
         catch (DomainException exception)
         {

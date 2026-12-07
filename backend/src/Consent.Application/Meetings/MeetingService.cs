@@ -275,7 +275,7 @@ public sealed partial class MeetingService(
         var overseer = marker || m.IsLead(me);
         var after = participant ? await AfterMeetingAsync(m, me, overseer, cancellationToken).ConfigureAwait(false) : AfterMeetingView.None;
         var minutes = after.Minutes;
-        var started = !m.IsCancelled && now >= m.StartsAtUtc;
+        var started = !m.IsCancelled && (now >= m.StartsAtUtc || m.IsStarted);
         var chair = m.ChairUserId == me;
         return new MeetingDto(
             summary,
@@ -317,11 +317,18 @@ public sealed partial class MeetingService(
                 DecideMinutes: chair && minutes?.Status == MeetingMinutesStatus.Submitted,
                 ReopenMinutes: chair && minutes?.Status == MeetingMinutesStatus.Approved,
                 PrintMinutes: after.MinutesVisible && minutes?.Body is not null,
-                AssignTasks: overseer && started),
+                AssignTasks: overseer && started,
+                Start: runs && !m.IsStarted && now >= m.CheckInOpensAtUtc,
+                End: runs && m.IsStarted,
+                Reschedule: runs),
             CheckInInfo(m, now, overseer),
             after.MinutesVisible ? ToDto(minutes!) : null,
             after.Files,
-            after.Tasks);
+            after.Tasks,
+            summary.Hidden
+                ? null
+                : new MeetingProgressDto(
+                    m.StartedAtUtc, m.StartedByName, m.EndedAtUtc, m.EndedByName, m.RescheduleNote, m.RescheduledByName, m.RescheduledAtUtc));
     }
 
     /// <summary>
@@ -390,7 +397,8 @@ public sealed partial class MeetingService(
                 mine is null ? 0 : m.LateMinutes(mine)),
             IsChanged(m, me),
             m.IsLead(me) ? m.Invitees.Count(i => i.SubstituteStatus == MeetingSubstituteStatus.Pending) : 0,
-            !hidden && m.IsAttendanceLocked);
+            !hidden && m.IsAttendanceLocked,
+            StartedAtUtc: m.StartedAtUtc);
     }
 
     /// <summary>Trạng thái biên bản người xem được thấy: người tổ chức, chủ trì, thư ký thấy mọi trạng thái; người có tên khác chỉ khi đã duyệt.</summary>

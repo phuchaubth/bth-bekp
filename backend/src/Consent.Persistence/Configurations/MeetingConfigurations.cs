@@ -83,6 +83,10 @@ internal sealed class MeetingConfiguration : IEntityTypeConfiguration<Meeting>
         builder.Property(m => m.AttendanceLockedByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Property(m => m.AttendanceReopenNote).HasMaxLength(Meeting.NoteMaxLength);
         builder.Property(m => m.AttendanceReopenedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.StartedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.EndedByName).HasMaxLength(Meeting.NameMaxLength);
+        builder.Property(m => m.RescheduleNote).HasMaxLength(Meeting.NoteMaxLength);
+        builder.Property(m => m.RescheduledByName).HasMaxLength(Meeting.NameMaxLength);
         builder.Ignore(m => m.IsAttendanceLocked);
         builder.Ignore(m => m.IsCancelled);
         builder.Ignore(m => m.AttendingCount);

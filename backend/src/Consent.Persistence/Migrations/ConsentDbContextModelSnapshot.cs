@@ -4550,6 +4550,13 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid?>("DepartmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("EndedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EndedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTimeOffset>("EndsAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -4577,6 +4584,17 @@ namespace Consent.Persistence.Migrations
 
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RescheduleNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("RescheduledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RescheduledByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset?>("RoomDecidedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -4619,6 +4637,13 @@ namespace Consent.Persistence.Migrations
                     b.Property<string>("SeriesRule")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("StartedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StartedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset>("StartsAtUtc")
                         .HasColumnType("datetimeoffset");

@@ -438,4 +438,89 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         var answered = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{otherId}/answer", plain, new { response = "Accepted" });
         Assert.Equal("Accepted", Invitee(answered, plainId).GetProperty("response").GetString());
     }
+
+    private static string Iso(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Quyết định 95: thư ký bấm Bắt đầu (chưa bấm là "Chờ bắt đầu", không ai đi trễ), Kết thúc (giờ kết thúc thành lúc bấm); người tổ
+    /// chức, thư ký đổi giờ mọi lúc trước khi kết thúc, phải ghi lý do, vẫn kiểm tra trùng phòng; người được mời thấy có thay đổi.
+    /// </summary>
+    [Fact]
+    public async Task Meetings_StartEnd_Reschedule()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = await Demo("dieuduong.demo");
+        var doctor = await Demo("bacsi.demo");
+        var nurseId = (await PersonAsync(nurse, "dieuduong.demo")).GetProperty("userId").GetString()!;
+        var doctorId = (await PersonAsync(nurse, "bacsi.demo")).GetProperty("userId").GetString()!;
+        var room = await OkAsync(HttpMethod.Post, "/api/v1/meetings/rooms", admin, new { name = "Phòng họp đổi giờ (giả lập)", capacity = 10 });
+        var roomId = room.GetProperty("id").GetString()!;
+
+        // Cuộc họp bắt đầu sau 10 phút (đã mở điểm danh): điều dưỡng là thư ký, bác sĩ được mời.
+        var start = DateTimeOffset.UtcNow.AddMinutes(10);
+        var meeting = await OkAsync(HttpMethod.Post, "/api/v1/meetings", nurse, new
+        {
+            title = "Họp bắt đầu, kết thúc (giả lập)", kind = "Invited", startsAt = Iso(start), endsAt = Iso(start.AddHours(1)), roomId,
+            chairUserId = nurseId, secretaryUserId = nurseId, invitees = new { userIds = new[] { doctorId } },
+        });
+        var id = meeting.GetProperty("summary").GetProperty("id").GetString()!;
+        Assert.True(meeting.GetProperty("actions").GetProperty("start").GetBoolean());
+        Assert.False(meeting.GetProperty("actions").GetProperty("end").GetBoolean());
+        Assert.True(meeting.GetProperty("actions").GetProperty("reschedule").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, meeting.GetProperty("progress").GetProperty("startedAtUtc").ValueKind);
+        var doctorView = await OkAsync(HttpMethod.Get, $"/api/v1/meetings/{id}", doctor);
+        Assert.False(doctorView.GetProperty("actions").GetProperty("start").GetBoolean());
+        var (doctorStart, _) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/start", doctor);
+        Assert.Equal(HttpStatusCode.Forbidden, doctorStart);
+
+        // Cuộc họp khác cùng phòng ngay sau: đổi giờ chồng lên bị chặn, báo ở ô giờ bắt đầu.
+        await OkAsync(HttpMethod.Post, "/api/v1/meetings", doctor, new
+        {
+            title = "Họp nối tiếp (giả lập)", kind = "Invited", startsAt = Iso(start.AddHours(2)), endsAt = Iso(start.AddHours(3)), roomId,
+            chairUserId = doctorId, secretaryUserId = doctorId,
+        });
+        var (noReason, noReasonBody) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/reschedule", nurse, new
+        {
+            startsAt = Iso(start), endsAt = Iso(start.AddMinutes(90)),
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason);
+        Assert.Equal("Nhập lý do đổi giờ.", noReasonBody.GetProperty("errors").GetProperty("reason")[0].GetString());
+        var (clash, clashBody) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/reschedule", nurse, new
+        {
+            startsAt = Iso(start), endsAt = Iso(start.AddMinutes(150)), reason = "Kéo dài (giả lập)",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, clash);
+        Assert.StartsWith("Phòng Phòng họp đổi giờ (giả lập) đã có cuộc họp", clashBody.GetProperty("errors").GetProperty("startsAt")[0].GetString(), StringComparison.Ordinal);
+
+        // Bắt đầu: đi trễ tính từ lúc này; rồi kéo dài 30 phút có lý do, bác sĩ thấy có thay đổi và lý do.
+        await OkAsync(HttpMethod.Get, $"/api/v1/meetings/{id}", doctor);
+        var started = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/start", nurse);
+        Assert.NotEqual(JsonValueKind.Null, started.GetProperty("summary").GetProperty("startedAtUtc").ValueKind);
+        Assert.Equal("Điều dưỡng Demo", started.GetProperty("progress").GetProperty("startedByName").GetString());
+        Assert.False(started.GetProperty("actions").GetProperty("start").GetBoolean());
+        Assert.True(started.GetProperty("actions").GetProperty("end").GetBoolean());
+        var (again, _) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/start", nurse);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, again);
+        var extended = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/reschedule", nurse, new
+        {
+            startsAt = Iso(start), endsAt = Iso(start.AddMinutes(90)), reason = "Kéo dài thảo luận (giả lập)",
+        });
+        Assert.Equal("Kéo dài thảo luận (giả lập)", extended.GetProperty("progress").GetProperty("rescheduleNote").GetString());
+        var seen = await OkAsync(HttpMethod.Get, $"/api/v1/meetings/mine?from={DateOnly.FromDateTime(start.AddHours(7).UtcDateTime):yyyy-MM-dd}&to={DateOnly.FromDateTime(start.AddHours(8).UtcDateTime):yyyy-MM-dd}", doctor);
+        Assert.True(seen.EnumerateArray().Single(m => m.GetProperty("id").GetString() == id).GetProperty("changed").GetBoolean());
+        Assert.Equal("Kéo dài thảo luận (giả lập)", (await OkAsync(HttpMethod.Get, $"/api/v1/meetings/{id}", doctor)).GetProperty("progress").GetProperty("rescheduleNote").GetString());
+
+        // Kết thúc: giờ kết thúc là lúc bấm, điểm danh đóng, không đổi giờ được nữa; chốt điểm danh được ngay.
+        var ended = await OkAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/end", nurse);
+        Assert.True(ended.GetProperty("summary").GetProperty("ended").GetBoolean());
+        Assert.True(DateTimeOffset.Parse(ended.GetProperty("summary").GetProperty("endsAtUtc").GetString()!, CultureInfo.InvariantCulture) <= DateTimeOffset.UtcNow);
+        Assert.False(ended.GetProperty("checkIn").GetProperty("open").GetBoolean());
+        Assert.True(ended.GetProperty("actions").GetProperty("lockAttendance").GetBoolean());
+        Assert.False(ended.GetProperty("actions").GetProperty("reschedule").GetBoolean());
+        var (late, _) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/meetings/{id}/reschedule", nurse, new
+        {
+            startsAt = Iso(start), endsAt = Iso(start.AddHours(2)), reason = "Muộn (giả lập)",
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, late);
+    }
 }

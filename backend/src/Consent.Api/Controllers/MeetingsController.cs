@@ -99,6 +99,21 @@ public sealed class MeetingsController(MeetingService meetings, MeetingCatalogSe
     public async Task<IActionResult> Update(Guid id, UpdateMeetingRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await meetings.UpdateAsync(id, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Bắt đầu cuộc họp (thư ký, người tổ chức; quyết định 95): đi trễ tính từ lúc này.</summary>
+    [HttpPost("{id:guid}/start")]
+    public async Task<IActionResult> Start(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.StartAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Kết thúc cuộc họp (thư ký, người tổ chức; quyết định 95).</summary>
+    [HttpPost("{id:guid}/end")]
+    public async Task<IActionResult> End(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.EndAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Đổi giờ họp mọi lúc trước khi kết thúc, có lý do (người tổ chức, thư ký; quyết định 95).</summary>
+    [HttpPost("{id:guid}/reschedule")]
+    public async Task<IActionResult> Reschedule(Guid id, RescheduleMeetingRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await meetings.RescheduleAsync(id, request, cancellationToken).ConfigureAwait(false));
+
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, MeetingReasonRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await meetings.CancelAsync(id, request, cancellationToken).ConfigureAwait(false));
