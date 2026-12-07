@@ -5,6 +5,7 @@ import {
   documentsApi,
   type DocBox,
   type DocDetail,
+  type DocEvent,
   type DocFileKind,
   type DocListItem,
   type DocPerson,
@@ -41,6 +42,17 @@ export function formatDuration(fromUtc: string, toUtc?: string | null, now: Date
   if (hours < 24) return minutes % 60 === 0 ? `${hours} giờ` : `${hours} giờ ${minutes % 60} phút`
   const days = Math.floor(hours / 24)
   return hours % 24 === 0 ? `${days} ngày` : `${days} ngày ${hours % 24} giờ`
+}
+
+/**
+ * Nhật ký trình ký, mốc mới nhất ở trên. Khoảng "sau mốc trước" vẫn tính với mốc liền trước
+ * theo thời gian; hai mốc cùng thời điểm giữ thứ tự máy chủ đã ghi.
+ */
+export function newestFirst(events: DocEvent[]): { event: DocEvent; previousAtUtc: string | null }[] {
+  const ordered = events
+    .map((event, index) => ({ event, index, at: dayjs(event.atUtc).valueOf() }))
+    .sort((a, b) => a.at - b.at || a.index - b.index)
+  return ordered.map((item, i) => ({ event: item.event, previousAtUtc: i > 0 ? ordered[i - 1].event.atUtc : null })).reverse()
 }
 
 /** Các bước ký gom theo lần trình, lần mới nhất trước; trong một lần thì theo thứ tự ký. */

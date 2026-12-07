@@ -3490,7 +3490,7 @@ Trang hồ sơ có ba chỗ xem thời gian:
 
 - **Các mốc thời gian**: giao việc (hoặc lập hồ sơ), nhận việc, trình lần đầu, lần trình gần nhất, ký duyệt xong, ban hành, và tổng thời gian từ trình lần đầu tới ký xong.
 - **Tiến trình ký**: từng lần trình, từng người ký: nhận hồ sơ lúc nào, đồng ý hoặc trả lại lúc nào, giữ hồ sơ bao lâu, ý kiến, bản đã ký. Người đang giữ hồ sơ có dòng **đã chờ…**.
-- **Nhật ký trình ký**: mọi thao tác theo thứ tự thời gian, kèm người làm và khoảng cách tới mốc trước: giao soạn, nhận việc, sửa hồ sơ, đính kèm và bỏ file, trình ký, đồng ý, trả lại, rút hồ sơ, ký duyệt đủ, ban hành, hủy.
+- **Nhật ký trình ký**: mọi thao tác, **mốc mới nhất ở trên cùng**, kèm người làm và khoảng cách tới mốc liền trước (mốc ngay bên dưới): giao soạn, nhận việc, sửa hồ sơ, đính kèm và bỏ file, trình ký, đồng ý, trả lại, rút hồ sơ, ký duyệt đủ, ban hành, hủy.
 
 ![Hồ sơ đã ban hành](huong-dan-su-dung/tk-06-ho-so-da-ban-hanh.png)
 

@@ -1,13 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DocCapabilities, DocDetail, DocListItem, DocStep, DocSummary } from '../../api/documents'
+import type { DocCapabilities, DocDetail, DocEventKind, DocListItem, DocStep, DocSummary } from '../../api/documents'
 import { Permissions } from '../../auth/permissions'
 import { dialogTitled, lastCall } from '../../test/equipmentFixtures'
 import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
-import { docWhere, formatDuration, parseDocTab, stepsByRound } from './documentHelpers'
+import { docWhere, formatDuration, newestFirst, parseDocTab, stepsByRound } from './documentHelpers'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 const BASE = '/api/v1/documents'
@@ -110,6 +110,19 @@ describe('Trình ký văn bản: hàm phụ', () => {
     expect(formatDuration(from, null, new Date('2026-12-01T03:00:00Z'))).toBe('1 giờ')
     // Mốc sau đứng trước mốc đầu (đồng hồ lệch): không ra số âm.
     expect(formatDuration(from, '2026-12-01T01:00:00Z')).toBe('dưới 1 phút')
+  })
+
+  it('nhật ký: mốc mới nhất ở trên, khoảng cách tính với mốc liền trước theo thời gian', () => {
+    const ev = (kind: DocEventKind, atUtc: string) => ({ kind, round: 0, note: null, byName: 'Demo (giả lập)', atUtc })
+    const rows = newestFirst([
+      ev('Created', '2026-12-01T01:00:00Z'),
+      ev('Submitted', '2026-12-01T03:00:00Z'),
+      // Máy chủ trả lệch thứ tự: vẫn xếp theo thời gian.
+      ev('Accepted', '2026-12-01T02:00:00Z'),
+      ev('StepApproved', '2026-12-01T03:00:00Z'),
+    ])
+    expect(rows.map((r) => r.event.kind)).toEqual(['StepApproved', 'Submitted', 'Accepted', 'Created'])
+    expect(rows.map((r) => r.previousAtUtc)).toEqual(['2026-12-01T03:00:00Z', '2026-12-01T02:00:00Z', '2026-12-01T01:00:00Z', null])
   })
 
   it('ngăn trên địa chỉ trang: giá trị lạ về Chờ tôi xử lý', () => {
@@ -253,6 +266,9 @@ describe('Trình ký văn bản: chi tiết hồ sơ', () => {
     expect(screen.getByRole('button', { name: 'to-trinh.docx' })).toBeInTheDocument()
     expect(screen.getByText('Kính trình (giả lập).')).toBeInTheDocument()
     expect(screen.getByText(/sau mốc trước 1 giờ/)).toBeInTheDocument()
+    const log = screen.getByText('Mới nhất ở trên').closest('.ant-card') as HTMLElement
+    const labels = within(log).getAllByText(/^(Trình ký|Lập hồ sơ trình ký)$/).map((el) => el.textContent)
+    expect(labels).toEqual(['Trình ký', 'Lập hồ sơ trình ký'])
     // Người ký không sửa, không trình, không ban hành.
     for (const name of ['Sửa hồ sơ', 'Trình ký', 'Ghi số, ban hành', 'Hủy hồ sơ', 'Nhận việc']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()

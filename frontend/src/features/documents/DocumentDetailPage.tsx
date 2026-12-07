@@ -18,7 +18,7 @@ import {
 import { PageHeader } from '../../components/PageHeader'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { errorMessage } from '../../utils/formErrors'
-import { docWhere, formatDuration, stepsByRound, useDocSaved } from './documentHelpers'
+import { docWhere, formatDuration, newestFirst, stepsByRound, useDocSaved } from './documentHelpers'
 import { DocFileList, DocFileUpload } from './DocumentFiles'
 import { DocNoteModal, IssueDocModal, SaveDocModal, SubmitDocModal } from './DocumentModals'
 import { DocStatusTag } from './DocumentsPage'
@@ -254,9 +254,9 @@ export function DocumentDetailPage() {
         </div>
       </Card>
 
-      <Card title="Nhật ký trình ký">
+      <Card title="Nhật ký trình ký" extra={<Typography.Text type="secondary">Mới nhất ở trên</Typography.Text>}>
         <Timeline
-          items={doc.events.map((event, index) => ({
+          items={newestFirst(doc.events).map(({ event, previousAtUtc }, index) => ({
             key: index,
             color: EVENT_COLORS[event.kind] ?? 'blue',
             content: (
@@ -268,7 +268,7 @@ export function DocumentDetailPage() {
                 <br />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {formatDateTime(event.atUtc)} · {event.byName}
-                  {index > 0 ? ` · sau mốc trước ${formatDuration(doc.events[index - 1].atUtc, event.atUtc)}` : ''}
+                  {previousAtUtc ? ` · sau mốc trước ${formatDuration(previousAtUtc, event.atUtc)}` : ''}
                 </Typography.Text>
                 {event.note ? <div style={{ whiteSpace: 'pre-wrap' }}>{event.note}</div> : null}
               </>
