@@ -1368,6 +1368,39 @@ Lưu ý:
 - Đổi cặp khóa VAPID thì mọi máy đã bật phải vào **Tài khoản của tôi** bấm **Bật thông báo trên máy này** lại.
 - Tắt thông báo đẩy: xóa hai biến `WebPush__PublicKey`, `WebPush__PrivateKey`, khởi động lại application pool.
 
+### 5.47. Dựng máy chủ ứng dụng Prod mới bằng script (quyết định 99)
+
+Khi đưa Prod lên máy chủ mới (ví dụ mô hình 1 máy ứng dụng + 1 máy SQL Server, UAT giữ nguyên trên máy cũ), script [`dung-may-chu-prod.ps1`](../deploy/iis/dung-may-chu-prod.ps1) trong gói làm thay các bước tay ở mục 5.2, 5.3 và mục 5.46 bước tạo khóa: bật thành phần IIS, cấu hình ARR, tạo thư mục, Application Pool `ConsentApi`/`ConsentWeb` (No Managed Code, AlwaysRunning, không tự tắt, không tự khởi động lại định kỳ), site `ConsentApi` (http `127.0.0.1:5080`) và `ConsentWeb` (https 443, tên miền, SNI, chứng chỉ tìm theo tên miền), biến môi trường của `ConsentApi`. Tên, cổng, thư mục giống môi trường Prod của `cap-nhat-moi-truong.ps1`. **Tên miền là tham số**, script không ghi sẵn tên miền nào.
+
+**Chuẩn bị (làm tay, script kiểm tra và dừng nếu thiếu):**
+
+1. Máy SQL Server: CSDL và tài khoản `consent_app`, `consent_migrator` theo mục 4 (mật khẩu **khác** UAT).
+2. Máy ứng dụng: Windows Server, cài theo thứ tự **ASP.NET Core 10 Hosting Bundle**, **URL Rewrite 2.1**, **ARR 3.0** (script tự bật IIS trước; nếu đã cài Hosting Bundle trước khi có IIS thì chạy lại file cài, chọn *Repair*). Nhập chứng chỉ (.pfx) của tên miền vào *Local Computer → Personal*.
+3. Tải gói, so mã SHA256 (mục 5.1), giải nén vào `C:\Setup` để lấy script.
+
+**Chạy** (Windows PowerShell, *Run as Administrator*, trong thư mục đã giải nén gói):
+
+```powershell
+.\dung-may-chu-prod.ps1 -TenMien <tên miền Prod> -MayChuSql 'tcp:<máy SQL>,1433' -ThuMucPdf D:\ConsentDocuments `
+  -NhatKyUat \\<máy UAT>\C$\Apps\lich-su-cai-dat.csv -Goi C:\Setup\goi-trien-khai-iis-<mã commit>.zip -Sha256 <mã SHA256> `
+  -EmailLienHe <email phòng CNTT>
+```
+
+Script hỏi xác nhận (gõ `DUNG PROD`), rồi:
+
+- **Ba khóa** `Jwt__SigningKey`, `DataProtection__*`: chưa có thì **tạo mới** (bộ sinh số ngẫu nhiên an toàn), hiện **một lần** để chép vào kho mật khẩu và bản niêm phong (mục 3), gõ `DA LUU KHOA` thì xóa màn hình. Đã có thì giữ nguyên; chỉ có một phần thì dừng (không tự tạo khóa có thể làm mất dữ liệu đã mã hóa). Dựng lại máy sau sự cố: thêm `-NhapKhoaCo` để gõ khóa đang dùng.
+- **Chuỗi kết nối**: hỏi mật khẩu `consent_app` (không hiện), **kết nối thử** rồi mới lưu; mật khẩu có `;`, `'`, `"` vẫn đúng. Đã có thì giữ, đặt lại bằng `-DatLaiKetNoi`. SQL Server có chứng chỉ do CA tin cậy cấp: thêm `-ChungChiSqlHopLe`.
+- **Mật khẩu khởi tạo admin** (cài mới): kiểm tra đúng chính sách mật khẩu của phần mềm (từ 10 ký tự, chữ hoa, chữ thường, số, ký tự đặc biệt, không chứa `admin`).
+- Biến không bí mật: `ASPNETCORE_ENVIRONMENT=Production`, `AllowedHosts=<tên miền>;localhost;127.0.0.1`, `ReverseProxy__TrustAllProxies`, `Storage__DocumentsPath`, `Seed__*`. Không đặt `App__EnvironmentLabel` (có sẵn thì dừng).
+- Hỏi và kiểm tra hết rồi mới ghi biến: nhập sai, không kết nối được SQL thì chưa đổi biến nào. Không in mật khẩu; không ghi bí mật ra file.
+- `-NhatKyUat`: UAT và Prod khác máy nên nhật ký `lich-su-cai-dat.csv` của máy mới chưa có dòng UAT; script chép **đúng dòng "cài UAT thành công" của gói này** từ nhật ký máy UAT (không có thì dừng), để `cap-nhat-moi-truong.ps1` vẫn chặn gói chưa qua UAT.
+- `-Goi`, `-Sha256`: gọi `cap-nhat-moi-truong.ps1 -MoiTruong Prod` cài gói (hỏi mật khẩu `consent_migrator`, cập nhật CSDL, lần đầu chép `web.config` mẫu). Không truyền thì cài gói sau bằng script đó.
+- `-EmailLienHe`: khi đã có `Consent.Api.dll`, tạo cặp khóa thông báo đẩy **riêng cho Prod** (mục 5.46), đặt `WebPush__*`, khởi động lại API. Khóa bí mật không in ra.
+
+Chạy lại script nhiều lần được (phần đã có thì giữ). Cuối script in việc còn làm tay: bản ghi DNS, tường lửa cổng 443, đăng nhập `admin` đổi mật khẩu, nhập tên đơn vị. Sau khi đăng nhập được: `.\dung-may-chu-prod.ps1 -XoaMatKhauKhoiTao` (xóa `Seed__AdminPassword`, khởi động lại API).
+
+**Kiểm thử:** `DeployScriptTests` (BOM UTF-8, không dùng `$PSScriptRoot` trong `param()`); các hàm và luồng chạy (cài mới, chạy lại không đổi gì, đổi chứng chỉ, thiếu chứng chỉ, khóa thiếu một phần, nhãn UAT, hủy, SQL lỗi không ghi biến, nhập khóa cũ sai/đúng/trùng, thiếu phần cài tay, tham số sai, chép nhật ký UAT, gọi cài gói, khóa thông báo đẩy, xóa mật khẩu khởi tạo) kiểm tra bằng PowerShell 7 với IIS giả lập: 90 kiểm tra đạt, thử làm hỏng mã 14/14 bị bắt. Script viết cho Windows PowerShell 5.1; lần chạy đầu trên máy thật vẫn cần người theo dõi.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

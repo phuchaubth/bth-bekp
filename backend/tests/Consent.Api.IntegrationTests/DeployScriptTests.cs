@@ -19,7 +19,7 @@ public sealed class DeployScriptTests
 
     /// <summary>Script có trong gói (sao từ deploy/iis trong quy trình đóng gói).</summary>
     private static readonly string[] PackagedScripts =
-        ["cap-nhat-csdl.ps1", "cap-nhat-moi-truong.ps1", "xem-phien-ban.ps1", "xoa-du-lieu-chay-thu.ps1"];
+        ["cap-nhat-csdl.ps1", "cap-nhat-moi-truong.ps1", "dung-may-chu-prod.ps1", "xem-phien-ban.ps1", "xoa-du-lieu-chay-thu.ps1"];
 
     public static TheoryData<string> Scripts()
     {
