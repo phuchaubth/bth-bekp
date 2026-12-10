@@ -198,7 +198,20 @@ Ký chữ ký mẫu (nên làm một lần trước khi bắt đầu xác nhận
 
 *Hình 1.8. Ký chữ ký mẫu rồi bấm **Lưu chữ ký mẫu**.*
 
-Khi đã có chữ ký mẫu, mỗi lần ký xác nhận phiếu bạn chỉ cần bấm nút xác nhận, không phải ký lại (xem mục 2.10). Muốn bỏ chữ ký mẫu, bấm **Xóa** rồi xác nhận. Phiếu đã ký giữ nguyên chữ ký đã ký.
+Hoặc tải ảnh chụp chữ ký (nhanh hơn nếu vẽ bằng chuột khó):
+
+1. Ký bằng bút bi xanh hoặc đen lên một tờ giấy trắng. Chụp thẳng, đủ sáng, chữ ký chiếm phần lớn ảnh (hoặc scan).
+2. Trong phần **Chữ ký mẫu**, bấm **Tải ảnh chữ ký**, rồi **Chọn ảnh** (JPG, PNG hoặc WebP, tối đa 15 MB). Trên điện thoại có thể chụp ngay.
+3. Phần mềm tự xóa nền giấy (kể cả chỗ bị bóng), cắt sát chữ ký và cho xem trước bằng mực xanh như khi in. Nền còn vết bẩn thì kéo **Độ đậm nét** sang trái; nét bị đứt hoặc mờ thì kéo sang phải. Ảnh bị nằm ngang thì bấm **Xoay ảnh**.
+4. Bấm **Lưu chữ ký mẫu**.
+
+<img src="huong-dan-su-dung/08b-tai-anh-chu-ky.png" alt="Hộp tải ảnh chữ ký" width="560">
+
+*Hình 1.8b. Tải ảnh chữ ký: xem trước đã xóa nền, chỉnh độ đậm rồi bấm **Lưu chữ ký mẫu**.*
+
+Chỉ tải ảnh chữ ký của chính bạn: chữ ký mẫu là chữ ký của tài khoản đang đăng nhập. Ảnh gốc không gửi lên máy chủ, chỉ gửi ảnh chữ ký đã xử lý; máy chủ kiểm tra lại như chữ ký vẽ trong khung. Ảnh tải lên thay chữ ký mẫu cũ (vẽ hay ảnh đều thay được nhau).
+
+Khi đã có chữ ký mẫu (vẽ hay tải ảnh), mỗi lần ký xác nhận phiếu bạn chỉ cần bấm nút xác nhận, không phải ký lại (xem mục 2.10). Muốn bỏ chữ ký mẫu, bấm **Xóa** rồi xác nhận. Phiếu đã ký giữ nguyên chữ ký đã ký.
 
 ### 1.6. Đăng xuất
 
@@ -597,7 +610,7 @@ Các bước xác nhận:
 
 1. Mở phiếu. Bấm **Xác nhận: <tên bước>** (bước giữa) hoặc **Xác nhận và hoàn tất** (bước cuối).
 2. Ký trong hộp vừa mở:
-   - nếu đã có chữ ký mẫu: hộp hiện **Ký bằng chữ ký mẫu của bạn**. Không cần ký lại. Muốn ký tay riêng lần này, bấm **Ký tay lần này**;
+   - nếu đã có chữ ký mẫu (vẽ hoặc tải ảnh ở mục 1.5): hộp hiện **Ký bằng chữ ký mẫu của bạn**. Không cần ký lại. Muốn ký tay riêng lần này, bấm **Ký tay lần này**;
    - nếu chưa có chữ ký mẫu: ký vào khung bằng ngón tay, bút cảm ứng hoặc chuột. Nút xác nhận chỉ bấm được sau khi đã ký.
 3. Nếu là bước cuối và quản trị đã bật gắn phiếu với lượt tiếp nhận: chọn lượt tiếp nhận (mục 2.11).
 4. Bấm **Ký và xác nhận** (bước giữa) hoặc **Ký và hoàn tất** (bước cuối).
@@ -1303,7 +1316,7 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 ### 8.6. Chữ ký mẫu
 
-Mỗi nhân viên tự ký chữ ký mẫu của mình ở **Tài khoản của tôi** (mục 1.5). Quản trị không ký thay được. Khi xác nhận phiếu, tài khoản đã có chữ ký mẫu thì ký bằng chữ ký mẫu, không phải vẽ lại. Vẫn chọn **Ký tay lần này** được. Tài khoản chưa có chữ ký mẫu thì vẽ vào khung ký mỗi lần xác nhận. Hãy nhắc nhân viên xác nhận phiếu (tiếp đón, điều dưỡng, bác sĩ) ký chữ ký mẫu trước khi dùng.
+Mỗi nhân viên tự ký hoặc tải ảnh chữ ký mẫu của mình ở **Tài khoản của tôi** (mục 1.5). Quản trị không ký thay, không tải ảnh chữ ký thay được. Khi xác nhận phiếu, tài khoản đã có chữ ký mẫu thì ký bằng chữ ký mẫu, không phải vẽ lại. Vẫn chọn **Ký tay lần này** được. Tài khoản chưa có chữ ký mẫu thì vẽ vào khung ký mỗi lần xác nhận. Hãy nhắc nhân viên xác nhận phiếu (tiếp đón, điều dưỡng, bác sĩ) ký chữ ký mẫu trước khi dùng.
 
 <a id="bao-tri"></a>
 
