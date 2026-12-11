@@ -121,6 +121,18 @@ public interface IConsentTemplateRepository
     void Add(ConsentTemplate template);
 }
 
+/// <summary>Nơi lưu PDF của từng mẫu phiếu trong EMR của HIS (quyết định 101).</summary>
+public interface ITemplateEmrMappingRepository
+{
+    Task<IReadOnlyList<TemplateEmrMapping>> ListAsync(CancellationToken cancellationToken);
+
+    Task<TemplateEmrMapping?> GetByTemplateAsync(Guid templateId, CancellationToken cancellationToken);
+
+    void Add(TemplateEmrMapping mapping);
+
+    void Remove(TemplateEmrMapping mapping);
+}
+
 /// <summary>Mã ký trên điện thoại riêng của người bệnh (quyết định 32).</summary>
 public interface IRemoteSigningLinkRepository
 {

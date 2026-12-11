@@ -24,6 +24,7 @@ import {
   ConsentFormsPage,
   ConsentTemplateDetailPage,
   ConsentTemplatesPage,
+  EmrMappingsPage,
   CriticalDashboardPage,
   CriticalDetailPage,
   CriticalLogbookPage,
@@ -396,6 +397,17 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={Permissions.ConsentsRead}>
             <Lazy>
               <ConsentFormDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        // Quyết định 101: nơi lưu PDF trong EMR theo mẫu phiếu.
+        path: 'mau-phieu/luu-tru-emr',
+        element: (
+          <RequirePermission permission={Permissions.TemplatesRead}>
+            <Lazy>
+              <EmrMappingsPage />
             </Lazy>
           </RequirePermission>
         ),

@@ -26,6 +26,9 @@ export const ConsentFormDetailPage = lazy(() =>
 export const ConsentTemplatesPage = lazy(() =>
   import('../features/templates/ConsentTemplatesPage').then((m) => ({ default: m.ConsentTemplatesPage })),
 )
+export const EmrMappingsPage = lazy(() =>
+  import('../features/templates/EmrMappingsPage').then((m) => ({ default: m.EmrMappingsPage })),
+)
 export const ConsentTemplateDetailPage = lazy(() =>
   import('../features/templates/ConsentTemplateDetailPage').then((m) => ({ default: m.ConsentTemplateDetailPage })),
 )

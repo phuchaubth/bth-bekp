@@ -1702,6 +1702,54 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("ConsentTemplateVersions", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.ConsentTemplates.TemplateEmrMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DocumentTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DocumentTypeId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DocumentTypeName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("FolderGroupName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("FolderId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("FolderName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId")
+                        .IsUnique();
+
+                    b.ToTable("TemplateEmrMappings", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6777,6 +6825,15 @@ namespace Consent.Persistence.Migrations
                 {
                     b.HasOne("Consent.Domain.ConsentTemplates.ConsentTemplate", null)
                         .WithMany("Versions")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Consent.Domain.ConsentTemplates.TemplateEmrMapping", b =>
+                {
+                    b.HasOne("Consent.Domain.ConsentTemplates.ConsentTemplate", null)
+                        .WithMany()
                         .HasForeignKey("TemplateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

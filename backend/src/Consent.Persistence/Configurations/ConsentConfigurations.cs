@@ -10,6 +10,24 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Consent.Persistence.Configurations;
 
+internal sealed class TemplateEmrMappingConfiguration : IEntityTypeConfiguration<TemplateEmrMapping>
+{
+    public void Configure(EntityTypeBuilder<TemplateEmrMapping> builder)
+    {
+        builder.ToTable("TemplateEmrMappings");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.HasIndex(m => m.TemplateId).IsUnique();
+        builder.HasOne<ConsentTemplate>().WithMany().HasForeignKey(m => m.TemplateId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(m => m.DocumentTypeId).HasMaxLength(TemplateEmrMapping.IdMaxLength).IsRequired();
+        builder.Property(m => m.DocumentTypeCode).HasMaxLength(TemplateEmrMapping.CodeMaxLength).IsRequired();
+        builder.Property(m => m.DocumentTypeName).HasMaxLength(TemplateEmrMapping.NameMaxLength).IsRequired();
+        builder.Property(m => m.FolderId).HasMaxLength(TemplateEmrMapping.IdMaxLength).IsRequired();
+        builder.Property(m => m.FolderName).HasMaxLength(TemplateEmrMapping.NameMaxLength).IsRequired();
+        builder.Property(m => m.FolderGroupName).HasMaxLength(TemplateEmrMapping.GroupNameMaxLength);
+    }
+}
+
 internal sealed class ConsentTemplateConfiguration : IEntityTypeConfiguration<ConsentTemplate>
 {
     public void Configure(EntityTypeBuilder<ConsentTemplate> builder)

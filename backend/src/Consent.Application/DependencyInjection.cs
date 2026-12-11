@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<AuditLogService>();
         services.AddScoped<PatientService>();
         services.AddScoped<ConsentTemplateService>();
+        services.AddScoped<EmrMappingService>();
         services.AddScoped<ConsentFormService>();
         services.AddScoped<FormInheritanceService>();
         services.AddScoped<ConsentSigningService>();

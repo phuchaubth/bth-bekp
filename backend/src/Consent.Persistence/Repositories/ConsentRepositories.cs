@@ -11,6 +11,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
 
+internal sealed class TemplateEmrMappingRepository(ConsentDbContext db) : ITemplateEmrMappingRepository
+{
+    public async Task<IReadOnlyList<TemplateEmrMapping>> ListAsync(CancellationToken cancellationToken) =>
+        await db.TemplateEmrMappings.ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<TemplateEmrMapping?> GetByTemplateAsync(Guid templateId, CancellationToken cancellationToken) =>
+        db.TemplateEmrMappings.FirstOrDefaultAsync(m => m.TemplateId == templateId, cancellationToken);
+
+    public void Add(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Add(mapping);
+
+    public void Remove(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Remove(mapping);
+}
+
 internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentTemplateRepository
 {
     public async Task<IReadOnlyList<ConsentTemplate>> ListAsync(bool includeInactive, CancellationToken cancellationToken) =>

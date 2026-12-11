@@ -267,7 +267,7 @@ Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL c�
    | `ASPNETCORE_ENVIRONMENT` | `Production` |
    | `PatientInfo__ConnectionString` | `Server=tcp:SQLHIS,1433;Database=…;User Id=patientinfo_reader;Password=…;Encrypt=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly` |
    | `PatientInfo__Query` | Câu truy vấn ở bước 2 (một dòng) |
-   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery` | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9) |
+   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery`, `PatientInfo__EmrDocumentTypeQuery`, `PatientInfo__EmrFolderQuery` | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9), danh mục EMR (mục 5.48) |
    | `PatientInfo__ApiKeys__0` | Khóa API ngẫu nhiên ≥ 32 ký tự, tạo như `Jwt__SigningKey` ở mục 3 (bộ sinh số ngẫu nhiên an toàn, không dùng `Get-Random`) |
    | `PatientInfo__MaleValues__0`…, `PatientInfo__FemaleValues__0`… | (Tùy chọn) khi cột giới tính không theo mặc định (`Nam/M/Male/1` là Nam, `Nữ/F/Female/0/2` là Nữ). Đặt **cả hai** danh sách, danh sách đặt thay hẳn mặc định. Ví dụ CSDL lưu 0 = Nam, 1 = Nữ: `PatientInfo__MaleValues__0 = 0`, `PatientInfo__FemaleValues__0 = 1`. Cũng có thể đổi ngay trong câu truy vấn: `CASE GioiTinh WHEN 0 THEN N'Nam' WHEN 1 THEN N'Nữ' END AS Gender` |
 
@@ -1400,6 +1400,50 @@ Script hỏi xác nhận (gõ `DUNG PROD`), rồi:
 Chạy lại script nhiều lần được (phần đã có thì giữ). Cuối script in việc còn làm tay: bản ghi DNS, tường lửa cổng 443, đăng nhập `admin` đổi mật khẩu, nhập tên đơn vị. Sau khi đăng nhập được: `.\dung-may-chu-prod.ps1 -XoaMatKhauKhoiTao` (xóa `Seed__AdminPassword`, khởi động lại API).
 
 **Kiểm thử:** `DeployScriptTests` (BOM UTF-8, không dùng `$PSScriptRoot` trong `param()`); các hàm và luồng chạy (cài mới, chạy lại không đổi gì, đổi chứng chỉ, thiếu chứng chỉ, khóa thiếu một phần, nhãn UAT, hủy, SQL lỗi không ghi biến, nhập khóa cũ sai/đúng/trùng, thiếu phần cài tay, tham số sai, chép nhật ký UAT, gọi cài gói, khóa thông báo đẩy, xóa mật khẩu khởi tạo) kiểm tra bằng PowerShell 7 với IIS giả lập: 90 kiểm tra đạt, thử làm hỏng mã 14/14 bị bắt. Script viết cho Windows PowerShell 5.1; lần chạy đầu trên máy thật vẫn cần người theo dõi.
+
+### 5.48. Nơi lưu PDF phiếu trong EMR theo mẫu phiếu (quyết định 101)
+
+Bước đầu của việc gửi PDF phiếu đồng thuận đã ký vào hồ sơ bệnh án điện tử (EMR) của HIS: mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 5.5). Bản này **chưa gửi PDF**: phần gửi theo giờ làm ở bản sau. Kèm migration `AddTemplateEmrMappings` (1 bảng mới, không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
+
+1. **Hai câu truy vấn** (phòng CNTT viết, chạy thử trong SSMS trước; mỗi câu là một `SELECT` hoặc `WITH … SELECT`, không tham số, không quá 2.000 dòng):
+   - `PatientInfo__EmrDocumentTypeQuery`: danh mục loại tài liệu EMR, trả cột `Id`, `Code`, `Name`;
+   - `PatientInfo__EmrFolderQuery`: các nút cây thư mục EMR của **hồ sơ ngoại trú**, trả cột `Id`, `Name`, `GroupName` (mã nhóm của nút, nếu HIS có), `ParentId` (nút cha; trống hoặc `0` là nút gốc), `Level`, `SortOrder` (bốn cột sau có thể để `NULL`).
+
+   Ví dụ (tên bảng/cột thay theo CSDL thật):
+
+   ```sql
+   SELECT MaLoai AS Id, KyHieu AS Code, TenLoai AS Name FROM dbo.BANG_LOAI_TAI_LIEU_EMR WHERE HoatDong = 1
+   SELECT MaNut AS Id, TenNut AS Name, Nhom AS GroupName, MaNutCha AS ParentId, CapNut AS Level, ThuTu AS SortOrder
+   FROM dbo.BANG_CAY_THU_MUC_EMR WHERE LoaiHoSo = N'NGOAITRU'
+   ```
+
+   **Quyền đọc:** cấp `SELECT` cho `patientinfo_reader` trên hai bảng/view này (xem phần *Nơi lưu PDF trong EMR* cuối `deploy\sql\04-patientinfo-reader.sql`); thiếu quyền thì bước 3 báo `(503)`.
+2. **Đặt biến** cho Application Pool `PatientInfoApi` (hàm `Set-PoolEnv` ở mục 5.5 bước 4), thay `PatientInfoApi` bằng bản trong gói như mục 5.4 bước 5:
+
+   ```powershell
+   $emrTypeQuery = @'
+   <dán câu truy vấn loại tài liệu đã chạy thử>
+   '@
+   $emrFolderQuery = @'
+   <dán câu truy vấn cây thư mục đã chạy thử>
+   '@
+   Set-PoolEnv PatientInfoApi 'PatientInfo__EmrDocumentTypeQuery' (($emrTypeQuery -replace '\s+', ' ').Trim())
+   Set-PoolEnv PatientInfoApi 'PatientInfo__EmrFolderQuery' (($emrFolderQuery -replace '\s+', ' ').Trim())
+   Restart-WebAppPool PatientInfoApi
+   ```
+
+3. **Kiểm tra** (chỉ in danh mục, không có thông tin người bệnh):
+
+   ```powershell
+   $key = (Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "system.applicationHost/applicationPools/add[@name='PatientInfoApi']/environmentVariables/add[@name='PatientInfo__ApiKeys__0']").value
+   $t = Invoke-RestMethod -Uri http://127.0.0.1:5081/api/v1/emr/document-types -Headers @{ 'X-Api-Key' = $key }
+   $f = Invoke-RestMethod -Uri http://127.0.0.1:5081/api/v1/emr/folders -Headers @{ 'X-Api-Key' = $key }
+   $t.items.Count; $f.items.Count
+   $f.items | Format-Table id, name, groupName, parentId
+   ```
+
+   `(404)`: `PatientInfoApi` còn bản cũ. `(501)`: chưa đặt biến tương ứng. `(503)`: câu truy vấn lỗi hoặc thiếu quyền đọc. `(422)`: hơn 2.000 dòng, cần lọc lại.
+4. **Chọn nơi lưu:** tài khoản có quyền *Quản lý mẫu phiếu* vào *Phiếu đồng thuận → Mẫu phiếu*, bấm **Lưu trữ EMR** (nút chỉ hiện khi đã kết nối API thông tin người bệnh). Mỗi mẫu bấm **Chọn nơi lưu**, chọn loại tài liệu và nút cây rồi **Lưu**; máy chủ kiểm tra lại với danh mục HIS lúc lưu và lưu kèm mã, tên. Bấm **Bỏ** để bỏ nơi lưu. Mỗi thay đổi ghi nhật ký hệ thống. HIS không trả lời thì hộp chọn báo lỗi, danh sách đã chọn vẫn xem được.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

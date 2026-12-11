@@ -142,6 +142,9 @@ public static class DependencyInjection
         services.AddSingleton<IDepartmentSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
             ? ActivatorUtilities.CreateInstance<ApiDepartmentSource>(sp)
             : new DisabledDepartmentSource());
+        services.AddSingleton<IEmrCatalogSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
+            ? ActivatorUtilities.CreateInstance<ApiEmrCatalogSource>(sp)
+            : new DisabledEmrCatalogSource());
 
         return services;
     }

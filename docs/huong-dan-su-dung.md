@@ -1037,6 +1037,16 @@ Từ lúc này, phiếu mới dùng phiên bản vừa phát hành. Phiên bản
 
 **Thêm mẫu phiếu**: bấm **Thêm mẫu phiếu**, nhập **Mã mẫu** (in ở góc phiếu), **Tên mẫu**, chọn **Vai trò xác nhận phía bệnh viện**, bấm **Tạo**. Phần mềm tạo phiên bản nháp 1. Soạn nội dung (mục 5.4), cấu hình ký (mục 5.5) rồi phát hành.
 
+### 5.8. Nơi lưu PDF phiếu trong EMR (Lưu trữ EMR)
+
+Chỉ có khi phần mềm đã kết nối HIS (API thông tin người bệnh). Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** trong hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS; PDF phiếu đã ký của mẫu đó sẽ được gửi vào đúng chỗ này. Mẫu chưa chọn thì phiếu chưa gửi được vào EMR.
+
+1. Ở trang **Mẫu phiếu**, bấm **Lưu trữ EMR**. Bảng liệt kê mọi mẫu (cả mẫu ngừng sử dụng) với loại tài liệu, nút cây đã chọn; khung vàng báo số mẫu đang dùng chưa chọn.
+2. Bấm **Chọn nơi lưu** (hoặc **Đổi**) ở dòng của mẫu. Chọn **Loại tài liệu EMR** (gõ mã hoặc tên để tìm) và **Nút cây thư mục EMR** (cây như trên HIS, gõ tên để tìm), bấm **Lưu**. Danh mục lấy trực tiếp từ HIS mỗi lần mở hộp; HIS không trả lời thì hộp báo lỗi, bấm **Thử lại**.
+3. Bấm **Bỏ** để bỏ nơi lưu của mẫu.
+
+Chỉ tài khoản có quyền *Quản lý mẫu phiếu* chọn hoặc bỏ được; tài khoản chỉ xem mẫu phiếu thấy bảng nhưng không có nút. Mỗi lần chọn, bỏ ghi vào nhật ký hệ thống.
+
 ---
 
 <a id="bao-cao"></a>
