@@ -46,6 +46,15 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
     private const string DepartmentQuery =
         "SELECT MaKhoa AS Code, TenKhoa AS Name FROM dbo.KhoaPhong WHERE HoatDong = 1";
 
+    /// <summary>Danh mục loại tài liệu EMR (quyết định 101): chỉ các loại phần mềm phiếu được gửi vào.</summary>
+    private const string EmrDocumentTypeQuery =
+        "SELECT MaLoai AS Id, KyHieu AS Code, TenLoai AS Name FROM dbo.LoaiTaiLieuEmr WHERE MaLoai IN (14, 7)";
+
+    /// <summary>Cây thư mục EMR (quyết định 101): nút ngoại trú đang dùng.</summary>
+    private const string EmrFolderQuery =
+        "SELECT MaNut AS Id, TenNut AS Name, Nhom AS GroupName, NutCha AS ParentId, Cap AS Level, ThuTu AS SortOrder " +
+        "FROM dbo.CayEmr WHERE DangDung = 1 AND (PhanLoai = 0 OR PhanLoai IS NULL)";
+
     private static readonly string SqlServerImage =
         Environment.GetEnvironmentVariable("CONSENT_TEST_SQL_IMAGE") is { Length: > 0 } image ? image : "mcr.microsoft.com/mssql/server:2025-latest";
 
@@ -101,6 +110,16 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                 INSERT INTO dbo.KhoaPhong VALUES
                     (N'K01', N'Khoa Khám bệnh (giả lập)', 1), (N'K02', N' Khoa Nội tổng hợp (giả lập) ', 1),
                     (N'K99', N'Khoa đã giải thể (giả lập)', 0), (N' k03 ', NULL, 1);
+                CREATE TABLE dbo.LoaiTaiLieuEmr (MaLoai int PRIMARY KEY, KyHieu nvarchar(30), TenLoai nvarchar(200));
+                INSERT INTO dbo.LoaiTaiLieuEmr VALUES
+                    (14, N'DEMO', N'Phiếu mẫu (giả lập)'), (7, N' PCD ', NULL), (9, N'KHAC', N'Loại không gửi (giả lập)');
+                CREATE TABLE dbo.CayEmr (MaNut int PRIMARY KEY, TenNut nvarchar(200), Nhom nvarchar(30), NutCha int, Cap int,
+                    ThuTu int, PhanLoai int NULL, DangDung bit);
+                INSERT INTO dbo.CayEmr VALUES
+                    (40, N'Hồ sơ ngoại trú (giả lập)', NULL, 0, 1, 1, 0, 1),
+                    (43, N'Phiếu đồng thuận (giả lập)', N'PK', 40, 2, 2, NULL, 1),
+                    (42, N'Hồ sơ nội trú (giả lập)', N'HS', 0, 1, 1, 1, 1),
+                    (44, N'Nút ngừng dùng (giả lập)', N'PK', 40, 2, 3, 0, 0);
                 """,
                 source);
             await setup.ExecuteNonQueryAsync();
@@ -115,6 +134,8 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
             ["PatientInfo:EncounterQuery"] = EncounterQuery,
             ["PatientInfo:DailyStatisticsQuery"] = DailyStatisticsQuery,
             ["PatientInfo:DepartmentQuery"] = DepartmentQuery,
+            ["PatientInfo:EmrDocumentTypeQuery"] = EmrDocumentTypeQuery,
+            ["PatientInfo:EmrFolderQuery"] = EmrFolderQuery,
             ["PatientInfo:ApiKeys:0"] = ApiKey,
         });
         var app = _app = PatientInfoProgram.Build(builder);
@@ -387,6 +408,112 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
             Assert.Equal(rows, body.GetProperty("items").GetArrayLength());
         }
 
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task EmrDocumentTypes_ReturnTheConfiguredTypes_WithTheCodeAsAMissingName()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/emr/document-types");
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("items").EnumerateArray()
+            .Select(i => (i.GetProperty("id").GetString(), i.GetProperty("code").GetString(), i.GetProperty("name").GetString()))
+            .OrderBy(i => i.Item1, StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal([("14", "DEMO", "Phiếu mẫu (giả lập)"), ("7", "PCD", "PCD")], items);
+    }
+
+    [Fact]
+    public async Task EmrFolders_ReturnTheActiveOutpatientNodes_WithTheirParents()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/emr/folders");
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("items").EnumerateArray()
+            .Select(i => (
+                i.GetProperty("id").GetString(),
+                i.GetProperty("name").GetString(),
+                i.GetProperty("groupName").GetString(),
+                i.GetProperty("parentId").GetString(),
+                i.GetProperty("level").GetInt32()))
+            .OrderBy(i => i.Item1, StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(
+            [("40", "Hồ sơ ngoại trú (giả lập)", null, null, 1), ("43", "Phiếu đồng thuận (giả lập)", "PK", "40", 2)],
+            items);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/emr/document-types")]
+    [InlineData("/api/v1/emr/folders")]
+    public async Task EmrCatalogs_RequireAValidApiKey(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("X-Api-Key", "khoa-sai-gia-lap-chi-dung-trong-kiem-thu-0002");
+
+        using var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.DoesNotContain("giả lập", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/emr/document-types", PatientInfoProgram.MaxEmrCatalogRows, HttpStatusCode.OK)]
+    [InlineData("/api/v1/emr/folders", PatientInfoProgram.MaxEmrCatalogRows + 1, HttpStatusCode.UnprocessableEntity)]
+    public async Task EmrCatalogs_OverTheLimit_AreRefused_NotTruncated(string path, int rows, HttpStatusCode expected)
+    {
+        var numbers = $"SELECT TOP ({rows}) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_objects a CROSS JOIN sys.all_objects b";
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PatientInfo:ConnectionString"] = _connectionString,
+            ["PatientInfo:Query"] = "SELECT MaBN AS PatientCode FROM dbo.BenhNhan WHERE MaBN = @PatientCode",
+            ["PatientInfo:EmrDocumentTypeQuery"] = $"SELECT n AS Id, CONCAT(N'L', n) AS Code FROM ({numbers}) t",
+            ["PatientInfo:EmrFolderQuery"] = $"SELECT n AS Id, CONCAT(N'Nút giả lập ', n) AS Name FROM ({numbers}) t",
+            ["PatientInfo:ApiKeys:0"] = ApiKey,
+        });
+        await using var app = PatientInfoProgram.Build(builder);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(expected, response.StatusCode);
+        await app.StopAsync();
+    }
+
+    [Theory]
+    [InlineData("/api/v1/emr/document-types")]
+    [InlineData("/api/v1/emr/folders")]
+    public async Task EmrCatalogs_WithoutAConfiguredQuery_AreNotImplemented(string path)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PatientInfo:ConnectionString"] = "Server=khong-dung.gia-lap.local;Database=BenhVienGiaLap",
+            ["PatientInfo:Query"] = "SELECT MaBN AS PatientCode FROM dbo.BenhNhan WHERE MaBN = @PatientCode",
+            ["PatientInfo:ApiKeys:0"] = ApiKey,
+        });
+        await using var app = PatientInfoProgram.Build(builder);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
         await app.StopAsync();
     }
 

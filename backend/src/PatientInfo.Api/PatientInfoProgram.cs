@@ -41,6 +41,8 @@ public static partial class PatientInfoProgram
                 "PatientInfo:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidDepartmentQuery,
                 "PatientInfo:DepartmentQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
+            .Validate(o => o.HasValidEmrQueries,
+                "PatientInfo:EmrDocumentTypeQuery và PatientInfo:EmrFolderQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
             .Validate(o => o.QueryTimeoutSeconds is >= 1 and <= 60, "PatientInfo:QueryTimeoutSeconds phải trong khoảng 1–60 giây.")
             .Validate(o => o.HasUnambiguousGenderValues,
                 "Giá trị giới tính bị trùng giữa Nam và Nữ: đặt cả PatientInfo__MaleValues__0… và PatientInfo__FemaleValues__0… (danh sách đặt thay hẳn mặc định).")
@@ -49,6 +51,7 @@ public static partial class PatientInfoProgram
         builder.Services.AddSingleton<EncounterRepository>();
         builder.Services.AddSingleton<DailyStatisticsRepository>();
         builder.Services.AddSingleton<DepartmentRepository>();
+        builder.Services.AddSingleton<EmrCatalogRepository>();
         builder.Services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -67,6 +70,8 @@ public static partial class PatientInfoProgram
         app.MapPost("/api/v1/encounters/search", SearchEncountersAsync);
         app.MapPost("/api/v1/daily-statistics", GetDailyStatisticsAsync);
         app.MapGet("/api/v1/departments", GetDepartmentsAsync);
+        app.MapGet("/api/v1/emr/document-types", GetEmrDocumentTypesAsync);
+        app.MapGet("/api/v1/emr/folders", GetEmrFoldersAsync);
         return app;
     }
 
@@ -227,6 +232,71 @@ public static partial class PatientInfoProgram
         catch (SqlException ex)
         {
             logger.LogWarning("Lỗi CSDL khi lấy danh mục khoa/phòng (mã lỗi SQL {Number}).", ex.Number);
+            return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>Số dòng nhiều nhất của mỗi danh mục EMR trả về một lần.</summary>
+    public const int MaxEmrCatalogRows = 2000;
+
+    /// <summary>Danh mục loại tài liệu EMR của HIS (quyết định 101).</summary>
+    internal static Task<IResult> GetEmrDocumentTypesAsync(
+        EmrCatalogRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken) =>
+        ListEmrCatalogAsync(
+            options.Value.HasEmrDocumentTypeQuery,
+            "PatientInfo__EmrDocumentTypeQuery",
+            "loại tài liệu EMR",
+            ct => repository.ListDocumentTypesAsync(MaxEmrCatalogRows + 1, ct),
+            loggerFactory.CreateLogger("PatientInfo.EmrDocumentTypes"),
+            cancellationToken);
+
+    /// <summary>Các nút cây thư mục EMR của HIS (quyết định 101).</summary>
+    internal static Task<IResult> GetEmrFoldersAsync(
+        EmrCatalogRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken) =>
+        ListEmrCatalogAsync(
+            options.Value.HasEmrFolderQuery,
+            "PatientInfo__EmrFolderQuery",
+            "cây thư mục EMR",
+            ct => repository.ListFoldersAsync(MaxEmrCatalogRows + 1, ct),
+            loggerFactory.CreateLogger("PatientInfo.EmrFolders"),
+            cancellationToken);
+
+    private static async Task<IResult> ListEmrCatalogAsync<T>(
+        bool configured,
+        string setting,
+        string label,
+        Func<CancellationToken, Task<IReadOnlyList<T>>> list,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (!configured)
+        {
+            return Results.Problem($"Chưa cấu hình truy vấn {label} ({setting}).", statusCode: StatusCodes.Status501NotImplemented);
+        }
+
+        try
+        {
+            var items = await list(cancellationToken).ConfigureAwait(false);
+            if (items.Count > MaxEmrCatalogRows)
+            {
+                logger.LogWarning("Danh mục {Label} có hơn {Max} dòng.", label, MaxEmrCatalogRows);
+                return Results.Problem(
+                    $"Câu truy vấn {label} trả về hơn {MaxEmrCatalogRows} dòng: lọc bớt bằng WHERE.",
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+
+            logger.LogInformation("Lấy danh mục {Label}: {Count} dòng", label, items.Count);
+            return Results.Ok(new { items });
+        }
+        catch (SqlException ex)
+        {
+            logger.LogWarning("Lỗi CSDL khi lấy danh mục {Label} (mã lỗi SQL {Number}).", label, ex.Number);
             return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

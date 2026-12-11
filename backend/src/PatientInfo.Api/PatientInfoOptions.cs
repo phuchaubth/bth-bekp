@@ -49,6 +49,20 @@ public sealed class PatientInfoOptions
     public string? DepartmentQuery { get; set; }
 
     /// <summary>
+    /// Tùy chọn (quyết định 101): câu SELECT trả về <b>danh mục loại tài liệu EMR</b> của HIS, không tham số. Tên cột kết quả:
+    /// Id (ID loại tài liệu), Code (mã loại), Name (tên loại). Chỉ lấy các loại phần mềm phiếu được gửi vào (lọc bằng WHERE).
+    /// Để trống thì API không có chức năng này.
+    /// </summary>
+    public string? EmrDocumentTypeQuery { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 101): câu SELECT trả về <b>các nút cây thư mục EMR</b> của HIS (hiện chỉ hồ sơ ngoại trú), không
+    /// tham số. Tên cột kết quả: Id (ID nút), Name (tên nút), GroupName (nhóm, ghép vào mã cha của bản đính kèm), ParentId
+    /// (nút cha, trống hoặc 0 là gốc), Level (cấp), SortOrder (thứ tự). Để trống thì API không có chức năng này.
+    /// </summary>
+    public string? EmrFolderQuery { get; set; }
+
+    /// <summary>
     /// Các khóa API được phép gọi (mỗi phần mềm một khóa, đổi khóa không gián đoạn bằng cách thêm khóa mới rồi bỏ khóa cũ):
     /// biến môi trường <c>PatientInfo__ApiKeys__0</c>, <c>PatientInfo__ApiKeys__1</c>…
     /// </summary>
@@ -103,6 +117,15 @@ public sealed class PatientInfoOptions
 
     /// <summary>Câu truy vấn danh mục khoa/phòng (nếu đặt): một câu SELECT, không cần tham số.</summary>
     public bool HasValidDepartmentQuery => !HasDepartmentQuery || IsSingleSelect(DepartmentQuery, out _);
+
+    public bool HasEmrDocumentTypeQuery => !string.IsNullOrWhiteSpace(EmrDocumentTypeQuery);
+
+    public bool HasEmrFolderQuery => !string.IsNullOrWhiteSpace(EmrFolderQuery);
+
+    /// <summary>Hai câu truy vấn danh mục EMR (nếu đặt): mỗi câu là một câu SELECT, không cần tham số.</summary>
+    public bool HasValidEmrQueries =>
+        (!HasEmrDocumentTypeQuery || IsSingleSelect(EmrDocumentTypeQuery, out _))
+        && (!HasEmrFolderQuery || IsSingleSelect(EmrFolderQuery, out _));
 
     private static bool IsSingleSelect(string? value, out string query)
     {
