@@ -514,15 +514,15 @@ public sealed class ConsentPdfRendererTests
         Assert.DoesNotContain("PHẦN I", englishSection);
         Assert.DoesNotContain("Ký lúc", englishSection);
 
-        // Quyết định 112: lựa chọn quốc tịch ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai bản (như màn hình).
+        // Quyết định 112 chỉ đổi màn hình: PDF in lựa chọn quốc tịch nguyên chữ của từng bản như mẫu.
         var vietnameseNationality = SectionText(vietnameseSection).Split('\n').Single(l => l.Contains("Quốc tịch", StringComparison.Ordinal));
         Assert.Contains("☒ Việt Nam", vietnameseNationality, StringComparison.Ordinal);
-        Assert.Contains("☐ Other, specify", vietnameseNationality, StringComparison.Ordinal);
-        Assert.DoesNotContain("Khác", vietnameseNationality, StringComparison.Ordinal);
+        Assert.Contains("☐ Khác, ghi rõ", vietnameseNationality, StringComparison.Ordinal);
+        Assert.DoesNotContain("Other", vietnameseNationality, StringComparison.Ordinal);
         var englishNationality = englishSection.Split('\n').Single(l => l.Contains("Nationality", StringComparison.Ordinal));
-        Assert.Contains("☐ Việt Nam", englishNationality, StringComparison.Ordinal);
+        Assert.Contains("☐ Vietnam", englishNationality, StringComparison.Ordinal);
         Assert.Contains("☒ Other, specify: Nhật Bản (giả lập)", englishNationality, StringComparison.Ordinal);
-        Assert.DoesNotContain("Vietnam", englishNationality, StringComparison.Ordinal);
+        Assert.DoesNotContain("Việt Nam", englishNationality, StringComparison.Ordinal);
 
         var bytes = new MigraDocConsentPdfRenderer().Render(document);
         if (Environment.GetEnvironmentVariable("CONSENT_PDF_OUT") is { Length: > 0 } output)

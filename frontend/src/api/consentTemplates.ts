@@ -165,7 +165,7 @@ const shownVersions = new WeakMap<TemplateDefinition, Partial<Record<FormLanguag
 /**
  * Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. Quyết định 112: ở câu chọn
  * ngôn ngữ (`languageBy`, ví dụ quốc tịch) mỗi lựa chọn ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai bản ("Việt Nam",
- * "Other, specify"), cùng quy tắc với PDF (TemplateDefinition.PrintedVersions). Kết quả được giữ lại theo định nghĩa để
+ * "Other, specify"). Chỉ màn hình (form); PDF in nguyên chữ của từng bản như mẫu. Kết quả được giữ lại theo định nghĩa để
  * mỗi lần vẽ lại trả cùng một đối tượng.
  */
 export function inLanguage(definition: TemplateDefinition, language: FormLanguage): TemplateDefinition {
