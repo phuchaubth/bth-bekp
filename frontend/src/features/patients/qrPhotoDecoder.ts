@@ -1,4 +1,4 @@
-import { BinaryBitmap, DecodeHintType, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
+import { BinaryBitmap, DecodeHintType, GlobalHistogramBinarizer, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
 import { detectQr, nativeQrDetector } from './nativeQrDetector'
 import { decodeHidingFinders } from './qrFinderRetry'
 
@@ -58,9 +58,16 @@ export function photoRegions(width: number, height: number): PhotoRegion[] {
 
 const hints = new Map<DecodeHintType, unknown>([[DecodeHintType.TRY_HARDER, true]])
 
-/** Đọc mã QR trên ảnh xám (mỗi điểm ảnh một byte độ sáng); null nếu không đọc được. */
+/**
+ * Đọc mã QR trên ảnh xám (mỗi điểm ảnh một byte độ sáng); null nếu không đọc được. Thử tách đen trắng theo từng vùng nhỏ
+ * (mặc định), không được thì theo ngưỡng chung của cả ảnh: ảnh mờ, tương phản thấp đọc được thêm (quyết định 109).
+ */
 export function decodeGray(gray: Uint8ClampedArray, width: number, height: number): string | null {
-  const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(gray, width, height)))
+  const source = new RGBLuminanceSource(gray, width, height)
+  return decodeBitmap(new BinaryBitmap(new HybridBinarizer(source))) ?? decodeBitmap(new BinaryBitmap(new GlobalHistogramBinarizer(source)))
+}
+
+function decodeBitmap(bitmap: BinaryBitmap): string | null {
   try {
     return new QRCodeReader().decode(bitmap, hints).getText()
   } catch {

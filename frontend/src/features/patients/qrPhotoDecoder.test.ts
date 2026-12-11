@@ -6,15 +6,15 @@ import { decodeGray, photoRegions, toGray } from './qrPhotoDecoder'
 const QR = '079090000999||Tran Van Gia Lap|15081990|Nam|So 5 Duong Thu Nghiem, Phuong Mau|10102022'
 
 /** Ảnh xám `width`×`height` nền trắng, mã QR `scale` điểm ảnh mỗi ô đặt tại (`left`, `top`). */
-function photo(width: number, height: number, left: number, top: number, scale: number): Uint8ClampedArray {
+function photo(width: number, height: number, left: number, top: number, scale: number, dark = 20, light = 235): Uint8ClampedArray {
   const matrix = QRCodeEncoder.encode(QR, QRCodeDecoderErrorCorrectionLevel.M).getMatrix()
-  const pixels = new Uint8ClampedArray(width * height).fill(235)
+  const pixels = new Uint8ClampedArray(width * height).fill(light)
   for (let y = 0; y < matrix.getHeight(); y++) {
     for (let x = 0; x < matrix.getWidth(); x++) {
       if (matrix.get(x, y) === 1) {
         for (let dy = 0; dy < scale; dy++) {
           const row = (top + y * scale + dy) * width
-          pixels.fill(20, row + left + x * scale, row + left + (x + 1) * scale)
+          pixels.fill(dark, row + left + x * scale, row + left + (x + 1) * scale)
         }
       }
     }
@@ -22,9 +22,30 @@ function photo(width: number, height: number, left: number, top: number, scale: 
   return pixels
 }
 
+/** Làm mờ nhẹ (trung bình 3×3 điểm ảnh), như ảnh hơi lệch nét. */
+function blur(pixels: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(pixels)
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      let sum = 0
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          sum += pixels[(y + dy) * width + x + dx]
+        }
+      }
+      out[y * width + x] = sum / 9
+    }
+  }
+  return out
+}
+
 describe('Đọc mã QR từ ảnh chụp (quyết định 106)', () => {
   it('đọc được mã nhỏ nằm lệch khỏi giữa ảnh', () => {
     expect(decodeGray(photo(900, 700, 520, 90, 4), 900, 700)).toBe(QR)
+  })
+
+  it('ảnh mờ, tương phản thấp (thẻ tối, lóa): tách đen trắng theo ngưỡng chung của cả ảnh vẫn đọc được (quyết định 109)', () => {
+    expect(decodeGray(blur(photo(400, 300, 60, 40, 4, 110, 150), 400, 300), 400, 300)).toBe(QR)
   })
 
   it('ảnh không có mã: trả null, không báo lỗi', () => {

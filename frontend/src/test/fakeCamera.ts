@@ -55,9 +55,22 @@ export class FakeQrReader {
     this.options = options
   }
 
+  /** Ảnh đen trắng đã đọc qua `decodeBitmap` (cách tách ngưỡng chung khi đọc khung hình không được). */
+  readonly decodedBitmaps: unknown[] = []
+  /** Đặt true để đọc khung hình (`decodeFromCanvas`) không ra mã. */
+  canvasFails = false
+
   decodeFromCanvas(canvas: HTMLCanvasElement) {
     this.decodedCanvases.push(canvas)
+    if (this.canvasFails) {
+      throw new Error('Không thấy mã')
+    }
     return { getText: () => `khung ${this.decodedCanvases.length}` }
+  }
+
+  decodeBitmap(bitmap: unknown) {
+    this.decodedBitmaps.push(bitmap)
+    return { getText: () => 'ảnh đen trắng' }
   }
 
   decodeFromConstraints(constraints: MediaStreamConstraints, video: HTMLVideoElement, callback: DecodeCallback) {
@@ -87,7 +100,16 @@ export class FakeQrReader {
 }
 
 /** Thay thư viện đọc mã trong test: `vi.mock('@zxing/browser', () => import('../../test/fakeCamera').then((m) => m.fakeZxing))`. */
-export const fakeZxing = { BrowserQRCodeReader: FakeQrReader }
+/** Nguồn độ sáng giả từ khung hình (thư viện thật đọc điểm ảnh của canvas). */
+class FakeCanvasLuminanceSource {
+  readonly canvas: HTMLCanvasElement
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+  }
+}
+
+export const fakeZxing = { BrowserQRCodeReader: FakeQrReader, HTMLCanvasElementLuminanceSource: FakeCanvasLuminanceSource }
 
 /**
  * jsdom không có camera: giả lập `navigator.mediaDevices` như trang chạy HTTPS, với các thiết bị cho trước, và quyền camera
