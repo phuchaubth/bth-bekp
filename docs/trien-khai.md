@@ -211,6 +211,14 @@ Trước khi cài, giải nén gói rồi chạy `xem-phien-ban.ps1` để biế
 
 **Khi bản mới đổi định nghĩa một mẫu khởi tạo sẵn** (ví dụ TTNB in theo bản giấy QT-KNGT/BM03, quyết định 33): máy chủ đang chạy vẫn giữ phiên bản mẫu cũ, nên sau khi cài gói, người quản lý mẫu vào **Mẫu phiếu → mẫu đó → Tạo phiên bản mới**, mở thẻ **Soạn định nghĩa (JSON)**, dán đè bằng nội dung file `backend/src/Consent.Application/ConsentTemplates/Defaults/<mã mẫu>.json` của bản mới, bấm **Lưu phiên bản nháp** rồi **Phát hành**. Phải cài gói trước: bản cũ không biết các tùy chọn mới và sẽ bỏ mất chúng khi lưu. Phiếu đã lập giữ phiên bản cũ; PDF đã ký giữ nguyên. Quyết định 43 (18/11/2026) đổi hai mẫu `QT-KNGT-BM10` và `TUVAN-CONGTT`: làm như trên cho từng mẫu. Phiên bản mới của `TUVAN-CONGTT` không còn bước xác nhận "Người tư vấn" (Tiếp đón): người tư vấn là người xác nhận cuối, nên kiểm tra **Sửa thông tin mẫu → vai trò xác nhận cuối** (mặc định Điều dưỡng). Vai trò này áp dụng ngay cho cả phiếu tư vấn đang chờ xác nhận theo phiên bản cũ, nên đổi khi các phiếu đó đã xong. Cấu hình ký đã sửa trên phiên bản cũ (nếu có) cần sửa lại trên phiên bản mới.
 
+**Thay bốn mẫu cũ bằng Phiếu đăng ký khám bệnh ngoại trú (quyết định 104).** Gói có quyết định 104 chỉ khởi tạo mẫu
+`QT-KNGT-BM03` (bản tiếng Việt kèm bản tiếng Anh); lần khởi động đầu tiên sau khi cài, mẫu này được tạo ở dạng **nháp**.
+Bốn mẫu cũ không bị xóa (giữ phiếu đã ký). Sau khi cài gói: (1) *Mẫu phiếu* → mở `QT-KNGT-BM03` → *Xem trước* (đổi
+*Tiếng Việt / English* để xem hai bản) → **Phát hành**; (2) mở lần lượt `QT-KNGT-BM02`, `TTNB-NGOAITRU`, `QT-KNGT-BM10`,
+`TUVAN-CONGTT` → *Sửa thông tin mẫu* → bỏ chọn **Đang sử dụng** → Lưu (mẫu ngừng sử dụng không còn trong danh sách lập
+phiếu, phiếu cũ vẫn xem và tải PDF được); (3) *Quản trị → Cấu hình hệ thống → Kiosk người bệnh tự làm phiếu*: bỏ các mẫu cũ,
+chọn `QT-KNGT-BM03`; (4) nếu dùng bộ phiếu, sửa bộ phiếu cho chỉ còn mẫu mới.
+
 ### 5.5. API thông tin người bệnh (tùy chọn, quyết định 22)
 
 Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL của bệnh viện (HIS) theo mã người bệnh hoặc CCCD. Phần mềm phiếu đồng thuận **chỉ gọi API này**, không giữ chuỗi kết nối CSDL bệnh viện. Không cài thì phần mềm vẫn chạy bình thường (nhập tay/quét CCCD).

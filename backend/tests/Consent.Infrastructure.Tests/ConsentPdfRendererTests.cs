@@ -158,7 +158,7 @@ public sealed class ConsentPdfRendererTests
     /// <summary>Phiếu theo mẫu thật của bệnh viện, dữ liệu giả lập đầy đủ, khoa "Khoa Khám bệnh".</summary>
     private static ConsentPdfDocument HospitalDocument(string code)
     {
-        var definition = TemplateDefinitionValidator.Parse(DefaultConsentTemplates.All.Single(t => t.Code == code).ContentJson).Definition!;
+        var definition = TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get(code).ContentJson).Definition!;
         var evaluation = FormDataEvaluator.Evaluate(definition, HospitalData(code));
         Assert.True(evaluation.IsValid, string.Join("; ", evaluation.Errors.Select(e => $"{e.Key}: {string.Join(",", e.Value)}")));
         return new ConsentPdfDocument(
@@ -458,6 +458,76 @@ public sealed class ConsentPdfRendererTests
         }
 
         Assert.Equal(1, PageCount(bytes));
+    }
+
+    /// <summary>
+    /// Quyết định 104: mẫu có bản tiếng Anh in bản tiếng Việt rồi bản tiếng Anh (phần MigraDoc riêng, sang trang mới), cùng dữ
+    /// liệu và chữ ký; phần hệ thống tự in của bản tiếng Anh (dòng ngày tháng, trạng thái ký, chân trang) bằng tiếng Anh.
+    /// </summary>
+    [Fact]
+    public void OutpatientRegistration_PrintsVietnameseThenEnglish()
+    {
+        var signature = SignatureImage.Normalize(TestPng.Signature());
+        var vietnam = TimeSpan.FromHours(7);
+        var document = HospitalDocument("QT-KNGT-BM03") with
+        {
+            PatientSignature = new ConsentPdfSignature(signature.Png!, new DateTimeOffset(2026, 11, 11, 9, 30, 0, vietnam)),
+            HospitalConfirmation = new ConsentPdfConfirmation("Nhân viên giả lập", "Tiếp đón", new DateTimeOffset(2026, 11, 11, 9, 32, 0, vietnam)) { ImagePng = signature.Png },
+        };
+
+        var layout = MigraDocConsentPdfRenderer.Build(document);
+        Assert.Equal(2, layout.Sections.Count);
+        var vietnamese = SectionText(layout.Sections[0]);
+        var english = SectionText(layout.Sections[1]);
+        Assert.Contains("PHẦN I. ĐĂNG KÝ THÔNG TIN", vietnamese);
+        Assert.Contains("PHẦN II. TƯ VẤN", vietnamese);
+        Assert.Contains("Thành phố Hồ Chí Minh, ngày 11 tháng 11 năm 2026", vietnamese);
+        Assert.Contains("Ký lúc 09:30, 11/11/2026", vietnamese);
+        Assert.DoesNotContain("PART I", vietnamese);
+        Assert.Contains("PART I. INFORMATION REGISTRATION", english);
+        Assert.Contains("PART II. COUNSELING", english);
+        Assert.Contains("Ho Chi Minh City, day 11 month 11 year 2026", english);
+        Assert.Contains("Signed at 09:30, 11/11/2026", english);
+        Assert.Contains("Confirmed at 09:32, 11/11/2026", english);
+        Assert.Contains("PHẠM THỊ DUNG (GIẢ LẬP)", english);
+        Assert.DoesNotContain("Ký lúc", english);
+        Assert.Contains("Form No. PDT-2026-000001", string.Join('\n', Paragraphs(layout.Sections[1].Footers.Primary.Elements)));
+
+        var bytes = new MigraDocConsentPdfRenderer().Render(document);
+        if (Environment.GetEnvironmentVariable("CONSENT_PDF_OUT") is { Length: > 0 } output)
+        {
+            File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03.pdf"), bytes);
+            File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03-preview.pdf"), new MigraDocConsentPdfRenderer().Render(HospitalDocument("QT-KNGT-BM03") with { IsFinal = false }));
+        }
+
+        Assert.True(PageCount(bytes) >= 2);
+    }
+
+    /// <summary>Chữ của cả một phần MigraDoc (đoạn văn và ô bảng), theo thứ tự in.</summary>
+    private static string SectionText(Mdom.Section section) => string.Join('\n', Paragraphs(section.Elements));
+
+    private static IEnumerable<string> Paragraphs(Mdom.DocumentElements elements)
+    {
+        foreach (var element in elements.Cast<Mdom.DocumentObject>())
+        {
+            if (element is Mdom.Paragraph paragraph)
+            {
+                yield return TextOf(paragraph.Elements);
+            }
+            else if (element is Mdom.Tables.Table table)
+            {
+                foreach (var row in table.Rows.Cast<Mdom.Tables.Row>())
+                {
+                    for (var c = 0; c < row.Cells.Count; c++)
+                    {
+                        foreach (var text in Paragraphs(row.Cells[c].Elements))
+                        {
+                            yield return text;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -792,6 +862,26 @@ public sealed class ConsentPdfRendererTests
     /// <summary>Dữ liệu giả lập đầy đủ cho bốn mẫu thật của bệnh viện.</summary>
     private static JsonObject HospitalData(string code) => code switch
     {
+        "QT-KNGT-BM03" => new JsonObject
+        {
+            ["ethnicity"] = "Kinh",
+            ["nationality"] = "vietnam",
+            ["religion"] = "none",
+            ["educationLevel"] = "12/12",
+            ["healthInsuranceNumber"] = "GD4790000000125",
+            ["occupation"] = "Nhân viên văn phòng",
+            ["permanentAddress"] = "Số 9 Đường Thử Nghiệm, Phường Mẫu",
+            ["currentAddress"] = "Số 9 Đường Thử Nghiệm, Phường Mẫu",
+            ["contactPhone"] = "0900000125",
+            ["familyName"] = "Phạm Văn Chồng (giả lập)",
+            ["familyRelationship"] = "Chồng",
+            ["familyPhone"] = "0900000777",
+            ["familyIsEmergencyContact"] = "no",
+            ["emergencyName"] = "Phạm Thị Em (giả lập)",
+            ["emergencyRelationship"] = "Em gái",
+            ["emergencyPhone"] = "0900000888",
+            ["examType"] = "insurance",
+        },
         "QT-KNGT-BM02" => new JsonObject { ["careScheme"] = "insurance", ["insuranceNumber"] = "GD4790000000125" },
         "TTNB-NGOAITRU" => new JsonObject
         {
@@ -883,7 +973,7 @@ public sealed class ConsentPdfRendererTests
     [InlineData("TUVAN-CONGTT", Consent.Domain.ConsentForms.ConsentDecision.Agreed, 3)]
     public void HospitalTemplates_RenderSignedPdf(string code, Consent.Domain.ConsentForms.ConsentDecision? decision, int maxPages)
     {
-        var definition = TemplateDefinitionValidator.Parse(DefaultConsentTemplates.All.Single(t => t.Code == code).ContentJson).Definition!;
+        var definition = TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get(code).ContentJson).Definition!;
         var evaluation = FormDataEvaluator.Evaluate(definition, HospitalData(code));
         Assert.True(evaluation.IsValid, string.Join("; ", evaluation.Errors.Select(e => $"{e.Key}: {string.Join(",", e.Value)}")));
         var signature = SignatureImage.Normalize(TestPng.Signature());
@@ -936,7 +1026,7 @@ public sealed class ConsentPdfRendererTests
     [Fact]
     public void Bm10_PrintsOneSignatureBoxPerConfirmationStep()
     {
-        var definition = TemplateDefinitionValidator.Parse(DefaultConsentTemplates.All.Single(t => t.Code == "QT-KNGT-BM10").ContentJson).Definition!;
+        var definition = TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get("QT-KNGT-BM10").ContentJson).Definition!;
         var evaluation = FormDataEvaluator.Evaluate(definition, HospitalData("QT-KNGT-BM10"));
         var vietnam = TimeSpan.FromHours(7);
         var at = new DateTimeOffset(2026, 11, 11, 9, 40, 0, vietnam);

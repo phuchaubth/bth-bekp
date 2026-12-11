@@ -1,9 +1,9 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Tag, Typography, type FormInstance } from 'antd'
+import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Segmented, Tag, Typography, type FormInstance } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
-import type { TemplateBlock, TemplateDefinition, TemplateOption } from '../../api/consentTemplates'
+import { inLanguage, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
 import { evaluate, levelIndex } from './templateLogic'
 import { fieldInputMode } from './fieldKeyboard'
@@ -17,14 +17,64 @@ interface Props {
   errors?: Record<string, string[]>
   /** Gọi khi người dùng sửa trường (ví dụ để bỏ lỗi máy chủ của trường vừa sửa). */
   onValuesChange?: (changed: FormData) => void
+  /** Ngôn ngữ hiển thị (mẫu có bản tiếng Anh); bỏ trống thì biểu mẫu tự giữ lựa chọn của người dùng. */
+  language?: FormLanguage
+  onLanguageChange?: (language: FormLanguage) => void
 }
+
+const languageOptions = [
+  { label: 'Tiếng Việt', value: 'vi' as const },
+  { label: 'English', value: 'en' as const },
+]
+
+/**
+ * Chọn ngôn ngữ của mẫu có bản tiếng Anh (quyết định 104). Chỉ đổi chữ hiển thị: dữ liệu phiếu dùng chung, PDF luôn in cả
+ * bản tiếng Việt và bản tiếng Anh.
+ */
+export function FormLanguagePicker({ value, onChange }: { value: FormLanguage; onChange: (language: FormLanguage) => void }) {
+  return (
+    <Flex align="center" gap={8} wrap style={{ marginBottom: 12 }}>
+      <Typography.Text type="secondary">Ngôn ngữ của phiếu (Form language):</Typography.Text>
+      <Segmented aria-label="Ngôn ngữ của phiếu" options={languageOptions} value={value} onChange={(v) => onChange(v as FormLanguage)} />
+    </Flex>
+  )
+}
+
+/** Trường bắt buộc ghi "(*)" sau nhãn như bản giấy (quyết định 104: các trường có dấu (*) là bắt buộc nhập). */
+const requiredMark = (label: ReactNode, { required }: { required: boolean }) => (
+  <>
+    {label}
+    {required && (
+      <span aria-hidden="true" style={{ color: '#cf1322', marginInlineStart: 4 }}>
+        (*)
+      </span>
+    )}
+  </>
+)
 
 const DATE = 'YYYY-MM-DD'
 const DATE_TIME = 'YYYY-MM-DDTHH:mm'
 const levelColors = ['green', 'gold', 'red']
 
 /** Hiển thị và nhập liệu một phiếu theo định nghĩa mẫu (dùng chung cho soạn phiếu, xem phiếu và xem trước mẫu). */
-export function DynamicForm({ definition, form, initialValues, disabled = false, errors, onValuesChange }: Props) {
+export function DynamicForm({
+  definition,
+  form,
+  initialValues,
+  disabled = false,
+  errors,
+  onValuesChange,
+  language: controlledLanguage,
+  onLanguageChange,
+}: Props) {
+  const [ownLanguage, setOwnLanguage] = useState<FormLanguage>('vi')
+  const language = controlledLanguage ?? ownLanguage
+  const changeLanguage = (next: FormLanguage) => {
+    setOwnLanguage(next)
+    onLanguageChange?.(next)
+  }
+  // Bản tiếng Anh cùng cấu trúc: điều kiện hiển thị, điểm và trường tự tính tính theo bản tiếng Việt.
+  const shown = inLanguage(definition, language)
   // preserve: tính cả giá trị của trường đang ẩn (giữ lại khi lưu nháp, giống máy chủ).
   const watched = Form.useWatch((values: FormData) => values, { form, preserve: true })
   const values = watched ?? initialValues
@@ -46,10 +96,11 @@ export function DynamicForm({ definition, form, initialValues, disabled = false,
       layout="vertical"
       initialValues={initialValues}
       disabled={disabled}
-      requiredMark="optional"
+      requiredMark={requiredMark}
       onValuesChange={onValuesChange ? (changed: FormData) => onValuesChange(changed) : undefined}
     >
-      {definition.sections.map((section, s) => (
+      {definition.english && <FormLanguagePicker value={language} onChange={changeLanguage} />}
+      {shown.sections.map((section, s) => (
         <section key={section.title ?? s} style={{ marginBottom: 8 }}>
           {section.title && (
             <Typography.Title level={5} style={{ marginTop: 8 }}>
@@ -99,7 +150,7 @@ export function DynamicForm({ definition, form, initialValues, disabled = false,
                 key={key}
                 block={block}
                 error={errors?.[block.key!]}
-                derivedFrom={derived[block.key!] && block.valueFrom ? sourceText(definition, block.valueFrom, computed, values) : undefined}
+                derivedFrom={derived[block.key!] && block.valueFrom ? sourceText(shown, block.valueFrom, computed, values) : undefined}
               />
             )
           })}

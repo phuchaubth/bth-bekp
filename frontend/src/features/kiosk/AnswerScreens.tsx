@@ -1,7 +1,7 @@
 import { ConfigProvider, Form, Modal } from 'antd'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
-import type { TemplateBlock } from '../../api/consentTemplates'
+import { inLanguage, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
   kioskApi,
   type KioskConfig,
@@ -10,7 +10,7 @@ import {
   type KioskTemplate,
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
-import { DynamicForm } from '../consents/DynamicForm'
+import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
 import { fieldKeyboard } from '../consents/fieldKeyboard'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
 import { dateDigitsToIso, DATE_DIGITS, formatDateDigits } from './kioskDates'
@@ -34,11 +34,13 @@ export function FormPreview({
   values,
   prefilled,
   onClose,
+  language,
 }: {
   template: KioskTemplate
   values: Record<string, unknown>
   prefilled: ReadonlySet<string>
   onClose: () => void
+  language?: FormLanguage
 }) {
   const [form] = Form.useForm()
   const fromRecord = Object.fromEntries(
@@ -60,7 +62,13 @@ export function FormPreview({
       }
     >
       <ConfigProvider theme={{ token: { fontSize: 20 } }}>
-        <DynamicForm definition={template.definition} form={form} initialValues={{ ...fromRecord, ...values } as never} disabled />
+        <DynamicForm
+          definition={template.definition}
+          form={form}
+          initialValues={{ ...fromRecord, ...values } as never}
+          disabled
+          language={language}
+        />
       </ConfigProvider>
     </Modal>
   )
@@ -109,6 +117,8 @@ export function QuestionScreen({
   onDecision,
   onNext,
   onBack,
+  language = 'vi',
+  onLanguageChange,
 }: {
   templates: KioskTemplate[]
   questions: KioskQuestion[]
@@ -116,6 +126,9 @@ export function QuestionScreen({
   answers: KioskAnswers
   decisions: KioskDecisions
   prefilled: ReadonlySet<string>
+  /** Ngôn ngữ hiển thị câu hỏi của mẫu có bản tiếng Anh (quyết định 104). */
+  language?: FormLanguage
+  onLanguageChange?: (language: FormLanguage) => void
   onAnswer: (templateId: string, key: string, value: unknown) => void
   onDecision: (templateId: string, decision: ConsentDecision) => void
   onNext: () => void
@@ -157,10 +170,16 @@ export function QuestionScreen({
     }
   }
 
-  const signatures = question.template.definition.signatures
-  const label =
+  // Mẫu có bản tiếng Anh: chữ của câu hỏi theo ngôn ngữ đã chọn; kiểm tra câu trả lời theo bản tiếng Việt (cùng cấu trúc).
+  const shownDefinition = inLanguage(question.template.definition, language)
+  const shownBlock =
     question.kind === 'field'
-      ? (question.block.label ?? question.block.key!)
+      ? (shownDefinition.sections.flatMap((section) => section.blocks).find((b) => b.key === question.block.key) ?? question.block)
+      : undefined
+  const signatures = shownDefinition.signatures
+  const label =
+    shownBlock
+      ? (shownBlock.label ?? shownBlock.key!)
       : (signatures?.decisionLabel ?? 'Ông/bà có đồng ý với nội dung phiếu này không?')
 
   let body: ReactNode = null
@@ -192,7 +211,7 @@ export function QuestionScreen({
       </>
     )
   } else {
-    const { block } = question
+    const block = shownBlock ?? question.block
     if (block.type === 'choice' || block.type === 'multiChoice') {
       const multiple = block.type === 'multiChoice'
       const selected = multiple ? (Array.isArray(value) ? (value as string[]) : []) : value
@@ -311,6 +330,9 @@ export function QuestionScreen({
             <div style={{ width: `${(position / templateQuestions.length) * 100}%` }} />
           </div>
         </div>
+        {question.template.definition.english && onLanguageChange && (
+          <FormLanguagePicker value={language} onChange={onLanguageChange} />
+        )}
         <h1 className="kiosk-question" id="kiosk-question">
           <Bilingual text={label} />
         </h1>
@@ -331,7 +353,13 @@ export function QuestionScreen({
         </button>
       </KioskFooter>
       {preview && (
-        <FormPreview template={question.template} values={values} prefilled={prefilled} onClose={() => setPreview(false)} />
+        <FormPreview
+          template={question.template}
+          values={values}
+          prefilled={prefilled}
+          onClose={() => setPreview(false)}
+          language={language}
+        />
       )}
     </>
   )

@@ -1,6 +1,7 @@
 import './kiosk.css'
 import { Modal } from 'antd'
 import { useCallback, useMemo, useState } from 'react'
+import type { FormLanguage } from '../../api/consentTemplates'
 import type { ConsentDecision } from '../../api/consentForms'
 import { useKioskConfig, type KioskIdentity, type KioskIdentityRequest, type KioskSubmitResult } from '../../api/kiosk'
 import { useAuth } from '../../auth/authContext'
@@ -66,9 +67,12 @@ export function KioskPage() {
   const [step, setStep] = useState<Step>('start')
   const [visit, setVisit] = useState<Visit>(EMPTY_VISIT)
   const [staffOpen, setStaffOpen] = useState(false)
+  // Ngôn ngữ hiển thị câu hỏi của mẫu có bản tiếng Anh (quyết định 104); lượt mới quay về tiếng Việt.
+  const [language, setLanguage] = useState<FormLanguage>('vi')
 
   const restart = useCallback(() => {
     setVisit(EMPTY_VISIT)
+    setLanguage('vi')
     setStep('start')
   }, [])
   const secondsLeft = useIdleReset(step !== 'start' && step !== 'done', IDLE_MS, restart)
@@ -181,6 +185,8 @@ export function KioskPage() {
         answers={visit.answers}
         decisions={visit.decisions}
         prefilled={prefilled}
+        language={language}
+        onLanguageChange={setLanguage}
         onAnswer={(templateId, key, value) =>
           setVisit((v) => ({ ...v, answers: { ...v.answers, [templateId]: { ...v.answers[templateId], [key]: value } } }))
         }

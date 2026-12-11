@@ -94,9 +94,9 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(2, formV2.GetProperty("templateVersionNo").GetInt32());
         Assert.Equal("Giấy cam kết (phiên bản 2)", formV2.GetProperty("definition").GetProperty("title").GetString());
 
-        // Bốn mẫu thật do ứng dụng khởi tạo, cộng ba mẫu minh họa do bộ kiểm thử thêm.
+        // Mẫu thật do ứng dụng khởi tạo (QT-KNGT-BM03, quyết định 104), cộng bảy mẫu minh họa do bộ kiểm thử thêm.
         Assert.Equal(
-            ["CK-01", "QT-KNGT-BM02", "QT-KNGT-BM10", "TN-01", "TT-01", "TTNB-NGOAITRU", "TUVAN-CONGTT"],
+            ["CK-01", "QT-KNGT-BM02", "QT-KNGT-BM03", "QT-KNGT-BM10", "TN-01", "TT-01", "TTNB-NGOAITRU", "TUVAN-CONGTT"],
             list.EnumerateArray().Select(t => t.GetProperty("code").GetString()).Order(StringComparer.Ordinal));
         Assert.All(list.EnumerateArray(), t => Assert.Equal(1, t.GetProperty("publishedVersionNo").GetInt32()));
         Assert.Equal(HttpStatusCode.Created, draftStatus);

@@ -125,7 +125,22 @@ export interface TemplateDefinition {
   /** Ghi chú in cuối PDF, sau khối chữ ký, chữ nhỏ nghiêng ("Hướng dẫn thực hiện phiếu" của bản giấy QĐ-VHTT-BM02). */
   footnote?: string
   signatures?: TemplateSignatures
+  /** Tên phần in phía trên các dòng thông tin người bệnh (ví dụ "PHẦN I. ĐĂNG KÝ THÔNG TIN"). */
+  patientTitle?: string
+  /** Ngôn ngữ của định nghĩa: bỏ trống/`vi` tiếng Việt, `en` tiếng Anh (quyết định 104). */
+  language?: FormLanguage
+  /**
+   * Bản tiếng Anh cùng cấu trúc (quyết định 104): người lập phiếu chọn xem tiếng Việt hay tiếng Anh, dữ liệu dùng chung;
+   * PDF luôn in cả hai bản.
+   */
+  english?: TemplateDefinition
 }
+
+export type FormLanguage = 'vi' | 'en'
+
+/** Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. */
+export const inLanguage = (definition: TemplateDefinition, language: FormLanguage): TemplateDefinition =>
+  language === 'en' && definition.english ? definition.english : definition
 
 /** Một mục trên dòng thông tin người bệnh: thông tin hồ sơ (`patient`) hoặc trường của phiếu (`field`). Chỉ ảnh hưởng PDF. */
 export interface PatientLineItem {

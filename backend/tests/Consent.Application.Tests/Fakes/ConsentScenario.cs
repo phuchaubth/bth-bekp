@@ -80,7 +80,7 @@ internal sealed class ConsentScenario
     /// <summary>Mẫu thật của bệnh viện; <paramref name="adjust"/> chỉnh định nghĩa cho kịch bản test (ví dụ thêm bước xác nhận).</summary>
     public ConsentTemplate AddHospitalTemplate(string code, Action<JsonObject>? adjust)
     {
-        var source = DefaultConsentTemplates.All.Single(t => t.Code == code);
+        var source = SampleConsentTemplates.Get(code);
         var content = source.ContentJson;
         if (adjust is not null)
         {

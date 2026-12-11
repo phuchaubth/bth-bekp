@@ -592,12 +592,19 @@ Mỗi mẫu phiếu quy định ai xác nhận. Với các mẫu hiện có:
 
 | Mẫu phiếu | Người bệnh chọn ý kiến? | Các bước xác nhận phía bệnh viện |
 |---|---|---|
-| QT-KNGT-BM02 – Giấy đồng thuận về chế độ thanh toán và quyền lợi khám chữa bệnh BHYT | Không, chỉ ký | Tiếp đón (xác nhận cuối) |
-| TTNB-NGOAITRU – Phiếu thông tin người bệnh ngoại trú | Không, chỉ ký | Tiếp đón (xác nhận cuối) |
-| QT-KNGT-BM10 – Phiếu nhận định ban đầu và nhu cầu giáo dục sức khỏe người bệnh ngoại trú | Không, chỉ ký | Tiếp đón → Điều dưỡng → Bác sĩ (xác nhận cuối) |
-| TUVAN-CONGTT – Phiếu tư vấn tham gia và sử dụng cổng thông tin chính thức của bệnh viện | Có: Đồng ý (Agree) / Không đồng ý (Disagree) | Người tư vấn (xác nhận cuối; mặc định vai trò Điều dưỡng, đổi ở *Sửa thông tin mẫu*) |
+| QT-KNGT-BM03 – Phiếu đăng ký khám bệnh ngoại trú (mẫu hiện hành, có bản tiếng Anh) | Không, chỉ ký | Tiếp đón (xác nhận cuối) |
+| QT-KNGT-BM02 – Giấy đồng thuận về chế độ thanh toán và quyền lợi khám chữa bệnh BHYT (mẫu cũ, ngừng sử dụng) | Không, chỉ ký | Tiếp đón (xác nhận cuối) |
+| TTNB-NGOAITRU – Phiếu thông tin người bệnh ngoại trú (mẫu cũ, ngừng sử dụng) | Không, chỉ ký | Tiếp đón (xác nhận cuối) |
+| QT-KNGT-BM10 – Phiếu nhận định ban đầu và nhu cầu giáo dục sức khỏe người bệnh ngoại trú (mẫu cũ, ngừng sử dụng) | Không, chỉ ký | Tiếp đón → Điều dưỡng → Bác sĩ (xác nhận cuối) |
+| TUVAN-CONGTT – Phiếu tư vấn tham gia và sử dụng cổng thông tin chính thức của bệnh viện (mẫu cũ, ngừng sử dụng) | Có: Đồng ý (Agree) / Không đồng ý (Disagree) | Người tư vấn (xác nhận cuối; mặc định vai trò Điều dưỡng, đổi ở *Sửa thông tin mẫu*) |
 
-Người quản lý mẫu phiếu có thể đổi cấu hình này (phần 5). Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.
+Người quản lý mẫu phiếu có thể đổi cấu hình này (phần 5).
+
+**Phiếu có bản tiếng Anh (QT-KNGT-BM03, quyết định 104).** Phía trên nội dung phiếu có nút **Tiếng Việt / English**: chọn
+English để người bệnh nước ngoài đọc và trả lời bằng tiếng Anh (ở kiosk nút nằm trên câu hỏi). Câu trả lời giữ nguyên khi
+đổi ngôn ngữ. PDF luôn in cả hai bản: bản tiếng Việt trước, bản tiếng Anh sau. Trường có dấu **(\*)** là bắt buộc nhập.
+Thông tin hành chính (họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú) lấy từ hồ sơ: quét QR căn cước khi
+tiếp nhận để điền đúng. Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.
 
 Điều kiện để thấy nút xác nhận:
 

@@ -2,31 +2,27 @@ using System.Text.Json.Nodes;
 using Consent.Application.ConsentTemplates;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Identity;
+using Consent.Tests.Samples;
 
 namespace Consent.Application.Tests;
 
-/// <summary>Bốn mẫu phiếu thật được khởi tạo sẵn (song ngữ, chuyển từ bản Word của bệnh viện).</summary>
+/// <summary>
+/// Mẫu phiếu thật được khởi tạo sẵn (QT-KNGT-BM03, quyết định 104) và bốn mẫu bản giấy trước đây (nay là mẫu minh họa của
+/// kiểm thử).
+/// </summary>
 public sealed class HospitalTemplateTests
 {
-    public static TheoryData<string> Codes => new() { "QT-KNGT-BM02", "TTNB-NGOAITRU", "QT-KNGT-BM10", "TUVAN-CONGTT" };
+    public static TheoryData<string> Codes => new() { "QT-KNGT-BM03", "QT-KNGT-BM02", "TTNB-NGOAITRU", "QT-KNGT-BM10", "TUVAN-CONGTT" };
 
     private static TemplateDefinition Definition(string code) =>
-        TemplateDefinitionValidator.Parse(DefaultConsentTemplates.All.Single(t => t.Code == code).ContentJson).Definition!;
+        TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get(code).ContentJson).Definition!;
 
     [Fact]
-    public void DefaultTemplates_AreTheFourHospitalForms_WithExpectedSigners()
+    public void DefaultTemplates_AreOnlyTheOutpatientRegistrationForm_ConfirmedByReception()
     {
         var roles = DefaultConsentTemplates.All.ToDictionary(t => t.Code, t => t.HospitalSignerRoleCode);
 
-        Assert.Equal(
-            new Dictionary<string, string>
-            {
-                ["QT-KNGT-BM02"] = SystemRoles.Receptionist,
-                ["TTNB-NGOAITRU"] = SystemRoles.Receptionist,
-                ["QT-KNGT-BM10"] = SystemRoles.Doctor,
-                ["TUVAN-CONGTT"] = SystemRoles.Nurse,
-            },
-            roles);
+        Assert.Equal(new Dictionary<string, string> { ["QT-KNGT-BM03"] = SystemRoles.Receptionist }, roles);
         Assert.All(DefaultConsentTemplates.All, t =>
         {
             Assert.Equal(ConsentTemplate.NormalizeCode(t.Code), t.Code);
@@ -39,13 +35,14 @@ public sealed class HospitalTemplateTests
     [MemberData(nameof(Codes))]
     public void DefaultTemplates_AreValid(string code)
     {
-        var (definition, errors) = TemplateDefinitionValidator.Parse(DefaultConsentTemplates.All.Single(t => t.Code == code).ContentJson);
+        var (definition, errors) = TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get(code).ContentJson);
 
         Assert.Empty(errors);
         Assert.NotNull(definition);
     }
 
     [Theory]
+    [InlineData("QT-KNGT-BM03", false)]
     [InlineData("QT-KNGT-BM02", false)]
     [InlineData("TTNB-NGOAITRU", false)]
     [InlineData("QT-KNGT-BM10", false)]
@@ -515,5 +512,84 @@ public sealed class HospitalTemplateTests
         ["physicianEduPain"] = "notRequired",
         ["physicianEduNewPatient"] = "notRequired",
         ["physicianEduOther"] = "notRequired",
+    };
+
+    /// <summary>
+    /// Quyết định 104: các trường có dấu (*) của bản giấy QT-KNGT/BM03 lần 08 là bắt buộc (họ tên, giới tính, ngày sinh lấy từ
+    /// hồ sơ; dân tộc, quốc tịch, tôn giáo, địa chỉ thường trú, số điện thoại liên lạc là trường của phiếu); cùng chế độ khám
+    /// người khai chọn ở phần II.
+    /// </summary>
+    [Fact]
+    public void OutpatientRegistration_StarredFields_AreRequired_OthersAreOptional()
+    {
+        var result = FormDataEvaluator.Evaluate(Definition("QT-KNGT-BM03"), new JsonObject());
+
+        Assert.Equal(
+            ["contactPhone", "ethnicity", "examType", "nationality", "permanentAddress", "religion"],
+            result.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void OutpatientRegistration_OtherNationalityAndReligion_RequireDescription()
+    {
+        var data = OutpatientRegistration();
+        data["nationality"] = "other";
+        data["religion"] = "other";
+
+        var result = FormDataEvaluator.Evaluate(Definition("QT-KNGT-BM03"), data);
+
+        Assert.Equal(["nationalityOther", "religionOther"], result.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void OutpatientRegistration_MinimalStarredAnswers_AreValid()
+    {
+        var result = FormDataEvaluator.Evaluate(Definition("QT-KNGT-BM03"), OutpatientRegistration());
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Keys));
+    }
+
+    /// <summary>
+    /// Thông tin hành chính lấy từ hồ sơ người bệnh (quét QR căn cước điền họ tên, ngày sinh, giới tính, số căn cước, địa chỉ
+    /// thường trú): dòng thông tin in từ hồ sơ, các trường còn lại tự điền khi lập phiếu.
+    /// </summary>
+    [Fact]
+    public void OutpatientRegistration_AdministrativeInformation_ComesFromThePatientRecord()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+        var sources = definition.PatientLines!.SelectMany(line => line).Select(item => item.Patient).OfType<string>().ToList();
+        var prefills = definition.InputBlocks.Where(b => b.Prefill is not null).ToDictionary(b => b.Key!, b => b.Prefill);
+
+        Assert.Equal(
+            [PatientLineSources.FullName, PatientLineSources.Gender, PatientLineSources.DateOfBirth, PatientLineSources.CitizenId],
+            sources);
+        Assert.Equal(PrefillSources.PermanentAddress, prefills["permanentAddress"]);
+        Assert.Equal(PrefillSources.PhoneNumber, prefills["contactPhone"]);
+        Assert.Equal(PrefillSources.HealthInsuranceNumber, prefills["healthInsuranceNumber"]);
+    }
+
+    [Fact]
+    public void OutpatientRegistration_HasAnEnglishVersion_WithTheSameStructure()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+        var english = definition.English!;
+
+        Assert.Null(definition.Language);
+        Assert.True(english.IsEnglish);
+        Assert.Equal("Outpatient Medical Examination Registration Form", english.Title);
+        Assert.Equal(definition.InputBlocks.Select(b => b.Key), english.InputBlocks.Select(b => b.Key));
+        Assert.Equal("Ho Chi Minh City", english.Signatures!.Place);
+        Assert.Equal("QT-KNGT/BM03", english.DocumentControl!.Code);
+        Assert.Equal("08", english.DocumentControl.IssueNo);
+    }
+
+    private static JsonObject OutpatientRegistration() => new()
+    {
+        ["ethnicity"] = "Kinh",
+        ["nationality"] = "vietnam",
+        ["religion"] = "none",
+        ["permanentAddress"] = "Số 9 Đường Thử Nghiệm, Phường Mẫu",
+        ["contactPhone"] = "0900000125",
+        ["examType"] = "onDemand",
     };
 }
