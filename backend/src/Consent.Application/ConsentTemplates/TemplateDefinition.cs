@@ -181,6 +181,14 @@ public sealed record TemplateBlock
     /// </summary>
     public bool PrintOptionsOnly { get; init; }
 
+    /// <summary>
+    /// Câu hỏi chọn một do <b>người ký chọn khi ký</b> (quyết định 105), ví dụ "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo
+    /// chế độ" của QT-KNGT/BM03: nhân viên soạn và trình ký không cần điền; màn hình ký (máy tính bảng, điện thoại, ký cả bộ)
+    /// hiện các lựa chọn, người ký phải chọn (nếu <see cref="Required"/>) rồi mới ký; lựa chọn lưu vào nội dung phiếu và in PDF.
+    /// Kiosk hỏi như câu thường. Không có điều kiện hiển thị và không trường nào phụ thuộc vào câu này.
+    /// </summary>
+    public bool SignerChoice { get; init; }
+
     public IReadOnlyList<TemplateOption>? Options { get; init; }
 
     /// <summary>Các cột của bảng nhiều dòng (khối <c>repeater</c>).</summary>

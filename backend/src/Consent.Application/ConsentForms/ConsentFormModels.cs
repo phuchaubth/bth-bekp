@@ -198,7 +198,9 @@ public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc
 /// Chữ ký tay của người bệnh/người đại diện: quyết định (bắt buộc, trừ mẫu chỉ ký xác nhận) và ảnh PNG của khung ký (Base64).
 /// </summary>
 /// <param name="Statement">Lời xác nhận của người ký (khi mẫu có ô này), ví dụ "Tôi đã nghe, hiểu và đồng ý".</param>
-public sealed record PatientSignatureRequest(ConsentDecision? Decision, string? Image, string? Statement = null);
+/// <param name="Choices">Lựa chọn của người ký cho các câu "người ký chọn khi ký" của mẫu (khóa là tên trường; quyết định 105).</param>
+public sealed record PatientSignatureRequest(
+    ConsentDecision? Decision, string? Image, string? Statement = null, IReadOnlyDictionary<string, string>? Choices = null);
 
 /// <summary>Kết quả ký: <paramref name="Decision"/> rỗng khi mẫu không hỏi Đồng ý/Từ chối.</summary>
 public sealed record PatientSignatureResultDto(ConsentDecision? Decision, DateTimeOffset SignedAtUtc);
@@ -245,10 +247,12 @@ public sealed record BundleSigningSessionDto(string Token, DateTimeOffset Expire
 /// Người bệnh ký một lần cho cả bộ (phương án b): một ảnh chữ ký và một lời xác nhận dùng cho mọi phiếu trong phiên ký;
 /// quyết định Đồng ý/Không đồng ý riêng cho từng phiếu có hỏi (khóa là mã phiếu).
 /// </summary>
+/// <param name="Choices">Lựa chọn của người ký theo từng phiếu (khóa là mã phiếu, rồi tên trường; quyết định 105).</param>
 public sealed record BundlePatientSignatureRequest(
     string? Image,
     string? Statement,
-    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions);
+    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions,
+    IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>>? Choices = null);
 
 public sealed record BundleSignedFormDto(Guid Id, string FormNo, ConsentDecision? Decision);
 

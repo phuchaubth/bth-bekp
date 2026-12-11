@@ -34,9 +34,13 @@
 | 14–16. Người nhà (họ tên, quan hệ, số điện thoại) | Trường chữ | Không |
 | 17. Có phải người liên hệ khẩn cấp không? (Không → họ tên, quan hệ, số điện thoại người liên hệ khẩn cấp) | Lựa chọn | Không |
 
-- **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (nội dung tư vấn BHYT và khám theo yêu cầu; người khai chọn
-  *Bảo hiểm y tế* hoặc *Khám theo yêu cầu*, bắt buộc); 2. Cổng thông tin chính thức của bệnh viện; lời cam kết.
-- **Giả định (quyết định 104):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
+- **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (nội dung tư vấn BHYT và khám theo yêu cầu); 2. Cổng thông tin
+  chính thức của bệnh viện; lời cam kết.
+- **"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ"** (quyết định 105): **người ký chọn khi ký** (`signerChoice`),
+  bắt buộc: *Bảo hiểm y tế* hoặc *Khám theo yêu cầu*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
+  chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
+  bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
+- **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.
 

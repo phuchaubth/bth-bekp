@@ -290,7 +290,11 @@ export const consentFormsApi = {
   startSigning: (id: string) => apiRequest<SigningSessionToken>(`${base}/${id}/signing-session`, { method: 'POST' }),
   /** Gửi chữ ký của người bệnh bằng token phiên ký (không dùng phiên đăng nhập của nhân viên). */
   /** `decision` bỏ trống khi mẫu không hỏi Đồng ý/Từ chối (`signatures.decision = 'none'`). */
-  signAsPatient: (id: string, signingToken: string, input: { decision?: ConsentDecision; image: string; statement?: string }) =>
+  signAsPatient: (
+    id: string,
+    signingToken: string,
+    input: { decision?: ConsentDecision; image: string; statement?: string; choices?: Record<string, string> },
+  ) =>
     apiRequest<{ decision: ConsentDecision | null; signedAtUtc: string }>(`${base}/${id}/patient-signature`, {
       method: 'POST',
       body: input,
@@ -322,7 +326,13 @@ export const consentFormsApi = {
   /** Người bệnh ký một lần cho cả bộ: một chữ ký, một lời xác nhận; quyết định riêng cho phiếu có hỏi (khóa: mã phiếu). */
   signBundleAsPatient: (
     signingToken: string,
-    input: { image: string; statement?: string; decisions: Record<string, ConsentDecision> },
+    input: {
+      image: string
+      statement?: string
+      decisions: Record<string, ConsentDecision>
+      /** Lựa chọn của người ký theo từng phiếu (khóa: mã phiếu, rồi tên trường; quyết định 105). */
+      choices?: Record<string, Record<string, string>>
+    },
   ) =>
     apiRequest<{ signedAtUtc: string; forms: { id: string; formNo: string; decision: ConsentDecision | null }[] }>(
       `${base}/signing-bundle/patient-signature`,

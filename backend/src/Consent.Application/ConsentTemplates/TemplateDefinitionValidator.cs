@@ -177,6 +177,7 @@ public static partial class TemplateDefinitionValidator
         block.MaxLength,
         block.Pattern,
         block.Prefill,
+        block.SignerChoice,
         block.ValueFrom,
         block.Formula,
         string.Join(",", block.Inputs ?? []),
@@ -476,6 +477,21 @@ public static partial class TemplateDefinitionValidator
         if (block.PrintOptionsOnly && block.Type is not (BlockTypes.Choice or BlockTypes.MultiChoice))
         {
             errors.Add($"{where}: \"printOptionsOnly\" (chỉ in các ô lựa chọn) chỉ dùng cho câu hỏi chọn một hoặc chọn nhiều.");
+        }
+
+        if (block.SignerChoice && (block.Type != BlockTypes.Choice || block.VisibleWhen is not null || block.ValueFrom is not null))
+        {
+            errors.Add($"{where}: \"signerChoice\" (người ký chọn khi ký) chỉ dùng cho câu hỏi chọn một, không có điều kiện hiển thị hay tự chọn.");
+        }
+
+        if (block.VisibleWhen is { Field: { } dependsOn } && declared.TryGetValue(dependsOn, out var signerSource) && signerSource.SignerChoice)
+        {
+            errors.Add($"{where}: điều kiện hiển thị không được dựa trên câu người ký chọn khi ký (\"{dependsOn}\").");
+        }
+
+        if (block.SumOf?.Any(k => declared.TryGetValue(k, out var summed) && summed.SignerChoice) == true)
+        {
+            errors.Add($"{where}: tổng điểm không được tính từ câu người ký chọn khi ký.");
         }
 
         if (block.Layout == TemplateBlock.LayoutStart && !(block.Type == BlockTypes.Paragraph && block.Heading))

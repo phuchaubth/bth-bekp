@@ -602,7 +602,10 @@ Người quản lý mẫu phiếu có thể đổi cấu hình này (phần 5).
 
 **Phiếu có bản tiếng Anh (QT-KNGT-BM03, quyết định 104).** Phía trên nội dung phiếu có nút **Tiếng Việt / English**: chọn
 English để người bệnh nước ngoài đọc và trả lời bằng tiếng Anh (ở kiosk nút nằm trên câu hỏi). Câu trả lời giữ nguyên khi
-đổi ngôn ngữ. PDF luôn in cả hai bản: bản tiếng Việt trước, bản tiếng Anh sau. Trường có dấu **(\*)** là bắt buộc nhập.
+đổi ngôn ngữ. PDF luôn in cả hai bản: bản tiếng Việt trước, bản tiếng Anh sau. Trường có dấu **(\*)** là bắt buộc nhập. Câu
+"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Bảo hiểm y tế hoặc Khám theo
+yêu cầu); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
+bấm được. Lựa chọn in lên PDF.
 Thông tin hành chính (họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú) lấy từ hồ sơ: quét QR căn cước khi
 tiếp nhận để điền đúng. Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.
 

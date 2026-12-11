@@ -111,4 +111,53 @@ public sealed class TemplateLanguageTests
 
         Assert.Contains("Khối chữ ký: địa danh (\"place\") từ 1 đến 100 ký tự.", TemplateDefinitionValidator.Validate(definition));
     }
+
+    /// <summary>Quyết định 105: câu người ký chọn khi ký chỉ là câu chọn một, không có điều kiện, không trường nào dựa vào nó.</summary>
+    [Fact]
+    public void SignerChoice_IsAPlainSingleChoice_NothingDependsOnIt()
+    {
+        TemplateBlock Choice(string key, bool signer = false, TemplateCondition? when = null) => new()
+        {
+            Type = BlockTypes.Choice,
+            Key = key,
+            Label = key,
+            SignerChoice = signer,
+            VisibleWhen = when,
+            Options = [new TemplateOption("a", "A"), new TemplateOption("b", "B")],
+        };
+        var definition = new TemplateDefinition(
+            "Mẫu thử",
+            null,
+            [
+                new TemplateSection(null, [
+                    Choice("scheme", signer: true),
+                    Choice("dependent", when: new TemplateCondition("scheme", ["a"])),
+                    Choice("conditional", signer: true, when: new TemplateCondition("dependent", ["a"])),
+                    new TemplateBlock { Type = BlockTypes.Text, Key = "note", Label = "Ghi chú", SignerChoice = true },
+                ]),
+            ]);
+
+        var errors = TemplateDefinitionValidator.Validate(definition);
+
+        Assert.Contains("Phần 1, khối 2: điều kiện hiển thị không được dựa trên câu người ký chọn khi ký (\"scheme\").", errors);
+        Assert.Contains(errors, e => e.StartsWith("Phần 1, khối 3: \"signerChoice\"", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.StartsWith("Phần 1, khối 4: \"signerChoice\"", StringComparison.Ordinal));
+        Assert.Empty(TemplateDefinitionValidator.Validate(Bm03()));
+    }
+
+    [Fact]
+    public void SignerChoice_IsNotCheckedWhileStaffComposes_ButIsRequiredOtherwise()
+    {
+        var definition = Bm03();
+        var data = new System.Text.Json.Nodes.JsonObject { ["examType"] = "insurance" };
+
+        var composing = FormDataEvaluator.Evaluate(definition, data, signerChoicesPending: true);
+        var signing = FormDataEvaluator.Evaluate(definition, [], signerChoicesPending: false);
+
+        Assert.False(composing.Errors.ContainsKey("examType"));
+        Assert.False(composing.Data.ContainsKey("examType"));
+        Assert.True(signing.Errors.ContainsKey("examType"));
+        Assert.True(definition.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
+        Assert.True(definition.English!.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
+    }
 }

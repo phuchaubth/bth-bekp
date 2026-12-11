@@ -388,7 +388,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true);
+        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true, signerChoicesPending: true);
         form.UpdateDraft(evaluation.Data.ToJsonString(), request.SignerKind, request.RepresentativeId, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
@@ -409,7 +409,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson));
+        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson), signerChoicesPending: true);
         if (!evaluation.IsValid)
         {
             return Error.Validation("consent_forms.incomplete", "Phiếu chưa đủ thông tin để trình ký.", evaluation.Errors);

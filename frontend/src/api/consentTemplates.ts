@@ -82,6 +82,8 @@ export interface TemplateBlock {
   /** Khối `computed`: công thức (hiện có `bmi`) và các trường đầu vào theo thứ tự (bmi: cân nặng kg, chiều cao cm). */
   formula?: string
   inputs?: string[]
+  /** Câu hỏi chọn một do người ký chọn khi ký (quyết định 105): nhân viên không điền; màn hình ký hiện các lựa chọn. */
+  signerChoice?: boolean
 }
 
 export interface TemplateSection {

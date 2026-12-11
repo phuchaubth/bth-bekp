@@ -14,6 +14,9 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm } from '../consents/DynamicForm'
+import type { FormLanguage } from '../../api/consentTemplates'
+import { SignerChoices } from './SignerChoices'
+import { missingSignerChoices } from './signerChoiceBlocks'
 import { relationshipLabels } from '../patients/labels'
 import { endedHint, readyHint, signedHint } from './kioskText'
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad'
@@ -55,6 +58,7 @@ export function BundleKiosk({
   const first = forms[0]
   const pad = useRef<SignaturePadHandle>(null)
   const [decisions, setDecisions] = useState<Record<string, ConsentDecision>>({})
+  const [choices, setChoices] = useState<Record<string, Record<string, string>>>({})
   const [statement, setStatement] = useState('')
   const [hasInk, setHasInk] = useState(false)
   const [stage, setStage] = useState<Stage>(() => (Date.parse(session.expiresAtUtc) <= Date.now() ? 'ended' : 'signing'))
@@ -72,7 +76,8 @@ export function BundleKiosk({
   const needsStatement = !!statementConfig?.required
   const asking = forms.filter(asksDecision)
   const missingDecisions = asking.filter((form) => !decisions[form.id]).length
-  const ready = missingDecisions === 0 && hasInk && (!needsStatement || statement.trim().length > 0)
+  const missingChoices = forms.reduce((sum, form) => sum + missingSignerChoices(form.definition, choices[form.id] ?? {}), 0)
+  const ready = missingDecisions === 0 && missingChoices === 0 && hasInk && (!needsStatement || statement.trim().length > 0)
 
   const submit = async () => {
     if (!ready || !pad.current) {
@@ -85,6 +90,7 @@ export function BundleKiosk({
         image: pad.current.toPngBase64(),
         statement: statementConfig && statement.trim() ? statement.trim() : undefined,
         decisions: Object.fromEntries(asking.map((form) => [form.id, decisions[form.id]])),
+        choices: Object.keys(choices).length > 0 ? choices : undefined,
       })
       setSignedAt(result.signedAtUtc)
       setStage('signed')
@@ -148,6 +154,10 @@ export function BundleKiosk({
                     signerLabel={signerLabel}
                     decision={decisions[form.id]}
                     onDecision={(value) => setDecisions((current) => ({ ...current, [form.id]: value }))}
+                    choices={choices[form.id] ?? {}}
+                    onChoice={(key, value) =>
+                      setChoices((current) => ({ ...current, [form.id]: { ...current[form.id], [key]: value } }))
+                    }
                     disabled={submitting}
                   />
                 ))}
@@ -177,7 +187,15 @@ export function BundleKiosk({
                 </Button>
                 {!ready && (
                   <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
-                    {readyHint(missingDecisions > 0 ? `chọn ý kiến cho ${missingDecisions} phiếu còn thiếu` : null, needsStatement)}
+                    {readyHint(
+                      [
+                        missingDecisions > 0 ? `chọn ý kiến cho ${missingDecisions} phiếu còn thiếu` : null,
+                        missingChoices > 0 ? `chọn ${missingChoices} câu trả lời còn thiếu` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || null,
+                      needsStatement,
+                    )}
                   </Typography.Text>
                 )}
               </Flex>
@@ -205,6 +223,8 @@ function BundleFormItem({
   signerLabel,
   decision,
   onDecision,
+  choices,
+  onChoice,
   disabled,
 }: {
   index: number
@@ -212,9 +232,12 @@ function BundleFormItem({
   signerLabel: string
   decision: ConsentDecision | undefined
   onDecision: (value: ConsentDecision) => void
+  choices: Record<string, string>
+  onChoice: (key: string, value: string) => void
   disabled: boolean
 }) {
   const [previewForm] = Form.useForm<FormData>()
+  const [language, setLanguage] = useState<FormLanguage>('vi')
   const labels = form.definition.signatures
   const agreeLabel = labels?.agreeLabel ?? decisionLabels.Agreed
   const refuseLabel = labels?.refuseLabel ?? decisionLabels.Refused
@@ -238,11 +261,26 @@ function BundleFormItem({
               label: 'Xem nội dung phiếu',
               children: (
                 <ConfigProvider theme={{ token: { colorTextDisabled: 'rgba(0, 0, 0, 0.82)' } }}>
-                  <DynamicForm definition={form.definition} form={previewForm} initialValues={form.data} disabled />
+                  <DynamicForm
+                    definition={form.definition}
+                    form={previewForm}
+                    initialValues={form.data}
+                    disabled
+                    language={language}
+                    onLanguageChange={setLanguage}
+                  />
                 </ConfigProvider>
               ),
             },
           ]}
+        />
+        <SignerChoices
+          definition={form.definition}
+          language={language}
+          values={choices}
+          onChange={onChoice}
+          disabled={disabled}
+          context={form.templateName}
         />
         {asksDecision(form) && (
           <div>

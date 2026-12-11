@@ -203,8 +203,12 @@ function Field({ block, error, derivedFrom }: { block: TemplateBlock; error?: st
       )
     case 'choice':
       return (
-        <Form.Item {...common}>
-          <Radio.Group disabled={derivedFrom ? true : undefined}>
+        <Form.Item
+          {...common}
+          // Quyết định 105: câu người ký chọn ngay trên màn hình ký, nhân viên không điền ở đây.
+          extra={block.signerChoice ? 'Người ký chọn khi ký (chosen by the signer when signing).' : common.extra}
+        >
+          <Radio.Group disabled={derivedFrom || block.signerChoice ? true : undefined}>
             <Flex vertical={!onOneLine(block)} wrap gap={onOneLine(block) ? 16 : 4}>
               {block.options?.map((option) => (
                 <Radio key={option.value} value={option.value}>

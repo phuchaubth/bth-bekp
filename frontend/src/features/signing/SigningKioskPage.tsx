@@ -13,6 +13,9 @@ import { SignaturePad, type SignaturePadHandle } from './SignaturePad'
 import { signingSession, type SigningSession } from './signingSession'
 import { Bilingual } from '../consents/Bilingual'
 import { StatementBox } from './StatementBox'
+import { SignerChoices } from './SignerChoices'
+import { missingSignerChoices } from './signerChoiceBlocks'
+import type { FormLanguage } from '../../api/consentTemplates'
 import { BundleKiosk } from './BundleKiosk'
 import { endedHint, readyHint, signedHint } from './kioskText'
 import { StaffUnlock } from './StaffUnlock'
@@ -60,6 +63,8 @@ function Kiosk({ session }: { session: SigningSession }) {
   const pad = useRef<SignaturePadHandle>(null)
   const [decision, setDecision] = useState<ConsentDecision>()
   const [statement, setStatement] = useState('')
+  const [choices, setChoices] = useState<Record<string, string>>({})
+  const [language, setLanguage] = useState<FormLanguage>('vi')
   const [hasInk, setHasInk] = useState(false)
   const [stage, setStage] = useState<Stage>(() => (Date.parse(session.expiresAtUtc) <= Date.now() ? 'ended' : 'signing'))
   const [error, setError] = useState<string | null>(null)
@@ -80,7 +85,9 @@ function Kiosk({ session }: { session: SigningSession }) {
   const decisionQuestion = labels?.decisionLabel ?? `Ý kiến của ${signerLabel}`
   const statementConfig = labels?.statement
   const needsStatement = !!statementConfig?.required
-  const ready = (!asksDecision || !!decision) && hasInk && (!needsStatement || statement.trim().length > 0)
+  const missingChoices = missingSignerChoices(form.definition, choices)
+  const ready =
+    (!asksDecision || !!decision) && missingChoices === 0 && hasInk && (!needsStatement || statement.trim().length > 0)
 
   const submit = async () => {
     if (!ready || !pad.current) {
@@ -93,6 +100,7 @@ function Kiosk({ session }: { session: SigningSession }) {
         decision: asksDecision ? decision : undefined,
         image: pad.current.toPngBase64(),
         statement: statementConfig && statement.trim() ? statement.trim() : undefined,
+        choices: Object.keys(choices).length > 0 ? choices : undefined,
       })
       setSignedAt(result.signedAtUtc)
       setStage('signed')
@@ -150,7 +158,14 @@ function Kiosk({ session }: { session: SigningSession }) {
             <Card title="Nội dung phiếu (chỉ đọc)" size={cardSize}>
               {/* Nội dung khóa nhưng phải dễ đọc: chữ của ô bị khóa đậm hơn mặc định. */}
               <ConfigProvider theme={{ token: { colorTextDisabled: 'rgba(0, 0, 0, 0.82)' } }}>
-                <DynamicForm definition={form.definition} form={previewForm} initialValues={form.data} disabled />
+                <DynamicForm
+                  definition={form.definition}
+                  form={previewForm}
+                  initialValues={form.data}
+                  disabled
+                  language={language}
+                  onLanguageChange={setLanguage}
+                />
               </ConfigProvider>
             </Card>
 
@@ -186,6 +201,13 @@ function Kiosk({ session }: { session: SigningSession }) {
                     />
                   </div>
                 )}
+                <SignerChoices
+                  definition={form.definition}
+                  language={language}
+                  values={choices}
+                  onChange={(key, value) => setChoices((current) => ({ ...current, [key]: value }))}
+                  disabled={submitting}
+                />
                 {statementConfig && (
                   <StatementBox config={statementConfig} value={statement} onChange={setStatement} disabled={submitting} />
                 )}
@@ -203,7 +225,12 @@ function Kiosk({ session }: { session: SigningSession }) {
                 </Button>
                 {!ready && (
                   <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
-                    {readyHint(asksDecision ? `chọn ${agreeLabel} hoặc ${refuseLabel}` : null, needsStatement)}
+                    {readyHint(
+                      [asksDecision && !decision ? `chọn ${agreeLabel} hoặc ${refuseLabel}` : null, missingChoices > 0 ? 'chọn câu trả lời ở trên' : null]
+                        .filter(Boolean)
+                        .join(', ') || null,
+                      needsStatement,
+                    )}
                   </Typography.Text>
                 )}
               </Flex>
