@@ -6,6 +6,7 @@ using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Exports;
 using Consent.Domain.Patients;
+using Consent.Persistence.Configurations;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,7 +56,7 @@ internal sealed class RemoteSigningLinkRepository(ConsentDbContext db) : IRemote
     public void Add(RemoteSigningLink link) => db.RemoteSigningLinks.Add(link);
 }
 
-internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormRepository
+internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer blindIndexer) : IConsentFormRepository
 {
     public Task<ConsentForm?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.ConsentForms.Include(f => f.Signatures).FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
@@ -103,7 +104,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     {
         ArgumentNullException.ThrowIfNull(query);
         var rows =
-            from f in ConsentFormFilters.Apply(db, query)
+            from f in ConsentFormFilters.Apply(db, query, blindIndexer)
             join p in db.Patients on f.PatientId equals p.Id
             join t in db.ConsentTemplates on f.TemplateId equals t.Id
             join v in db.Set<ConsentTemplateVersion>() on f.TemplateVersionId equals v.Id
@@ -140,7 +141,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     public Task<int> CountAsync(ConsentFormSearch query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ConsentFormFilters.Apply(db, query).CountAsync(cancellationToken);
+        return ConsentFormFilters.Apply(db, query, blindIndexer).CountAsync(cancellationToken);
     }
 
     public async IAsyncEnumerable<ConsentFormExportRecord> StreamForExportAsync(
@@ -148,7 +149,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     {
         ArgumentNullException.ThrowIfNull(query);
         var rows =
-            from f in ConsentFormFilters.Apply(db, query)
+            from f in ConsentFormFilters.Apply(db, query, blindIndexer)
             join p in db.Patients on f.PatientId equals p.Id
             join t in db.ConsentTemplates on f.TemplateId equals t.Id
             join v in db.Set<ConsentTemplateVersion>() on f.TemplateVersionId equals v.Id
@@ -216,7 +217,11 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
 internal static class ConsentFormFilters
 {
     /// <summary>Họ tên dùng collation không phân biệt dấu (tìm "pham thi dung" khớp "Phạm Thị Dung").</summary>
-    public static IQueryable<ConsentForm> Apply(ConsentDbContext db, ConsentFormSearch query)
+    /// <remarks>
+    /// Từ khóa là số CCCD (12 chữ số) và có <paramref name="blindIndexer"/>: khớp cả người bệnh có số CCCD đó (qua chỉ mục mù,
+    /// như tìm người bệnh) — nhân viên quét mã QR trên CCCD ở danh sách phiếu để ra phiếu của người bệnh (quyết định 110).
+    /// </remarks>
+    public static IQueryable<ConsentForm> Apply(ConsentDbContext db, ConsentFormSearch query, IBlindIndexer? blindIndexer = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         var forms = db.ConsentForms.AsNoTracking();
@@ -258,8 +263,12 @@ internal static class ConsentFormFilters
 
         if (query.Keyword is { } keyword)
         {
+            var citizenIdHash = blindIndexer is not null && CitizenIdNumber.HasValidFormat(keyword) ? blindIndexer.Compute(keyword) : null;
             forms = forms.Where(f => f.FormNo.Contains(keyword)
-                || db.Patients.Any(p => p.Id == f.PatientId && (p.FullName.Contains(keyword) || p.PatientCode == keyword)));
+                || db.Patients.Any(p => p.Id == f.PatientId
+                    && (p.FullName.Contains(keyword)
+                        || p.PatientCode == keyword
+                        || (citizenIdHash != null && EF.Property<string?>(p, PatientConfiguration.CitizenIdHash) == citizenIdHash))));
         }
 
         return forms;

@@ -717,7 +717,9 @@ Phiếu đã **Hoàn tất** không trả về nháp, không hủy được. Mu�
 
 Bấm **Phiếu đồng thuận** → **Danh sách phiếu** trên menu để xem các phiếu bạn được phép xem.
 
-- Tìm theo số phiếu, họ tên, mã người bệnh.
+- Tìm theo số phiếu, họ tên, mã người bệnh hoặc số CCCD (đủ 12 số).
+- **Quét CCCD**: bấm nút rồi quét mã QR trên CCCD của người bệnh (máy quét 2D, camera hoặc chụp ảnh, như khi lập phiếu). Danh sách chỉ còn phiếu của người bệnh đó, phía trên ghi tên người bệnh vừa quét.
+- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** ở cuối dòng phiếu **Chờ ký**. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Người bệnh chưa ký xong hoặc bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**.
 - Lọc theo **Trạng thái**, **Mẫu phiếu**, khoảng ngày lập (**Từ ngày** – **Đến ngày**).
 - Bấm số phiếu (hoặc bấm đúp vào dòng) để mở phiếu.
 

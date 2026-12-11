@@ -1,5 +1,5 @@
-import { PlusOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, DatePicker, Flex, Input, Select, Table, Typography, type TableColumnsType } from 'antd'
+import { CheckCircleOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, DatePicker, Flex, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -10,7 +10,10 @@ import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { parseCccdQr } from '../patients/cccdQrParser'
+import { QrScanInput } from '../patients/QrScanInput'
 import { FormStatusTag } from './FormStatusTag'
+import { QuickConfirm } from './QuickConfirm'
 
 const statusOptions = (Object.keys(formStatusLabels) as ConsentFormStatus[]).map((value) => ({ value, label: formStatusLabels[value] }))
 
@@ -22,6 +25,33 @@ export function ConsentFormsPage() {
   const { data, isPending, isFetching, isError, error } = useConsentForms(query)
   const templates = useConsentTemplates(true, hasPermission(Permissions.TemplatesRead))
   const update = (patch: Partial<ConsentFormQuery>) => setQuery((current) => ({ ...current, ...patch, page: 1 }))
+  const [keyword, setKeyword] = useState('')
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
+  // Người bệnh vừa quét CCCD: hiện tên để nhân viên biết danh sách đang lọc theo ai.
+  const [scannedName, setScannedName] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const canSign = hasPermission(Permissions.ConsentsSign)
+
+  const search = (text: string) => {
+    setKeyword(text)
+    setScannedName(null)
+    update({ keyword: text.trim() || undefined })
+  }
+
+  /** Quét mã QR trên CCCD (quyết định 110): lọc danh sách theo số CCCD, chỉ còn phiếu của người bệnh đó. */
+  const onScan = (raw: string) => {
+    const parsed = parseCccdQr(raw)
+    if (!parsed.ok) {
+      setScanError(parsed.errors.join(' '))
+      return
+    }
+    setScanError(null)
+    setScanOpen(false)
+    setKeyword(parsed.card.citizenId)
+    setScannedName(parsed.card.fullName)
+    update({ keyword: parsed.card.citizenId })
+  }
 
   const columns: TableColumnsType<ConsentFormListItem> = [
     {
@@ -65,6 +95,22 @@ export function ConsentFormsPage() {
     { title: 'Trạng thái', dataIndex: 'status', width: 120, render: (status: ConsentFormStatus) => <FormStatusTag status={status} /> },
     { title: 'Người lập', dataIndex: 'createdByName', width: 170 },
     { title: 'Ngày lập', dataIndex: 'createdAtUtc', width: 150, render: (value: string) => formatDateTime(value) },
+    ...(canSign
+      ? [
+          {
+            title: '',
+            key: 'confirm',
+            width: 120,
+            fixed: 'right' as const,
+            render: (_: unknown, form: ConsentFormListItem) =>
+              form.status === 'PendingSignature' && (
+                <Button size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
+                  Xác nhận
+                </Button>
+              ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -83,10 +129,16 @@ export function ConsentFormsPage() {
         <Flex gap={12} wrap style={{ marginBottom: 16 }}>
           <Input.Search
             allowClear
-            placeholder="Tìm theo số phiếu, họ tên, mã người bệnh"
-            onSearch={(keyword) => update({ keyword: keyword.trim() || undefined })}
-            style={{ width: 320, maxWidth: '100%' }}
+            placeholder="Tìm theo số phiếu, họ tên, mã người bệnh, số CCCD"
+            aria-label="Tìm phiếu"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            onSearch={search}
+            style={{ width: 340, maxWidth: '100%' }}
           />
+          <Button icon={<ScanOutlined />} onClick={() => setScanOpen(true)}>
+            Quét CCCD
+          </Button>
           <Select
             allowClear
             placeholder="Trạng thái"
@@ -115,6 +167,14 @@ export function ConsentFormsPage() {
             }}
           />
         </Flex>
+        {scannedName && (
+          <Alert
+            type="info"
+            showIcon
+            title={`Phiếu của người bệnh ${scannedName} (theo CCCD vừa quét). Phiếu đang chờ ký: bấm “Xác nhận” để ký xác nhận ngay.`}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {isError && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
         <Table<ConsentFormListItem>
           rowKey="id"
@@ -134,6 +194,23 @@ export function ConsentFormsPage() {
           onRow={(form) => ({ onDoubleClick: () => navigate(`/phieu-dong-thuan/${form.id}`) })}
         />
       </Card>
+      <Modal
+        open={scanOpen}
+        title="Quét CCCD của người bệnh"
+        footer={null}
+        destroyOnHidden
+        onCancel={() => {
+          setScanOpen(false)
+          setScanError(null)
+        }}
+      >
+        <Typography.Paragraph type="secondary">
+          Quét mã QR trên CCCD (máy quét 2D, camera hoặc chụp ảnh) để chỉ hiện phiếu của người bệnh này.
+        </Typography.Paragraph>
+        <QrScanInput onScan={onScan} autoFocus />
+        {scanError && <Alert type="warning" showIcon title={scanError} style={{ marginTop: 12 }} />}
+      </Modal>
+      {confirmId && <QuickConfirm formId={confirmId} onClose={() => setConfirmId(null)} />}
     </>
   )
 }

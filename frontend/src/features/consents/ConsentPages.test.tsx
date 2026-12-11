@@ -594,8 +594,8 @@ function mockCanvas() {
 }
 
 /** Nhân viên ký một nét vào khung ký trong hộp thoại xác nhận. */
-async function staffSigns(dialogName: RegExp) {
-  const dialog = await screen.findByRole('dialog', { name: dialogName })
+async function staffSigns(dialogName: RegExp | HTMLElement) {
+  const dialog = dialogName instanceof HTMLElement ? dialogName : await screen.findByRole('dialog', { name: dialogName })
   const canvas = within(dialog).getByRole('img', { name: /Khung ký tên/ })
   fireEvent.pointerDown(canvas, { clientX: 40, clientY: 120, pointerId: 1, pointerType: 'mouse' })
   fireEvent.pointerMove(canvas, { clientX: 160, clientY: 80, pointerId: 1, pointerType: 'mouse' })
@@ -672,6 +672,57 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
     expect(await screen.findByText('Phiếu đã hoàn tất')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ useSpecimen: true })
+  })
+
+  it('danh sách phiếu: quét CCCD ra phiếu của người bệnh, bấm Xác nhận ký ngay trên danh sách (quyết định 110)', async () => {
+    const signer = () => session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const { calls } = mockApi({
+      ...baseRoutes(signer()),
+      'GET /api/v1/consent-forms': page([listItem]),
+      'GET /api/v1/consent-templates': [],
+      'GET /api/v1/consent-forms/f-1': () => signedByPatient(true),
+      'POST /api/v1/consent-forms/f-1/complete': () => completed({ actions: actions() }),
+    })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Quét CCCD/ }))
+    const scan = await findDialogWith('Quét CCCD của người bệnh')
+    // Máy quét 2D gõ nội dung mã QR rồi Enter (dữ liệu giả lập).
+    await user.click(within(scan).getByRole('textbox', { name: 'Mã QR trên CCCD' }))
+    await user.paste('036188000125||Phạm Thị Dung|05041988|Nữ|Số 9 Đường Thử Nghiệm|01062021')
+    await user.keyboard('{Enter}')
+
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/api/v1/consent-forms' && c.search.includes('keyword=036188000125'))).toBe(true),
+    )
+    expect(await screen.findByText(/Phiếu của người bệnh Phạm Thị Dung \(theo CCCD vừa quét\)/)).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Tìm phiếu' })).toHaveValue('036188000125')
+
+    await user.click(screen.getByRole('button', { name: /Xác nhận/ }))
+    const dialog = await findDialogWith('Ký xác nhận và hoàn tất phiếu PDT-2026-000001')
+    await staffSigns(dialog)
+    await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+
+    expect(await screen.findByText('Đã xác nhận và hoàn tất phiếu PDT-2026-000001.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ image: 'TkhBTl9WSUVOX0tZ' })
+  })
+
+  it('danh sách phiếu: mã quét không phải CCCD thì báo, không lọc; không có quyền ký thì không có nút Xác nhận', async () => {
+    mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms': page([listItem]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('link', { name: 'PDT-2026-000001' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Quét CCCD/ }))
+    const scan = await findDialogWith('Quét CCCD của người bệnh')
+    await user.click(within(scan).getByRole('textbox', { name: 'Mã QR trên CCCD' }))
+    await user.paste('khong-phai-cccd')
+    await user.keyboard('{Enter}')
+
+    expect(await within(scan).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Tìm phiếu' })).toHaveValue('')
   })
 
   it('chưa có chữ ký mẫu: phải ký vào khung, có chỗ đăng ký chữ ký mẫu', async () => {

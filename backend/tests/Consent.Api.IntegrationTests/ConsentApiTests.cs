@@ -207,6 +207,26 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
     /// vẫn là khoa mặc định; khoa đang là khoa khác của ai đó thì không xóa được.
     /// </summary>
     [Fact]
+    public async Task FormList_KeywordIsCitizenId_FindsThePatientsForms()
+    {
+        // Quét mã QR trên CCCD ở danh sách phiếu (quyết định 110): từ khóa là số CCCD (giả lập) ra phiếu của người bệnh đó.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var (_, created) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId = TemplateId(available, "CK-01") });
+        var formId = created.GetProperty("id").GetString();
+
+        var (status, found) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-forms?keyword=001085000001", receptionist);
+        var (_, other) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-forms?keyword=001085009999", receptionist);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains(found.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+        Assert.All(found.GetProperty("items").EnumerateArray(), f => Assert.Equal(patientId, f.GetProperty("patientId").GetString()));
+        Assert.Equal(0, other.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task AccountWithSeveralDepartments_SeesFormsOfEachOfThem()
     {
         var admin = await _client.LoginAsAdministratorAsync();
