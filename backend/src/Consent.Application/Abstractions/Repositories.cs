@@ -1,5 +1,6 @@
 using Consent.Application.Auditing;
 using Consent.Application.ConsentForms;
+using Consent.Application.Emr;
 using Consent.Application.Exports;
 using Consent.Application.NursingReports;
 using Consent.Application.Patients;
@@ -131,6 +132,24 @@ public interface ITemplateEmrMappingRepository
     void Add(TemplateEmrMapping mapping);
 
     void Remove(TemplateEmrMapping mapping);
+}
+
+/// <summary>Gửi PDF phiếu đã ký lên EMR của HIS (quyết định 111): mỗi phiếu một bản ghi.</summary>
+public interface IEmrSubmissionRepository
+{
+    /// <summary>Bản ghi gửi của phiếu (theo dõi thay đổi).</summary>
+    Task<EmrSubmission?> GetByFormAsync(Guid formId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phiếu đã hoàn tất trong khung giờ, trong phạm vi khoa, kèm nơi lưu EMR của mẫu và lần gửi gần nhất; hoàn tất trước đứng trước,
+    /// tối đa <see cref="EmrQueueSearch.Limit"/> dòng. Không đọc (giải mã) nội dung phiếu.
+    /// </summary>
+    Task<IReadOnlyList<EmrQueueRecord>> ListQueueAsync(EmrQueueSearch search, CancellationToken cancellationToken);
+
+    void Add(EmrSubmission submission);
+
+    /// <summary>Bỏ theo dõi bản ghi lưu không thành (trùng, đồng thời) để các lần lưu sau không lưu lại nó.</summary>
+    void Forget(EmrSubmission submission);
 }
 
 /// <summary>Mã ký trên điện thoại riêng của người bệnh (quyết định 32).</summary>

@@ -12,6 +12,7 @@ using Consent.Infrastructure.Exports;
 using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
 using Consent.Infrastructure.DigitalSigning;
+using Consent.Infrastructure.Emr;
 using Consent.Infrastructure.PatientSource;
 using Consent.Infrastructure.Push;
 using Consent.Infrastructure.Security;
@@ -155,6 +156,28 @@ public static class DependencyInjection
             sp, new DisabledDepartmentSource()));
         services.AddSingleton<IEmrCatalogSource>(sp => PatientSourceFor<IEmrCatalogSource, ApiEmrCatalogSource, DatabaseEmrCatalogSource>(
             sp, new DisabledEmrCatalogSource()));
+
+        // Gửi PDF phiếu lên EMR của HIS (quyết định 111): mặc định tắt; bật khi phòng CNTT đặt đủ sáu biến EmrSend__* (tài khoản SQL riêng
+        // chỉ đọc bảng tra cứu và ghi thêm bảng đính kèm). Đặt thiếu hoặc sai quy tắc thì không khởi động.
+        services.AddOptions<EmrSendOptions>()
+            .Bind(configuration.GetSection(EmrSendOptions.SectionName))
+            .Validate(o => !o.IsConfigured || o.IsComplete,
+                "Cấu hình gửi EMR chưa đủ: cần đặt cả EmrSend__ConnectionString, EmrSend__RecordQuery, EmrSend__AttachedQuery, EmrSend__InsertCommand, EmrSend__LoginUrl, EmrSend__UploadUrl (để trống cả sáu thì tắt chức năng).")
+            .Validate(o => !o.IsComplete || o.HasValidConnectionString, "EmrSend__ConnectionString không đúng cú pháp chuỗi kết nối SQL Server.")
+            .Validate(o => !o.IsComplete || o.HasValidRecordQuery,
+                "EmrSend:RecordQuery phải là một câu SELECT (hoặc WITH … SELECT) dùng @EncounterNo và @PatientCode, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsComplete || o.HasValidAttachedQuery,
+                "EmrSend:AttachedQuery phải là một câu SELECT (hoặc WITH … SELECT) dùng @AttachmentId, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsComplete || o.HasValidInsertCommand,
+                "EmrSend:InsertCommand phải là một câu INSERT dùng ít nhất @AttachmentId, @EncounterId và @FilePath, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsComplete || o.HasValidUrls,
+                "EmrSend:LoginUrl, EmrSend:UploadUrl phải là địa chỉ HTTPS, không chứa tài khoản (HTTP chỉ khi cùng máy, hoặc bật EmrSend:AllowInsecureHttp khi dịch vụ HIS trong mạng nội bộ chưa có HTTPS).")
+            .Validate(o => o.HasValidTimeout, "EmrSend:TimeoutSeconds nhận từ 5 đến 120 giây.")
+            .ValidateOnStart();
+        services.TryAddSingleton(_ => EmrSendHttp.CreateDefault());
+        services.AddSingleton<IEmrGateway>(sp => sp.GetRequiredService<IOptions<EmrSendOptions>>().Value.IsComplete
+            ? ActivatorUtilities.CreateInstance<EmrGateway>(sp)
+            : new DisabledEmrGateway());
 
         return services;
     }

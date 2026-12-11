@@ -24,6 +24,7 @@ using Consent.Application.ConsentForms;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Equipment;
+using Consent.Domain.Meetings;
 
 namespace Consent.Application.Tests.Fakes;
 
@@ -133,6 +134,16 @@ internal sealed class InMemoryStore : IUnitOfWork
     public List<ConsentTemplate> ConsentTemplates { get; } = [];
 
     public List<ConsentForm> ConsentForms { get; } = [];
+
+    public List<TemplateEmrMapping> TemplateEmrMappings { get; } = [];
+
+    public List<EmrSubmission> EmrSubmissions { get; } = [];
+
+    /// <summary>Lần gửi EMR vừa thêm, chưa lưu: lưu thì kiểm tra mỗi phiếu một bản ghi như chỉ mục duy nhất của cơ sở dữ liệu.</summary>
+    public List<EmrSubmission> PendingEmrSubmissions { get; } = [];
+
+    /// <summary>Giả lập hai người bấm gửi EMR cùng lúc: đọc lần gửi của phiếu như chưa có.</summary>
+    public bool EmrSubmissionReadIsStale { get; set; }
 
     public List<RemoteSigningLink> RemoteSigningLinks { get; } = [];
 
@@ -268,6 +279,18 @@ internal sealed class InMemoryStore : IUnitOfWork
             }
 
             AttendanceQrUses.AddRange(pending);
+        }
+
+        if (PendingEmrSubmissions.Count > 0)
+        {
+            var pending = PendingEmrSubmissions.ToList();
+            PendingEmrSubmissions.Clear();
+            if (pending.Any(p => EmrSubmissions.Any(e => e.FormId == p.FormId)))
+            {
+                throw new Consent.Application.Common.ConflictException("Dữ liệu bị trùng với bản ghi đã có.");
+            }
+
+            EmrSubmissions.AddRange(pending);
         }
 
         return Task.CompletedTask;
@@ -846,6 +869,8 @@ internal sealed class InMemoryDocumentStore : IDocumentStore
 internal sealed class RecordingPdfRenderer : IConsentPdfRenderer
 {
     public ConsentPdfDocument? Last { get; private set; }
+
+    public SignatureBox EmrSignatureBox { get; } = new(1, 374, 804, 170, 34);
 
     public byte[] Render(ConsentPdfDocument document)
     {

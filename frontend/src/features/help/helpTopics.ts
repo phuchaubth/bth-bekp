@@ -22,6 +22,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/tai-khoan', topic: '1.5' },
   { path: '/phieu-dong-thuan', topic: '2.14', child: '2.6' },
   { path: '/phieu-dong-thuan/tao-moi', topic: '2.4' },
+  { path: '/phieu-dong-thuan/gui-emr', topic: '2.16' },
   { path: '/nguoi-benh', topic: '2.1', child: '2.3' },
   { path: '/nguoi-benh/tiep-nhan', topic: '2.2' },
   { path: '/mau-phieu', topic: '5.1', child: '5.2' },

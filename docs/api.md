@@ -286,12 +286,13 @@ Người đại diện: `{ "fullName", "relationship", "citizenId", "dateOfBirth
 | GET | `/api/v1/features` | Đăng nhập | Tích hợp đang bật, để giao diện ẩn/hiện phần tương ứng |
 
 ```json
-{ "his": false, "smartCa": false, "patientSource": false, "departmentsFromHis": false }
+{ "his": false, "smartCa": false, "patientSource": false, "departmentsFromHis": false, "emrSend": false }
 ```
 
 - `his`: đã kết nối HIS (theo `His:Provider`). `false` → giao diện ẩn khung kết quả HIS, cột/nhãn "Đối chiếu HIS"; mã người bệnh nhập tay.
 - `patientSource`: đã cấu hình API thông tin người bệnh (`PatientSource:Provider = Api`). `true` → màn hình tiếp nhận và bước 1 của lập phiếu có ô "Lấy thông tin" theo mã người bệnh hoặc CCCD; quét CCCD cũng tự lấy thêm thông tin còn thiếu.
 - `departmentsFromHis`: danh mục khoa/phòng lấy từ HIS (quyết định 42; cùng điều kiện với `patientSource`). `true` → trang *Khoa/phòng* không có thêm, sửa, xóa, có nút **Lấy danh mục từ HIS**.
+- `emrSend`: đã cấu hình gửi PDF phiếu đã ký lên EMR của HIS (quyết định 111, đủ sáu mục `EmrSend:*`). `true` → *Danh sách phiếu* có nút **Gửi EMR** (với người có quyền `consents.sign`).
 - `smartCa`: đã tích hợp ký số VNPT SmartCA. Hiện luôn `false` (tạm hoãn) → ẩn ô "Mã tài khoản SmartCA" ở màn hình người dùng (giá trị đã lưu được giữ nguyên khi sửa).
 
 ## 6a1. API thông tin người bệnh (dịch vụ riêng `PatientInfo.Api`)
@@ -419,7 +420,7 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 
 ### Nơi lưu PDF trong EMR theo mẫu phiếu (`/api/v1/emr`, quyết định 101)
 
-Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú) của HIS; PDF phiếu đã ký sẽ được gửi vào đúng chỗ đó (phần gửi làm ở bước sau). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 6a1), không chép vào CSDL phần mềm.
+Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú) của HIS; PDF phiếu đã ký được gửi vào đúng chỗ đó (phần gửi: quyết định 111, mục dưới). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 6a1), không chép vào CSDL phần mềm.
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
@@ -427,6 +428,17 @@ Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây th
 | GET | `/api/v1/emr/template-mappings` | `templates.read` | Mọi mẫu phiếu (kể cả ngừng dùng, sắp theo mã) → `[{ templateId, templateCode, templateName, templateIsActive, target }]`; `target = null`: chưa chọn, phiếu của mẫu chưa gửi được vào EMR. `target = { documentTypeId, documentTypeCode, documentTypeName, folderId, folderName, folderGroupName, updatedAtUtc }`. Không gọi HIS |
 | PUT | `/api/v1/emr/template-mappings/{templateId}` | `templates.manage` | Chọn nơi lưu `{ documentTypeId, folderId }` (ID như HIS trả về). Máy chủ kiểm tra lại với danh mục HIS lúc lưu và lưu kèm mã, tên → `200` (như một dòng của danh sách trên). `400 emr.selection_required` thiếu ID; `404` không có mẫu; `422 emr.document_type_not_found` / `emr.folder_not_found` không còn trong danh mục; `422` các lỗi của `catalog`. Ghi nhật ký hệ thống |
 | DELETE | `/api/v1/emr/template-mappings/{templateId}` | `templates.manage` | Bỏ nơi lưu → `204` (không cần HIS). Ghi nhật ký hệ thống |
+
+### Gửi PDF phiếu đã ký lên EMR (`/api/v1/emr/submissions`, quyết định 111)
+
+Phần mềm phiếu tự gọi HIS (không qua API thông tin người bệnh): API xác thực tài khoản HIS, dịch vụ lưu tệp của HIS và một tài khoản SQL riêng trên CSDL HIS chỉ có `SELECT` và `INSERT` (cấu hình `EmrSend:*`, [triển khai mục 5.51](trien-khai.md)). Chưa cấu hình thì danh sách vẫn xem được (`enabled: false`), gửi trả `422 emr.send_disabled`. Chỉ phiếu trong phạm vi khoa của người dùng.
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/emr/submissions?from=&to=` | `consents.sign` | Phiếu **hoàn tất** trong `[from, to)` (giờ có múi, ISO 8601; mặc định từ 00:00 hôm nay giờ Việt Nam đến hiện tại; dài nhất 31 ngày, sai thì `400` trường `from`/`to`) → `200 { enabled, digitalSigning, from, to, items, truncated, maxItems: 500, maxBatch: 10 }`. Mỗi `item`: `formId, formNo, patientName, patientCode, templateCode, templateName, departmentName, completedAtUtc, encounterNo, documentTypeName, folderName, readiness, notReadyReason, status, inProgress, sentAtUtc, sentByName, error`. `readiness`: `Ready`, `NoMapping` (mẫu chưa chọn nơi lưu), `NoEncounter`, `NoPatientCode`, `NoPdf`. `status`: `null` (chưa gửi), `Sending`, `Sent`, `Failed` (kèm `error`); `inProgress`: đang có người gửi (bắt đầu chưa quá 10 phút) |
+| POST | `/api/v1/emr/submissions` | `consents.sign` | Gửi một lô `{ formIds (1–10, không trùng), hisUsername, hisPassword, serial?, pin? }` (`serial`, `pin` bắt buộc khi máy chủ bật ký số). Mật khẩu HIS, mã PIN không lưu, không ghi nhật ký. Sai tài khoản/mật khẩu HIS → `400` trường `hisPassword`; HIS không trả lời → `422 emr.his_unavailable`. Xác thực được → `200 { hisEmployeeName, items: [{ formId, formNo, outcome, message }], stoppedReason, stoppedField }`; `outcome`: `Sent`, `AlreadySent`, `InProgress`, `NotReady`, `NotFound`, `Failed`. Lỗi mà phiếu sau chắc chắn cũng gặp (HIS, dịch vụ lưu tệp, ký số không kết nối, sai mã PIN, chứng thư không dùng được) thì dừng lô: `stoppedReason`, `stoppedField` (`pin`, `serial`), phiếu sau không gửi. Giới hạn `RateLimiting:EmrSendPermitLimit` lần gửi mỗi người mỗi phút (mặc định 12), quá thì `429`. Mỗi phiếu gửi xong ghi nhật ký `ConsentForms.SentToEmr` (kèm mã đính kèm) |
+
+Mỗi phiếu gửi một lần: trạng thái (bảng `EmrSubmissions`, một dòng mỗi phiếu, có `RowVersion`) lưu **trước** khi gửi kèm mã đính kèm (UUID); hai người bấm gửi cùng lúc thì người sau nhận `InProgress`. Gửi lại phiếu lỗi hoặc bị gián đoạn: hỏi HIS theo mã đính kèm cũ trước, HIS đã có thì chỉ ghi nhận `Sent`, không ghi thêm. Câu ghi và câu kiểm tra chạy trong một giao dịch: câu kiểm tra không thấy dòng vừa ghi thì hoàn tác, báo lỗi cấu hình.
 
 ## 6c. Phiếu đồng thuận (`/api/v1/consent-forms`)
 

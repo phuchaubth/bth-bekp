@@ -28,6 +28,26 @@ internal sealed class TemplateEmrMappingConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class EmrSubmissionConfiguration : IEntityTypeConfiguration<EmrSubmission>
+{
+    public void Configure(EntityTypeBuilder<EmrSubmission> builder)
+    {
+        builder.ToTable("EmrSubmissions");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.HasIndex(s => s.FormId).IsUnique();
+        builder.HasOne<ConsentForm>().WithMany().HasForeignKey(s => s.FormId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(s => s.AttachmentId).HasMaxLength(EmrSubmission.AttachmentIdLength).IsUnicode(false).IsRequired();
+        builder.HasIndex(s => s.AttachmentId).IsUnique();
+        builder.Property(s => s.HisEmployeeId).HasMaxLength(EmrSubmission.EmployeeIdMaxLength);
+        builder.Property(s => s.FileName).HasMaxLength(EmrSubmission.FileNameMaxLength);
+        builder.Property(s => s.FilePath).HasMaxLength(EmrSubmission.FilePathMaxLength);
+        builder.Property(s => s.SentPdfSha256).HasMaxLength(64).IsUnicode(false);
+        builder.Property(s => s.Error).HasMaxLength(EmrSubmission.ErrorMaxLength);
+        builder.HasRowVersion();
+    }
+}
+
 internal sealed class ConsentTemplateConfiguration : IEntityTypeConfiguration<ConsentTemplate>
 {
     public void Configure(EntityTypeBuilder<ConsentTemplate> builder)

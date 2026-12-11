@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiRequest } from './http'
 
 /** Loại tài liệu EMR của HIS (quyết định 101). */
@@ -47,10 +47,87 @@ export interface SetTemplateEmrMappingInput {
   folderId: string
 }
 
+/** Phiếu gửi được hay thiếu gì (quyết định 111). */
+export type EmrReadiness = 'Ready' | 'NoMapping' | 'NoEncounter' | 'NoPatientCode' | 'NoPdf'
+/** Lần gửi gần nhất: đang gửi, đã gửi, gửi lỗi. */
+export type EmrSubmissionStatus = 'Sending' | 'Sent' | 'Failed'
+export type EmrSendOutcome = 'Sent' | 'AlreadySent' | 'InProgress' | 'NotReady' | 'NotFound' | 'Failed'
+
+/** Một phiếu đã hoàn tất trong khung giờ, kèm nơi lưu EMR của mẫu và lần gửi gần nhất. */
+export interface EmrQueueItem {
+  formId: string
+  formNo: string
+  patientName: string
+  patientCode: string | null
+  templateCode: string
+  templateName: string
+  departmentName: string
+  completedAtUtc: string
+  encounterNo: string | null
+  documentTypeName: string | null
+  folderName: string | null
+  readiness: EmrReadiness
+  notReadyReason: string | null
+  status: EmrSubmissionStatus | null
+  /** Có người đang gửi (lần gửi bắt đầu chưa quá 10 phút). */
+  inProgress: boolean
+  sentAtUtc: string | null
+  sentByName: string | null
+  error: string | null
+}
+
+export interface EmrQueue {
+  /** Máy chủ đã cấu hình gửi EMR. */
+  enabled: boolean
+  /** Máy chủ bật ký số: người gửi nhập số serial và mã PIN chứng thư số. */
+  digitalSigning: boolean
+  from: string
+  to: string
+  items: EmrQueueItem[]
+  /** Có nhiều hơn `maxItems` phiếu: thu hẹp khung giờ. */
+  truncated: boolean
+  maxItems: number
+  /** Số phiếu tối đa mỗi lần gọi gửi: giao diện chia lô. */
+  maxBatch: number
+}
+
+/** Khung giờ hoàn tất phiếu (ISO 8601); không có: từ đầu ngày hôm nay đến hiện tại. */
+export interface EmrQueueRange {
+  from: string
+  to: string
+}
+
+/** Mật khẩu HIS và mã PIN chỉ gửi kèm lần gửi này, không lưu ở đâu. */
+export interface SendToEmrInput {
+  formIds: string[]
+  hisUsername: string
+  hisPassword: string
+  serial?: string
+  pin?: string
+}
+
+export interface EmrSendItem {
+  formId: string
+  formNo: string | null
+  outcome: EmrSendOutcome
+  message: string
+}
+
+export interface EmrSendResult {
+  hisEmployeeName: string | null
+  items: EmrSendItem[]
+  /** Lô dừng giữa chừng (HIS lỗi, sai mã PIN…): các phiếu sau chưa gửi. */
+  stoppedReason: string | null
+  /** Ô nhập gây dừng (`pin`, `serial`) để đánh dấu lỗi. */
+  stoppedField: string | null
+}
+
 export const emrKeys = {
   all: ['emr'] as const,
   mappings: () => [...emrKeys.all, 'template-mappings'] as const,
   catalog: () => [...emrKeys.all, 'catalog'] as const,
+  submissions: () => [...emrKeys.all, 'submissions'] as const,
+  queue: (range: EmrQueueRange | null) => [...emrKeys.submissions(), range] as const,
 }
 
 export const emrApi = {
@@ -59,10 +136,20 @@ export const emrApi = {
   set: (templateId: string, input: SetTemplateEmrMappingInput) =>
     apiRequest<TemplateEmrMapping>(`/api/v1/emr/template-mappings/${templateId}`, { method: 'PUT', body: input }),
   clear: (templateId: string) => apiRequest<void>(`/api/v1/emr/template-mappings/${templateId}`, { method: 'DELETE' }),
+  queue: (range: EmrQueueRange | null, signal?: AbortSignal) =>
+    apiRequest<EmrQueue>(`/api/v1/emr/submissions${range ? `?${new URLSearchParams({ from: range.from, to: range.to })}` : ''}`, {
+      signal,
+    }),
+  send: (input: SendToEmrInput) => apiRequest<EmrSendResult>('/api/v1/emr/submissions', { method: 'POST', body: input }),
 }
 
 export function useTemplateEmrMappings() {
   return useQuery({ queryKey: emrKeys.mappings(), queryFn: ({ signal }) => emrApi.mappings(signal) })
+}
+
+/** Phiếu hoàn tất trong khung giờ kèm trạng thái gửi EMR (quyết định 111); giữ danh sách cũ trong lúc tải khung giờ mới. */
+export function useEmrQueue(range: EmrQueueRange | null) {
+  return useQuery({ queryKey: emrKeys.queue(range), queryFn: ({ signal }) => emrApi.queue(range, signal), placeholderData: keepPreviousData })
 }
 
 /** Danh mục lấy trực tiếp từ HIS: chỉ tải khi mở hộp chọn, không thử lại để báo lỗi HIS ngay. */

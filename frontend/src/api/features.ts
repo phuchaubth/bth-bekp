@@ -9,10 +9,12 @@ export interface Features {
   patientSource: boolean
   /** Danh mục khoa/phòng lấy từ HIS (quyết định 42): không thêm, sửa, xóa khoa/phòng trong phần mềm. */
   departmentsFromHis: boolean
+  /** Đã cấu hình gửi PDF phiếu đã ký lên EMR của HIS (quyết định 111). */
+  emrSend: boolean
 }
 
 // Trong lúc chờ (hoặc lỗi) coi như chưa kết nối: không hiển thị thông tin HIS.
-const notConnected: Features = { his: false, smartCa: false, patientSource: false, departmentsFromHis: false }
+const notConnected: Features = { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrSend: false }
 
 export const featuresApi = {
   get: (signal?: AbortSignal) => apiRequest<Features>('/api/v1/features', { signal }),

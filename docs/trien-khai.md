@@ -75,6 +75,7 @@ Tất cả bí mật đặt bằng **biến môi trường** (IIS: biến môi t
 | `Jwt__AccessTokenMinutes`, `Jwt__SigningTokenMinutes`, `Auth__*`, `RateLimiting__*` | Tùy chọn; mặc định hợp lý (xem [kiến trúc, mục 9](kien-truc.md#9-cấu-hình-và-bí-mật)) | — |
 | `His__Provider` | `None` (chưa kết nối HIS) | — |
 | `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` | Tùy chọn: lấy thông tin người bệnh qua API thông tin người bệnh (mục 5.5), hoặc `Database` để đọc thẳng view trên CSDL chung (mục 5.50, cùng các biến `PatientSource__ConnectionString`, `PatientSource__Query`…). Mặc định `None` (tắt) | Khóa API giống khóa đặt ở `PatientInfo__ApiKeys__0` |
+| `EmrSend__*` | Tùy chọn: gửi PDF phiếu đã ký lên EMR của HIS (mục 5.51). Chuỗi kết nối CSDL HIS dùng tài khoản SQL riêng, chỉ có `SELECT` và `INSERT` | — |
 
 **Lưu khóa:** in hoặc ghi 3 khóa (`Jwt__SigningKey`, hai khóa `DataProtection__*`) vào kho mật khẩu của phòng CNTT và một bản niêm phong, **tách khỏi bản sao lưu CSDL**. Không có khóa thì bản sao lưu CSDL và thư mục PDF không đọc được.
 
@@ -618,7 +619,7 @@ Sau thời gian chạy thử, bệnh viện xóa hết phiếu, báo cáo điề
 
 | Xóa | Giữ nguyên |
 |---|---|
-| Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
+| Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR, trạng thái gửi PDF lên EMR (bản đã ghi vào EMR của HIS không bị xóa: nhờ bên HIS xóa nếu cần) | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
 | File PDF đã ký của các phiếu đó: **chuyển** sang thư mục sao lưu, không xóa hẳn | Cấu hình hệ thống: tên đơn vị, logo, khung chữ ký (file nằm cùng thư mục PDF, không bị đụng tới), kiosk, lượt tiếp nhận |
 | Hồ sơ người bệnh và người đại diện (giữ lại nếu thêm `-GiuNguoiBenh`) | Khoa báo cáo và số giường, thứ tự, tên viết tắt, khoa được giao nhập số liệu HIS |
 | Báo cáo điều dưỡng của khoa (mọi ngày, mọi trạng thái) | Ủy quyền báo cáo, phân công kiểm thử |
@@ -1417,7 +1418,7 @@ Chạy lại script nhiều lần được (phần đã có thì giữ). Cuối 
 
 ### 5.48. Nơi lưu PDF phiếu trong EMR theo mẫu phiếu (quyết định 101)
 
-Bước đầu của việc gửi PDF phiếu đồng thuận đã ký vào hồ sơ bệnh án điện tử (EMR) của HIS: mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 5.5). Bản này **chưa gửi PDF**: phần gửi theo giờ làm ở bản sau. Kèm migration `AddTemplateEmrMappings` (1 bảng mới, không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
+Bước đầu của việc gửi PDF phiếu đồng thuận đã ký vào hồ sơ bệnh án điện tử (EMR) của HIS: mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 5.5). Phần gửi PDF ở mục 5.51 (quyết định 111). Kèm migration `AddTemplateEmrMappings` (1 bảng mới, không đổi dữ liệu cũ): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 
 1. **Hai câu truy vấn** (phòng CNTT viết, chạy thử trong SSMS trước; mỗi câu là một `SELECT` hoặc `WITH … SELECT`, không tham số, không quá 2.000 dòng):
    - `PatientInfo__EmrDocumentTypeQuery`: danh mục loại tài liệu EMR, trả cột `Id`, `Code`, `Name`;
@@ -1554,6 +1555,112 @@ Script [`doi-sang-view.ps1`](../deploy/iis/doi-sang-view.ps1) chuyển sẵn c�
 Đóng cửa sổ rồi thì lấy khóa ở `PatientInfo__ApiKeys__0` của `PatientInfoApi`.
 
 Có UAT thì làm trên UAT trước, thêm `-Pool PatientInfoApi-UAT -PoolPhieu ConsentApi-UAT`.
+
+### 5.51. Gửi PDF phiếu đã ký lên EMR (quyết định 111)
+
+Bước sau của mục 5.48: nhân viên có quyền ký phiếu phía bệnh viện gửi PDF phiếu đã hoàn tất vào hồ sơ EMR ngoại trú của HIS, đúng loại tài liệu và nút cây đã chọn cho mẫu phiếu (hướng dẫn sử dụng mục 2.16). Với từng phiếu, phần mềm làm như công cụ ghi file của HIS:
+
+1. xác thực tài khoản HIS người gửi nhập (API đăng nhập của HIS, một lần cho mỗi lô 10 phiếu), lấy mã nhân viên HIS ghi vào người tạo bản đính kèm;
+2. tra lượt tiếp nhận ngoại trú trên CSDL HIS theo số tiếp nhận và mã y tế của phiếu;
+3. khi bật ký số (mục 5.44), ký PDF bằng chứng thư số của người gửi;
+4. tải tệp `<số tiếp nhận>-<mã y tế>-<số phiếu>.pdf` lên dịch vụ lưu tệp của HIS, lấy đường dẫn;
+5. ghi một dòng bản đính kèm vào CSDL HIS (câu `INSERT` do phòng CNTT viết), kiểm tra lại trong cùng giao dịch.
+
+Kèm migration `AddEmrSubmissions` (1 bảng mới `EmrSubmissions`, chỉ thêm): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`. Không đặt các biến dưới đây thì chức năng tắt (không có nút **Gửi EMR**); đặt thiếu hoặc sai quy tắc thì `ConsentApi` không khởi động và ghi rõ lý do vào nhật ký.
+
+**Bước 1. Tài khoản SQL riêng trên CSDL HIS**, quyền tối thiểu. Không dùng tài khoản đọc của mục 5.5, 5.49, không dùng tài khoản của công cụ ghi file:
+
+```sql
+-- Trên MAY_SQL_HIS. Tên bảng là ví dụ: thay theo CSDL thật (hỏi đơn vị cung cấp HIS bảng nào lưu bản đính kèm EMR).
+CREATE LOGIN emr_ghi WITH PASSWORD = '<mật khẩu mạnh>', CHECK_POLICY = ON;
+USE CSDL_BENH_VIEN;
+CREATE USER emr_ghi FOR LOGIN emr_ghi;
+GRANT SELECT ON dbo.BANG_NGUOI_BENH TO emr_ghi;
+GRANT SELECT ON dbo.BANG_TIEP_NHAN TO emr_ghi;
+GRANT SELECT, INSERT ON dbo.BANG_DINH_KEM_EMR TO emr_ghi;
+```
+
+Không cấp `UPDATE`, `DELETE`, không thêm vào `db_datareader`, `db_datawriter`: phần mềm chỉ thêm dòng, không sửa, không xóa gì trên HIS.
+
+**Bước 2. Ba câu SQL.** Phòng CNTT viết theo tài liệu của đơn vị cung cấp HIS, chạy thử trong SSMS (khai báo tham số bằng `DECLARE`) trước. Mỗi câu một lệnh, không có dấu `;` giữa câu:
+
+| Biến | Câu |
+|---|---|
+| `EmrSend__RecordQuery` | `SELECT` (hoặc `WITH … SELECT`) tra lượt tiếp nhận ngoại trú theo `@EncounterNo` (số tiếp nhận) và `@PatientCode` (mã y tế), trả cột `PatientId` (ID người bệnh trên HIS), `EncounterId` (ID lượt tiếp nhận). Không có dòng: phiếu báo không tìm thấy; nhiều lượt khác nhau: phiếu báo lỗi để phòng CNTT xem, không ghi |
+| `EmrSend__AttachedQuery` | `SELECT` tìm bản đính kèm theo `@AttachmentId`; có dòng là HIS đã có bản đính kèm. Chạy ngay sau câu ghi (cùng giao dịch, không thấy thì hoàn tác) và khi gửi lại phiếu bị gián đoạn (đã có thì không ghi thêm) |
+| `EmrSend__InsertCommand` | Một câu `INSERT` ghi bản đính kèm, dùng các tham số dưới (bắt buộc `@AttachmentId`, `@EncounterId`, `@FilePath`). Giá trị cố định của HIS (mã bệnh viện, mã thao tác, các cờ, ngày tạo `GETDATE()`…) viết thẳng trong câu |
+
+Tham số của câu ghi. Mọi tham số là chuỗi (`nvarchar`); cột kiểu số thì SQL Server tự đổi, hoặc viết `CAST(@EncounterId AS int)`:
+
+| Tham số | Giá trị |
+|---|---|
+| `@AttachmentId` | Mã đính kèm phần mềm sinh cho mỗi phiếu (UUID, 36 ký tự). **Phải ghi vào một cột** để `AttachedQuery` tìm lại |
+| `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName` | Loại tài liệu EMR đã chọn cho mẫu phiếu (mục 5.48) |
+| `@FolderId`, `@FolderGroupName` | Nút cây EMR đã chọn và nhóm của nút (có thể trống) |
+| `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery` |
+| `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu |
+| `@FileName`, `@FileTitle`, `@FileType` | `<số tiếp nhận>-<mã y tế>-<số phiếu>.pdf`, tên không có đuôi, `.pdf` |
+| `@FilePath` | Đường dẫn dịch vụ lưu tệp của HIS trả về |
+| `@EmployeeId` | Mã nhân viên HIS của người gửi (API đăng nhập trả về) |
+| `@ParentKey` | Số tiếp nhận + ID nút cây + nhóm của nút + mã loại tài liệu |
+| `@FormNo`, `@TemplateName` | Số phiếu, tên mẫu phiếu |
+
+Ví dụ (tên bảng, cột là ví dụ, thay theo CSDL thật):
+
+```sql
+SELECT n.Id AS PatientId, t.Id AS EncounterId
+FROM dbo.BANG_TIEP_NHAN t JOIN dbo.BANG_NGUOI_BENH n ON n.Id = t.NguoiBenhId
+WHERE t.SoPhieuTiepNhan = @EncounterNo AND n.MaNguoiBenh = @PatientCode
+
+SELECT 1 FROM dbo.BANG_DINH_KEM_EMR WHERE MaDoiChieu = @AttachmentId
+
+INSERT INTO dbo.BANG_DINH_KEM_EMR (MaDoiChieu, LoaiTaiLieuId, NutCayId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, NgayTao)
+VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE())
+```
+
+**Bước 3. Biến môi trường** của Application Pool `ConsentApi`:
+
+| Biến | Giá trị |
+|---|---|
+| `EmrSend__ConnectionString` | Chuỗi kết nối CSDL HIS bằng tài khoản bước 1, ví dụ `Server=tcp:MAY_SQL_HIS,1433;Database=CSDL_BENH_VIEN;User Id=emr_ghi;Password=…;Encrypt=True;TrustServerCertificate=True` |
+| `EmrSend__RecordQuery`, `EmrSend__AttachedQuery`, `EmrSend__InsertCommand` | Ba câu ở bước 2 |
+| `EmrSend__LoginUrl` | Địa chỉ API đăng nhập của HIS (POST JSON `{ "username", "password" }`; đúng tài khoản khi trả `success`, `code` là `00` và có `data.employeeid`) |
+| `EmrSend__UploadUrl` | Địa chỉ dịch vụ lưu tệp của HIS (POST `multipart/form-data`, trường `file`; trả đường dẫn tệp dạng văn bản) |
+| `EmrSend__AllowInsecureHttp` | Mặc định `false`: hai địa chỉ trên phải là `https://` (trừ địa chỉ trên chính máy chủ, `http://127.0.0.1`). Chỉ đặt `true` khi dịch vụ HIS trong mạng nội bộ chưa có HTTPS: mật khẩu HIS của nhân viên và PDF đi trên đường truyền không mã hóa |
+| `EmrSend__TimeoutSeconds` | Tùy chọn, mặc định 30 (từ 5 đến 120) |
+| `RateLimiting__EmrSendPermitLimit` | Tùy chọn, mặc định 12 lần gửi (mỗi lần tối đa 10 phiếu) mỗi người mỗi phút, để không dò được mật khẩu HIS qua phần mềm |
+
+Đặt bằng PowerShell (Run as administrator, hàm `Set-PoolEnv` như mục 5.44); mật khẩu nhập ẩn, không ghi ra màn hình:
+
+```powershell
+$pw = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau emr_ghi' -AsSecureString)).Password
+Set-PoolEnv ConsentApi 'EmrSend__ConnectionString' "Server=tcp:MAY_SQL_HIS,1433;Database=CSDL_BENH_VIEN;User Id=emr_ghi;Password=$pw;Encrypt=True;TrustServerCertificate=True"
+Remove-Variable pw
+# Dán nguyên văn các câu đã chạy thử (bỏ dòng DECLARE, không dùng chú thích --). Dòng '@ phải ở đầu dòng.
+$recordQuery = @'
+<câu tra lượt tiếp nhận>
+'@
+$attachedQuery = @'
+<câu tìm bản đính kèm theo @AttachmentId>
+'@
+$insertCommand = @'
+<câu INSERT bản đính kèm>
+'@
+Set-PoolEnv ConsentApi 'EmrSend__RecordQuery' (($recordQuery -replace '\s+', ' ').Trim())
+Set-PoolEnv ConsentApi 'EmrSend__AttachedQuery' (($attachedQuery -replace '\s+', ' ').Trim())
+Set-PoolEnv ConsentApi 'EmrSend__InsertCommand' (($insertCommand -replace '\s+', ' ').Trim())
+Set-PoolEnv ConsentApi 'EmrSend__LoginUrl' 'https://<địa chỉ API đăng nhập của HIS>'
+Set-PoolEnv ConsentApi 'EmrSend__UploadUrl' 'https://<địa chỉ dịch vụ lưu tệp của HIS>'
+Restart-WebAppPool ConsentApi
+```
+
+**Bước 4. Thử trên môi trường thử của HIS trước** (làm trên UAT, pool `ConsentApi-UAT`, các biến trỏ tới HIS thử):
+
+1. Mở *Phiếu đồng thuận → Danh sách phiếu*, bấm **Gửi EMR**. Không thấy nút: chưa đủ sáu biến bắt buộc hoặc chưa khởi động lại pool.
+2. Gửi một phiếu của người bệnh thử (mẫu đã chọn nơi lưu ở mục 5.48). Trên HIS thử: bản đính kèm nằm đúng nút cây, mở được PDF, người tạo là nhân viên đã gửi.
+3. Gửi lại phiếu đó: báo **Đã gửi trước đó**, HIS không thêm dòng.
+
+Lỗi thường gặp: `ConsentApi` không khởi động → xem nhật ký (thiếu biến, câu sai quy tắc, địa chỉ `http://`); **Không tra được lượt tiếp nhận trên HIS** → sai chuỗi kết nối hoặc thiếu quyền `SELECT`; **HIS không ghi được bản đính kèm (mã lỗi SQL 229)** → thiếu quyền `INSERT`; **… câu kiểm tra không thấy bản vừa ghi …** → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (bản vừa ghi đã được hoàn tác). Nhật ký `ConsentApi` chỉ ghi mã HTTP và mã lỗi SQL, không ghi mật khẩu, mã y tế hay nội dung PDF.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

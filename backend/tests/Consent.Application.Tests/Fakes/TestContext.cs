@@ -4,6 +4,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.CriticalResults;
 using Consent.Application.Departments;
+using Consent.Application.Emr;
 using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
@@ -793,4 +794,24 @@ internal sealed class AppTestContext
     public InMemoryDocumentStore Documents { get; } = new();
 
     public RecordingPdfRenderer Pdf { get; } = new();
+
+    /// <summary>HIS giả lập cho gửi PDF lên EMR (quyết định 111): mặc định đã cấu hình, mọi bước thành công.</summary>
+    public FakeEmrGateway EmrGateway { get; } = new();
+
+    /// <summary>Ký số giả lập: mặc định tắt.</summary>
+    public FakeDigitalSigner DigitalSigner { get; } = new();
+
+    public EmrSubmissionService CreateEmrSubmissionService() => new(
+        CreateConsentFormService(),
+        new InMemoryEmrSubmissionRepository(Store),
+        new InMemoryTemplateEmrMappingRepository(Store),
+        new InMemoryConsentTemplateRepository(Store),
+        new InMemoryPatientRepository(Store),
+        Documents,
+        DigitalSigner,
+        Pdf,
+        EmrGateway,
+        Store,
+        Clock,
+        CurrentUser);
 }

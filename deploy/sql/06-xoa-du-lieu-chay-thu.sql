@@ -4,8 +4,9 @@
 -- Script đó đếm cho xem trước, hỏi xác nhận, sao lưu CSDL, dừng ứng dụng, chạy file này, rồi chuyển file PDF đã ký của các
 -- phiếu đã xóa sang thư mục sao lưu.
 --
--- XÓA: phiếu đồng thuận (mọi trạng thái) và chữ ký trên phiếu; liên kết ký qua mã QR; hồ sơ người bệnh và người đại diện
---      (trừ khi @GiuNguoiBenh = 1); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng (toàn viện và theo khoa).
+-- XÓA: phiếu đồng thuận (mọi trạng thái) và chữ ký trên phiếu; liên kết ký qua mã QR; trạng thái gửi PDF phiếu lên EMR
+--      (quyết định 111; bản đã ghi vào EMR của HIS không bị xóa); hồ sơ người bệnh và người đại diện (trừ khi
+--      @GiuNguoiBenh = 1); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng (toàn viện và theo khoa).
 -- GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, cấu hình hệ thống (logo, khung chữ ký, kiosk), khoa báo cáo và số giường,
 --      ủy quyền báo cáo, phân công kiểm thử, lịch sử xuất dữ liệu, nhật ký hệ thống (chỉ ghi thêm: thêm một dòng
 --      Maintenance.TrialDataPurged ghi người chạy và số dòng đã xóa).
@@ -51,6 +52,7 @@ BEGIN
     SELECT @Khoa = COUNT(*) FROM dbo.RemoteSigningLinks WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.ConsentForms WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.ConsentSignatures WITH (TABLOCKX, HOLDLOCK);
+    SELECT @Khoa = COUNT(*) FROM dbo.EmrSubmissions WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.LegalRepresentatives WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.Patients WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.NursingDailyReports WITH (TABLOCKX, HOLDLOCK);
@@ -73,27 +75,32 @@ SELECT 3, N'RemoteSigningLinks', COUNT(*),
        CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
 FROM dbo.RemoteSigningLinks;
 
+INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
+SELECT 4, N'EmrSubmissions', COUNT(*),
+       CAST(MIN(SWITCHOFFSET(StartedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(StartedAtUtc, '+07:00')) AS date)
+FROM dbo.EmrSubmissions;
+
 IF @GiuNguoiBenh = 0
 BEGIN
     INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
-    SELECT 4, N'Patients', COUNT(*),
+    SELECT 5, N'Patients', COUNT(*),
            CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
     FROM dbo.Patients;
 
     INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
-    SELECT 5, N'LegalRepresentatives', COUNT(*),
+    SELECT 6, N'LegalRepresentatives', COUNT(*),
            CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
     FROM dbo.LegalRepresentatives;
 END;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
-SELECT 6, N'NursingDailyReports', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDailyReports;
+SELECT 7, N'NursingDailyReports', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDailyReports;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
-SELECT 7, N'NursingDailyStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDailyStatistics;
+SELECT 8, N'NursingDailyStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDailyStatistics;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
-SELECT 8, N'NursingDepartmentStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDepartmentStatistics;
+SELECT 9, N'NursingDepartmentStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDepartmentStatistics;
 
 SELECT Bang, SoDong, TuNgay, DenNgay FROM @Dem ORDER BY ThuTu;
 
@@ -103,8 +110,10 @@ IF @ThucHien = 1
 BEGIN
     DELETE FROM dbo.RemoteSigningLinks;
 
-    -- Chữ ký đã tự xóa theo phiếu (ON DELETE CASCADE); xóa trước cho rõ, không phụ thuộc thiết lập đó. Phiếu thay thế,
-    -- phiếu điền sẵn theo phiếu lần trước tham chiếu phiếu khác trong cùng bảng: một lệnh DELETE xóa hết cả hai phía.
+    -- Chữ ký, trạng thái gửi PDF lên EMR đã tự xóa theo phiếu (ON DELETE CASCADE); xóa trước cho rõ, không phụ thuộc thiết
+    -- lập đó. Phiếu thay thế, phiếu điền sẵn theo phiếu lần trước tham chiếu phiếu khác trong cùng bảng: một lệnh DELETE xóa
+    -- hết cả hai phía.
+    DELETE FROM dbo.EmrSubmissions;
     DELETE FROM dbo.ConsentSignatures;
     DELETE FROM dbo.ConsentForms;
 

@@ -7,7 +7,7 @@
 ## Mục lục
 
 1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai)
-2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
+2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế, [gửi PDF phiếu lên EMR](#gui-emr)
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
 5. [Quản lý mẫu phiếu](#quan-ly-mau-phieu): phiên bản, định nghĩa (JSON), cấu hình ký, phát hành
@@ -740,6 +740,20 @@ Kiểm tra xong, bấm **Xác nhận cả bộ (… phiếu)** như mục 2.10.
 
 *Hình 2.27. Bộ phiếu do người bệnh tự làm tại kiosk: nhãn **Lập tại kiosk · quét CCCD** và lời nhắc đối chiếu CCCD.*
 
+<a id="gui-emr"></a>
+
+### 2.16. Gửi PDF phiếu lên EMR
+
+Chỉ có khi bệnh viện đã cấu hình gửi EMR. PDF phiếu đã hoàn tất được gửi vào hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS, đúng loại tài liệu và nút cây đã chọn cho mẫu phiếu (mục 5.8). Cần quyền ký phiếu phía bệnh viện và tài khoản HIS của chính bạn.
+
+1. Ở **Danh sách phiếu**, bấm **Gửi EMR**. Bảng liệt kê phiếu hoàn tất trong khung giờ (mặc định từ đầu ngày hôm nay đến hiện tại) thuộc khoa/phòng của bạn. Đổi khung giờ ở ô **Hoàn tất từ – Đến** (có sẵn **Hôm qua**, **7 ngày gần đây**; dài nhất 31 ngày), bấm **Tải lại** để xem phiếu mới hoàn tất. Mặc định chỉ hiện phiếu **Chưa gửi**; chọn **Tất cả** để xem cả phiếu đã gửi.
+2. Cột **Trạng thái EMR**: **Đã gửi** (kèm giờ gửi, người gửi), **Đang gửi** (người khác vừa bấm gửi), **Chưa gửi được** (kèm lý do: mẫu phiếu chưa chọn nơi lưu EMR, phiếu chưa gắn lượt tiếp nhận, người bệnh chưa có mã y tế…), **Gửi lỗi** (kèm lỗi lần trước), **Gửi dở** (lần gửi trước bị gián đoạn, gửi lại được), **Chưa gửi**. Chỉ chọn được phiếu chưa gửi và đủ điều kiện.
+3. Đánh dấu các phiếu cần gửi (ô đầu bảng chọn cả trang; mũi tên cạnh ô có **Chọn tất cả** các trang), bấm **Gửi lên EMR (… phiếu)**.
+4. Nhập **Tài khoản HIS**, **Mật khẩu HIS** (và **Số serial**, **Mã PIN chứng thư số** khi bệnh viện bật ký số: PDF được ký số bằng chứng thư số của bạn trước khi gửi), bấm **Gửi**. Mật khẩu, mã PIN chỉ dùng cho lượt gửi này, phần mềm không lưu.
+5. Phần mềm gửi lần lượt từng lô 10 phiếu, thanh tiến độ cho biết đã gửi bao nhiêu. Xong thì hộp báo **Đã gửi …/… phiếu** và kết quả từng phiếu. Sai tài khoản, mật khẩu HIS hoặc mã PIN thì báo ngay dưới ô nhập; HIS hoặc dịch vụ ký số lỗi thì dừng, báo lý do. Sửa lại rồi bấm **Gửi tiếp … phiếu chưa gửi được**; phiếu đã gửi không gửi lại.
+
+Mỗi phiếu chỉ gửi lên EMR một lần. Lần gửi bị gián đoạn (mất mạng, tắt máy) thì gửi lại được: phần mềm hỏi HIS trước, HIS đã có bản đính kèm thì chỉ ghi nhận, không ghi thêm. Mỗi lần gửi thành công ghi vào nhật ký hệ thống (**Gửi PDF phiếu lên EMR**).
+
 ---
 
 <a id="nguoi-benh"></a>
@@ -1059,7 +1073,7 @@ Từ lúc này, phiếu mới dùng phiên bản vừa phát hành. Phiên bản
 
 ### 5.8. Nơi lưu PDF phiếu trong EMR (Lưu trữ EMR)
 
-Chỉ có khi phần mềm đã kết nối HIS (API thông tin người bệnh). Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** trong hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS; PDF phiếu đã ký của mẫu đó sẽ được gửi vào đúng chỗ này. Mẫu chưa chọn thì phiếu chưa gửi được vào EMR.
+Chỉ có khi phần mềm đã kết nối HIS (API thông tin người bệnh). Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** trong hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS; PDF phiếu đã ký của mẫu đó được gửi vào đúng chỗ này (gửi ở mục 2.16). Mẫu chưa chọn thì phiếu chưa gửi được vào EMR.
 
 1. Ở trang **Mẫu phiếu**, bấm **Lưu trữ EMR**. Bảng liệt kê mọi mẫu (cả mẫu ngừng sử dụng) với loại tài liệu, nút cây đã chọn; khung vàng báo số mẫu đang dùng chưa chọn.
 2. Bấm **Chọn nơi lưu** (hoặc **Đổi**) ở dòng của mẫu. Chọn **Loại tài liệu EMR** (gõ mã hoặc tên để tìm) và **Nút cây thư mục EMR** (cây như trên HIS, gõ tên để tìm), bấm **Lưu**. Danh mục lấy trực tiếp từ HIS mỗi lần mở hộp; HIS không trả lời thì hộp báo lỗi, bấm **Thử lại**.

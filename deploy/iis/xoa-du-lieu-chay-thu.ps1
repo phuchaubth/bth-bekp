@@ -14,8 +14,9 @@
     6. Chuyển file PDF đã ký của các phiếu vừa xóa sang thư mục sao lưu (không xóa hẳn; logo, khung chữ ký giữ nguyên).
     7. Chạy lại API (cả khi lỗi), kiểm tra /health/ready, ghi kết quả vào thư mục sao lưu (ket-qua.txt). Hết lúc API dừng,
        giao diện tự tải lại.
-  XÓA: phiếu đồng thuận (mọi trạng thái) và chữ ký trên phiếu; liên kết ký qua mã QR; hồ sơ người bệnh và người đại diện
-  (trừ khi có -GiuNguoiBenh); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng.
+  XÓA: phiếu đồng thuận (mọi trạng thái) và chữ ký trên phiếu; liên kết ký qua mã QR; trạng thái gửi PDF phiếu lên EMR
+  (bản đã ghi vào EMR của HIS không bị xóa); hồ sơ người bệnh và người đại diện (trừ khi có -GiuNguoiBenh); báo cáo
+  điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng.
   GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, cấu hình hệ thống, khoa báo cáo và số giường, ủy quyền báo cáo, phân
   công kiểm thử, lịch sử xuất dữ liệu, nhật ký hệ thống (ghi thêm một dòng "Xóa dữ liệu chạy thử").
   Không chứa bí mật. Chạy trong Windows PowerShell mở bằng "Run as Administrator" trên máy chủ IIS.
@@ -67,6 +68,7 @@ $TenBang = [ordered]@{
     ConsentForms                = 'Phiếu đồng thuận (mọi trạng thái)'
     ConsentSignatures           = 'Chữ ký trên phiếu'
     RemoteSigningLinks          = 'Liên kết ký qua mã QR'
+    EmrSubmissions              = 'Trạng thái gửi PDF phiếu lên EMR'
     Patients                    = 'Hồ sơ người bệnh'
     LegalRepresentatives        = 'Người đại diện của người bệnh'
     NursingDailyReports         = 'Báo cáo điều dưỡng của khoa'

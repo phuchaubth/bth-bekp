@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
+using Consent.Application.Emr;
 using Consent.Application.Exports;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
@@ -23,6 +24,58 @@ internal sealed class TemplateEmrMappingRepository(ConsentDbContext db) : ITempl
     public void Add(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Add(mapping);
 
     public void Remove(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Remove(mapping);
+}
+
+internal sealed class EmrSubmissionRepository(ConsentDbContext db) : IEmrSubmissionRepository
+{
+    public Task<EmrSubmission?> GetByFormAsync(Guid formId, CancellationToken cancellationToken) =>
+        db.EmrSubmissions.FirstOrDefaultAsync(s => s.FormId == formId, cancellationToken);
+
+    public async Task<IReadOnlyList<EmrQueueRecord>> ListQueueAsync(EmrQueueSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var scope = new ConsentFormSearch(
+            ConsentFormStatus.Completed, null, null, null, null, null, null, 1, 1,
+            search.ScopeAll, search.ScopeDepartmentIds, search.ScopeUserId);
+        var fromUtc = search.FromUtc;
+        var toUtc = search.ToUtc;
+        var rows =
+            from f in ConsentFormFilters.Apply(db, scope)
+            where f.CompletedAtUtc >= fromUtc && f.CompletedAtUtc < toUtc
+            join p in db.Patients on f.PatientId equals p.Id
+            join t in db.ConsentTemplates on f.TemplateId equals t.Id
+            join d in db.Departments on f.DepartmentId equals d.Id
+            join m in db.TemplateEmrMappings on f.TemplateId equals m.TemplateId into mappings
+            from m in mappings.DefaultIfEmpty()
+            join s in db.EmrSubmissions on f.Id equals s.FormId into submissions
+            from s in submissions.DefaultIfEmpty()
+            join u in db.Users on s.SentByUserId equals (Guid?)u.Id into senders
+            from u in senders.DefaultIfEmpty()
+            orderby f.CompletedAtUtc, f.FormNo
+            select new EmrQueueRecord(
+                f.Id,
+                f.FormNo,
+                p.FullName,
+                p.PatientCode,
+                t.Code,
+                t.Name,
+                d.Name,
+                f.CompletedAtUtc!.Value,
+                f.EncounterNo,
+                f.SignedPdfKey != null,
+                m != null ? m.DocumentTypeName : null,
+                m != null ? m.FolderName : null,
+                s != null ? (EmrSubmissionStatus?)s.Status : null,
+                s != null ? (DateTimeOffset?)s.StartedAtUtc : null,
+                s != null ? s.SentAtUtc : null,
+                u != null ? u.FullName : null,
+                s != null ? s.Error : null);
+        return await rows.AsNoTracking().Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public void Add(EmrSubmission submission) => db.EmrSubmissions.Add(submission);
+
+    public void Forget(EmrSubmission submission) => db.Entry(submission).State = EntityState.Detached;
 }
 
 internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentTemplateRepository

@@ -4,6 +4,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.CriticalResults;
 using Consent.Application.Departments;
+using Consent.Application.Emr;
 using Consent.Application.Equipment;
 using Consent.Application.Exports;
 using Consent.Application.Kiosk;
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ConsentSigningService>();
         services.AddScoped<RemoteSigningService>();
         services.AddScoped<ConsentEncounterService>();
+        services.AddScoped<EmrSubmissionService>();
         services.AddScoped<ConsentFormExportService>();
         services.AddScoped<ReportService>();
         services.AddScoped<DashboardService>();

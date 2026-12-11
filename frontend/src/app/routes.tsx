@@ -25,6 +25,7 @@ import {
   ConsentTemplateDetailPage,
   ConsentTemplatesPage,
   EmrMappingsPage,
+  EmrSubmissionsPage,
   CriticalDashboardPage,
   CriticalDetailPage,
   CriticalLogbookPage,
@@ -387,6 +388,17 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={Permissions.ConsentsCreate}>
             <Lazy>
               <ConsentFormCreatePage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        // Quyết định 111: gửi PDF phiếu đã ký lên EMR của HIS.
+        path: 'phieu-dong-thuan/gui-emr',
+        element: (
+          <RequirePermission permission={Permissions.ConsentsSign}>
+            <Lazy>
+              <EmrSubmissionsPage />
             </Lazy>
           </RequirePermission>
         ),

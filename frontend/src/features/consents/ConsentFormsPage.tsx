@@ -1,10 +1,11 @@
-import { CheckCircleOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, CloudUploadOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, DatePicker, Flex, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { formStatusLabels, useConsentForms, type ConsentFormListItem, type ConsentFormQuery, type ConsentFormStatus } from '../../api/consentForms'
 import { useConsentTemplates } from '../../api/consentTemplates'
+import { useFeatures } from '../../api/features'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -12,6 +13,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { parseCccdQr } from '../patients/cccdQrParser'
 import { QrScanInput } from '../patients/QrScanInput'
+import { EMR_SUBMISSIONS_PATH } from './EmrSubmissionsPage'
 import { FormStatusTag } from './FormStatusTag'
 import { QuickConfirm } from './QuickConfirm'
 
@@ -32,6 +34,7 @@ export function ConsentFormsPage() {
   const [scannedName, setScannedName] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const canSign = hasPermission(Permissions.ConsentsSign)
+  const { emrSend } = useFeatures()
 
   const search = (text: string) => {
     setKeyword(text)
@@ -118,11 +121,19 @@ export function ConsentFormsPage() {
       <PageHeader
         title="Phiếu đồng thuận"
         extra={
-          hasPermission(Permissions.ConsentsCreate) && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>
-              Lập phiếu
-            </Button>
-          )
+          <Flex gap={8} wrap>
+            {/* Quyết định 111: gửi PDF phiếu đã ký lên EMR, chỉ khi máy chủ đã cấu hình. */}
+            {canSign && emrSend && (
+              <Link to={EMR_SUBMISSIONS_PATH}>
+                <Button icon={<CloudUploadOutlined />}>Gửi EMR</Button>
+              </Link>
+            )}
+            {hasPermission(Permissions.ConsentsCreate) && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>
+                Lập phiếu
+              </Button>
+            )}
+          </Flex>
         }
       />
       <Card>
