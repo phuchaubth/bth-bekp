@@ -90,6 +90,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Thông báo đẩy (quyết định 98): điện thoại nhân viên đã bật nhận thông báo đi theo tài khoản (giữ như tài khoản), không chứa dữ
         // liệu người bệnh; chỉ tham chiếu Users.
         "PushSubscriptions",
+        // Nơi lưu PDF trong EMR theo mẫu phiếu (quyết định 101): cấu hình của mẫu phiếu (giữ như mẫu); chỉ tham chiếu ConsentTemplates.
+        "TemplateEmrMappings",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -190,6 +192,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'DocUploads', COUNT(*) FROM dbo.DocUploads UNION ALL
         SELECT 'DocUploadChunks', COUNT(*) FROM dbo.DocUploadChunks UNION ALL
         SELECT 'PushSubscriptions', COUNT(*) FROM dbo.PushSubscriptions UNION ALL
+        SELECT 'TemplateEmrMappings', COUNT(*) FROM dbo.TemplateEmrMappings UNION ALL
         SELECT 'DutyRosters', COUNT(*) FROM dbo.DutyRosters UNION ALL
         SELECT 'DutyRosterMembers', COUNT(*) FROM dbo.DutyRosterMembers UNION ALL
         SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL
