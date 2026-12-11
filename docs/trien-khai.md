@@ -1658,7 +1658,7 @@ Restart-WebAppPool ConsentApi
 
 1. Mở *Phiếu đồng thuận → Danh sách phiếu*, bấm **Gửi EMR**. Không thấy nút: chưa đủ sáu biến bắt buộc hoặc chưa khởi động lại pool.
 2. Gửi một phiếu của người bệnh thử (mẫu đã chọn nơi lưu ở mục 5.48). Trên HIS thử: bản đính kèm nằm đúng nút cây, mở được PDF, người tạo là nhân viên đã gửi.
-3. Gửi lại phiếu đó: báo **Đã gửi trước đó**, HIS không thêm dòng.
+3. Phiếu vừa gửi hiện **Đã gửi** (giờ gửi, người gửi), ô chọn của phiếu bị mờ: mỗi phiếu chỉ gửi một lần. Trên HIS chỉ có một bản đính kèm của phiếu.
 
 Lỗi thường gặp: `ConsentApi` không khởi động → xem nhật ký (thiếu biến, câu sai quy tắc, địa chỉ `http://`); **Không tra được lượt tiếp nhận trên HIS** → sai chuỗi kết nối hoặc thiếu quyền `SELECT`; **HIS không ghi được bản đính kèm (mã lỗi SQL 229)** → thiếu quyền `INSERT`; **… câu kiểm tra không thấy bản vừa ghi …** → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (bản vừa ghi đã được hoàn tác). Nhật ký `ConsentApi` chỉ ghi mã HTTP và mã lỗi SQL, không ghi mật khẩu, mã y tế hay nội dung PDF.
 
