@@ -504,6 +504,11 @@ public sealed class ConsentPdfRendererTests
             File.WriteAllBytes(
                 Path.Combine(output, "QT-KNGT-BM03-preview.pdf"),
                 new MigraDocConsentPdfRenderer().Render(preview with { IsFinal = false, Data = unsigned }));
+
+            // Người thân (người đại diện) ký thay người bệnh.
+            File.WriteAllBytes(
+                Path.Combine(output, "QT-KNGT-BM03-representative.pdf"),
+                new MigraDocConsentPdfRenderer().Render(document with { Representative = Spouse }));
         }
 
         Assert.True(PageCount(bytes) >= 2);
