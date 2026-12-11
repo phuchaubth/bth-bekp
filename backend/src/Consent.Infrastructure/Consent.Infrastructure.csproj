@@ -11,6 +11,8 @@
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <!-- Đọc thẳng view trên CSDL chung khi PatientSource:Provider = Database (quyết định 103). -->
+    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="PDFsharp-MigraDoc" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <!-- Kéo gián tiếp Microsoft.Bcl.Cryptography bản có lỗ hổng: nâng lên bản đã vá. -->

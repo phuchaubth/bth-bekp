@@ -74,7 +74,7 @@ Tất cả bí mật đặt bằng **biến môi trường** (IIS: biến môi t
 | `ReverseProxy__TrustAllProxies` | `true` khi API chỉ nhận yêu cầu từ reverse proxy trên cùng máy (để ghi đúng IP người dùng vào nhật ký) | — |
 | `Jwt__AccessTokenMinutes`, `Jwt__SigningTokenMinutes`, `Auth__*`, `RateLimiting__*` | Tùy chọn; mặc định hợp lý (xem [kiến trúc, mục 9](kien-truc.md#9-cấu-hình-và-bí-mật)) | — |
 | `His__Provider` | `None` (chưa kết nối HIS) | — |
-| `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` | Tùy chọn: lấy thông tin người bệnh qua API thông tin người bệnh (mục 5.5). Mặc định `None` (tắt) | Khóa API giống khóa đặt ở `PatientInfo__ApiKeys__0` |
+| `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` | Tùy chọn: lấy thông tin người bệnh qua API thông tin người bệnh (mục 5.5), hoặc `Database` để đọc thẳng view trên CSDL chung (mục 5.50, cùng các biến `PatientSource__ConnectionString`, `PatientSource__Query`…). Mặc định `None` (tắt) | Khóa API giống khóa đặt ở `PatientInfo__ApiKeys__0` |
 
 **Lưu khóa:** in hoặc ghi 3 khóa (`Jwt__SigningKey`, hai khóa `DataProtection__*`) vào kho mật khẩu của phòng CNTT và một bản niêm phong, **tách khỏi bản sao lưu CSDL**. Không có khóa thì bản sao lưu CSDL và thư mục PDF không đọc được.
 
@@ -135,7 +135,7 @@ Migration viết lệnh SQL tay (`migrationBuilder.Sql`) mà lệnh phải đứ
 | `cap-nhat-moi-truong.ps1` | Chạy tại thư mục gói | Cài gói lên UAT rồi Prod (mục 5.10) |
 | `xoa-du-lieu-chay-thu.ps1` | Chạy tại thư mục gói | Xóa phiếu, báo cáo điều dưỡng chạy thử trước khi dùng thật (mục 5.11) |
 | `xem-phien-ban.ps1` | Chạy tại thư mục gói | So sánh phiên bản đang cài trên máy chủ với gói này, chỉ đọc (mục 5.17) |
-| `doi-sang-view.ps1` | Máy có `PatientInfoApi` | Đổi `PatientInfoApi` sang đọc view trên CSDL chung thay vì bảng HIS; chạy thử trước, `-Luu` mới ghi (mục 5.49) |
+| `doi-sang-view.ps1` | Máy có `PatientInfoApi` | Đổi `PatientInfoApi` sang đọc view trên CSDL chung thay vì bảng HIS (mục 5.49); với `-DocTrucTiep` chuyển cấu hình sang phần mềm phiếu đọc thẳng view và dừng `PatientInfoApi` (mục 5.50); chạy thử trước, `-Luu` mới ghi |
 | `PHIEN-BAN.txt` | Lưu vào biên bản bàn giao | Số gói, mã commit và ngày đóng gói |
 
 Mỗi thư mục `ConsentApi\`, `ConsentWeb\`, `PatientInfoApi\` có file `version.json` (số gói, mã commit, thời điểm đóng gói; quyết định 67): chép cùng thư mục, không sửa, không xóa.
@@ -464,7 +464,7 @@ Tài khoản khoa nào thấy dữ liệu khoa đó: phiếu, tổng quan, báo 
 
 ### 5.9. Danh mục khoa/phòng lấy từ HIS (quyết định 42)
 
-Khi phần mềm phiếu đã kết nối API thông tin người bệnh (mục 5.5, `PatientSource__Provider` là `Api`), danh mục khoa/phòng **lấy từ HIS**: trang *Quản trị → Khoa/phòng* không còn nút thêm, sửa, xóa, thay bằng nút **Lấy danh mục từ HIS**. Chưa kết nối API thì danh mục vẫn thêm, sửa, xóa trong phần mềm như trước. Không có migration.
+Khi phần mềm phiếu đã kết nối API thông tin người bệnh (mục 5.5, 5.50: `PatientSource__Provider` là `Api` hoặc `Database`), danh mục khoa/phòng **lấy từ HIS**: trang *Quản trị → Khoa/phòng* không còn nút thêm, sửa, xóa, thay bằng nút **Lấy danh mục từ HIS**. Chưa kết nối API thì danh mục vẫn thêm, sửa, xóa trong phần mềm như trước. Không có migration.
 
 1. **Câu truy vấn** (phòng CNTT viết, chạy thử trong SSMS trước): một câu `SELECT` (hoặc `WITH … SELECT`), không tham số, trả về cột `Code` (mã khoa trên HIS, tối đa 20 ký tự) và `Name` (tên khoa/phòng). Chỉ lấy khoa/phòng **đang hoạt động** mà phần mềm phiếu cần (khoa lâm sàng, phòng khám, phòng chức năng có nhân viên dùng phần mềm, cả Phòng Điều dưỡng, Phòng Kế hoạch tổng hợp nếu có tài khoản thuộc phòng đó): khoa/phòng không có trong kết quả sẽ chuyển sang *ngừng sử dụng*. Ví dụ (tên bảng/cột thay theo CSDL thật):
 
@@ -1502,6 +1502,45 @@ Không in mật khẩu, không in dữ liệu người bệnh.
    Có UAT và Prod thì làm trên từng máy.
 
 Đặt thêm câu truy vấn mới sau này (ví dụ hai câu EMR ở mục 5.48 viết theo tên bảng): chạy lại script với `-Luu`. Câu đã dùng view được giữ nguyên; câu còn tên bảng được đổi.
+
+### 5.50. Phần mềm phiếu đọc thẳng view, bỏ PatientInfoApi (quyết định 103)
+
+Khi phần mềm phiếu và `PatientInfoApi` chạy **cùng một máy** và bệnh viện đã có view trên CSDL chung (mục 5.49), có thể bỏ `PatientInfoApi`: Application Pool `ConsentApi` đặt `PatientSource__Provider = Database` và tự đọc các view. Cần gói từ quyết định 103 trở đi. Không có migration.
+
+- **Biến môi trường của `ConsentApi`:** cùng tên câu truy vấn và cùng quy tắc với `PatientInfo__*` (mục 5.5, 5.8, 5.9, 5.48), đổi tiền tố thành `PatientSource__`:
+  - `PatientSource__ConnectionString`;
+  - `PatientSource__Query`, `EncounterQuery`, `DailyStatisticsQuery`, `DepartmentQuery`, `EmrDocumentTypeQuery`, `EmrFolderQuery`;
+  - `PatientSource__QueryTimeoutSeconds`, `PatientSource__MaleValues__0…`, `PatientSource__FemaleValues__0…`.
+  Không cần `PatientSource__BaseUrl`, `PatientSource__ApiKey`. Thiếu chuỗi kết nối hoặc câu sai quy tắc thì `ConsentApi` không khởi động và ghi rõ lý do vào nhật ký.
+- **Bảo mật:** `ConsentApi` giữ chuỗi kết nối CSDL chung. Tài khoản đọc chỉ có `SELECT` trên các view cần dùng (mục 5.49 bước 1), không có quyền trên bảng HIS. Lỗi CSDL (sai mật khẩu, mất quyền, quá thời gian) không làm hỏng phần mềm: ô **Lấy thông tin** báo chưa kết nối được, nhân viên nhập tay như trước. Nhật ký chỉ ghi mã lỗi SQL, không ghi mã người bệnh hay CCCD.
+
+Script [`doi-sang-view.ps1`](../deploy/iis/doi-sang-view.ps1) chuyển sẵn cấu hình đang chạy của `PatientInfoApi` sang `ConsentApi`:
+
+1. Cài gói mới như thường lệ (mục 5.10). Làm mục 5.49 bước 1 (tài khoản đọc trên CSDL chung) nếu chưa làm.
+2. **Chạy thử** (không ghi gì), tại thư mục gói, Windows PowerShell **Run as Administrator**:
+
+   ```powershell
+   .\doi-sang-view.ps1 -MayChu '<máy SQL chung>' -Csdl '<CSDL chung>' -TaiKhoan '<tài khoản đọc>' -DocTrucTiep
+   ```
+
+   Đọc kết quả như mục 5.49 bước 2: mọi câu `DAT`, cuối cùng `TAT CA DAT`.
+3. **Lưu** (lúc vắng): chạy lại lệnh trên, thêm `-Luu`, gõ `DOI`. Script:
+   - sao lưu các biến `PatientSource__*` cũ của `ConsentApi` ra `nguon-cu-<ngày giờ>.json` (không có khóa API, không có mật khẩu);
+   - ghi `PatientSource__Provider = Database`, chuỗi kết nối, các câu đã đổi sang view, giá trị giới tính, thời gian chờ;
+   - xóa `PatientSource__BaseUrl`, `PatientSource__ApiKey`;
+   - khởi động lại `ConsentApi`;
+   - dừng `PatientInfoApi` và tắt tự khởi động. Từ đó `cap-nhat-moi-truong.ps1` không cập nhật, không bật lại `PatientInfoApi`.
+4. **Kiểm tra trên phần mềm** như mục 5.49 bước 4.
+
+**Quay lại dùng `PatientInfoApi`** (cùng cửa sổ PowerShell, vì khóa API cũ chỉ giữ trong `$global:KhoaApiCu`):
+- đặt lại `PatientSource__Provider = Api`, `PatientSource__BaseUrl` (trong file json), `PatientSource__ApiKey` bằng `$global:KhoaApiCu`;
+- xóa `PatientSource__ConnectionString`;
+- bật lại tự khởi động: `Set-ItemProperty IIS:\AppPools\PatientInfoApi -Name autoStart -Value $true`, rồi `Start-WebAppPool PatientInfoApi`;
+- `Restart-WebAppPool ConsentApi`.
+
+Đóng cửa sổ rồi thì lấy khóa ở `PatientInfo__ApiKeys__0` của `PatientInfoApi`.
+
+Có UAT thì làm trên UAT trước, thêm `-Pool PatientInfoApi-UAT -PoolPhieu ConsentApi-UAT`.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

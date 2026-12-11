@@ -16,8 +16,13 @@
     6. Có -Luu: sao lưu các câu cũ ra truy-van-cu-<ngày giờ>.json cạnh script (không có mật khẩu), hỏi gõ DOI, ghi chuỗi
        kết nối và các câu mới, khởi động lại PatientInfoApi. Chuỗi kết nối cũ chỉ giữ trong biến $global:ChuoiKetNoiCu của cửa
        sổ đang mở để quay lại.
+  Có -DocTrucTiep (quyết định 103, cùng một máy, bỏ PatientInfoApi): các bước 1–5 như trên; khi -Luu thì ghi chuỗi kết nối và
+  các câu đã đổi sang view vào Application Pool của phần mềm phiếu (PatientSource__Provider = Database,
+  PatientSource__ConnectionString, PatientSource__Query…, giữ giá trị giới tính và thời gian chờ), bỏ PatientSource__BaseUrl và
+  PatientSource__ApiKey, khởi động lại phần mềm phiếu, dừng PatientInfoApi và tắt tự khởi động của nó. Sao lưu cấu hình
+  PatientSource__* cũ (không có khóa API) ra nguon-cu-<ngày giờ>.json; khóa API cũ chỉ giữ trong $global:KhoaApiCu.
   Không in mật khẩu, không in dữ liệu người bệnh. Chạy trong Windows PowerShell mở bằng "Run as Administrator".
-  Hướng dẫn: docs/trien-khai.md, mục 5.49.
+  Hướng dẫn: docs/trien-khai.md, mục 5.49 và 5.50.
 
 .EXAMPLE
   .\doi-sang-view.ps1 -MayChu 'MAY_SQL_CHUNG' -Csdl 'CSDL_CHUNG' -TaiKhoan 'patientinfo_reader'
@@ -26,6 +31,10 @@
 .EXAMPLE
   .\doi-sang-view.ps1 -MayChu 'MAY_SQL_CHUNG' -Csdl 'CSDL_CHUNG' -TaiKhoan 'patientinfo_reader' -GanTay @{ 'BANG_A' = 'dbo.VIEW_A' } -Luu
   View đặt tên khác bảng; lưu sau khi chạy thử đạt.
+
+.EXAMPLE
+  .\doi-sang-view.ps1 -MayChu 'MAY_SQL_CHUNG' -Csdl 'CSDL_CHUNG' -TaiKhoan 'patientinfo_reader' -DocTrucTiep -Luu
+  Phần mềm phiếu đọc thẳng view, bỏ PatientInfoApi (quyết định 103).
 #>
 param(
   [string]$MayChu,
@@ -34,7 +43,9 @@ param(
   [int]$Cong = 1433,
   [hashtable]$GanTay = @{},
   [switch]$Luu,
-  [string]$Pool = 'PatientInfoApi'
+  [string]$Pool = 'PatientInfoApi',
+  [switch]$DocTrucTiep,
+  [string]$PoolPhieu = 'ConsentApi'
 )
 
 $TenTruyVan = 'Query','EncounterQuery','DailyStatisticsQuery','DepartmentQuery','EmrDocumentTypeQuery','EmrFolderQuery'
@@ -153,6 +164,41 @@ $moi = Invoke-DoiSangView $docIis $chuoiMoi $GanTay
 if (-not $moi) { return }
 'TAT CA DAT.' | Out-Host
 if (-not $Luu) { 'Day la chay thu, chua ghi gi. Chay lai them -Luu de luu.' | Out-Host; return }
+
+if ($DocTrucTiep) {
+  # Quyết định 103: phần mềm phiếu đọc thẳng view; PatientInfoApi không dùng nữa.
+  $fPhieu = "system.applicationHost/applicationPools/add[@name='$PoolPhieu']/environmentVariables"
+  if (-not (Test-Path "IIS:\AppPools\$PoolPhieu")) { throw "Khong thay Application Pool $PoolPhieu" }
+  $docPhieu = { param($n) (Get-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "$fPhieu/add[@name='$n']" -Name value -ErrorAction SilentlyContinue).Value }
+  $ghi = [ordered]@{ 'PatientSource__Provider' = 'Database'; 'PatientSource__ConnectionString' = $chuoiMoi }
+  foreach ($ten in $TenTruyVan) { $ghi["PatientSource__$ten"] = $moi[$ten] }
+  $tg = & $docIis 'PatientInfo__QueryTimeoutSeconds'; if ($tg) { $ghi['PatientSource__QueryTimeoutSeconds'] = $tg }
+  foreach ($gt in 'MaleValues','FemaleValues') {
+    for ($i = 0; $i -lt 20; $i++) { $v = & $docIis "PatientInfo__${gt}__$i"; if ($null -ne $v) { $ghi["PatientSource__${gt}__$i"] = $v } }
+  }
+  $bo = @('PatientSource__BaseUrl', 'PatientSource__ApiKey')
+
+  $saoLuu = Join-Path $PSScriptRoot ("nguon-cu-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')
+  $cuJson = [ordered]@{}
+  foreach ($n in @($ghi.Keys) + $bo) { if ($n -notin 'PatientSource__ApiKey','PatientSource__ConnectionString') { $cuJson[$n] = & $docPhieu $n } }
+  $cuJson | ConvertTo-Json | Set-Content -Path $saoLuu -Encoding UTF8
+  "Da sao luu cau hinh nguon cu cua ${PoolPhieu}: $saoLuu" | Out-Host
+  if ((Read-Host "Go DOI de phan mem phieu doc thang view va dung $Pool") -ne 'DOI') { 'Da dung, chua doi gi.' | Out-Host; return }
+
+  $global:KhoaApiCu = & $docPhieu 'PatientSource__ApiKey'   # chỉ giữ trong cửa sổ này để quay lại
+  $global:ChuoiNguonCu = & $docPhieu 'PatientSource__ConnectionString'
+  $f = $fPhieu
+  foreach ($n in $ghi.Keys) {
+    if ([string]::IsNullOrWhiteSpace($ghi[$n])) { try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name=$n} -ErrorAction Stop } catch { } }
+    else { Set-PoolEnv $n $ghi[$n] }
+  }
+  foreach ($n in $bo) { try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name=$n} -ErrorAction Stop } catch { } }
+  Restart-WebAppPool $PoolPhieu
+  if ((Get-WebAppPoolState -Name $Pool).Value -ne 'Stopped') { Stop-WebAppPool -Name $Pool }
+  Set-ItemProperty "IIS:\AppPools\$Pool" -Name autoStart -Value $false
+  "DA DOI. $PoolPhieu doc thang view tren CSDL chung; $Pool da dung." | Out-Host
+  return
+}
 
 # Sao lưu các câu cũ (không có mật khẩu) để quay lại khi cần.
 $saoLuu = Join-Path $PSScriptRoot ("truy-van-cu-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')

@@ -148,7 +148,7 @@ public sealed class NursingSummaryService(
         {
             return Error.BusinessRule(
                 "nursing_reports.his_disabled",
-                "Chưa cấu hình API thông tin người bệnh (PatientSource__Provider = Api) nên chưa lấy được số liệu HIS. Các khoa nhập tay số liệu của khoa.");
+                "Chưa cấu hình API thông tin người bệnh (PatientSource__Provider = Api hoặc Database) nên chưa lấy được số liệu HIS. Các khoa nhập tay số liệu của khoa.");
         }
 
         var result = await statisticsSource.GetAsync(request.ReportDate, cancellationToken).ConfigureAwait(false);

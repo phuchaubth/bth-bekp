@@ -117,35 +117,56 @@ public static class DependencyInjection
             ? ActivatorUtilities.CreateInstance<WebPushSender>(sp)
             : new DisabledPushSender());
 
-        // Nguồn thông tin hành chính người bệnh: mặc định tắt; "Api" gọi dịch vụ riêng PatientInfo.Api (chỉ đọc CSDL bệnh viện).
+        // Nguồn thông tin hành chính người bệnh: mặc định tắt; "Api" gọi dịch vụ riêng PatientInfo.Api (chỉ đọc CSDL bệnh viện);
+        // "Database" (quyết định 103) đọc thẳng các view trên CSDL chung bằng tài khoản SQL chỉ đọc.
         services.AddOptions<PatientSourceOptions>()
             .Bind(configuration.GetSection(PatientSourceOptions.SectionName))
-            .Validate(o => o.IsKnownProvider, "PatientSource:Provider chỉ nhận 'None' (mặc định) hoặc 'Api'.")
+            .Validate(o => o.IsKnownProvider, "PatientSource:Provider chỉ nhận 'None' (mặc định), 'Api' hoặc 'Database'.")
             .Validate(o => !o.IsApi || o.HasValidBaseUrl,
                 "PatientSource:BaseUrl phải là địa chỉ HTTPS của API thông tin người bệnh (chỉ cho phép HTTP khi cùng máy: localhost).")
             .Validate(o => !o.IsApi || o.HasValidApiKey,
                 $"Thiếu khóa API: đặt biến môi trường PatientSource__ApiKey (≥ {PatientSourceOptions.MinimumApiKeyLength} ký tự).")
+            .Validate(o => !o.IsDatabase || o.HasConnectionString,
+                "Thiếu PatientSource__ConnectionString (chuỗi kết nối CSDL chung có các view, tài khoản chỉ đọc).")
+            .Validate(o => !o.IsDatabase || o.HasValidQuery,
+                "PatientSource:Query phải là một câu SELECT (hoặc WITH … SELECT) dùng tham số @PatientCode và/hoặc @CitizenId, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsDatabase || o.HasValidEncounterQuery,
+                "PatientSource:EncounterQuery (nếu đặt) phải là một câu SELECT dùng @From, @To và @PatientCode/@CitizenId, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsDatabase || o.HasValidDailyStatisticsQuery,
+                "PatientSource:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsDatabase || o.HasValidCatalogQueries,
+                "PatientSource:DepartmentQuery, EmrDocumentTypeQuery, EmrFolderQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsDatabase || o.QueryTimeoutSeconds is >= 1 and <= 60, "PatientSource:QueryTimeoutSeconds phải trong khoảng 1–60 giây.")
+            .Validate(o => !o.IsDatabase || o.HasUnambiguousGenderValues,
+                "Giá trị giới tính bị trùng giữa Nam và Nữ: đặt cả PatientSource__MaleValues__0… và PatientSource__FemaleValues__0….")
             .ValidateOnStart();
         services.TryAddSingleton(_ => new PatientSourceHttp(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }));
-        services.AddSingleton<IPatientSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
-            ? ActivatorUtilities.CreateInstance<ApiPatientSource>(sp)
-            : new DisabledPatientSource());
-        // Lượt tiếp nhận (quyết định 25) lấy qua cùng API; bắt buộc gắn hay không do quản trị bật/tắt ở Cấu hình hệ thống.
-        services.AddSingleton<IEncounterSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
-            ? ActivatorUtilities.CreateInstance<ApiEncounterSource>(sp)
-            : new DisabledEncounterSource());
-        // Số liệu trong ngày cho bảng tổng hợp điều dưỡng (quyết định 31), cũng lấy qua API thông tin người bệnh.
-        services.AddSingleton<IDailyStatisticsSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
-            ? ActivatorUtilities.CreateInstance<ApiDailyStatisticsSource>(sp)
-            : new DisabledDailyStatisticsSource());
-        // Danh mục khoa/phòng (quyết định 42): đã cấu hình API thì chỉ cập nhật từ HIS, không thêm/sửa/xóa trong phần mềm.
-        services.AddSingleton<IDepartmentSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
-            ? ActivatorUtilities.CreateInstance<ApiDepartmentSource>(sp)
-            : new DisabledDepartmentSource());
-        services.AddSingleton<IEmrCatalogSource>(sp => sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value.IsApi
-            ? ActivatorUtilities.CreateInstance<ApiEmrCatalogSource>(sp)
-            : new DisabledEmrCatalogSource());
+        services.TryAddSingleton<HisDatabaseReader>();
+        services.AddSingleton<IPatientSource>(sp => PatientSourceFor<IPatientSource, ApiPatientSource, DatabasePatientSource>(
+            sp, new DisabledPatientSource()));
+        // Lượt tiếp nhận (quyết định 25); bắt buộc gắn hay không do quản trị bật/tắt ở Cấu hình hệ thống.
+        services.AddSingleton<IEncounterSource>(sp => PatientSourceFor<IEncounterSource, ApiEncounterSource, DatabaseEncounterSource>(
+            sp, new DisabledEncounterSource()));
+        // Số liệu trong ngày cho bảng tổng hợp điều dưỡng (quyết định 31).
+        services.AddSingleton<IDailyStatisticsSource>(sp =>
+            PatientSourceFor<IDailyStatisticsSource, ApiDailyStatisticsSource, DatabaseDailyStatisticsSource>(sp, new DisabledDailyStatisticsSource()));
+        // Danh mục khoa/phòng (quyết định 42): đã bật nguồn thì chỉ cập nhật từ HIS, không thêm/sửa/xóa trong phần mềm.
+        services.AddSingleton<IDepartmentSource>(sp => PatientSourceFor<IDepartmentSource, ApiDepartmentSource, DatabaseDepartmentSource>(
+            sp, new DisabledDepartmentSource()));
+        services.AddSingleton<IEmrCatalogSource>(sp => PatientSourceFor<IEmrCatalogSource, ApiEmrCatalogSource, DatabaseEmrCatalogSource>(
+            sp, new DisabledEmrCatalogSource()));
 
         return services;
+    }
+
+    /// <summary>Chọn cách lấy dữ liệu HIS theo <c>PatientSource:Provider</c>: qua API, đọc thẳng CSDL chung, hoặc tắt.</summary>
+    private static TService PatientSourceFor<TService, TApi, TDatabase>(IServiceProvider sp, TService disabled)
+        where TApi : TService
+        where TDatabase : TService
+    {
+        var settings = sp.GetRequiredService<IOptions<PatientSourceOptions>>().Value;
+        return settings.IsApi
+            ? ActivatorUtilities.CreateInstance<TApi>(sp)
+            : settings.IsDatabase ? ActivatorUtilities.CreateInstance<TDatabase>(sp) : disabled;
     }
 }

@@ -29,7 +29,7 @@ public sealed class EncounterSettingsService(
 
     private static readonly Error Unavailable = Error.BusinessRule(
         "settings.encounters_unavailable",
-        "Chưa cấu hình API thông tin người bệnh (PatientSource__Provider = Api) nên chưa bật được gắn lượt tiếp nhận.");
+        "Chưa cấu hình API thông tin người bệnh (PatientSource__Provider = Api hoặc Database) nên chưa bật được gắn lượt tiếp nhận.");
 
     /// <summary>Đang bắt buộc chọn lượt tiếp nhận khi ký hoàn tất (đã cấu hình API và quản trị đang bật).</summary>
     public async Task<bool> IsActiveAsync(CancellationToken cancellationToken) =>

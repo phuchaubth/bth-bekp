@@ -16,7 +16,7 @@ public enum EmrCatalogStatus
     /// <summary>Không lấy được (lỗi mạng, quá thời gian, CSDL bệnh viện lỗi, phản hồi lạ).</summary>
     Unavailable,
 
-    /// <summary>Chưa cấu hình API thông tin người bệnh (<c>PatientSource:Provider</c> khác <c>Api</c>).</summary>
+    /// <summary>Chưa cấu hình API thông tin người bệnh (<c>PatientSource:Provider</c> = <c>None</c>).</summary>
     Disabled,
 }
 

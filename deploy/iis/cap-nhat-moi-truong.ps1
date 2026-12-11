@@ -367,6 +367,8 @@ function Invoke-CapNhat {
     $thuMucWeb = Join-Path $cfg.ThuMuc 'ConsentWeb'
     $thuMucHis = Join-Path $cfg.ThuMuc 'PatientInfoApi'
     $coHis = (Test-Path -LiteralPath $thuMucHis) -and (Test-Path "IIS:\AppPools\$($cfg.PoolHis)")
+    # Quyết định 103: phần mềm phiếu đọc thẳng view, PatientInfoApi đã dừng và tắt tự khởi động thì không cập nhật, không bật lại.
+    if ($coHis -and -not (Get-Item "IIS:\AppPools\$($cfg.PoolHis)").autoStart) { $coHis = $false }
     # Quyết định 67: so số gói của ConsentApi đang cài với gói này (bảng đầy đủ: xem-phien-ban.ps1).
     $goiDangCai = Get-SoGoi $thuMucApi
     $goiNay = Get-SoGoi (Join-Path $giaiNen 'ConsentApi')

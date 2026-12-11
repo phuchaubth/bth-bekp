@@ -1,0 +1,49 @@
+using Consent.Infrastructure.PatientSource;
+
+namespace Consent.Infrastructure.Tests;
+
+/// <summary>Quyết định 103: kiểm tra cấu hình khi phần mềm phiếu đọc thẳng view trên CSDL chung (Provider = Database).</summary>
+public sealed class PatientSourceDatabaseOptionsTests
+{
+    [Theory]
+    [InlineData("Database", true, true)]
+    [InlineData("database", true, true)]
+    [InlineData("Api", false, true)]
+    [InlineData("None", false, false)]
+    public void Provider_SelectsDatabaseMode(string provider, bool isDatabase, bool isEnabled)
+    {
+        var options = new PatientSourceOptions { Provider = provider };
+
+        Assert.Equal((isDatabase, isEnabled, true), (options.IsDatabase, options.IsEnabled, options.IsKnownProvider));
+    }
+
+    [Theory]
+    [InlineData("SELECT MA AS PatientCode FROM dbo.V_BN WHERE MA = @PatientCode", true)]
+    [InlineData("WITH x AS (SELECT 1 AS A) SELECT * FROM dbo.V_BN WHERE SOCCCD = @CitizenId;", true)]
+    [InlineData("SELECT MA FROM dbo.V_BN", false)]
+    [InlineData("SELECT MA FROM dbo.V_BN WHERE MA = @PatientCode; DELETE FROM dbo.V_BN", false)]
+    [InlineData("UPDATE dbo.V_BN SET MA = @PatientCode", false)]
+    [InlineData(null, false)]
+    public void Query_MustBeOneSelectWithAParameter(string? query, bool valid) =>
+        Assert.Equal(valid, new PatientSourceOptions { Query = query }.HasValidQuery);
+
+    [Fact]
+    public void OptionalQueries_FollowTheSameRulesAsPatientInfoApi()
+    {
+        Assert.True(new PatientSourceOptions().HasValidEncounterQuery);
+        Assert.False(new PatientSourceOptions { EncounterQuery = "SELECT 1 FROM V WHERE A = @PatientCode" }.HasValidEncounterQuery);
+        Assert.False(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From" }.HasValidDailyStatisticsQuery);
+        Assert.True(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From AND T < @To" }.HasValidDailyStatisticsQuery);
+        Assert.False(new PatientSourceOptions { DepartmentQuery = "EXEC dbo.LayKhoa" }.HasValidCatalogQueries);
+        Assert.False(new PatientSourceOptions { EmrFolderQuery = "SELECT 1; SELECT 2" }.HasValidCatalogQueries);
+        Assert.True(new PatientSourceOptions { DepartmentQuery = "SELECT MA AS Code FROM V_KHOA", EmrDocumentTypeQuery = "SELECT 1 AS Id" }.HasValidCatalogQueries);
+    }
+
+    [Fact]
+    public void GenderValues_ReplaceDefaults_AndMustNotOverlap()
+    {
+        Assert.True(new PatientSourceOptions().HasUnambiguousGenderValues);
+        Assert.False(new PatientSourceOptions { MaleValues = ["0"] }.HasUnambiguousGenderValues);
+        Assert.True(new PatientSourceOptions { MaleValues = ["0"], FemaleValues = ["1"] }.HasUnambiguousGenderValues);
+    }
+}
