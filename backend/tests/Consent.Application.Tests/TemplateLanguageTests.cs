@@ -169,14 +169,45 @@ public sealed class TemplateLanguageTests
 
         Assert.Equal("nationality", definition.LanguageBy!.Key);
         Assert.Equal(["other"], definition.LanguageBy.English);
-        Assert.Equal([definition], definition.PrintedVersions(new JsonObject { ["nationality"] = "vietnam" }));
-        Assert.Equal([definition.English!], definition.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
+        Assert.Equal([definition.Title], definition.PrintedVersions(new JsonObject { ["nationality"] = "vietnam" }).Select(v => v.Title));
+        Assert.Equal([definition.English!.Title], definition.PrintedVersions(new JsonObject { ["nationality"] = "other" }).Select(v => v.Title));
+        Assert.True(Assert.Single(definition.PrintedVersions(new JsonObject { ["nationality"] = "other" })).IsEnglish);
         // Chưa trả lời (xem trước mẫu, phiếu nháp): in cả hai bản.
-        Assert.Equal([definition, definition.English!], definition.PrintedVersions([]));
-        Assert.Equal([definition, definition.English!], definition.PrintedVersions(new JsonObject { ["nationality"] = "" }));
-        // Mẫu không chọn theo câu trả lời: luôn cả hai bản (quyết định 104).
+        Assert.Equal([false, true], definition.PrintedVersions([]).Select(v => v.IsEnglish));
+        Assert.Equal([false, true], definition.PrintedVersions(new JsonObject { ["nationality"] = "" }).Select(v => v.IsEnglish));
+        // Mẫu không chọn theo câu trả lời: luôn cả hai bản, in nguyên như mẫu (quyết định 104).
         var always = definition with { LanguageBy = null };
         Assert.Equal([always, always.English!], always.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
+    }
+
+    /// <summary>
+    /// Quyết định 112: ở câu chọn ngôn ngữ, mỗi lựa chọn ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai bản: chọn Việt Nam (bản tiếng
+    /// Việt) thì lựa chọn kia ghi "Other, specify"; chọn "Other, specify" (bản tiếng Anh) thì lựa chọn kia ghi "Việt Nam".
+    /// </summary>
+    [Fact]
+    public void LanguageBy_Nationality_EachOptionIsWrittenInTheLanguageItLeadsTo()
+    {
+        var definition = Bm03();
+        static TemplateBlock Nationality(TemplateDefinition version) => version.InputBlocks.Single(b => b.Key == "nationality");
+        static string[] Labels(TemplateDefinition version) => [.. Nationality(version).Options!.Select(o => o.Label)];
+
+        var vietnamese = Assert.Single(definition.PrintedVersions(new JsonObject { ["nationality"] = "vietnam" }));
+        var english = Assert.Single(definition.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
+
+        Assert.Equal(["Việt Nam", "Other, specify"], Labels(vietnamese));
+        Assert.Equal(["Việt Nam", "Other, specify"], Labels(english));
+        Assert.All(definition.PrintedVersions([]), version => Assert.Equal(["Việt Nam", "Other, specify"], Labels(version)));
+        // Câu hỏi, giá trị lựa chọn và các câu khác giữ theo từng bản.
+        Assert.Equal("Quốc tịch", Nationality(vietnamese).Label);
+        Assert.Equal("Nationality", Nationality(english).Label);
+        Assert.Equal(["vietnam", "other"], Nationality(english).Options!.Select(o => o.Value));
+        Assert.Equal(
+            definition.English!.InputBlocks.Single(b => b.Key == "religion").Options!.Select(o => o.Label),
+            english.InputBlocks.Single(b => b.Key == "religion").Options!.Select(o => o.Label));
+        Assert.Equal(definition.InputBlocks.Select(b => b.Key), vietnamese.InputBlocks.Select(b => b.Key));
+        // Mẫu đã lưu không đổi: quy tắc chỉ áp khi hiển thị và in.
+        Assert.Equal(["Việt Nam", "Khác, ghi rõ"], Labels(definition));
+        Assert.Equal(["Vietnam", "Other, specify"], Labels(definition.English!));
     }
 
     [Fact]

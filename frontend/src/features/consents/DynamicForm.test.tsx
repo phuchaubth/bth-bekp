@@ -107,12 +107,33 @@ describe('DynamicForm – ngôn ngữ theo quốc tịch (quyết định 107)',
     render(<ByNationality />)
 
     expect(screen.getByText(/tự chuyển theo câu trả lời "Quốc tịch"/)).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: 'Khác, ghi rõ' }))
+    await user.click(screen.getByRole('radio', { name: 'Other, specify' }))
     expect(screen.getByText('Nationality')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Other, specify' })).toBeChecked()
 
-    await user.click(screen.getByRole('radio', { name: 'Vietnam' }))
+    await user.click(screen.getByRole('radio', { name: 'Việt Nam' }))
     expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Việt Nam' })).toBeChecked()
+  })
+
+  it('quyết định 112: mỗi lựa chọn quốc tịch ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai ngôn ngữ', async () => {
+    const user = userEvent.setup()
+    render(<ByNationality />)
+
+    // Màn hình tiếng Việt: lựa chọn dẫn sang tiếng Anh ghi bằng tiếng Anh.
+    expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Việt Nam' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Other, specify' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Khác, ghi rõ' })).not.toBeInTheDocument()
+
+    // Màn hình tiếng Anh: lựa chọn dẫn về tiếng Việt ghi bằng tiếng Việt.
+    await user.click(screen.getByText('English'))
+    expect(screen.getByText('Nationality')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Việt Nam' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Other, specify' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Vietnam' })).not.toBeInTheDocument()
+    // Các câu khác vẫn theo ngôn ngữ đang xem.
+    expect(screen.getByLabelText(/Education level/)).toBeInTheDocument()
   })
 
   it('mở phiếu đã chọn quốc tịch khác: hiện tiếng Anh ngay', () => {

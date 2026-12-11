@@ -160,9 +160,59 @@ export function languageFromAnswer(definition: TemplateDefinition, values: Recor
   return by.english.includes(answer) ? 'en' : 'vi'
 }
 
-/** Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. */
-export const inLanguage = (definition: TemplateDefinition, language: FormLanguage): TemplateDefinition =>
-  language === 'en' && definition.english ? definition.english : definition
+const shownVersions = new WeakMap<TemplateDefinition, Partial<Record<FormLanguage, TemplateDefinition>>>()
+
+/**
+ * Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. Quyết định 112: ở câu chọn
+ * ngôn ngữ (`languageBy`, ví dụ quốc tịch) mỗi lựa chọn ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai bản ("Việt Nam",
+ * "Other, specify"), cùng quy tắc với PDF (TemplateDefinition.PrintedVersions). Kết quả được giữ lại theo định nghĩa để
+ * mỗi lần vẽ lại trả cùng một đối tượng.
+ */
+export function inLanguage(definition: TemplateDefinition, language: FormLanguage): TemplateDefinition {
+  const english = definition.english
+  const version = language === 'en' && english ? english : definition
+  const by = definition.languageBy
+  if (!by || !english) {
+    return version
+  }
+  const cached = shownVersions.get(definition)?.[language]
+  if (cached) {
+    return cached
+  }
+  const labels = (source: TemplateDefinition) =>
+    new Map(
+      source.sections
+        .flatMap((section) => section.blocks)
+        .find((block) => block.key === by.key)
+        ?.options?.map((option) => [option.value, option.label]),
+    )
+  const vietnameseLabels = labels(definition)
+  const englishLabels = labels(english)
+  const isLanguageChoice = (block: TemplateBlock) => block.type === 'choice' && block.key === by.key && !!block.options
+  const shown: TemplateDefinition = {
+    ...version,
+    sections: version.sections.map((section) =>
+      section.blocks.some(isLanguageChoice)
+        ? {
+            ...section,
+            blocks: section.blocks.map((block) =>
+              isLanguageChoice(block)
+                ? {
+                    ...block,
+                    options: block.options!.map((option) => ({
+                      ...option,
+                      label: (by.english.includes(option.value) ? englishLabels : vietnameseLabels).get(option.value) ?? option.label,
+                    })),
+                  }
+                : block,
+            ),
+          }
+        : section,
+    ),
+  }
+  shownVersions.set(definition, { ...shownVersions.get(definition), [language]: shown })
+  return shown
+}
 
 /** Một mục trên dòng thông tin người bệnh: thông tin hồ sơ (`patient`) hoặc trường của phiếu (`field`). Chỉ ảnh hưởng PDF. */
 export interface PatientLineItem {

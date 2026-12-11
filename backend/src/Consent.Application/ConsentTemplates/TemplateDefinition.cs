@@ -73,13 +73,15 @@ public sealed record TemplateDefinition(
     /// <summary>
     /// Chọn bản in theo một câu trả lời (quyết định 107), ví dụ quốc tịch: câu trả lời thuộc <see cref="TemplateLanguageBy.English"/>
     /// thì PDF chỉ in bản tiếng Anh, câu trả lời khác thì chỉ in bản tiếng Việt; chưa trả lời (xem trước mẫu) thì in cả hai.
-    /// Màn hình lập phiếu tự chuyển ngôn ngữ theo câu trả lời. Chỉ dùng cùng <see cref="English"/>.
+    /// Màn hình lập phiếu tự chuyển ngôn ngữ theo câu trả lời. Các lựa chọn của câu này ghi bằng ngôn ngữ mà chúng dẫn tới, ở
+    /// cả hai bản (quyết định 112). Chỉ dùng cùng <see cref="English"/>.
     /// </summary>
     public TemplateLanguageBy? LanguageBy { get; init; }
 
     /// <summary>
     /// Các bản PDF in cho dữ liệu phiếu: mẫu không có bản tiếng Anh thì chỉ bản này; có bản tiếng Anh thì cả hai (quyết định
-    /// 104), trừ khi <see cref="LanguageBy"/> chọn một bản theo câu trả lời (quyết định 107).
+    /// 104), trừ khi <see cref="LanguageBy"/> chọn một bản theo câu trả lời (quyết định 107). Mẫu có <see cref="LanguageBy"/>
+    /// thì câu chọn ngôn ngữ ghi lựa chọn bằng ngôn ngữ của nó ở mọi bản (<see cref="WithLanguageChoiceLabels"/>, quyết định 112).
     /// </summary>
     public IReadOnlyList<TemplateDefinition> PrintedVersions(System.Text.Json.Nodes.JsonObject data)
     {
@@ -89,14 +91,56 @@ public sealed record TemplateDefinition(
             return [this];
         }
 
-        if (LanguageBy is { } by && data[by.Key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var answer)
-            && !string.IsNullOrEmpty(answer))
+        if (LanguageBy is not { } by)
         {
-            return by.English.Contains(answer, StringComparer.Ordinal) ? [english] : [this];
+            return [this, english];
         }
 
-        return [this, english];
+        var vietnamese = WithLanguageChoiceLabels(this, by, english);
+        var englishVersion = WithLanguageChoiceLabels(english, by, english);
+        if (data[by.Key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrEmpty(answer))
+        {
+            return by.English.Contains(answer, StringComparer.Ordinal) ? [englishVersion] : [vietnamese];
+        }
+
+        return [vietnamese, englishVersion];
     }
+
+    /// <summary>
+    /// Quyết định 112: ở câu chọn ngôn ngữ (<see cref="LanguageBy"/>, ví dụ quốc tịch) mỗi lựa chọn ghi bằng ngôn ngữ mà nó dẫn
+    /// tới, ở cả hai bản: lựa chọn thuộc <see cref="TemplateLanguageBy.English"/> lấy nhãn của bản tiếng Anh ("Other, specify"),
+    /// lựa chọn khác lấy nhãn của bản tiếng Việt ("Việt Nam"). Người nước ngoài nhận ra lựa chọn của mình ngay trên phiếu tiếng
+    /// Việt và ngược lại. Màn hình dùng cùng quy tắc (frontend <c>inLanguage</c>), nên PDF in đúng chữ người ký đã thấy.
+    /// </summary>
+    private TemplateDefinition WithLanguageChoiceLabels(TemplateDefinition version, TemplateLanguageBy by, TemplateDefinition english)
+    {
+        var vietnameseLabels = OptionLabels(this, by.Key);
+        var englishLabels = OptionLabels(english, by.Key);
+        bool IsLanguageChoice(TemplateBlock block) =>
+            block.Type == BlockTypes.Choice && block.Options is not null && string.Equals(block.Key, by.Key, StringComparison.Ordinal);
+        TemplateOption Relabel(TemplateOption option) =>
+            (by.English.Contains(option.Value, StringComparer.Ordinal) ? englishLabels : vietnameseLabels)
+                .TryGetValue(option.Value, out var label) ? option with { Label = label } : option;
+
+        return version with
+        {
+            Sections = version.Sections
+                .Select(section => section.Blocks.Any(IsLanguageChoice)
+                    ? section with
+                    {
+                        Blocks = section.Blocks
+                            .Select(block => IsLanguageChoice(block) ? block with { Options = block.Options!.Select(Relabel).ToList() } : block)
+                            .ToList(),
+                    }
+                    : section)
+                .ToList(),
+        };
+    }
+
+    private static Dictionary<string, string> OptionLabels(TemplateDefinition definition, string key) =>
+        (definition.InputBlocks.FirstOrDefault(b => string.Equals(b.Key, key, StringComparison.Ordinal))?.Options ?? [])
+            .GroupBy(o => o.Value, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Label, StringComparer.Ordinal);
 
     public const string LanguageVietnamese = "vi";
     public const string LanguageEnglish = "en";

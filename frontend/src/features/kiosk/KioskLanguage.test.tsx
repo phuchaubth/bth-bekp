@@ -104,10 +104,16 @@ describe('Kiosk – ngôn ngữ theo câu trả lời (quyết định 107)', ()
     const byAnswer = { ...template, definition: { ...definition, languageBy: { key: 'religion', english: ['none'] } } }
     render(<Harness onAnswer={onAnswer} kioskTemplate={byAnswer} />)
 
-    await user.click(screen.getByRole('radio', { name: 'Không' }))
+    // Quyết định 112: lựa chọn dẫn sang tiếng Anh ghi bằng tiếng Anh ngay trên màn hình tiếng Việt.
+    expect(screen.getByRole('heading', { name: 'Tôn giáo' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Không' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'None' }))
 
     expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'none')
     expect(screen.getByRole('heading', { name: 'Religion' })).toBeInTheDocument()
+    // Màn hình tiếng Anh: lựa chọn dẫn về tiếng Việt ghi bằng tiếng Việt.
+    expect(screen.getByRole('radio', { name: 'Phật giáo' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Buddhism' })).not.toBeInTheDocument()
   })
 })
 
