@@ -5,7 +5,8 @@ name: Gói triển khai IIS
 # PatientInfoApi (API thông tin người bệnh, tùy chọn), cap-nhat-csdl.sql và cap-nhat-csdl.ps1 (cập nhật lược đồ CSDL), các file
 # web.config mẫu, script SQL và script cài lên môi trường UAT/Prod (cap-nhat-moi-truong.ps1, quyết định 50), script xóa dữ liệu
 # chạy thử (xoa-du-lieu-chay-thu.ps1, quyết định 52), script so sánh phiên bản đang cài với gói (xem-phien-ban.ps1, quyết định 67),
-# script dựng máy chủ ứng dụng Prod mới (dung-may-chu-prod.ps1, quyết định 99).
+# script dựng máy chủ ứng dụng Prod mới (dung-may-chu-prod.ps1, quyết định 99), script đổi PatientInfoApi sang đọc view trên
+# CSDL chung (doi-sang-view.ps1, quyết định 102).
 # Mỗi thư mục ứng dụng có version.json (số gói = số lần chạy quy trình này, mã commit, thời điểm đóng gói). Không chứa bí mật.
 # Quyết định 83: gói không có file .exe (trình duyệt chặn tải gói 123 vì có file .exe lạ). IIS chạy "dotnet <tên>.dll" theo
 # web.config nên không cần Consent.Api.exe; cập nhật CSDL bằng script SQL thay efbundle.exe.
@@ -106,6 +107,8 @@ jobs:
           cp deploy/iis/xem-phien-ban.ps1 "$OUT/"
           # Dựng máy chủ ứng dụng Prod mới: IIS, ARR, Application Pool, site, biến môi trường (quyết định 99).
           cp deploy/iis/dung-may-chu-prod.ps1 "$OUT/"
+          # Đổi PatientInfoApi sang đọc view trên CSDL chung thay vì bảng HIS (quyết định 102).
+          cp deploy/iis/doi-sang-view.ps1 "$OUT/"
           # Phiên bản (quyết định 67): cùng nội dung trong mỗi thư mục; API và xem-phien-ban.ps1 đọc file này.
           for app in ConsentApi ConsentWeb PatientInfoApi; do
             printf '{"package":%s,"commit":"%s","builtAtUtc":"%s"}\n' "$VITE_APP_PACKAGE" "$VITE_APP_COMMIT" "$VITE_APP_BUILT_AT" > "$OUT/$app/version.json"
@@ -128,6 +131,7 @@ jobs:
             echo "xoa-du-lieu-chay-thu.ps1: xoa phieu, bao cao dieu duong chay thu truoc khi dung that; xem truoc, sao luu, hoi xac nhan (muc 5.11)"
             echo "xem-phien-ban.ps1: so sanh phien ban dang cai tren may chu voi goi nay, chi doc (muc 5.17)"
             echo "dung-may-chu-prod.ps1: dung may chu ung dung Prod moi (IIS, ARR, Application Pool, site, bien moi truong) (muc 5.47)"
+            echo "doi-sang-view.ps1: doi PatientInfoApi sang doc view tren CSDL chung, chay thu truoc, -Luu moi ghi (muc 5.49)"
             echo "Huong dan day du: docs/trien-khai.md, muc 5"
           } > "$OUT/PHIEN-BAN.txt"
 

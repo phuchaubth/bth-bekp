@@ -135,6 +135,7 @@ Migration viết lệnh SQL tay (`migrationBuilder.Sql`) mà lệnh phải đứ
 | `cap-nhat-moi-truong.ps1` | Chạy tại thư mục gói | Cài gói lên UAT rồi Prod (mục 5.10) |
 | `xoa-du-lieu-chay-thu.ps1` | Chạy tại thư mục gói | Xóa phiếu, báo cáo điều dưỡng chạy thử trước khi dùng thật (mục 5.11) |
 | `xem-phien-ban.ps1` | Chạy tại thư mục gói | So sánh phiên bản đang cài trên máy chủ với gói này, chỉ đọc (mục 5.17) |
+| `doi-sang-view.ps1` | Máy có `PatientInfoApi` | Đổi `PatientInfoApi` sang đọc view trên CSDL chung thay vì bảng HIS; chạy thử trước, `-Luu` mới ghi (mục 5.49) |
 | `PHIEN-BAN.txt` | Lưu vào biên bản bàn giao | Số gói, mã commit và ngày đóng gói |
 
 Mỗi thư mục `ConsentApi\`, `ConsentWeb\`, `PatientInfoApi\` có file `version.json` (số gói, mã commit, thời điểm đóng gói; quyết định 67): chép cùng thư mục, không sửa, không xóa.
@@ -1444,6 +1445,63 @@ Bước đầu của việc gửi PDF phiếu đồng thuận đã ký vào hồ
 
    `(404)`: `PatientInfoApi` còn bản cũ. `(501)`: chưa đặt biến tương ứng. `(503)`: câu truy vấn lỗi hoặc thiếu quyền đọc. `(422)`: hơn 2.000 dòng, cần lọc lại.
 4. **Chọn nơi lưu:** tài khoản có quyền *Quản lý mẫu phiếu* vào *Phiếu đồng thuận → Mẫu phiếu*, bấm **Lưu trữ EMR** (nút chỉ hiện khi đã kết nối API thông tin người bệnh). Mỗi mẫu bấm **Chọn nơi lưu**, chọn loại tài liệu và nút cây rồi **Lưu**; máy chủ kiểm tra lại với danh mục HIS lúc lưu và lưu kèm mã, tên. Bấm **Bỏ** để bỏ nơi lưu. Mỗi thay đổi ghi nhật ký hệ thống. HIS không trả lời thì hộp chọn báo lỗi, danh sách đã chọn vẫn xem được.
+
+### 5.49. PatientInfoApi đọc view trên CSDL chung thay vì bảng HIS (quyết định 102)
+
+Khi bệnh viện tạo **view** trên một CSDL chung (CSDL trung gian cho các phần mềm, view đọc sang CSDL HIS) để phần mềm không đọc thẳng bảng HIS, **không cần sửa phần mềm**. Chuỗi kết nối và mọi câu truy vấn của `PatientInfoApi` (mục 5.5, 5.8, 5.9, 5.48) đều là biến môi trường của Application Pool. Chỉ cần:
+- trỏ `PatientInfo__ConnectionString` sang CSDL chung;
+- đổi tên bảng trong các câu truy vấn thành tên view.
+
+Script [`doi-sang-view.ps1`](../deploy/iis/doi-sang-view.ps1) trong gói làm cả hai việc:
+- **Tìm view:** với mỗi bảng sau `FROM`/`JOIN`, tìm theo thứ tự:
+  1. tham số `-GanTay`;
+  2. view hoặc synonym **cùng tên**;
+  3. `V_`, `VW_`, `V` + tên bảng;
+  4. tên bảng + `_V`, `_VIEW`.
+
+  CTE và bảng tạm được bỏ qua.
+- **Đổi tên:** thay tên bảng bằng tên view, cả dạng `CSDL.lược_đồ.bảng` và dạng có `[ ]`.
+- **Chạy thử:** chạy từng câu trên CSDL chung, chỉ đếm số dòng.
+- **Dừng an toàn:** còn bảng chưa có view hoặc câu lỗi thì dừng, không ghi gì.
+- **Lưu:** chỉ khi có `-Luu`. Script sao lưu các câu cũ ra `truy-van-cu-<ngày giờ>.json` (không có mật khẩu), rồi hỏi gõ `DOI`.
+
+Không in mật khẩu, không in dữ liệu người bệnh.
+
+1. **Tài khoản đọc trên CSDL chung** (SSMS):
+   - `GRANT SELECT` trên từng view phần mềm dùng;
+   - `DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE`.
+
+   View đọc sang CSDL HIS thì tài khoản còn phải vào được CSDL HIS. Người quản trị HIS chọn một trong hai cách:
+   - bật `DB_CHAINING` cho hai CSDL (cùng chủ sở hữu), tạo user trong CSDL HIS **không cấp quyền bảng**;
+   - hoặc cấp `SELECT` trên các bảng HIS mà view dùng.
+
+   Thiếu bước này, bước 2 báo `is not able to access the database "…"`.
+2. **Chạy thử** trên máy có `PatientInfoApi`, Windows PowerShell **Run as Administrator**, tại thư mục gói (máy hỏi mật khẩu, gõ ẩn):
+
+   ```powershell
+   .\doi-sang-view.ps1 -MayChu '<máy SQL chung>' -Csdl '<CSDL chung>' -TaiKhoan '<tài khoản đọc>'
+   ```
+
+   - Mỗi câu phải báo `Chay thu: DAT (n dong)`, cuối cùng là `TAT CA DAT`.
+   - `KHONG TIM THAY VIEW`: view đặt tên khác bảng. Thêm `-GanTay @{ 'TEN_BANG' = 'dbo.TEN_VIEW' }`.
+   - `Invalid column name`: view đặt tên cột khác bảng gốc. Sửa câu truy vấn theo tên cột của view (mục 5.5).
+   - SQL không dùng cổng 1433 thì thêm `-Cong <số cổng>`.
+3. **Lưu** (lúc vắng, tra HIS gián đoạn khoảng 10 giây): chạy lại lệnh trên, thêm `-Luu`, gõ `DOI`. Script ghi chuỗi kết nối, các câu mới, rồi khởi động lại `PatientInfoApi`.
+
+   **Quay lại:** làm trong **cùng cửa sổ**, vì chuỗi kết nối cũ chỉ giữ trong biến `$global:ChuoiKetNoiCu`:
+   - đặt lại `PatientInfo__ConnectionString` bằng biến đó;
+   - đặt lại từng `PatientInfo__<tên câu>` từ file json đã sao lưu;
+   - khởi động lại `PatientInfoApi`.
+4. **Kiểm tra trên phần mềm:**
+   - lấy thông tin người bệnh khi lập phiếu;
+   - danh sách lượt tiếp nhận;
+   - *Quản trị → Khoa/phòng → Lấy danh mục từ HIS*;
+   - số liệu HIS của báo cáo điều dưỡng;
+   - *Mẫu phiếu → Lưu trữ EMR*.
+
+   Có UAT và Prod thì làm trên từng máy.
+
+Đặt thêm câu truy vấn mới sau này (ví dụ hai câu EMR ở mục 5.48 viết theo tên bảng): chạy lại script với `-Luu`. Câu đã dùng view được giữ nguyên; câu còn tên bảng được đổi.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
