@@ -1,8 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { captureStill } from '../patients/stillCapture'
 
-/** Camera bật được khoảng này (ms) mà chưa đọc được mã thì mới hiện nút chụp ảnh: người quét bình thường không thấy nút. */
-export const PHOTO_HINT_MS = 8000
+/**
+ * Mặc định: camera bật được khoảng này (giây) mà chưa đọc được mã thì mới hiện nút chụp ảnh, người quét bình thường không thấy
+ * nút. Quản trị đổi được ở cấu hình kiosk.
+ */
+export const PHOTO_AFTER_SECONDS = 8
 /** Đếm ngược trước khi chụp (giây): người bệnh có thời gian giữ yên thẻ trước camera. */
 export const PHOTO_COUNTDOWN = 3
 
@@ -15,10 +18,13 @@ export type KioskPhotoPhase = 'idle' | 'reading' | number
  */
 export function useKioskPhoto({
   cameraOn,
+  afterSeconds = PHOTO_AFTER_SECONDS,
   onText,
   onNotFound,
 }: {
   cameraOn: boolean
+  /** Quét chưa được sau số giây này thì hiện nút chụp ảnh; 0 là hiện ngay. */
+  afterSeconds?: number
   onText: (text: string) => void
   onNotFound: () => void
 }) {
@@ -32,9 +38,9 @@ export function useKioskPhoto({
     if (!cameraOn) {
       return undefined
     }
-    const timer = setTimeout(() => setOffered(true), PHOTO_HINT_MS)
+    const timer = setTimeout(() => setOffered(true), afterSeconds * 1000)
     return () => clearTimeout(timer)
-  }, [cameraOn])
+  }, [cameraOn, afterSeconds])
 
   useEffect(() => {
     if (typeof phase !== 'number') {

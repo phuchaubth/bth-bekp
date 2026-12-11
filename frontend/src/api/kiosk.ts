@@ -19,6 +19,8 @@ export interface KioskConfig {
   ready: boolean
   templates: KioskTemplate[]
   statement: TemplateStatement | null
+  /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (quyết định 108); 0 là hiện ngay. */
+  photoAfterSeconds?: number
 }
 
 /** Thông tin đọc từ mã QR trên CCCD (máy kiosk tách trường trước khi gửi). */
@@ -135,12 +137,14 @@ export interface KioskTemplateSetting {
 export interface KioskSettings {
   templates: KioskTemplateSetting[]
   updatedAtUtc: string | null
+  /** Số giây quét chưa được thì hiện nút chụp ảnh mã QR trên kiosk (0–60, mặc định 8). */
+  photoAfterSeconds: number
 }
 
 export const kioskSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<KioskSettings>('/api/v1/settings/kiosk', { signal }),
-  update: (templateIds: string[]) =>
-    apiRequest<KioskSettings>('/api/v1/settings/kiosk', { method: 'PUT', body: { templateIds } }),
+  update: (templateIds: string[], photoAfterSeconds?: number) =>
+    apiRequest<KioskSettings>('/api/v1/settings/kiosk', { method: 'PUT', body: { templateIds, photoAfterSeconds } }),
 }
 
 export function useKioskSettings() {

@@ -78,6 +78,12 @@ public static class SettingKeys
     public const string KioskTemplateCodes = "Kiosk.TemplateCodes";
 
     /// <summary>
+    /// Số giây camera kiosk quét chưa được mã thì hiện nút "chụp ảnh mã QR" (quyết định 108): 0 là hiện ngay; chưa đặt là
+    /// <c>8</c>.
+    /// </summary>
+    public const string KioskPhotoAfterSeconds = "Kiosk.PhotoAfterSeconds";
+
+    /// <summary>
     /// Bắt buộc chọn lượt tiếp nhận HIS khi ký hoàn tất phiếu (quyết định 25): <c>true</c> hoặc <c>false</c>. Quản trị bật/tắt
     /// ở màn hình Cấu hình hệ thống; chưa đặt là tắt.
     /// </summary>
@@ -188,7 +194,7 @@ public static class SettingKeys
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
-                HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, EncountersEnabled,
+                HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy,

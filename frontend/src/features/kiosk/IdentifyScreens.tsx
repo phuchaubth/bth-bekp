@@ -162,7 +162,10 @@ export function StartScreen({ config, onChoose }: { config: KioskConfig; onChoos
 export function ScanScreen({
   onIdentified,
   onBack,
+  photoAfterSeconds,
 }: {
+  /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (cấu hình kiosk, quyết định 108). */
+  photoAfterSeconds?: number
   onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void
   onBack: () => void
 }) {
@@ -193,6 +196,7 @@ export function ScanScreen({
 
   const photo = useKioskPhoto({
     cameraOn: camera.state === 'on',
+    afterSeconds: photoAfterSeconds,
     onText: (text) => submit(text, 'camera'),
     onNotFound: () => setError(PHOTO_NOT_FOUND),
   })

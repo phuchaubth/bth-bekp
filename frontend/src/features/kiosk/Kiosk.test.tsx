@@ -469,7 +469,11 @@ describe('Kiosk quét CCCD bằng camera', () => {
     removeCamera = installFakeMediaDevices()
     photoText.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(QR)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const api = mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config, 'POST /api/v1/kiosk/identify': cardIdentity })
+    const api = mockApi({
+      ...baseRoutes(kioskAccount()),
+      'GET /api/v1/kiosk/config': { ...config, photoAfterSeconds: 5 },
+      'POST /api/v1/kiosk/identify': cardIdentity,
+    })
     renderApp('/kiosk')
     await user.click(await screen.findByRole('button', { name: /Quét CCCD/ }))
     await waitFor(() => expect(fakeCameras).toHaveLength(1))
@@ -478,7 +482,12 @@ describe('Kiosk quét CCCD bằng camera', () => {
     // Người quét bình thường không thấy nút; quét lâu chưa được mới hiện.
     expect(screen.queryByRole('button', { name: /chụp ảnh mã QR/ })).not.toBeInTheDocument()
     act(() => {
-      vi.advanceTimersByTime(8_000)
+      vi.advanceTimersByTime(4_000)
+    })
+    // Quản trị đặt 5 giây (cấu hình kiosk): 4 giây chưa hiện.
+    expect(screen.queryByRole('button', { name: /chụp ảnh mã QR/ })).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1_000)
     })
     await user.click(await screen.findByRole('button', { name: /chụp ảnh mã QR/ }))
     expect(screen.getByText('Giữ yên thẻ trước camera')).toBeInTheDocument()

@@ -152,7 +152,7 @@ export function KioskPage() {
   } else if (shown === 'start') {
     content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
   } else if (shown === 'scan') {
-    content = <ScanScreen onIdentified={identified} onBack={restart} />
+    content = <ScanScreen onIdentified={identified} onBack={restart} photoAfterSeconds={config.data?.photoAfterSeconds} />
   } else if (shown === 'lookup') {
     content = <LookupScreen onIdentified={identified} onBack={restart} />
   } else if (shown === 'manual') {
