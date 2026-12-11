@@ -497,7 +497,13 @@ public sealed class ConsentPdfRendererTests
         if (Environment.GetEnvironmentVariable("CONSENT_PDF_OUT") is { Length: > 0 } output)
         {
             File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03.pdf"), bytes);
-            File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03-preview.pdf"), new MigraDocConsentPdfRenderer().Render(HospitalDocument("QT-KNGT-BM03") with { IsFinal = false }));
+            // Bản xem trước khi chưa ký: câu người ký chọn khi ký (quyết định 105) để ô trống.
+            var preview = HospitalDocument("QT-KNGT-BM03");
+            var unsigned = (JsonObject)preview.Data.DeepClone();
+            unsigned.Remove("examType");
+            File.WriteAllBytes(
+                Path.Combine(output, "QT-KNGT-BM03-preview.pdf"),
+                new MigraDocConsentPdfRenderer().Render(preview with { IsFinal = false, Data = unsigned }));
         }
 
         Assert.True(PageCount(bytes) >= 2);
