@@ -459,7 +459,7 @@ Bố cục chung: Ant Design `Layout` có thanh menu bên trái (thu gọn thàn
 - **Màn hình 12 soạn định nghĩa mẫu bằng JSON**, có tab xem trước dùng chính form nhập liệu và báo lỗi theo từng phần/khối. Chưa làm trình thiết kế kéo-thả. Ba mẫu đề xuất nằm sẵn trong mã nguồn và được tạo khi khởi động: dạng nháp ở môi trường thật (Phòng KHTH duyệt rồi phát hành), phát hành sẵn ở môi trường demo.
 - **Đóng băng khi trình ký:** thông tin người bệnh và người ký được chép (mã hóa) vào phiếu; trả về nháp thì bỏ bản đóng băng. Nội dung phiếu cũng được mã hóa trong CSDL.
 - **Phía bệnh viện xác nhận bằng tài khoản** (quyết định 11): mẫu chỉ cấu hình vai trò xác nhận; không có ô ký tay phía bệnh viện.
-- **PDF:** PDFsharp-MigraDoc 6.2.4 (MIT) và font Tinos nhúng sẵn. Không nâng lên 6.5 trở lên vì thư viện đã đổi sang giấy phép AGPL. Ghim `System.Security.Cryptography.Pkcs` 10.0.15 để vá lỗ hổng của gói phụ thuộc. PDF được sinh mỗi lần xem; chưa hoàn tất thì ghi "BẢN XEM TRƯỚC – CHƯA CÓ CHỮ KÝ". Tên đơn vị trên PDF lấy từ cấu hình `Hospital:*` (đang để giá trị mẫu).
+- **PDF:** PDFsharp-MigraDoc 6.2.4 (MIT) và font Tinos nhúng sẵn. Không nâng lên 6.5 trở lên vì thư viện đã đổi sang giấy phép AGPL. Ghim `System.Security.Cryptography.Pkcs` và `Microsoft.Bcl.Cryptography` 10.0.16 để vá lỗ hổng của gói phụ thuộc. PDF được sinh mỗi lần xem; chưa hoàn tất thì ghi "BẢN XEM TRƯỚC – CHƯA CÓ CHỮ KÝ". Tên đơn vị trên PDF lấy từ cấu hình `Hospital:*` (đang để giá trị mẫu).
 - Hồ sơ người bệnh (màn hình 10) có danh sách phiếu của người bệnh và nút "Lập phiếu".
 
 **Tiêu chí nghiệm thu** (✅ đã đạt, có test tự động)
