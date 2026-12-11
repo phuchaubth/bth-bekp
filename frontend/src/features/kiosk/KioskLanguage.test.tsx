@@ -52,12 +52,18 @@ const definition: TemplateDefinition = {
 
 const template: KioskTemplate = { id: 't-1', code: 'QT-KNGT-BM03', name: 'Phiếu đăng ký khám bệnh ngoại trú', definition }
 
-function Harness({ onAnswer }: { onAnswer: (templateId: string, key: string, value: unknown) => void }) {
+function Harness({
+  onAnswer,
+  kioskTemplate = template,
+}: {
+  onAnswer: (templateId: string, key: string, value: unknown) => void
+  kioskTemplate?: KioskTemplate
+}) {
   const [language, setLanguage] = useState<FormLanguage>('vi')
-  const questions = kioskQuestions([template], new Set(), {})
+  const questions = kioskQuestions([kioskTemplate], new Set(), {})
   return (
     <QuestionScreen
-      templates={[template]}
+      templates={[kioskTemplate]}
       questions={questions}
       index={0}
       answers={{}}
@@ -85,5 +91,20 @@ describe('Kiosk – mẫu có bản tiếng Anh (quyết định 104)', () => {
     expect(screen.getByRole('heading', { name: 'Religion' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Buddhism' }))
     expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'buddhism')
+  })
+})
+
+describe('Kiosk – ngôn ngữ theo câu trả lời (quyết định 107)', () => {
+  it('mẫu chọn ngôn ngữ theo câu trả lời: chọn giá trị tiếng Anh thì chuyển sang tiếng Anh', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    // Giả lập: dùng câu tôn giáo làm câu chọn ngôn ngữ (mẫu thật dùng quốc tịch).
+    const byAnswer = { ...template, definition: { ...definition, languageBy: { key: 'religion', english: ['none'] } } }
+    render(<Harness onAnswer={onAnswer} kioskTemplate={byAnswer} />)
+
+    await user.click(screen.getByRole('radio', { name: 'Không' }))
+
+    expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'none')
+    expect(screen.getByRole('heading', { name: 'Religion' })).toBeInTheDocument()
   })
 })

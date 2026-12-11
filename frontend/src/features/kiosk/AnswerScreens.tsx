@@ -1,7 +1,7 @@
 import { ConfigProvider, Form, Modal } from 'antd'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
-import { inLanguage, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
+import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
   kioskApi,
   type KioskConfig,
@@ -167,6 +167,11 @@ export function QuestionScreen({
     setError(null)
     if (question.kind === 'field') {
       onAnswer(question.template.id, question.block.key!, next)
+      // Quyết định 107: trả lời câu chọn ngôn ngữ (quốc tịch) thì các câu sau hiện theo ngôn ngữ đó.
+      const answered = languageFromAnswer(question.template.definition, { [question.block.key!]: next })
+      if (answered && answered !== language) {
+        onLanguageChange?.(answered)
+      }
     }
   }
 

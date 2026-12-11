@@ -77,12 +77,11 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         pdf.Info.Title = $"{document.TemplateCode} – {document.FormNo}";
         pdf.Info.Subject = Flatten(document.Definition.Title);
         DefineStyles(pdf);
-        AddContent(pdf, document);
-        // Quyết định 104: mẫu có bản tiếng Anh thì PDF luôn in cả hai bản, bản tiếng Anh bắt đầu trang mới, cùng dữ liệu và
-        // chữ ký.
-        if (document.Definition.English is { } english)
+        // Quyết định 104: mẫu có bản tiếng Anh thì PDF in bản tiếng Việt rồi bản tiếng Anh (trang mới), cùng dữ liệu và chữ ký.
+        // Quyết định 107: mẫu chọn bản in theo câu trả lời (quốc tịch) thì chỉ in một bản.
+        foreach (var version in document.Definition.PrintedVersions(document.Data))
         {
-            AddContent(pdf, document with { Definition = english });
+            AddContent(pdf, document with { Definition = version });
         }
 
         return pdf;

@@ -465,17 +465,13 @@ public sealed class ConsentPdfRendererTests
     /// liệu và chữ ký; phần hệ thống tự in của bản tiếng Anh (dòng ngày tháng, trạng thái ký, chân trang) bằng tiếng Anh.
     /// </summary>
     [Fact]
-    public void OutpatientRegistration_PrintsVietnameseThenEnglish()
+    public void OutpatientRegistration_WithoutNationality_PrintsVietnameseThenEnglish()
     {
-        var signature = SignatureImage.Normalize(TestPng.Signature());
-        var vietnam = TimeSpan.FromHours(7);
-        var document = HospitalDocument("QT-KNGT-BM03") with
-        {
-            PatientSignature = new ConsentPdfSignature(signature.Png!, new DateTimeOffset(2026, 11, 11, 9, 30, 0, vietnam)),
-            HospitalConfirmation = new ConsentPdfConfirmation("Nhân viên giả lập", "Tiếp đón", new DateTimeOffset(2026, 11, 11, 9, 32, 0, vietnam)) { ImagePng = signature.Png },
-        };
+        var document = SignedOutpatientRegistration();
+        var data = (JsonObject)document.Data.DeepClone();
+        data.Remove("nationality");
 
-        var layout = MigraDocConsentPdfRenderer.Build(document);
+        var layout = MigraDocConsentPdfRenderer.Build(document with { Data = data });
         Assert.Equal(2, layout.Sections.Count);
         var vietnamese = SectionText(layout.Sections[0]);
         var english = SectionText(layout.Sections[1]);
@@ -493,10 +489,36 @@ public sealed class ConsentPdfRendererTests
         Assert.DoesNotContain("Ký lúc", english);
         Assert.Contains("Form No. PDT-2026-000001", string.Join('\n', Paragraphs(layout.Sections[1].Footers.Primary.Elements)));
 
+        Assert.True(PageCount(new MigraDocConsentPdfRenderer().Render(document with { Data = data })) >= 2);
+    }
+
+    /// <summary>Quyết định 107: quốc tịch Việt Nam thì PDF chỉ in bản tiếng Việt, quốc tịch khác thì chỉ in bản tiếng Anh.</summary>
+    [Fact]
+    public void OutpatientRegistration_PrintsOneVersionByNationality()
+    {
+        var document = SignedOutpatientRegistration();
+        var foreign = (JsonObject)document.Data.DeepClone();
+        foreign["nationality"] = "other";
+        foreign["nationalityOther"] = "Nhật Bản (giả lập)";
+
+        var vietnameseLayout = MigraDocConsentPdfRenderer.Build(document);
+        var englishLayout = MigraDocConsentPdfRenderer.Build(document with { Data = foreign });
+
+        var vietnameseSection = Assert.Single(vietnameseLayout.Sections.Cast<Mdom.Section>());
+        Assert.Contains("PHẦN I. ĐĂNG KÝ THÔNG TIN", SectionText(vietnameseSection));
+        Assert.DoesNotContain("PART I", SectionText(vietnameseSection));
+        var englishSection = SectionText(Assert.Single(englishLayout.Sections.Cast<Mdom.Section>()));
+        Assert.Contains("PART I. INFORMATION REGISTRATION", englishSection);
+        Assert.Contains("Nhật Bản (giả lập)", englishSection);
+        Assert.Contains("Signed at 09:30, 11/11/2026", englishSection);
+        Assert.DoesNotContain("PHẦN I", englishSection);
+        Assert.DoesNotContain("Ký lúc", englishSection);
+
         var bytes = new MigraDocConsentPdfRenderer().Render(document);
         if (Environment.GetEnvironmentVariable("CONSENT_PDF_OUT") is { Length: > 0 } output)
         {
             File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03.pdf"), bytes);
+            File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03-english.pdf"), new MigraDocConsentPdfRenderer().Render(document with { Data = foreign }));
             // Bản xem trước khi chưa ký: câu người ký chọn khi ký (quyết định 105) để ô trống.
             var preview = HospitalDocument("QT-KNGT-BM03");
             var unsigned = (JsonObject)preview.Data.DeepClone();
@@ -511,7 +533,18 @@ public sealed class ConsentPdfRendererTests
                 new MigraDocConsentPdfRenderer().Render(document with { Representative = Spouse }));
         }
 
-        Assert.True(PageCount(bytes) >= 2);
+        Assert.True(PageCount(bytes) >= 1);
+    }
+
+    private static ConsentPdfDocument SignedOutpatientRegistration()
+    {
+        var signature = SignatureImage.Normalize(TestPng.Signature());
+        var vietnam = TimeSpan.FromHours(7);
+        return HospitalDocument("QT-KNGT-BM03") with
+        {
+            PatientSignature = new ConsentPdfSignature(signature.Png!, new DateTimeOffset(2026, 11, 11, 9, 30, 0, vietnam)),
+            HospitalConfirmation = new ConsentPdfConfirmation("Nhân viên giả lập", "Tiếp đón", new DateTimeOffset(2026, 11, 11, 9, 32, 0, vietnam)) { ImagePng = signature.Png },
+        };
     }
 
     /// <summary>Chữ của cả một phần MigraDoc (đoạn văn và ô bảng), theo thứ tự in.</summary>

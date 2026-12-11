@@ -15,7 +15,7 @@ import { Bilingual } from '../consents/Bilingual'
 import { StatementBox } from './StatementBox'
 import { SignerChoices } from './SignerChoices'
 import { missingSignerChoices } from './signerChoiceBlocks'
-import type { FormLanguage } from '../../api/consentTemplates'
+import { languageFromAnswer, type FormLanguage } from '../../api/consentTemplates'
 import { BundleKiosk } from './BundleKiosk'
 import { endedHint, readyHint, signedHint } from './kioskText'
 import { StaffUnlock } from './StaffUnlock'
@@ -64,7 +64,8 @@ function Kiosk({ session }: { session: SigningSession }) {
   const [decision, setDecision] = useState<ConsentDecision>()
   const [statement, setStatement] = useState('')
   const [choices, setChoices] = useState<Record<string, string>>({})
-  const [language, setLanguage] = useState<FormLanguage>('vi')
+  // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch) thì mở theo câu trả lời đã có.
+  const [language, setLanguage] = useState<FormLanguage>(() => languageFromAnswer(form.definition, form.data) ?? 'vi')
   const [hasInk, setHasInk] = useState(false)
   const [stage, setStage] = useState<Stage>(() => (Date.parse(session.expiresAtUtc) <= Date.now() ? 'ended' : 'signing'))
   const [error, setError] = useState<string | null>(null)

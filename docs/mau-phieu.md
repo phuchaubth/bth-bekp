@@ -40,6 +40,8 @@
   bắt buộc: *Bảo hiểm y tế* hoặc *Khám theo yêu cầu*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
   bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
+- **Ngôn ngữ theo quốc tịch (quyết định 107):** `languageBy` theo câu `nationality`: *Việt Nam* thì màn hình tiếng Việt và PDF
+  chỉ in bản tiếng Việt; *Khác* thì màn hình tiếng Anh và PDF chỉ in bản tiếng Anh.
 - **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.

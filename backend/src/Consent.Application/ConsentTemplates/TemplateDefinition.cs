@@ -70,6 +70,34 @@ public sealed record TemplateDefinition(
     /// </summary>
     public TemplateDefinition? English { get; init; }
 
+    /// <summary>
+    /// Chọn bản in theo một câu trả lời (quyết định 107), ví dụ quốc tịch: câu trả lời thuộc <see cref="TemplateLanguageBy.English"/>
+    /// thì PDF chỉ in bản tiếng Anh, câu trả lời khác thì chỉ in bản tiếng Việt; chưa trả lời (xem trước mẫu) thì in cả hai.
+    /// Màn hình lập phiếu tự chuyển ngôn ngữ theo câu trả lời. Chỉ dùng cùng <see cref="English"/>.
+    /// </summary>
+    public TemplateLanguageBy? LanguageBy { get; init; }
+
+    /// <summary>
+    /// Các bản PDF in cho dữ liệu phiếu: mẫu không có bản tiếng Anh thì chỉ bản này; có bản tiếng Anh thì cả hai (quyết định
+    /// 104), trừ khi <see cref="LanguageBy"/> chọn một bản theo câu trả lời (quyết định 107).
+    /// </summary>
+    public IReadOnlyList<TemplateDefinition> PrintedVersions(System.Text.Json.Nodes.JsonObject data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (English is not { } english)
+        {
+            return [this];
+        }
+
+        if (LanguageBy is { } by && data[by.Key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var answer)
+            && !string.IsNullOrEmpty(answer))
+        {
+            return by.English.Contains(answer, StringComparer.Ordinal) ? [english] : [this];
+        }
+
+        return [this, english];
+    }
+
     public const string LanguageVietnamese = "vi";
     public const string LanguageEnglish = "en";
 
@@ -85,6 +113,12 @@ public sealed record TemplateDefinition(
     public IEnumerable<TemplateBlock> InputBlocks =>
         Sections.SelectMany(s => s.Blocks).Where(b => BlockTypes.IsInput(b.Type));
 }
+
+/// <summary>
+/// Câu hỏi chọn ngôn ngữ của phiếu (quyết định 107): <see cref="Key"/> là khóa câu hỏi lựa chọn, <see cref="English"/> là các
+/// giá trị lựa chọn dùng bản tiếng Anh (ví dụ quốc tịch "other").
+/// </summary>
+public sealed record TemplateLanguageBy(string Key, IReadOnlyList<string> English);
 
 public sealed record TemplateSection(string? Title, IReadOnlyList<TemplateBlock> Blocks)
 {

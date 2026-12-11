@@ -444,6 +444,12 @@
     "paperHints": true,
     "place": "Thành phố Hồ Chí Minh"
   },
+  "languageBy": {
+    "key": "nationality",
+    "english": [
+      "other"
+    ]
+  },
   "english": {
     "title": "Outpatient Medical Examination Registration Form",
     "language": "en",

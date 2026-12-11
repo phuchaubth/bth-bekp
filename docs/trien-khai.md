@@ -219,6 +219,11 @@ Bốn mẫu cũ không bị xóa (giữ phiếu đã ký). Sau khi cài gói: (1
 phiếu, phiếu cũ vẫn xem và tải PDF được); (3) *Quản trị → Cấu hình hệ thống → Kiosk người bệnh tự làm phiếu*: bỏ các mẫu cũ,
 chọn `QT-KNGT-BM03`; (4) nếu dùng bộ phiếu, sửa bộ phiếu cho chỉ còn mẫu mới.
 
+**In theo quốc tịch (quyết định 107).** Máy chủ đã có `QT-KNGT-BM03` từ gói trước thì mẫu không tự cập nhật (mẫu đã có không
+bị ghi đè): *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới*, trong định nghĩa thêm ở gốc (ngang hàng `"english"`)
+`"languageBy": { "key": "nationality", "english": ["other"] },` → Lưu → Xem trước → **Phát hành**. Không thêm thì phiếu
+vẫn in cả hai bản như trước.
+
 ### 5.5. API thông tin người bệnh (tùy chọn, quyết định 22)
 
 Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL của bệnh viện (HIS) theo mã người bệnh hoặc CCCD. Phần mềm phiếu đồng thuận **chỉ gọi API này**, không giữ chuỗi kết nối CSDL bệnh viện. Không cài thì phần mềm vẫn chạy bình thường (nhập tay/quét CCCD).

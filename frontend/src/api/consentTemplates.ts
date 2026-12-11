@@ -133,12 +133,32 @@ export interface TemplateDefinition {
   language?: FormLanguage
   /**
    * Bản tiếng Anh cùng cấu trúc (quyết định 104): người lập phiếu chọn xem tiếng Việt hay tiếng Anh, dữ liệu dùng chung;
-   * PDF luôn in cả hai bản.
+   * PDF in cả hai bản, trừ khi `languageBy` chọn một bản theo câu trả lời.
    */
   english?: TemplateDefinition
+  /**
+   * Chọn ngôn ngữ theo một câu trả lời (quyết định 107), ví dụ quốc tịch: giá trị trong `english` thì màn hình chuyển sang
+   * tiếng Anh và PDF chỉ in bản tiếng Anh; giá trị khác thì tiếng Việt, PDF chỉ in bản tiếng Việt.
+   */
+  languageBy?: TemplateLanguageBy
+}
+
+export interface TemplateLanguageBy {
+  key: string
+  english: string[]
 }
 
 export type FormLanguage = 'vi' | 'en'
+
+/** Ngôn ngữ theo câu trả lời chọn ngôn ngữ (quyết định 107); null khi mẫu không chọn theo câu trả lời hoặc chưa trả lời. */
+export function languageFromAnswer(definition: TemplateDefinition, values: Record<string, unknown> | undefined): FormLanguage | null {
+  const by = definition.languageBy
+  const answer = by && definition.english ? values?.[by.key] : undefined
+  if (!by || typeof answer !== 'string' || answer === '') {
+    return null
+  }
+  return by.english.includes(answer) ? 'en' : 'vi'
+}
 
 /** Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. */
 export const inLanguage = (definition: TemplateDefinition, language: FormLanguage): TemplateDefinition =>

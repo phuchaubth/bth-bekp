@@ -14,7 +14,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm } from '../consents/DynamicForm'
-import type { FormLanguage } from '../../api/consentTemplates'
+import { languageFromAnswer, type FormLanguage } from '../../api/consentTemplates'
 import { SignerChoices } from './SignerChoices'
 import { missingSignerChoices } from './signerChoiceBlocks'
 import { relationshipLabels } from '../patients/labels'
@@ -237,7 +237,8 @@ function BundleFormItem({
   disabled: boolean
 }) {
   const [previewForm] = Form.useForm<FormData>()
-  const [language, setLanguage] = useState<FormLanguage>('vi')
+  // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch) thì mở theo câu trả lời đã có.
+  const [language, setLanguage] = useState<FormLanguage>(() => languageFromAnswer(form.definition, form.data) ?? 'vi')
   const labels = form.definition.signatures
   const agreeLabel = labels?.agreeLabel ?? decisionLabels.Agreed
   const refuseLabel = labels?.refuseLabel ?? decisionLabels.Refused

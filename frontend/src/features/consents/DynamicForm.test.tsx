@@ -93,3 +93,41 @@ describe('DynamicForm – mẫu có bản tiếng Anh (quyết định 104)', ()
     expect(screen.queryByText('English')).not.toBeInTheDocument()
   })
 })
+
+describe('DynamicForm – ngôn ngữ theo quốc tịch (quyết định 107)', () => {
+  const byNationality: TemplateDefinition = { ...definition, languageBy: { key: 'nationality', english: ['other'] } }
+
+  function ByNationality({ initialValues = {} }: { initialValues?: FormData }) {
+    const [form] = Form.useForm<FormData>()
+    return <DynamicForm definition={byNationality} form={form} initialValues={initialValues} />
+  }
+
+  it('chọn quốc tịch khác thì chuyển sang tiếng Anh, chọn Việt Nam thì về tiếng Việt', async () => {
+    const user = userEvent.setup()
+    render(<ByNationality />)
+
+    expect(screen.getByText(/tự chuyển theo câu trả lời "Quốc tịch"/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Khác, ghi rõ' }))
+    expect(screen.getByText('Nationality')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Other, specify' })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: 'Vietnam' }))
+    expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
+  })
+
+  it('mở phiếu đã chọn quốc tịch khác: hiện tiếng Anh ngay', () => {
+    render(<ByNationality initialValues={{ nationality: 'other' }} />)
+
+    expect(screen.getByText('Nationality')).toBeInTheDocument()
+  })
+
+  it('mẫu không chọn theo quốc tịch: chọn quốc tịch không đổi ngôn ngữ', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+
+    await user.click(screen.getByRole('radio', { name: 'Khác, ghi rõ' }))
+
+    expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
+    expect(screen.queryByText(/tự chuyển theo câu trả lời/)).not.toBeInTheDocument()
+  })
+})

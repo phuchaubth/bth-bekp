@@ -3,7 +3,7 @@ import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Segmented
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
-import { inLanguage, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
+import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
 import { evaluate, levelIndex } from './templateLogic'
 import { fieldInputMode } from './fieldKeyboard'
@@ -28,8 +28,8 @@ const languageOptions = [
 ]
 
 /**
- * Chọn ngôn ngữ của mẫu có bản tiếng Anh (quyết định 104). Chỉ đổi chữ hiển thị: dữ liệu phiếu dùng chung, PDF luôn in cả
- * bản tiếng Việt và bản tiếng Anh.
+ * Chọn ngôn ngữ của mẫu có bản tiếng Anh (quyết định 104). Chỉ đổi chữ hiển thị: dữ liệu phiếu dùng chung, PDF in cả bản
+ * tiếng Việt và bản tiếng Anh, trừ mẫu chọn bản in theo câu trả lời (quyết định 107).
  */
 export function FormLanguagePicker({ value, onChange }: { value: FormLanguage; onChange: (language: FormLanguage) => void }) {
   return (
@@ -38,6 +38,13 @@ export function FormLanguagePicker({ value, onChange }: { value: FormLanguage; o
       <Segmented aria-label="Ngôn ngữ của phiếu" options={languageOptions} value={value} onChange={(v) => onChange(v as FormLanguage)} />
     </Flex>
   )
+}
+
+/** Nhãn câu hỏi chọn ngôn ngữ (quyết định 107), bỏ dấu (*) và dấu hai chấm cuối. */
+function languageByLabel(definition: TemplateDefinition): string {
+  const key = definition.languageBy?.key
+  const block = definition.sections.flatMap((section) => section.blocks).find((b) => b.key === key)
+  return (block?.label ?? key ?? '').replace(/\(\*\)/g, '').replace(/[\s:]+$/, '').trim()
 }
 
 /** Trường bắt buộc ghi "(*)" sau nhãn như bản giấy (quyết định 104: các trường có dấu (*) là bắt buộc nhập). */
@@ -67,7 +74,8 @@ export function DynamicForm({
   language: controlledLanguage,
   onLanguageChange,
 }: Props) {
-  const [ownLanguage, setOwnLanguage] = useState<FormLanguage>('vi')
+  // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch): mở phiếu đã có câu trả lời thì hiện theo câu trả lời.
+  const [ownLanguage, setOwnLanguage] = useState<FormLanguage>(() => languageFromAnswer(definition, initialValues) ?? 'vi')
   const language = controlledLanguage ?? ownLanguage
   const changeLanguage = (next: FormLanguage) => {
     setOwnLanguage(next)
@@ -97,9 +105,22 @@ export function DynamicForm({
       initialValues={initialValues}
       disabled={disabled}
       requiredMark={requiredMark}
-      onValuesChange={onValuesChange ? (changed: FormData) => onValuesChange(changed) : undefined}
+      onValuesChange={(changed: FormData) => {
+        // Quyết định 107: trả lời câu chọn ngôn ngữ (quốc tịch) thì màn hình chuyển theo; người dùng vẫn đổi tay được để đọc.
+        const answered = languageFromAnswer(definition, changed)
+        if (answered && answered !== language) {
+          changeLanguage(answered)
+        }
+        onValuesChange?.(changed)
+      }}
     >
       {definition.english && <FormLanguagePicker value={language} onChange={changeLanguage} />}
+      {definition.english && definition.languageBy && (
+        <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+          Ngôn ngữ của phiếu tự chuyển theo câu trả lời "{languageByLabel(definition)}"; bản in (PDF) chỉ in một ngôn ngữ theo câu
+          trả lời này. (The form language follows this answer; the PDF is printed in that language only.)
+        </Typography.Paragraph>
+      )}
       {shown.sections.map((section, s) => (
         <section key={section.title ?? s} style={{ marginBottom: 8 }}>
           {section.title && (

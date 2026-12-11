@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Consent.Application.ConsentTemplates;
 using Consent.Tests.Samples;
 
@@ -159,5 +160,45 @@ public sealed class TemplateLanguageTests
         Assert.True(signing.Errors.ContainsKey("examType"));
         Assert.True(definition.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
         Assert.True(definition.English!.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
+    }
+
+    [Fact]
+    public void LanguageBy_Nationality_PicksTheVersionToPrint()
+    {
+        var definition = Bm03();
+
+        Assert.Equal("nationality", definition.LanguageBy!.Key);
+        Assert.Equal(["other"], definition.LanguageBy.English);
+        Assert.Equal([definition], definition.PrintedVersions(new JsonObject { ["nationality"] = "vietnam" }));
+        Assert.Equal([definition.English!], definition.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
+        // Chưa trả lời (xem trước mẫu, phiếu nháp): in cả hai bản.
+        Assert.Equal([definition, definition.English!], definition.PrintedVersions([]));
+        Assert.Equal([definition, definition.English!], definition.PrintedVersions(new JsonObject { ["nationality"] = "" }));
+        // Mẫu không chọn theo câu trả lời: luôn cả hai bản (quyết định 104).
+        var always = definition with { LanguageBy = null };
+        Assert.Equal([always, always.English!], always.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
+    }
+
+    [Fact]
+    public void LanguageBy_MustPointToAChoiceWithEnglishValues()
+    {
+        var definition = Bm03();
+
+        Assert.Empty(TemplateDefinitionValidator.Validate(definition));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(definition with { English = null }),
+            e => e.Contains("languageBy", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(definition with { LanguageBy = new TemplateLanguageBy("ethnicity", ["other"]) }),
+            e => e.Contains("\"ethnicity\" phải là khóa một câu hỏi lựa chọn", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(definition with { LanguageBy = new TemplateLanguageBy("nationality", ["japan"]) }),
+            e => e.Contains("\"japan\" không phải lựa chọn", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(definition with { LanguageBy = new TemplateLanguageBy("nationality", []) }),
+            e => e.Contains("ít nhất một giá trị", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(definition with { LanguageBy = new TemplateLanguageBy("examType", ["onDemand"]) }),
+            e => e.Contains("người ký chọn khi ký", StringComparison.Ordinal));
     }
 }

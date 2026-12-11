@@ -108,8 +108,15 @@ public static partial class TemplateDefinitionValidator
 
         if (definition.English is not { } english)
         {
+            if (definition.LanguageBy is not null)
+            {
+                errors.Add("Chọn bản in theo câu trả lời (\"languageBy\") cần có bản tiếng Anh (\"english\").");
+            }
+
             return;
         }
+
+        ValidateLanguageBy(definition, errors);
 
         if (definition.IsEnglish)
         {
@@ -133,6 +140,39 @@ public static partial class TemplateDefinitionValidator
         if (englishErrors.Count == 0)
         {
             errors.AddRange(StructureDifferences(definition, english).Select(e => $"Bản tiếng Anh khác cấu trúc bản tiếng Việt: {e}"));
+        }
+    }
+
+    /// <summary>Câu hỏi chọn bản in (quyết định 107): câu hỏi lựa chọn có thật, giá trị tiếng Anh là lựa chọn của câu đó.</summary>
+    private static void ValidateLanguageBy(TemplateDefinition definition, List<string> errors)
+    {
+        if (definition.LanguageBy is not { } by)
+        {
+            return;
+        }
+
+        var block = definition.InputBlocks.FirstOrDefault(b => string.Equals(b.Key, by.Key, StringComparison.Ordinal));
+        if (block is null || block.Type != BlockTypes.Choice)
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{by.Key}\" phải là khóa một câu hỏi lựa chọn (choice).");
+            return;
+        }
+
+        if (block.SignerChoice)
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{by.Key}\" không được là câu người ký chọn khi ký.");
+        }
+
+        if (by.English is not { Count: > 0 })
+        {
+            errors.Add("Chọn bản in theo câu trả lời: cần ít nhất một giá trị dùng bản tiếng Anh (\"english\").");
+            return;
+        }
+
+        var values = (block.Options ?? []).Select(o => o.Value).ToHashSet(StringComparer.Ordinal);
+        foreach (var value in by.English.Where(v => !values.Contains(v)))
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{value}\" không phải lựa chọn của câu \"{by.Key}\".");
         }
     }
 
