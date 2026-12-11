@@ -7,6 +7,7 @@ import { isUnreliableName, parseCccdQr } from '../patients/cccdQrParser'
 import { birthDateError, dateDigitsToIso, DATE_DIGITS, displayDate, formatDateDigits } from './kioskDates'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
 import { KioskFooter } from './KioskLayout'
+import { useKioskPhoto } from './kioskPhoto'
 import { kioskErrorMessage } from './kioskSession'
 
 export type IdentifyMethod = 'scan' | 'lookup' | 'manual'
@@ -28,6 +29,9 @@ const UNREADABLE_NAME =
 const QrCameraView = lazy(() => import('../patients/QrCameraView'))
 
 /** Camera của kiosk: đang dò, đang mở, đang chạy, không có (chỉ dùng máy quét) hoặc không mở được (kèm lý do). */
+const PHOTO_NOT_FOUND =
+  'Chưa đọc được mã QR trong ảnh. Ông/bà đưa mã QR vào giữa khung vuông, gần camera hơn một chút, giữ yên rồi chụp lại.'
+
 type KioskCamera = { state: 'checking' | 'starting' | 'on' | 'none' } | { state: 'failed'; reason: string }
 
 /** Lý do ngắn khi camera kiosk không mở được, để bộ phận CNTT biết cần chỉnh gì; người bệnh dùng máy quét. */
@@ -187,6 +191,12 @@ export function ScanScreen({
     }
   }, [])
 
+  const photo = useKioskPhoto({
+    cameraOn: camera.state === 'on',
+    onText: (text) => submit(text, 'camera'),
+    onNotFound: () => setError(PHOTO_NOT_FOUND),
+  })
+
   const submit = (text: string, source: 'scanner' | 'camera') => {
     // Camera đọc liên tục: bỏ qua mã đọc được trong lúc đang lấy thông tin.
     if (busy) {
@@ -231,13 +241,22 @@ export function ScanScreen({
               <Suspense fallback={null}>
                 <QrCameraView
                   facingMode="user"
-                  onStarted={() => setCamera({ state: 'on' })}
+                  onStarted={(track, video) => {
+                    photo.attach(track, video)
+                    setCamera({ state: 'on' })
+                  }}
                   onError={(failure) => setCamera({ state: 'failed', reason: kioskCameraReason(failure) })}
                   onDetected={(text) => submit(text, 'camera')}
                 />
               </Suspense>
             )}
             <span className="kiosk-camera-target" aria-hidden="true" />
+            {typeof photo.phase === 'number' && (
+              <div className="kiosk-photo-countdown" role="status" aria-live="assertive">
+                <span>{photo.phase}</span>
+                Giữ yên thẻ trước camera
+              </div>
+            )}
           </div>
         ) : (
           <div className="kiosk-illustration">
@@ -283,6 +302,19 @@ export function ScanScreen({
           <div className="kiosk-status" role="status">
             {busy ? 'Đang lấy thông tin…' : camera.state === 'on' || !cameraShown ? 'Đang chờ quét thẻ…' : 'Đang mở camera…'}
           </div>
+        )}
+        {photo.offered && (
+          <button
+            type="button"
+            className="kiosk-photo-link"
+            disabled={busy || photo.phase !== 'idle'}
+            onClick={() => {
+              setError(null)
+              photo.start()
+            }}
+          >
+            {photo.phase === 'reading' ? 'Đang đọc ảnh…' : 'Quét mãi chưa được? Chạm để chụp ảnh mã QR'}
+          </button>
         )}
         {camera.state === 'failed' && (
           <p className="kiosk-hint">Camera của kiosk chưa dùng được ({camera.reason}). Mời ông/bà dùng máy quét bên dưới màn hình.</p>

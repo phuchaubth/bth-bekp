@@ -1,5 +1,5 @@
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
@@ -27,6 +27,8 @@ import {
 } from './kioskQuestions'
 
 const CUSTOM_STATEMENT = '__custom__'
+/** Chọn đáp án xong thì chờ khoảng này (ms) rồi tự sang câu sau: đủ để thấy dấu ✓ đã chọn. */
+export const AUTO_NEXT_MS = 400
 
 /** Nội dung phiếu (chỉ xem) với câu trả lời hiện có; trường lấy từ hồ sơ ghi "Đã có trong hồ sơ". */
 export function FormPreview({
@@ -163,6 +165,19 @@ export function QuestionScreen({
     onNext()
   }
 
+  // Chọn xong một đáp án (một lựa chọn, ý kiến đồng ý, xác nhận) thì tự sang câu sau, không cần bấm Tiếp. Chờ một chút để người
+  // bệnh thấy dấu ✓ đã chọn; gọi bản onNext mới nhất (câu hỏi có thể thay đổi theo câu trả lời vừa chọn).
+  const [autoNext, setAutoNext] = useState(0)
+  const advance = useEffectEvent(() => onNext())
+  useEffect(() => {
+    if (autoNext === 0) {
+      return undefined
+    }
+    const timer = setTimeout(advance, AUTO_NEXT_MS)
+    return () => clearTimeout(timer)
+  }, [autoNext])
+  const advanceSoon = () => setAutoNext((n) => n + 1)
+
   const set = (next: unknown) => {
     setError(null)
     if (question.kind === 'field') {
@@ -206,6 +221,7 @@ export function QuestionScreen({
               onClick={() => {
                 setError(null)
                 onDecision(question.template.id, decision)
+                advanceSoon()
               }}
             >
               {value === decision ? '✓ ' : ''}
@@ -237,7 +253,7 @@ export function QuestionScreen({
                 aria-checked={multiple ? undefined : isOn}
                 aria-pressed={multiple ? isOn : undefined}
                 className="kiosk-choice"
-                onClick={() =>
+                onClick={() => {
                   set(
                     multiple
                       ? isOn
@@ -245,7 +261,10 @@ export function QuestionScreen({
                         : [...(selected as string[]), option.value]
                       : option.value,
                   )
-                }
+                  if (!multiple) {
+                    advanceSoon()
+                  }
+                }}
               >
                 {isOn ? '✓ ' : ''}
                 <Bilingual text={option.label} />
@@ -257,7 +276,12 @@ export function QuestionScreen({
     } else if (block.type === 'confirm') {
       body = (
         <div className="kiosk-choices single kiosk-bottom">
-          <button type="button" aria-pressed={value === true} className="kiosk-choice" onClick={() => set(value !== true)}>
+          <button type="button" aria-pressed={value === true} className="kiosk-choice" onClick={() => {
+              set(value !== true)
+              if (value !== true) {
+                advanceSoon()
+              }
+            }}>
             {value === true ? '✓ Tôi xác nhận' : 'Chạm để xác nhận'}
           </button>
         </div>

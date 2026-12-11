@@ -10,6 +10,11 @@ import { mockApi, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 
 vi.mock('@zxing/browser', () => import('../../test/fakeCamera').then((m) => m.fakeZxing))
+// Quyết định 108: chụp ảnh mã QR trên kiosk. jsdom không chụp, không đọc ảnh được: giả lập ảnh và kết quả đọc.
+const photoText = vi.fn<() => Promise<string | null>>()
+const photoClosed = vi.fn()
+vi.mock('../patients/stillCapture', () => ({ captureStill: async () => ({ close: photoClosed }) }))
+vi.mock('../patients/qrPhotoDecoder', () => ({ decodeQrImage: () => photoText() }))
 
 // Dữ liệu giả lập, không phải người thật.
 const bm02: TemplateDefinition = {
@@ -457,6 +462,41 @@ describe('Kiosk quét CCCD bằng camera', () => {
     expect(identifyCalls()[0].body).toMatchObject({ method: 'CitizenIdCard', dateOfBirth: '1985-03-12', citizenId: '079085000123' })
     // Camera tắt khi React dọn khung hình cũ, việc này chạy sau khi màn hình mới hiện.
     await waitFor(() => expect(camera.stop).toHaveBeenCalled())
+  })
+
+  it('quét lâu chưa được: hiện nút chụp ảnh mã QR, đếm ngược rồi chụp ngay trên kiosk; đọc được thì lấy thông tin', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    removeCamera = installFakeMediaDevices()
+    photoText.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(QR)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const api = mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config, 'POST /api/v1/kiosk/identify': cardIdentity })
+    renderApp('/kiosk')
+    await user.click(await screen.findByRole('button', { name: /Quét CCCD/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(1))
+    await act(async () => fakeCameras[0].start())
+
+    // Người quét bình thường không thấy nút; quét lâu chưa được mới hiện.
+    expect(screen.queryByRole('button', { name: /chụp ảnh mã QR/ })).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(8_000)
+    })
+    await user.click(await screen.findByRole('button', { name: /chụp ảnh mã QR/ }))
+    expect(screen.getByText('Giữ yên thẻ trước camera')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+
+    // Ảnh không có mã đọc được: hướng dẫn chụp lại.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa đọc được mã QR trong ảnh')
+    expect(photoClosed).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /chụp ảnh mã QR/ }))
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Đây có phải thông tin của ông/bà?' })).toBeInTheDocument()
+    expect(api.calls.filter((c) => c.path === '/api/v1/kiosk/identify')).toHaveLength(1)
+    vi.useRealTimers()
   })
 
   it('thẻ còn trong khung hình thì không gửi lại; đưa thẻ ra rồi đưa lại mới thử lại (tránh tự tính nhiều lần sai)', async () => {

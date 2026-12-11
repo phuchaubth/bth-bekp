@@ -16,10 +16,10 @@ export interface QrCameraViewProps {
   /** Đọc được mã QR. Camera vẫn chạy đến khi thành phần bị gỡ; cùng mã còn nằm trong khung hình thì không báo lại. */
   onDetected: (text: string) => void
   /**
-   * Camera đã bật (người dùng đã cho phép), kèm luồng hình của camera để bật đèn, phóng to (null nếu trình duyệt không cho
-   * biết).
+   * Camera đã bật (người dùng đã cho phép), kèm luồng hình của camera để bật đèn, phóng to, chụp ảnh (null nếu trình duyệt
+   * không cho biết) và thẻ video đang phát.
    */
-  onStarted?: (track: MediaStreamTrack | null) => void
+  onStarted?: (track: MediaStreamTrack | null, video: HTMLVideoElement) => void
   /** Không mở được camera; camera đã tắt. */
   onError: (error: unknown) => void
   /** `environment`: ưu tiên camera sau (máy tính bảng, điện thoại). `user`: camera hướng về người dùng (kiosk). */
@@ -50,7 +50,7 @@ export default function QrCameraView({
   const [mirrored, setMirrored] = useState(false)
   // Hàm của thành phần cha có thể đổi mỗi lần vẽ lại: luôn gọi bản mới nhất, không tắt rồi bật lại camera.
   const detected = useEffectEvent(onDetected)
-  const started = useEffectEvent((track: MediaStreamTrack | null) => onStarted?.(track))
+  const started = useEffectEvent((track: MediaStreamTrack | null, video: HTMLVideoElement) => onStarted?.(track, video))
   const failed = useEffectEvent(onError)
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export default function QrCameraView({
         if (track) {
           focusContinuously(track)
         }
-        started(track)
+        started(track, video)
       })
       .catch((error: unknown) => {
         if (!stopped) {

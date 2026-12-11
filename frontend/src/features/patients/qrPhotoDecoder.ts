@@ -84,31 +84,36 @@ const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 
 export async function decodeQrPhoto(file: Blob): Promise<string | null> {
   const image = await createImageBitmap(file)
   try {
-    const detector = await nativeQrDetector()
-    if (detector) {
-      const text = await detectQr(detector, image)
-      if (text) {
-        return text
-      }
-    }
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) {
-      return null
-    }
-    for (const region of photoRegions(image.width, image.height)) {
-      canvas.width = region.outWidth
-      canvas.height = region.outHeight
-      context.drawImage(image, region.x, region.y, region.width, region.height, 0, 0, region.outWidth, region.outHeight)
-      const pixels = context.getImageData(0, 0, region.outWidth, region.outHeight).data
-      const text = decodeGray(toGray(pixels), region.outWidth, region.outHeight)
-      if (text) {
-        return text
-      }
-      await yieldToBrowser()
-    }
-    return null
+    return await decodeQrImage(image)
   } finally {
     image.close()
   }
+}
+
+/** Đọc mã QR trong ảnh đã nạp (ảnh chụp từ camera kiosk, quyết định 108); null nếu không thấy mã. Không đóng ảnh. */
+export async function decodeQrImage(image: ImageBitmap): Promise<string | null> {
+  const detector = await nativeQrDetector()
+  if (detector) {
+    const text = await detectQr(detector, image)
+    if (text) {
+      return text
+    }
+  }
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) {
+    return null
+  }
+  for (const region of photoRegions(image.width, image.height)) {
+    canvas.width = region.outWidth
+    canvas.height = region.outHeight
+    context.drawImage(image, region.x, region.y, region.width, region.height, 0, 0, region.outWidth, region.outHeight)
+    const pixels = context.getImageData(0, 0, region.outWidth, region.outHeight).data
+    const text = decodeGray(toGray(pixels), region.outWidth, region.outHeight)
+    if (text) {
+      return text
+    }
+    await yieldToBrowser()
+  }
+  return null
 }

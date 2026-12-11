@@ -959,3 +959,40 @@
   gap: calc(var(--k) * 24);
   text-align: center;
 }
+
+/* Quyết định 108: chụp ảnh mã QR trên kiosk. Nút nhỏ dạng chữ, chỉ hiện khi quét lâu chưa được; đếm ngược trên khung camera. */
+.kiosk-photo-link {
+  align-self: center;
+  padding: calc(var(--k) * 10) calc(var(--k) * 18);
+  border: none;
+  background: none;
+  color: var(--brand-dark);
+  font-size: calc(var(--k) * 26);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--k) * 6);
+  cursor: pointer;
+}
+
+.kiosk-photo-link:disabled {
+  color: #5b7472;
+  text-decoration: none;
+  cursor: default;
+}
+
+.kiosk-photo-countdown {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--k) * 12);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: calc(var(--k) * 28);
+}
+
+.kiosk-photo-countdown span {
+  font-size: calc(var(--k) * 72);
+  font-weight: 700;
+  line-height: 1;
+}

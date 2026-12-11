@@ -817,6 +817,7 @@ Máy kiosk là màn hình cảm ứng 32 inch đặt dọc, có máy quét mã Q
 
 - **Quét CCCD** (nhanh nhất): lật thẻ sang mặt có mã QR, đưa mã QR lại gần đèn đỏ của máy quét, giữ yên 1–2 giây. Nghe tiếng "bíp" là xong, máy tự chuyển sang bước sau. Máy chỉ đọc chữ trong mã QR, không chụp hay lưu ảnh thẻ.
   Kiosk có camera thì màn hình hiện khung hình camera: đưa mã QR vào khung vuông trên màn hình, cách camera khoảng một gang tay, giữ yên 1–2 giây. Đọc xong máy tự chuyển sang bước sau. Máy quét bên dưới (nếu có) vẫn dùng được cùng lúc. Hình từ camera chỉ dùng để đọc mã ngay trên máy, không lưu, không gửi đi.
+  Quét khoảng 8 giây chưa được thì dưới khung camera hiện dòng chữ nhỏ **"Quét mãi chưa được? Chạm để chụp ảnh mã QR"**: chạm vào, màn hình đếm ngược 3–2–1 (giữ yên thẻ, mã QR trong khung vuông), kiosk chụp ảnh từ chính camera đó rồi đọc mã. Không mở thư mục hay ứng dụng khác của máy; ảnh chỉ đọc ngay trên máy, không lưu, không gửi đi. Chưa đọc được thì kiosk hướng dẫn chụp lại.
   Mã QR căn cước trên ứng dụng VNeID cũng quét được như mã trên thẻ. Máy quét gõ sai chữ có dấu thì kiosk tự sửa; địa chỉ không sửa được hoặc bị mất chữ có dấu thì kiosk bỏ qua, không lưu chữ hỏng vào hồ sơ và phiếu. Họ tên bị mất chữ có dấu mà bệnh viện chưa có hồ sơ thì kiosk báo *"Máy chưa đọc đúng họ tên có dấu trên thẻ…"* và mời chọn **Nhập thông tin**; đã có hồ sơ thì kiosk dùng họ tên trong hồ sơ.
 - **Nhập mã y tế hoặc số CCCD**: chọn **Mã y tế** hoặc **Số CCCD**, nhập bằng bàn phím số trên màn hình, chạm **Ô tiếp**, nhập **Ngày sinh (ngày/tháng/năm)**, chạm **Lấy thông tin**. Máy chỉ hiện thông tin khi ngày sinh khớp hồ sơ.
 - **Nhập thông tin** (khi không mang CCCD hoặc chưa có mã y tế): nhập **Họ và tên**, **Ngày sinh**, **Giới tính**, **Số điện thoại**, **Số CCCD** (nếu có), **Chỗ ở hiện nay**, rồi chạm **Tiếp tục**. Bàn phím tiếng Việt có hàng phím dấu: gõ chữ rồi chạm dấu.
@@ -857,6 +858,7 @@ Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
 - Phía trên có danh sách **Phiếu của ông/bà hôm nay** (đã trả lời, đang làm, chưa làm) và thứ tự câu hỏi, ví dụ **Câu 2/6**.
 - Câu có lựa chọn: chạm vào nút lớn. Câu cần gõ chữ: dùng bàn phím trên màn hình. Câu chỉ nhận số (mạch, nhiệt độ, huyết áp, chiều cao, cân nặng, số điện thoại…): máy chỉ hiện bàn phím số; ô huyết áp có thêm phím **/** (gõ 120/80), ô có số lẻ có thêm phím **,** (gõ 37,5).
 - Câu hỏi ý kiến (Đồng ý/Không đồng ý): chạm **Xem nội dung phiếu** để đọc phiếu trước khi chọn.
+- Câu chọn **một** đáp án (và câu đồng ý/không đồng ý, câu xác nhận): chạm đáp án là máy **tự sang câu sau**, không cần chạm **Tiếp tục**. Câu chọn nhiều đáp án, câu nhập chữ, số, ngày: chạm **Tiếp tục** khi xong.
 - Chạm **Tiếp tục** để sang câu sau, **Quay lại** để về câu trước, **Làm lại từ đầu** (góc trên bên phải) để xóa hết và bắt đầu lại.
 - Câu đã có trong hồ sơ thì máy không hỏi lại.
 
