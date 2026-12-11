@@ -121,7 +121,7 @@ jobs:
             echo "Ngay dong goi (UTC): ${VITE_APP_BUILT_AT}"
             echo
             echo "ConsentApi     -> C:\\Apps\\ConsentApi      (site ConsentApi, http 127.0.0.1:5080)"
-            echo "ConsentWeb     -> C:\\Apps\\ConsentWeb      (site ConsentWeb, https 443, phieudongthuan.bth.org.vn)"
+            echo "ConsentWeb     -> C:\\Apps\\ConsentWeb      (site ConsentWeb, https 443, ten mien cua phan mem)"
             echo "PatientInfoApi -> C:\\Apps\\PatientInfoApi  (site PatientInfoApi, http 127.0.0.1:5081; tuy chon, muc 5.5)"
             echo "cap-nhat-csdl.ps1: cap nhat CSDL (chay cap-nhat-csdl.sql) bang tai khoan consent_migrator truoc khi khoi dong API (muc 4.2)"
             echo "sql\\01-create-login.sql: doi 2 mat khau mau truoc khi chay (muc 4.1)"

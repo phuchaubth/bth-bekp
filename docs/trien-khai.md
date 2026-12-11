@@ -34,7 +34,7 @@ Trình duyệt (máy tính bàn, điện thoại ký phiếu) ──HTTPS──�
 
 ## 2a. Chứng chỉ HTTPS công cộng (quyết định 15)
 
-1. **Tên miền: `phieudongthuan.bth.org.vn`** (quyết định 15). Trên **DNS nội bộ**, trỏ tên này về IP nội bộ của máy chủ; điện thoại và máy trạm vào bằng Wi-Fi/mạng nội bộ. Không cần mở hệ thống ra Internet. Nếu có DNS công cộng cho `bth.org.vn`, không cần bản ghi A công cộng cho tên này (chỉ cần bản ghi TXT khi xác thực DNS-01).
+1. **Tên miền** (quyết định 15): tài liệu này dùng tên giả `phieudongthuan.benhvien.example`, thay bằng tên miền thật của bệnh viện. Trên **DNS nội bộ**, trỏ tên này về IP nội bộ của máy chủ; điện thoại và máy trạm vào bằng Wi-Fi/mạng nội bộ. Không cần mở hệ thống ra Internet. Nếu có DNS công cộng cho tên miền gốc của bệnh viện (tên giả `benhvien.example`), không cần bản ghi A công cộng cho tên này (chỉ cần bản ghi TXT khi xác thực DNS-01).
 2. **Cấp chứng chỉ:** từ một CA công cộng (thương mại hoặc Let's Encrypt). Vì máy chủ không mở ra Internet, xác thực tên miền bằng **bản ghi DNS (DNS-01)** hoặc theo quy trình của nhà cung cấp chứng chỉ thương mại.
 3. **Gia hạn:** thời hạn tối đa của chứng chỉ công cộng đang rút ngắn theo quy định chung của các CA (200 ngày từ 15/3/2026, 100 ngày từ 15/3/2027, 47 ngày từ 15/3/2029). Nên **tự động gia hạn** (ví dụ win-acme trên Windows, hoặc certbot với plugin DNS) và đặt cảnh báo trước khi hết hạn 30 ngày.
 4. **Gắn chứng chỉ** vào binding HTTPS của site `ConsentWeb` trên IIS (mục 5.3), kèm chuỗi chứng chỉ trung gian đầy đủ. Trên Windows có thể dùng **win-acme** (Let's Encrypt, xác thực DNS) để cấp, gắn binding IIS và tự gia hạn bằng Task Scheduler; hoặc nhập chứng chỉ thương mại vào kho *Local Computer → Personal* rồi chọn trong binding. Điện thoại và máy trạm **không cần cài thêm chứng chỉ**.
@@ -70,7 +70,7 @@ Tất cả bí mật đặt bằng **biến môi trường** (IIS: biến môi t
 | `Seed__Enabled`, `Seed__AdminPassword` | Tạo vai trò hệ thống và tài khoản `admin` lần đầu (phải đổi mật khẩu ở lần đăng nhập đầu). Sau khi đăng nhập được, **xóa `Seed__AdminPassword`** | — |
 | `Seed__DemoData` | Phải là `false` (API từ chối khởi động nếu bật ở Production) | — |
 | `Storage__DocumentsPath` | Thư mục lưu PDF đã ký. Ổ đĩa riêng hoặc thư mục mạng (tài khoản chạy ứng dụng cần quyền ghi) | ví dụ `D:\ConsentDocuments` |
-| `AllowedHosts` | Tên máy chủ được chấp nhận (chống giả mạo Host). IIS: `phieudongthuan.bth.org.vn;localhost;127.0.0.1` (thêm `localhost` để kiểm tra sức khỏe trực tiếp trên máy chủ; API chỉ nghe trên `127.0.0.1` nên không mở rộng truy cập) | — |
+| `AllowedHosts` | Tên máy chủ được chấp nhận (chống giả mạo Host). IIS: `phieudongthuan.benhvien.example;localhost;127.0.0.1` (thêm `localhost` để kiểm tra sức khỏe trực tiếp trên máy chủ; API chỉ nghe trên `127.0.0.1` nên không mở rộng truy cập) | — |
 | `ReverseProxy__TrustAllProxies` | `true` khi API chỉ nhận yêu cầu từ reverse proxy trên cùng máy (để ghi đúng IP người dùng vào nhật ký) | — |
 | `Jwt__AccessTokenMinutes`, `Jwt__SigningTokenMinutes`, `Auth__*`, `RateLimiting__*` | Tùy chọn; mặc định hợp lý (xem [kiến trúc, mục 9](kien-truc.md#9-cấu-hình-và-bí-mật)) | — |
 | `His__Provider` | `None` (chưa kết nối HIS) | — |
@@ -170,7 +170,7 @@ Sao chép `artifacts/api` → `D:\Apps\ConsentApi`, `frontend/dist` → `D:\Apps
      'DataProtection__FieldEncryptionKey'= '…'
      'DataProtection__BlindIndexKey'     = '…'
      'Storage__DocumentsPath'            = 'D:\ConsentDocuments'
-     'AllowedHosts'                      = 'phieudongthuan.bth.org.vn;localhost;127.0.0.1'
+     'AllowedHosts'                      = 'phieudongthuan.benhvien.example;localhost;127.0.0.1'
      'ReverseProxy__TrustAllProxies'     = 'true'
      'Seed__Enabled'                     = 'true'
      'Seed__AdminPassword'               = '…'   # xóa sau khi đăng nhập lần đầu
@@ -190,7 +190,7 @@ Sao chép `artifacts/api` → `D:\Apps\ConsentApi`, `frontend/dist` → `D:\Apps
 
    ```powershell
    Import-Module WebAdministration
-   # Bật proxy; giữ nguyên Host gốc (phieudongthuan.bth.org.vn) khi chuyển tới API; không sửa Host trong header phản hồi.
+   # Bật proxy; giữ nguyên Host gốc (phieudongthuan.benhvien.example) khi chuyển tới API; không sửa Host trong header phản hồi.
    Set-WebConfigurationProperty -pspath 'MACHINE/WEBROOT/APPHOST' -filter 'system.webServer/proxy' -name 'enabled' -value 'True'
    Set-WebConfigurationProperty -pspath 'MACHINE/WEBROOT/APPHOST' -filter 'system.webServer/proxy' -name 'preserveHostHeader' -value 'True'
    Set-WebConfigurationProperty -pspath 'MACHINE/WEBROOT/APPHOST' -filter 'system.webServer/proxy' -name 'reverseRewriteHostInResponseHeaders' -value 'False'
@@ -199,10 +199,10 @@ Sao chép `artifacts/api` → `D:\Apps\ConsentApi`, `frontend/dist` → `D:\Apps
    ```
 
    ARR tự thêm header `X-Forwarded-For` (IP thật của người dùng) để API ghi đúng vào nhật ký.
-2. Tạo site `ConsentWeb` trỏ `D:\Apps\ConsentWeb`, binding **https cổng 443**, hostname `phieudongthuan.bth.org.vn`, chọn chứng chỉ; thêm binding http 80 với rule chuyển hướng sang https (hoặc không mở 80).
+2. Tạo site `ConsentWeb` trỏ `D:\Apps\ConsentWeb`, binding **https cổng 443**, hostname `phieudongthuan.benhvien.example`, chọn chứng chỉ; thêm binding http 80 với rule chuyển hướng sang https (hoặc không mở 80).
 3. `web.config` của site (bản mẫu) chuyển tiếp `/api/*` và `/health*` tới `http://127.0.0.1:5080` (dùng IP: `localhost` có thể thành IPv6 `::1` mà site API chỉ nhận `127.0.0.1`, IIS trả 400 *Invalid Hostname*), các đường dẫn khác trả `index.html`, và đặt security header giống `frontend/nginx.conf` (CSP có `frame-src blob:` để xem PDF trong ứng dụng). Nếu API chạy cổng khác, sửa URL trong rule *API proxy*.
-4. Kiểm tra qua IIS: `https://phieudongthuan.bth.org.vn/health/ready` trả `Healthy`. Lỗi 400 thường do `AllowedHosts` hoặc `preserveHostHeader`; lỗi 500 thường do thiếu `allowedServerVariables` (bước 1).
-5. Mở `https://phieudongthuan.bth.org.vn`, đăng nhập `admin`, đổi mật khẩu, vào **Quản trị → Cấu hình hệ thống** nhập tên đơn vị.
+4. Kiểm tra qua IIS: `https://phieudongthuan.benhvien.example/health/ready` trả `Healthy`. Lỗi 400 thường do `AllowedHosts` hoặc `preserveHostHeader`; lỗi 500 thường do thiếu `allowedServerVariables` (bước 1).
+5. Mở `https://phieudongthuan.benhvien.example`, đăng nhập `admin`, đổi mật khẩu, vào **Quản trị → Cấu hình hệ thống** nhập tên đơn vị.
 
 ### 5.4. Nâng cấp phiên bản
 
@@ -526,7 +526,7 @@ Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ 
 
 | | UAT (kiểm thử) | Prod (chạy thật) |
 |---|---|---|
-| Địa chỉ | `https://phieudongthuan-uat.bth.org.vn` (tên ví dụ; bản ghi DNS nội bộ và **chứng chỉ riêng**) | `https://phieudongthuan.bth.org.vn` |
+| Địa chỉ | `https://phieudongthuan-uat.benhvien.example` (tên ví dụ; bản ghi DNS nội bộ và **chứng chỉ riêng**) | `https://phieudongthuan.benhvien.example` |
 | Thư mục | `C:\Apps\UAT\ConsentApi`, `C:\Apps\UAT\ConsentWeb` | `C:\Apps\ConsentApi`, `C:\Apps\ConsentWeb` |
 | Application Pool, site | `ConsentApi-UAT` (http `127.0.0.1:5090`), `ConsentWeb-UAT` (https 443, tên miền UAT) | `ConsentApi` (http `127.0.0.1:5080`), `ConsentWeb` |
 | CSDL, tài khoản SQL | `ConsentManagement_UAT`; `consent_app_uat`, `consent_migrator_uat` ([`05-uat-create-login.sql`](../deploy/sql/05-uat-create-login.sql)) | `ConsentManagement`; `consent_app`, `consent_migrator` |
@@ -541,7 +541,7 @@ Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ 
 
 **Tạo môi trường UAT (làm một lần)**
 
-1. **DNS và chứng chỉ:** trỏ `phieudongthuan-uat.bth.org.vn` về IP máy chủ, cấp chứng chỉ cho tên này như mục 2a. Dùng **tên miền riêng**, không dùng cổng khác trên tên miền chạy thật: trình duyệt dùng chung cookie đăng nhập giữa các cổng của cùng tên miền.
+1. **DNS và chứng chỉ:** trỏ `phieudongthuan-uat.benhvien.example` về IP máy chủ, cấp chứng chỉ cho tên này như mục 2a. Dùng **tên miền riêng**, không dùng cổng khác trên tên miền chạy thật: trình duyệt dùng chung cookie đăng nhập giữa các cổng của cùng tên miền.
 2. **CSDL:** đổi hai mật khẩu mẫu trong `sql\05-uat-create-login.sql` (khác mật khẩu Prod) rồi chạy bằng tài khoản quản trị SQL Server.
 3. **Thư mục PDF:** tạo `D:\ConsentDocuments-UAT`.
 4. **Site API UAT:** làm như mục 5.2 với tên `ConsentApi-UAT`, thư mục `C:\Apps\UAT\ConsentApi` (tạo thư mục trống), binding **http `127.0.0.1` cổng 5090**. Biến môi trường của Application Pool `ConsentApi-UAT` (lệnh PowerShell ở mục 5.2 bước 3, đổi `$pool` và các giá trị):
@@ -556,7 +556,7 @@ Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ 
      'DataProtection__FieldEncryptionKey'= '…'   # tạo mới, khác Prod
      'DataProtection__BlindIndexKey'     = '…'   # tạo mới, khác Prod và khác khóa trên
      'Storage__DocumentsPath'            = 'D:\ConsentDocuments-UAT'
-     'AllowedHosts'                      = 'phieudongthuan-uat.bth.org.vn;localhost;127.0.0.1'
+     'AllowedHosts'                      = 'phieudongthuan-uat.benhvien.example;localhost;127.0.0.1'
      'ReverseProxy__TrustAllProxies'     = 'true'
      'Seed__Enabled'                     = 'true'
      'Seed__AdminPassword'               = '…'   # xóa sau khi đăng nhập lần đầu
@@ -566,9 +566,9 @@ Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ 
    ```
 
    Cấp quyền *Modify* cho `IIS AppPool\ConsentApi-UAT` trên `D:\ConsentDocuments-UAT`.
-5. **Site Web UAT:** làm như mục 5.3 với tên `ConsentWeb-UAT`, thư mục `C:\Apps\UAT\ConsentWeb` (tạo thư mục trống), binding https 443, hostname `phieudongthuan-uat.bth.org.vn`, bật *Require Server Name Indication*, chọn chứng chỉ UAT. Phần cấu hình ARR ở mục 5.3 bước 1 làm một lần cho cả máy chủ, không làm lại.
+5. **Site Web UAT:** làm như mục 5.3 với tên `ConsentWeb-UAT`, thư mục `C:\Apps\UAT\ConsentWeb` (tạo thư mục trống), binding https 443, hostname `phieudongthuan-uat.benhvien.example`, bật *Require Server Name Indication*, chọn chứng chỉ UAT. Phần cấu hình ARR ở mục 5.3 bước 1 làm một lần cho cả máy chủ, không làm lại.
 6. **Cài gói đầu tiên** bằng script ở mục dưới (`-MoiTruong UAT`). Lần đầu, script chép `web.config` mẫu vào hai thư mục, tự đổi địa chỉ chuyển tiếp `/api` của giao diện sang cổng 5090 và ghi `ASPNETCORE_ENVIRONMENT` = `Staging` trong `web.config` của API. `web.config` mẫu trong gói ghi `Production`, và giá trị trong `web.config` **ghi đè** biến của Application Pool: nếu chép `web.config` bằng tay vào `C:\Apps\UAT\ConsentApi` thì sửa `Production` thành `Staging`, nếu không API UAT chạy như Production và không khởi động được khi bật `Seed__DemoData`. Script kiểm tra và không cài khi `web.config` của API ghi môi trường khác.
-7. Mở `https://phieudongthuan-uat.bth.org.vn`: phải thấy dải vàng **UAT**. Đăng nhập `admin`, đổi mật khẩu, xóa biến `Seed__AdminPassword`, tạo tài khoản cho từng người kiểm thử (*Quản trị → Người dùng*), giao vai trò như thật để thử đúng quyền.
+7. Mở `https://phieudongthuan-uat.benhvien.example`: phải thấy dải vàng **UAT**. Đăng nhập `admin`, đổi mật khẩu, xóa biến `Seed__AdminPassword`, tạo tài khoản cho từng người kiểm thử (*Quản trị → Người dùng*), giao vai trò như thật để thử đúng quyền.
 
 **Ngưng sử dụng, xóa tài khoản (quyết định 51):** bản có tính năng này kèm migration `AddUserDeletion` (thêm cột `DeletedAtUtc`, `DeletedByUserId` vào bảng `Users`, chỉ thêm; tài khoản cũ không bị ảnh hưởng). Tài khoản trước đây "khóa" nay nằm ở thẻ **Ngưng sử dụng**.
 
@@ -1673,7 +1673,7 @@ Lỗi thường gặp: `ConsentApi` không khởi động → xem nhật ký (th
    FIELD_ENCRYPTION_KEY=…
    BLIND_INDEX_KEY=…
    SEED_ADMIN_PASSWORD=…
-   ALLOWED_HOSTS=phieudongthuan.bth.org.vn
+   ALLOWED_HOSTS=phieudongthuan.benhvien.example
    DOCUMENTS_PATH=D:\ConsentDocuments     # hoặc để trống để dùng volume consent-documents
    WEB_PORT=8080
    APP_VERSION=1.0.0
@@ -1688,7 +1688,7 @@ Lỗi thường gặp: `ConsentApi` không khởi động → xem nhật ký (th
    ```
 
    [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) chạy `api` (không mở cổng) và `web` (nginx, chỉ mở `127.0.0.1:8080`), môi trường Production, không tự migrate, không dữ liệu demo.
-4. Đặt reverse proxy HTTPS phía trước cổng 8080: IIS với ARR (rule chuyển tiếp toàn bộ `https://phieudongthuan.bth.org.vn/*` → `http://127.0.0.1:8080/*`, thêm header `X-Forwarded-Proto: https`) hoặc nginx với chứng chỉ của bệnh viện. Thêm header `Strict-Transport-Security` ở lớp này.
+4. Đặt reverse proxy HTTPS phía trước cổng 8080: IIS với ARR (rule chuyển tiếp toàn bộ `https://phieudongthuan.benhvien.example/*` → `http://127.0.0.1:8080/*`, thêm header `X-Forwarded-Proto: https`) hoặc nginx với chứng chỉ của bệnh viện. Thêm header `Strict-Transport-Security` ở lớp này.
 5. Nâng cấp: `git pull` (hoặc chép mã nguồn mới) → sao lưu CSDL → chạy gói migration → `docker compose -f deploy/docker-compose.prod.yml --env-file … up -d --build`.
 
 Bản `docker-compose.yml` ở thư mục gốc **chỉ dành cho phát triển** (SQL Server trong container, tài khoản `sa`, tự migrate, dữ liệu demo).
@@ -1751,7 +1751,7 @@ Nhân viên lập phiếu và mở chế độ ký ngay trên điện thoại, r
 
 Nhân viên bấm **Mã QR cho người bệnh** (phiếu lẻ) hoặc **Mã QR ký cả bộ** (bộ phiếu); người bệnh quét mã bằng camera điện thoại của mình, nhập **ngày sinh của người bệnh**, đọc và ký. Không cần cài gì thêm trên máy chủ ngoài gói mới (có migration `AddRemoteSigningLinks`).
 
-1. **Địa chỉ trong mã QR** là địa chỉ nhân viên đang dùng để mở phần mềm (ví dụ `https://phieudongthuan.bth.org.vn/ky-tu-xa#…`). Nhân viên phải mở phần mềm bằng **tên miền chính thức**, không bằng `localhost` hay địa chỉ IP, thì điện thoại người bệnh mới mở được.
+1. **Địa chỉ trong mã QR** là địa chỉ nhân viên đang dùng để mở phần mềm (ví dụ `https://phieudongthuan.benhvien.example/ky-tu-xa#…`). Nhân viên phải mở phần mềm bằng **tên miền chính thức**, không bằng `localhost` hay địa chỉ IP, thì điện thoại người bệnh mới mở được.
 2. **Mạng cho điện thoại người bệnh** (phòng CNTT quyết định):
    - **Khuyến nghị:** Wi-Fi cho người bệnh (khách) được phép vào **đúng địa chỉ HTTPS của phần mềm** (DNS nội bộ trỏ tên miền về máy chủ IIS), không vào các máy khác trong mạng bệnh viện. Điện thoại dùng 4G thì không mở được: nhờ người bệnh bắt Wi-Fi, hoặc ký trên máy của bệnh viện.
    - Không mở phần mềm ra Internet nếu chưa được phòng CNTT và lãnh đạo đồng ý.

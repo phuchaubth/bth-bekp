@@ -231,7 +231,7 @@ rất cao).
   - Khác bản giấy: mã QR (mã đáp ứng nhanh, tải ứng dụng) chưa in, vì định nghĩa mẫu chưa hỗ trợ hình ảnh; câu "Chân thành
     cám ơn sự hợp tác của ông (bà)" in trước câu hỏi ý kiến (ô Đồng ý/Không đồng ý do khối chữ ký in ngay sau); dòng ngày
     tháng in ngày lập phiếu, giờ ký in dưới từng chữ ký (bản giấy để "…giờ…phút" viết tay); dòng Facebook dùng email
-    ctxh_bth@bth.org.vn (điểm khác 2 ở mục 4).
+    ctxh@benhvien.example (điểm khác 2 ở mục 4).
 
 ## 3. Giới hạn hiện tại
 
@@ -248,9 +248,9 @@ rất cao).
 > Bệnh viện đã đồng ý các cách hiểu dưới đây (13/11/2026), gồm cả hai mã `TTNB-NGOAITRU`, `TUVAN-CONGTT`.
 
 1. **BM10, bảng BMI người lớn:** ô điểm 0 ghi "≥ 20%". Ứng dụng hiểu là BMI ≥ 20 (không có dấu %).
-2. **Phiếu tư vấn cổng thông tin:** email ghi "ctxh_bth@bthh.org.vn" ở một chỗ, "ctxh_bth@bth.org.vn" ở chỗ khác. Ứng
-   dụng dùng **ctxh_bth@bth.org.vn** (trùng tên miền website). Bản giấy QĐ-VHTT-BM02 (18/11/2026) vẫn ghi
-   "ctxh_bth@bthh.org.vn" ở dòng Facebook; ứng dụng vẫn dùng ctxh_bth@bth.org.vn.
+2. **Phiếu tư vấn cổng thông tin:** email ghi "ctxh@benhvienn.example" ở một chỗ, "ctxh@benhvien.example" ở chỗ khác. Ứng
+   dụng dùng **ctxh@benhvien.example** (trùng tên miền website). Bản giấy QĐ-VHTT-BM02 (18/11/2026) vẫn ghi
+   "ctxh@benhvienn.example" ở dòng Facebook; ứng dụng vẫn dùng ctxh@benhvien.example.
 3. **Phiếu tư vấn cổng thông tin:** dòng ứng dụng di động bị ghi nhầm nhãn "Đường dây nóng bệnh viện" ở cột bên (bản giấy
    QĐ-VHTT-BM02 cũng vậy). Ứng dụng ghi đúng nội dung "Đăng ký khám chữa bệnh qua ứng dụng di động".
 4. **BM02:** sửa lỗi chính tả "chênh lệnh" thành "chênh lệch".
