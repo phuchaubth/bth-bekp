@@ -395,7 +395,7 @@ describe('Soạn và trình ký phiếu (màn hình 5, 8)', () => {
     await screen.findByText('Nội dung phiếu')
     expect(screen.queryByLabelText('Số thẻ BHYT')).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Khám BHYT' }))
-    await user.type(await screen.findByLabelText('Số thẻ BHYT'), 'GD4790000000125')
+    await user.type(await screen.findByLabelText(/^Số thẻ BHYT/), 'GD4790000000125')
     await user.click(screen.getByRole('checkbox', { name: 'Tôi đã đọc và hiểu nội dung cam kết.' }))
     await user.click(screen.getByRole('radio', { name: 'Người đại diện ký thay' }))
     await user.click(screen.getByRole('combobox', { name: 'Người đại diện ký thay' }))
