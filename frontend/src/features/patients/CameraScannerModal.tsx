@@ -1,6 +1,7 @@
 import { Alert, Modal, Typography } from 'antd'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cameraErrorName, canUseCamera } from './cameraSupport'
+import CameraTools from './CameraTools'
 import QrCameraView from './QrCameraView'
 
 interface Props {
@@ -64,6 +65,7 @@ export default function CameraScannerModal({
 }: Props) {
   const [error, setError] = useState<string | null>(() => (canUseCamera() ? null : INSECURE_CONNECTION))
   const [started, setStarted] = useState(false)
+  const [track, setTrack] = useState<MediaStreamTrack | null>(null)
   // Camera đọc liên tục; mặc định chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó), quét liên tục thì chuyển mỗi mã một lần.
   const detected = useRef(false)
   const seen = useRef(new Set<string>())
@@ -77,7 +79,10 @@ export default function CameraScannerModal({
           <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 8, aspectRatio: '4 / 3', background: '#000' }}>
             <QrCameraView
               style={{ height: '100%' }}
-              onStarted={() => setStarted(true)}
+              onStarted={(cameraTrack) => {
+                setStarted(true)
+                setTrack(cameraTrack)
+              }}
               onError={(failure) => setError(cameraErrorMessage(failure))}
               onDetected={(text) => {
                 if (continuous) {
@@ -96,6 +101,7 @@ export default function CameraScannerModal({
           <Typography.Paragraph type="secondary" role="status" style={{ marginTop: 12, marginBottom: 0 }}>
             {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
+          {track && <CameraTools track={track} />}
           {footer}
         </>
       )}

@@ -14,11 +14,30 @@ export interface FakeCamera {
    * Trình duyệt cho phép, camera bật. `facingMode`: hướng camera trình duyệt ghi cho camera đó (`environment`: camera sau
    * của máy tính bảng, điện thoại); bỏ trống như webcam máy tính.
    */
-  start: (facingMode?: string) => void
+  start: (facingMode?: string, track?: Partial<FakeTrack>) => void
   /** Không mở được camera, với tên lỗi của trình duyệt (ví dụ `NotAllowedError`). */
   fail: (name: string) => void
   /** Camera thấy một mã QR trong khung hình. */
   read: (text: string) => void
+}
+
+/** Luồng hình giả lập của camera: khả năng (đèn, phóng to) và các thiết lập đã áp. */
+export interface FakeTrack {
+  getSettings: () => MediaTrackSettings
+  getCapabilities: () => Record<string, unknown>
+  applyConstraints: Mock<(constraints: MediaTrackConstraints) => Promise<void>>
+  stop: Mock<() => void>
+}
+
+/** Luồng hình giả lập; `capabilities` như trình duyệt trả (ví dụ `{ torch: true, zoom: { min: 1, max: 5 } }`). */
+export function fakeTrack(facingMode?: string, capabilities: Record<string, unknown> = {}): FakeTrack {
+  const settings = facingMode ? { facingMode } : {}
+  return {
+    getSettings: () => settings,
+    getCapabilities: () => capabilities,
+    applyConstraints: vi.fn(async () => undefined),
+    stop: vi.fn(),
+  }
 }
 
 /** Các lần mở camera, theo thứ tự. */
@@ -50,12 +69,13 @@ export class FakeQrReader {
         video,
         reader: this,
         stop,
-        start: (facingMode) => {
+        start: (facingMode, track) => {
           // Thư viện thật gắn luồng camera vào thẻ video; trình duyệt cho biết hướng camera qua `getSettings()`.
           const settings = facingMode ? { facingMode } : {}
+          const videoTrack = track ? { ...fakeTrack(facingMode), ...track } : { getSettings: () => settings }
           Object.defineProperty(video, 'srcObject', {
             configurable: true,
-            value: { getVideoTracks: () => [{ getSettings: () => settings }] },
+            value: { getVideoTracks: () => [videoTrack] },
           })
           resolve(controls)
         },

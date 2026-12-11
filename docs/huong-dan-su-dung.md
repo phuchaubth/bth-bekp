@@ -361,6 +361,10 @@ Bấm **Phiếu đồng thuận** → **Người bệnh**, rồi bấm nút **Ti
 
 Không có máy quét: bấm **Quét bằng camera**. Lần đầu, trình duyệt hỏi quyền dùng camera: chọn **Cho phép**. Hộp thoại ghi *"Đang mở camera…"* cho tới khi camera bật. Đưa mã QR ở mặt trước thẻ vào **khung vuông** giữa khung hình, cách camera khoảng một gang tay, giữ yên 1–2 giây. Hình bị mờ thì đưa thẻ ra xa hơn một chút. Với webcam máy tính, hình được lật như soi gương: đưa thẻ sang trái thì hình cũng sang trái. Đọc được mã thì hộp thoại tự đóng và thông tin được điền như cách 1. Camera chỉ hoạt động khi phần mềm chạy qua địa chỉ an toàn (HTTPS).
 
+Trên máy tính bảng, điện thoại có đèn hoặc phóng to được, dưới khung hình có nút **Bật đèn** (quầy thiếu sáng) và **Phóng to** (1×, 1,5×, 2×…). Mã nhỏ khó lấy nét thì chọn 2× rồi đưa thẻ ra xa hơn một chút. Chrome trên Android dùng bộ đọc mã QR của máy, nhanh và nhạy hơn.
+
+Quét camera mãi không được: bấm **Chụp ảnh mã QR**. Máy tính bảng, điện thoại mở ứng dụng camera: chụp mặt trước thẻ, để mã QR ở giữa ảnh, chiếm khoảng một phần ba khung hình, rõ nét, không lóa đèn, rồi bấm dùng ảnh. Ảnh chụp nét hơn khung hình quét nên thường đọc được mã mà quét bị trượt. Trên máy tính, nút này mở hộp chọn file ảnh. Ảnh chỉ được đọc ngay trên máy, **không lưu, không gửi lên máy chủ**. Không đọc được thì phần mềm hướng dẫn chụp lại.
+
 ![Tiếp nhận người bệnh sau khi quét CCCD](huong-dan-su-dung/11-tiep-nhan-quet-cccd.png)
 
 *Hình 2.2. Sau khi quét CCCD: thông tin trên thẻ được điền sẵn. Khung xanh **Đã lấy thông tin từ hệ thống bệnh viện** chỉ có khi bệnh viện đã kết nối hệ thống thông tin người bệnh.*
