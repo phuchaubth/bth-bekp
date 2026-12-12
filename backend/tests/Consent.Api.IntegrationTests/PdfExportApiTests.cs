@@ -9,7 +9,8 @@ namespace Consent.Api.IntegrationTests;
 
 /// <summary>
 /// Xuất PDF phiếu đã ký ra thư mục theo quy tắc đặt tên (quyết định 113) với SQL Server thật: quyền, phạm vi khoa, tên file theo quy
-/// tắc, file khớp PDF đã ký, nhật ký mỗi lần tải, sửa quy tắc. Dữ liệu giả lập.
+/// tắc, file khớp PDF đã ký, nhật ký mỗi lần tải, sửa quy tắc; ghi nhận phiếu đã xuất, lọc phiếu chưa xuất, thư mục con theo mã mẫu
+/// (quyết định 114). Dữ liệu giả lập.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
@@ -138,6 +139,9 @@ public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
             ("{SoTiepNhan}-{MaNguoiBenh}", $"{EncounterNo}-{PatientCode}.pdf", sha256, JsonValueKind.Null),
             (list.GetProperty("rule").GetString(), item.GetProperty("fileName").GetString(), item.GetProperty("sha256").GetString(),
                 item.GetProperty("problem").ValueKind));
+        Assert.Equal(
+            ("CK-01", JsonValueKind.Null, 0),
+            (item.GetProperty("folder").GetString(), item.GetProperty("lastExportedAtUtc").ValueKind, item.GetProperty("exportCount").GetInt32()));
 
         using var file = await DownloadAsync(reporter, formId);
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
@@ -187,6 +191,52 @@ public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal($"{formNo}_CK-01.pdf", ItemOf(after, formId).GetProperty("fileName").GetString());
         Assert.Equal(HttpStatusCode.OK, afterFile.StatusCode);
         Assert.Equal($"{formNo}_CK-01.pdf", afterFile.Content.Headers.ContentDisposition!.FileName?.Trim('"'));
+    }
+
+    [Fact]
+    public async Task MarkExported_OnlyByExportersInScope_ThenTheListShowsIt_AndFiltersByIt()
+    {
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var reporter = await LoginDemoAsync("baocao.demo");
+        var departmentHead = await LoginDemoAsync("truongkhoa.demo");
+        var formId = await CompletedCk01Async(receptionist);
+        var other = await CompletedCk01Async(receptionist);
+        var marked = $"/api/v1/exports/pdf/{formId}/exported";
+        const string FirstPath = @"PDF phiếu\CK-01\TN-XP-1-BN-XP-0001.pdf";
+
+        var (receptionistStatus, _) = await _client.SendJsonAsync(HttpMethod.Post, marked, receptionist, new { path = FirstPath });
+        var (otherDepartment, _) = await _client.SendJsonAsync(HttpMethod.Post, marked, departmentHead, new { path = FirstPath });
+        var (unknown, _) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/exports/pdf/{Guid.NewGuid()}/exported", reporter, new { path = FirstPath });
+        var (noPath, noPathBody) = await _client.SendJsonAsync(HttpMethod.Post, marked, reporter, new { path = " " });
+        var (first, firstBody) = await _client.SendJsonAsync(HttpMethod.Post, marked, reporter, new { path = FirstPath });
+
+        Assert.Equal(HttpStatusCode.Forbidden, receptionistStatus);
+        Assert.Equal(HttpStatusCode.NotFound, otherDepartment);
+        Assert.Equal(HttpStatusCode.NotFound, unknown);
+        Assert.Equal(HttpStatusCode.BadRequest, noPath);
+        Assert.True(noPathBody.GetProperty("errors").TryGetProperty("path", out _), noPathBody.ToString());
+        Assert.True(first == HttpStatusCode.NoContent, firstBody.ToString());
+
+        var (_, notExported) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/exports/pdf?exported=false", reporter);
+        var (_, exported) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/exports/pdf?exported=true", reporter);
+        Assert.DoesNotContain(notExported.GetProperty("items").EnumerateArray(), i => i.GetProperty("formId").GetString() == formId);
+        Assert.Contains(notExported.GetProperty("items").EnumerateArray(), i => i.GetProperty("formId").GetString() == other);
+        Assert.DoesNotContain(exported.GetProperty("items").EnumerateArray(), i => i.GetProperty("formId").GetString() == other);
+        var item = ItemOf(exported, formId);
+        Assert.Equal(
+            (JsonValueKind.String, 1, FirstPath, "Báo cáo Demo", "CK-01"),
+            (item.GetProperty("lastExportedAtUtc").ValueKind, item.GetProperty("exportCount").GetInt32(),
+                item.GetProperty("lastExportedPath").GetString(), item.GetProperty("lastExportedByName").GetString(),
+                item.GetProperty("folder").GetString()));
+
+        // Xuất lại: cập nhật lần gần nhất, tăng số lần; vẫn một dòng cho phiếu.
+        var (again, againBody) = await _client.SendJsonAsync(HttpMethod.Post, marked, reporter, new { path = @"PDF lần 2\CK-01\TN-XP-1-BN-XP-0001.pdf" });
+        Assert.True(again == HttpStatusCode.NoContent, againBody.ToString());
+        var (_, all) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/exports/pdf", reporter);
+        Assert.Equal(
+            (2, @"PDF lần 2\CK-01\TN-XP-1-BN-XP-0001.pdf"),
+            (ItemOf(all, formId).GetProperty("exportCount").GetInt32(), ItemOf(all, formId).GetProperty("lastExportedPath").GetString()));
+        Assert.Equal(1, await ScalarAsync("SELECT COUNT(*) FROM ConsentFormPdfExports WHERE FormId = @id", formId));
     }
 
     [Fact]

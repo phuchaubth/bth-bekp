@@ -15,10 +15,13 @@ namespace Consent.Api.IntegrationTests;
 [Collection(SqlServerCollection.Name)]
 public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLifetime
 {
-    /// <summary>Bảng script xóa hết dòng (hồ sơ người bệnh, người đại diện chỉ khi không có @GiuNguoiBenh).</summary>
+    /// <summary>
+    /// Bảng script xóa hết dòng, theo thứ tự script đếm (hồ sơ người bệnh, người đại diện chỉ khi không có @GiuNguoiBenh).
+    /// Trạng thái đã xuất PDF ra thư mục (quyết định 114) đi theo phiếu.
+    /// </summary>
     private static readonly string[] PurgedTables =
     [
-        "ConsentForms", "ConsentSignatures", "RemoteSigningLinks", "Patients", "LegalRepresentatives",
+        "ConsentForms", "ConsentSignatures", "RemoteSigningLinks", "ConsentFormPdfExports", "Patients", "LegalRepresentatives",
         "NursingDailyReports", "NursingDailyStatistics", "NursingDepartmentStatistics",
     ];
 
@@ -98,6 +101,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'ConsentForms', COUNT(*) FROM dbo.ConsentForms UNION ALL
         SELECT 'ConsentSignatures', COUNT(*) FROM dbo.ConsentSignatures UNION ALL
         SELECT 'RemoteSigningLinks', COUNT(*) FROM dbo.RemoteSigningLinks UNION ALL
+        SELECT 'ConsentFormPdfExports', COUNT(*) FROM dbo.ConsentFormPdfExports UNION ALL
         SELECT 'Patients', COUNT(*) FROM dbo.Patients UNION ALL
         SELECT 'LegalRepresentatives', COUNT(*) FROM dbo.LegalRepresentatives UNION ALL
         SELECT 'NursingDailyReports', COUNT(*) FROM dbo.NursingDailyReports UNION ALL
@@ -378,8 +382,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
     }
 
     /// <summary>
-    /// Dữ liệu chạy thử qua API, như người dùng làm: phiếu hoàn tất có PDF, thu hồi và lập phiếu thay thế, phiếu chờ ký có
-    /// liên kết QR, người bệnh mới có người đại diện, báo cáo điều dưỡng đã gửi, số liệu HIS khoa nhập. Kèm dữ liệu phải giữ:
+    /// Dữ liệu chạy thử qua API, như người dùng làm: phiếu hoàn tất có PDF (đã xuất ra thư mục), thu hồi và lập phiếu thay thế,
+    /// phiếu chờ ký có liên kết QR, người bệnh mới có người đại diện, báo cáo điều dưỡng đã gửi, số liệu HIS khoa nhập. Kèm dữ liệu phải giữ:
     /// logo (file nằm cùng thư mục PDF), khoa báo cáo và số giường, ủy quyền, phân công kiểm thử, lần xuất dữ liệu.
     /// </summary>
     private async Task<(string CompletedFormNo, string Logo)> SeedTrialDataAsync()
@@ -393,6 +397,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         var patientId = await DemoPatientIdAsync(nurse);
 
         var (completedId, completedNo) = await CompletedFormAsync(nurse, patientId);
+        // Phiếu hoàn tất đã xuất PDF ra thư mục (quyết định 114), trước khi bị thu hồi.
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendJsonAsync(
+            HttpMethod.Post, $"/api/v1/exports/pdf/{completedId}/exported", reporter, new { path = @"PDF phiếu\TN-01\phieu.pdf" })).Status);
         Assert.Equal(HttpStatusCode.OK, (await _client.SendJsonAsync(
             HttpMethod.Post, $"/api/v1/consent-forms/{completedId}/revoke", head, new { reason = "Chạy thử" })).Status);
         var (replaced, replacement) = await _client.SendJsonAsync(

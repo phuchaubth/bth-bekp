@@ -618,7 +618,7 @@ Sau thời gian chạy thử, bệnh viện xóa hết phiếu, báo cáo điề
 
 | Xóa | Giữ nguyên |
 |---|---|
-| Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
+| Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR, trạng thái đã xuất PDF ra thư mục (mục 5.52; file đã xuất trên máy người dùng không bị xóa) | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
 | File PDF đã ký của các phiếu đó: **chuyển** sang thư mục sao lưu, không xóa hẳn | Cấu hình hệ thống: tên đơn vị, logo, khung chữ ký (file nằm cùng thư mục PDF, không bị đụng tới), kiosk, lượt tiếp nhận |
 | Hồ sơ người bệnh và người đại diện (giữ lại nếu thêm `-GiuNguoiBenh`) | Khoa báo cáo và số giường, thứ tự, tên viết tắt, khoa được giao nhập số liệu HIS |
 | Báo cáo điều dưỡng của khoa (mọi ngày, mọi trạng thái) | Ủy quyền báo cáo, phân công kiểm thử |
@@ -1541,6 +1541,16 @@ foreach ($c in $cu) {
 ```
 
 Có UAT thì làm thêm với `ConsentApi-UAT`, `PatientInfoApi-UAT`. Tài khoản SQL riêng dùng để ghi bản đính kèm EMR trên CSDL HIS (nếu đã tạo theo hướng dẫn gửi EMR) không còn dùng: phòng CNTT thu hồi quyền hoặc xóa tài khoản đó trên máy SQL của HIS.
+
+### 5.52. Trạng thái đã xuất PDF, thư mục con theo mã mẫu (quyết định 114)
+
+Trang *Xuất PDF* (mục 5.51) ghi nhớ phiếu nào đã xuất ra thư mục: mặc định chỉ hiện phiếu **chưa xuất**; chọn cả phiếu đã xuất thì trang hỏi lại trước khi xuất (chỉ xuất phiếu chưa xuất, xuất lại cả, hoặc hủy). Mỗi mẫu phiếu ghi vào một thư mục con đặt tên theo **mã mẫu**: `<thư mục đã chọn>\<mã mẫu>\<tên file>.pdf` (ví dụ `CK-01`), trình duyệt tự tạo thư mục con khi chưa có, các phiếu cùng mẫu ghi chung một thư mục con (hướng dẫn sử dụng, mục 6.4). Ký tự không dùng được trong tên thư mục Windows được thay bằng `_` như tên file.
+
+- **Cập nhật CSDL:** gói có migration `AddConsentFormPdfExports`, thêm bảng `ConsentFormPdfExports` (một dòng mỗi phiếu đã xuất: lần xuất đầu, lần gần nhất, người xuất gần nhất, nơi đã ghi file, số lần xuất). Phiếu, PDF đã ký, nhật ký giữ nguyên. Cài gói như thường lệ (mục 5.10), script cập nhật CSDL tự chạy migration. **Không có cấu hình mới.**
+- **Khi nào tính là đã xuất:** trình duyệt báo về máy chủ sau khi đã ghi file vào thư mục, hoặc thấy thư mục đã có đúng file của phiếu (cùng SHA-256). Phiếu lỗi khi xuất vẫn là chưa xuất. Tải riêng một file (nút tải cuối dòng) không tính. Nơi đã ghi file chỉ tính từ tên thư mục đã chọn trở xuống (ví dụ `PDF phieu\CK-01\TN0001-YT000123.pdf`): trình duyệt không cho trang biết đường dẫn đầy đủ trên máy.
+- **Phiếu đã xuất bằng gói trước (quyết định 113):** chưa có ghi nhận nên hiện *Chưa xuất*; file của các lần xuất đó nằm ngay trong thư mục đã chọn, không có thư mục con. Xuất lại thì file ghi vào thư mục con theo mã mẫu (file cũ không bị xóa, không bị ghi đè). Xuất lại xong, xóa tay các file PDF cũ nằm ngoài thư mục con nếu không cần.
+- **Quyền, nhật ký:** như mục 5.51 (quyền *Xuất dữ liệu*, phạm vi khoa). Việc ghi nhận đã xuất không ghi thêm nhật ký: mỗi file tải về để ghi đã có dòng `ConsentForms.PdfExported`.
+- **Xóa dữ liệu chạy thử** (mục 5.11) xóa cả trạng thái đã xuất của các phiếu chạy thử; file đã xuất trên máy người dùng không bị đụng tới.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

@@ -119,4 +119,17 @@ public sealed class PdfFileNameRuleTests
         Assert.Equal("TN-0001-BN000125.pdf", PdfFileNameRule.Render("{KhongCo}", Values()).FileName);
         Assert.Equal("TN0001-YT000123.pdf", PdfFileNameRule.Example("{KhongCo}"));
     }
+
+    /// <summary>Thư mục con theo mã mẫu khi xuất (quyết định 114): theo quy định tên của Windows như tên file.</summary>
+    [Theory]
+    [InlineData("CK-01", "CK-01")]
+    [InlineData("  QT-KNGT-BM02 ", "QT-KNGT-BM02")]
+    [InlineData("TN/01:A", "TN_01_A")]
+    [InlineData("AUX", "_AUX")]
+    [InlineData("CK-01. .", "CK-01")]
+    [InlineData("...", "_")]
+    [InlineData(" ", "_")]
+    [InlineData(null, "_")]
+    public void FolderName_IsTheTemplateCode_FollowingWindowsRules(string? templateCode, string expected) =>
+        Assert.Equal(expected, PdfFileNameRule.FolderName(templateCode));
 }

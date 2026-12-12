@@ -1116,21 +1116,31 @@ Phần **Lịch sử xuất của tôi** ở cuối trang **Xuất dữ liệu**
 
 ### 6.4. Xuất PDF phiếu ra thư mục
 
-Ghi PDF đã ký của nhiều phiếu hoàn tất vào một thư mục trên máy tính (ví dụ thư mục để đưa vào hồ sơ bệnh án), mỗi phiếu một file, tên file theo quy tắc đặt tên của bệnh viện. Cần quyền xuất dữ liệu; trưởng khoa chỉ thấy phiếu của khoa mình và phiếu do mình lập (mục 4.3).
+Ghi PDF đã ký của nhiều phiếu hoàn tất vào một thư mục trên máy tính (ví dụ thư mục để đưa vào hồ sơ bệnh án): mỗi mẫu phiếu một thư mục con đặt tên theo **mã mẫu** (ví dụ `CK-01`), mỗi phiếu một file, tên file theo quy tắc đặt tên của bệnh viện. Phần mềm ghi nhớ phiếu nào đã xuất để lần sau chỉ xuất phiếu mới (quyết định 114). Cần quyền xuất dữ liệu; trưởng khoa chỉ thấy phiếu của khoa mình và phiếu do mình lập (mục 4.3).
 
 Dùng **Google Chrome** hoặc **Microsoft Edge** trên máy tính và mở phần mềm bằng địa chỉ **https**. Trình duyệt khác (Firefox, Safari, trình duyệt trên điện thoại) không chọn được thư mục để ghi: trang hiện khung vàng, nút xuất bị mờ, chỉ tải được từng file.
 
 1. Bấm **Phiếu đồng thuận** → **Xuất PDF** trên menu.
-2. Chọn khoảng **ngày hoàn tất** (mặc định hôm nay, dài nhất 31 ngày), **Mẫu phiếu**, **Khoa/phòng** nếu cần. Bảng liệt kê phiếu hoàn tất, cột **Tên file** là tên sẽ ghi vào thư mục.
+2. Ở đầu dòng lọc chọn **Chưa xuất** (mặc định), **Đã xuất** hoặc **Tất cả**; chọn khoảng **ngày hoàn tất** (mặc định hôm nay, dài nhất 31 ngày), **Mẫu phiếu**, **Khoa/phòng** nếu cần. Bảng liệt kê phiếu hoàn tất:
+   - cột **Tên file** là nơi sẽ ghi trong thư mục bạn chọn: thư mục con theo mã mẫu (chữ mờ, ví dụ `CK-01\`) rồi tên file;
+   - cột **Đã xuất** ghi **Chưa xuất**, hoặc **Đã xuất** (**Đã xuất 2 lần**…) kèm thời điểm lần gần nhất. Đưa chuột vào để xem người xuất và nơi đã ghi file (tên thư mục đã chọn, thư mục con, tên file).
 3. Mặc định chọn mọi phiếu xuất được. Bỏ dấu ở phiếu không cần xuất (mũi tên cạnh ô đầu bảng có **Chọn tất cả**, **Bỏ chọn tất cả**).
-4. Bấm **Chọn thư mục và xuất … phiếu**. Chọn thư mục trong hộp thoại của trình duyệt, rồi đồng ý khi trình duyệt hỏi có cho trang chỉnh sửa (ghi) file trong thư mục đó không. Lần sau hộp thoại mở sẵn thư mục đã chọn lần trước.
-5. Hộp **Xuất … phiếu vào thư mục "…"** hiện tiến độ và kết quả từng phiếu: **Đã ghi** (file mới), **Đã có trong thư mục** (lần xuất trước đã ghi file của phiếu này, không ghi lại), **Lỗi** (kèm lý do). Bấm **Dừng** để dừng sau phiếu đang ghi. Xong thì bấm **Đóng**.
+4. Bấm **Chọn thư mục và xuất … phiếu**. Nếu trong các phiếu đã chọn có phiếu **đã xuất** trước đây (lọc **Đã xuất** hoặc **Tất cả**), hộp **Xuất lại phiếu đã xuất?** hiện số phiếu và danh sách các phiếu đó (tối đa 10 phiếu, kèm lần xuất gần nhất) để xác nhận trước khi xuất:
+   - **Chỉ xuất … phiếu chưa xuất**: bỏ phiếu đã xuất, chỉ xuất phiếu chưa xuất (không có nút này khi mọi phiếu đã chọn đều đã xuất);
+   - **Xuất lại cả … phiếu**: xuất cả phiếu đã xuất;
+   - **Hủy**: không xuất gì.
+5. Chọn thư mục trong hộp thoại của trình duyệt, rồi đồng ý khi trình duyệt hỏi có cho trang chỉnh sửa (ghi) file trong thư mục đó không. Lần sau hộp thoại mở sẵn thư mục đã chọn lần trước. Phần mềm tự tạo thư mục con theo mã mẫu khi chưa có; các phiếu cùng mẫu ghi chung vào thư mục con đó (xuất một mẫu cũng vậy).
+6. Hộp **Xuất … phiếu vào thư mục "…"** hiện tiến độ và kết quả từng phiếu (kèm thư mục con): **Đã ghi** (file mới), **Đã có trong thư mục** (lần xuất trước đã ghi file của phiếu này, không ghi lại), **Lỗi** (kèm lý do). Bấm **Dừng** để dừng sau phiếu đang ghi. Xuất xong, bảng tự tải lại: phiếu vừa xuất chuyển sang **Đã xuất** (với lọc **Chưa xuất** thì không còn trong bảng). Bấm **Đóng** để đóng hộp.
 
 Lưu ý:
 
-- Phần mềm không ghi đè file nào trong thư mục. Phiếu đã có file cùng nội dung (lần xuất trước) thì bỏ qua, nên xuất lại cùng khoảng ngày nhiều lần không sinh file thừa. Tên file đã có file khác (ví dụ hai phiếu cùng lượt tiếp nhận khi dùng quy tắc mặc định) thì thêm **_2**, **_3**… vào cuối tên; bảng đánh dấu **Trùng tên** cho các phiếu này trước khi xuất.
+- Phiếu được tính là **Đã xuất** khi file đã ghi vào thư mục, hoặc thư mục đã có đúng file của phiếu (kết quả **Đã ghi** hay **Đã có trong thư mục**). Phiếu **Lỗi** vẫn là **Chưa xuất**. Nút tải ở cuối dòng không tính là đã xuất.
+- Ghi file xong mà không ghi nhận được trạng thái đã xuất (ví dụ mất mạng) thì phiếu báo **Lỗi**, lý do bắt đầu bằng *"Đã ghi file…"*: xuất lại phiếu đó vào cùng thư mục để ghi nhận, file đã có không bị ghi thêm.
+- Thư mục đã chọn có sẵn một **file** (không phải thư mục) trùng tên mã mẫu thì không tạo được thư mục con của mẫu đó: phiếu báo **Lỗi**; đổi tên hoặc chuyển file đó đi rồi xuất lại.
+- Phiếu xuất bằng bản phần mềm trước quyết định 114 (file nằm ngay trong thư mục đã chọn, chưa có thư mục con) chưa được ghi nhận nên hiện **Chưa xuất**. Xuất lại thì file ghi vào thư mục con theo mã mẫu; file cũ ở ngoài vẫn còn, xóa tay nếu không cần.
+- Phần mềm không ghi đè file nào trong thư mục. Phiếu đã có file cùng nội dung trong thư mục con của mẫu (lần xuất trước) thì bỏ qua, nên xuất lại cùng khoảng ngày vào cùng thư mục không sinh file thừa; xuất lại vào **thư mục khác** thì có thêm một bản file. Tên file đã có file khác trong cùng thư mục con (ví dụ hai phiếu cùng mẫu, cùng lượt tiếp nhận khi dùng quy tắc mặc định) thì thêm **_2**, **_3**… vào cuối tên; bảng đánh dấu **Trùng tên** cho các phiếu này trước khi xuất.
 - Phiếu thiếu thông tin để đặt tên (ví dụ chưa gắn lượt tiếp nhận, người bệnh chưa có mã y tế) hiện **Không xuất được** kèm lý do và không chọn được. Bổ sung thông tin cho phiếu hoặc đổi quy tắc đặt tên.
-- Mỗi lần trang hiện tối đa 500 phiếu (phiếu hoàn tất sớm hơn trước). Nhiều hơn thì trang báo: thu hẹp khoảng ngày hoặc lọc theo mẫu, khoa.
+- Mỗi lần trang hiện tối đa 500 phiếu (phiếu hoàn tất sớm hơn trước). Nhiều hơn thì trang báo: thu hẹp khoảng ngày hoặc lọc theo mẫu, khoa. Với lọc **Chưa xuất**, xuất xong 500 phiếu đầu thì bảng tự hiện các phiếu chưa xuất tiếp theo.
 - Nút tải ở cuối dòng tải riêng một file về thư mục tải xuống của trình duyệt (dùng được trên mọi trình duyệt).
 - Trước khi ghi, phần mềm so mã băm SHA-256 của file tải về với PDF đã ký lưu trên máy chủ. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.

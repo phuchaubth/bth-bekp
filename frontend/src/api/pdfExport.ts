@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { apiBlob, apiRequest } from './http'
+import { ApiError, apiBlob, apiRequest } from './http'
 
 /** Một trường dùng được trong quy tắc đặt tên (quyết định 113), kèm giá trị mẫu để xem trước. */
 export interface PdfFileNamePlaceholder {
@@ -20,7 +20,10 @@ export interface PdfFileNameRule {
   updatedAtUtc: string | null
 }
 
-/** Một phiếu hoàn tất: tên file theo quy tắc, hoặc lý do không xuất được (`problem`). */
+/**
+ * Một phiếu hoàn tất: tên file theo quy tắc, hoặc lý do không xuất được (`problem`); thư mục con theo mã mẫu và lần xuất ra thư mục
+ * gần nhất (quyết định 114).
+ */
 export interface PdfExportItem {
   formId: string
   formNo: string
@@ -35,6 +38,14 @@ export interface PdfExportItem {
   /** Mã băm SHA-256 của PDF đã ký: so với file đã có trong thư mục để không xuất trùng một phiếu. */
   sha256: string | null
   problem: string | null
+  /** Thư mục con (trong thư mục người dùng chọn) chứa file khi xuất: mã mẫu phiếu, các phiếu cùng mẫu chung một thư mục. */
+  folder: string
+  /** Lần xuất ra thư mục gần nhất; null: phiếu chưa xuất lần nào. */
+  lastExportedAtUtc: string | null
+  exportCount: number
+  /** Nơi ghi file lần gần nhất, tính từ thư mục đã chọn: tên thư mục\mã mẫu\tên file. */
+  lastExportedPath: string | null
+  lastExportedByName: string | null
 }
 
 export interface PdfExportList {
@@ -47,12 +58,16 @@ export interface PdfExportList {
   maxItems: number
 }
 
-/** Bộ lọc: ngày hoàn tất (YYYY-MM-DD, giờ Việt Nam; chưa chọn là hôm nay), mẫu phiếu, khoa. */
+/**
+ * Bộ lọc: ngày hoàn tất (YYYY-MM-DD, giờ Việt Nam; chưa chọn là hôm nay), mẫu phiếu, khoa; đã xuất ra thư mục hay chưa
+ * (`'false'`: chỉ phiếu chưa xuất, `'true'`: chỉ phiếu đã xuất, bỏ trống: tất cả).
+ */
 export interface PdfExportFilter {
   from?: string
   to?: string
   templateId?: string
   departmentId?: string
+  exported?: 'true' | 'false'
 }
 
 export const pdfExportKeys = {
@@ -77,6 +92,21 @@ export const pdfExportApi = {
   list: (filter: PdfExportFilter, signal?: AbortSignal) => apiRequest<PdfExportList>(`/api/v1/exports/pdf${query(filter)}`, { signal }),
   /** PDF đã ký của một phiếu (mỗi lần tải được ghi nhật ký). */
   file: (formId: string, signal?: AbortSignal) => apiBlob(`/api/v1/exports/pdf/${formId}`, signal),
+  /**
+   * Ghi nhận phiếu đã xuất ra thư mục (sau khi đã ghi file, hoặc thấy đúng file đó đã có), kèm nơi ghi tính từ thư mục đã chọn. Người
+   * khác ghi nhận cùng phiếu cùng lúc (409) thì thử lại một lần: lần sau cập nhật bản ghi người kia vừa tạo.
+   */
+  markExported: async (formId: string, path: string): Promise<void> => {
+    const mark = () => apiRequest<void>(`/api/v1/exports/pdf/${formId}/exported`, { method: 'POST', body: { path } })
+    try {
+      await mark()
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) {
+        throw error
+      }
+      await mark()
+    }
+  },
   rule: (signal?: AbortSignal) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { signal }),
   saveRule: (rule: string) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { method: 'PUT', body: { rule } }),
 }

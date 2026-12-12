@@ -2,9 +2,11 @@ namespace Consent.Application.Exports;
 
 /// <summary>
 /// Bộ lọc danh sách xuất PDF (quyết định 113): phiếu hoàn tất từ ngày đến ngày (giờ Việt Nam, tính cả hai ngày; chưa chọn là hôm
-/// nay), theo mẫu phiếu, theo khoa.
+/// nay), theo mẫu phiếu, theo khoa; theo đã xuất ra thư mục hay chưa (quyết định 114: <c>false</c> chỉ phiếu chưa xuất,
+/// <c>true</c> chỉ phiếu đã xuất, không chọn là cả hai).
 /// </summary>
-public sealed record PdfExportQuery(DateOnly? From = null, DateOnly? To = null, Guid? TemplateId = null, Guid? DepartmentId = null);
+public sealed record PdfExportQuery(
+    DateOnly? From = null, DateOnly? To = null, Guid? TemplateId = null, Guid? DepartmentId = null, bool? Exported = null);
 
 /// <summary>Truy vấn đã chuẩn hóa: phiếu hoàn tất trong [<see cref="FromUtc"/>, <see cref="ToUtc"/>), trong phạm vi khoa của người dùng.</summary>
 public sealed record PdfExportSearch(
@@ -12,12 +14,16 @@ public sealed record PdfExportSearch(
     DateTimeOffset ToUtc,
     Guid? TemplateId,
     Guid? DepartmentId,
+    bool? Exported,
     bool ScopeAll,
     IReadOnlyList<Guid> ScopeDepartmentIds,
     Guid? ScopeUserId,
     int Limit);
 
-/// <summary>Một phiếu đã hoàn tất như đọc từ CSDL. <see cref="SignedPdfSha256"/> null: phiếu chưa có PDF đã ký.</summary>
+/// <summary>
+/// Một phiếu đã hoàn tất như đọc từ CSDL. <see cref="SignedPdfSha256"/> null: phiếu chưa có PDF đã ký.
+/// <see cref="LastExportedAtUtc"/> null: phiếu chưa xuất ra thư mục lần nào (quyết định 114).
+/// </summary>
 public sealed record PdfExportRecord(
     Guid FormId,
     string FormNo,
@@ -29,11 +35,23 @@ public sealed record PdfExportRecord(
     string DepartmentName,
     DateTimeOffset CompletedAtUtc,
     string? EncounterNo,
-    string? SignedPdfSha256);
+    string? SignedPdfSha256,
+    DateTimeOffset? LastExportedAtUtc = null,
+    int ExportCount = 0,
+    string? LastExportedPath = null,
+    string? LastExportedByName = null);
 
 /// <param name="FileName">Tên file theo quy tắc (có đuôi <c>.pdf</c>); null khi không xuất được (xem <paramref name="Problem"/>).</param>
 /// <param name="Sha256">Mã băm SHA-256 của PDF đã ký: giao diện so với file đã có trong thư mục để không xuất trùng một phiếu.</param>
 /// <param name="Problem">Lý do không xuất được, ví dụ phiếu chưa gắn lượt tiếp nhận.</param>
+/// <param name="Folder">
+/// Thư mục con (trong thư mục người dùng chọn) chứa file khi xuất (quyết định 114): mã mẫu phiếu, các phiếu cùng mẫu chung một thư
+/// mục.
+/// </param>
+/// <param name="LastExportedAtUtc">Lần xuất ra thư mục gần nhất; null: phiếu chưa xuất lần nào.</param>
+/// <param name="ExportCount">Số lần đã xuất ra thư mục.</param>
+/// <param name="LastExportedPath">Nơi ghi file lần gần nhất, tính từ thư mục đã chọn (tên thư mục\mã mẫu\tên file).</param>
+/// <param name="LastExportedByName">Người xuất lần gần nhất.</param>
 public sealed record PdfExportItemDto(
     Guid FormId,
     string FormNo,
@@ -46,7 +64,12 @@ public sealed record PdfExportItemDto(
     string? EncounterNo,
     string? FileName,
     string? Sha256,
-    string? Problem);
+    string? Problem,
+    string Folder,
+    DateTimeOffset? LastExportedAtUtc,
+    int ExportCount,
+    string? LastExportedPath,
+    string? LastExportedByName);
 
 /// <param name="Rule">Quy tắc đặt tên đang dùng.</param>
 /// <param name="Truncated">Có nhiều hơn <paramref name="MaxItems"/> phiếu: chỉ trả các phiếu hoàn tất sớm nhất, thu hẹp khoảng ngày.</param>
@@ -72,3 +95,8 @@ public sealed record PdfFileNameRuleDto(
     DateTimeOffset? UpdatedAtUtc);
 
 public sealed record UpdatePdfFileNameRuleRequest(string? Rule);
+
+/// <param name="Path">
+/// Nơi trình duyệt đã ghi file (hoặc thấy đúng file đó đã có), tính từ thư mục người dùng chọn: tên thư mục\mã mẫu\tên file.
+/// </param>
+public sealed record MarkPdfExportedRequest(string? Path);

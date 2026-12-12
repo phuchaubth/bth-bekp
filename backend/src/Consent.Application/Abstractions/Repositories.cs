@@ -310,14 +310,25 @@ public interface ISystemSettingRepository
     void Remove(SystemSetting setting);
 }
 
-/// <summary>Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113).</summary>
+/// <summary>
+/// Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113), kèm trạng thái đã xuất ra thư mục (quyết định
+/// 114).
+/// </summary>
 public interface IPdfExportRepository
 {
-    /// <summary>Phiếu hoàn tất trong khoảng thời gian, trong phạm vi người dùng, theo thứ tự hoàn tất; tối đa <c>Limit</c> phiếu.</summary>
+    /// <summary>
+    /// Phiếu hoàn tất trong khoảng thời gian, trong phạm vi người dùng, theo thứ tự hoàn tất (lọc đã xuất hay chưa trước khi giới
+    /// hạn); tối đa <c>Limit</c> phiếu.
+    /// </summary>
     Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken);
 
     /// <summary>Một phiếu (không xét phạm vi: phía gọi đã kiểm tra).</summary>
     Task<PdfExportRecord?> GetAsync(Guid formId, CancellationToken cancellationToken);
+
+    /// <summary>Bản ghi đã xuất của phiếu để cập nhật; null khi phiếu chưa xuất ra thư mục lần nào.</summary>
+    Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken);
+
+    void Add(ConsentFormPdfExport export);
 }
 
 public interface IExportJobRepository

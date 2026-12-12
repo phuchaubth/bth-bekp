@@ -86,6 +86,16 @@ public sealed class ExportsController(ConsentFormExportService exports, PdfExpor
         });
     }
 
+    /// <summary>
+    /// Ghi nhận phiếu đã xuất ra thư mục (quyết định 114): giao diện gọi sau khi đã ghi file vào thư mục người dùng chọn (hoặc thấy
+    /// đúng file đó đã có), kèm nơi ghi tính từ thư mục đã chọn. Xuất lại thì cập nhật lần gần nhất. Thành công: <c>204</c>; phiếu
+    /// ngoài phạm vi: <c>404</c>; phiếu chưa hoàn tất: <c>422</c>; thiếu nơi ghi: <c>400</c> kèm lỗi của trường <c>path</c>.
+    /// </summary>
+    [HttpPost("pdf/{formId:guid}/exported")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> MarkPdfExported(Guid formId, MarkPdfExportedRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await pdfExports.MarkExportedAsync(formId, request, cancellationToken).ConfigureAwait(false));
+
     /// <summary>Lịch sử xuất của người dùng (người có quyền xem nhật ký thấy mọi lần xuất).</summary>
     [HttpGet]
     [HasPermission(Permissions.ExportsRun)]

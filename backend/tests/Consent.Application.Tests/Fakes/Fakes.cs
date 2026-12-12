@@ -139,6 +139,9 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<ExportJob> ExportJobs { get; } = [];
 
+    /// <summary>Phiếu đã xuất PDF ra thư mục (quyết định 114).</summary>
+    public List<ConsentFormPdfExport> ConsentFormPdfExports { get; } = [];
+
     public List<SystemSetting> SystemSettings { get; } = [];
 
     public List<RemoteAccessRequest> RemoteAccessRequests { get; } = [];
@@ -638,7 +641,10 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
         .Where(f => query.ToUtc is null || f.CreatedAtUtc < query.ToUtc);
 }
 
-/// <summary>Phiếu hoàn tất để xuất PDF (quyết định 113), cùng quy ước với bản SQL: phạm vi như danh sách phiếu, thứ tự hoàn tất.</summary>
+/// <summary>
+/// Phiếu hoàn tất để xuất PDF (quyết định 113), cùng quy ước với bản SQL: phạm vi như danh sách phiếu, thứ tự hoàn tất; lọc đã xuất
+/// ra thư mục hay chưa trước khi giới hạn (quyết định 114).
+/// </summary>
 internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExportRepository
 {
     public Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken)
@@ -650,6 +656,7 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
         [
             .. InMemoryConsentFormRepository.Filter(store, scope)
                 .Where(f => f.CompletedAtUtc >= search.FromUtc && f.CompletedAtUtc < search.ToUtc)
+                .Where(f => search.Exported is not { } exported || store.ConsentFormPdfExports.Any(x => x.FormId == f.Id) == exported)
                 .OrderBy(f => f.CompletedAtUtc)
                 .ThenBy(f => f.FormNo, StringComparer.Ordinal)
                 .Take(search.Limit)
@@ -660,11 +667,17 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
     public Task<PdfExportRecord?> GetAsync(Guid formId, CancellationToken cancellationToken) =>
         Task.FromResult(store.ConsentForms.Where(f => f.Id == formId && f.CompletedAtUtc is not null).Select(Record).FirstOrDefault());
 
+    public Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken) =>
+        Task.FromResult(store.ConsentFormPdfExports.FirstOrDefault(x => x.FormId == formId));
+
+    public void Add(ConsentFormPdfExport export) => store.ConsentFormPdfExports.Add(export);
+
     private PdfExportRecord Record(ConsentForm form)
     {
         var patient = store.Patients.Single(p => p.Id == form.PatientId);
         var template = store.ConsentTemplates.Single(t => t.Id == form.TemplateId);
         var department = store.Departments.Single(d => d.Id == form.DepartmentId);
+        var export = store.ConsentFormPdfExports.FirstOrDefault(x => x.FormId == form.Id);
         return new PdfExportRecord(
             form.Id,
             form.FormNo,
@@ -676,7 +689,11 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
             department.Name,
             form.CompletedAtUtc!.Value,
             form.EncounterNo,
-            form.SignedPdfKey is null ? null : form.SignedPdfSha256);
+            form.SignedPdfKey is null ? null : form.SignedPdfSha256,
+            export?.LastExportedAtUtc,
+            export?.ExportCount ?? 0,
+            export?.LastPath,
+            export is null ? null : store.Users.FirstOrDefault(u => u.Id == export.LastExportedByUserId)?.FullName);
     }
 }
 

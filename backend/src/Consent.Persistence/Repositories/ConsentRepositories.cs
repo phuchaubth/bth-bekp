@@ -12,7 +12,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
 
-/// <summary>Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113).</summary>
+/// <summary>
+/// Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113), kèm trạng thái đã xuất ra thư mục (quyết định
+/// 114).
+/// </summary>
 internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepository
 {
     public async Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken)
@@ -24,6 +27,12 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
         var fromUtc = search.FromUtc;
         var toUtc = search.ToUtc;
         var forms = ConsentFormFilters.Apply(db, scope).Where(f => f.CompletedAtUtc >= fromUtc && f.CompletedAtUtc < toUtc);
+        forms = search.Exported switch
+        {
+            true => forms.Where(f => db.ConsentFormPdfExports.Any(x => x.FormId == f.Id)),
+            false => forms.Where(f => !db.ConsentFormPdfExports.Any(x => x.FormId == f.Id)),
+            null => forms,
+        };
         return await Records(forms).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -31,12 +40,24 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
         Records(db.ConsentForms.AsNoTracking().Where(f => f.Id == formId && f.CompletedAtUtc != null))
             .FirstOrDefaultAsync(cancellationToken);
 
-    /// <summary>Phiếu kèm người bệnh, mẫu, khoa; theo thứ tự hoàn tất (sắp xếp trước khi dựng bản ghi để EF dịch được sang SQL).</summary>
+    public Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken) =>
+        db.ConsentFormPdfExports.FirstOrDefaultAsync(x => x.FormId == formId, cancellationToken);
+
+    public void Add(ConsentFormPdfExport export) => db.ConsentFormPdfExports.Add(export);
+
+    /// <summary>
+    /// Phiếu kèm người bệnh, mẫu, khoa, lần xuất ra thư mục gần nhất (nếu có) và người xuất; theo thứ tự hoàn tất (sắp xếp trước
+    /// khi dựng bản ghi để EF dịch được sang SQL).
+    /// </summary>
     private IQueryable<PdfExportRecord> Records(IQueryable<ConsentForm> forms) =>
         from f in forms
         join p in db.Patients on f.PatientId equals p.Id
         join t in db.ConsentTemplates on f.TemplateId equals t.Id
         join d in db.Departments on f.DepartmentId equals d.Id
+        join x in db.ConsentFormPdfExports on f.Id equals x.FormId into exports
+        from x in exports.DefaultIfEmpty()
+        join u in db.Users on x.LastExportedByUserId equals u.Id into exporters
+        from u in exporters.DefaultIfEmpty()
         orderby f.CompletedAtUtc, f.FormNo
         select new PdfExportRecord(
             f.Id,
@@ -49,7 +70,11 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
             d.Name,
             f.CompletedAtUtc!.Value,
             f.EncounterNo,
-            f.SignedPdfKey != null ? f.SignedPdfSha256 : null);
+            f.SignedPdfKey != null ? f.SignedPdfSha256 : null,
+            x != null ? x.LastExportedAtUtc : null,
+            x != null ? x.ExportCount : 0,
+            x != null ? x.LastPath : null,
+            u != null ? u.FullName : null);
 }
 
 internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentTemplateRepository

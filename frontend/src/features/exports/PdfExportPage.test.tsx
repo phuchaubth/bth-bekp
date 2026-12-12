@@ -5,7 +5,7 @@ import type { PdfExportItem, PdfExportList, PdfFileNameRule } from '../../api/pd
 import { Permissions } from '../../auth/permissions'
 import { FakeFolder } from '../../test/fakeFolder'
 import { adminSession, baseRoutes, departments, session } from '../../test/fixtures'
-import { json, mockApi, problem } from '../../test/mockApi'
+import { json, mockApi, noContent, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { sha256Hex } from './folderExport'
 
@@ -26,6 +26,11 @@ const item = async (n: number, overrides: Partial<PdfExportItem> = {}): Promise<
   fileName: `TN000${n}-YT000${n}.pdf`,
   sha256: await sha256Hex(new Blob([pdf(`f-${n}`)])),
   problem: null,
+  folder: 'CK-01',
+  lastExportedAtUtc: null,
+  exportCount: 0,
+  lastExportedPath: null,
+  lastExportedByName: null,
   ...overrides,
 })
 
@@ -101,10 +106,13 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'isSecureContext')
 })
 
-describe('Xuất PDF phiếu ra thư mục (quyết định 113)', () => {
-  it('liệt kê tên file theo quy tắc; chọn thư mục rồi xuất các phiếu đã chọn; phiếu đã có trong thư mục thì bỏ qua', { timeout: 20_000 }, async () => {
-    // Lần xuất trước đã ghi phiếu 1 vào thư mục.
-    const folder = new FakeFolder({ 'TN0001-YT0001.pdf': pdf('f-1') })
+/** Máy chủ ghi nhận phiếu đã xuất ra thư mục (quyết định 114). */
+const marked = (...formIds: string[]) => Object.fromEntries(formIds.map((formId) => [`POST /api/v1/exports/pdf/${formId}/exported`, noContent]))
+
+describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
+  it('liệt kê phiếu chưa xuất, tên file theo quy tắc; xuất các phiếu đã chọn vào thư mục con theo mã mẫu; phiếu đã có thì bỏ qua', { timeout: 20_000 }, async () => {
+    // Lần xuất trước đã ghi phiếu 1 vào thư mục của mẫu CK-01 (máy chủ chưa ghi nhận, ví dụ do mất mạng lúc đó).
+    const folder = new FakeFolder({ 'CK-01\\TN0001-YT0001.pdf': pdf('f-1') })
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     const showDirectoryPicker = vi.fn(async () => folder.handle)
     picker.showDirectoryPicker = showDirectoryPicker
@@ -122,12 +130,16 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113)', () => {
         'GET /api/v1/exports/pdf/f-2': pdfResponse('f-2'),
         'GET /api/v1/exports/pdf/f-3': pdfResponse('f-3'),
         'GET /api/v1/exports/pdf/f-5': pdfResponse('f-5'),
+        ...marked('f-1', 'f-2', 'f-5'),
       }),
     )
     renderApp('/xuat-pdf')
     const user = userEvent.setup()
 
     expect(await screen.findByText('TN0001-YT0001.pdf')).toBeInTheDocument()
+    // Mặc định chỉ hiện phiếu chưa xuất.
+    expect(screen.getByRole('radio', { name: 'Chưa xuất' })).toBeChecked()
+    expect(calls.find((c) => c.path === '/api/v1/exports/pdf')?.search).toBe('?exported=false')
     expect(screen.getByText('{SoTiepNhan}-{MaNguoiBenh}.pdf')).toBeInTheDocument()
     expect(screen.getByText(/ví dụ TN0001-YT000123\.pdf \(mặc định\)/)).toBeInTheDocument()
     // Không có quyền cấu hình hệ thống: không sửa được quy tắc.
@@ -137,7 +149,6 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113)', () => {
     expect(screen.getAllByText('Trùng tên')).toHaveLength(2)
     expect(screen.getByText(/4 phiếu xuất được/)).toBeInTheDocument()
     expect(screen.getByText(/1 phiếu thiếu thông tin để đặt tên file/)).toBeInTheDocument()
-    expect(calls.find((c) => c.path === '/api/v1/exports/pdf')?.search).toBe('')
     // Phiếu không xuất được thì không chọn được.
     expect(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000004' })).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000004' })).not.toBeChecked()
@@ -152,22 +163,110 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113)', () => {
     expect(within(dialog).getByText('Đã ghi 2 file mới · 1 phiếu đã có trong thư mục · 0 lỗi')).toBeInTheDocument()
     expect(within(dialog).getByText('Đã có trong thư mục')).toBeInTheDocument()
     expect(within(dialog).getByText('TN0002-YT0002_2.pdf')).toBeInTheDocument()
-    expect(within(dialog).getByText('Thư mục đã có file khác tên TN0002-YT0002.pdf: ghi thành TN0002-YT0002_2.pdf.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Thư mục CK-01 đã có file khác tên TN0002-YT0002.pdf: ghi thành TN0002-YT0002_2.pdf.')).toBeInTheDocument()
 
     // Chỉ tải phiếu chưa có trong thư mục; phiếu bỏ chọn không tải; không ghi đè file nào.
-    expect(calls.filter((c) => c.path.startsWith('/api/v1/exports/pdf/f-')).map((c) => c.path)).toEqual([
+    expect(calls.filter((c) => c.method === 'GET' && c.path.startsWith('/api/v1/exports/pdf/f-')).map((c) => c.path)).toEqual([
       '/api/v1/exports/pdf/f-2',
       '/api/v1/exports/pdf/f-5',
     ])
-    expect(Object.fromEntries(folder.files)).toEqual({
-      'TN0001-YT0001.pdf': pdf('f-1'),
-      'TN0002-YT0002.pdf': pdf('f-2'),
-      'TN0002-YT0002_2.pdf': pdf('f-5'),
+    expect(folder.tree()).toEqual({
+      'CK-01\\TN0001-YT0001.pdf': pdf('f-1'),
+      'CK-01\\TN0002-YT0002.pdf': pdf('f-2'),
+      'CK-01\\TN0002-YT0002_2.pdf': pdf('f-5'),
     })
+    // Máy chủ ghi nhận cả 3 phiếu (kể cả phiếu đã có sẵn file), kèm nơi ghi; danh sách tải lại với trạng thái mới.
+    expect(calls.filter((c) => c.method === 'POST' && c.path.startsWith('/api/v1/exports/')).map((c) => [c.path, c.body])).toEqual([
+      ['/api/v1/exports/pdf/f-1/exported', { path: 'PDF phiếu\\CK-01\\TN0001-YT0001.pdf' }],
+      ['/api/v1/exports/pdf/f-2/exported', { path: 'PDF phiếu\\CK-01\\TN0002-YT0002.pdf' }],
+      ['/api/v1/exports/pdf/f-5/exported', { path: 'PDF phiếu\\CK-01\\TN0002-YT0002_2.pdf' }],
+    ])
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf')).toHaveLength(2))
 
     // Nút Đóng ở cuối hộp (nút X ở góc cũng tên Đóng).
     await user.click(within(dialog).getAllByRole('button', { name: 'Đóng' }).at(-1)!)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('chọn cả phiếu đã xuất: hỏi trước, hủy được, chỉ xuất phiếu chưa xuất hoặc xuất lại cả hai; lọc theo trạng thái xuất', { timeout: 30_000 }, async () => {
+    const folder = new FakeFolder()
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    const showDirectoryPicker = vi.fn(async () => folder.handle)
+    picker.showDirectoryPicker = showDirectoryPicker
+    const items = [
+      await item(1, {
+        lastExportedAtUtc: '2026-12-12T03:00:00Z',
+        exportCount: 2,
+        lastExportedPath: 'PDF phiếu\\CK-01\\TN0001-YT0001.pdf',
+        lastExportedByName: 'Báo cáo Demo',
+      }),
+      await item(2, { folder: 'TN-01', templateCode: 'TN-01', templateName: 'Phiếu đánh giá' }),
+    ]
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list(items), {
+        'GET /api/v1/exports/pdf/f-1': pdfResponse('f-1'),
+        'GET /api/v1/exports/pdf/f-2': pdfResponse('f-2'),
+        ...marked('f-1', 'f-2'),
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+    const listSearches = () => calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf').map((c) => c.search)
+
+    // Lọc theo trạng thái xuất: mặc định chưa xuất, rồi đã xuất, rồi tất cả.
+    expect(await screen.findByText('Đã xuất 2 lần')).toBeInTheDocument()
+    // Ô chọn của Segmented bị ẩn (không bấm thẳng được): bấm vào nhãn như người dùng.
+    await user.click(screen.getByRole('radio', { name: 'Đã xuất' }).closest('label')!)
+    await user.click(screen.getByRole('radio', { name: 'Tất cả' }).closest('label')!)
+    await waitFor(() => expect(listSearches()).toEqual(['?exported=false', '?exported=true', '']))
+    expect(screen.getByText('TN0002-YT0002.pdf')).toBeInTheDocument()
+    expect(screen.getByText('TN-01\\')).toBeInTheDocument()
+
+    // Hủy: không chọn thư mục, không xuất gì.
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 2 phiếu/ }))
+    let confirm = await dialogTitled('Xuất lại phiếu đã xuất?')
+    expect(within(confirm).getByText('1 trong 2 phiếu đã chọn đã xuất ra thư mục trước đây.')).toBeInTheDocument()
+    expect(within(confirm).getByText(/PDT-2026-000001 · Người bệnh 1 \(giả lập\)/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/đã xuất 2 lần, lần gần nhất/)).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Hủy' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(showDirectoryPicker).not.toHaveBeenCalled()
+
+    // Chỉ chọn phiếu đã xuất: không có nút chỉ xuất phiếu chưa xuất.
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000002' }))
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 1 phiếu/ }))
+    confirm = await dialogTitled('Xuất lại phiếu đã xuất?')
+    expect(within(confirm).queryByRole('button', { name: /Chỉ xuất/ })).not.toBeInTheDocument()
+    expect(within(confirm).getByRole('button', { name: 'Xuất lại cả 1 phiếu' })).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Hủy' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000002' }))
+
+    // Chỉ xuất phiếu chưa xuất: phiếu 2 vào thư mục TN-01.
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 2 phiếu/ }))
+    confirm = await dialogTitled('Xuất lại phiếu đã xuất?')
+    await user.click(within(confirm).getByRole('button', { name: 'Chỉ xuất 1 phiếu chưa xuất' }))
+    let dialog = await dialogTitled('Xuất 1 phiếu vào thư mục “PDF phiếu”')
+    expect(await within(dialog).findByText('Đã xuất xong.')).toBeInTheDocument()
+    expect(folder.tree()).toEqual({ 'TN-01\\TN0002-YT0002.pdf': pdf('f-2') })
+    expect(calls.filter((c) => c.method === 'POST' && c.path.startsWith('/api/v1/exports/')).map((c) => c.path)).toEqual(['/api/v1/exports/pdf/f-2/exported'])
+    await user.click(within(dialog).getAllByRole('button', { name: 'Đóng' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Xuất lại cả hai: phiếu 2 đã có trong thư mục (bỏ qua), phiếu 1 ghi vào thư mục CK-01.
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 2 phiếu/ }))
+    confirm = await dialogTitled('Xuất lại phiếu đã xuất?')
+    await user.click(within(confirm).getByRole('button', { name: 'Xuất lại cả 2 phiếu' }))
+    dialog = await dialogTitled('Xuất 2 phiếu vào thư mục “PDF phiếu”')
+    expect(await within(dialog).findByText('Đã xuất xong.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Đã ghi 1 file mới · 1 phiếu đã có trong thư mục · 0 lỗi')).toBeInTheDocument()
+    expect(folder.tree()).toEqual({ 'CK-01\\TN0001-YT0001.pdf': pdf('f-1'), 'TN-01\\TN0002-YT0002.pdf': pdf('f-2') })
+    expect(showDirectoryPicker).toHaveBeenCalledTimes(2)
+    expect(calls.filter((c) => c.method === 'POST' && c.path.startsWith('/api/v1/exports/')).map((c) => c.path)).toEqual([
+      '/api/v1/exports/pdf/f-2/exported',
+      '/api/v1/exports/pdf/f-1/exported',
+      '/api/v1/exports/pdf/f-2/exported',
+    ])
   })
 
   it('đóng hộp chọn thư mục: không xuất gì', async () => {

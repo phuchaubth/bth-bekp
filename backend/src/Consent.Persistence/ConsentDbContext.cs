@@ -49,6 +49,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
 
+    /// <summary>Phiếu đã xuất PDF ra thư mục (quyết định 114).</summary>
+    public DbSet<ConsentFormPdfExport> ConsentFormPdfExports => Set<ConsentFormPdfExport>();
+
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
     public DbSet<RemoteAccessRequest> RemoteAccessRequests => Set<RemoteAccessRequest>();

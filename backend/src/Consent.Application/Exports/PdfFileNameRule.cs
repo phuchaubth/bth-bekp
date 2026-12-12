@@ -110,6 +110,14 @@ public static class PdfFileNameRule
             : new PdfFileName(null, "Tên file rỗng sau khi bỏ ký tự không hợp lệ: hãy sửa quy tắc đặt tên.");
     }
 
+    /// <summary>
+    /// Tên thư mục con chứa PDF của một mẫu phiếu khi xuất (quyết định 114): mã mẫu, ký tự Windows cấm trong tên đổi thành <c>_</c>,
+    /// hoàn thiện như tên file (bỏ dấu chấm, khoảng trắng ở cuối; thêm <c>_</c> trước tên thiết bị dành riêng). Mã rỗng sau khi làm
+    /// sạch thì dùng <c>_</c>.
+    /// </summary>
+    public static string FolderName(string? templateCode) =>
+        Finish(Clean(templateCode?.Trim() ?? string.Empty)) is { Length: > 0 } folder ? folder : "_";
+
     /// <summary>Tên file mẫu của quy tắc (dùng giá trị mẫu của từng trường) để người cấu hình xem trước.</summary>
     public static string Example(string rule) =>
         Finish(string.Concat(SegmentsOrDefault(rule).Select(s => s.Field is { } field ? field.Example : s.Literal))) + ".pdf";

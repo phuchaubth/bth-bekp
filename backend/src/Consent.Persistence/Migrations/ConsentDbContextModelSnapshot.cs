@@ -4200,6 +4200,46 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("EquipmentTransfers", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.Exports.ConsentFormPdfExport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ExportCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FirstExportedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("FormId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("LastExportedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("LastExportedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LastPath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FormId")
+                        .IsUnique();
+
+                    b.HasIndex("LastExportedByUserId");
+
+                    b.ToTable("ConsentFormPdfExports", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.Exports.ExportJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7125,6 +7165,21 @@ namespace Consent.Persistence.Migrations
                         .WithMany("Items")
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Consent.Domain.Exports.ConsentFormPdfExport", b =>
+                {
+                    b.HasOne("Consent.Domain.ConsentForms.ConsentForm", null)
+                        .WithMany()
+                        .HasForeignKey("FormId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Consent.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("LastExportedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

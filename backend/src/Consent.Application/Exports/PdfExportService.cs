@@ -4,6 +4,7 @@ using Consent.Application.ConsentForms;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Exports;
 using Consent.Domain.Settings;
 using Consent.Shared;
 
@@ -12,8 +13,9 @@ namespace Consent.Application.Exports;
 /// <summary>
 /// Xuất PDF phiếu đã ký ra một thư mục do người dùng chọn, đặt tên file theo quy tắc cấu hình (quyết định 113, thay cho gửi PDF lên
 /// EMR của quyết định 111). Máy chủ chỉ liệt kê phiếu hoàn tất kèm tên file và trả từng PDF đã ký (kiểm tra mã băm, ghi nhật ký mỗi
-/// phiếu); trình duyệt ghi file vào thư mục người dùng chọn trên máy của họ, không ghi đè file đã có. Người dùng chỉ xuất được phiếu
-/// trong phạm vi khoa của mình như khi xem phiếu.
+/// phiếu); trình duyệt ghi file vào thư mục người dùng chọn trên máy của họ, mỗi mẫu phiếu một thư mục con đặt tên theo mã mẫu, không
+/// ghi đè file đã có, rồi báo lại để máy chủ ghi nhận phiếu đã xuất (quyết định 114: lọc phiếu chưa xuất, cảnh báo khi xuất lại).
+/// Người dùng chỉ xuất được phiếu trong phạm vi khoa của mình như khi xem phiếu.
 /// </summary>
 public sealed class PdfExportService(
     ConsentFormService formService,
@@ -100,6 +102,7 @@ public sealed class PdfExportService(
                 StartOfDayUtc(to.AddDays(1)),
                 query.TemplateId,
                 query.DepartmentId,
+                query.Exported,
                 currentUser.HasPermission(Permissions.ScopeAllDepartments),
                 currentUser.DepartmentIds,
                 currentUser.UserId,
@@ -159,6 +162,50 @@ public sealed class PdfExportService(
         return new ConsentPdfFile(content, fileName);
     }
 
+    /// <summary>
+    /// Ghi nhận phiếu đã xuất ra thư mục (quyết định 114). Giao diện gọi sau khi đã ghi file vào thư mục người dùng chọn hoặc thấy
+    /// đúng file đó (cùng mã băm) đã có ở đó; tải một file lẻ không gọi. Chỉ phiếu hoàn tất có PDF đã ký, trong phạm vi người dùng.
+    /// Xuất lại thì cập nhật lần gần nhất và tăng số lần xuất. Mỗi lần tải PDF đã được ghi nhật ký (<see cref="GetFileAsync"/>) nên
+    /// ở đây không ghi thêm.
+    /// </summary>
+    public async Task<Result> MarkExportedAsync(Guid formId, MarkPdfExportedRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.UserId is not { } userId)
+        {
+            return Result.Failure(Error.Unauthorized("auth.required", "Vui lòng đăng nhập."));
+        }
+
+        var form = await formService.LoadInScopeAsync(formId, cancellationToken).ConfigureAwait(false);
+        if (form is null)
+        {
+            return Result.Failure(NotFound);
+        }
+
+        if (form.Status != ConsentFormStatus.Completed || form.SignedPdfKey is null)
+        {
+            return Result.Failure(NotSigned);
+        }
+
+        if (ConsentFormPdfExport.ValidatePath(request.Path, out var path) is { } error)
+        {
+            return Result.Failure(Error.ValidationField("path", error));
+        }
+
+        var existing = await exports.GetExportAsync(form.Id, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            exports.Add(ConsentFormPdfExport.Record(form.Id, userId, path, clock.UtcNow));
+        }
+        else
+        {
+            existing.RecordAgain(userId, path, clock.UtcNow);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success();
+    }
+
     private static PdfExportItemDto ToItem(PdfExportRecord record, string rule)
     {
         var name = record.SignedPdfSha256 is null
@@ -176,7 +223,12 @@ public sealed class PdfExportService(
             record.EncounterNo,
             name.FileName,
             name.FileName is null ? null : record.SignedPdfSha256,
-            name.Problem);
+            name.Problem,
+            PdfFileNameRule.FolderName(record.TemplateCode),
+            record.LastExportedAtUtc,
+            record.ExportCount,
+            record.LastExportedPath,
+            record.LastExportedByName);
     }
 
     private static PdfFileNameValues ValuesOf(PdfExportRecord record) =>

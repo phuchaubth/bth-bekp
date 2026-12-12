@@ -2,8 +2,10 @@ import { errorMessage } from '../../utils/formErrors'
 
 /**
  * Ghi PDF phiếu đã ký vào một thư mục trên máy người dùng (quyết định 113) bằng File System Access API: chỉ Chrome, Edge trên máy tính
- * có hàm chọn thư mục để ghi, và chỉ trên trang https. Không bao giờ ghi đè file đã có: phiếu đã có trong thư mục (cùng nội dung) thì
- * bỏ qua; tên đã có file khác thì thêm _2, _3… trước đuôi .pdf. Nhờ vậy xuất lại cùng khoảng ngày nhiều lần không sinh file trùng.
+ * có hàm chọn thư mục để ghi, và chỉ trên trang https. Mỗi mẫu phiếu một thư mục con đặt tên theo mã mẫu, chưa có thì tự tạo; các phiếu
+ * cùng mẫu chung thư mục đó (quyết định 114). Không bao giờ ghi đè file đã có: phiếu đã có trong thư mục con (cùng nội dung) thì bỏ qua;
+ * tên đã có file khác thì thêm _2, _3… trước đuôi .pdf. Nhờ vậy xuất lại cùng khoảng ngày nhiều lần không sinh file trùng. Ghi xong
+ * (hoặc thấy đúng file đã có) thì báo máy chủ ghi nhận phiếu đã xuất, kèm nơi ghi.
  */
 
 interface DirectoryPickerWindow {
@@ -26,20 +28,26 @@ export function pickFolder(): Promise<FileSystemDirectoryHandle> {
 
 export const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
-/** Một phiếu cần ghi: tên file theo quy tắc và mã băm SHA-256 của PDF đã ký. */
+/** Một phiếu cần ghi: thư mục con (mã mẫu), tên file theo quy tắc và mã băm SHA-256 của PDF đã ký. */
 export interface FolderExportJob {
   formId: string
+  folder: string
   fileName: string
   sha256: string
 }
 
-/** `written`: đã ghi file mới. `exists`: thư mục đã có file của phiếu này (cùng nội dung), không ghi lại. `failed`: lỗi. */
+/**
+ * `written`: đã ghi file mới. `exists`: thư mục đã có file của phiếu này (cùng nội dung), không ghi lại. Cả hai đã được máy chủ ghi
+ * nhận là đã xuất. `failed`: lỗi (kể cả khi đã có file nhưng máy chủ chưa ghi nhận được).
+ */
 export type FolderExportOutcome = 'written' | 'exists' | 'failed'
 
 export interface FolderExportResult {
   formId: string
   outcome: FolderExportOutcome
-  /** Tên file đã ghi hoặc đã có trong thư mục. */
+  /** Thư mục con chứa file (mã mẫu). */
+  folder: string
+  /** Tên file đã ghi hoặc đã có trong thư mục con. */
   fileName: string | null
   message: string | null
 }
@@ -80,7 +88,7 @@ function describeError(error: unknown): string {
       case 'QuotaExceededError':
         return 'Ổ đĩa không còn đủ chỗ trống.'
       case 'TypeMismatchError':
-        return 'Trong thư mục có thư mục con trùng tên file.'
+        return 'Trong thư mục có một thư mục và một file trùng tên.'
       case 'NoModificationAllowedError':
         return 'File đang được chương trình khác mở hoặc chỉ cho đọc.'
     }
@@ -114,57 +122,113 @@ async function writeFile(folder: FileSystemDirectoryHandle, name: string, conten
   }
 }
 
-async function exportOne(
-  folder: FileSystemDirectoryHandle,
-  job: FolderExportJob,
-  known: Map<string, string>,
-  download: (formId: string) => Promise<Blob>,
-  hash: (data: Blob) => Promise<string>,
-): Promise<FolderExportResult> {
-  const result = (outcome: FolderExportOutcome, fileName: string | null, message: string | null = null): FolderExportResult => ({
-    formId: job.formId,
-    outcome,
-    fileName,
-    message,
-  })
-  for (let n = 1; n <= MaxCandidates; n++) {
-    const name = candidateName(job.fileName, n)
-    // Tên file trên Windows không phân biệt hoa thường.
-    const key = name.toLocaleLowerCase('vi')
-    const current = known.has(key) ? (known.get(key) ?? null) : await existingHash(folder, name, hash)
-    if (current === job.sha256) {
-      known.set(key, current)
-      return result('exists', name)
-    }
-    if (current !== null) {
-      known.set(key, current)
-      continue
-    }
-    const content = await download(job.formId)
-    if ((await hash(content)) !== job.sha256) {
-      return result('failed', null, 'File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.')
-    }
-    await writeFile(folder, name, content)
-    known.set(key, job.sha256)
-    return result('written', name, n > 1 ? `Thư mục đã có file khác tên ${job.fileName}: ghi thành ${name}.` : null)
+/** Những gì một lượt xuất nhớ để không mở lại: thư mục con đã mở, mã băm các file đã gặp. */
+interface ExportSession {
+  root: FileSystemDirectoryHandle
+  /** Mã mẫu (chữ thường) → thư mục con. */
+  folders: Map<string, FileSystemDirectoryHandle>
+  /** `thư mục\tên file` (chữ thường) → mã băm nội dung: không đọc lại file vừa ghi. */
+  known: Map<string, string>
+  download: (formId: string) => Promise<Blob>
+  mark: (formId: string, path: string) => Promise<void>
+  hash: (data: Blob) => Promise<string>
+}
+
+/** Thư mục con của một mẫu trong thư mục đã chọn; chưa có thì tạo. Tên thư mục trên Windows không phân biệt hoa thường. */
+async function templateFolder(session: ExportSession, name: string): Promise<FileSystemDirectoryHandle> {
+  const key = name.toLocaleLowerCase('vi')
+  const opened = session.folders.get(key)
+  if (opened) {
+    return opened
   }
-  return result('failed', null, `Thư mục đã có ${MaxCandidates} file khác cùng tên ${job.fileName}.`)
+  const folder = await session.root.getDirectoryHandle(name, { create: true })
+  session.folders.set(key, folder)
+  return folder
 }
 
 /**
- * Ghi lần lượt từng phiếu vào thư mục: tìm tên trống (hoặc file đã có của chính phiếu đó, so bằng mã băm), tải PDF đã ký, kiểm tra
- * mã băm rồi ghi. `onResult` báo kết quả từng phiếu ngay khi xong; `shouldStop` được hỏi trước mỗi phiếu (người dùng bấm dừng).
+ * Báo máy chủ ghi nhận phiếu đã xuất, kèm nơi ghi tính từ thư mục đã chọn. Không ghi nhận được thì phiếu tính là lỗi (file vẫn ở
+ * trong thư mục): xuất lại phiếu đó thì file được nhận ra là đã có, chỉ ghi nhận lại.
+ */
+async function recordExport(session: ExportSession, found: FolderExportResult): Promise<FolderExportResult> {
+  try {
+    await session.mark(found.formId, `${session.root.name}\\${found.folder}\\${found.fileName}`)
+    return found
+  } catch (error) {
+    const reason = errorMessage(error).replace(/\.$/, '')
+    const where = found.outcome === 'written' ? 'Đã ghi file' : 'Thư mục đã có file'
+    return {
+      ...found,
+      outcome: 'failed',
+      message: `${where} ${found.fileName} nhưng chưa ghi nhận được là đã xuất (${reason}). Xuất lại phiếu này để ghi nhận: file đã có không bị ghi thêm.`,
+    }
+  }
+}
+
+async function exportOne(session: ExportSession, job: FolderExportJob): Promise<FolderExportResult> {
+  const result = (outcome: FolderExportOutcome, fileName: string | null, message: string | null = null): FolderExportResult => ({
+    formId: job.formId,
+    outcome,
+    folder: job.folder,
+    fileName,
+    message,
+  })
+  let folder: FileSystemDirectoryHandle
+  try {
+    folder = await templateFolder(session, job.folder)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TypeMismatchError') {
+      return result(
+        'failed',
+        null,
+        `Thư mục đã chọn có file tên ${job.folder} nên không tạo được thư mục ${job.folder}: đổi tên hoặc chuyển file đó đi rồi xuất lại.`,
+      )
+    }
+    throw error
+  }
+  const folderKey = job.folder.toLocaleLowerCase('vi')
+  for (let n = 1; n <= MaxCandidates; n++) {
+    const name = candidateName(job.fileName, n)
+    // Tên file trên Windows không phân biệt hoa thường.
+    const key = `${folderKey}\\${name.toLocaleLowerCase('vi')}`
+    const current = session.known.has(key) ? (session.known.get(key) ?? null) : await existingHash(folder, name, session.hash)
+    if (current === job.sha256) {
+      session.known.set(key, current)
+      return recordExport(session, result('exists', name))
+    }
+    if (current !== null) {
+      session.known.set(key, current)
+      continue
+    }
+    const content = await session.download(job.formId)
+    if ((await session.hash(content)) !== job.sha256) {
+      return result('failed', null, 'File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.')
+    }
+    await writeFile(folder, name, content)
+    session.known.set(key, job.sha256)
+    return recordExport(
+      session,
+      result('written', name, n > 1 ? `Thư mục ${job.folder} đã có file khác tên ${job.fileName}: ghi thành ${name}.` : null),
+    )
+  }
+  return result('failed', null, `Thư mục ${job.folder} đã có ${MaxCandidates} file khác cùng tên ${job.fileName}.`)
+}
+
+/**
+ * Ghi lần lượt từng phiếu vào thư mục con theo mẫu của thư mục đã chọn: tìm tên trống (hoặc file đã có của chính phiếu đó, so bằng mã
+ * băm), tải PDF đã ký, kiểm tra mã băm rồi ghi, rồi báo máy chủ ghi nhận (`mark`). `onResult` báo kết quả từng phiếu ngay khi xong;
+ * `shouldStop` được hỏi trước mỗi phiếu (người dùng bấm dừng).
  */
 export async function exportToFolder(
-  folder: FileSystemDirectoryHandle,
+  root: FileSystemDirectoryHandle,
   jobs: readonly FolderExportJob[],
   download: (formId: string) => Promise<Blob>,
+  mark: (formId: string, path: string) => Promise<void>,
   onResult: (result: FolderExportResult) => void,
   shouldStop: () => boolean = () => false,
   hash: (data: Blob) => Promise<string> = sha256Hex,
 ): Promise<FolderExportRun> {
-  // Tên file (chữ thường) → mã băm nội dung, của các file đã gặp trong lượt này: không đọc lại file vừa ghi.
-  const known = new Map<string, string>()
+  const session: ExportSession = { root, folders: new Map(), known: new Map(), download, mark, hash }
   const results: FolderExportResult[] = []
   for (const job of jobs) {
     if (shouldStop()) {
@@ -172,9 +236,9 @@ export async function exportToFolder(
     }
     let result: FolderExportResult
     try {
-      result = await exportOne(folder, job, known, download, hash)
+      result = await exportOne(session, job)
     } catch (error) {
-      result = { formId: job.formId, outcome: 'failed', fileName: null, message: describeError(error) }
+      result = { formId: job.formId, outcome: 'failed', folder: job.folder, fileName: null, message: describeError(error) }
       if (isFatal(error)) {
         results.push(result)
         onResult(result)

@@ -11,6 +11,7 @@ import {
   Input,
   Modal,
   Progress,
+  Segmented,
   Select,
   Table,
   Tag,
@@ -47,6 +48,27 @@ export const PDF_EXPORT_PATH = '/xuat-pdf'
 /** Phiếu xuất được: có tên file theo quy tắc và PDF đã ký. */
 const isExportable = (item: PdfExportItem) => !!item.fileName && !!item.sha256
 
+/** Lọc theo trạng thái xuất (quyết định 114); mặc định chỉ phiếu chưa xuất. */
+type ExportedView = 'false' | 'true' | 'all'
+
+const exportedViews: { value: ExportedView; label: string }[] = [
+  { value: 'false', label: 'Chưa xuất' },
+  { value: 'true', label: 'Đã xuất' },
+  { value: 'all', label: 'Tất cả' },
+]
+
+const emptyTexts: Record<ExportedView, string> = {
+  false: 'Không có phiếu hoàn tất chưa xuất trong khoảng ngày này.',
+  true: 'Không có phiếu đã xuất trong khoảng ngày này.',
+  all: 'Không có phiếu hoàn tất trong khoảng ngày này.',
+}
+
+/** Số phiếu tối đa liệt kê trong hộp xác nhận xuất lại. */
+const MaxListedReexports = 10
+
+/** Nơi ghi file của phiếu trong thư mục đã chọn (chữ thường: Windows không phân biệt hoa thường). */
+const pathKey = (item: PdfExportItem) => `${item.folder}\\${item.fileName ?? ''}`.toLocaleLowerCase('vi')
+
 /** Xem trước tên file của quy tắc đang sửa: thay mỗi trường bằng giá trị mẫu (máy chủ kiểm tra quy tắc khi lưu). */
 function previewName(rule: string, placeholders: PdfFileNameRule['placeholders']): string {
   const examples = new Map(placeholders.map((p) => [p.token.toLowerCase(), p.example]))
@@ -65,7 +87,8 @@ interface ExportRun {
 /**
  * Quyết định 113 (thay gửi PDF lên EMR của quyết định 111): xuất PDF phiếu đã ký ra một thư mục người dùng chọn, tên file theo quy
  * tắc cấu hình. Lọc phiếu hoàn tất theo ngày, mẫu, khoa; chọn thư mục rồi xuất hàng loạt. File đã có của cùng phiếu không ghi lại, tên
- * trùng với file khác thì thêm _2, _3…
+ * trùng với file khác thì thêm _2, _3… Quyết định 114: mỗi mẫu một thư mục con đặt tên theo mã mẫu; máy chủ ghi nhận phiếu đã xuất,
+ * mặc định chỉ hiện phiếu chưa xuất; chọn cả phiếu đã xuất thì hỏi trước khi xuất lại.
  */
 export function PdfExportPage() {
   const { user, hasPermission } = useAuth()
@@ -77,10 +100,11 @@ export function PdfExportPage() {
   const myDepartments = accountDepartments(user)
   const templates = useConsentTemplates(true, hasPermission(Permissions.TemplatesRead))
   const departments = useDepartments(false)
-  const [filter, setFilter] = useState<PdfExportFilter>({})
+  const [filter, setFilter] = useState<PdfExportFilter>({ exported: 'false' })
   // null: chọn mọi phiếu xuất được của danh sách (mặc định); đổi bộ lọc thì chọn lại tất cả.
   const [selected, setSelected] = useState<string[] | null>(null)
   const [run, setRun] = useState<ExportRun | null>(null)
+  const [confirmingReexport, setConfirmingReexport] = useState(false)
   const [editingRule, setEditingRule] = useState(false)
   const stopRef = useRef(false)
   const list = usePdfExportList(filter)
@@ -92,14 +116,16 @@ export function PdfExportPage() {
   const exportable = items.filter(isExportable)
   const chosenIds = new Set(selected ?? exportable.map((item) => item.formId))
   const chosen = exportable.filter((item) => chosenIds.has(item.formId))
+  const reexports = chosen.filter((item) => item.lastExportedAtUtc)
   const problems = items.length - exportable.length
+  const view: ExportedView = filter.exported ?? 'all'
 
-  // Tên trùng trong danh sách (Windows không phân biệt hoa thường): khi xuất, file sau được thêm _2, _3…
+  // Tên trùng trong cùng thư mục con (Windows không phân biệt hoa thường): khi xuất, file sau được thêm _2, _3…
   const duplicateNames = useMemo(() => {
     const counts = new Map<string, number>()
     for (const item of items) {
       if (item.fileName) {
-        const key = item.fileName.toLocaleLowerCase('vi')
+        const key = pathKey(item)
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
     }
@@ -117,9 +143,8 @@ export function PdfExportPage() {
     onError: (error) => message.error(errorMessage(error)),
   })
 
-  // Gọi từ sự kiện bấm nút: trình duyệt chỉ mở hộp chọn thư mục khi người dùng vừa thao tác.
-  const start = async () => {
-    const targets = chosen
+  // Gọi thẳng từ sự kiện bấm nút: trình duyệt chỉ mở hộp chọn thư mục khi người dùng vừa thao tác.
+  const start = async (targets: PdfExportItem[]) => {
     let folder: FileSystemDirectoryHandle
     try {
       folder = await pickFolder()
@@ -134,8 +159,9 @@ export function PdfExportPage() {
     setRun({ folderName: folder.name, items: targets, results, running: true, stopping: false, stoppedReason: null })
     const outcome = await exportToFolder(
       folder,
-      targets.map((item) => ({ formId: item.formId, fileName: item.fileName ?? '', sha256: item.sha256 ?? '' })),
+      targets.map((item) => ({ formId: item.formId, folder: item.folder, fileName: item.fileName ?? '', sha256: item.sha256 ?? '' })),
       (formId) => pdfExportApi.file(formId),
+      (formId, path) => pdfExportApi.markExported(formId, path),
       (result) => {
         results.set(result.formId, result)
         setRun((current) => (current ? { ...current, results: new Map(results) } : current))
@@ -143,6 +169,18 @@ export function PdfExportPage() {
       () => stopRef.current,
     )
     setRun((current) => (current ? { ...current, running: false, stopping: false, stoppedReason: outcome.stoppedReason } : current))
+    // Danh sách tải lại với trạng thái đã xuất mới (lọc "Chưa xuất" thì phiếu vừa xuất không còn trong danh sách).
+    setSelected(null)
+    void queryClient.invalidateQueries({ queryKey: pdfExportKeys.lists() })
+  }
+
+  // Chọn cả phiếu đã xuất: hỏi trước (xuất lại hay chỉ xuất phiếu chưa xuất).
+  const exportChosen = () => {
+    if (reexports.length > 0) {
+      setConfirmingReexport(true)
+    } else {
+      void start(chosen)
+    }
   }
 
   const columns: TableColumnsType<PdfExportItem> = [
@@ -172,13 +210,18 @@ export function PdfExportPage() {
     {
       title: 'Tên file',
       key: 'fileName',
-      width: 280,
+      width: 300,
       render: (_, item) =>
         item.fileName ? (
           <Flex vertical align="start">
-            <Typography.Text style={{ wordBreak: 'break-all' }}>{item.fileName}</Typography.Text>
-            {duplicateNames.has(item.fileName.toLocaleLowerCase('vi')) && (
-              <Tooltip title="Nhiều phiếu cùng tên file: khi xuất, file sau được thêm _2, _3… vào cuối tên.">
+            <Typography.Text style={{ wordBreak: 'break-all' }}>
+              <Typography.Text type="secondary" title={`Thư mục ${item.folder} (mã mẫu) trong thư mục bạn chọn`}>
+                {`${item.folder}\\`}
+              </Typography.Text>
+              {item.fileName}
+            </Typography.Text>
+            {duplicateNames.has(pathKey(item)) && (
+              <Tooltip title="Nhiều phiếu cùng tên file trong cùng thư mục mẫu: khi xuất, file sau được thêm _2, _3… vào cuối tên.">
                 <Tag color="warning">Trùng tên</Tag>
               </Tooltip>
             )}
@@ -190,6 +233,32 @@ export function PdfExportPage() {
               {item.problem}
             </Typography.Text>
           </Flex>
+        ),
+    },
+    {
+      title: 'Đã xuất',
+      key: 'exported',
+      width: 150,
+      render: (_, item) =>
+        item.lastExportedAtUtc ? (
+          <Tooltip
+            title={
+              <>
+                Lần gần nhất: {formatDateTime(item.lastExportedAtUtc)}
+                {item.lastExportedByName && `, ${item.lastExportedByName}`}
+                {item.lastExportedPath && <div style={{ wordBreak: 'break-all' }}>{item.lastExportedPath}</div>}
+              </>
+            }
+          >
+            <Flex vertical align="start">
+              <Tag color="success">{item.exportCount > 1 ? `Đã xuất ${item.exportCount} lần` : 'Đã xuất'}</Tag>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {formatDateTime(item.lastExportedAtUtc)}
+              </Typography.Text>
+            </Flex>
+          </Tooltip>
+        ) : (
+          <Tag>Chưa xuất</Tag>
         ),
     },
     { title: 'Hoàn tất', dataIndex: 'completedAtUtc', width: 130, render: (value: string) => formatDateTime(value) },
@@ -218,7 +287,7 @@ export function PdfExportPage() {
             type="text"
             icon={<DownloadOutlined />}
             aria-label={`Tải PDF phiếu ${item.formNo}`}
-            title="Tải riêng file này về thư mục tải xuống"
+            title="Tải riêng file này về thư mục tải xuống (không tính là đã xuất)"
             loading={download.isPending && download.variables?.formId === item.formId}
             onClick={() => download.mutate(item)}
           />
@@ -231,16 +300,17 @@ export function PdfExportPage() {
       <PageHeader
         title="Xuất PDF phiếu"
         extra={
-          <Button type="primary" icon={<FolderOpenOutlined />} disabled={!supported || chosen.length === 0} onClick={() => void start()}>
+          <Button type="primary" icon={<FolderOpenOutlined />} disabled={!supported || chosen.length === 0} onClick={exportChosen}>
             {chosen.length > 0 ? `Chọn thư mục và xuất ${chosen.length} phiếu` : 'Chọn thư mục và xuất'}
           </Button>
         }
       />
       <Card>
         <Typography.Paragraph type="secondary">
-          Xuất PDF đã ký của các phiếu hoàn tất ra một thư mục trên máy (ví dụ thư mục để đưa vào hồ sơ bệnh án của HIS), tên file theo
-          quy tắc đặt tên. Phiếu đã có trong thư mục từ lần xuất trước thì bỏ qua; tên trùng với file khác thì thêm _2, _3… File cũ không bị
-          ghi đè.
+          Xuất PDF đã ký của các phiếu hoàn tất ra một thư mục trên máy (ví dụ thư mục để đưa vào hồ sơ bệnh án của HIS): mỗi mẫu phiếu một
+          thư mục con đặt tên theo mã mẫu (tự tạo khi chưa có), tên file theo quy tắc đặt tên. Mặc định chỉ hiện phiếu chưa xuất; chọn cả
+          phiếu đã xuất thì phần mềm hỏi lại trước khi xuất. Phiếu đã có trong thư mục từ lần xuất trước thì bỏ qua; tên trùng với file khác
+          thì thêm _2, _3… File cũ không bị ghi đè.
         </Typography.Paragraph>
         <Flex gap={8} wrap align="center" style={{ marginBottom: 16 }}>
           <Typography.Text>
@@ -269,6 +339,12 @@ export function PdfExportPage() {
           />
         )}
         <Flex gap={12} wrap align="center" style={{ marginBottom: 16 }}>
+          <Segmented<ExportedView>
+            aria-label="Trạng thái xuất"
+            value={view}
+            options={exportedViews}
+            onChange={(value) => changeFilter({ exported: value === 'all' ? undefined : value })}
+          />
           <DatePicker.RangePicker
             format="DD/MM/YYYY"
             placeholder={['Hoàn tất từ ngày', 'Đến ngày']}
@@ -328,8 +404,8 @@ export function PdfExportPage() {
           columns={columns}
           dataSource={items}
           loading={list.isPending}
-          scroll={{ x: 1250 }}
-          locale={{ emptyText: 'Không có phiếu hoàn tất trong khoảng ngày này.' }}
+          scroll={{ x: 1450 }}
+          locale={{ emptyText: emptyTexts[view] }}
           pagination={{ defaultPageSize: 50, showSizeChanger: true, pageSizeOptions: [50, 100, 200, 500], showTotal: (total) => `${total} phiếu` }}
           rowSelection={{
             selectedRowKeys: [...chosenIds],
@@ -339,6 +415,17 @@ export function PdfExportPage() {
           }}
         />
       </Card>
+      {confirmingReexport && (
+        <ReexportModal
+          chosen={chosen}
+          reexports={reexports}
+          onCancel={() => setConfirmingReexport(false)}
+          onExport={(targets) => {
+            setConfirmingReexport(false)
+            void start(targets)
+          }}
+        />
+      )}
       {run && (
         <ExportModal
           run={run}
@@ -362,6 +449,71 @@ export function PdfExportPage() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * Hỏi trước khi xuất lại phiếu đã xuất (quyết định 114): chỉ xuất phiếu chưa xuất, hoặc xuất lại cả phiếu đã xuất. Các nút gọi xuất
+ * ngay trong sự kiện bấm để trình duyệt mở được hộp chọn thư mục.
+ */
+function ReexportModal({
+  chosen,
+  reexports,
+  onCancel,
+  onExport,
+}: {
+  chosen: PdfExportItem[]
+  reexports: PdfExportItem[]
+  onCancel: () => void
+  onExport: (targets: PdfExportItem[]) => void
+}) {
+  const fresh = chosen.filter((item) => !item.lastExportedAtUtc)
+  const listed = reexports.slice(0, MaxListedReexports)
+  return (
+    <Modal
+      open
+      width={640}
+      title="Xuất lại phiếu đã xuất?"
+      onCancel={onCancel}
+      mask={{ closable: false }}
+      destroyOnHidden
+      footer={[
+        <Button key="cancel" onClick={onCancel}>
+          Hủy
+        </Button>,
+        fresh.length > 0 && (
+          <Button key="fresh" type="primary" onClick={() => onExport(fresh)}>
+            Chỉ xuất {fresh.length} phiếu chưa xuất
+          </Button>
+        ),
+        <Button key="all" danger type={fresh.length > 0 ? 'default' : 'primary'} onClick={() => onExport(chosen)}>
+          Xuất lại cả {chosen.length} phiếu
+        </Button>,
+      ]}
+    >
+      <Alert
+        type="warning"
+        showIcon
+        title={`${reexports.length} trong ${chosen.length} phiếu đã chọn đã xuất ra thư mục trước đây.`}
+        description="Xuất lại vào thư mục khác sẽ có thêm một bản file của phiếu đó. Thư mục đã có đúng file của phiếu thì phần mềm bỏ qua, không ghi trùng."
+        style={{ marginBottom: 16 }}
+      />
+      <Flex vertical gap={4}>
+        {listed.map((item) => (
+          <Typography.Text key={item.formId}>
+            {item.formNo} · {item.patientName}
+            <Typography.Text type="secondary">
+              {' '}
+              — đã xuất {item.exportCount > 1 ? `${item.exportCount} lần, lần gần nhất ` : ''}
+              {formatDateTime(item.lastExportedAtUtc!)}
+            </Typography.Text>
+          </Typography.Text>
+        ))}
+        {reexports.length > listed.length && (
+          <Typography.Text type="secondary">… và {reexports.length - listed.length} phiếu đã xuất khác.</Typography.Text>
+        )}
+      </Flex>
+    </Modal>
   )
 }
 
@@ -397,7 +549,12 @@ function ExportModal({ run, onStop, onClose }: { run: ExportRun; onStop: () => v
           <Flex vertical align="start">
             <Flex gap={4} wrap align="center">
               <Tag color={tag.color}>{tag.label}</Tag>
-              {result.fileName && <Typography.Text style={{ wordBreak: 'break-all' }}>{result.fileName}</Typography.Text>}
+              {result.fileName && (
+                <Typography.Text style={{ wordBreak: 'break-all' }}>
+                  <Typography.Text type="secondary">{`${result.folder}\\`}</Typography.Text>
+                  {result.fileName}
+                </Typography.Text>
+              )}
             </Flex>
             {result.message && (
               <Typography.Text type={result.outcome === 'failed' ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>

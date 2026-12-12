@@ -5,73 +5,146 @@ import { candidateName, canPickFolder, exportToFolder, sha256Hex, type FolderExp
 
 // "Mã băm" trong test là chính nội dung file (hàm băm được truyền vào), để dễ đọc.
 const hash = (data: Blob) => data.text()
-const job = (formId: string, fileName: string): FolderExportJob => ({ formId, fileName, sha256: `pdf-${formId}` })
+const job = (formId: string, fileName: string, folder = 'CK-01'): FolderExportJob => ({ formId, folder, fileName, sha256: `pdf-${formId}` })
 
-function run(folder: FakeFolder, jobs: FolderExportJob[], options: { download?: (formId: string) => Promise<Blob>; shouldStop?: () => boolean } = {}) {
-  const download = vi.fn(options.download ?? (async (formId: string) => new Blob([`pdf-${formId}`])))
-  const reported: FolderExportResult[] = []
-  const promise = exportToFolder(folder.handle, jobs, download, (result) => reported.push(result), options.shouldStop, hash)
-  return { download, reported, promise }
+interface RunOptions {
+  download?: (formId: string) => Promise<Blob>
+  mark?: (formId: string, path: string) => Promise<void>
+  shouldStop?: () => boolean
 }
 
-describe('Xuất PDF ra thư mục (quyết định 113)', () => {
-  it('ghi file mới; phiếu đã có file cùng nội dung thì bỏ qua; tên đã có file khác thì thêm _2, không ghi đè', async () => {
+function run(folder: FakeFolder, jobs: FolderExportJob[], options: RunOptions = {}) {
+  const download = vi.fn(options.download ?? (async (formId: string) => new Blob([`pdf-${formId}`])))
+  const mark = vi.fn(options.mark ?? (async () => undefined))
+  const reported: FolderExportResult[] = []
+  const promise = exportToFolder(folder.handle, jobs, download, mark, (result) => reported.push(result), options.shouldStop, hash)
+  return { download, mark, reported, promise }
+}
+
+describe('Xuất PDF ra thư mục (quyết định 113, 114)', () => {
+  it('mỗi mẫu một thư mục con theo mã mẫu (tự tạo); phiếu đã có file thì bỏ qua; tên đã có file khác thì thêm _2; ghi nhận từng phiếu', async () => {
     const folder = new FakeFolder({
-      // Lần xuất trước đã ghi phiếu f-1 (tên khác hoa thường vẫn là cùng file trên Windows).
-      'tn0001-yt0001.pdf': 'pdf-f-1',
+      // Lần xuất trước đã ghi phiếu f-1 (tên khác hoa thường vẫn là cùng thư mục, cùng file trên Windows).
+      'ck-01\\tn0001-yt0001.pdf': 'pdf-f-1',
       // File khác (không phải của phiếu f-2) trùng tên.
-      'TN0002-YT0002.pdf': 'file khác',
+      'CK-01\\TN0002-YT0002.pdf': 'file khác',
     })
-    const { download, reported, promise } = run(folder, [
+    const jobs = [
       job('f-1', 'TN0001-YT0001.pdf'),
       job('f-2', 'TN0002-YT0002.pdf'),
-      job('f-3', 'TN0003-YT0003.pdf'),
-      // Hai phiếu cùng lượt tiếp nhận: cùng tên theo quy tắc.
+      job('f-3', 'TN0003-YT0003.pdf', 'TN-01'),
+      // Hai phiếu cùng mẫu, cùng lượt tiếp nhận: cùng tên theo quy tắc.
       job('f-4', 'TN0004-YT0004.pdf'),
       job('f-5', 'TN0004-YT0004.pdf'),
-    ])
+      // Cùng tên file nhưng mẫu khác: thư mục khác, không phải thêm _2.
+      job('f-6', 'TN0004-YT0004.pdf', 'TN-01'),
+    ]
+    const { download, mark, reported, promise } = run(folder, jobs)
     const outcome = await promise
 
     expect(outcome.stoppedReason).toBeNull()
-    expect(outcome.results.map((r) => [r.formId, r.outcome, r.fileName])).toEqual([
-      ['f-1', 'exists', 'TN0001-YT0001.pdf'],
-      ['f-2', 'written', 'TN0002-YT0002_2.pdf'],
-      ['f-3', 'written', 'TN0003-YT0003.pdf'],
-      ['f-4', 'written', 'TN0004-YT0004.pdf'],
-      ['f-5', 'written', 'TN0004-YT0004_2.pdf'],
+    expect(outcome.results.map((r) => [r.formId, r.outcome, r.folder, r.fileName])).toEqual([
+      ['f-1', 'exists', 'CK-01', 'TN0001-YT0001.pdf'],
+      ['f-2', 'written', 'CK-01', 'TN0002-YT0002_2.pdf'],
+      ['f-3', 'written', 'TN-01', 'TN0003-YT0003.pdf'],
+      ['f-4', 'written', 'CK-01', 'TN0004-YT0004.pdf'],
+      ['f-5', 'written', 'CK-01', 'TN0004-YT0004_2.pdf'],
+      ['f-6', 'written', 'TN-01', 'TN0004-YT0004.pdf'],
     ])
-    expect(outcome.results[1].message).toBe('Thư mục đã có file khác tên TN0002-YT0002.pdf: ghi thành TN0002-YT0002_2.pdf.')
+    expect(outcome.results[1].message).toBe('Thư mục CK-01 đã có file khác tên TN0002-YT0002.pdf: ghi thành TN0002-YT0002_2.pdf.')
     expect(reported).toEqual(outcome.results)
     // Phiếu đã có trong thư mục không tải lại; file khác giữ nguyên.
-    expect(download.mock.calls.map(([formId]) => formId)).toEqual(['f-2', 'f-3', 'f-4', 'f-5'])
-    expect(folder.files.get('TN0002-YT0002.pdf')).toBe('file khác')
-    expect(folder.files.get('TN0002-YT0002_2.pdf')).toBe('pdf-f-2')
-    expect(folder.files.get('TN0004-YT0004_2.pdf')).toBe('pdf-f-5')
-
-    // Xuất lại cùng danh sách: mọi phiếu đã có, không tải, không ghi thêm file nào.
-    const again = run(folder, [
-      job('f-1', 'TN0001-YT0001.pdf'),
-      job('f-2', 'TN0002-YT0002.pdf'),
-      job('f-3', 'TN0003-YT0003.pdf'),
-      job('f-4', 'TN0004-YT0004.pdf'),
-      job('f-5', 'TN0004-YT0004.pdf'),
+    expect(download.mock.calls.map(([formId]) => formId)).toEqual(['f-2', 'f-3', 'f-4', 'f-5', 'f-6'])
+    expect(folder.tree()).toEqual({
+      'ck-01\\tn0001-yt0001.pdf': 'pdf-f-1',
+      'ck-01\\TN0002-YT0002.pdf': 'file khác',
+      'ck-01\\TN0002-YT0002_2.pdf': 'pdf-f-2',
+      'ck-01\\TN0004-YT0004.pdf': 'pdf-f-4',
+      'ck-01\\TN0004-YT0004_2.pdf': 'pdf-f-5',
+      'TN-01\\TN0003-YT0003.pdf': 'pdf-f-3',
+      'TN-01\\TN0004-YT0004.pdf': 'pdf-f-6',
+    })
+    // Máy chủ ghi nhận mọi phiếu đã có file trong thư mục, kèm nơi ghi tính từ thư mục đã chọn.
+    expect(mark.mock.calls).toEqual([
+      ['f-1', 'PDF phiếu\\CK-01\\TN0001-YT0001.pdf'],
+      ['f-2', 'PDF phiếu\\CK-01\\TN0002-YT0002_2.pdf'],
+      ['f-3', 'PDF phiếu\\TN-01\\TN0003-YT0003.pdf'],
+      ['f-4', 'PDF phiếu\\CK-01\\TN0004-YT0004.pdf'],
+      ['f-5', 'PDF phiếu\\CK-01\\TN0004-YT0004_2.pdf'],
+      ['f-6', 'PDF phiếu\\TN-01\\TN0004-YT0004.pdf'],
     ])
+
+    // Xuất lại cùng danh sách: mọi phiếu đã có, không tải, không ghi thêm file nào; vẫn ghi nhận lại.
+    const again = run(folder, jobs)
     const second = await again.promise
-    expect(second.results.map((r) => [r.outcome, r.fileName])).toEqual([
-      ['exists', 'TN0001-YT0001.pdf'],
-      ['exists', 'TN0002-YT0002_2.pdf'],
-      ['exists', 'TN0003-YT0003.pdf'],
-      ['exists', 'TN0004-YT0004.pdf'],
-      ['exists', 'TN0004-YT0004_2.pdf'],
+    expect(second.results.map((r) => [r.outcome, r.folder, r.fileName])).toEqual([
+      ['exists', 'CK-01', 'TN0001-YT0001.pdf'],
+      ['exists', 'CK-01', 'TN0002-YT0002_2.pdf'],
+      ['exists', 'TN-01', 'TN0003-YT0003.pdf'],
+      ['exists', 'CK-01', 'TN0004-YT0004.pdf'],
+      ['exists', 'CK-01', 'TN0004-YT0004_2.pdf'],
+      ['exists', 'TN-01', 'TN0004-YT0004.pdf'],
     ])
     expect(again.download).not.toHaveBeenCalled()
-    expect(folder.written).toHaveLength(4)
-    expect(folder.files.size).toBe(6)
+    expect(again.mark).toHaveBeenCalledTimes(6)
+    expect(folder.written).toHaveLength(5)
+    expect(Object.keys(folder.tree())).toHaveLength(7)
   })
 
-  it('file tải về không khớp mã băm của PDF đã ký, hoặc máy chủ báo lỗi: báo lỗi phiếu đó, không ghi, xuất tiếp phiếu sau', async () => {
+  it('thư mục đã chọn có file trùng tên thư mục của mẫu: báo lỗi các phiếu của mẫu đó, xuất tiếp mẫu khác', async () => {
+    const folder = new FakeFolder({ 'CK-01': 'file không đuôi' })
+    const { mark, promise } = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf', 'TN-01')])
+    const outcome = await promise
+
+    expect(outcome.stoppedReason).toBeNull()
+    expect(outcome.results).toEqual([
+      {
+        formId: 'f-1',
+        outcome: 'failed',
+        folder: 'CK-01',
+        fileName: null,
+        message: 'Thư mục đã chọn có file tên CK-01 nên không tạo được thư mục CK-01: đổi tên hoặc chuyển file đó đi rồi xuất lại.',
+      },
+      { formId: 'f-2', outcome: 'written', folder: 'TN-01', fileName: 'B.pdf', message: null },
+    ])
+    expect(mark.mock.calls.map(([formId]) => formId)).toEqual(['f-2'])
+    expect(folder.tree()).toEqual({ 'CK-01': 'file không đuôi', 'TN-01\\B.pdf': 'pdf-f-2' })
+  })
+
+  it('máy chủ không ghi nhận được: phiếu tính là lỗi, file vẫn trong thư mục; xuất lại thì nhận ra file đã có và ghi nhận lại', async () => {
     const folder = new FakeFolder()
-    const { reported, promise } = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf'), job('f-3', 'C.pdf')], {
+    const failing = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf')], {
+      mark: async (formId) => {
+        if (formId === 'f-1') {
+          throw new ApiError('Hệ thống đang bảo trì.', 503)
+        }
+      },
+    })
+    const first = await failing.promise
+
+    expect(first.results).toEqual([
+      {
+        formId: 'f-1',
+        outcome: 'failed',
+        folder: 'CK-01',
+        fileName: 'A.pdf',
+        message: 'Đã ghi file A.pdf nhưng chưa ghi nhận được là đã xuất (Hệ thống đang bảo trì). Xuất lại phiếu này để ghi nhận: file đã có không bị ghi thêm.',
+      },
+      { formId: 'f-2', outcome: 'written', folder: 'CK-01', fileName: 'B.pdf', message: null },
+    ])
+    expect(folder.tree()).toEqual({ 'CK-01\\A.pdf': 'pdf-f-1', 'CK-01\\B.pdf': 'pdf-f-2' })
+
+    const again = run(folder, [job('f-1', 'A.pdf')])
+    const second = await again.promise
+    expect(second.results.map((r) => [r.outcome, r.fileName])).toEqual([['exists', 'A.pdf']])
+    expect(again.download).not.toHaveBeenCalled()
+    expect(again.mark).toHaveBeenCalledWith('f-1', 'PDF phiếu\\CK-01\\A.pdf')
+    expect(folder.written).toEqual(['CK-01\\A.pdf', 'CK-01\\B.pdf'])
+  })
+
+  it('file tải về không khớp mã băm của PDF đã ký, hoặc máy chủ báo lỗi: báo lỗi phiếu đó, không ghi, không ghi nhận, xuất tiếp phiếu sau', async () => {
+    const folder = new FakeFolder()
+    const { mark, reported, promise } = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf'), job('f-3', 'C.pdf')], {
       download: async (formId) => {
         if (formId === 'f-1') {
           return new Blob(['bị sửa'])
@@ -86,23 +159,31 @@ describe('Xuất PDF ra thư mục (quyết định 113)', () => {
 
     expect(outcome.stoppedReason).toBeNull()
     expect(reported).toEqual([
-      { formId: 'f-1', outcome: 'failed', fileName: null, message: 'File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.' },
-      { formId: 'f-2', outcome: 'failed', fileName: null, message: 'PDF đã ký của phiếu không đọc được.' },
-      { formId: 'f-3', outcome: 'written', fileName: 'C.pdf', message: null },
+      {
+        formId: 'f-1',
+        outcome: 'failed',
+        folder: 'CK-01',
+        fileName: null,
+        message: 'File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.',
+      },
+      { formId: 'f-2', outcome: 'failed', folder: 'CK-01', fileName: null, message: 'PDF đã ký của phiếu không đọc được.' },
+      { formId: 'f-3', outcome: 'written', folder: 'CK-01', fileName: 'C.pdf', message: null },
     ])
-    expect([...folder.files.keys()]).toEqual(['C.pdf'])
+    expect(folder.tree()).toEqual({ 'CK-01\\C.pdf': 'pdf-f-3' })
+    expect(mark.mock.calls.map(([formId]) => formId)).toEqual(['f-3'])
   })
 
   it('trình duyệt không cho ghi vào thư mục (thu hồi quyền): dừng cả lượt, báo lý do', async () => {
     const folder = new FakeFolder()
     folder.writeError = new DOMException('denied', 'NotAllowedError')
-    const { download, promise } = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf')])
+    const { download, mark, promise } = run(folder, [job('f-1', 'A.pdf'), job('f-2', 'B.pdf')])
     const outcome = await promise
 
     expect(outcome.results).toHaveLength(1)
     expect(outcome.results[0]).toMatchObject({ formId: 'f-1', outcome: 'failed' })
     expect(outcome.stoppedReason).toBe('Trình duyệt không cho ghi vào thư mục này (chưa cấp hoặc đã thu hồi quyền). Chọn lại thư mục rồi xuất tiếp.')
     expect(download).toHaveBeenCalledTimes(1)
+    expect(mark).not.toHaveBeenCalled()
   })
 
   it('ổ đĩa đầy: báo lỗi từng phiếu bằng lời dễ hiểu', async () => {
@@ -128,7 +209,7 @@ describe('Xuất PDF ra thư mục (quyết định 113)', () => {
 
     expect(outcome.stoppedReason).toBeNull()
     expect(reported.map((r) => r.formId)).toEqual(['f-1'])
-    expect([...folder.files.keys()]).toEqual(['A.pdf'])
+    expect(folder.tree()).toEqual({ 'CK-01\\A.pdf': 'pdf-f-1' })
   })
 
   it('tên thứ n của file: thêm _n trước đuôi .pdf', () => {
