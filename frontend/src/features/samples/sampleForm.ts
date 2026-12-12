@@ -197,6 +197,31 @@ export function valuesFromCard(card: CccdCard): Partial<SampleFormValues> {
   }
 }
 
+/** Trạng thái điều hướng sang trang lập phiếu để lập phiếu mới từ một phiếu đã quá hạn, đã thu hồi (quyết định 119). */
+export interface SampleCopyState {
+  copyOf: string
+}
+
+/** Mã phiếu cần chép sang phiếu mới, nếu trang lập phiếu được mở bằng nút Lập phiếu mới từ phiếu này. */
+export function copyOfState(state: unknown): string | null {
+  const copyOf = typeof state === 'object' && state !== null ? (state as Partial<SampleCopyState>).copyOf : undefined
+  return typeof copyOf === 'string' && copyOf ? copyOf : null
+}
+
+/** Lý do phiếu không sửa được (trang sửa phiếu), theo trạng thái. */
+export function editBlockedReason(registration: SampleRegistration): string {
+  switch (registration.status) {
+    case 'Cancelled':
+      return 'Phiếu đã thu hồi, không sửa được.'
+    case 'Received':
+      return 'Bệnh viện đã nhận mẫu, phiếu không sửa được.'
+    case 'Expired':
+      return 'Phiếu đã quá hạn nhận mẫu, không sửa được. Lập phiếu mới nếu vẫn gửi mẫu.'
+    default:
+      return 'Phiếu này không sửa được bằng tài khoản đang đăng nhập.'
+  }
+}
+
 /** Lý do tài khoản chưa lập được phiếu (chưa gắn đơn vị, đơn vị ngưng dùng), hoặc null nếu lập được hoặc không phải tài khoản đơn vị. */
 export function registerBlockedReason(context: SampleContext | undefined): string | null {
   if (!context || context.canRegister || context.canReadAll) {

@@ -8,8 +8,9 @@ using Consent.Shared;
 namespace Consent.Application.SampleRegistrations;
 
 /// <summary>
-/// Danh mục đơn vị gửi mẫu (quyết định 118): bộ phận nhận mẫu (<see cref="Permissions.SamplesManage"/>) thêm, sửa, ngưng dùng; bệnh
-/// viện xem để lọc, xuất theo đơn vị; quản trị người dùng xem để gắn tài khoản với đơn vị. Không xóa (phiếu đã lập vẫn ghi đơn vị).
+/// Danh mục đơn vị gửi mẫu (quyết định 118): người quản lý (<see cref="Permissions.SamplesManage"/>) thêm, sửa, ngưng dùng; bệnh
+/// viện (xem, nhận mẫu) xem để lọc, xuất theo đơn vị; quản trị người dùng xem để gắn tài khoản với đơn vị. Không xóa (phiếu đã lập
+/// vẫn ghi đơn vị).
 /// </summary>
 public sealed class SampleUnitService(
     ISampleUnitRepository units,
@@ -25,6 +26,7 @@ public sealed class SampleUnitService(
     private bool CanList =>
         currentUser.HasPermission(Permissions.SamplesManage)
         || currentUser.HasPermission(Permissions.SamplesRead)
+        || currentUser.HasPermission(Permissions.SamplesReceive)
         || currentUser.HasPermission(Permissions.UsersRead)
         || currentUser.HasPermission(Permissions.UsersManage);
 

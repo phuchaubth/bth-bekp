@@ -23,7 +23,7 @@
 15. [Chấm công](#cham-cong): công của tôi (xác nhận công hằng ngày, đề nghị sửa công); người chấm công khoa/phòng ghi bảng chấm công theo nửa ngày, gửi Phòng TCCB; Phòng TCCB duyệt, trả lại, xuất Excel theo mẫu bảng chấm công; danh mục ký hiệu, ngày lễ, kỳ chấm công; điểm danh vào/ra; [lịch trực](#lich-truc) (khoa lập, Phòng KHTH duyệt, tự điền vào bảng chấm công, đổi trực, lịch trực toàn viện); [làm thêm giờ](#lam-them-gio) (khoa lập đề nghị, Trưởng khoa duyệt, giờ tính theo điểm danh, bảng tổng hợp in PDF có chỗ ký, xuất Excel)
 16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
 17. [Trình ký văn bản](#trinh-ky): lãnh đạo giao soạn văn bản có hạn, người soạn đính kèm bản thảo và trình ký theo thứ tự người ký, đồng ý hoặc trả lại, đính kèm bản đã ký từng bước, văn thư ghi số và ban hành, sổ văn bản đã ban hành, nhật ký các mốc thời gian
-18. [Gửi mẫu cận lâm sàng](#gui-mau-cls): đơn vị gửi mẫu (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu, trên máy tính, máy tính bảng, điện thoại; in phiếu theo mẫu, xuất danh sách ra Excel; bệnh viện xem theo đơn vị gửi mẫu, quản lý đơn vị và tài khoản của đơn vị
+18. [Gửi mẫu cận lâm sàng](#gui-mau-cls): đơn vị gửi mẫu (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu, trên máy tính, máy tính bảng, điện thoại; in phiếu theo mẫu, thu hồi phiếu, xuất danh sách ra Excel, PDF; bệnh viện nhận mẫu theo phiếu còn hạn (mặc định 24 giờ kể từ lúc lập), xem theo đơn vị gửi mẫu, quản lý đơn vị, hạn nhận mẫu và tài khoản của đơn vị
 19. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
@@ -1226,7 +1226,7 @@ Thêm người dùng:
 5. Nhập **Mật khẩu ban đầu** (theo quy tắc mật khẩu ở mục 1.2). Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.
 6. Bấm **Lưu**. Báo tên đăng nhập và mật khẩu ban đầu cho người dùng theo cách an toàn.
 
-Tài khoản cho **đơn vị gửi mẫu cận lâm sàng** (người ngoài bệnh viện) tạo cũng ở đây, với vai trò **Đơn vị gửi mẫu CLS** và ô **Đơn vị gửi mẫu** thay cho khoa/phòng: xem mục 18.7.
+Tài khoản cho **đơn vị gửi mẫu cận lâm sàng** (người ngoài bệnh viện) tạo cũng ở đây, với vai trò **Đơn vị gửi mẫu CLS** và ô **Đơn vị gửi mẫu** thay cho khoa/phòng: xem mục 18.8.
 
 <img src="huong-dan-su-dung/91-them-nguoi-dung.png" alt="Hộp thêm người dùng" width="620">
 
@@ -1312,7 +1312,7 @@ Mã vai trò được tạo tự động từ tên, bắt đầu bằng `VT_` (v
 - vai trò còn gán cho tài khoản nào, kể cả tài khoản đã khóa: bỏ vai trò khỏi các tài khoản đó ở **Quản trị → Người dùng** trước;
 - vai trò đang dùng trong cấu hình ký của mẫu phiếu (bước xác nhận cuối hoặc bước xác nhận trung gian, kể cả phiên bản cũ): chọn vai trò khác cho mẫu đó trước.
 
-Người dùng nhận quyền mới khi phiên đăng nhập được làm mới (tối đa 15 phút). Vai trò **Quản trị hệ thống** luôn có toàn bộ quyền, trừ quyền **Dùng phần mềm từ ngoài mạng bệnh viện** (mục 8.8). Vai trò **Kiosk người bệnh** có quyền cố định. Quyền của hai vai trò này không sửa được, và quyền **Dùng kiosk người bệnh tự làm phiếu** chỉ dành cho vai trò Kiosk người bệnh. Vai trò **Đơn vị gửi mẫu CLS** (mục 18.7) cũng có quyền cố định, không sửa được: quyền *Đơn vị gửi mẫu (người ngoài bệnh viện): lập, sửa, hủy phiếu đăng ký người bệnh của đơn vị mình…* (nhóm **Gửi mẫu cận lâm sàng**) chỉ dành cho vai trò này, không đánh dấu được cho vai trò khác (Quản trị hệ thống cũng không có).
+Người dùng nhận quyền mới khi phiên đăng nhập được làm mới (tối đa 15 phút). Vai trò **Quản trị hệ thống** luôn có toàn bộ quyền, trừ quyền **Dùng phần mềm từ ngoài mạng bệnh viện** (mục 8.8). Vai trò **Kiosk người bệnh** có quyền cố định. Quyền của hai vai trò này không sửa được, và quyền **Dùng kiosk người bệnh tự làm phiếu** chỉ dành cho vai trò Kiosk người bệnh. Vai trò **Đơn vị gửi mẫu CLS** (mục 18.8) cũng có quyền cố định, không sửa được: quyền *Đơn vị gửi mẫu (người ngoài bệnh viện): lập, sửa, thu hồi phiếu đăng ký người bệnh của đơn vị mình…* (nhóm **Gửi mẫu cận lâm sàng**) chỉ dành cho vai trò này, không đánh dấu được cho vai trò khác (Quản trị hệ thống cũng không có).
 
 Quyền **Xem dữ liệu toàn viện** cho phép xem phiếu của mọi khoa. Không có quyền này thì chỉ thấy phiếu của các khoa của mình (khoa chính và khoa khác, mục 8.1) và phiếu mình lập.
 
@@ -3686,18 +3686,28 @@ Trang hồ sơ có ba chỗ xem thời gian:
 
 ## 18. Gửi mẫu cận lâm sàng
 
-Menu **Gửi mẫu CLS** (quyết định 118) dành cho các đơn vị gửi mẫu cận lâm sàng tới bệnh viện (phòng khám, cơ sở y tế khác) khi người bệnh **không tới bệnh viện khám**. Trước khi gửi mẫu, đơn vị lập **Phiếu đăng ký thông tin người bệnh** (mẫu QT-KNGT/BM03) cho từng người bệnh ngay trên máy tính, máy tính bảng hoặc điện thoại. Bệnh viện xem phiếu của các đơn vị, in phiếu theo mẫu và xuất danh sách theo đơn vị gửi mẫu.
+Menu **Gửi mẫu CLS** (quyết định 118, 119) dành cho các đơn vị gửi mẫu cận lâm sàng tới bệnh viện (phòng khám, cơ sở y tế khác) khi người bệnh **không tới bệnh viện khám**. Trước khi gửi mẫu, đơn vị lập **Phiếu đăng ký thông tin người bệnh** (mẫu QT-KNGT/BM03) cho từng người bệnh ngay trên máy tính, máy tính bảng hoặc điện thoại. Khi mẫu tới, bệnh viện tra phiếu theo số ghi kèm mẫu rồi **nhận mẫu**: mẫu không có phiếu còn hạn thì không nhận. Bệnh viện xem phiếu của các đơn vị, in phiếu theo mẫu và xuất danh sách theo đơn vị gửi mẫu ra Excel, PDF.
 
 | Ai | Làm gì |
 |---|---|
-| Nhân viên đơn vị gửi mẫu (tài khoản do bệnh viện cấp, gắn với một đơn vị) | Lập, sửa, hủy, in phiếu; xuất danh sách phiếu của đơn vị mình. Không thấy phiếu của đơn vị khác và các phần khác của phần mềm |
+| Nhân viên đơn vị gửi mẫu (tài khoản do bệnh viện cấp, gắn với một đơn vị) | Lập, sửa, thu hồi, in phiếu; xuất danh sách phiếu của đơn vị mình. Không thấy phiếu của đơn vị khác và các phần khác của phần mềm |
 | Nhân viên bệnh viện có quyền *Xem, in phiếu đăng ký người bệnh gửi mẫu…* | Xem, in phiếu của mọi đơn vị; lọc và xuất danh sách theo đơn vị |
-| Bộ phận nhận mẫu (vai trò **Nhận mẫu CLS**) | Như trên; thêm, sửa, ngưng dùng đơn vị gửi mẫu; hủy phiếu lập nhầm |
+| Nhân viên bệnh viện có quyền *Nhận mẫu…* | Như trên; nhận mẫu theo phiếu |
+| Bộ phận nhận mẫu (vai trò **Nhận mẫu CLS**) | Như trên; thêm, sửa, ngưng dùng đơn vị gửi mẫu; đặt hạn nhận mẫu; thu hồi phiếu lập nhầm; hủy nhận mẫu ghi nhầm |
 | Quản trị hệ thống | Tạo tài khoản cho đơn vị gửi mẫu |
 
-Mục 18.1 đến 18.5 dành cho **đơn vị gửi mẫu**. Mục 18.6 và 18.7 dành cho **bệnh viện**.
+Mục 18.1 đến 18.5 dành cho **đơn vị gửi mẫu**. Mục 18.6 đến 18.8 dành cho **bệnh viện**.
 
 Mỗi phiếu có số riêng dạng `CLS-2026-000001`. Đơn vị ghi số phiếu kèm theo mẫu gửi tới bệnh viện để bệnh viện đối chiếu.
+
+**Hạn nhận mẫu.** Phiếu có giá trị nhận mẫu trong một số giờ kể từ lúc lập, mặc định **24 giờ** (bệnh viện đặt ở mục 18.8; trang **Phiếu đăng ký** của đơn vị ghi hạn đang dùng). Vì vậy chỉ lập phiếu **không quá 24 giờ trước khi gửi mẫu**. Mỗi phiếu có một trong bốn trạng thái:
+
+| Trạng thái | Nghĩa |
+|---|---|
+| **Chờ nhận mẫu** | Còn hạn, bệnh viện chưa nhận mẫu. Đơn vị còn sửa, thu hồi được |
+| **Quá hạn** | Đã qua hạn mà bệnh viện chưa nhận mẫu: bệnh viện không nhận mẫu theo phiếu này. Đơn vị không sửa được, chỉ thu hồi được; vẫn gửi mẫu thì lập phiếu mới |
+| **Đã nhận mẫu** | Bệnh viện đã nhận mẫu theo phiếu. Đơn vị không sửa, không thu hồi được nữa |
+| **Đã thu hồi** | Đơn vị (hoặc bộ phận nhận mẫu của bệnh viện) đã thu hồi phiếu, có ghi lý do. Phiếu không dùng được nữa nhưng vẫn giữ trong danh sách |
 
 ### 18.1. Đăng nhập, đổi mật khẩu (đơn vị gửi mẫu)
 
@@ -3721,7 +3731,7 @@ Lưu ý:
 
 ### 18.2. Lập phiếu đăng ký
 
-Lập **một phiếu cho mỗi người bệnh, trước khi gửi mẫu** tới bệnh viện.
+Lập **một phiếu cho mỗi người bệnh, trước khi gửi mẫu** tới bệnh viện, và **không quá hạn nhận mẫu** (mặc định 24 giờ) trước lúc mẫu tới bệnh viện: phiếu lập sớm hơn sẽ quá hạn, bệnh viện không nhận mẫu theo phiếu đó. Trang lập phiếu ghi hạn đang dùng.
 
 1. Ở trang **Phiếu đăng ký gửi mẫu**, bấm **Lập phiếu**.
 2. Nhập 12 mục theo đúng thứ tự trên mẫu giấy. Mục có dấu **(\*)** bắt buộc nhập:
@@ -3742,7 +3752,7 @@ Lập **một phiếu cho mỗi người bệnh, trước khi gửi mẫu** tớ
    | **12. Số điện thoại liên lạc (\*)** | 8 đến 15 chữ số |
 
 3. Bấm **Lưu phiếu**. Còn mục bắt buộc chưa nhập hoặc nhập sai thì phần mềm báo đỏ ngay dưới mục đó và chuyển tới mục đầu tiên cần sửa.
-4. Phần mềm mở phiếu vừa lập, có **số phiếu**. Ghi số phiếu kèm theo mẫu. Bấm **In phiếu** nếu cần bản giấy (mục 18.4), bấm **Lập phiếu khác** để lập tiếp cho người bệnh sau.
+4. Phần mềm mở phiếu vừa lập, có **số phiếu**, trạng thái **Chờ nhận mẫu** và **Hạn nhận mẫu**. Ghi số phiếu kèm theo mẫu. Bấm **In phiếu** nếu cần bản giấy (mục 18.4), bấm **Lập phiếu khác** để lập tiếp cho người bệnh sau.
 
 <img src="huong-dan-su-dung/cls-02-lap-phieu-dien-thoai.png" alt="Trang Lập phiếu đăng ký trên điện thoại, đã nhập đủ 12 mục" width="300">
 
@@ -3761,71 +3771,106 @@ Bấm **Gửi mẫu CLS → Phiếu đăng ký**. Tài khoản đơn vị gửi 
 
 - **Tìm phiếu**: gõ họ tên (không cần gõ dấu, không cần đúng thứ tự: `an nguyen` tìm ra *Nguyễn Văn An*), số phiếu, hoặc đủ số căn cước/số hộ chiếu, rồi nhấn Enter.
 - **Lập từ ngày … Đến ngày**: lọc theo ngày lập phiếu.
-- **Trạng thái**: mặc định **Chưa hủy**. Chọn **Đã hủy** để xem phiếu đã hủy; bấm dấu ✕ ở ô này để xem tất cả.
+- **Trạng thái**: mặc định **Chưa thu hồi** (gồm phiếu chờ nhận mẫu, quá hạn, đã nhận mẫu). Chọn **Chờ nhận mẫu**, **Quá hạn**, **Đã nhận mẫu** hoặc **Đã thu hồi** để xem riêng từng loại; bấm dấu ✕ ở ô này để xem tất cả.
+
+Cột **Trạng thái** ghi trạng thái của phiếu, kèm hạn nhận mẫu (phiếu chờ nhận mẫu), giờ bắt đầu quá hạn, hoặc giờ và người nhận mẫu.
 
 Bấm số phiếu (trên điện thoại, máy tính bảng dựng dọc: bấm vào dòng của phiếu) để mở phiếu.
 
 ![Danh sách phiếu đăng ký của đơn vị gửi mẫu trên máy tính](huong-dan-su-dung/cls-05-danh-sach-may-tinh.png)
 
-*Hình 18.3. Danh sách phiếu của đơn vị trên máy tính: ô tìm, khoảng ngày lập, trạng thái, nút **Xuất Excel**, **In các phiếu**. Bảng rộng hơn màn hình thì kéo ngang để xem các cột bên phải.*
+*Hình 18.3. Danh sách phiếu của đơn vị trên máy tính: ô tìm, khoảng ngày lập, trạng thái, nút **Xuất Excel**, **Danh sách PDF**, **In các phiếu**; cột **Trạng thái** ghi hạn nhận mẫu hoặc giờ nhận mẫu. Bảng rộng hơn màn hình thì kéo ngang để xem các cột bên phải.*
 
 <img src="huong-dan-su-dung/cls-04-danh-sach-dien-thoai.png" alt="Danh sách phiếu đăng ký trên điện thoại" width="300">
 
-*Hình 18.4. Trên điện thoại và máy tính bảng dựng dọc, mỗi phiếu là một dòng: họ tên, giới tính, ngày sinh, số phiếu, giờ lập. Bấm vào dòng để mở phiếu.*
+*Hình 18.4. Trên điện thoại và máy tính bảng dựng dọc, mỗi phiếu là một dòng: họ tên, trạng thái, giới tính, ngày sinh, số phiếu, giờ lập. Bấm vào dòng để mở phiếu.*
 
-### 18.4. Xem, in, sửa, hủy phiếu
+### 18.4. Xem, in, sửa, thu hồi phiếu
 
-Trang phiếu hiện đủ 12 mục, đơn vị gửi mẫu, người lập và giờ lập. Các nút ở đầu trang:
+Trang phiếu hiện trạng thái, đủ 12 mục, đơn vị gửi mẫu, người lập và giờ lập, **Hạn nhận mẫu** (phiếu chờ nhận mẫu, quá hạn) hoặc giờ và người **Nhận mẫu** (phiếu đã nhận mẫu). Các nút ở đầu trang:
 
-- **In phiếu**: mở phiếu dạng PDF đúng mẫu QT-KNGT/BM03, khổ A4. Dùng nút in trên thanh công cụ của PDF, hoặc bấm **Tải PDF** ở cuối cửa sổ rồi in file đã tải. Trên điện thoại, máy tính bảng, nhiều trình duyệt không hiện được PDF ngay trong trang: cửa sổ báo *Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang*, hãy bấm **Tải PDF** rồi mở file bằng ứng dụng xem PDF của máy để xem hoặc in.
-- **Sửa**: sửa các mục nhập sai rồi bấm **Lưu thay đổi**. Chỉ tài khoản của đơn vị lập phiếu sửa được, khi phiếu chưa hủy.
-- **Hủy phiếu**: dùng khi lập nhầm, lập trùng. Phải ghi **lý do hủy**. Phiếu đã hủy không sửa được nữa, vẫn nằm trong danh sách (ghi rõ người hủy, giờ hủy, lý do) và bản in có dòng **ĐÃ HỦY**. Phần mềm không xóa phiếu: lập nhầm thì hủy rồi lập phiếu mới.
+- **In phiếu**: mở phiếu dạng PDF đúng mẫu QT-KNGT/BM03, khổ A4. Dùng nút in trên thanh công cụ của PDF, hoặc bấm **Tải PDF** ở cuối cửa sổ rồi in file đã tải. Trên điện thoại, máy tính bảng, nhiều trình duyệt không hiện được PDF ngay trong trang: cửa sổ báo *Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang*, hãy bấm **Tải PDF** rồi mở file bằng ứng dụng xem PDF của máy để xem hoặc in. Bản in ghi hạn nhận mẫu, hoặc giờ bệnh viện đã nhận mẫu; phiếu đã thu hồi, quá hạn có dòng chữ đỏ **ĐÃ THU HỒI** hoặc **ĐÃ QUÁ HẠN NHẬN MẪU**.
+- **Sửa**: sửa các mục nhập sai rồi bấm **Lưu thay đổi**. Chỉ tài khoản của đơn vị lập phiếu sửa được, khi phiếu còn **Chờ nhận mẫu**. Sửa phiếu không kéo dài hạn nhận mẫu.
+- **Thu hồi phiếu**: dùng khi lập nhầm, lập trùng, hoặc người bệnh không gửi mẫu nữa. Phải ghi **lý do thu hồi**. Thu hồi được khi bệnh viện chưa nhận mẫu (kể cả phiếu đã quá hạn). Phiếu đã thu hồi không sửa, không nhận mẫu được nữa, vẫn nằm trong danh sách (ghi rõ người thu hồi, giờ thu hồi, lý do). Phần mềm không xóa phiếu.
+- **Lập phiếu mới từ phiếu này** (phiếu quá hạn, đã thu hồi): mở trang lập phiếu, điền sẵn 12 mục của phiếu này. Kiểm tra lại rồi bấm **Lưu phiếu**: phiếu mới có số mới, hạn nhận mẫu tính từ lúc lưu. Ghi số phiếu mới kèm mẫu.
 - **Lập phiếu khác**: lập phiếu cho người bệnh tiếp theo.
+
+Phiếu **Đã nhận mẫu** không sửa, không thu hồi được. Nếu bệnh viện ghi nhận mẫu nhầm phiếu, liên hệ bệnh viện để hủy nhận mẫu.
 
 <img src="huong-dan-su-dung/cls-03-phieu-dien-thoai.png" alt="Trang phiếu đăng ký trên điện thoại" width="300">
 
-*Hình 18.5. Trang phiếu trên điện thoại: các nút ở đầu trang, số phiếu (bấm biểu tượng bên cạnh để chép), đủ 12 mục, người lập và giờ lập.*
+*Hình 18.5. Trang phiếu trên điện thoại: các nút ở đầu trang, trạng thái, số phiếu (bấm biểu tượng bên cạnh để chép), đủ 12 mục, người lập, giờ lập và hạn nhận mẫu.*
 
 <img src="huong-dan-su-dung/cls-06-phieu-in.png" alt="Bản in phiếu đăng ký thông tin người bệnh theo mẫu" width="560">
 
-*Hình 18.6. Bản in theo mẫu QT-KNGT/BM03 (phần trên của trang A4): tên đơn vị chủ quản và tên bệnh viện lấy ở Cấu hình hệ thống (trong ảnh là giá trị mẫu), đơn vị gửi mẫu, số phiếu, 12 mục, người lập. Chân trang ghi người in và giờ in.*
+*Hình 18.6. Bản in theo mẫu QT-KNGT/BM03 (phần trên của trang A4): tên đơn vị chủ quản và tên bệnh viện lấy ở Cấu hình hệ thống (trong ảnh là giá trị mẫu), đơn vị gửi mẫu, số phiếu, hạn nhận mẫu, 12 mục, người lập. Chân trang ghi người in và giờ in.*
 
-### 18.5. Xuất danh sách ra Excel, in nhiều phiếu
+### 18.5. Xuất danh sách ra Excel, PDF; in nhiều phiếu
 
 Ở trang **Phiếu đăng ký gửi mẫu**, chọn bộ lọc (từ khóa, ngày lập, trạng thái) rồi:
 
-- Bấm **Xuất Excel**: tải file danh sách mọi phiếu khớp bộ lọc (không chỉ trang đang xem), mỗi phiếu một dòng, đủ 12 mục, đơn vị gửi mẫu, số phiếu, ngày lập, người lập, trạng thái. Đầu file ghi bộ lọc đã chọn, số phiếu, người xuất và giờ xuất. Mỗi lần xuất tối đa 20.000 phiếu.
-- Bấm **In các phiếu**: mở một file PDF gồm mọi phiếu khớp bộ lọc, mỗi phiếu một trang. Mỗi lần in tối đa 200 phiếu; nhiều hơn thì nút mờ đi, hãy chọn khoảng ngày hẹp hơn.
+- Bấm **Xuất Excel**: tải file danh sách mọi phiếu khớp bộ lọc (không chỉ trang đang xem), mỗi phiếu một dòng, đủ 12 mục, đơn vị gửi mẫu, số phiếu, ngày lập, người lập, trạng thái (phiếu đã thu hồi ghi kèm lý do), hạn nhận mẫu, giờ và người nhận mẫu. Đầu file ghi bộ lọc đã chọn, hạn nhận mẫu, số phiếu, người xuất và giờ xuất. Mỗi lần xuất tối đa 20.000 phiếu.
+- Bấm **Danh sách PDF**: mở danh sách dạng PDF khổ A4 ngang, mỗi đơn vị gửi mẫu một bảng (số thứ tự, số phiếu, họ tên, giới tính, ngày sinh, số căn cước/hộ chiếu, mã thẻ BHYT, điện thoại, địa chỉ thường trú, giờ lập, tình trạng), có số phiếu của từng đơn vị và dòng tổng cộng theo trạng thái. Đầu danh sách ghi bộ lọc; chân trang ghi người xuất, giờ xuất, số trang. In bằng nút in trên thanh công cụ của PDF, hoặc bấm **Tải PDF**. Mỗi lần tối đa 2.000 phiếu; nhiều hơn thì nút mờ đi, hãy lọc hẹp hơn hoặc xuất Excel.
+- Bấm **In các phiếu**: mở một file PDF gồm mọi phiếu khớp bộ lọc, mỗi phiếu một trang theo mẫu. Mỗi lần in tối đa 200 phiếu; nhiều hơn thì nút mờ đi, hãy chọn khoảng ngày hẹp hơn.
 
-File Excel và bản in có đủ số căn cước, số điện thoại của người bệnh: lưu giữ cẩn thận, không gửi qua kênh không an toàn. Mỗi lần xuất, in đều được ghi nhật ký (ai, lúc nào, bộ lọc nào, bao nhiêu phiếu).
+![Danh sách phiếu đăng ký dạng PDF, mỗi đơn vị gửi mẫu một bảng](huong-dan-su-dung/cls-11-danh-sach-pdf.png)
+
+*Hình 18.7. **Danh sách PDF** (phần trên của trang A4 ngang, dữ liệu giả lập): bộ lọc, mỗi đơn vị gửi mẫu một bảng kèm số phiếu theo trạng thái, cột **Tình trạng** ghi hạn nhận mẫu, giờ nhận mẫu hoặc lý do thu hồi.*
+
+File Excel, danh sách PDF và bản in có đủ số căn cước, số điện thoại của người bệnh: lưu giữ cẩn thận, không gửi qua kênh không an toàn. Mỗi lần xuất, in đều được ghi nhật ký (ai, lúc nào, bộ lọc nào, dạng file, bao nhiêu phiếu).
 
 ### 18.6. Bệnh viện: xem phiếu của các đơn vị
 
-Nhân viên bệnh viện có quyền *Xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị…* (vai trò **Nhận mẫu CLS**, hoặc vai trò khác được quản trị thêm quyền này) bấm **Gửi mẫu CLS → Phiếu đăng ký**:
+Nhân viên bệnh viện có quyền *Xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị…* hoặc *Nhận mẫu…* (vai trò **Nhận mẫu CLS**, hoặc vai trò khác được quản trị thêm quyền) bấm **Gửi mẫu CLS → Phiếu đăng ký**:
 
 - Danh sách gồm phiếu của **mọi đơn vị**, có cột **Đơn vị gửi mẫu**. Chọn đơn vị ở ô **Đơn vị gửi mẫu** để chỉ xem phiếu của một đơn vị (đơn vị đã ngưng dùng vẫn chọn được để xem phiếu cũ).
-- Tìm phiếu theo số phiếu ghi kèm mẫu, họ tên hoặc số căn cước; lọc theo ngày lập, trạng thái như mục 18.3.
-- **Xuất Excel**, **In các phiếu** theo bộ lọc như mục 18.5. Danh sách xuất ra xếp theo đơn vị gửi mẫu rồi theo giờ lập. Muốn có danh sách của một đơn vị trong một khoảng thời gian: chọn đơn vị, chọn ngày rồi xuất.
-- Mở phiếu để xem đủ thông tin và **In phiếu**. Bệnh viện không lập, không sửa phiếu thay đơn vị. Người có quyền *Danh mục đơn vị gửi mẫu; hủy phiếu…* bấm **Hủy phiếu** (ghi lý do) khi đơn vị lập nhầm.
+- Tìm phiếu theo số phiếu ghi kèm mẫu, họ tên hoặc số căn cước; lọc theo ngày lập, trạng thái như mục 18.3. Ví dụ: chọn **Quá hạn** để xem phiếu đơn vị đã lập mà mẫu chưa tới, **Đã nhận mẫu** và chọn ngày để có danh sách mẫu đã nhận.
+- **Xuất Excel**, **Danh sách PDF**, **In các phiếu** theo bộ lọc như mục 18.5. Danh sách xuất ra xếp theo đơn vị gửi mẫu rồi theo giờ lập. Muốn có danh sách của một đơn vị trong một khoảng thời gian: chọn đơn vị, chọn ngày rồi xuất.
+- Mở phiếu để xem đủ thông tin và **In phiếu**. Người có quyền nhận mẫu bấm **Nhận mẫu** ngay trên trang phiếu (mục 18.7). Bệnh viện không lập, không sửa phiếu thay đơn vị. Người có quyền *Danh mục đơn vị gửi mẫu; thu hồi phiếu…* bấm **Thu hồi phiếu** (ghi lý do) khi đơn vị lập nhầm.
 
 Mỗi lần mở phiếu, in, xuất danh sách đều ghi vào **Nhật ký hệ thống**.
 
 ![Danh sách phiếu đăng ký của mọi đơn vị, tài khoản nhận mẫu của bệnh viện](huong-dan-su-dung/cls-07-benh-vien-danh-sach.png)
 
-*Hình 18.7. Bệnh viện xem phiếu của mọi đơn vị: có cột và ô lọc **Đơn vị gửi mẫu**, không có nút **Lập phiếu**. Số căn cước, số điện thoại trên danh sách được che bớt.*
+*Hình 18.8. Bệnh viện xem phiếu của mọi đơn vị: có cột và ô lọc **Đơn vị gửi mẫu**, nút **Nhận mẫu**, không có nút **Lập phiếu**. Số căn cước, số điện thoại trên danh sách được che bớt.*
 
-### 18.7. Bệnh viện: đơn vị gửi mẫu và tài khoản của đơn vị
+### 18.7. Bệnh viện: nhận mẫu
 
-**Thêm đơn vị gửi mẫu** (người có quyền *Danh mục đơn vị gửi mẫu; hủy phiếu…*):
+Khi mẫu tới, người nhận mẫu (quyền *Nhận mẫu…*, vai trò **Nhận mẫu CLS**) ghi nhận mẫu theo phiếu đăng ký. Chỉ phiếu **Chờ nhận mẫu** mới nhận được: mẫu không có phiếu, phiếu đã thu hồi, đã quá hạn thì phần mềm báo **Không nhận mẫu** kèm lý do.
+
+1. Bấm **Gửi mẫu CLS → Nhận mẫu** (hoặc nút **Nhận mẫu** ở trang **Phiếu đăng ký**).
+2. Gõ số phiếu ghi kèm mẫu vào ô **Số phiếu**, nhấn Enter hoặc bấm **Tìm phiếu**. Gõ đủ số (`CLS-2026-000015`, chữ hoa hay thường đều được) hoặc chỉ số ở cuối (`15`).
+3. Đối chiếu thông tin trên màn hình (họ tên, giới tính, ngày sinh, số căn cước, mã thẻ BHYT, đơn vị gửi mẫu) với mẫu, rồi làm theo kết luận phần mềm báo:
+   - **Phiếu còn hạn nhận mẫu đến …**: bấm **Nhận mẫu**. Phần mềm ghi giờ nhận, người nhận; ô số phiếu trống lại để nhận mẫu tiếp theo. Các phiếu vừa nhận hiện ở cuối trang.
+   - **Không có phiếu đăng ký số …: không nhận mẫu**: kiểm tra lại số ghi kèm mẫu. Mẫu chưa có phiếu thì đề nghị đơn vị gửi mẫu lập phiếu, rồi tra lại theo số phiếu mới.
+   - **Không nhận mẫu: phiếu đã quá hạn nhận mẫu …**: đề nghị đơn vị lập phiếu mới (đơn vị bấm **Lập phiếu mới từ phiếu này**), rồi nhận theo số phiếu mới.
+   - **Không nhận mẫu: phiếu đã thu hồi …**: phiếu không dùng được nữa (màn hình ghi lý do thu hồi).
+   - **Phiếu này đã được nhận mẫu lúc …**: mẫu đã nhận rồi, không nhận lần nữa.
+
+Mẫu không ghi số phiếu: tìm theo họ tên hoặc số căn cước ở trang **Phiếu đăng ký** (lọc **Chờ nhận mẫu**), mở phiếu, bấm **Nhận mẫu** rồi bấm **Nhận mẫu** lần nữa để xác nhận. Có nhiều phiếu cùng số cuối (ví dụ số 15 của hai năm): phần mềm đề nghị gõ đủ số phiếu. Phiếu của đơn vị đã ngưng dùng vẫn nhận mẫu được khi còn hạn (màn hình nhắc đơn vị đã ngưng dùng).
+
+**Hủy nhận mẫu ghi nhầm** (người có quyền *Danh mục đơn vị gửi mẫu; … hủy nhận mẫu ghi nhầm…*): mở phiếu, bấm **Hủy nhận mẫu**, ghi lý do rồi bấm **Hủy nhận mẫu**. Phiếu trở lại **Chờ nhận mẫu** (hoặc **Quá hạn** nếu đã qua hạn). Nhật ký ghi lý do, người và giờ đã nhận mẫu.
+
+Mỗi lần tra phiếu, nhận mẫu, hủy nhận mẫu đều ghi vào **Nhật ký hệ thống**.
+
+![Trang Nhận mẫu, phiếu còn hạn nhận mẫu](huong-dan-su-dung/cls-10-nhan-mau.png)
+
+*Hình 18.9. Trang **Nhận mẫu**: tra theo số phiếu; phiếu còn hạn có nút **Nhận mẫu** và thông tin người bệnh để đối chiếu với mẫu; cuối trang là các phiếu vừa nhận.*
+
+### 18.8. Bệnh viện: đơn vị gửi mẫu, hạn nhận mẫu và tài khoản của đơn vị
+
+**Thêm đơn vị gửi mẫu** (người có quyền *Danh mục đơn vị gửi mẫu; thu hồi phiếu…*):
 
 1. Bấm **Gửi mẫu CLS → Đơn vị gửi mẫu**, bấm **Thêm đơn vị**.
 2. Nhập **Mã đơn vị** (ví dụ `DV01`: chữ không dấu, chữ số, tối đa 20 ký tự), **Tên đơn vị**, **Ghi chú** nếu cần (địa chỉ, người liên hệ), bấm **Lưu**.
 
-Bấm **Sửa** để đổi tên, ghi chú, hoặc tắt **Đang dùng** khi đơn vị ngưng gửi mẫu: tài khoản của đơn vị không lập, sửa, hủy phiếu được nữa, phiếu đã lập vẫn giữ và vẫn xem, in, xuất được. Bật lại **Đang dùng** thì đơn vị lập phiếu được ngay. Cột **Số tài khoản** cho biết đơn vị đang có bao nhiêu tài khoản. Đơn vị không xóa được, chỉ ngưng dùng.
+Bấm **Sửa** để đổi tên, ghi chú, hoặc tắt **Đang dùng** khi đơn vị ngưng gửi mẫu: tài khoản của đơn vị không lập, sửa, thu hồi phiếu được nữa; phiếu đã lập vẫn giữ, vẫn xem, in, xuất được, và bệnh viện vẫn nhận mẫu theo phiếu còn hạn. Bật lại **Đang dùng** thì đơn vị lập phiếu được ngay. Cột **Số tài khoản** cho biết đơn vị đang có bao nhiêu tài khoản. Đơn vị không xóa được, chỉ ngưng dùng.
+
+**Hạn nhận mẫu** (người có quyền *… đặt hạn nhận mẫu*): khung **Hạn nhận mẫu** ở đầu trang **Đơn vị gửi mẫu** ghi số giờ phiếu có giá trị kể từ lúc lập (mặc định 24 giờ). Nhập số giờ mới (từ 1 đến 720) rồi bấm **Lưu hạn nhận mẫu**. Hạn mới có hiệu lực ngay với mọi phiếu chưa nhận mẫu, kể cả phiếu đã lập: tăng hạn thì phiếu vừa quá hạn có thể trở lại chờ nhận mẫu, giảm hạn thì phiếu đang chờ có thể thành quá hạn. Người khác của bệnh viện chỉ xem. Mỗi lần đổi đều ghi nhật ký (giá trị cũ, mới).
 
 ![Trang Đơn vị gửi mẫu](huong-dan-su-dung/cls-08-don-vi-gui-mau.png)
 
-*Hình 18.8. Trang **Đơn vị gửi mẫu**: mã, tên, ghi chú, số tài khoản, trạng thái của từng đơn vị.*
+*Hình 18.10. Trang **Đơn vị gửi mẫu**: khung **Hạn nhận mẫu**; mã, tên, ghi chú, số tài khoản, trạng thái của từng đơn vị.*
 
 **Tạo tài khoản cho đơn vị** (quản trị hệ thống):
 
@@ -3836,7 +3881,7 @@ Bấm **Sửa** để đổi tên, ghi chú, hoặc tắt **Đang dùng** khi đ
 
 <img src="huong-dan-su-dung/cls-09-tai-khoan-don-vi.png" alt="Hộp Thêm người dùng với vai trò Đơn vị gửi mẫu CLS" width="620">
 
-*Hình 18.9. Hộp **Thêm người dùng**: chọn vai trò **Đơn vị gửi mẫu CLS** thì ô khoa/phòng được thay bằng ô **Đơn vị gửi mẫu**.*
+*Hình 18.11. Hộp **Thêm người dùng**: chọn vai trò **Đơn vị gửi mẫu CLS** thì ô khoa/phòng được thay bằng ô **Đơn vị gửi mẫu**.*
 
 Tài khoản đơn vị gửi mẫu:
 

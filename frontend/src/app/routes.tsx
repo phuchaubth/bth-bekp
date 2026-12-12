@@ -104,6 +104,7 @@ import {
   SampleRegistrationDetailPage,
   SampleRegistrationFormPage,
   SampleRegistrationsPage,
+  SampleReceivePage,
   SampleUnitsPage,
   SettingsPage,
   SigningKioskPage,
@@ -120,7 +121,7 @@ import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
 import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import { STATION_PATH } from '../features/attendance/punchDevice'
 import { MEETING_CODE_ROUTE, MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
-import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
+import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_RECEIVE_PATH, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -132,6 +133,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/bao-cao': <ReportsPage />,
   [SAMPLE_LIST_PATH]: <SampleRegistrationsPage />,
   [SAMPLE_UNITS_PATH]: <SampleUnitsPage />,
+  [SAMPLE_RECEIVE_PATH]: <SampleReceivePage />,
   '/nhat-ky': <AuditLogsPage />,
   '/dieu-duong/bao-cao-khoa': <NursingReportPage />,
   '/dieu-duong/dashboard': <NursingDashboardPage />,

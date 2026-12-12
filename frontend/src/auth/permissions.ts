@@ -106,11 +106,13 @@ export const Permissions = {
   DocumentsIssue: 'documents.issue',
   /** Theo dõi trình ký toàn viện: xem mọi hồ sơ. */
   DocumentsMonitor: 'documents.monitor',
-  /** Đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118): lập, sửa, hủy phiếu đăng ký người bệnh của đơn vị mình, in, xuất danh sách. */
+  /** Đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118): lập, sửa, thu hồi phiếu đăng ký người bệnh của đơn vị mình, in, xuất danh sách. */
   SamplesRegister: 'samples.register',
   /** Bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị. */
   SamplesRead: 'samples.read',
-  /** Bộ phận nhận mẫu: danh mục đơn vị gửi mẫu; hủy phiếu đăng ký của mọi đơn vị. */
+  /** Bệnh viện (quyết định 119): nhận mẫu theo phiếu đăng ký; gồm cả xem, in, xuất danh sách của mọi đơn vị. */
+  SamplesReceive: 'samples.receive',
+  /** Bộ phận nhận mẫu: danh mục đơn vị gửi mẫu, hạn nhận mẫu; thu hồi phiếu của mọi đơn vị; hủy nhận mẫu ghi nhầm. */
   SamplesManage: 'samples.manage',
 } as const
 

@@ -36,6 +36,15 @@ internal sealed class InMemorySampleRegistrationRepository(InMemoryStore store) 
     public Task<SampleRegistration?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(store.SampleRegistrations.Find(r => r.Id == id));
 
+    public Task<SampleRegistration?> GetByNumberAsync(string number, CancellationToken cancellationToken) =>
+        Task.FromResult(store.SampleRegistrations.Find(r => string.Equals(r.Number, number, StringComparison.Ordinal)));
+
+    public Task<IReadOnlyList<SampleRegistration>> ListByNumberSuffixAsync(string suffix, Guid? unitId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SampleRegistration>>([.. store.SampleRegistrations
+            .Where(r => r.Number.EndsWith(suffix, StringComparison.Ordinal) && (unitId is null || r.SampleUnitId == unitId))
+            .OrderBy(r => r.Number, StringComparer.Ordinal)
+            .Take(2)]);
+
     public Task<PagedResult<SampleRegistration>> SearchAsync(
         SampleRegistrationSearch search, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -74,6 +83,9 @@ internal sealed class InMemorySampleRegistrationRepository(InMemoryStore store) 
             {
                 SampleRegistrationState.Active => !r.IsCancelled,
                 SampleRegistrationState.Cancelled => r.IsCancelled,
+                SampleRegistrationState.Pending => !r.IsCancelled && !r.IsReceived && r.CreatedAtUtc >= search.ExpiredBeforeUtc,
+                SampleRegistrationState.Expired => !r.IsCancelled && !r.IsReceived && r.CreatedAtUtc < search.ExpiredBeforeUtc,
+                SampleRegistrationState.Received => !r.IsCancelled && r.IsReceived,
                 _ => true,
             })
             .Where(r => search.Keyword is not { } keyword
@@ -98,6 +110,18 @@ internal sealed class CapturingSampleRegistrationPdf : ISampleRegistrationPdfRen
     public SampleRegistrationPdfDocument? Last { get; private set; }
 
     public byte[] Render(SampleRegistrationPdfDocument document)
+    {
+        Last = document;
+        return [0x25, 0x50, 0x44, 0x46];
+    }
+}
+
+/// <summary>Bộ in danh sách PDF giả (quyết định 119): giữ lại nội dung lần xuất gần nhất để kiểm tra.</summary>
+internal sealed class CapturingSampleRegistrationListPdf : ISampleRegistrationListPdfRenderer
+{
+    public SampleRegistrationListPdfDocument? Last { get; private set; }
+
+    public byte[] Render(SampleRegistrationListPdfDocument document)
     {
         Last = document;
         return [0x25, 0x50, 0x44, 0x46];

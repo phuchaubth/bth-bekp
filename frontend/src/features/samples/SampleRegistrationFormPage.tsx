@@ -2,7 +2,7 @@ import { ArrowLeftOutlined, SaveOutlined, ScanOutlined } from '@ant-design/icons
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, AutoComplete, Button, Card, Col, Flex, Form, Input, Modal, Radio, Row, Spin, Typography } from 'antd'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import {
   KINH_ETHNICITY,
   LISTED_RELIGIONS,
@@ -23,6 +23,8 @@ import {
   OTHER_CHOICE,
   SAMPLE_LIMITS,
   birthDateError,
+  copyOfState,
+  editBlockedReason,
   formatDateText,
   idNumberError,
   phoneError,
@@ -39,12 +41,17 @@ const rejectWith = (message: string | null) => (message ? Promise.reject(new Err
 
 /**
  * Lập hoặc sửa phiếu đăng ký thông tin người bệnh (quyết định 118): 12 mục đúng thứ tự trên mẫu QT-KNGT/BM03, dùng được trên điện
- * thoại, máy tính bảng. Quét mã QR trên căn cước để điền sẵn họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú.
+ * thoại, máy tính bảng. Quét mã QR trên căn cước để điền sẵn họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú. Lập phiếu
+ * mới từ phiếu đã quá hạn, đã thu hồi (quyết định 119): điền sẵn dữ liệu của phiếu đó (lấy từ phiếu vừa xem, không tải lại).
  */
 export function SampleRegistrationFormPage() {
   const { id } = useParams()
   const context = useSampleContext()
   const existing = useSampleRegistration(id)
+  const location = useLocation()
+  const queryClient = useQueryClient()
+  const copyOf = id ? null : copyOfState(location.state)
+  const copyFrom = copyOf ? queryClient.getQueryData<SampleRegistration>(sampleKeys.detail(copyOf)) : undefined
   const navigate = useNavigate()
   const backTo = id ? sampleDetailPath(id) : SAMPLE_LIST_PATH
   const blocked = registerBlockedReason(context.data)
@@ -67,20 +74,32 @@ export function SampleRegistrationFormPage() {
       ) : blocked ? (
         <Alert type="warning" showIcon title={blocked} />
       ) : existing.data && !existing.data.canEdit ? (
-        <Alert
-          type="warning"
-          showIcon
-          title={existing.data.isCancelled ? 'Phiếu đã hủy, không sửa được.' : 'Phiếu này không sửa được bằng tài khoản đang đăng nhập.'}
-        />
+        <Alert type="warning" showIcon title={editBlockedReason(existing.data)} />
       ) : (
         // key: mở phiếu khác thì dựng lại form với dữ liệu của phiếu đó.
-        <RegistrationForm key={existing.data?.id ?? 'new'} existing={existing.data} unitName={context.data?.unit?.name} />
+        <RegistrationForm
+          key={existing.data?.id ?? (copyFrom ? `copy-${copyFrom.id}` : 'new')}
+          existing={existing.data}
+          copyFrom={copyFrom}
+          unitName={context.data?.unit?.name}
+          validHours={context.data?.validHours}
+        />
       )}
     </>
   )
 }
 
-function RegistrationForm({ existing, unitName }: { existing?: SampleRegistration; unitName?: string }) {
+function RegistrationForm({
+  existing,
+  copyFrom,
+  unitName,
+  validHours,
+}: {
+  existing?: SampleRegistration
+  copyFrom?: SampleRegistration
+  unitName?: string
+  validHours?: number
+}) {
   const [form] = Form.useForm<SampleFormValues>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -122,9 +141,20 @@ function RegistrationForm({ existing, unitName }: { existing?: SampleRegistratio
 
   return (
     <Card style={{ maxWidth: 820 }}>
+      {copyFrom && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`Lập phiếu mới từ phiếu ${copyFrom.number}: kiểm tra lại thông tin rồi bấm Lưu phiếu.`}
+          description="Phiếu mới có số mới, hạn nhận mẫu tính từ lúc lưu. Ghi số phiếu mới kèm mẫu."
+        />
+      )}
       <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
         <Typography.Text type="secondary">
-          {unitName ? `Đơn vị gửi mẫu: ${unitName}. ` : ''}Mục có dấu (*) bắt buộc nhập.
+          {unitName ? `Đơn vị gửi mẫu: ${unitName}. ` : ''}
+          {!existing && validHours ? `Lập phiếu không quá ${validHours} giờ trước khi gửi mẫu (bệnh viện nhận mẫu theo phiếu trong ${validHours} giờ kể từ lúc lập). ` : ''}
+          Mục có dấu (*) bắt buộc nhập.
         </Typography.Text>
         <Button icon={<ScanOutlined />} onClick={() => setScanOpen(true)}>
           Quét căn cước
@@ -147,7 +177,7 @@ function RegistrationForm({ existing, unitName }: { existing?: SampleRegistratio
             )}
           </>
         )}
-        initialValues={existing ? toFormValues(existing) : undefined}
+        initialValues={existing ? toFormValues(existing) : copyFrom ? toFormValues(copyFrom) : undefined}
         scrollToFirstError
         onFinish={(values) => {
           setSaveError(null)

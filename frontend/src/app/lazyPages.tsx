@@ -49,6 +49,9 @@ export const SampleRegistrationDetailPage = lazy(() =>
   import('../features/samples/SampleRegistrationDetailPage').then((m) => ({ default: m.SampleRegistrationDetailPage })),
 )
 export const SampleUnitsPage = lazy(() => import('../features/samples/SampleUnitsPage').then((m) => ({ default: m.SampleUnitsPage })))
+export const SampleReceivePage = lazy(() =>
+  import('../features/samples/SampleReceivePage').then((m) => ({ default: m.SampleReceivePage })),
+)
 export const NursingReportPage = lazy(() =>
   import('../features/nursing/NursingReportPage').then((m) => ({ default: m.NursingReportPage })),
 )

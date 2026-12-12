@@ -14,6 +14,8 @@ import {
   toSampleInput,
   valuesFromCard,
   vietnamToday,
+  copyOfState,
+  editBlockedReason,
   type SampleFormValues,
 } from './sampleForm'
 
@@ -45,6 +47,13 @@ const registration: SampleRegistration = {
   cancelReason: null,
   canEdit: true,
   canCancel: true,
+  sampleUnitIsActive: true,
+  status: 'Pending',
+  receiveDeadlineUtc: '2026-12-13T02:00:00Z',
+  receivedAtUtc: null,
+  receivedByName: null,
+  canReceive: false,
+  canUndoReceive: false,
 }
 
 describe('Ngày sinh gõ bằng bàn phím số', () => {
@@ -230,7 +239,15 @@ describe('Giá trị form và dữ liệu gửi máy chủ', () => {
 
 describe('Lý do tài khoản chưa lập được phiếu', () => {
   const unit = { id: 'dv-1', code: 'DV01', name: 'Phòng khám Minh Họa (giả lập)', isActive: true }
-  const context = (overrides: Partial<SampleContext>): SampleContext => ({ canRegister: false, canReadAll: false, canManage: false, unit: null, ...overrides })
+  const context = (overrides: Partial<SampleContext>): SampleContext => ({
+    canRegister: false,
+    canReadAll: false,
+    canManage: false,
+    unit: null,
+    canReceive: false,
+    validHours: 24,
+    ...overrides,
+  })
 
   it('tài khoản đơn vị đang dùng, tài khoản bệnh viện, hoặc chưa tải xong: không báo gì', () => {
     expect(registerBlockedReason(undefined)).toBeNull()
@@ -241,5 +258,22 @@ describe('Lý do tài khoản chưa lập được phiếu', () => {
   it('đơn vị đã ngưng gửi mẫu hoặc tài khoản chưa gắn đơn vị: báo rõ, hướng dẫn liên hệ bệnh viện', () => {
     expect(registerBlockedReason(context({ unit: { ...unit, isActive: false } }))).toMatch(/Phòng khám Minh Họa \(giả lập\) đã ngưng gửi mẫu/)
     expect(registerBlockedReason(context({}))).toMatch(/chưa được gắn với đơn vị gửi mẫu/)
+  })
+})
+
+// Quyết định 119: trang sửa của phiếu không sửa được báo lý do theo trạng thái; lập phiếu mới từ phiếu quá hạn, đã thu hồi.
+describe('Phiếu không sửa được, lập phiếu mới từ phiếu cũ', () => {
+  it('lý do không sửa được theo trạng thái của phiếu', () => {
+    expect(editBlockedReason({ ...registration, status: 'Cancelled' })).toBe('Phiếu đã thu hồi, không sửa được.')
+    expect(editBlockedReason({ ...registration, status: 'Received' })).toBe('Bệnh viện đã nhận mẫu, phiếu không sửa được.')
+    expect(editBlockedReason({ ...registration, status: 'Expired' })).toMatch(/^Phiếu đã quá hạn nhận mẫu, không sửa được\. Lập phiếu mới/)
+    expect(editBlockedReason({ ...registration, status: 'Pending' })).toBe('Phiếu này không sửa được bằng tài khoản đang đăng nhập.')
+  })
+
+  it('trạng thái điều hướng: chỉ nhận mã phiếu dạng chuỗi', () => {
+    expect(copyOfState({ copyOf: 'p-1' })).toBe('p-1')
+    for (const state of [null, undefined, 'p-1', {}, { copyOf: '' }, { copyOf: 1 }]) {
+      expect(copyOfState(state)).toBeNull()
+    }
   })
 })

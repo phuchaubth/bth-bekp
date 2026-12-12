@@ -197,6 +197,15 @@ public static class SettingKeys
         "PeriodStartDay", "PunchFromDate", "UpdatedBy", "OvertimeWorkdayHours", "OvertimeRestDayHours", "OvertimeMonthHours", "OvertimeYearHours",
     ];
 
+    /// <summary>
+    /// Tham số phân hệ gửi mẫu cận lâm sàng (quyết định 119): khóa <c>Samples.{tên tham số}</c>. <c>ValidHours</c> là hạn nhận mẫu: số
+    /// giờ phiếu đăng ký có giá trị kể từ lúc lập (mặc định 24); <c>UpdatedBy</c> là người sửa cuối.
+    /// </summary>
+    public const string SamplesPrefix = "Samples.";
+
+    /// <summary>Tên các tham số gửi mẫu cận lâm sàng (không có tiền tố <see cref="SamplesPrefix"/>).</summary>
+    public static IReadOnlyList<string> SampleNames { get; } = ["ValidHours", "UpdatedBy"];
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -207,6 +216,7 @@ public static class SettingKeys
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),
+                .. SampleNames.Select(name => SamplesPrefix + name),
             ],
             StringComparer.Ordinal);
 

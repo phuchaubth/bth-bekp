@@ -12,8 +12,8 @@ namespace Consent.Infrastructure.Pdf;
 /// <summary>
 /// In PDF "Phiếu đăng ký thông tin người bệnh" của đơn vị gửi mẫu cận lâm sàng (quyết định 118) theo bản giấy QT-KNGT/BM03 lần 08:
 /// A4 đứng, mỗi phiếu một trang; đầu phiếu có logo, tên đơn vị chủ quản và bệnh viện, ô mã số – lần ban hành – ngày hiệu lực; 12 mục
-/// đánh số như bản giấy, giới tính, dân tộc, tôn giáo in ô ☒/☐. Dưới tên phiếu có đơn vị gửi mẫu và số phiếu (phiếu đã hủy thêm
-/// dòng đỏ ghi đã hủy và lý do); cuối phiếu ghi người lập.
+/// đánh số như bản giấy, giới tính, dân tộc, tôn giáo in ô ☒/☐. Dưới tên phiếu có đơn vị gửi mẫu, số phiếu và dòng tình trạng (hạn
+/// nhận mẫu, hoặc đã nhận mẫu; quyết định 119); phiếu đã thu hồi, đã quá hạn thêm dòng đỏ; cuối phiếu ghi người lập.
 /// </summary>
 internal sealed class MigraDocSampleRegistrationPdfRenderer : ISampleRegistrationPdfRenderer
 {
@@ -144,7 +144,10 @@ internal sealed class MigraDocSampleRegistrationPdfRenderer : ISampleRegistratio
         code.AddText($"Ngày hiệu lực: {SampleRegistrationForm.EffectiveDate}");
     }
 
-    /// <summary>Tên phiếu, đơn vị gửi mẫu, số phiếu; phiếu đã hủy có dòng đỏ đậm ngay dưới để không bị nhầm là phiếu đang dùng.</summary>
+    /// <summary>
+    /// Tên phiếu, đơn vị gửi mẫu, số phiếu, dòng tình trạng; phiếu đã thu hồi, đã quá hạn có dòng đỏ đậm ngay dưới để không bị nhầm là
+    /// phiếu còn giá trị nhận mẫu.
+    /// </summary>
     private static void AddTitle(Section section, SampleRegistrationPdfPage page)
     {
         var title = section.AddParagraph();
@@ -163,8 +166,13 @@ internal sealed class MigraDocSampleRegistrationPdfRenderer : ISampleRegistratio
         info.AddLineBreak();
         info.AddText("Số phiếu: ");
         info.AddFormattedText(page.Number, TextFormat.Bold);
+        if (page.StatusText is { Length: > 0 } status)
+        {
+            info.AddLineBreak();
+            info.AddText(status);
+        }
 
-        if (page.CancelledText is { Length: > 0 } cancelled)
+        if (page.AlertText is { Length: > 0 } cancelled)
         {
             var note = section.AddParagraph();
             note.Format.Alignment = ParagraphAlignment.Center;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
 using Consent.Application.SampleRegistrations;
@@ -37,6 +38,18 @@ internal sealed class SampleRegistrationRepository(ConsentDbContext db, IBlindIn
     public Task<SampleRegistration?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         db.SampleRegistrations.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
+    public Task<SampleRegistration?> GetByNumberAsync(string number, CancellationToken cancellationToken) =>
+        db.SampleRegistrations.AsNoTracking().FirstOrDefaultAsync(r => r.Number == number, cancellationToken);
+
+    public async Task<IReadOnlyList<SampleRegistration>> ListByNumberSuffixAsync(
+        string suffix, Guid? unitId, CancellationToken cancellationToken) =>
+        await db.SampleRegistrations.AsNoTracking()
+            .Where(r => r.Number.EndsWith(suffix) && (unitId == null || r.SampleUnitId == unitId))
+            .OrderBy(r => r.Number)
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     public async Task<PagedResult<SampleRegistration>> SearchAsync(
         SampleRegistrationSearch search, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -73,7 +86,8 @@ internal sealed class SampleRegistrationRepository(ConsentDbContext db, IBlindIn
 
     /// <summary>
     /// Bộ lọc: đơn vị, khoảng giờ lập, trạng thái, từ khóa. Từ khóa khớp số phiếu, họ tên có đủ mọi chữ của từ khóa (thứ tự nào cũng
-    /// được, không phân biệt dấu, như tìm phiếu đồng thuận ở quyết định 116), hoặc số căn cước, số hộ chiếu (qua chỉ mục mù).
+    /// được, không phân biệt dấu, như tìm phiếu đồng thuận ở quyết định 116), hoặc số căn cước, số hộ chiếu (qua chỉ mục mù). Trạng
+    /// thái chờ nhận mẫu, quá hạn (quyết định 119) tính theo mốc hạn nhận mẫu của bộ lọc: phiếu chưa nhận mẫu lập trước mốc là quá hạn.
     /// </summary>
     private IQueryable<SampleRegistration> Filter(SampleRegistrationSearch search)
     {
@@ -94,10 +108,16 @@ internal sealed class SampleRegistrationRepository(ConsentDbContext db, IBlindIn
             query = query.Where(r => r.CreatedAtUtc < toUtc);
         }
 
+        var expiredBefore = search.ExpiredBeforeUtc;
         query = search.State switch
         {
             SampleRegistrationState.Active => query.Where(r => r.CancelledAtUtc == null),
             SampleRegistrationState.Cancelled => query.Where(r => r.CancelledAtUtc != null),
+            SampleRegistrationState.Pending =>
+                query.Where(r => r.CancelledAtUtc == null && r.ReceivedAtUtc == null && r.CreatedAtUtc >= expiredBefore),
+            SampleRegistrationState.Expired =>
+                query.Where(r => r.CancelledAtUtc == null && r.ReceivedAtUtc == null && r.CreatedAtUtc < expiredBefore),
+            SampleRegistrationState.Received => query.Where(r => r.CancelledAtUtc == null && r.ReceivedAtUtc != null),
             _ => query,
         };
 
@@ -135,6 +155,6 @@ internal sealed class SampleRegistrationNumberGenerator(ConsentDbContext db) : I
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var year = nowUtc.ToOffset(ConsentFormService.VietnamOffset).Year;
-        return $"CLS-{year}-{values.Single():000000}";
+        return $"CLS-{year}-{values.Single().ToString(SampleRegistration.NumberSequenceFormat, CultureInfo.InvariantCulture)}";
     }
 }

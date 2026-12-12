@@ -1,4 +1,4 @@
-import { FileExcelOutlined, FilePdfOutlined, PlusOutlined } from '@ant-design/icons'
+import { FileExcelOutlined, FilePdfOutlined, InboxOutlined, PlusOutlined, PrinterOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import {
   Alert,
@@ -14,7 +14,6 @@ import {
   Select,
   Spin,
   Table,
-  Tag,
   Typography,
   type TableColumnsType,
 } from 'antd'
@@ -38,23 +37,24 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
-import { SAMPLE_CREATE_PATH, sampleDetailPath } from './sampleAccess'
+import { SampleStatusTag } from './SampleStatusTag'
+import { SAMPLE_CREATE_PATH, SAMPLE_RECEIVE_PATH, sampleDetailPath } from './sampleAccess'
 import { registerBlockedReason } from './sampleForm'
-
-const stateOptions: { value: SampleRegistrationState; label: string }[] = [
-  { value: 'Active', label: 'Chưa hủy' },
-  { value: 'Cancelled', label: 'Đã hủy' },
-]
+import { sampleStateOptions, sampleStatusNote } from './sampleStatus'
 
 /** In nhiều phiếu một lần: máy chủ nhận tối đa bấy nhiêu phiếu (mỗi phiếu một trang). */
 const PRINT_LIMIT = 200
+
+/** Danh sách PDF một lần: máy chủ nhận tối đa bấy nhiêu phiếu (nhiều hơn thì xuất Excel, hoặc lọc hẹp hơn). */
+const LIST_PDF_LIMIT = 2_000
 
 const numberStyle = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } as const
 
 /**
  * Danh sách phiếu đăng ký thông tin người bệnh gửi mẫu (quyết định 118). Tài khoản đơn vị gửi mẫu chỉ thấy phiếu của đơn vị mình;
- * bệnh viện thấy mọi đơn vị, lọc theo đơn vị. Xuất Excel và in PDF theo bộ lọc đang chọn. Điện thoại, máy tính bảng dựng dọc: mỗi
- * phiếu một dòng bấm được.
+ * bệnh viện thấy mọi đơn vị, lọc theo đơn vị. Xuất Excel, danh sách PDF (quyết định 119) và in các phiếu theo bộ lọc đang chọn. Mỗi
+ * phiếu có trạng thái: chờ nhận mẫu, quá hạn, đã nhận mẫu, đã thu hồi. Điện thoại, máy tính bảng dựng dọc: mỗi phiếu một dòng bấm
+ * được.
  */
 export function SampleRegistrationsPage() {
   const navigate = useNavigate()
@@ -65,11 +65,12 @@ export function SampleRegistrationsPage() {
   const context = useSampleContext()
   const canReadAll = context.data?.canReadAll ?? false
   const units = useSampleUnits(canReadAll)
-  // Mặc định chỉ hiện phiếu chưa hủy; bỏ chọn trạng thái là xem cả phiếu đã hủy.
+  // Mặc định chỉ hiện phiếu chưa thu hồi; bỏ chọn trạng thái là xem cả phiếu đã thu hồi.
   const [query, setQuery] = useState<SampleRegistrationQuery>({ state: 'Active', page: 1, pageSize: 20 })
   const { data, isPending, isFetching, isError, error, dataUpdatedAt } = useSampleRegistrations(query)
   const [keyword, setKeyword] = useState('')
   const [printOpen, setPrintOpen] = useState(false)
+  const [listPdfOpen, setListPdfOpen] = useState(false)
   const update = (patch: Partial<SampleRegistrationQuery>) => setQuery((current) => ({ ...current, ...patch, page: 1 }))
   const total = data?.totalCount ?? 0
   const blocked = registerBlockedReason(context.data)
@@ -109,6 +110,12 @@ export function SampleRegistrationsPage() {
         </Flex>
       ),
     },
+    {
+      title: 'Trạng thái',
+      key: 'status',
+      width: 190,
+      render: (_, item) => <StatusCell item={item} />,
+    },
     ...(canReadAll
       ? [
           {
@@ -134,12 +141,6 @@ export function SampleRegistrationsPage() {
         </Flex>
       ),
     },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'isCancelled',
-      width: 110,
-      render: (cancelled: boolean) => (cancelled ? <Tag color="red">Đã hủy</Tag> : <Tag color="green">Đang dùng</Tag>),
-    },
   ]
 
   return (
@@ -147,17 +148,25 @@ export function SampleRegistrationsPage() {
       <PageHeader
         title="Phiếu đăng ký gửi mẫu"
         extra={
-          context.data?.canRegister && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate(SAMPLE_CREATE_PATH)}>
-              Lập phiếu
-            </Button>
-          )
+          <Flex gap={8} wrap>
+            {context.data?.canReceive && (
+              <Button type="primary" icon={<InboxOutlined />} onClick={() => navigate(SAMPLE_RECEIVE_PATH)}>
+                Nhận mẫu
+              </Button>
+            )}
+            {context.data?.canRegister && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate(SAMPLE_CREATE_PATH)}>
+                Lập phiếu
+              </Button>
+            )}
+          </Flex>
         }
       />
       {context.data?.unit && !blocked && (
         <Typography.Paragraph type="secondary">
           Đơn vị gửi mẫu: <Typography.Text strong>{context.data.unit.name}</Typography.Text> ({context.data.unit.code}). Lập phiếu cho từng
-          người bệnh trước khi gửi mẫu tới bệnh viện.
+          người bệnh trước khi gửi mẫu tới bệnh viện, không quá <Typography.Text strong>{context.data.validHours} giờ</Typography.Text>{' '}
+          trước khi gửi: quá {context.data.validHours} giờ kể từ lúc lập, bệnh viện không nhận mẫu theo phiếu.
         </Typography.Paragraph>
       )}
       {blocked && <Alert type="warning" showIcon title={blocked} style={{ marginBottom: 16 }} />}
@@ -202,15 +211,27 @@ export function SampleRegistrationsPage() {
             placeholder="Mọi trạng thái"
             aria-label="Lọc theo trạng thái"
             value={query.state}
-            options={stateOptions}
+            options={sampleStateOptions}
             onChange={(state?: SampleRegistrationState) => update({ state })}
-            style={{ width: 150 }}
+            style={{ width: 160 }}
           />
           <Button icon={<FileExcelOutlined />} disabled={total === 0} loading={exportExcel.isPending} onClick={() => exportExcel.mutate()}>
             Xuất Excel
           </Button>
           <Button
             icon={<FilePdfOutlined />}
+            disabled={total === 0 || total > LIST_PDF_LIMIT}
+            title={
+              total > LIST_PDF_LIMIT
+                ? `Danh sách PDF tối đa ${LIST_PDF_LIMIT.toLocaleString('vi-VN')} phiếu một lần: lọc theo ngày hoặc đơn vị cho ít phiếu hơn, hoặc xuất Excel.`
+                : undefined
+            }
+            onClick={() => setListPdfOpen(true)}
+          >
+            Danh sách PDF
+          </Button>
+          <Button
+            icon={<PrinterOutlined />}
             disabled={total === 0 || total > PRINT_LIMIT}
             title={total > PRINT_LIMIT ? `In được tối đa ${PRINT_LIMIT} phiếu một lần: lọc theo ngày hoặc đơn vị cho ít phiếu hơn.` : undefined}
             onClick={() => setPrintOpen(true)}
@@ -231,7 +252,7 @@ export function SampleRegistrationsPage() {
                       <Typography.Text strong delete={item.isCancelled}>
                         {item.fullName}
                       </Typography.Text>
-                      {item.isCancelled && <Tag color="red">Đã hủy</Tag>}
+                      <SampleStatusTag status={item.status} />
                     </Flex>
                     <Typography.Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
                       {genderLabels[item.gender]} · {formatDate(item.dateOfBirth)} · <span style={numberStyle}>{item.number}</span>
@@ -261,7 +282,7 @@ export function SampleRegistrationsPage() {
             columns={columns}
             dataSource={data?.items}
             loading={isPending || isFetching}
-            scroll={{ x: canReadAll ? 1200 : 980 }}
+            scroll={{ x: canReadAll ? 1300 : 1080 }}
             locale={{ emptyText }}
             pagination={{
               current: query.page,
@@ -279,11 +300,34 @@ export function SampleRegistrationsPage() {
         open={printOpen}
         title={`In ${total} phiếu đăng ký theo bộ lọc`}
         fileName="phieu-dang-ky-gui-mau.pdf"
-        // Danh sách vừa tải lại (có phiếu mới, phiếu vừa hủy) thì tạo lại PDF, không dùng bản đã tạo trước đó.
+        // Danh sách vừa tải lại (có phiếu mới, phiếu vừa thu hồi, vừa nhận mẫu) thì tạo lại PDF, không dùng bản đã tạo trước đó.
         queryKey={['sample-registration-pdf', 'many', filterOf(query), dataUpdatedAt]}
         load={() => sampleApi.pdfMany(filterOf(query))}
         onClose={() => setPrintOpen(false)}
       />
+      <PdfModal
+        open={listPdfOpen}
+        title={`Danh sách ${total} phiếu đăng ký theo bộ lọc`}
+        fileName="danh-sach-phieu-gui-mau.pdf"
+        queryKey={['sample-registration-pdf', 'list', filterOf(query), dataUpdatedAt]}
+        load={() => sampleApi.exportPdf(filterOf(query))}
+        onClose={() => setListPdfOpen(false)}
+      />
     </>
+  )
+}
+
+/** Trạng thái trên bảng: nhãn kèm hạn nhận mẫu, giờ quá hạn, hoặc giờ và người nhận mẫu. */
+function StatusCell({ item }: { item: SampleRegistrationListItem }) {
+  const note = sampleStatusNote(item)
+  return (
+    <Flex vertical align="start" gap={2}>
+      <SampleStatusTag status={item.status} />
+      {note && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {note}
+        </Typography.Text>
+      )}
+    </Flex>
   )
 }

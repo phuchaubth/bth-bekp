@@ -51,6 +51,8 @@ internal sealed class SampleRegistrationConfiguration : IEntityTypeConfiguration
         builder.Property(r => r.CancelledByName).HasMaxLength(SampleRegistration.ActorNameMaxLength);
         builder.Property(r => r.CancelReason).HasMaxLength(SampleRegistration.CancelReasonMaxLength);
         builder.Ignore(r => r.IsCancelled);
+        builder.Property(r => r.ReceivedByName).HasMaxLength(SampleRegistration.ActorNameMaxLength);
+        builder.Ignore(r => r.IsReceived);
 
         builder.Property<string?>(PatientConfiguration.CitizenIdHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         builder.HasIndex(PatientConfiguration.CitizenIdHash);

@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddSingleton<IQcLogPdfRenderer, MigraDocQcLogPdfRenderer>();
         services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
         services.AddSingleton<ISampleRegistrationPdfRenderer, MigraDocSampleRegistrationPdfRenderer>();
+        services.AddSingleton<ISampleRegistrationListPdfRenderer, MigraDocSampleRegistrationListPdfRenderer>();
         services.AddSingleton<IMeetingPdfRenderer, MigraDocMeetingPdfRenderer>();
         services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
         services.AddSingleton<IOvertimeSummaryPdfRenderer, MigraDocOvertimeSummaryPdfRenderer>();

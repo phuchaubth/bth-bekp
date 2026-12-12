@@ -146,8 +146,9 @@ public static class SystemRoles
     public const string SampleUnit = "SAMPLE_UNIT";
 
     /// <summary>
-    /// Bộ phận nhận mẫu của bệnh viện (quyết định 118): xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn
-    /// vị; danh mục đơn vị gửi mẫu; hủy phiếu lập nhầm.
+    /// Bộ phận nhận mẫu của bệnh viện (quyết định 118, 119): ghi nhận mẫu theo phiếu đăng ký; xem, in phiếu đăng ký người bệnh gửi mẫu
+    /// của mọi đơn vị, xuất danh sách theo đơn vị; danh mục đơn vị gửi mẫu; thu hồi phiếu lập nhầm, hủy nhận mẫu ghi nhầm, đặt hạn nhận
+    /// mẫu.
     /// </summary>
     public const string SampleReceiver = "SAMPLE_RECEIVER";
 
@@ -245,9 +246,9 @@ public static class SystemRoles
         new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
             [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),
-        new(SampleUnit, "Đơn vị gửi mẫu CLS", "Tài khoản của nhân viên đơn vị gửi mẫu cận lâm sàng (người ngoài bệnh viện, gắn với một đơn vị gửi mẫu): lập, sửa, hủy, in phiếu đăng ký thông tin người bệnh và xuất danh sách của đơn vị mình trên web, máy tính bảng, điện thoại; dùng được từ ngoài mạng bệnh viện. Quyền cố định.",
+        new(SampleUnit, "Đơn vị gửi mẫu CLS", "Tài khoản của nhân viên đơn vị gửi mẫu cận lâm sàng (người ngoài bệnh viện, gắn với một đơn vị gửi mẫu): lập, sửa, thu hồi, in phiếu đăng ký thông tin người bệnh và xuất danh sách của đơn vị mình trên web, máy tính bảng, điện thoại; dùng được từ ngoài mạng bệnh viện. Quyền cố định.",
             SampleUnitPermissions),
-        new(SampleReceiver, "Nhận mẫu CLS", "Bộ phận nhận mẫu của bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị; danh mục đơn vị gửi mẫu; hủy phiếu lập nhầm.",
-            [Permissions.SamplesRead, Permissions.SamplesManage, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.DocumentsUse]),
+        new(SampleReceiver, "Nhận mẫu CLS", "Bộ phận nhận mẫu của bệnh viện: ghi nhận mẫu theo phiếu đăng ký; xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị; danh mục đơn vị gửi mẫu; thu hồi phiếu lập nhầm, hủy nhận mẫu ghi nhầm, đặt hạn nhận mẫu.",
+            [Permissions.SamplesRead, Permissions.SamplesReceive, Permissions.SamplesManage, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.DocumentsUse]),
     ];
 }

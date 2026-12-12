@@ -683,7 +683,18 @@ internal sealed class AppTestContext
 
     public CapturingSampleRegistrationPdf SamplePdf { get; } = new();
 
+    public CapturingSampleRegistrationListPdf SampleListPdf { get; } = new();
+
     public SampleUnitService CreateSampleUnitService() => new(new InMemorySampleUnitRepository(Store), Store, CurrentUser, Clock);
+
+    public SampleSettingsService CreateSampleSettingsService() => new(
+        new InMemorySystemSettingRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock);
 
     public SampleRegistrationService CreateSampleRegistrationService() => new(
         new InMemorySampleRegistrationRepository(Store),
@@ -695,8 +706,10 @@ internal sealed class AppTestContext
         new FakeRequestContext(),
         Clock,
         CreateSettingsService(),
+        CreateSampleSettingsService(),
         [XlsxWriter, CsvWriter],
-        SamplePdf);
+        SamplePdf,
+        SampleListPdf);
 
     public NursingReportService CreateNursingReportService() => new(
         new InMemoryNursingReportRepository(Store),

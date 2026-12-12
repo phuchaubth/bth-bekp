@@ -94,7 +94,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/trinh-ky', topic: '17.1', child: '17.3' },
   { path: '/gui-mau-cls/phieu', topic: '18.3', child: '18.4' },
   { path: '/gui-mau-cls/phieu/tao-moi', topic: '18.2' },
-  { path: '/gui-mau-cls/don-vi', topic: '18.7' },
+  { path: '/gui-mau-cls/nhan-mau', topic: '18.7' },
+  { path: '/gui-mau-cls/don-vi', topic: '18.8' },
 ]
 
 /**

@@ -76,8 +76,12 @@ describe('Trang → mục hướng dẫn', () => {
     for (const path of ['/gui-mau-cls/phieu', '/gui-mau-cls/phieu/tao-moi', '/gui-mau-cls/phieu/p-1', '/tai-khoan', '/']) {
       expect(locate(guide, sampleUnitHelpTopicFor(path)), path).not.toBeNull()
     }
-    // Nhân viên bệnh viện: trang danh mục đơn vị gửi mẫu có mục riêng.
-    expect(helpTopicFor('/gui-mau-cls/don-vi')).toBe('18.7')
+    // Nhân viên bệnh viện: trang nhận mẫu, trang danh mục đơn vị gửi mẫu có mục riêng.
+    expect(helpTopicFor('/gui-mau-cls/nhan-mau')).toBe('18.7')
+    expect(helpTopicFor('/gui-mau-cls/don-vi')).toBe('18.8')
+    const titles = Object.fromEntries(full.headings.map((heading) => [heading.number, heading.title]))
+    expect(titles['18.7']).toContain('nhận mẫu')
+    expect(titles['18.8']).toContain('đơn vị gửi mẫu')
   })
 
   it('địa chỉ trang Hỗ trợ mở đúng mục', () => {

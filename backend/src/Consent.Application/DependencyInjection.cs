@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<CriticalDashboardService>();
         services.AddScoped<CriticalLogbookService>();
         services.AddScoped<SampleUnitService>();
+        services.AddScoped<SampleSettingsService>();
         services.AddScoped<SampleRegistrationService>();
         services.AddScoped<EquipmentSettingsService>();
         services.AddScoped<EquipmentCatalogService>();

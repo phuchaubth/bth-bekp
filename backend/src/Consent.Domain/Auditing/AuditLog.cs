@@ -178,6 +178,18 @@ public static class AuditActions
     /// <summary>In PDF phiếu đăng ký gửi mẫu (một phiếu, hoặc các phiếu khớp bộ lọc); chi tiết ghi số phiếu hoặc bộ lọc và số phiếu.</summary>
     public const string SampleRegistrationsPrinted = "SampleRegistrations.Printed";
 
-    /// <summary>Xuất Excel danh sách phiếu đăng ký gửi mẫu; chi tiết ghi bộ lọc (đơn vị, ngày, trạng thái) và số dòng.</summary>
+    /// <summary>
+    /// Xuất danh sách phiếu đăng ký gửi mẫu (Excel, hoặc PDF từ quyết định 119); chi tiết ghi bộ lọc (đơn vị, ngày, trạng thái), số dòng
+    /// và dạng file.
+    /// </summary>
     public const string SampleRegistrationsExported = "SampleRegistrations.Exported";
+
+    /// <summary>Bệnh viện ghi nhận mẫu theo phiếu đăng ký (quyết định 119); chi tiết ghi số phiếu.</summary>
+    public const string SampleRegistrationReceived = "SampleRegistrations.Received";
+
+    /// <summary>Hủy nhận mẫu ghi nhầm (quyết định 119); chi tiết ghi số phiếu, lý do, người và giờ đã nhận.</summary>
+    public const string SampleRegistrationReceiptUndone = "SampleRegistrations.ReceiptUndone";
+
+    /// <summary>Sửa tham số gửi mẫu cận lâm sàng (quyết định 119); chi tiết ghi tham số: giá trị cũ, giá trị mới.</summary>
+    public const string SampleSettingsUpdated = "SampleRegistrations.SettingsUpdated";
 }

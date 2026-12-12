@@ -20,15 +20,40 @@ public sealed record SampleRegistrationDetails(
     string? CurrentAddress,
     string? PhoneNumber);
 
+/// <summary>Trạng thái phiếu đăng ký gửi mẫu (quyết định 119), tính theo giờ hiện tại và hạn nhận mẫu đang đặt.</summary>
+public enum SampleRegistrationStatus
+{
+    /// <summary>Chờ nhận mẫu: chưa thu hồi, bệnh viện chưa nhận mẫu, còn trong hạn nhận mẫu.</summary>
+    Pending,
+
+    /// <summary>Quá hạn: bệnh viện chưa nhận mẫu mà đã quá hạn nhận mẫu kể từ lúc lập phiếu.</summary>
+    Expired,
+
+    /// <summary>Bệnh viện đã nhận mẫu.</summary>
+    Received,
+
+    /// <summary>Đã thu hồi (đơn vị thu hồi, hoặc bệnh viện thu hồi phiếu lập nhầm).</summary>
+    Cancelled,
+}
+
 /// <summary>
 /// Phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu cận lâm sàng (quyết định 118, theo mẫu "Phiếu đăng ký thông tin người
 /// bệnh" QT-KNGT/BM03 rút gọn): người bệnh không tới khám, đơn vị gửi mẫu lập phiếu trên web, máy tính bảng hoặc điện thoại trước
-/// khi gửi mẫu; bệnh viện xem, in, xuất danh sách theo đơn vị. Không có chữ ký. Lập nhầm thì hủy có lý do (phiếu giữ lại, ghi người
-/// hủy), không xóa. Số căn cước, số thẻ BHYT, số điện thoại lưu dạng bản mã.
+/// khi gửi mẫu; bệnh viện xem, in, xuất danh sách theo đơn vị. Không có chữ ký. Lập nhầm thì thu hồi có lý do (phiếu giữ lại, ghi
+/// người thu hồi), không xóa. Số căn cước, số thẻ BHYT, số điện thoại lưu dạng bản mã.
+/// <para>
+/// Quyết định 119: bệnh viện ghi nhận mẫu theo phiếu (mẫu không có phiếu còn hạn thì không ghi nhận được). Phiếu chỉ có giá trị nhận
+/// mẫu trong một số giờ kể từ lúc lập (<see cref="DefaultValidHours"/> giờ, bệnh viện chỉnh được); quá hạn thì đơn vị lập phiếu mới.
+/// Đơn vị sửa phiếu khi còn chờ nhận mẫu, thu hồi phiếu khi bệnh viện chưa nhận mẫu; đã nhận mẫu thì phiếu không sửa, không thu hồi
+/// được (bệnh viện ghi nhận nhầm thì hủy nhận mẫu).
+/// </para>
 /// </summary>
 public sealed partial class SampleRegistration : Entity, IAuditableEntity
 {
     public const int NumberMaxLength = 30;
+
+    /// <summary>Dạng số thứ tự trong số phiếu <c>CLS-{năm}-{số thứ tự}</c>: sáu chữ số, thêm số 0 ở đầu.</summary>
+    public const string NumberSequenceFormat = "000000";
     public const int FullNameMaxLength = 200;
     public const int EthnicityMaxLength = 50;
     public const int ReligionMaxLength = 50;
@@ -42,6 +67,14 @@ public sealed partial class SampleRegistration : Entity, IAuditableEntity
     public const int PhoneMaxDigits = 15;
     public const int CancelReasonMaxLength = 500;
     public const int ActorNameMaxLength = 200;
+
+    /// <summary>Hạn nhận mẫu mặc định: số giờ kể từ lúc lập phiếu.</summary>
+    public const int DefaultValidHours = 24;
+
+    public const int MinValidHours = 1;
+
+    /// <summary>Hạn nhận mẫu dài nhất đặt được: 30 ngày.</summary>
+    public const int MaxValidHours = 720;
 
     /// <summary>Năm sinh sớm nhất nhận được (nhập nhầm năm).</summary>
     public const int MinBirthYear = 1900;
@@ -113,6 +146,16 @@ public sealed partial class SampleRegistration : Entity, IAuditableEntity
 
     public bool IsCancelled => CancelledAtUtc is not null;
 
+    /// <summary>Lúc bệnh viện ghi nhận mẫu theo phiếu này; <c>null</c> là chưa nhận mẫu.</summary>
+    public DateTimeOffset? ReceivedAtUtc { get; private set; }
+
+    public Guid? ReceivedByUserId { get; private set; }
+
+    /// <summary>Họ tên người nhận mẫu lúc nhận (hiện cho đơn vị, in trên phiếu, xuất trong danh sách).</summary>
+    public string? ReceivedByName { get; private set; }
+
+    public bool IsReceived => ReceivedAtUtc is not null;
+
     /// <param name="today">Ngày hôm nay theo giờ Việt Nam: ngày sinh không được sau ngày này.</param>
     public static SampleRegistration Create(
         string number,
@@ -151,12 +194,42 @@ public sealed partial class SampleRegistration : Entity, IAuditableEntity
         return registration;
     }
 
-    /// <summary>Sửa thông tin người bệnh (đơn vị nhập sai). Phiếu đã hủy không sửa được.</summary>
-    public void Update(SampleRegistrationDetails details, Guid userId, DateTimeOffset nowUtc, DateOnly today)
+    /// <summary>Hạn nhận mẫu: sau giờ này bệnh viện không ghi nhận mẫu theo phiếu được nữa.</summary>
+    /// <param name="validHours">Số giờ phiếu có giá trị kể từ lúc lập (tham số của bệnh viện).</param>
+    public DateTimeOffset ReceiveDeadlineUtc(int validHours) => CreatedAtUtc.AddHours(ValidHoursOrThrow(validHours));
+
+    /// <summary>Trạng thái phiếu lúc <paramref name="nowUtc"/>: đúng hạn nhận mẫu vẫn còn chờ nhận mẫu, sau hạn là quá hạn.</summary>
+    public SampleRegistrationStatus StatusAt(DateTimeOffset nowUtc, int validHours)
     {
         if (IsCancelled)
         {
-            throw new DomainException("Phiếu đã hủy, không sửa được.");
+            return SampleRegistrationStatus.Cancelled;
+        }
+
+        if (IsReceived)
+        {
+            return SampleRegistrationStatus.Received;
+        }
+
+        return nowUtc > ReceiveDeadlineUtc(validHours) ? SampleRegistrationStatus.Expired : SampleRegistrationStatus.Pending;
+    }
+
+    /// <summary>
+    /// Sửa thông tin người bệnh (đơn vị nhập sai), chỉ khi phiếu còn chờ nhận mẫu: phiếu đã thu hồi, đã nhận mẫu, đã quá hạn không sửa
+    /// được. Sửa không kéo dài hạn nhận mẫu (hạn tính từ lúc lập).
+    /// </summary>
+    public void Update(SampleRegistrationDetails details, Guid userId, DateTimeOffset nowUtc, DateOnly today, int validHours)
+    {
+        switch (StatusAt(nowUtc, validHours))
+        {
+            case SampleRegistrationStatus.Cancelled:
+                throw new DomainException("Phiếu đã thu hồi, không sửa được.");
+            case SampleRegistrationStatus.Received:
+                throw new DomainException("Bệnh viện đã nhận mẫu, phiếu không sửa được.");
+            case SampleRegistrationStatus.Expired:
+                throw new DomainException(ExpiredMessage(validHours, "không sửa được"));
+            default:
+                break;
         }
 
         Apply(details, today);
@@ -164,25 +237,109 @@ public sealed partial class SampleRegistration : Entity, IAuditableEntity
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Hủy phiếu lập nhầm, có lý do. Phiếu giữ lại (danh sách lọc được, xuất có ghi đã hủy), không sửa được nữa.</summary>
+    /// <summary>
+    /// Thu hồi phiếu (lập nhầm, không gửi mẫu nữa), có lý do, khi bệnh viện chưa nhận mẫu; phiếu quá hạn vẫn thu hồi được. Phiếu giữ
+    /// lại (danh sách lọc được, xuất có ghi đã thu hồi), không sửa, không nhận mẫu được nữa.
+    /// </summary>
     public void Cancel(string? reason, Guid userId, string userName, DateTimeOffset nowUtc)
     {
         if (IsCancelled)
         {
-            throw new DomainException("Phiếu đã hủy.");
+            throw new DomainException("Phiếu đã thu hồi.");
+        }
+
+        if (IsReceived)
+        {
+            throw new DomainException("Bệnh viện đã nhận mẫu, phiếu không thu hồi được.");
         }
 
         if (userId == Guid.Empty)
         {
-            throw new DomainException("Thiếu người hủy phiếu.");
+            throw new DomainException("Thiếu người thu hồi phiếu.");
         }
 
-        CancelReason = PersonnelText.RequiredMultiline(reason, CancelReasonMaxLength, "Lý do hủy");
+        CancelReason = PersonnelText.RequiredMultiline(reason, CancelReasonMaxLength, "Lý do thu hồi");
         CancelledAtUtc = nowUtc;
         CancelledByUserId = userId;
         CancelledByName = PersonnelText.Clip(userName ?? string.Empty, ActorNameMaxLength);
         UpdatedByUserId = userId;
         UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Bệnh viện ghi nhận mẫu theo phiếu: chỉ phiếu còn chờ nhận mẫu (chưa thu hồi, chưa nhận, còn hạn). Không tính là sửa phiếu
+    /// (<see cref="UpdatedAtUtc"/> giữ nguyên).
+    /// </summary>
+    public void Receive(Guid userId, string userName, DateTimeOffset nowUtc, int validHours)
+    {
+        switch (StatusAt(nowUtc, validHours))
+        {
+            case SampleRegistrationStatus.Cancelled:
+                throw new DomainException("Phiếu đã thu hồi, không nhận mẫu được.");
+            case SampleRegistrationStatus.Received:
+                throw new DomainException("Phiếu này đã được nhận mẫu.");
+            case SampleRegistrationStatus.Expired:
+                throw new DomainException(ExpiredMessage(validHours, "không nhận mẫu được"));
+            default:
+                break;
+        }
+
+        if (userId == Guid.Empty)
+        {
+            throw new DomainException("Thiếu người nhận mẫu.");
+        }
+
+        ReceivedAtUtc = nowUtc;
+        ReceivedByUserId = userId;
+        ReceivedByName = PersonnelText.Clip(userName ?? string.Empty, ActorNameMaxLength);
+    }
+
+    /// <summary>
+    /// Hủy nhận mẫu (bệnh viện ghi nhận nhầm phiếu), có lý do: phiếu trở lại chờ nhận mẫu, hoặc quá hạn nếu đã quá hạn nhận mẫu. Phiếu
+    /// không lưu lần nhận đã hủy: người hủy, lý do, người và giờ đã nhận ghi ở nhật ký hệ thống.
+    /// </summary>
+    /// <returns>Lý do đã chuẩn hóa, để ghi nhật ký.</returns>
+    public string UndoReceive(string? reason)
+    {
+        if (!IsReceived)
+        {
+            throw new DomainException("Phiếu chưa được nhận mẫu.");
+        }
+
+        var cleaned = PersonnelText.RequiredMultiline(reason, CancelReasonMaxLength, "Lý do hủy nhận mẫu");
+        ReceivedAtUtc = null;
+        ReceivedByUserId = null;
+        ReceivedByName = null;
+        return cleaned;
+    }
+
+    /// <summary>Số giờ hạn nhận mẫu hợp lệ (<see cref="MinValidHours"/> đến <see cref="MaxValidHours"/>).</summary>
+    public static bool IsValidHours(int validHours) => validHours is >= MinValidHours and <= MaxValidHours;
+
+    /// <summary>
+    /// Số phiếu người nhận mẫu gõ để tra, đã chuẩn hóa: bỏ khoảng trắng, chữ in hoa; trống hoặc dài quá <see cref="NumberMaxLength"/>
+    /// thì <c>null</c>.
+    /// </summary>
+    public static string? NormalizeNumber(string? value)
+    {
+        var text = string.Concat((value ?? string.Empty).Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+        return text.Length is 0 or > NumberMaxLength ? null : text;
+    }
+
+    /// <summary>
+    /// Người nhận mẫu chỉ gõ số thứ tự của phiếu (ví dụ <c>15</c> hoặc <c>000015</c> cho <c>CLS-2026-000015</c>): trả về đuôi số phiếu
+    /// cần tìm (<c>-000015</c>). Không phải toàn chữ số thì <c>null</c> (tìm đúng cả số phiếu).
+    /// </summary>
+    /// <param name="normalized">Số đã qua <see cref="NormalizeNumber"/>.</param>
+    public static string? NumberSuffixOf(string normalized)
+    {
+        ArgumentNullException.ThrowIfNull(normalized);
+        if (normalized.Length == 0 || !normalized.All(char.IsAsciiDigit))
+        {
+            return null;
+        }
+
+        return "-" + normalized.TrimStart('0').PadLeft(NumberSequenceFormat.Length, '0');
     }
 
     /// <summary>Số căn cước, số hộ chiếu đã chuẩn hóa để lưu và tra cứu: bỏ khoảng trắng, chữ in hoa; trống thì <c>null</c>.</summary>
@@ -195,6 +352,14 @@ public sealed partial class SampleRegistration : Entity, IAuditableEntity
     /// <summary>Từ khóa có dạng số căn cước hoặc số hộ chiếu (tìm phiếu theo số qua chỉ mục mù).</summary>
     public static bool LooksLikeCitizenId(string? value) =>
         NormalizeCitizenId(value) is { } text && CitizenIdRegex().IsMatch(text) && text.Any(char.IsAsciiDigit);
+
+    private static int ValidHoursOrThrow(int validHours) =>
+        IsValidHours(validHours)
+            ? validHours
+            : throw new DomainException($"Hạn nhận mẫu từ {MinValidHours} đến {MaxValidHours} giờ.");
+
+    private static string ExpiredMessage(int validHours, string consequence) =>
+        $"Phiếu đã quá hạn nhận mẫu ({validHours} giờ kể từ lúc lập), {consequence}. Đơn vị gửi mẫu lập phiếu mới.";
 
     private void Apply(SampleRegistrationDetails details, DateOnly today)
     {

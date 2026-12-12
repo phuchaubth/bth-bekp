@@ -271,6 +271,10 @@ export const auditActionLabels: Record<string, string> = {
   'SampleRegistrations.Viewed': 'Xem phiếu đăng ký gửi mẫu',
   'SampleRegistrations.Printed': 'In phiếu đăng ký gửi mẫu',
   'SampleRegistrations.Exported': 'Xuất danh sách phiếu đăng ký gửi mẫu',
+  // Quyết định 119: nhận mẫu theo phiếu, hủy nhận mẫu ghi nhầm, hạn nhận mẫu.
+  'SampleRegistrations.Received': 'Nhận mẫu theo phiếu đăng ký',
+  'SampleRegistrations.ReceiptUndone': 'Hủy nhận mẫu',
+  'SampleRegistrations.SettingsUpdated': 'Sửa hạn nhận mẫu',
 }
 
 export const auditEntityLabels: Record<string, string> = {

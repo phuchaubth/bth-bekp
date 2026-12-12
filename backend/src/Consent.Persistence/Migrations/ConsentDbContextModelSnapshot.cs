@@ -6470,6 +6470,16 @@ namespace Consent.Persistence.Migrations
                         .HasColumnType("varchar(512)")
                         .HasColumnName("PhoneNumberEncrypted");
 
+                    b.Property<DateTimeOffset?>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReceivedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ReceivedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Religion")
                         .IsRequired()
                         .HasMaxLength(50)

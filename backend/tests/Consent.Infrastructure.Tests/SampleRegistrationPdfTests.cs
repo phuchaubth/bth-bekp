@@ -7,7 +7,8 @@ namespace Consent.Infrastructure.Tests;
 
 /// <summary>
 /// PDF "Phiếu đăng ký thông tin người bệnh" của đơn vị gửi mẫu (quyết định 118) theo bản giấy QT-KNGT/BM03 lần 08: mỗi phiếu một
-/// trang A4 đứng, 12 mục đánh số, ô ☒/☐ cho giới tính, dân tộc, tôn giáo. Dữ liệu giả lập.
+/// trang A4 đứng, 12 mục đánh số, ô ☒/☐ cho giới tính, dân tộc, tôn giáo; dòng tình trạng và dòng đỏ của phiếu đã thu hồi, đã quá hạn
+/// (quyết định 119). Dữ liệu giả lập.
 /// </summary>
 public sealed class SampleRegistrationPdfTests
 {
@@ -16,8 +17,9 @@ public sealed class SampleRegistrationPdfTests
         Gender gender = Gender.Male,
         string ethnicity = "Kinh",
         string religion = "Không",
-        string? cancelled = null,
-        string? citizenId = "001085000123") => new(
+        string? alert = null,
+        string? citizenId = "001085000123",
+        string? status = "Hạn nhận mẫu: 09:00 13/12/2026 (24 giờ kể từ lúc lập phiếu)") => new(
         number,
         "DV01 – Phòng khám Demo (giả lập)",
         "Nguyễn Văn Mẫu (giả lập)",
@@ -33,7 +35,8 @@ public sealed class SampleRegistrationPdfTests
         null,
         "0900000123",
         "Người lập: Nhân viên đơn vị Demo, lúc 09:00 12/12/2026",
-        cancelled);
+        alert,
+        status);
 
     private static SampleRegistrationPdfDocument Document(params SampleRegistrationPdfPage[] pages) => new(
         "Sở Y tế Giả Lập", "Bệnh viện Giả Lập", null, pages.Length == 0 ? [Page()] : pages, "In lúc 10:00 12/12/2026 · Nhận mẫu Demo");
@@ -71,7 +74,9 @@ public sealed class SampleRegistrationPdfTests
         Assert.Equal("Mã số: QT-KNGT/BM03\nLần ban hành: 08\nNgày hiệu lực: ", HeadText(section, 2));
         var paragraphs = Paragraphs(section);
         Assert.Equal("PHIẾU ĐĂNG KÝ THÔNG TIN NGƯỜI BỆNH", paragraphs[0]);
-        Assert.Equal("Đơn vị gửi mẫu: DV01 – Phòng khám Demo (giả lập)\nSố phiếu: CLS-2026-000001", paragraphs[1]);
+        Assert.Equal(
+            "Đơn vị gửi mẫu: DV01 – Phòng khám Demo (giả lập)\nSố phiếu: CLS-2026-000001\nHạn nhận mẫu: 09:00 13/12/2026 (24 giờ kể từ lúc lập phiếu)",
+            paragraphs[1]);
         Assert.Contains("Số phiếu: CLS-2026-000002", Paragraphs(document.Sections[1])[1], StringComparison.Ordinal);
     }
 
@@ -112,18 +117,36 @@ public sealed class SampleRegistrationPdfTests
     }
 
     [Fact]
-    public void CancelledForm_SaysSoUnderTheTitle()
+    public void WithdrawnOrExpiredForm_SaysSoInRedUnderTheTitle_WithoutAStatusLine()
+    {
+        var section = MigraDocSampleRegistrationPdfRenderer.Build(
+            Document(Page(alert: "ĐÃ THU HỒI lúc 10:00 12/12/2026 (Nhận mẫu Demo): Lập trùng phiếu", status: null))).Sections[0];
+        var paragraphs = Paragraphs(section);
+
+        Assert.Equal("Đơn vị gửi mẫu: DV01 – Phòng khám Demo (giả lập)\nSố phiếu: CLS-2026-000001", paragraphs[1]);
+        Assert.Equal("ĐÃ THU HỒI lúc 10:00 12/12/2026 (Nhận mẫu Demo): Lập trùng phiếu", paragraphs[2]);
+        var note = section.Elements.Cast<Mdom.DocumentObject>().OfType<Mdom.Paragraph>().ElementAt(2);
+        Assert.True(note.Format.Font.Bold);
+        Assert.Equal(new Mdom.Color(0xB4, 0x23, 0x18).Argb, note.Format.Font.Color.Argb);
+        // Phiếu còn giá trị không có dòng đỏ: mục 1 nằm ngay sau dòng số phiếu.
+        Assert.StartsWith("1.\t", Paragraphs(MigraDocSampleRegistrationPdfRenderer.Build(Document()).Sections[0])[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReceivedForm_SaysWhoReceivedTheSample()
     {
         var paragraphs = Paragraphs(MigraDocSampleRegistrationPdfRenderer.Build(
-            Document(Page(cancelled: "ĐÃ HỦY lúc 10:00 12/12/2026 (Nhận mẫu Demo): Lập trùng phiếu"))).Sections[0]);
+            Document(Page(status: "Bệnh viện đã nhận mẫu lúc 10:30 12/12/2026 (Nhận mẫu Demo)"))).Sections[0]);
 
-        Assert.Equal("ĐÃ HỦY lúc 10:00 12/12/2026 (Nhận mẫu Demo): Lập trùng phiếu", paragraphs[2]);
+        Assert.EndsWith("\nBệnh viện đã nhận mẫu lúc 10:30 12/12/2026 (Nhận mẫu Demo)", paragraphs[1], StringComparison.Ordinal);
     }
 
     [Fact]
     public void Render_ProducesAPdf_WithOnePagePerForm()
     {
-        var bytes = new MigraDocSampleRegistrationPdfRenderer().Render(Document(Page(), Page("CLS-2026-000002", citizenId: null)));
+        var bytes = new MigraDocSampleRegistrationPdfRenderer().Render(Document(
+            Page(),
+            Page("CLS-2026-000002", citizenId: null, status: null, alert: "ĐÃ QUÁ HẠN NHẬN MẪU từ 09:00 13/12/2026: phiếu không còn giá trị nhận mẫu")));
 
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
         using var stream = new MemoryStream(bytes);

@@ -12,9 +12,10 @@ namespace Consent.Application.Tests;
 
 /// <summary>
 /// Phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu cận lâm sàng (quyết định 118): tài khoản đơn vị chỉ thấy, sửa phiếu của đơn
-/// vị mình; bệnh viện xem mọi đơn vị, lọc theo đơn vị, xuất Excel, in PDF; bộ phận nhận mẫu hủy được phiếu lập nhầm. Dữ liệu giả lập.
+/// vị mình; bệnh viện xem mọi đơn vị, lọc theo đơn vị, xuất Excel, in PDF; người quản lý thu hồi được phiếu lập nhầm. Phần nhận mẫu,
+/// hạn nhận mẫu, danh sách PDF (quyết định 119) ở file <c>SampleRegistrationServiceTests.Receipts.cs</c>. Dữ liệu giả lập.
 /// </summary>
-public sealed class SampleRegistrationServiceTests
+public sealed partial class SampleRegistrationServiceTests
 {
     private readonly AppTestContext _ctx = new();
     private readonly SampleUnit _unit;
@@ -58,7 +59,11 @@ public sealed class SampleRegistrationServiceTests
 
     private void AsReader() => SignIn(_receiver, Permissions.SamplesRead);
 
+    /// <summary>Người quản lý nhưng không có quyền Nhận mẫu (để thấy hai quyền tách nhau).</summary>
     private void AsManager() => SignIn(_receiver, Permissions.SamplesRead, Permissions.SamplesManage);
+
+    /// <summary>Người nhận mẫu: chỉ có quyền Nhận mẫu.</summary>
+    private void AsReceiver(User? user = null) => SignIn(user ?? _receiver, Permissions.SamplesReceive);
 
     private static SaveSampleRegistrationRequest Request(
         string fullName = "Nguyễn Văn Mẫu (giả lập)", string? citizenId = "001085000123", string phone = "0900000123") => new(
@@ -348,17 +353,18 @@ public sealed class SampleRegistrationServiceTests
         Assert.StartsWith("phieu-dang-ky-gui-mau-", result.Value.FileName, StringComparison.Ordinal);
         var writer = _ctx.XlsxWriter;
         Assert.Contains("Số căn cước/mã số định danh cá nhân/số hộ chiếu", writer.Headers);
-        Assert.Equal(19, writer.Headers.Count);
+        Assert.Equal(22, writer.Headers.Count);
         Assert.Equal(["DV01", "DV02"], writer.Rows.Select(r => r[writer.Headers.ToList().IndexOf("Mã đơn vị gửi mẫu")]));
         Assert.Equal("001085000123", writer.Cell(0, "Số căn cước/mã số định danh cá nhân/số hộ chiếu"));
         Assert.Equal("0900000123", writer.Cell(0, "Số điện thoại liên lạc"));
         Assert.Equal("DN4790000000123", writer.Cell(0, "Mã thẻ BHYT"));
         Assert.Equal("Nam", writer.Cell(0, "Giới tính"));
-        Assert.Equal("Đang dùng", writer.Cell(0, "Trạng thái"));
+        Assert.Equal("Chờ nhận mẫu", writer.Cell(0, "Trạng thái"));
         Assert.Contains(writer.Properties, p => p.Key == "Đơn vị gửi mẫu" && p.Value == "Mọi đơn vị");
         var audit = Assert.Single(_ctx.Store.AuditLogs, a => a.Action == AuditActions.SampleRegistrationsExported);
         Assert.Contains("\"keyword\":\"***\"", audit.Details, StringComparison.Ordinal);
         Assert.Contains("\"rows\":2", audit.Details, StringComparison.Ordinal);
+        Assert.Contains("\"format\":\"xlsx\"", audit.Details, StringComparison.Ordinal);
         Assert.DoesNotContain("giả lập", audit.Details, StringComparison.Ordinal);
     }
 
@@ -388,7 +394,8 @@ public sealed class SampleRegistrationServiceTests
         Assert.Equal("DV01 – Phòng khám Demo (giả lập)", page.UnitText);
         Assert.Equal("001085000123", page.CitizenId);
         Assert.StartsWith("Người lập: donvi.demo Demo, lúc ", page.CreatedText, StringComparison.Ordinal);
-        Assert.Null(page.CancelledText);
+        Assert.Null(page.AlertText);
+        Assert.Equal("Hạn nhận mẫu: 15:00 12/11/2026 (24 giờ kể từ lúc lập phiếu)", page.StatusText);
         Assert.Contains(_ctx.Store.AuditLogs, a => a.Action == AuditActions.SampleRegistrationsPrinted && a.EntityId == created.Id.ToString());
 
         await Service.CancelAsync(created.Id, new CancelSampleRegistrationRequest("Lập nhầm"), CancellationToken.None);
@@ -398,12 +405,14 @@ public sealed class SampleRegistrationServiceTests
 
         Assert.True(many.IsSuccess);
         Assert.Equal(2, _ctx.SamplePdf.Last!.Pages.Count);
-        Assert.StartsWith("ĐÃ HỦY lúc ", _ctx.SamplePdf.Last.Pages[0].CancelledText, StringComparison.Ordinal);
-        Assert.EndsWith(": Lập nhầm", _ctx.SamplePdf.Last.Pages[0].CancelledText, StringComparison.Ordinal);
+        Assert.Equal("ĐÃ THU HỒI lúc 15:00 11/11/2026 (donvi.demo Demo): Lập nhầm", _ctx.SamplePdf.Last.Pages[0].AlertText);
+        Assert.Null(_ctx.SamplePdf.Last.Pages[0].StatusText);
+        Assert.Null(_ctx.SamplePdf.Last.Pages[1].AlertText);
         Assert.Contains("nhanmau.demo Demo", _ctx.SamplePdf.Last.PrintedText, StringComparison.Ordinal);
         var manyAudit = Assert.Single(_ctx.Store.AuditLogs, a => a.Action == AuditActions.SampleRegistrationsPrinted && a.EntityId is null);
         Assert.Equal(_receiver.Id, manyAudit.UserId);
         Assert.Contains("\"rows\":2", manyAudit.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("format", manyAudit.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -441,13 +450,23 @@ public sealed class SampleRegistrationServiceTests
         Assert.False(unit.CanReadAll);
         Assert.Equal("DV01", unit.Unit!.Code);
 
+        Assert.False(unit.CanReceive);
+        Assert.Equal(24, unit.ValidHours);
+
         AsReader();
         var reader = (await Service.GetContextAsync(CancellationToken.None)).Value;
-        Assert.Equal((false, true, false), (reader.CanRegister, reader.CanReadAll, reader.CanManage));
+        Assert.Equal((false, true, false, false), (reader.CanRegister, reader.CanReadAll, reader.CanManage, reader.CanReceive));
         Assert.Null(reader.Unit);
 
         AsManager();
-        Assert.True((await Service.GetContextAsync(CancellationToken.None)).Value.CanManage);
+        var manager = (await Service.GetContextAsync(CancellationToken.None)).Value;
+        Assert.True(manager.CanManage);
+        Assert.False(manager.CanReceive);
+
+        // Quyền Nhận mẫu kèm quyền xem phiếu của mọi đơn vị (để đối chiếu khi nhận mẫu).
+        AsReceiver();
+        var receiver = (await Service.GetContextAsync(CancellationToken.None)).Value;
+        Assert.Equal((false, true, false, true), (receiver.CanRegister, receiver.CanReadAll, receiver.CanManage, receiver.CanReceive));
     }
 
     [Fact]

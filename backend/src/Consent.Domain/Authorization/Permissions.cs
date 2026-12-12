@@ -252,8 +252,17 @@ public static class Permissions
     /// <summary>Bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị.</summary>
     public const string SamplesRead = "samples.read";
 
-    /// <summary>Bệnh viện: danh mục đơn vị gửi mẫu (thêm, sửa, ngưng dùng); hủy phiếu đăng ký lập nhầm của mọi đơn vị.</summary>
+    /// <summary>
+    /// Bệnh viện: danh mục đơn vị gửi mẫu (thêm, sửa, ngưng dùng); thu hồi phiếu đăng ký lập nhầm của mọi đơn vị; hủy nhận mẫu ghi nhầm;
+    /// đặt hạn nhận mẫu (quyết định 119).
+    /// </summary>
     public const string SamplesManage = "samples.manage";
+
+    /// <summary>
+    /// Bệnh viện: ghi nhận mẫu theo phiếu đăng ký của đơn vị gửi mẫu (quyết định 119); xem, in phiếu, xuất danh sách của mọi đơn vị để
+    /// đối chiếu khi nhận mẫu.
+    /// </summary>
+    public const string SamplesReceive = "samples.receive";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -343,9 +352,10 @@ public static class PermissionCatalog
         new(Permissions.DocumentsAssign, "Lãnh đạo, trưởng khoa/phòng: giao nhân viên soạn văn bản, theo dõi việc đã giao", DocumentGroup),
         new(Permissions.DocumentsIssue, "Văn thư: ghi số, ngày văn bản, đính kèm bản đóng dấu, ban hành; xem mọi hồ sơ, sổ văn bản đã ban hành", DocumentGroup),
         new(Permissions.DocumentsMonitor, "Theo dõi trình ký toàn viện: xem mọi hồ sơ và nhật ký trình ký, không thao tác", DocumentGroup),
-        new(Permissions.SamplesRegister, "Đơn vị gửi mẫu (người ngoài bệnh viện): lập, sửa, hủy phiếu đăng ký người bệnh của đơn vị mình, in phiếu, xuất danh sách của đơn vị", SampleGroup),
+        new(Permissions.SamplesRegister, "Đơn vị gửi mẫu (người ngoài bệnh viện): lập, sửa, thu hồi phiếu đăng ký người bệnh của đơn vị mình, in phiếu, xuất danh sách của đơn vị", SampleGroup),
         new(Permissions.SamplesRead, "Xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị", SampleGroup),
-        new(Permissions.SamplesManage, "Danh mục đơn vị gửi mẫu; hủy phiếu đăng ký của mọi đơn vị", SampleGroup),
+        new(Permissions.SamplesReceive, "Nhận mẫu: ghi nhận mẫu theo phiếu đăng ký; xem, in phiếu, xuất danh sách của mọi đơn vị", SampleGroup),
+        new(Permissions.SamplesManage, "Danh mục đơn vị gửi mẫu; thu hồi phiếu đăng ký của mọi đơn vị; hủy nhận mẫu ghi nhầm; đặt hạn nhận mẫu", SampleGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);

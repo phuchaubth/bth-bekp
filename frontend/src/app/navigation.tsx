@@ -16,7 +16,13 @@ import {
 import type { ReactNode } from 'react'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
-import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
+import {
+  SAMPLE_HOSPITAL_PERMISSIONS,
+  SAMPLE_LIST_PATH,
+  SAMPLE_PERMISSIONS,
+  SAMPLE_RECEIVE_PATH,
+  SAMPLE_UNITS_PATH,
+} from '../features/samples/sampleAccess'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -84,13 +90,14 @@ export const navItems: NavItem[] = [
   },
   {
     // Quyết định 118: đơn vị gửi mẫu cận lâm sàng (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu;
-    // bệnh viện xem theo đơn vị, in theo mẫu, xuất danh sách. "/gui-mau-cls" chỉ là khóa của nhóm; trang lập, sửa, chi tiết phiếu
-    // (/gui-mau-cls/phieu/...) nằm ở routes.tsx.
+    // bệnh viện xem theo đơn vị, in theo mẫu, xuất danh sách, nhận mẫu theo phiếu (quyết định 119). "/gui-mau-cls" chỉ là khóa của
+    // nhóm; trang lập, sửa, chi tiết phiếu (/gui-mau-cls/phieu/...) nằm ở routes.tsx.
     path: '/gui-mau-cls',
     label: 'Gửi mẫu CLS',
     icon: <SendOutlined />,
     children: [
       { path: SAMPLE_LIST_PATH, label: 'Phiếu đăng ký', permission: SAMPLE_PERMISSIONS },
+      { path: SAMPLE_RECEIVE_PATH, label: 'Nhận mẫu', permission: Permissions.SamplesReceive },
       { path: SAMPLE_UNITS_PATH, label: 'Đơn vị gửi mẫu', permission: SAMPLE_HOSPITAL_PERMISSIONS },
     ],
   },
