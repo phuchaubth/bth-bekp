@@ -15,13 +15,10 @@ namespace Consent.Api.IntegrationTests;
 [Collection(SqlServerCollection.Name)]
 public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLifetime
 {
-    /// <summary>
-    /// Bảng script xóa hết dòng, theo thứ tự script đếm (hồ sơ người bệnh, người đại diện chỉ khi không có @GiuNguoiBenh).
-    /// Trạng thái gửi PDF lên EMR (quyết định 111) đi theo phiếu.
-    /// </summary>
+    /// <summary>Bảng script xóa hết dòng (hồ sơ người bệnh, người đại diện chỉ khi không có @GiuNguoiBenh).</summary>
     private static readonly string[] PurgedTables =
     [
-        "ConsentForms", "ConsentSignatures", "RemoteSigningLinks", "EmrSubmissions", "Patients", "LegalRepresentatives",
+        "ConsentForms", "ConsentSignatures", "RemoteSigningLinks", "Patients", "LegalRepresentatives",
         "NursingDailyReports", "NursingDailyStatistics", "NursingDepartmentStatistics",
     ];
 
@@ -93,8 +90,6 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Thông báo đẩy (quyết định 98): điện thoại nhân viên đã bật nhận thông báo đi theo tài khoản (giữ như tài khoản), không chứa dữ
         // liệu người bệnh; chỉ tham chiếu Users.
         "PushSubscriptions",
-        // Nơi lưu PDF trong EMR theo mẫu phiếu (quyết định 101): cấu hình của mẫu phiếu (giữ như mẫu); chỉ tham chiếu ConsentTemplates.
-        "TemplateEmrMappings",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -103,7 +98,6 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'ConsentForms', COUNT(*) FROM dbo.ConsentForms UNION ALL
         SELECT 'ConsentSignatures', COUNT(*) FROM dbo.ConsentSignatures UNION ALL
         SELECT 'RemoteSigningLinks', COUNT(*) FROM dbo.RemoteSigningLinks UNION ALL
-        SELECT 'EmrSubmissions', COUNT(*) FROM dbo.EmrSubmissions UNION ALL
         SELECT 'Patients', COUNT(*) FROM dbo.Patients UNION ALL
         SELECT 'LegalRepresentatives', COUNT(*) FROM dbo.LegalRepresentatives UNION ALL
         SELECT 'NursingDailyReports', COUNT(*) FROM dbo.NursingDailyReports UNION ALL
@@ -196,7 +190,6 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'DocUploads', COUNT(*) FROM dbo.DocUploads UNION ALL
         SELECT 'DocUploadChunks', COUNT(*) FROM dbo.DocUploadChunks UNION ALL
         SELECT 'PushSubscriptions', COUNT(*) FROM dbo.PushSubscriptions UNION ALL
-        SELECT 'TemplateEmrMappings', COUNT(*) FROM dbo.TemplateEmrMappings UNION ALL
         SELECT 'DutyRosters', COUNT(*) FROM dbo.DutyRosters UNION ALL
         SELECT 'DutyRosterMembers', COUNT(*) FROM dbo.DutyRosterMembers UNION ALL
         SELECT 'DutyRosterEntries', COUNT(*) FROM dbo.DutyRosterEntries UNION ALL
@@ -385,8 +378,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
     }
 
     /// <summary>
-    /// Dữ liệu chạy thử qua API, như người dùng làm: phiếu hoàn tất có PDF (đã gửi lên EMR), thu hồi và lập phiếu thay thế, phiếu
-    /// chờ ký có liên kết QR, người bệnh mới có người đại diện, báo cáo điều dưỡng đã gửi, số liệu HIS khoa nhập. Kèm dữ liệu phải giữ:
+    /// Dữ liệu chạy thử qua API, như người dùng làm: phiếu hoàn tất có PDF, thu hồi và lập phiếu thay thế, phiếu chờ ký có
+    /// liên kết QR, người bệnh mới có người đại diện, báo cáo điều dưỡng đã gửi, số liệu HIS khoa nhập. Kèm dữ liệu phải giữ:
     /// logo (file nằm cùng thư mục PDF), khoa báo cáo và số giường, ủy quyền, phân công kiểm thử, lần xuất dữ liệu.
     /// </summary>
     private async Task<(string CompletedFormNo, string Logo)> SeedTrialDataAsync()
@@ -410,12 +403,6 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         await ExecuteAsync(
             $"UPDATE ConsentForms SET InheritedFromFormId = '{completedId}' WHERE Id = '{replacement.GetProperty("id").GetString()}'");
         await RemoteSigningLinkAsync(reception, patientId);
-        // Phiếu hoàn tất đã gửi PDF lên EMR (quyết định 111): máy thử không nối HIS, ghi thẳng một dòng như khi gửi xong.
-        await ExecuteAsync(
-            "INSERT INTO EmrSubmissions (Id, FormId, AttachmentId, Status, StartedAtUtc, StartedByUserId, SentAtUtc, SentByUserId, " +
-            "DigitallySigned, UpdatedAtUtc) " +
-            $"SELECT NEWID(), '{completedId}', CONVERT(varchar(36), NEWID()), 1, SYSDATETIMEOFFSET(), Id, SYSDATETIMEOFFSET(), Id, 0, " +
-            "SYSDATETIMEOFFSET() FROM Users WHERE UserName = 'dieuduong.demo'");
 
         var (patientCreated, patient) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, new
         {

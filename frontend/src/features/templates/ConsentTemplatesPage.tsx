@@ -1,24 +1,20 @@
-import { CloudUploadOutlined, PlusOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, App, Button, Card, Form, Input, Modal, Select, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { consentTemplatesApi, templateKeys, useConsentTemplates, type ConsentTemplateListItem, type TemplateInput } from '../../api/consentTemplates'
-import { useFeatures } from '../../api/features'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
-import { EMR_MAPPINGS_PATH } from './EmrMappingsPage'
 import { signerRoleLabel, signerRoleOptions } from './signerRoles'
 
 /** Màn hình 11: mẫu phiếu và trạng thái phát hành. */
 export function ConsentTemplatesPage() {
   const { hasPermission } = useAuth()
   const canManage = hasPermission(Permissions.TemplatesManage)
-  // Quyết định 101: nơi lưu PDF trong EMR chỉ có khi đã kết nối API thông tin người bệnh (danh mục EMR lấy từ HIS).
-  const { patientSource } = useFeatures()
   const { data, isPending, isError, error } = useConsentTemplates(true)
   const [creating, setCreating] = useState(false)
 
@@ -69,18 +65,11 @@ export function ConsentTemplatesPage() {
       <PageHeader
         title="Mẫu phiếu"
         extra={
-          <Space>
-            {patientSource && (
-              <Link to={EMR_MAPPINGS_PATH}>
-                <Button icon={<CloudUploadOutlined />}>Lưu trữ EMR</Button>
-              </Link>
-            )}
-            {canManage && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-                Thêm mẫu phiếu
-              </Button>
-            )}
-          </Space>
+          canManage && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+              Thêm mẫu phiếu
+            </Button>
+          )
         }
       />
       <Card>

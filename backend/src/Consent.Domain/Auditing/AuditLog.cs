@@ -119,8 +119,10 @@ public static class AuditActions
     public const string ConsentFormCompleted = "ConsentForms.Completed";
     public const string ConsentFormRevoked = "ConsentForms.Revoked";
 
-    /// <summary>PDF phiếu đã ký được ghi vào EMR của HIS (quyết định 111); chi tiết ghi mã đính kèm.</summary>
-    public const string ConsentFormSentToEmr = "ConsentForms.SentToEmr";
+    /// <summary>
+    /// PDF phiếu đã ký được tải để xuất ra thư mục theo quy tắc đặt tên (quyết định 113); mỗi phiếu một dòng, chi tiết ghi tên file.
+    /// </summary>
+    public const string ConsentFormPdfExported = "ConsentForms.PdfExported";
     public const string ConsentFormsExported = "Exports.ConsentForms";
 
     /// <summary>Kiosk: người bệnh tự nhận diện thành công (ghi cách nhận diện, không ghi mã hay số CCCD).</summary>

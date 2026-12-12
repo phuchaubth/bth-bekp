@@ -74,6 +74,8 @@ export const navItems: NavItem[] = [
       { path: '/nguoi-benh', label: 'Người bệnh', permission: Permissions.PatientsRead },
       { path: '/mau-phieu', label: 'Mẫu phiếu', permission: Permissions.TemplatesRead },
       { path: '/xuat-du-lieu', label: 'Xuất dữ liệu', permission: Permissions.ExportsRun },
+      // Quyết định 113: xuất PDF phiếu đã ký ra thư mục, tên file theo quy tắc cấu hình (thay gửi EMR).
+      { path: '/xuat-pdf', label: 'Xuất PDF', permission: Permissions.ExportsRun },
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
     ],
   },

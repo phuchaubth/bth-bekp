@@ -126,6 +126,12 @@ public static class SettingKeys
     /// <summary>Người bật bảo trì: họ tên và tên đăng nhập.</summary>
     public const string MaintenanceStartedBy = "Maintenance.StartedBy";
 
+    /// <summary>
+    /// Quy tắc đặt tên file khi xuất PDF phiếu đã ký ra thư mục (quyết định 113): chữ cố định xen các trường trong ngoặc nhọn, ví dụ
+    /// <c>{SoTiepNhan}-{MaNguoiBenh}</c>; đuôi <c>.pdf</c> tự thêm. Chưa đặt là quy tắc mặc định.
+    /// </summary>
+    public const string PdfExportFileNameRule = "PdfExport.FileNameRule";
+
     /// <summary>Tiền tố các dòng cấu hình truy cập theo mạng (quyết định 80).</summary>
     public const string NetworkAccessPrefix = "NetworkAccess.";
 
@@ -197,7 +203,7 @@ public static class SettingKeys
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
-                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy,
+                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

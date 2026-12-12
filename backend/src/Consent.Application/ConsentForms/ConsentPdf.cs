@@ -71,12 +71,6 @@ public sealed record ConsentPdfFile(byte[] Content, string FileName);
 public interface IConsentPdfRenderer
 {
     byte[] Render(ConsentPdfDocument document);
-
-    /// <summary>
-    /// Ô hiện chữ ký số khi ký PDF phiếu đã lưu trước lúc gửi lên EMR (quyết định 111): góc trên bên phải trang đầu, trong lề trên
-    /// (phiếu đã ký không in gì ở lề trên), không đè nội dung phiếu.
-    /// </summary>
-    SignatureBox EmrSignatureBox { get; }
 }
 
 /// <summary>Nhãn tiếng Anh khi in bản tiếng Anh của mẫu (quyết định 104).</summary>

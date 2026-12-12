@@ -62,12 +62,6 @@ public sealed class PatientSourceOptions
     /// <summary>Tùy chọn: danh mục khoa/phòng (cột Code, Name), không tham số.</summary>
     public string? DepartmentQuery { get; set; }
 
-    /// <summary>Tùy chọn: danh mục loại tài liệu EMR (cột Id, Code, Name), không tham số.</summary>
-    public string? EmrDocumentTypeQuery { get; set; }
-
-    /// <summary>Tùy chọn: các nút cây thư mục EMR (cột Id, Name, GroupName, ParentId, Level, SortOrder), không tham số.</summary>
-    public string? EmrFolderQuery { get; set; }
-
     /// <summary>Thời gian chờ tối đa của câu truy vấn (giây).</summary>
     public int QueryTimeoutSeconds { get; set; } = 10;
 
@@ -113,15 +107,8 @@ public sealed class PatientSourceOptions
 
     public bool HasDepartmentQuery => !string.IsNullOrWhiteSpace(DepartmentQuery);
 
-    public bool HasEmrDocumentTypeQuery => !string.IsNullOrWhiteSpace(EmrDocumentTypeQuery);
-
-    public bool HasEmrFolderQuery => !string.IsNullOrWhiteSpace(EmrFolderQuery);
-
-    /// <summary>Các câu danh mục (nếu đặt): mỗi câu một câu SELECT, không tham số bắt buộc.</summary>
-    public bool HasValidCatalogQueries =>
-        (!HasDepartmentQuery || IsSingleSelect(DepartmentQuery, out _))
-        && (!HasEmrDocumentTypeQuery || IsSingleSelect(EmrDocumentTypeQuery, out _))
-        && (!HasEmrFolderQuery || IsSingleSelect(EmrFolderQuery, out _));
+    /// <summary>Câu danh mục khoa/phòng (nếu đặt): một câu SELECT, không tham số bắt buộc.</summary>
+    public bool HasValidCatalogQueries => !HasDepartmentQuery || IsSingleSelect(DepartmentQuery, out _);
 
     /// <summary>
     /// Chỉ chấp nhận một câu SELECT (hoặc WITH … SELECT), không có dấu chấm phẩy giữa câu. Đây là lớp kiểm tra cấu hình; quyền

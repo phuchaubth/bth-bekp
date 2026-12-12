@@ -7,11 +7,11 @@
 ## Mục lục
 
 1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai)
-2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế, [gửi PDF phiếu lên EMR](#gui-emr)
+2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
 5. [Quản lý mẫu phiếu](#quan-ly-mau-phieu): phiên bản, định nghĩa (JSON), cấu hình ký, phát hành
-6. [Báo cáo / Xuất dữ liệu](#bao-cao): báo cáo thống kê, xuất Excel/CSV, lịch sử xuất
+6. [Báo cáo / Xuất dữ liệu](#bao-cao): báo cáo thống kê, xuất Excel/CSV, lịch sử xuất, [xuất PDF phiếu ra thư mục](#xuat-pdf)
 7. [Kiểm tra](#kiem-tra): nhật ký hệ thống, xem phiếu
 8. [Quản trị hệ thống](#quan-tri): người dùng, vai trò và quyền, khoa/phòng, cấu hình hệ thống, chữ ký mẫu, bảo trì hệ thống, [truy cập từ ngoài bệnh viện](#truy-cap-ngoai)
 9. [Báo cáo điều dưỡng hằng ngày](#bao-cao-dieu-duong): điều dưỡng khoa lập và gửi báo cáo, ủy quyền khi vắng; Phòng Điều dưỡng tổng hợp, trả lại khoa, in PDF, xuất Excel, dashboard
@@ -741,20 +741,6 @@ Kiểm tra xong, bấm **Xác nhận cả bộ (… phiếu)** như mục 2.10.
 
 *Hình 2.27. Bộ phiếu do người bệnh tự làm tại kiosk: nhãn **Lập tại kiosk · quét CCCD** và lời nhắc đối chiếu CCCD.*
 
-<a id="gui-emr"></a>
-
-### 2.16. Gửi PDF phiếu lên EMR
-
-Chỉ có khi bệnh viện đã cấu hình gửi EMR. PDF phiếu đã hoàn tất được gửi vào hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS, đúng loại tài liệu và nút cây đã chọn cho mẫu phiếu (mục 5.8). Cần quyền ký phiếu phía bệnh viện và tài khoản HIS của chính bạn.
-
-1. Ở **Danh sách phiếu**, bấm **Gửi EMR**. Bảng liệt kê phiếu hoàn tất trong khung giờ (mặc định từ đầu ngày hôm nay đến hiện tại) thuộc khoa/phòng của bạn. Đổi khung giờ ở ô **Hoàn tất từ – Đến** (có sẵn **Hôm qua**, **7 ngày gần đây**; dài nhất 31 ngày), bấm **Tải lại** để xem phiếu mới hoàn tất. Mặc định chỉ hiện phiếu **Chưa gửi**; chọn **Tất cả** để xem cả phiếu đã gửi.
-2. Cột **Trạng thái EMR**: **Đã gửi** (kèm giờ gửi, người gửi), **Đang gửi** (người khác vừa bấm gửi), **Chưa gửi được** (kèm lý do: mẫu phiếu chưa chọn nơi lưu EMR, phiếu chưa gắn lượt tiếp nhận, người bệnh chưa có mã y tế…), **Gửi lỗi** (kèm lỗi lần trước), **Gửi dở** (lần gửi trước bị gián đoạn, gửi lại được), **Chưa gửi**. Chỉ chọn được phiếu chưa gửi và đủ điều kiện.
-3. Đánh dấu các phiếu cần gửi (ô đầu bảng chọn cả trang; mũi tên cạnh ô có **Chọn tất cả** các trang), bấm **Gửi lên EMR (… phiếu)**.
-4. Nhập **Tài khoản HIS**, **Mật khẩu HIS** (và **Số serial**, **Mã PIN chứng thư số** khi bệnh viện bật ký số: PDF được ký số bằng chứng thư số của bạn trước khi gửi), bấm **Gửi**. Mật khẩu, mã PIN chỉ dùng cho lượt gửi này, phần mềm không lưu.
-5. Phần mềm gửi lần lượt từng lô 10 phiếu, thanh tiến độ cho biết đã gửi bao nhiêu. Xong thì hộp báo **Đã gửi …/… phiếu** và kết quả từng phiếu. Sai tài khoản, mật khẩu HIS hoặc mã PIN thì báo ngay dưới ô nhập; HIS hoặc dịch vụ ký số lỗi thì dừng, báo lý do. Sửa lại rồi bấm **Gửi tiếp … phiếu chưa gửi được**; phiếu đã gửi không gửi lại.
-
-Mỗi phiếu chỉ gửi lên EMR một lần. Lần gửi bị gián đoạn (mất mạng, tắt máy) thì gửi lại được: phần mềm hỏi HIS trước, HIS đã có bản đính kèm thì chỉ ghi nhận, không ghi thêm. Mỗi lần gửi thành công ghi vào nhật ký hệ thống (**Gửi PDF phiếu lên EMR**).
-
 ---
 
 <a id="nguoi-benh"></a>
@@ -960,7 +946,7 @@ Mỗi phiếu thu hồi chỉ lập phiếu thay thế được một lần. Phi
 
 ### 4.3. Báo cáo thống kê và xuất dữ liệu của khoa
 
-Cách dùng như phần 6. Khác biệt: trưởng khoa chỉ thấy số liệu của khoa mình. Trang **Báo cáo thống kê** ghi *"Số liệu trong phạm vi khoa của bạn."* Trang **Xuất dữ liệu** ghi *"Bạn chỉ xuất được phiếu của khoa mình và phiếu do mình lập."* Số CCCD, số điện thoại, số thẻ BHYT trong file xuất được che một phần.
+Cách dùng như phần 6. Khác biệt: trưởng khoa chỉ thấy số liệu của khoa mình. Trang **Báo cáo thống kê** ghi *"Số liệu trong phạm vi khoa của bạn."* Trang **Xuất dữ liệu** ghi *"Bạn chỉ xuất được phiếu của khoa mình và phiếu do mình lập."* Số CCCD, số điện thoại, số thẻ BHYT trong file xuất được che một phần. Trang **Xuất PDF** (mục 6.4) cũng chỉ liệt kê phiếu của khoa mình và phiếu do mình lập.
 
 Trưởng khoa phụ trách nhiều khoa (tài khoản có **Khoa/phòng khác**, mục 8.1): số liệu gồm mọi khoa đó, trang ghi *"Số liệu trong phạm vi các khoa của bạn."* và có ô **Khoa/phòng (các khoa của bạn)** để xem hoặc xuất riêng từng khoa.
 
@@ -1072,16 +1058,6 @@ Từ lúc này, phiếu mới dùng phiên bản vừa phát hành. Phiên bản
 
 **Thêm mẫu phiếu**: bấm **Thêm mẫu phiếu**, nhập **Mã mẫu** (in ở góc phiếu), **Tên mẫu**, chọn **Vai trò xác nhận phía bệnh viện**, bấm **Tạo**. Phần mềm tạo phiên bản nháp 1. Soạn nội dung (mục 5.4), cấu hình ký (mục 5.5) rồi phát hành.
 
-### 5.8. Nơi lưu PDF phiếu trong EMR (Lưu trữ EMR)
-
-Chỉ có khi phần mềm đã kết nối HIS (API thông tin người bệnh). Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** trong hồ sơ bệnh án điện tử (EMR) ngoại trú của HIS; PDF phiếu đã ký của mẫu đó được gửi vào đúng chỗ này (gửi ở mục 2.16). Mẫu chưa chọn thì phiếu chưa gửi được vào EMR.
-
-1. Ở trang **Mẫu phiếu**, bấm **Lưu trữ EMR**. Bảng liệt kê mọi mẫu (cả mẫu ngừng sử dụng) với loại tài liệu, nút cây đã chọn; khung vàng báo số mẫu đang dùng chưa chọn.
-2. Bấm **Chọn nơi lưu** (hoặc **Đổi**) ở dòng của mẫu. Chọn **Loại tài liệu EMR** (gõ mã hoặc tên để tìm) và **Nút cây thư mục EMR** (cây như trên HIS, gõ tên để tìm), bấm **Lưu**. Danh mục lấy trực tiếp từ HIS mỗi lần mở hộp; HIS không trả lời thì hộp báo lỗi, bấm **Thử lại**.
-3. Bấm **Bỏ** để bỏ nơi lưu của mẫu.
-
-Chỉ tài khoản có quyền *Quản lý mẫu phiếu* chọn hoặc bỏ được; tài khoản chỉ xem mẫu phiếu thấy bảng nhưng không có nút. Mỗi lần chọn, bỏ ghi vào nhật ký hệ thống.
-
 ---
 
 <a id="bao-cao"></a>
@@ -1135,6 +1111,46 @@ Phần **Lịch sử xuất của tôi** ở cuối trang **Xuất dữ liệu**
 ![Lịch sử xuất](huong-dan-su-dung/82-lich-su-xuat.png)
 
 *Hình 6.3. **Lịch sử xuất của tôi**: một lần xuất Excel kèm nội dung và một lần xuất CSV, cả hai đều **Đã che**.*
+
+<a id="xuat-pdf"></a>
+
+### 6.4. Xuất PDF phiếu ra thư mục
+
+Ghi PDF đã ký của nhiều phiếu hoàn tất vào một thư mục trên máy tính (ví dụ thư mục để đưa vào hồ sơ bệnh án), mỗi phiếu một file, tên file theo quy tắc đặt tên của bệnh viện. Cần quyền xuất dữ liệu; trưởng khoa chỉ thấy phiếu của khoa mình và phiếu do mình lập (mục 4.3).
+
+Dùng **Google Chrome** hoặc **Microsoft Edge** trên máy tính và mở phần mềm bằng địa chỉ **https**. Trình duyệt khác (Firefox, Safari, trình duyệt trên điện thoại) không chọn được thư mục để ghi: trang hiện khung vàng, nút xuất bị mờ, chỉ tải được từng file.
+
+1. Bấm **Phiếu đồng thuận** → **Xuất PDF** trên menu.
+2. Chọn khoảng **ngày hoàn tất** (mặc định hôm nay, dài nhất 31 ngày), **Mẫu phiếu**, **Khoa/phòng** nếu cần. Bảng liệt kê phiếu hoàn tất, cột **Tên file** là tên sẽ ghi vào thư mục.
+3. Mặc định chọn mọi phiếu xuất được. Bỏ dấu ở phiếu không cần xuất (mũi tên cạnh ô đầu bảng có **Chọn tất cả**, **Bỏ chọn tất cả**).
+4. Bấm **Chọn thư mục và xuất … phiếu**. Chọn thư mục trong hộp thoại của trình duyệt, rồi đồng ý khi trình duyệt hỏi có cho trang chỉnh sửa (ghi) file trong thư mục đó không. Lần sau hộp thoại mở sẵn thư mục đã chọn lần trước.
+5. Hộp **Xuất … phiếu vào thư mục "…"** hiện tiến độ và kết quả từng phiếu: **Đã ghi** (file mới), **Đã có trong thư mục** (lần xuất trước đã ghi file của phiếu này, không ghi lại), **Lỗi** (kèm lý do). Bấm **Dừng** để dừng sau phiếu đang ghi. Xong thì bấm **Đóng**.
+
+Lưu ý:
+
+- Phần mềm không ghi đè file nào trong thư mục. Phiếu đã có file cùng nội dung (lần xuất trước) thì bỏ qua, nên xuất lại cùng khoảng ngày nhiều lần không sinh file thừa. Tên file đã có file khác (ví dụ hai phiếu cùng lượt tiếp nhận khi dùng quy tắc mặc định) thì thêm **_2**, **_3**… vào cuối tên; bảng đánh dấu **Trùng tên** cho các phiếu này trước khi xuất.
+- Phiếu thiếu thông tin để đặt tên (ví dụ chưa gắn lượt tiếp nhận, người bệnh chưa có mã y tế) hiện **Không xuất được** kèm lý do và không chọn được. Bổ sung thông tin cho phiếu hoặc đổi quy tắc đặt tên.
+- Mỗi lần trang hiện tối đa 500 phiếu (phiếu hoàn tất sớm hơn trước). Nhiều hơn thì trang báo: thu hẹp khoảng ngày hoặc lọc theo mẫu, khoa.
+- Nút tải ở cuối dòng tải riêng một file về thư mục tải xuống của trình duyệt (dùng được trên mọi trình duyệt).
+- Trước khi ghi, phần mềm so mã băm SHA-256 của file tải về với PDF đã ký lưu trên máy chủ. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
+- File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
+
+**Quy tắc đặt tên file.** Dòng **Quy tắc đặt tên** ở đầu trang cho biết quy tắc đang dùng và tên file ví dụ. Người có quyền cấu hình hệ thống (mặc định là quản trị hệ thống) bấm **Sửa quy tắc**:
+
+1. Gõ quy tắc: chữ cố định xen các trường trong ngoặc nhọn, ví dụ `{SoTiepNhan}-{MaNguoiBenh}` (mặc định) hoặc `PDT_{NgayHoanTat}_{SoPhieu}`. Bấm tên trường bên dưới ô nhập để thêm vào cuối quy tắc. Dòng **Ví dụ** dưới ô nhập hiện tên file mẫu.
+2. Bấm **Lưu**. Quy tắc áp dụng ngay cho lần xuất sau; mỗi lần đổi ghi vào nhật ký hệ thống. Bấm **Dùng mặc định** để về quy tắc mặc định.
+
+| Trường | Giá trị | Ví dụ |
+|---|---|---|
+| `{SoTiepNhan}` | Số lượt tiếp nhận gắn với phiếu | TN0001 |
+| `{MaNguoiBenh}` | Mã y tế của người bệnh | YT000123 |
+| `{SoPhieu}` | Số phiếu | PDT-2026-000123 |
+| `{MaMau}` | Mã mẫu phiếu | QT-KNGT-BM02 |
+| `{MaKhoa}` | Mã khoa/phòng của phiếu | KKB |
+| `{NgayHoanTat}` | Ngày hoàn tất (năm tháng ngày, giờ Việt Nam) | 20261212 |
+| `{GioHoanTat}` | Giờ hoàn tất (giờ phút giây, giờ Việt Nam) | 093015 |
+
+Không ghi đuôi `.pdf` (phần mềm tự thêm) và không dùng các ký tự `\ / : * ? " < > |` trong quy tắc. Giá trị của phiếu có các ký tự này (ví dụ số tiếp nhận có dấu `/`) thì ký tự đó được thay bằng `_`. Quy tắc dài tối đa 150 ký tự.
 
 ---
 

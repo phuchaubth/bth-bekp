@@ -65,30 +65,6 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     private const double TopMarginMm = 15;
     private const double RightMarginMm = 18;
 
-    /// <summary>Bề rộng, chiều cao ô chữ ký số khi gửi EMR (điểm PDF); vừa lề trên 15 mm.</summary>
-    internal const int EmrSignatureWidth = 170;
-    internal const int EmrSignatureHeight = 34;
-
-    /// <summary>
-    /// Góc trên bên phải trang 1, giữa lề trên, mép phải thẳng lề phải của nội dung (A4 dọc: 595 × 842 điểm). Tọa độ PDF tính từ góc
-    /// dưới bên trái trang, như dịch vụ ký số nhận.
-    /// </summary>
-    public SignatureBox EmrSignatureBox { get; } = EmrBox();
-
-    private static SignatureBox EmrBox()
-    {
-        var pageWidth = Unit.FromMillimeter(210).Point;
-        var pageHeight = Unit.FromMillimeter(297).Point;
-        var top = Unit.FromMillimeter(TopMarginMm).Point;
-        var right = Unit.FromMillimeter(RightMarginMm).Point;
-        return new SignatureBox(
-            1,
-            (int)Math.Round(pageWidth - right - EmrSignatureWidth),
-            (int)Math.Round(pageHeight - (top / 2) - (EmrSignatureHeight / 2.0)),
-            EmrSignatureWidth,
-            EmrSignatureHeight);
-    }
-
     public byte[] Render(ConsentPdfDocument document)
     {
         var renderer = new PdfDocumentRenderer { Document = Build(document) };

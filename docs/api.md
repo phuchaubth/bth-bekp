@@ -286,13 +286,12 @@ Người đại diện: `{ "fullName", "relationship", "citizenId", "dateOfBirth
 | GET | `/api/v1/features` | Đăng nhập | Tích hợp đang bật, để giao diện ẩn/hiện phần tương ứng |
 
 ```json
-{ "his": false, "smartCa": false, "patientSource": false, "departmentsFromHis": false, "emrSend": false }
+{ "his": false, "smartCa": false, "patientSource": false, "departmentsFromHis": false }
 ```
 
 - `his`: đã kết nối HIS (theo `His:Provider`). `false` → giao diện ẩn khung kết quả HIS, cột/nhãn "Đối chiếu HIS"; mã người bệnh nhập tay.
 - `patientSource`: đã cấu hình API thông tin người bệnh (`PatientSource:Provider = Api`). `true` → màn hình tiếp nhận và bước 1 của lập phiếu có ô "Lấy thông tin" theo mã người bệnh hoặc CCCD; quét CCCD cũng tự lấy thêm thông tin còn thiếu.
 - `departmentsFromHis`: danh mục khoa/phòng lấy từ HIS (quyết định 42; cùng điều kiện với `patientSource`). `true` → trang *Khoa/phòng* không có thêm, sửa, xóa, có nút **Lấy danh mục từ HIS**.
-- `emrSend`: đã cấu hình gửi PDF phiếu đã ký lên EMR của HIS (quyết định 111, đủ sáu mục `EmrSend:*`). `true` → *Danh sách phiếu* có nút **Gửi EMR** (với người có quyền `consents.sign`).
 - `smartCa`: đã tích hợp ký số VNPT SmartCA. Hiện luôn `false` (tạm hoãn) → ẩn ô "Mã tài khoản SmartCA" ở màn hình người dùng (giá trị đã lưu được giữ nguyên khi sửa).
 
 ## 6a1. API thông tin người bệnh (dịch vụ riêng `PatientInfo.Api`)
@@ -305,8 +304,6 @@ Dịch vụ riêng, chỉ đọc, là nơi **duy nhất** kết nối CSDL của
 | POST | `/api/v1/patients/lookup` | Header `X-Api-Key` | `{ "patientCode": "…" }` **hoặc** `{ "citizenId": "…" }` (đúng một; mã ≤ 50 ký tự, CCCD 12 chữ số) → `200` thông tin hành chính; `404` không có; `400` sai dữ liệu; `401` thiếu/sai khóa; `503` lỗi CSDL |
 | POST | `/api/v1/daily-statistics` | Header `X-Api-Key` | **Số liệu trong ngày cho bảng tổng hợp điều dưỡng** (quyết định 31): `{ "date": "yyyy-MM-dd" }` → `200 { items: [{ indicator, departmentCode, value }] }` (tối đa 1.000 dòng; dòng thiếu mã chỉ số hoặc giá trị không phải số nguyên ≥ 0 bị bỏ); `400` thiếu ngày; `401` thiếu/sai khóa; `501` chưa đặt `PatientInfo:DailyStatisticsQuery`; `503` lỗi CSDL. Chỉ là số đếm, không có thông tin người bệnh |
 | GET | `/api/v1/departments` | Header `X-Api-Key` | **Danh mục khoa/phòng** (quyết định 42) → `200 { items: [{ code, name }] }` (dòng không có mã bị bỏ; thiếu tên thì lấy mã); `401` thiếu/sai khóa; `422` hơn 2.000 dòng (báo lỗi, không cắt bớt, vì phần mềm phiếu coi khoa không có trong danh mục là ngừng sử dụng); `501` chưa đặt `PatientInfo:DepartmentQuery`; `503` lỗi CSDL. Không có thông tin người bệnh |
-| GET | `/api/v1/emr/document-types` | Header `X-Api-Key` | **Loại tài liệu EMR** (quyết định 101) → `200 { items: [{ id, code, name }] }` (dòng thiếu `Id` hoặc `Code` bị bỏ; thiếu tên thì lấy mã); `401` thiếu/sai khóa; `422` hơn 2.000 dòng; `501` chưa đặt `PatientInfo:EmrDocumentTypeQuery`; `503` lỗi CSDL. Không có thông tin người bệnh |
-| GET | `/api/v1/emr/folders` | Header `X-Api-Key` | **Cây thư mục EMR, hồ sơ ngoại trú** (quyết định 101) → `200 { items: [{ id, name, groupName, parentId, level, sortOrder }] }` (dòng thiếu `Id` bị bỏ; `parentId` trống, `0` hoặc trỏ chính nó là nút gốc); `401`, `422`, `501` (`PatientInfo:EmrFolderQuery`), `503` như trên |
 | POST | `/api/v1/encounters/search` | Header `X-Api-Key` | **Lượt tiếp nhận** (quyết định 25): `{ "patientCode" \| "citizenId", "from": "yyyy-MM-dd", "to": "yyyy-MM-dd" }` (đúng một trong mã/CCCD; `from` ≤ `to`, tối đa 366 ngày, tính cả ngày `to`) → `200 { items: [{ encounterNo, receivedAt, place, receivedBy }] }`, mới nhất trước, tối đa 200 lượt; `400` sai dữ liệu; `401` thiếu/sai khóa; `501` chưa đặt `PatientInfo:EncounterQuery`; `503` lỗi CSDL |
 
 ```json
@@ -418,28 +415,6 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 - `patientTitle` (cùng `patientLines`): tên phần in phía trên các dòng thông tin người bệnh. `signatures.place` (1–100 ký tự): địa danh của dòng ngày tháng, thay địa danh trong cài đặt bệnh viện. `layout: "start"` (chỉ cho đoạn văn `heading`): tiêu đề in đậm, canh trái, giữ chữ thường.
 - Mẫu thật của bệnh viện: từ quyết định 104 chỉ còn `QT-KNGT-BM03` (xem [mẫu phiếu](mau-phieu.md)), nằm trong mã nguồn (`Consent.Application/ConsentTemplates/Defaults/*.json`). Bốn mẫu trước (`QT-KNGT-BM02`, `TTNB-NGOAITRU`, `QT-KNGT-BM10`, `TUVAN-CONGTT`) chuyển sang `backend/tests/SampleTemplates`. Khi khởi động với `Seed:Enabled`, mẫu nào chưa có (theo mã) thì được tạo: ở trạng thái **nháp** để quản trị viên duyệt rồi phát hành, hoặc **phát hành sẵn** khi bật `Seed:DemoData`. Mẫu đã có không bị ghi đè. Ba mẫu đề xuất cũ (CK-01, TT-01, TN-01) nay chỉ dùng trong kiểm thử (`backend/tests/SampleTemplates`).
 
-### Nơi lưu PDF trong EMR theo mẫu phiếu (`/api/v1/emr`, quyết định 101)
-
-Mỗi mẫu phiếu chọn một **loại tài liệu** và một **nút cây thư mục** EMR (hồ sơ ngoại trú) của HIS; PDF phiếu đã ký được gửi vào đúng chỗ đó (phần gửi: quyết định 111, mục dưới). Danh mục lấy trực tiếp từ HIS qua API thông tin người bệnh (mục 6a1), không chép vào CSDL phần mềm.
-
-| Phương thức | Đường dẫn | Quyền | Mô tả |
-|---|---|---|---|
-| GET | `/api/v1/emr/catalog` | `templates.manage` | Danh mục từ HIS → `200 { documentTypes: [{ id, code, name }], folders: [{ id, name, groupName, parentId, level, sortOrder }] }`. `422`: `emr.disabled` (chưa cấu hình `PatientSource:Provider = Api`), `emr.not_configured` (API chưa đặt một trong hai câu truy vấn EMR), `emr.unavailable` (không gọi được API, CSDL bệnh viện lỗi hoặc một trong hai danh mục lỗi). Dùng 422 chứ không phải 503 vì giao diện coi 503 là hệ thống đang bảo trì |
-| GET | `/api/v1/emr/template-mappings` | `templates.read` | Mọi mẫu phiếu (kể cả ngừng dùng, sắp theo mã) → `[{ templateId, templateCode, templateName, templateIsActive, target }]`; `target = null`: chưa chọn, phiếu của mẫu chưa gửi được vào EMR. `target = { documentTypeId, documentTypeCode, documentTypeName, folderId, folderName, folderGroupName, updatedAtUtc }`. Không gọi HIS |
-| PUT | `/api/v1/emr/template-mappings/{templateId}` | `templates.manage` | Chọn nơi lưu `{ documentTypeId, folderId }` (ID như HIS trả về). Máy chủ kiểm tra lại với danh mục HIS lúc lưu và lưu kèm mã, tên → `200` (như một dòng của danh sách trên). `400 emr.selection_required` thiếu ID; `404` không có mẫu; `422 emr.document_type_not_found` / `emr.folder_not_found` không còn trong danh mục; `422` các lỗi của `catalog`. Ghi nhật ký hệ thống |
-| DELETE | `/api/v1/emr/template-mappings/{templateId}` | `templates.manage` | Bỏ nơi lưu → `204` (không cần HIS). Ghi nhật ký hệ thống |
-
-### Gửi PDF phiếu đã ký lên EMR (`/api/v1/emr/submissions`, quyết định 111)
-
-Phần mềm phiếu tự gọi HIS (không qua API thông tin người bệnh): API xác thực tài khoản HIS, dịch vụ lưu tệp của HIS và một tài khoản SQL riêng trên CSDL HIS chỉ có `SELECT` và `INSERT` (cấu hình `EmrSend:*`, [triển khai mục 5.51](trien-khai.md)). Chưa cấu hình thì danh sách vẫn xem được (`enabled: false`), gửi trả `422 emr.send_disabled`. Chỉ phiếu trong phạm vi khoa của người dùng.
-
-| Phương thức | Đường dẫn | Quyền | Mô tả |
-|---|---|---|---|
-| GET | `/api/v1/emr/submissions?from=&to=` | `consents.sign` | Phiếu **hoàn tất** trong `[from, to)` (giờ có múi, ISO 8601; mặc định từ 00:00 hôm nay giờ Việt Nam đến hiện tại; dài nhất 31 ngày, sai thì `400` trường `from`/`to`) → `200 { enabled, digitalSigning, from, to, items, truncated, maxItems: 500, maxBatch: 10 }`. Mỗi `item`: `formId, formNo, patientName, patientCode, templateCode, templateName, departmentName, completedAtUtc, encounterNo, documentTypeName, folderName, readiness, notReadyReason, status, inProgress, sentAtUtc, sentByName, error`. `readiness`: `Ready`, `NoMapping` (mẫu chưa chọn nơi lưu), `NoEncounter`, `NoPatientCode`, `NoPdf`. `status`: `null` (chưa gửi), `Sending`, `Sent`, `Failed` (kèm `error`); `inProgress`: đang có người gửi (bắt đầu chưa quá 10 phút) |
-| POST | `/api/v1/emr/submissions` | `consents.sign` | Gửi một lô `{ formIds (1–10, không trùng), hisUsername, hisPassword, serial?, pin? }` (`serial`, `pin` bắt buộc khi máy chủ bật ký số). Mật khẩu HIS, mã PIN không lưu, không ghi nhật ký. Sai tài khoản/mật khẩu HIS → `400` trường `hisPassword`; HIS không trả lời → `422 emr.his_unavailable`. Xác thực được → `200 { hisEmployeeName, items: [{ formId, formNo, outcome, message }], stoppedReason, stoppedField }`; `outcome`: `Sent`, `AlreadySent`, `InProgress`, `NotReady`, `NotFound`, `Failed`. Lỗi mà phiếu sau chắc chắn cũng gặp (HIS, dịch vụ lưu tệp, ký số không kết nối, sai mã PIN, chứng thư không dùng được) thì dừng lô: `stoppedReason`, `stoppedField` (`pin`, `serial`), phiếu sau không gửi. Giới hạn `RateLimiting:EmrSendPermitLimit` lần gửi mỗi người mỗi phút (mặc định 12), quá thì `429`. Mỗi phiếu gửi xong ghi nhật ký `ConsentForms.SentToEmr` (kèm mã đính kèm) |
-
-Mỗi phiếu gửi một lần: trạng thái (bảng `EmrSubmissions`, một dòng mỗi phiếu, có `RowVersion`) lưu **trước** khi gửi kèm mã đính kèm (UUID); hai người bấm gửi cùng lúc thì người sau nhận `InProgress`. Gửi lại phiếu lỗi hoặc bị gián đoạn: hỏi HIS theo mã đính kèm cũ trước, HIS đã có thì chỉ ghi nhận `Sent`, không ghi thêm. Câu ghi và câu kiểm tra chạy trong một giao dịch: câu kiểm tra không thấy dòng vừa ghi thì hoàn tác, báo lỗi cấu hình.
-
 ## 6c. Phiếu đồng thuận (`/api/v1/consent-forms`)
 
 **Phạm vi khoa:** người dùng chỉ thấy phiếu **của khoa mình** hoặc **do mình lập**, trừ khi có quyền `scope.all_departments`. Phiếu ngoài phạm vi trả `404` (không tiết lộ phiếu có tồn tại).
@@ -535,6 +510,21 @@ Body của `POST /exports/consent-forms`:
 - Mỗi lần xuất ghi `ExportJobs` (bộ lọc, cột, số dòng, kích thước, SHA-256 của file, thời gian) và audit `Exports.ConsentForms`. **File không được lưu trên máy chủ.**
 
 Mục `GET /exports` trả `ExportJob`: `id`, `requestedAtUtc`, `requestedByName`, `format`, `filter` (kèm `templateCode`, `departmentName` tại thời điểm xuất), `columns`, `includesContent`, `includesSensitiveData`, `rowCount`, `fileName`, `fileSizeBytes`, `fileSha256`, `durationMs`.
+
+### Xuất PDF phiếu đã ký ra thư mục (`/api/v1/exports/pdf`, quyết định 113)
+
+Trang **Xuất PDF** lấy danh sách phiếu hoàn tất kèm tên file theo **quy tắc đặt tên** đang dùng, rồi tải từng PDF đã ký và ghi vào thư mục người dùng chọn trên máy (File System Access API của Chrome, Edge; máy chủ không ghi file ra thư mục nào). Thay cho gửi PDF lên EMR của HIS (quyết định 101, 111 đã hủy).
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/exports/pdf?from=&to=&templateId=&departmentId=` | `exports.run` | Phiếu **hoàn tất** có ngày hoàn tất trong `[from, to]` (`yyyy-MM-dd`, giờ Việt Nam, gồm cả ngày `to`; mặc định hôm nay; tối đa 31 ngày), trong phạm vi khoa như danh sách phiếu, sớm nhất trước → `200 { rule, from, to, items, truncated, maxItems }`. Mỗi mục: `formId`, `formNo`, `patientName`, `patientCode`, `templateCode`, `templateName`, `departmentName`, `completedAtUtc`, `encounterNo`, `fileName` (tên file theo quy tắc, có đuôi `.pdf`), `sha256` (SHA-256 của PDF đã ký), `problem` (lý do không đặt được tên, ví dụ *"Phiếu chưa gắn lượt tiếp nhận."*; khi đó `fileName`, `sha256` là `null`). Tối đa 500 phiếu (`truncated: true` khi còn nữa). `400`: `to` trước `from` (lỗi trường `to`), quá 31 ngày (lỗi trường `from`). `Cache-Control: no-store` |
+| GET | `/api/v1/exports/pdf/{formId}` | `exports.run` | PDF đã ký (`application/pdf`, tên file theo quy tắc trong `Content-Disposition`, `Cache-Control: no-store`). Máy chủ so SHA-256 của file với mã đã lưu khi hoàn tất. Ghi audit `ConsentForms.PdfExported` (`details.fileName`). `404 consent_forms.not_found` (không có hoặc ngoài phạm vi khoa), `422 pdf_export.not_signed` (phiếu chưa hoàn tất hoặc đã thu hồi), `422 pdf_export.no_file_name` (thiếu giá trị của một trường trong quy tắc; `title` ghi lý do), `409 consent_forms.signed_pdf_unavailable` (không đọc được file hoặc sai mã băm) |
+| GET | `/api/v1/exports/pdf/rule` | `exports.run` | Quy tắc đang dùng → `{ rule, isDefault, defaultRule, example, placeholders: [{ token, description, example }], maxLength, updatedAtUtc }` |
+| PUT | `/api/v1/exports/pdf/rule` | `settings.manage` | `{ rule }` → `200` như trên. Lưu trong `SystemSettings` (khóa `PdfExport.FileNameRule`, audit `Create`/`Update`), áp dụng ngay. Quy tắc sai → `400` lỗi trường `rule` |
+
+Quy tắc đặt tên: chữ cố định xen các trường trong ngoặc nhọn (không phân biệt hoa thường), mặc định `{SoTiepNhan}-{MaNguoiBenh}`. Các trường: `{SoTiepNhan}` (lượt tiếp nhận gắn với phiếu), `{MaNguoiBenh}` (mã y tế), `{SoPhieu}`, `{MaMau}`, `{MaKhoa}`, `{NgayHoanTat}` (`yyyyMMdd`, giờ Việt Nam), `{GioHoanTat}` (`HHmmss`). Quy tắc dài tối đa 150 ký tự, có ít nhất một trường, không có `\ / : * ? " < > |`, ký tự điều khiển, ngoặc lẻ, trường lạ hay đuôi `.pdf`. Khi dựng tên: ký tự cấm trong giá trị thay bằng `_`, tên cắt còn tối đa 180 ký tự, bỏ dấu chấm và khoảng trắng cuối, tên trùng tên thiết bị của Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) thêm `_` phía trước. Giá trị quy tắc lưu bị sai (sửa tay trong CSDL) thì dùng quy tắc mặc định.
+
+Trình duyệt không ghi đè file: trước khi ghi, so SHA-256 của file cùng tên trong thư mục với `sha256` của phiếu; trùng thì bỏ qua (đã xuất), khác thì thử tên thêm `_2`, `_3`… (tên trên Windows không phân biệt hoa thường). File tải về sai mã băm thì không ghi.
 
 ---
 
@@ -1153,6 +1143,7 @@ Hành động (`action`) được ghi:
 | `ConsentForms.Viewed`, `ConsentForms.PdfViewed` | Xem chi tiết phiếu; tải/xem PDF phiếu |
 | `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
 | `Exports.ConsentForms` | Xuất dữ liệu phiếu (`details`: định dạng, số dòng, cột, kèm nội dung, dữ liệu nhạy cảm, bộ lọc, SHA-256 của file; `entityId` = mã lần xuất) |
+| `ConsentForms.PdfExported` | Tải PDF đã ký của phiếu để xuất ra thư mục (quyết định 113; `details.fileName`: tên file theo quy tắc) |
 | `Maintenance.Enabled`, `Maintenance.Updated`, `Maintenance.Disabled` | Bật, sửa (lý do, giờ dự kiến xong), tắt chế độ bảo trì (quyết định 53). `details`: `reason`, `expectedEndAtUtc` (bật, sửa); `reason`, `startedAtUtc`, `startedBy` (tắt). Các dòng `SystemSetting` (`Maintenance.*`) cũng được ghi tự động như mọi cấu hình |
 | `Maintenance.TrialDataPurged` | Xóa dữ liệu chạy thử bằng script `xoa-du-lieu-chay-thu.ps1` trên máy chủ (quyết định 52, không có API). `userName` = tài khoản Windows chạy script, `userId` trống; `details`: `keepPatients`, `restartFormNumbers`, `deleted` (số dòng đã xóa từng bảng). Các dòng nhật ký cũ giữ nguyên |
 

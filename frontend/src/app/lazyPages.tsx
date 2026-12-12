@@ -26,12 +26,6 @@ export const ConsentFormDetailPage = lazy(() =>
 export const ConsentTemplatesPage = lazy(() =>
   import('../features/templates/ConsentTemplatesPage').then((m) => ({ default: m.ConsentTemplatesPage })),
 )
-export const EmrMappingsPage = lazy(() =>
-  import('../features/templates/EmrMappingsPage').then((m) => ({ default: m.EmrMappingsPage })),
-)
-export const EmrSubmissionsPage = lazy(() =>
-  import('../features/consents/EmrSubmissionsPage').then((m) => ({ default: m.EmrSubmissionsPage })),
-)
 export const ConsentTemplateDetailPage = lazy(() =>
   import('../features/templates/ConsentTemplateDetailPage').then((m) => ({ default: m.ConsentTemplateDetailPage })),
 )
@@ -43,6 +37,7 @@ export const RemoteSigningPage = lazy(() =>
 )
 export const KioskPage = lazy(() => import('../features/kiosk/KioskPage').then((m) => ({ default: m.KioskPage })))
 export const ExportsPage = lazy(() => import('../features/exports/ExportsPage').then((m) => ({ default: m.ExportsPage })))
+export const PdfExportPage = lazy(() => import('../features/exports/PdfExportPage').then((m) => ({ default: m.PdfExportPage })))
 export const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 export const NursingReportPage = lazy(() =>
   import('../features/nursing/NursingReportPage').then((m) => ({ default: m.NursingReportPage })),

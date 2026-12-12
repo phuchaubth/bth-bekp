@@ -43,10 +43,6 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<ConsentTemplate> ConsentTemplates => Set<ConsentTemplate>();
 
-    public DbSet<TemplateEmrMapping> TemplateEmrMappings => Set<TemplateEmrMapping>();
-
-    public DbSet<EmrSubmission> EmrSubmissions => Set<EmrSubmission>();
-
     public DbSet<ConsentForm> ConsentForms => Set<ConsentForm>();
 
     public DbSet<RemoteSigningLink> RemoteSigningLinks => Set<RemoteSigningLink>();

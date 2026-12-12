@@ -1543,78 +1543,6 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("ConsentSignatures", (string)null);
                 });
 
-            modelBuilder.Entity("Consent.Domain.ConsentForms.EmrSubmission", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AttachmentId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(36)");
-
-                    b.Property<bool>("DigitallySigned")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Error")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("FileName")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("FilePath")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<Guid>("FormId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("HisEmployeeId")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<DateTimeOffset?>("SentAtUtc")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("SentByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("SentPdfSha256")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<DateTimeOffset>("StartedAtUtc")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid>("StartedByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AttachmentId")
-                        .IsUnique();
-
-                    b.HasIndex("FormId")
-                        .IsUnique();
-
-                    b.ToTable("EmrSubmissions", (string)null);
-                });
-
             modelBuilder.Entity("Consent.Domain.ConsentForms.RemoteSigningLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1772,54 +1700,6 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ConsentTemplateVersions", (string)null);
-                });
-
-            modelBuilder.Entity("Consent.Domain.ConsentTemplates.TemplateEmrMapping", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("DocumentTypeCode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("DocumentTypeId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("DocumentTypeName")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
-                    b.Property<string>("FolderGroupName")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("FolderId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("FolderName")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
-                    b.Property<Guid>("TemplateId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TemplateId")
-                        .IsUnique();
-
-                    b.ToTable("TemplateEmrMappings", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalNotification", b =>
@@ -6870,15 +6750,6 @@ namespace Consent.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Consent.Domain.ConsentForms.EmrSubmission", b =>
-                {
-                    b.HasOne("Consent.Domain.ConsentForms.ConsentForm", null)
-                        .WithMany()
-                        .HasForeignKey("FormId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Consent.Domain.ConsentForms.RemoteSigningLink", b =>
                 {
                     b.HasOne("Consent.Domain.Identity.User", null)
@@ -6906,15 +6777,6 @@ namespace Consent.Persistence.Migrations
                 {
                     b.HasOne("Consent.Domain.ConsentTemplates.ConsentTemplate", null)
                         .WithMany("Versions")
-                        .HasForeignKey("TemplateId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Consent.Domain.ConsentTemplates.TemplateEmrMapping", b =>
-                {
-                    b.HasOne("Consent.Domain.ConsentTemplates.ConsentTemplate", null)
-                        .WithMany()
                         .HasForeignKey("TemplateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

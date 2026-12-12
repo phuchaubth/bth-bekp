@@ -25,12 +25,6 @@ public sealed class RateLimitingOptions
     /// </summary>
     public int RemoteSigningPermitLimit { get; set; } = 30;
 
-    /// <summary>
-    /// Số lần gửi lô phiếu lên EMR (quyết định 111) tối đa của mỗi người dùng trong một cửa sổ thời gian: mỗi lần gửi xác thực tài khoản
-    /// HIS, giới hạn để không dò được mật khẩu HIS qua phần mềm. Giao diện gửi lần lượt từng lô nên dùng thật không chạm giới hạn.
-    /// </summary>
-    public int EmrSendPermitLimit { get; set; } = 12;
-
     public int WindowSeconds { get; set; } = 60;
 }
 
@@ -40,7 +34,6 @@ internal static class RateLimitPolicies
     public const string Refresh = "refresh";
     public const string Export = "export";
     public const string RemoteSigning = "remote-signing";
-    public const string EmrSend = "emr-send";
 
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -54,7 +47,6 @@ internal static class RateLimitPolicies
             limiter.AddPolicy(Refresh, context => FixedWindowByIp(context, options.RefreshPermitLimit, window));
             limiter.AddPolicy(Export, context => FixedWindowByUser(context, options.ExportPermitLimit, window));
             limiter.AddPolicy(RemoteSigning, context => FixedWindowByIp(context, options.RemoteSigningPermitLimit, window));
-            limiter.AddPolicy(EmrSend, context => FixedWindowByUser(context, options.EmrSendPermitLimit, window));
             limiter.OnRejected = async (rejected, cancellationToken) =>
             {
                 var http = rejected.HttpContext;

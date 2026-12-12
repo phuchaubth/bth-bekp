@@ -35,8 +35,9 @@ public sealed class PatientSourceDatabaseOptionsTests
         Assert.False(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From" }.HasValidDailyStatisticsQuery);
         Assert.True(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From AND T < @To" }.HasValidDailyStatisticsQuery);
         Assert.False(new PatientSourceOptions { DepartmentQuery = "EXEC dbo.LayKhoa" }.HasValidCatalogQueries);
-        Assert.False(new PatientSourceOptions { EmrFolderQuery = "SELECT 1; SELECT 2" }.HasValidCatalogQueries);
-        Assert.True(new PatientSourceOptions { DepartmentQuery = "SELECT MA AS Code FROM V_KHOA", EmrDocumentTypeQuery = "SELECT 1 AS Id" }.HasValidCatalogQueries);
+        Assert.False(new PatientSourceOptions { DepartmentQuery = "SELECT 1; SELECT 2" }.HasValidCatalogQueries);
+        Assert.True(new PatientSourceOptions().HasValidCatalogQueries);
+        Assert.True(new PatientSourceOptions { DepartmentQuery = "SELECT MA AS Code FROM V_KHOA" }.HasValidCatalogQueries);
     }
 
     [Fact]

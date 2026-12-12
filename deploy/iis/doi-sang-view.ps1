@@ -7,7 +7,7 @@
   Không sửa phần mềm: chuỗi kết nối và mọi câu truy vấn của PatientInfoApi nằm trong biến môi trường của Application Pool.
   Script làm theo thứ tự:
     1. Đọc chuỗi kết nối và các câu truy vấn đang dùng (PatientInfo__Query, EncounterQuery, DailyStatisticsQuery,
-       DepartmentQuery, EmrDocumentTypeQuery, EmrFolderQuery).
+       DepartmentQuery).
     2. Dựng chuỗi kết nối mới: giữ các tùy chọn (Encrypt, ApplicationIntent...), thay máy chủ, CSDL, tài khoản; mật khẩu hỏi ẩn.
     3. Lấy danh sách view và synonym của CSDL chung; với mỗi bảng sau FROM/JOIN tìm view tương ứng: theo -GanTay, rồi cùng tên,
        rồi V_/VW_/V + tên, tên + _V/_VIEW. Bỏ qua CTE, bảng tạm.
@@ -48,7 +48,7 @@ param(
   [string]$PoolPhieu = 'ConsentApi'
 )
 
-$TenTruyVan = 'Query','EncounterQuery','DailyStatisticsQuery','DepartmentQuery','EmrDocumentTypeQuery','EmrFolderQuery'
+$TenTruyVan = 'Query','EncounterQuery','DailyStatisticsQuery','DepartmentQuery'
 
 # Các tên bảng/view sau FROM, JOIN, APPLY (bỏ bảng tạm, CTE được loại ở dưới).
 function Get-TenBang([string]$q) {

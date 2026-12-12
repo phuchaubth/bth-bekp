@@ -27,26 +27,19 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             CREATE TABLE dbo.G_BN (MA nvarchar(20), HOTEN nvarchar(100), NGAYSINH date, GT nvarchar(5), SOCCCD nvarchar(12), DIACHI nvarchar(200));
             CREATE TABLE dbo.G_TN (SOTN nvarchar(20), MA nvarchar(20), TG datetime2, NOI nvarchar(50));
             CREATE TABLE dbo.G_KHOA (MAKHOA nvarchar(20), TENKHOA nvarchar(100), HD bit);
-            CREATE TABLE dbo.G_LOAI (ID int, MA nvarchar(20), TEN nvarchar(100));
-            CREATE TABLE dbo.G_CAY (ID int, TEN nvarchar(100), NHOM nvarchar(20), CHA int, CAP int, TT int);
             INSERT dbo.G_BN VALUES (N'BN-V-001', N'Trần Thị Thử (giả lập)', '1980-05-06', N'2', N'079180000777', N'Số 7 Đường Giả Lập'),
                                    (N'BN-V-002', N'Lê Văn Mẫu (giả lập)', '1975-01-02', N'1', N'001075000888', NULL);
             INSERT dbo.G_TN VALUES (N'TN-1', N'BN-V-001', '2026-12-01T08:00:00', N'Phòng khám 1'),
                                    (N'TN-2', N'BN-V-001', '2026-12-05T09:30:00', N'Phòng khám 2'),
                                    (N'TN-0', N'BN-V-001', '2026-10-01T09:30:00', N'Ngoài khoảng ngày');
             INSERT dbo.G_KHOA VALUES (N'K01', N'Khoa Khám bệnh', 1), (N'K09', N'Khoa Ngoại (giả lập)', 1), (N'K99', N'Khoa đã đóng', 0);
-            INSERT dbo.G_LOAI VALUES (11, N'PDT', N'Phiếu đồng thuận');
-            INSERT dbo.G_CAY VALUES (1, N'Ngoại trú', N'NGT', 0, 1, 1), (2, N'Phiếu cam kết', N'NGT', 1, 2, 1);
             """);
         await ExecAsync(Shared, $"""
             EXEC('CREATE VIEW dbo.V_BN AS SELECT MA, HOTEN, NGAYSINH, GT, SOCCCD, DIACHI FROM dbo.G_BN');
             EXEC('CREATE VIEW dbo.V_TN AS SELECT SOTN, MA, TG, NOI FROM dbo.G_TN');
             EXEC('CREATE VIEW dbo.V_KHOA AS SELECT MAKHOA, TENKHOA FROM dbo.G_KHOA WHERE HD = 1');
-            EXEC('CREATE VIEW dbo.V_LOAI AS SELECT ID, MA, TEN FROM dbo.G_LOAI');
-            EXEC('CREATE VIEW dbo.V_CAY AS SELECT ID, TEN, NHOM, CHA, CAP, TT FROM dbo.G_CAY');
             CREATE USER [{Login}] FOR LOGIN [{Login}];
             GRANT SELECT ON dbo.V_BN TO [{Login}]; GRANT SELECT ON dbo.V_TN TO [{Login}]; GRANT SELECT ON dbo.V_KHOA TO [{Login}];
-            GRANT SELECT ON dbo.V_LOAI TO [{Login}]; GRANT SELECT ON dbo.V_CAY TO [{Login}];
             """);
     }
 
@@ -86,9 +79,6 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         ["PatientSource:DailyStatisticsQuery"] =
             "SELECT 'outpatientVisits' AS Indicator, NULL AS DepartmentCode, COUNT(*) AS Value FROM dbo.V_TN WHERE TG >= @From AND TG < @To",
         ["PatientSource:DepartmentQuery"] = "SELECT MAKHOA AS Code, TENKHOA AS Name FROM dbo.V_KHOA",
-        ["PatientSource:EmrDocumentTypeQuery"] = "SELECT ID AS Id, MA AS Code, TEN AS Name FROM dbo.V_LOAI",
-        ["PatientSource:EmrFolderQuery"] =
-            "SELECT ID AS Id, TEN AS Name, NHOM AS GroupName, CHA AS ParentId, CAP AS Level, TT AS SortOrder FROM dbo.V_CAY",
     });
 
     [Fact]
@@ -131,13 +121,6 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         var departments = await services.GetRequiredService<IDepartmentSource>().GetAsync(CancellationToken.None);
         Assert.Equal(DepartmentSourceStatus.Found, departments.Status);
         Assert.Equal([new ExternalDepartment("K01", "Khoa Khám bệnh"), new ExternalDepartment("K09", "Khoa Ngoại (giả lập)")], departments.Items);
-
-        var emr = await services.GetRequiredService<IEmrCatalogSource>().GetAsync(CancellationToken.None);
-        Assert.Equal(EmrCatalogStatus.Found, emr.Status);
-        Assert.Equal([new ExternalEmrDocumentType("11", "PDT", "Phiếu đồng thuận")], emr.DocumentTypes);
-        Assert.Equal(
-            [new ExternalEmrFolder("1", "Ngoại trú", "NGT", null, 1, 1), new ExternalEmrFolder("2", "Phiếu cam kết", "NGT", "1", 2, 1)],
-            emr.Folders);
 
         // Đồng bộ danh mục khoa/phòng từ view (quyết định 42) qua đúng API của phần mềm.
         var admin = await client.LoginAsAdministratorAsync();

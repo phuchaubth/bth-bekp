@@ -1,0 +1,270 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PdfExportItem, PdfExportList, PdfFileNameRule } from '../../api/pdfExport'
+import { Permissions } from '../../auth/permissions'
+import { FakeFolder } from '../../test/fakeFolder'
+import { adminSession, baseRoutes, departments, session } from '../../test/fixtures'
+import { json, mockApi, problem } from '../../test/mockApi'
+import { renderApp } from '../../test/renderApp'
+import { sha256Hex } from './folderExport'
+
+// Dữ liệu giả lập cho test (không phải dữ liệu thật).
+const pdf = (formId: string) => `%PDF-1.7 phiếu giả lập ${formId}`
+const pdfResponse = (formId: string) => () => new Response(pdf(formId), { status: 200, headers: { 'Content-Type': 'application/pdf' } })
+
+const item = async (n: number, overrides: Partial<PdfExportItem> = {}): Promise<PdfExportItem> => ({
+  formId: `f-${n}`,
+  formNo: `PDT-2026-00000${n}`,
+  patientName: `Người bệnh ${n} (giả lập)`,
+  patientCode: `YT000${n}`,
+  templateCode: 'CK-01',
+  templateName: 'Giấy cam kết',
+  departmentName: 'Khoa Khám bệnh',
+  completedAtUtc: '2026-12-12T02:00:00Z',
+  encounterNo: `TN000${n}`,
+  fileName: `TN000${n}-YT000${n}.pdf`,
+  sha256: await sha256Hex(new Blob([pdf(`f-${n}`)])),
+  problem: null,
+  ...overrides,
+})
+
+const list = (items: PdfExportItem[], overrides: Partial<PdfExportList> = {}): PdfExportList => ({
+  rule: '{SoTiepNhan}-{MaNguoiBenh}',
+  from: '2026-12-12',
+  to: '2026-12-12',
+  items,
+  truncated: false,
+  maxItems: 500,
+  ...overrides,
+})
+
+const placeholders = [
+  { token: '{SoTiepNhan}', description: 'Số tiếp nhận (lượt tiếp nhận HIS gắn với phiếu)', example: 'TN0001' },
+  { token: '{MaNguoiBenh}', description: 'Mã y tế của người bệnh', example: 'YT000123' },
+  { token: '{SoPhieu}', description: 'Số phiếu', example: 'PDT-2026-000123' },
+]
+
+const defaultRule: PdfFileNameRule = {
+  rule: '{SoTiepNhan}-{MaNguoiBenh}',
+  isDefault: true,
+  defaultRule: '{SoTiepNhan}-{MaNguoiBenh}',
+  example: 'TN0001-YT000123.pdf',
+  placeholders,
+  maxLength: 150,
+  updatedAtUtc: null,
+}
+
+const templates = [
+  {
+    id: 't-ck01',
+    code: 'CK-01',
+    name: 'Giấy cam kết',
+    hospitalSignerRoleCode: 'RECEPTIONIST',
+    departmentId: null,
+    departmentName: null,
+    isActive: true,
+    publishedVersionNo: 1,
+    draftVersionNo: null,
+    updatedAtUtc: '2026-11-01T00:00:00Z',
+  },
+]
+
+const reporterSession = () =>
+  session({
+    id: 'u-baocao',
+    userName: 'baocao.demo',
+    fullName: 'Báo cáo Demo',
+    departmentId: null,
+    departmentName: null,
+    roles: [{ id: 'r-reporter', code: 'REPORTER', name: 'Báo cáo' }],
+    permissions: [Permissions.ConsentsRead, Permissions.TemplatesRead, Permissions.ReportsRead, Permissions.ExportsRun, Permissions.ScopeAllDepartments],
+  })
+
+const pageRoutes = (refresh: object, exportList: PdfExportList, overrides: Record<string, unknown> = {}) => ({
+  ...baseRoutes(refresh),
+  'GET /api/v1/exports/pdf': exportList,
+  'GET /api/v1/exports/pdf/rule': defaultRule,
+  'GET /api/v1/consent-templates': templates,
+  'GET /api/v1/departments': departments,
+  ...overrides,
+})
+
+const picker = window as { showDirectoryPicker?: unknown }
+
+/** Hộp thoại theo tiêu đề (trong test, Ant Design gán cùng một id cho nhiều phần tử nên không tìm theo tên hộp thoại được). */
+const dialogTitled = async (title: string) =>
+  (await screen.findAllByText(title)).map((element) => element.closest('[role="dialog"]')).find((dialog) => dialog !== null) as HTMLElement
+
+afterEach(() => {
+  delete picker.showDirectoryPicker
+  Reflect.deleteProperty(window, 'isSecureContext')
+})
+
+describe('Xuất PDF phiếu ra thư mục (quyết định 113)', () => {
+  it('liệt kê tên file theo quy tắc; chọn thư mục rồi xuất các phiếu đã chọn; phiếu đã có trong thư mục thì bỏ qua', { timeout: 20_000 }, async () => {
+    // Lần xuất trước đã ghi phiếu 1 vào thư mục.
+    const folder = new FakeFolder({ 'TN0001-YT0001.pdf': pdf('f-1') })
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    const showDirectoryPicker = vi.fn(async () => folder.handle)
+    picker.showDirectoryPicker = showDirectoryPicker
+    const items = [
+      await item(1),
+      await item(2),
+      await item(3),
+      await item(4, { encounterNo: null, fileName: null, sha256: null, problem: 'Phiếu chưa gắn lượt tiếp nhận.' }),
+      // Cùng lượt tiếp nhận với phiếu 2: cùng tên file theo quy tắc mặc định.
+      await item(5, { encounterNo: 'TN0002', patientCode: 'YT0002', fileName: 'TN0002-YT0002.pdf' }),
+    ]
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list(items), {
+        'GET /api/v1/exports/pdf/f-1': pdfResponse('f-1'),
+        'GET /api/v1/exports/pdf/f-2': pdfResponse('f-2'),
+        'GET /api/v1/exports/pdf/f-3': pdfResponse('f-3'),
+        'GET /api/v1/exports/pdf/f-5': pdfResponse('f-5'),
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('TN0001-YT0001.pdf')).toBeInTheDocument()
+    expect(screen.getByText('{SoTiepNhan}-{MaNguoiBenh}.pdf')).toBeInTheDocument()
+    expect(screen.getByText(/ví dụ TN0001-YT000123\.pdf \(mặc định\)/)).toBeInTheDocument()
+    // Không có quyền cấu hình hệ thống: không sửa được quy tắc.
+    expect(screen.queryByRole('button', { name: /Sửa quy tắc/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Không xuất được')).toBeInTheDocument()
+    expect(screen.getByText('Phiếu chưa gắn lượt tiếp nhận.')).toBeInTheDocument()
+    expect(screen.getAllByText('Trùng tên')).toHaveLength(2)
+    expect(screen.getByText(/4 phiếu xuất được/)).toBeInTheDocument()
+    expect(screen.getByText(/1 phiếu thiếu thông tin để đặt tên file/)).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/api/v1/exports/pdf')?.search).toBe('')
+    // Phiếu không xuất được thì không chọn được.
+    expect(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000004' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000004' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000001' })).toBeChecked()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn phiếu PDT-2026-000003' }))
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 3 phiếu/ }))
+
+    expect(showDirectoryPicker).toHaveBeenCalledWith({ id: 'xuat-pdf-phieu', mode: 'readwrite' })
+    const dialog = await dialogTitled('Xuất 3 phiếu vào thư mục “PDF phiếu”')
+    expect(await within(dialog).findByText('Đã xuất xong.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Đã ghi 2 file mới · 1 phiếu đã có trong thư mục · 0 lỗi')).toBeInTheDocument()
+    expect(within(dialog).getByText('Đã có trong thư mục')).toBeInTheDocument()
+    expect(within(dialog).getByText('TN0002-YT0002_2.pdf')).toBeInTheDocument()
+    expect(within(dialog).getByText('Thư mục đã có file khác tên TN0002-YT0002.pdf: ghi thành TN0002-YT0002_2.pdf.')).toBeInTheDocument()
+
+    // Chỉ tải phiếu chưa có trong thư mục; phiếu bỏ chọn không tải; không ghi đè file nào.
+    expect(calls.filter((c) => c.path.startsWith('/api/v1/exports/pdf/f-')).map((c) => c.path)).toEqual([
+      '/api/v1/exports/pdf/f-2',
+      '/api/v1/exports/pdf/f-5',
+    ])
+    expect(Object.fromEntries(folder.files)).toEqual({
+      'TN0001-YT0001.pdf': pdf('f-1'),
+      'TN0002-YT0002.pdf': pdf('f-2'),
+      'TN0002-YT0002_2.pdf': pdf('f-5'),
+    })
+
+    // Nút Đóng ở cuối hộp (nút X ở góc cũng tên Đóng).
+    await user.click(within(dialog).getAllByRole('button', { name: 'Đóng' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('đóng hộp chọn thư mục: không xuất gì', async () => {
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    picker.showDirectoryPicker = vi.fn(async () => {
+      throw new DOMException('Người dùng đóng hộp chọn.', 'AbortError')
+    })
+    const { calls } = mockApi(pageRoutes(reporterSession(), list([await item(1)]), { 'GET /api/v1/exports/pdf/f-1': pdfResponse('f-1') }))
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Chọn thư mục và xuất 1 phiếu/ }))
+
+    await waitFor(() => expect(picker.showDirectoryPicker).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/v1/exports/pdf/f-1')).toBe(false)
+  })
+
+  it('trình duyệt không chọn được thư mục: cảnh báo, nút xuất bị mờ; vẫn tải được từng file', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:test/1')
+    URL.revokeObjectURL = vi.fn()
+    const downloads: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download)
+    })
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list([await item(1)], { truncated: true }), { 'GET /api/v1/exports/pdf/f-1': pdfResponse('f-1') }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('TN0001-YT0001.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Trình duyệt này không chọn được thư mục để ghi file.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Chọn thư mục và xuất 1 phiếu/ })).toBeDisabled()
+    expect(screen.getByText(/Chỉ hiện 500 phiếu hoàn tất sớm nhất/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tải PDF phiếu PDT-2026-000001' }))
+
+    // Tải về thư mục tải xuống của trình duyệt, tên file theo quy tắc.
+    await waitFor(() => expect(downloads).toEqual(['TN0001-YT0001.pdf']))
+    expect(calls.some((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf/f-1')).toBe(true)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('quản trị sửa quy tắc đặt tên: xem trước tên file, lỗi máy chủ hiện dưới ô nhập, lưu xong danh sách tải lại', { timeout: 20_000 }, async () => {
+    const saved: PdfFileNameRule = { ...defaultRule, rule: 'PDT_{SoPhieu}', isDefault: false, example: 'PDT_PDT-2026-000123.pdf' }
+    const { calls } = mockApi(
+      pageRoutes(adminSession(), list([await item(1)]), {
+        'PUT /api/v1/exports/pdf/rule': (call: { body: unknown }) =>
+          (call.body as { rule: string }).rule.includes('Sai')
+            ? problem(400, 'Dữ liệu không hợp lệ.', {
+                code: 'validation_failed',
+                errors: { rule: ['Không có trường {Sai}. Các trường dùng được: {SoTiepNhan}, {MaNguoiBenh}, {SoPhieu}.'] },
+              })
+            : json(saved),
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    const edit = await screen.findByRole('button', { name: /Sửa quy tắc/ })
+    await waitFor(() => expect(edit).toBeEnabled())
+    await user.click(edit)
+    const dialog = await dialogTitled('Quy tắc đặt tên file PDF')
+    const input = within(dialog).getByRole('textbox', { name: 'Quy tắc' })
+    expect(input).toHaveValue('{SoTiepNhan}-{MaNguoiBenh}')
+    expect(within(dialog).getByText('Ví dụ: TN0001-YT000123.pdf')).toBeInTheDocument()
+
+    await user.clear(input)
+    await user.paste('{Sai}')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    expect(await within(dialog).findByText(/Không có trường \{Sai\}/)).toBeInTheDocument()
+
+    await user.clear(input)
+    await user.type(input, 'PDT_')
+    await user.click(within(dialog).getByRole('button', { name: '{SoPhieu}' }))
+    expect(input).toHaveValue('PDT_{SoPhieu}')
+    expect(within(dialog).getByText('Ví dụ: PDT_PDT-2026-000123.pdf')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Dùng mặc định' }))
+    expect(input).toHaveValue('{SoTiepNhan}-{MaNguoiBenh}')
+    await user.clear(input)
+    await user.paste('PDT_{SoPhieu}')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Đã lưu quy tắc đặt tên file.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('PDT_{SoPhieu}.pdf')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ rule: '{Sai}' }, { rule: 'PDT_{SoPhieu}' }])
+    // Tên file trong danh sách tính lại theo quy tắc mới.
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf')).toHaveLength(2))
+  })
+
+  it('tài khoản không có quyền xuất dữ liệu thấy trang 403', async () => {
+    mockApi(baseRoutes(session()))
+    renderApp('/xuat-pdf')
+
+    expect(await screen.findByText('Bạn không có quyền truy cập')).toBeInTheDocument()
+  })
+})

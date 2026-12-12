@@ -135,16 +135,6 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<ConsentForm> ConsentForms { get; } = [];
 
-    public List<TemplateEmrMapping> TemplateEmrMappings { get; } = [];
-
-    public List<EmrSubmission> EmrSubmissions { get; } = [];
-
-    /// <summary>Lần gửi EMR vừa thêm, chưa lưu: lưu thì kiểm tra mỗi phiếu một bản ghi như chỉ mục duy nhất của cơ sở dữ liệu.</summary>
-    public List<EmrSubmission> PendingEmrSubmissions { get; } = [];
-
-    /// <summary>Giả lập hai người bấm gửi EMR cùng lúc: đọc lần gửi của phiếu như chưa có.</summary>
-    public bool EmrSubmissionReadIsStale { get; set; }
-
     public List<RemoteSigningLink> RemoteSigningLinks { get; } = [];
 
     public List<ExportJob> ExportJobs { get; } = [];
@@ -279,18 +269,6 @@ internal sealed class InMemoryStore : IUnitOfWork
             }
 
             AttendanceQrUses.AddRange(pending);
-        }
-
-        if (PendingEmrSubmissions.Count > 0)
-        {
-            var pending = PendingEmrSubmissions.ToList();
-            PendingEmrSubmissions.Clear();
-            if (pending.Any(p => EmrSubmissions.Any(e => e.FormId == p.FormId)))
-            {
-                throw new Consent.Application.Common.ConflictException("Dữ liệu bị trùng với bản ghi đã có.");
-            }
-
-            EmrSubmissions.AddRange(pending);
         }
 
         return Task.CompletedTask;
@@ -660,6 +638,48 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
         .Where(f => query.ToUtc is null || f.CreatedAtUtc < query.ToUtc);
 }
 
+/// <summary>Phiếu hoàn tất để xuất PDF (quyết định 113), cùng quy ước với bản SQL: phạm vi như danh sách phiếu, thứ tự hoàn tất.</summary>
+internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExportRepository
+{
+    public Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken)
+    {
+        var scope = new ConsentFormSearch(
+            ConsentFormStatus.Completed, search.TemplateId, null, search.DepartmentId, null, null, null, 1, 1,
+            search.ScopeAll, search.ScopeDepartmentIds, search.ScopeUserId);
+        return Task.FromResult<IReadOnlyList<PdfExportRecord>>(
+        [
+            .. InMemoryConsentFormRepository.Filter(store, scope)
+                .Where(f => f.CompletedAtUtc >= search.FromUtc && f.CompletedAtUtc < search.ToUtc)
+                .OrderBy(f => f.CompletedAtUtc)
+                .ThenBy(f => f.FormNo, StringComparer.Ordinal)
+                .Take(search.Limit)
+                .Select(Record),
+        ]);
+    }
+
+    public Task<PdfExportRecord?> GetAsync(Guid formId, CancellationToken cancellationToken) =>
+        Task.FromResult(store.ConsentForms.Where(f => f.Id == formId && f.CompletedAtUtc is not null).Select(Record).FirstOrDefault());
+
+    private PdfExportRecord Record(ConsentForm form)
+    {
+        var patient = store.Patients.Single(p => p.Id == form.PatientId);
+        var template = store.ConsentTemplates.Single(t => t.Id == form.TemplateId);
+        var department = store.Departments.Single(d => d.Id == form.DepartmentId);
+        return new PdfExportRecord(
+            form.Id,
+            form.FormNo,
+            patient.FullName,
+            patient.PatientCode,
+            template.Code,
+            template.Name,
+            department.Code,
+            department.Name,
+            form.CompletedAtUtc!.Value,
+            form.EncounterNo,
+            form.SignedPdfKey is null ? null : form.SignedPdfSha256);
+    }
+}
+
 internal sealed class InMemoryRemoteSigningLinkRepository(InMemoryStore store) : IRemoteSigningLinkRepository
 {
     public Task<RemoteSigningLink?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -869,8 +889,6 @@ internal sealed class InMemoryDocumentStore : IDocumentStore
 internal sealed class RecordingPdfRenderer : IConsentPdfRenderer
 {
     public ConsentPdfDocument? Last { get; private set; }
-
-    public SignatureBox EmrSignatureBox { get; } = new(1, 374, 804, 170, 34);
 
     public byte[] Render(ConsentPdfDocument document)
     {

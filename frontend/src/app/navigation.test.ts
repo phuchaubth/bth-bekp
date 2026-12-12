@@ -41,7 +41,7 @@ describe('navigation', () => {
     expect(filterNavItems(navItems, () => false).map((i) => i.label)).toEqual(['Tổng quan', 'Hỗ trợ'])
   })
 
-  it('quyết định 62: năm chức năng phiếu đồng thuận chung một menu, đường dẫn và quyền giữ nguyên', () => {
+  it('quyết định 62: các chức năng phiếu đồng thuận chung một menu, đường dẫn và quyền giữ nguyên', () => {
     const consent = navItems.find((i) => i.label === 'Phiếu đồng thuận')!
 
     expect(consent.children!.map((c) => [c.label, c.path, c.permission])).toEqual([
@@ -49,6 +49,8 @@ describe('navigation', () => {
       ['Người bệnh', '/nguoi-benh', Permissions.PatientsRead],
       ['Mẫu phiếu', '/mau-phieu', Permissions.TemplatesRead],
       ['Xuất dữ liệu', '/xuat-du-lieu', Permissions.ExportsRun],
+      // Quyết định 113: xuất PDF phiếu đã ký ra thư mục, cùng quyền xuất dữ liệu.
+      ['Xuất PDF', '/xuat-pdf', Permissions.ExportsRun],
       ['Báo cáo thống kê', '/bao-cao', Permissions.ReportsRead],
     ])
     // Khóa nhóm không phải trang: không sinh route, không trùng trang danh sách phiếu.
@@ -194,12 +196,12 @@ describe('navigation', () => {
     expect(labels('/mau-phieu', filterNavItems(navItems, () => false))).toEqual([])
   })
 
-  it('quản lý mẫu phiếu chỉ thấy Mẫu phiếu trong nhóm; báo cáo thấy Báo cáo thống kê, Xuất dữ liệu', () => {
+  it('quản lý mẫu phiếu chỉ thấy Mẫu phiếu trong nhóm; báo cáo thấy Báo cáo thống kê, Xuất dữ liệu, Xuất PDF', () => {
     const consent = (granted: string[]) =>
       filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Phiếu đồng thuận')?.children?.map((c) => c.label)
 
     expect(consent([Permissions.TemplatesRead])).toEqual(['Mẫu phiếu'])
-    expect(consent([Permissions.ReportsRead, Permissions.ExportsRun])).toEqual(['Xuất dữ liệu', 'Báo cáo thống kê'])
+    expect(consent([Permissions.ReportsRead, Permissions.ExportsRun])).toEqual(['Xuất dữ liệu', 'Xuất PDF', 'Báo cáo thống kê'])
     expect(consent([Permissions.NursingReportsSubmit])).toBeUndefined()
   })
 

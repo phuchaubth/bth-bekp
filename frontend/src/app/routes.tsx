@@ -24,8 +24,6 @@ import {
   ConsentFormsPage,
   ConsentTemplateDetailPage,
   ConsentTemplatesPage,
-  EmrMappingsPage,
-  EmrSubmissionsPage,
   CriticalDashboardPage,
   CriticalDetailPage,
   CriticalLogbookPage,
@@ -81,6 +79,7 @@ import {
   PatientIntakePage,
   PatientProfilePage,
   PatientsPage,
+  PdfExportPage,
   PunchBoardPage,
   PunchPage,
   PunchSettingsPage,
@@ -117,6 +116,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/mau-phieu': <ConsentTemplatesPage />,
   '/nguoi-benh': <PatientsPage />,
   '/xuat-du-lieu': <ExportsPage />,
+  '/xuat-pdf': <PdfExportPage />,
   '/bao-cao': <ReportsPage />,
   '/nhat-ky': <AuditLogsPage />,
   '/dieu-duong/bao-cao-khoa': <NursingReportPage />,
@@ -393,33 +393,11 @@ const pageRoutes: RouteObject[] = [
         ),
       },
       {
-        // Quyết định 111: gửi PDF phiếu đã ký lên EMR của HIS.
-        path: 'phieu-dong-thuan/gui-emr',
-        element: (
-          <RequirePermission permission={Permissions.ConsentsSign}>
-            <Lazy>
-              <EmrSubmissionsPage />
-            </Lazy>
-          </RequirePermission>
-        ),
-      },
-      {
         path: 'phieu-dong-thuan/:id',
         element: (
           <RequirePermission permission={Permissions.ConsentsRead}>
             <Lazy>
               <ConsentFormDetailPage />
-            </Lazy>
-          </RequirePermission>
-        ),
-      },
-      {
-        // Quyết định 101: nơi lưu PDF trong EMR theo mẫu phiếu.
-        path: 'mau-phieu/luu-tru-emr',
-        element: (
-          <RequirePermission permission={Permissions.TemplatesRead}>
-            <Lazy>
-              <EmrMappingsPage />
             </Lazy>
           </RequirePermission>
         ),

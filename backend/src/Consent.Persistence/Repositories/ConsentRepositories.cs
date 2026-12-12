@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
-using Consent.Application.Emr;
 using Consent.Application.Exports;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
@@ -13,69 +12,44 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
 
-internal sealed class TemplateEmrMappingRepository(ConsentDbContext db) : ITemplateEmrMappingRepository
+/// <summary>Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113).</summary>
+internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepository
 {
-    public async Task<IReadOnlyList<TemplateEmrMapping>> ListAsync(CancellationToken cancellationToken) =>
-        await db.TemplateEmrMappings.ToListAsync(cancellationToken).ConfigureAwait(false);
-
-    public Task<TemplateEmrMapping?> GetByTemplateAsync(Guid templateId, CancellationToken cancellationToken) =>
-        db.TemplateEmrMappings.FirstOrDefaultAsync(m => m.TemplateId == templateId, cancellationToken);
-
-    public void Add(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Add(mapping);
-
-    public void Remove(TemplateEmrMapping mapping) => db.TemplateEmrMappings.Remove(mapping);
-}
-
-internal sealed class EmrSubmissionRepository(ConsentDbContext db) : IEmrSubmissionRepository
-{
-    public Task<EmrSubmission?> GetByFormAsync(Guid formId, CancellationToken cancellationToken) =>
-        db.EmrSubmissions.FirstOrDefaultAsync(s => s.FormId == formId, cancellationToken);
-
-    public async Task<IReadOnlyList<EmrQueueRecord>> ListQueueAsync(EmrQueueSearch search, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);
         var scope = new ConsentFormSearch(
-            ConsentFormStatus.Completed, null, null, null, null, null, null, 1, 1,
+            ConsentFormStatus.Completed, search.TemplateId, null, search.DepartmentId, null, null, null, 1, 1,
             search.ScopeAll, search.ScopeDepartmentIds, search.ScopeUserId);
         var fromUtc = search.FromUtc;
         var toUtc = search.ToUtc;
-        var rows =
-            from f in ConsentFormFilters.Apply(db, scope)
-            where f.CompletedAtUtc >= fromUtc && f.CompletedAtUtc < toUtc
-            join p in db.Patients on f.PatientId equals p.Id
-            join t in db.ConsentTemplates on f.TemplateId equals t.Id
-            join d in db.Departments on f.DepartmentId equals d.Id
-            join m in db.TemplateEmrMappings on f.TemplateId equals m.TemplateId into mappings
-            from m in mappings.DefaultIfEmpty()
-            join s in db.EmrSubmissions on f.Id equals s.FormId into submissions
-            from s in submissions.DefaultIfEmpty()
-            join u in db.Users on s.SentByUserId equals (Guid?)u.Id into senders
-            from u in senders.DefaultIfEmpty()
-            orderby f.CompletedAtUtc, f.FormNo
-            select new EmrQueueRecord(
-                f.Id,
-                f.FormNo,
-                p.FullName,
-                p.PatientCode,
-                t.Code,
-                t.Name,
-                d.Name,
-                f.CompletedAtUtc!.Value,
-                f.EncounterNo,
-                f.SignedPdfKey != null,
-                m != null ? m.DocumentTypeName : null,
-                m != null ? m.FolderName : null,
-                s != null ? (EmrSubmissionStatus?)s.Status : null,
-                s != null ? (DateTimeOffset?)s.StartedAtUtc : null,
-                s != null ? s.SentAtUtc : null,
-                u != null ? u.FullName : null,
-                s != null ? s.Error : null);
-        return await rows.AsNoTracking().Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var forms = ConsentFormFilters.Apply(db, scope).Where(f => f.CompletedAtUtc >= fromUtc && f.CompletedAtUtc < toUtc);
+        return await Records(forms).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public void Add(EmrSubmission submission) => db.EmrSubmissions.Add(submission);
+    public Task<PdfExportRecord?> GetAsync(Guid formId, CancellationToken cancellationToken) =>
+        Records(db.ConsentForms.AsNoTracking().Where(f => f.Id == formId && f.CompletedAtUtc != null))
+            .FirstOrDefaultAsync(cancellationToken);
 
-    public void Forget(EmrSubmission submission) => db.Entry(submission).State = EntityState.Detached;
+    /// <summary>Phiếu kèm người bệnh, mẫu, khoa; theo thứ tự hoàn tất (sắp xếp trước khi dựng bản ghi để EF dịch được sang SQL).</summary>
+    private IQueryable<PdfExportRecord> Records(IQueryable<ConsentForm> forms) =>
+        from f in forms
+        join p in db.Patients on f.PatientId equals p.Id
+        join t in db.ConsentTemplates on f.TemplateId equals t.Id
+        join d in db.Departments on f.DepartmentId equals d.Id
+        orderby f.CompletedAtUtc, f.FormNo
+        select new PdfExportRecord(
+            f.Id,
+            f.FormNo,
+            p.FullName,
+            p.PatientCode,
+            t.Code,
+            t.Name,
+            d.Code,
+            d.Name,
+            f.CompletedAtUtc!.Value,
+            f.EncounterNo,
+            f.SignedPdfKey != null ? f.SignedPdfSha256 : null);
 }
 
 internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentTemplateRepository

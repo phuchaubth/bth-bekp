@@ -34,10 +34,6 @@ GRANT SELECT ON [dbo].[BANG_BENH_NHAN] TO [patientinfo_reader];
 -- Danh mục khoa/phòng (quyết định 42, tùy chọn): cấp SELECT bảng/view danh mục khoa mà câu truy vấn
 -- PatientInfo__DepartmentQuery dùng:
 -- GRANT SELECT ON [dbo].[BANG_KHOA_PHONG] TO [patientinfo_reader];
--- Nơi lưu PDF trong EMR (quyết định 101, tùy chọn): cấp SELECT bảng/view danh mục loại tài liệu EMR và cây thư mục EMR
--- mà PatientInfo__EmrDocumentTypeQuery, PatientInfo__EmrFolderQuery dùng:
--- GRANT SELECT ON [dbo].[BANG_LOAI_TAI_LIEU_EMR] TO [patientinfo_reader];
--- GRANT SELECT ON [dbo].[BANG_CAY_THU_MUC_EMR] TO [patientinfo_reader];
 GO
 
 -- Chặn ghi tuyệt đối (phòng khi tài khoản lỡ được thêm vào nhóm có quyền ghi).

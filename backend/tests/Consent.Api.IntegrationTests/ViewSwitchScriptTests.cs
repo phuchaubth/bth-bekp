@@ -39,13 +39,13 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.BN AS SELECT MA, TEN, CCCD FROM [{HisDb}].dbo.BN;");
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.V_TN AS SELECT ID, MA, NGAY FROM [{HisDb}].dbo.TN;");
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.VW_KHOA AS SELECT ID, TEN FROM [{HisDb}].dbo.KHOA;");
-        await ExecAsync(SharedDb, $"CREATE VIEW dbo.DS_KHOA_EMR AS SELECT ID FROM [{HisDb}].dbo.KHOA_CT;");
+        await ExecAsync(SharedDb, $"CREATE VIEW dbo.DS_KHOA_CHITIET AS SELECT ID FROM [{HisDb}].dbo.KHOA_CT;");
         await ExecAsync(SharedDb, $"""
             CREATE USER [{Reader}] FOR LOGIN [{Reader}];
             GRANT SELECT ON dbo.BN TO [{Reader}];
             GRANT SELECT ON dbo.V_TN TO [{Reader}];
             GRANT SELECT ON dbo.VW_KHOA TO [{Reader}];
-            GRANT SELECT ON dbo.DS_KHOA_EMR TO [{Reader}];
+            GRANT SELECT ON dbo.DS_KHOA_CHITIET TO [{Reader}];
             """);
     }
 
@@ -64,15 +64,15 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
     {
         ["PatientInfo__Query"] = "SELECT b.MA AS PatientCode, b.TEN AS FullName FROM dbo.BN b WHERE b.MA = @PatientCode OR b.CCCD = @CitizenId",
         ["PatientInfo__EncounterQuery"] =
-            "SELECT t.ID FROM [dbo].[TN] t JOIN dbo.BN b ON b.MA = t.MA WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
+            "SELECT t.ID FROM [dbo].[TN] t JOIN dbo.BN b ON b.MA = t.MA JOIN dbo.KHOA_CT c ON c.ID = t.ID "
+            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
         ["PatientInfo__DepartmentQuery"] = $"WITH k AS (SELECT ID, TEN FROM {HisDb}.dbo.KHOA) SELECT k.ID, k.TEN FROM k",
-        ["PatientInfo__EmrFolderQuery"] = "SELECT c.ID FROM dbo.KHOA_CT c",
     };
 
     [Fact]
     public async Task FindsViewsBySameNameOrPrefix_RewritesQueries_AndEveryQueryRunsOnTheSharedDatabase()
     {
-        var run = await RunAsync(CurrentQueries(), "@{ 'KHOA_CT' = 'dbo.DS_KHOA_EMR' }");
+        var run = await RunAsync(CurrentQueries(), "@{ 'KHOA_CT' = 'dbo.DS_KHOA_CHITIET' }");
         if (run is null)
         {
             return;
@@ -88,13 +88,13 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(
             "SELECT b.MA AS PatientCode, b.TEN AS FullName FROM [dbo].[BN] b WHERE b.MA = @PatientCode OR b.CCCD = @CitizenId",
             result["Query"]);
-        // @From không bị coi là mệnh đề FROM; [dbo].[TN] đổi sang view V_TN.
+        // @From không bị coi là mệnh đề FROM; [dbo].[TN] đổi sang view V_TN; KHOA_CT đổi sang view gán tay DS_KHOA_CHITIET.
         Assert.Equal(
-            "SELECT t.ID FROM [dbo].[V_TN] t JOIN [dbo].[BN] b ON b.MA = t.MA WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
+            "SELECT t.ID FROM [dbo].[V_TN] t JOIN [dbo].[BN] b ON b.MA = t.MA JOIN [dbo].[DS_KHOA_CHITIET] c ON c.ID = t.ID "
+            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
             result["EncounterQuery"]);
         // Tên CSDL HIS bị bỏ: view nằm trong CSDL chung. CTE "k" giữ nguyên.
         Assert.Equal("WITH k AS (SELECT ID, TEN FROM [dbo].[VW_KHOA]) SELECT k.ID, k.TEN FROM k", result["DepartmentQuery"]);
-        Assert.Equal("SELECT c.ID FROM [dbo].[DS_KHOA_EMR] c", result["EmrFolderQuery"]);
         Assert.False(result.ContainsKey("DailyStatisticsQuery"));
     }
 
@@ -117,7 +117,7 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await ExecAsync(HisDb, $"DROP USER [{Reader}];");
 
-        var run = await RunAsync(CurrentQueries(), "@{ 'KHOA_CT' = 'dbo.DS_KHOA_EMR' }");
+        var run = await RunAsync(CurrentQueries(), "@{ 'KHOA_CT' = 'dbo.DS_KHOA_CHITIET' }");
         if (run is null)
         {
             return;
