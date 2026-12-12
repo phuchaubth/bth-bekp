@@ -295,7 +295,8 @@ public sealed class ConsentForm : Entity, IAuditableEntity
 
     /// <summary>
     /// Người bệnh (hoặc người đại diện đã chọn khi soạn phiếu) ký tay trong phiên ký đang mở. <paramref name="decision"/>
-    /// rỗng khi mẫu không hỏi Đồng ý/Từ chối (người bệnh chỉ ký xác nhận nội dung).
+    /// rỗng khi mẫu không hỏi Đồng ý/Từ chối (người bệnh chỉ ký xác nhận nội dung). <paramref name="dataJson"/>: nội dung phiếu
+    /// kèm lựa chọn của người ký (mẫu có câu người ký chọn khi ký); bỏ trống thì giữ nguyên nội dung đã trình ký.
     /// </summary>
     public ConsentSignature SignByPatient(
         Guid sessionId,
@@ -305,7 +306,8 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         string? device,
         Guid? staffUserId,
         DateTimeOffset nowUtc,
-        string? statement = null)
+        string? statement = null,
+        string? dataJson = null)
     {
         Ensure(Status == ConsentFormStatus.PendingSignature, "Phiếu không ở trạng thái chờ ký.");
         Ensure(PatientSignature is null, "Người bệnh đã ký phiếu này.");
@@ -319,6 +321,12 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         var signature = ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement);
         _signatures.Add(signature);
         Decision = decision;
+        // Quyết định 105: nội dung có thêm lựa chọn người ký chọn khi ký (tầng ứng dụng đã kiểm tra theo mẫu).
+        if (dataJson is not null)
+        {
+            DataJson = dataJson;
+        }
+
         SigningSessionId = null;
         UpdatedAtUtc = nowUtc;
         return signature;

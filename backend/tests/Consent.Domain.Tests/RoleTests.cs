@@ -33,7 +33,13 @@ public sealed class RoleTests
         admin.GrantAllPermissions();
 
         Assert.True(admin.IsAdministrator);
-        Assert.Equal(PermissionCatalog.AllCodes.Count, admin.Permissions.Count);
+        // Toàn quyền quản trị: mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện (quyết định 80), quyền này gán thêm bằng vai trò khác,
+        // và lập phiếu gửi mẫu (quyết định 118), quyền riêng của tài khoản đơn vị gửi mẫu.
+        Assert.Equal(PermissionCatalog.AllCodes.Count - 2, admin.Permissions.Count);
+        Assert.Equal(PermissionCatalog.AdministratorCodes.Count, admin.Permissions.Count);
+        Assert.DoesNotContain(admin.Permissions, p => p.PermissionCode == Permissions.AccessRemote);
+        Assert.DoesNotContain(admin.Permissions, p => p.PermissionCode == Permissions.SamplesRegister);
+        Assert.Contains(admin.Permissions, p => p.PermissionCode == Permissions.SamplesManage);
         Assert.Throws<DomainException>(() => admin.SetPermissions([Permissions.ConsentsRead]));
     }
 
@@ -93,4 +99,13 @@ public sealed class RoleTests
         Assert.Equal(PermissionCatalog.All.Count, PermissionCatalog.AllCodes.Count);
         Assert.All(PermissionCatalog.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Name)));
     }
+
+    /// <summary>Quyết định 95: nhân viên là tài khoản có ít nhất một quyền không phải quyền màn hình.</summary>
+    [Theory]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { Permissions.MeetingsScreen }, false)]
+    [InlineData(new[] { Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation }, false)]
+    [InlineData(new[] { Permissions.LeaveRequest }, true)]
+    [InlineData(new[] { Permissions.AttendanceStation, Permissions.AttendanceSelf }, true)]
+    public void IsStaff_NeedsANonScreenPermission(string[] codes, bool staff) => Assert.Equal(staff, PermissionCatalog.IsStaff(codes));
 }

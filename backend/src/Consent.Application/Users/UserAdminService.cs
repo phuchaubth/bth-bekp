@@ -1,17 +1,22 @@
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
 using Consent.Application.Common;
+using Consent.Application.SampleRegistrations;
 using Consent.Domain.Identity;
 using Consent.Shared;
 using FluentValidation;
 
 namespace Consent.Application.Users;
 
-/// <summary>Quản trị tài khoản người dùng: tạo, sửa, khóa/mở khóa, đặt lại mật khẩu.</summary>
+/// <summary>
+/// Quản trị tài khoản người dùng: tạo, sửa, ngưng sử dụng / sử dụng lại, mở khóa tạm thời, đặt lại mật khẩu, xóa tài khoản
+/// đã ngưng sử dụng (quyết định 51). Tài khoản đã xóa không còn trong danh sách và không thao tác được nữa.
+/// </summary>
 public sealed class UserAdminService(
     IUserRepository users,
     IRoleRepository roles,
     IDepartmentRepository departments,
+    ISampleUnitRepository sampleUnits,
     IRefreshTokenRepository refreshTokens,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
@@ -35,7 +40,7 @@ public sealed class UserAdminService(
 
     public async Task<Result<UserDetailDto>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var user = await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
         return user is null
             ? Result<UserDetailDto>.Failure(NotFound)
             : await ToDetailAsync(user, cancellationToken).ConfigureAwait(false);
@@ -50,10 +55,14 @@ public sealed class UserAdminService(
         }
 
         var userName = User.NormalizeUserName(request.UserName);
-        if (await users.UserNameExistsAsync(userName, cancellationToken).ConfigureAwait(false))
+        if (await users.GetByUserNameAsync(userName, cancellationToken).ConfigureAwait(false) is { } existing)
         {
-            return Result<UserDetailDto>.Failure(
-                Error.Conflict("users.username_exists", $"Tên đăng nhập \"{userName}\" đã tồn tại."));
+            // Tên đăng nhập của tài khoản đã xóa không dùng lại được: nhật ký, phiếu cũ không bị nhầm người (quyết định 51).
+            return Result<UserDetailDto>.Failure(Error.Conflict(
+                "users.username_exists",
+                existing.IsDeleted
+                    ? $"Tên đăng nhập \"{userName}\" thuộc một tài khoản đã xóa, không dùng lại được. Chọn tên đăng nhập khác."
+                    : $"Tên đăng nhập \"{userName}\" đã tồn tại."));
         }
 
         if (await ValidateReferencesAsync(request, cancellationToken).ConfigureAwait(false) is { } referenceError)
@@ -64,6 +73,7 @@ public sealed class UserAdminService(
         var user = User.Create(userName, request.FullName, clock.UtcNow);
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
+        user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
         user.SetPassword(passwordHasher.Hash(request.Password), mustChangePassword: true);
         users.Add(user);
@@ -80,7 +90,7 @@ public sealed class UserAdminService(
             return Result<UserDetailDto>.Failure(invalid);
         }
 
-        var user = await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return Result<UserDetailDto>.Failure(NotFound);
@@ -101,13 +111,14 @@ public sealed class UserAdminService(
 
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
+        user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await ToDetailAsync(user, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Khóa tài khoản: không đăng nhập được và mọi phiên đang mở bị thu hồi.</summary>
+    /// <summary>Ngưng sử dụng tài khoản: không đăng nhập được và mọi phiên đang mở bị thu hồi.</summary>
     public async Task<Result> LockAsync(Guid id, CancellationToken cancellationToken)
     {
         if (currentUser.UserId == id)
@@ -115,7 +126,7 @@ public sealed class UserAdminService(
             return Result.Failure(Error.BusinessRule("users.cannot_lock_self", "Bạn không thể tự khóa tài khoản của mình."));
         }
 
-        var user = await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return Result.Failure(NotFound);
@@ -138,10 +149,10 @@ public sealed class UserAdminService(
         return Result.Success();
     }
 
-    /// <summary>Mở khóa: cho phép đăng nhập lại, xóa trạng thái khóa tạm thời do đăng nhập sai.</summary>
+    /// <summary>Sử dụng lại tài khoản đã ngưng, hoặc mở khóa tạm thời do đăng nhập sai (hay tra cứu sai trên kiosk).</summary>
     public async Task<Result> UnlockAsync(Guid id, CancellationToken cancellationToken)
     {
-        var user = await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return Result.Failure(NotFound);
@@ -161,7 +172,7 @@ public sealed class UserAdminService(
             return Result.Failure(invalid);
         }
 
-        var user = await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return Result.Failure(NotFound);
@@ -179,6 +190,40 @@ public sealed class UserAdminService(
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Result.Success();
     }
+
+    /// <summary>
+    /// Xóa tài khoản đã ngưng sử dụng (quyết định 51). Không xóa khỏi CSDL: phiếu, báo cáo, nhật ký vẫn giữ tên người làm;
+    /// tài khoản không còn trong danh sách, không đăng nhập, không sử dụng lại được.
+    /// </summary>
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var byUserId = currentUser.UserId ?? throw new InvalidOperationException("Chưa xác định người dùng.");
+        if (byUserId == id)
+        {
+            return Result.Failure(Error.BusinessRule("users.cannot_delete_self", "Bạn không thể tự xóa tài khoản của mình."));
+        }
+
+        var user = await FindAsync(id, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+        {
+            return Result.Failure(NotFound);
+        }
+
+        if (user.IsActive)
+        {
+            return Result.Failure(Error.BusinessRule(
+                "users.delete_active",
+                "Chỉ xóa được tài khoản đã ngưng sử dụng. Bấm Ngưng sử dụng trước, rồi xóa ở thẻ Ngưng sử dụng."));
+        }
+
+        user.Delete(byUserId, clock.UtcNow);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success();
+    }
+
+    /// <summary>Tài khoản còn quản lý được: tài khoản đã xóa coi như không tồn tại (quyết định 51).</summary>
+    private async Task<User?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false) is { IsDeleted: false } user ? user : null;
 
     private async Task<Error?> ValidateReferencesAsync(IUserProfileRequest request, CancellationToken cancellationToken)
     {
@@ -238,7 +283,45 @@ public sealed class UserAdminService(
             }
         }
 
-        return null;
+        return await ValidateSampleUnitAsync(request, found, additional.Length > 0, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Quyết định 118: tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, chỉ có vai trò Đơn vị gửi mẫu CLS, gắn với một đơn vị đang
+    /// dùng, không thuộc khoa/phòng nào (không thấy dữ liệu của khoa); tài khoản khác không gắn với đơn vị gửi mẫu.
+    /// </summary>
+    private async Task<Error?> ValidateSampleUnitAsync(
+        IUserProfileRequest request, IReadOnlyCollection<Role> roles, bool hasAdditionalDepartments, CancellationToken cancellationToken)
+    {
+        if (!roles.Any(r => r.IsSampleUnit))
+        {
+            return request.SampleUnitId is null
+                ? null
+                : Error.ValidationField(
+                    "sampleUnitId", "Chỉ tài khoản có vai trò Đơn vị gửi mẫu CLS mới gắn với đơn vị gửi mẫu.");
+        }
+
+        if (roles.Count > 1)
+        {
+            return Error.ValidationField(
+                "roleIds", "Tài khoản đơn vị gửi mẫu chỉ có vai trò Đơn vị gửi mẫu CLS, không gán thêm vai trò khác.");
+        }
+
+        if (request.DepartmentId is not null || hasAdditionalDepartments)
+        {
+            return Error.ValidationField(
+                "departmentId", "Tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, không thuộc khoa/phòng nào. Bỏ chọn khoa/phòng.");
+        }
+
+        if (request.SampleUnitId is not { } unitId)
+        {
+            return Error.ValidationField("sampleUnitId", "Chọn đơn vị gửi mẫu của tài khoản.");
+        }
+
+        var unit = await sampleUnits.GetAsync(unitId, cancellationToken).ConfigureAwait(false);
+        return unit is { IsActive: true }
+            ? null
+            : Error.ValidationField("sampleUnitId", "Đơn vị gửi mẫu không tồn tại hoặc đã ngưng dùng.");
     }
 
     private async Task<bool> IsAdministratorAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
@@ -273,6 +356,9 @@ public sealed class UserAdminService(
             ? primary.Name
             : null;
 
+        var sampleUnit = user.SampleUnitId is { } sampleUnitId
+            ? await sampleUnits.GetAsync(sampleUnitId, cancellationToken).ConfigureAwait(false)
+            : null;
         var now = clock.UtcNow;
         return new UserDetailDto(
             user.Id,
@@ -294,6 +380,8 @@ public sealed class UserAdminService(
             [.. user.AdditionalDepartmentIds
                 .Where(departmentById.ContainsKey)
                 .Select(id => new DepartmentRefDto(id, departmentById[id].Name))
-                .OrderBy(d => d.Name, VietnameseComparer.Instance)]);
+                .OrderBy(d => d.Name, VietnameseComparer.Instance)],
+            user.SampleUnitId,
+            sampleUnit?.Name);
     }
 }

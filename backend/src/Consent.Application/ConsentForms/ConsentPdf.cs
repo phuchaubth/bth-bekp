@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Consent.Application.ConsentTemplates;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Meetings;
 using Consent.Domain.Patients;
 
 namespace Consent.Application.ConsentForms;
@@ -70,6 +71,24 @@ public sealed record ConsentPdfFile(byte[] Content, string FileName);
 public interface IConsentPdfRenderer
 {
     byte[] Render(ConsentPdfDocument document);
+}
+
+/// <summary>Nhãn tiếng Anh khi in bản tiếng Anh của mẫu (quyết định 104).</summary>
+public static class EnglishLabels
+{
+    public static string Gender(Gender gender) => gender == Domain.Patients.Gender.Male ? "Male" : "Female";
+
+    public static string Relationship(RepresentativeRelationship relationship) => relationship switch
+    {
+        RepresentativeRelationship.Father => "Father",
+        RepresentativeRelationship.Mother => "Mother",
+        RepresentativeRelationship.Spouse => "Spouse",
+        RepresentativeRelationship.Child => "Child",
+        RepresentativeRelationship.Sibling => "Sibling",
+        RepresentativeRelationship.Guardian => "Guardian",
+        RepresentativeRelationship.Relative => "Other relative",
+        _ => "Other",
+    };
 }
 
 /// <summary>Nhãn tiếng Việt dùng khi in phiếu, xuất dữ liệu và báo cáo (khớp với nhãn trên giao diện).</summary>

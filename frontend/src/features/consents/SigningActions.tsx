@@ -284,8 +284,8 @@ export function StaffSignModal({
             </Typography.Paragraph>
           ) : (
             <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-              Tài khoản chưa có chữ ký mẫu: ký vào khung dưới. Đăng ký chữ ký mẫu ở{' '}
-              <Link to="/tai-khoan">Tài khoản của tôi</Link> để lần sau không phải ký lại.
+              Tài khoản chưa có chữ ký mẫu: ký vào khung dưới. Ký hoặc tải ảnh chữ ký mẫu ở{' '}
+              <Link to="/tai-khoan">Tài khoản của tôi</Link> để lần sau bấm ký là xong, không phải vẽ lại.
             </Typography.Paragraph>
           )}
           <SignaturePad ref={pad} onInkChange={setHasInk} disabled={loading} maxFrameHeight="30vh" />

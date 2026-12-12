@@ -1,21 +1,25 @@
-import type { IScannerControls } from '@zxing/browser'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import { focusContinuously, videoTrack } from './cameraTrack'
 import { CccdQrReader } from './cccdQrReader'
+import { nativeQrDetector } from './nativeQrDetector'
+import { startNativeScan } from './nativeQrScanner'
 
 /** Mã còn trong khung hình thì camera đọc lại liên tục: chỉ báo lại cùng mã khi mã đã rời khung hình quá khoảng này. */
 const REPEAT_AFTER_MS = 2000
 
 /** Camera đang phát lên `video` là camera sau (máy tính bảng, điện thoại). Trình duyệt chỉ ghi `environment` cho camera sau. */
 function isRearCamera(video: HTMLVideoElement): boolean {
-  const stream = video.srcObject as MediaStream | null
-  return stream?.getVideoTracks?.()[0]?.getSettings?.().facingMode === 'environment'
+  return videoTrack(video)?.getSettings?.().facingMode === 'environment'
 }
 
 export interface QrCameraViewProps {
   /** Đọc được mã QR. Camera vẫn chạy đến khi thành phần bị gỡ; cùng mã còn nằm trong khung hình thì không báo lại. */
   onDetected: (text: string) => void
-  /** Camera đã bật (người dùng đã cho phép). */
-  onStarted?: () => void
+  /**
+   * Camera đã bật (người dùng đã cho phép), kèm luồng hình của camera để bật đèn, phóng to, chụp ảnh (null nếu trình duyệt
+   * không cho biết) và thẻ video đang phát.
+   */
+  onStarted?: (track: MediaStreamTrack | null, video: HTMLVideoElement) => void
   /** Không mở được camera; camera đã tắt. */
   onError: (error: unknown) => void
   /** `environment`: ưu tiên camera sau (máy tính bảng, điện thoại). `user`: camera hướng về người dùng (kiosk). */
@@ -46,7 +50,7 @@ export default function QrCameraView({
   const [mirrored, setMirrored] = useState(false)
   // Hàm của thành phần cha có thể đổi mỗi lần vẽ lại: luôn gọi bản mới nhất, không tắt rồi bật lại camera.
   const detected = useEffectEvent(onDetected)
-  const started = useEffectEvent(() => onStarted?.())
+  const started = useEffectEvent((track: MediaStreamTrack | null, video: HTMLVideoElement) => onStarted?.(track, video))
   const failed = useEffectEvent(onError)
 
   useEffect(() => {
@@ -54,46 +58,56 @@ export default function QrCameraView({
     if (!video) {
       return undefined
     }
-    let controls: IScannerControls | undefined
+    let stopCamera: (() => void) | undefined
     let stopped = false
     let last = { text: '', at: 0 }
-
-    new CccdQrReader()
-      .decodeFromConstraints(
-        // Xin độ phân giải cao (camera không có thì trình duyệt chọn mức gần nhất): mã QR trên thẻ có nhiều điểm ảnh hơn.
-        { video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } } },
-        video,
-        (result) => {
-          if (!result || stopped) {
-            return
-          }
-          const text = result.getText()
-          const now = Date.now()
-          const repeated = text === last.text && now - last.at < REPEAT_AFTER_MS
-          last = { text, at: now }
-          if (!repeated) {
-            detected(text)
-          }
-        },
+    const onText = (text: string) => {
+      if (stopped) {
+        return
+      }
+      const now = Date.now()
+      const repeated = text === last.text && now - last.at < REPEAT_AFTER_MS
+      last = { text, at: now }
+      if (!repeated) {
+        detected(text)
+      }
+    }
+    // Xin độ phân giải cao (camera không có thì trình duyệt chọn mức gần nhất): mã QR trên thẻ có nhiều điểm ảnh hơn.
+    const constraints = { video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } } }
+    // Quyết định 106: trình duyệt có bộ đọc QR riêng (Chrome Android) thì dùng bộ đó, không thì dùng thư viện.
+    nativeQrDetector()
+      .then((detector) =>
+        detector
+          ? startNativeScan(detector, constraints, video, onText)
+          : new CccdQrReader()
+              .decodeFromConstraints(constraints, video, (result) => {
+                if (result) {
+                  onText(result.getText())
+                }
+              })
+              .then((scanner) => () => scanner.stop()),
       )
-      .then((scanner) => {
-        controls = scanner
+      .then((stop) => {
+        stopCamera = stop
         if (stopped) {
-          scanner.stop()
+          stop()
           return
         }
         setMirrored(!isRearCamera(video))
-        started()
+        const track = videoTrack(video)
+        if (track) {
+          focusContinuously(track)
+        }
+        started(track, video)
       })
       .catch((error: unknown) => {
         if (!stopped) {
           failed(error)
         }
       })
-
     return () => {
       stopped = true
-      controls?.stop()
+      stopCamera?.()
     }
   }, [facingMode])
 

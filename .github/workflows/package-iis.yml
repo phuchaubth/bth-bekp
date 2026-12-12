@@ -2,7 +2,14 @@ name: Gói triển khai IIS
 
 # Đóng gói sẵn bản triển khai IIS (docs/trien-khai.md, mục 5) để phòng CNTT không cần máy build:
 # ConsentApi (API đã publish cho win-x64, chạy bằng ASP.NET Core Hosting Bundle 10), ConsentWeb (giao diện đã build),
-# PatientInfoApi (API thông tin người bệnh, tùy chọn), efbundle.exe (gói cập nhật lược đồ CSDL), các file web.config mẫu và script SQL. Không chứa bí mật.
+# PatientInfoApi (API thông tin người bệnh, tùy chọn), cap-nhat-csdl.sql và cap-nhat-csdl.ps1 (cập nhật lược đồ CSDL), các file
+# web.config mẫu, script SQL và script cài lên môi trường UAT/Prod (cap-nhat-moi-truong.ps1, quyết định 50), script xóa dữ liệu
+# chạy thử (xoa-du-lieu-chay-thu.ps1, quyết định 52), script so sánh phiên bản đang cài với gói (xem-phien-ban.ps1, quyết định 67),
+# script dựng máy chủ ứng dụng Prod mới (dung-may-chu-prod.ps1, quyết định 99), script đổi PatientInfoApi sang đọc view trên
+# CSDL chung (doi-sang-view.ps1, quyết định 102).
+# Mỗi thư mục ứng dụng có version.json (số gói = số lần chạy quy trình này, mã commit, thời điểm đóng gói). Không chứa bí mật.
+# Quyết định 83: gói không có file .exe (trình duyệt chặn tải gói 123 vì có file .exe lạ). IIS chạy "dotnet <tên>.dll" theo
+# web.config nên không cần Consent.Api.exe; cập nhật CSDL bằng script SQL thay efbundle.exe.
 # Tải về ở trang Actions của lần chạy: mục "Artifacts", file goi-trien-khai-iis-<mã commit>.
 
 on:
@@ -24,8 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OUT: ${{ github.workspace }}/out/goi-trien-khai-iis
+      # Phiên bản ghi vào gói (quyết định 67). Giao diện nhận lúc build (Vite đọc biến VITE_APP_*); API đọc version.json.
+      VITE_APP_PACKAGE: ${{ github.run_number }}
+      VITE_APP_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
+      - name: Thời điểm đóng gói (dùng chung cho giao diện, version.json, PHIEN-BAN.txt)
+        run: echo "VITE_APP_BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -38,50 +50,97 @@ jobs:
       - name: Publish API (win-x64, cần Hosting Bundle 10 trên máy chủ)
         working-directory: backend
         run: |
-          dotnet publish src/Consent.Api/Consent.Api.csproj -c Release -r win-x64 --self-contained false -o "$OUT/ConsentApi"
+          # UseAppHost=false: không sinh Consent.Api.exe (quyết định 83).
+          dotnet publish src/Consent.Api/Consent.Api.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=false -o "$OUT/ConsentApi"
           # web.config mẫu có giới hạn 2 MB và tắt header lộ thông tin (docs/trien-khai.md, mục 5.1).
           cp ../deploy/iis/web.config "$OUT/ConsentApi/web.config"
 
       - name: Publish API thông tin người bệnh (PatientInfoApi, dịch vụ riêng đọc CSDL bệnh viện)
         working-directory: backend
         run: |
-          dotnet publish src/PatientInfo.Api/PatientInfo.Api.csproj -c Release -r win-x64 --self-contained false -o "$OUT/PatientInfoApi"
+          dotnet publish src/PatientInfo.Api/PatientInfo.Api.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=false -o "$OUT/PatientInfoApi"
           cp ../deploy/iis/web.patientinfo.config "$OUT/PatientInfoApi/web.config"
 
-      - name: Gói cập nhật lược đồ CSDL (efbundle.exe)
+      - name: Script cập nhật lược đồ CSDL (cap-nhat-csdl.sql, chạy bằng cap-nhat-csdl.ps1)
         working-directory: backend
         run: |
           dotnet tool restore
-          dotnet tool run dotnet-ef migrations bundle --project src/Consent.Persistence --startup-project src/Consent.Persistence \
-            --configuration Release --self-contained -r win-x64 --output "$OUT/efbundle.exe"
+          # Script idempotent (quyết định 83, thay efbundle.exe): mỗi migration chỉ chạy khi chưa có trong __EFMigrationsHistory,
+          # trong giao dịch riêng. Dòng đầu bật XACT_ABORT (lỗi thì hoàn tác migration đang chạy) và QUOTED_IDENTIFIER (chỉ mục có
+          # điều kiện lọc) cho cả khi chạy bằng sqlcmd. Giữ BOM UTF-8 để công cụ trên Windows đọc đúng tiếng Việt.
+          dotnet tool run dotnet-ef migrations script --idempotent --project src/Consent.Persistence --startup-project src/Consent.Persistence \
+            --configuration Release --output "$RUNNER_TEMP/migrations.sql"
+          {
+            printf '\xEF\xBB\xBF'
+            echo '-- Cập nhật lược đồ CSDL của phần mềm Phiếu đồng thuận, sinh từ các migration. Chạy lại nhiều lần không sao.'
+            echo '-- Chạy bằng cap-nhat-csdl.ps1 cạnh file này (docs/trien-khai.md, mục 4.2).'
+            echo 'SET XACT_ABORT ON;'
+            echo 'SET QUOTED_IDENTIFIER ON;'
+            echo 'SET ANSI_NULLS ON;'
+            echo 'GO'
+            echo
+            sed '1s/^\xEF\xBB\xBF//' "$RUNNER_TEMP/migrations.sql"
+          } > "$OUT/cap-nhat-csdl.sql"
+          grep -q 'INSERT INTO \[__EFMigrationsHistory\]' "$OUT/cap-nhat-csdl.sql"
+          cp ../deploy/iis/cap-nhat-csdl.ps1 "$OUT/"
 
       - name: Build giao diện
         working-directory: frontend
         run: |
           npm ci
           npm run build
+          # Quyết định 79: hướng dẫn sử dụng (trang Hỗ trợ) và ảnh đi kèm giao diện; thiếu ảnh là bản build không đọc được docs/.
+          ls dist/huong-dan-su-dung/*.png > /dev/null
           mkdir -p "$OUT/ConsentWeb"
           cp -r dist/. "$OUT/ConsentWeb/"
           cp ../deploy/iis/web.frontend.config "$OUT/ConsentWeb/web.config"
 
-      - name: Script SQL và thông tin phiên bản
+      - name: Script SQL, script cài đặt và thông tin phiên bản
         run: |
           mkdir -p "$OUT/sql"
           cp deploy/sql/*.sql "$OUT/sql/"
+          # Script cài gói lên UAT hoặc Prod (giữ nguyên BOM UTF-8 để Windows PowerShell đọc đúng tiếng Việt).
+          cp deploy/iis/cap-nhat-moi-truong.ps1 "$OUT/"
+          # Script xóa dữ liệu chạy thử (quyết định 52), dùng file sql\06-xoa-du-lieu-chay-thu.sql cạnh nó.
+          cp deploy/iis/xoa-du-lieu-chay-thu.ps1 "$OUT/"
+          # So sánh phiên bản đang cài trên máy chủ với gói này, chỉ đọc (quyết định 67).
+          cp deploy/iis/xem-phien-ban.ps1 "$OUT/"
+          # Dựng máy chủ ứng dụng Prod mới: IIS, ARR, Application Pool, site, biến môi trường (quyết định 99).
+          cp deploy/iis/dung-may-chu-prod.ps1 "$OUT/"
+          # Đổi PatientInfoApi sang đọc view trên CSDL chung thay vì bảng HIS (quyết định 102).
+          cp deploy/iis/doi-sang-view.ps1 "$OUT/"
+          # Phiên bản (quyết định 67): cùng nội dung trong mỗi thư mục; API và xem-phien-ban.ps1 đọc file này.
+          for app in ConsentApi ConsentWeb PatientInfoApi; do
+            printf '{"package":%s,"commit":"%s","builtAtUtc":"%s"}\n' "$VITE_APP_PACKAGE" "$VITE_APP_COMMIT" "$VITE_APP_BUILT_AT" > "$OUT/$app/version.json"
+          done
           {
             echo "Quan ly Phieu dong thuan - goi trien khai IIS"
+            echo "So goi: ${VITE_APP_PACKAGE}"
             echo "Ma commit: ${GITHUB_SHA}"
             echo "Nhanh/the: ${GITHUB_REF_NAME}"
-            echo "Ngay dong goi (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Ngay dong goi (UTC): ${VITE_APP_BUILT_AT}"
             echo
             echo "ConsentApi     -> C:\\Apps\\ConsentApi      (site ConsentApi, http 127.0.0.1:5080)"
-            echo "ConsentWeb     -> C:\\Apps\\ConsentWeb      (site ConsentWeb, https 443, phieudongthuan.bth.org.vn)"
+            echo "ConsentWeb     -> C:\\Apps\\ConsentWeb      (site ConsentWeb, https 443, ten mien cua phan mem)"
             echo "PatientInfoApi -> C:\\Apps\\PatientInfoApi  (site PatientInfoApi, http 127.0.0.1:5081; tuy chon, muc 5.5)"
-            echo "efbundle.exe: chay bang tai khoan consent_migrator truoc khi khoi dong API (muc 4.2)"
+            echo "cap-nhat-csdl.ps1: cap nhat CSDL (chay cap-nhat-csdl.sql) bang tai khoan consent_migrator truoc khi khoi dong API (muc 4.2)"
             echo "sql\\01-create-login.sql: doi 2 mat khau mau truoc khi chay (muc 4.1)"
             echo "sql\\04-patientinfo-reader.sql: tai khoan chi doc CSDL benh vien cho PatientInfoApi (muc 5.5)"
+            echo "sql\\05-uat-create-login.sql: CSDL va tai khoan rieng cho moi truong UAT (muc 5.10)"
+            echo "cap-nhat-moi-truong.ps1: cai goi len UAT roi Prod, kiem tra SHA256, sao luu, cap nhat CSDL, kiem tra suc khoe (muc 5.10)"
+            echo "xoa-du-lieu-chay-thu.ps1: xoa phieu, bao cao dieu duong chay thu truoc khi dung that; xem truoc, sao luu, hoi xac nhan (muc 5.11)"
+            echo "xem-phien-ban.ps1: so sanh phien ban dang cai tren may chu voi goi nay, chi doc (muc 5.17)"
+            echo "dung-may-chu-prod.ps1: dung may chu ung dung Prod moi (IIS, ARR, Application Pool, site, bien moi truong) (muc 5.47)"
+            echo "doi-sang-view.ps1: doi PatientInfoApi sang doc view tren CSDL chung, chay thu truoc, -Luu moi ghi (muc 5.49)"
             echo "Huong dan day du: docs/trien-khai.md, muc 5"
           } > "$OUT/PHIEN-BAN.txt"
+
+      - name: Kiểm tra gói không có file .exe (quyết định 83)
+        run: |
+          if find "$OUT" -type f -iname '*.exe' | grep .; then
+            echo "::error::Gói có file .exe (danh sách trên): trình duyệt, tường lửa chặn tải gói có file .exe lạ."
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

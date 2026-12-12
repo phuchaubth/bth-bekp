@@ -82,7 +82,8 @@ public sealed class KioskService(
             department.Name,
             prepared.Count > 0,
             [.. prepared.Select(p => new KioskTemplateDto(p.Template.Id, p.Template.Code, p.Template.Name, p.Definition))],
-            KioskTemplates.MergeStatement(prepared.Select(p => p.Definition)));
+            KioskTemplates.MergeStatement(prepared.Select(p => p.Definition)),
+            await KioskTemplates.ReadPhotoAfterSecondsAsync(settings, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Nhận diện người bệnh để hiện màn hình "Đây có phải thông tin của ông/bà?" (chưa ghi gì vào hồ sơ).</summary>

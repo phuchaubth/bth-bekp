@@ -78,6 +78,12 @@ public static class SettingKeys
     public const string KioskTemplateCodes = "Kiosk.TemplateCodes";
 
     /// <summary>
+    /// Số giây camera kiosk quét chưa được mã thì hiện nút "chụp ảnh mã QR" (quyết định 108): 0 là hiện ngay; chưa đặt là
+    /// <c>8</c>.
+    /// </summary>
+    public const string KioskPhotoAfterSeconds = "Kiosk.PhotoAfterSeconds";
+
+    /// <summary>
     /// Bắt buộc chọn lượt tiếp nhận HIS khi ký hoàn tất phiếu (quyết định 25): <c>true</c> hoặc <c>false</c>. Quản trị bật/tắt
     /// ở màn hình Cấu hình hệ thống; chưa đặt là tắt.
     /// </summary>
@@ -105,11 +111,112 @@ public static class SettingKeys
     /// </summary>
     public const string NursingHisEntryDepartments = "NursingReports.HisEntryDepartments";
 
+    /// <summary>
+    /// Chế độ bảo trì (quyết định 53): lý do hiện cho người dùng. Có dòng này là đang bảo trì; tắt bảo trì thì xóa cả bốn dòng
+    /// <c>Maintenance.*</c> (tắt khẩn cấp bằng SQL: xóa các dòng có khóa bắt đầu bằng <c>Maintenance.</c>).
+    /// </summary>
+    public const string MaintenanceReason = "Maintenance.Reason";
+
+    /// <summary>Giờ dự kiến xong bảo trì (UTC, định dạng ISO 8601), chỉ để hiển thị: hết giờ không tự tắt. Không có = chưa rõ.</summary>
+    public const string MaintenanceExpectedEndAtUtc = "Maintenance.ExpectedEndAtUtc";
+
+    /// <summary>Thời điểm bật bảo trì (UTC, ISO 8601).</summary>
+    public const string MaintenanceStartedAtUtc = "Maintenance.StartedAtUtc";
+
+    /// <summary>Người bật bảo trì: họ tên và tên đăng nhập.</summary>
+    public const string MaintenanceStartedBy = "Maintenance.StartedBy";
+
+    /// <summary>
+    /// Quy tắc đặt tên file khi xuất PDF phiếu đã ký ra thư mục (quyết định 113): chữ cố định xen các trường trong ngoặc nhọn, ví dụ
+    /// <c>{SoTiepNhan}-{MaNguoiBenh}</c>; đuôi <c>.pdf</c> tự thêm. Chưa đặt là quy tắc mặc định.
+    /// </summary>
+    public const string PdfExportFileNameRule = "PdfExport.FileNameRule";
+
+    /// <summary>Tiền tố các dòng cấu hình truy cập theo mạng (quyết định 80).</summary>
+    public const string NetworkAccessPrefix = "NetworkAccess.";
+
+    /// <summary>
+    /// Các dải địa chỉ mạng của bệnh viện (quyết định 80), nối bằng dấu phẩy, ví dụ <c>192.168.0.0/16,10.10.5.7</c>
+    /// (<see cref="InternalNetworks"/>). Giữ lại khi tắt giới hạn để bật lại không phải nhập lại.
+    /// </summary>
+    public const string NetworkAccessNetworks = "NetworkAccess.Networks";
+
+    /// <summary>
+    /// Có dòng này (giá trị <c>true</c>) là đang giới hạn truy cập theo mạng: tài khoản không có quyền dùng phần mềm từ ngoài chỉ dùng
+    /// được từ các dải <see cref="NetworkAccessNetworks"/>. Tắt khẩn cấp bằng SQL: xóa dòng này (có hiệu lực sau vài giây).
+    /// </summary>
+    public const string NetworkAccessEnabled = "NetworkAccess.Enabled";
+
+    /// <summary>Người lưu cấu hình truy cập theo mạng lần cuối: họ tên và tên đăng nhập.</summary>
+    public const string NetworkAccessUpdatedBy = "NetworkAccess.UpdatedBy";
+
+    /// <summary>
+    /// Thông số vận hành kết quả nguy cấp (quyết định 60): khóa <c>Critical.{tên thông số}</c>, mỗi thông số một dòng (thời hạn,
+    /// cảnh báo, mục tiêu, mã số sổ) và người sửa cuối (<c>Critical.UpdatedBy</c>).
+    /// </summary>
+    public const string CriticalPrefix = "Critical.";
+
+    /// <summary>Tên các thông số kết quả nguy cấp (không có tiền tố <see cref="CriticalPrefix"/>).</summary>
+    public static IReadOnlyList<string> CriticalNames { get; } =
+    [
+        "NotifyMinutes", "ActionMinutes", "WarnMinutes", "PollSeconds", "SoundEnabled", "SoundRepeatSeconds", "FlashEnabled",
+        "FlashPeriodMs", "KeepHours", "LateEntryMinutes", "RequireAddress", "DisplayFullName", "TargetNotifyPercent",
+        "TargetActionPercent", "TargetReadBackPercent", "TargetCompletePercent", "CodeLaboratory", "CodeClinical", "CodeMicrobiology",
+        "UpdatedBy",
+    ];
+
+    /// <summary>
+    /// Tham số phân hệ thiết bị CNTT (quyết định 70): khóa <c>Equipment.{tên tham số}</c>, mỗi tham số một dòng và người sửa cuối
+    /// (<c>Equipment.UpdatedBy</c>).
+    /// </summary>
+    public const string EquipmentPrefix = "Equipment.";
+
+    /// <summary>
+    /// Tên các tham số trang thiết bị (không có tiền tố <see cref="EquipmentPrefix"/>; nhắc kiểm định: quyết định 74; báo đến hạn: quyết
+    /// định 82).
+    /// </summary>
+    public static IReadOnlyList<string> EquipmentNames { get; } =
+    [
+        "AssetCodePattern", "AutoAssetCode", "WarrantyWarnDays", "SlaEmergencyHours", "SlaHighHours", "SlaMediumHours", "SlaLowHours",
+        "SlaCriticalFactor", "SlaCritical24h", "WorkdayStart", "WorkdayEnd", "WorkDays", "PauseSlaOnWait", "AutoAcceptDays",
+        "TransferDirectorThreshold", "InspectionWarnDays", "InspectionDueDays", "UpdatedBy",
+    ];
+
+    /// <summary>
+    /// Tham số chấm công (quyết định 81): khóa <c>Attendance.{tên tham số}</c>. <c>PeriodStartDay</c> là ngày bắt đầu kỳ chấm công
+    /// (1–28; mặc định 21 như mẫu bảng chấm công của bệnh viện: 21 tháng trước đến 20 tháng này; 1 là tháng dương lịch).
+    /// </summary>
+    public const string AttendancePrefix = "Attendance.";
+
+    /// <summary>
+    /// Tên các tham số chấm công (không có tiền tố <see cref="AttendancePrefix"/>); <c>Overtime*Hours</c> là mức cảnh báo làm thêm giờ
+    /// (quyết định 81d): mỗi ngày thường, mỗi ngày nghỉ hoặc lễ, mỗi kỳ, mỗi năm.
+    /// </summary>
+    public static IReadOnlyList<string> AttendanceNames { get; } =
+    [
+        "PeriodStartDay", "PunchFromDate", "UpdatedBy", "OvertimeWorkdayHours", "OvertimeRestDayHours", "OvertimeMonthHours", "OvertimeYearHours",
+    ];
+
+    /// <summary>
+    /// Tham số phân hệ gửi mẫu cận lâm sàng (quyết định 119): khóa <c>Samples.{tên tham số}</c>. <c>ValidHours</c> là hạn nhận mẫu: số
+    /// giờ phiếu đăng ký có giá trị kể từ lúc lập (mặc định 24); <c>UpdatedBy</c> là người sửa cuối.
+    /// </summary>
+    public const string SamplesPrefix = "Samples.";
+
+    /// <summary>Tên các tham số gửi mẫu cận lâm sàng (không có tiền tố <see cref="SamplesPrefix"/>).</summary>
+    public static IReadOnlyList<string> SampleNames { get; } = ["ValidHours", "UpdatedBy"];
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
-                HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, EncountersEnabled,
+                HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
+                MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
+                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,
+                .. CriticalNames.Select(name => CriticalPrefix + name),
+                .. EquipmentNames.Select(name => EquipmentPrefix + name),
+                .. AttendanceNames.Select(name => AttendancePrefix + name),
+                .. SampleNames.Select(name => SamplesPrefix + name),
             ],
             StringComparer.Ordinal);
 

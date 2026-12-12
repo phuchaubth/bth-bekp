@@ -44,12 +44,67 @@ public sealed record TemplateDefinition(
     public bool NumberedPatientLines { get; init; }
 
     /// <summary>
+    /// Tên phần in phía trên các dòng thông tin người bệnh (<see cref="PatientLines"/>), ví dụ "PHẦN I. ĐĂNG KÝ THÔNG TIN" của
+    /// bản giấy QT-KNGT/BM03 lần ban hành 08 (quyết định 104).
+    /// </summary>
+    public string? PatientTitle { get; init; }
+
+    /// <summary>
     /// Ghi chú in cuối phiếu, sau khối chữ ký, chữ nhỏ nghiêng, có đường kẻ phía trên, như phần "Hướng dẫn thực hiện phiếu" của
     /// bản giấy QĐ-VHTT-BM02 (quyết định 43); "\n" là xuống dòng. Màn hình nhập liệu không hiện.
     /// </summary>
     public string? Footnote { get; init; }
 
     public const int MaxFootnoteLength = 2000;
+
+    /// <summary>
+    /// Ngôn ngữ của định nghĩa: bỏ trống hoặc <c>vi</c> (tiếng Việt), <c>en</c> (tiếng Anh: phần hệ thống tự in trên PDF —
+    /// dòng ngày tháng, trạng thái ký, chân trang — in bằng tiếng Anh). Quyết định 104.
+    /// </summary>
+    public string? Language { get; init; }
+
+    /// <summary>
+    /// Bản tiếng Anh của cùng mẫu (quyết định 104): cùng cấu trúc (cùng trường, kiểu, lựa chọn, điều kiện hiển thị, dòng
+    /// thông tin người bệnh, cách ký), chỉ khác chữ. Khi lập phiếu người dùng chọn xem tiếng Việt hay tiếng Anh; dữ liệu phiếu
+    /// dùng chung, PDF luôn in bản tiếng Việt rồi bản tiếng Anh.
+    /// </summary>
+    public TemplateDefinition? English { get; init; }
+
+    /// <summary>
+    /// Chọn bản in theo một câu trả lời (quyết định 107), ví dụ quốc tịch: câu trả lời thuộc <see cref="TemplateLanguageBy.English"/>
+    /// thì PDF chỉ in bản tiếng Anh, câu trả lời khác thì chỉ in bản tiếng Việt; chưa trả lời (xem trước mẫu) thì in cả hai.
+    /// Màn hình lập phiếu tự chuyển ngôn ngữ theo câu trả lời. Chỉ dùng cùng <see cref="English"/>. Quyết định 112: chỉ màn
+    /// hình ghi mỗi lựa chọn của câu này bằng ngôn ngữ mà nó dẫn tới; PDF in nguyên chữ của từng bản như mẫu.
+    /// </summary>
+    public TemplateLanguageBy? LanguageBy { get; init; }
+
+    /// <summary>
+    /// Các bản PDF in cho dữ liệu phiếu: mẫu không có bản tiếng Anh thì chỉ bản này; có bản tiếng Anh thì cả hai (quyết định
+    /// 104), trừ khi <see cref="LanguageBy"/> chọn một bản theo câu trả lời (quyết định 107).
+    /// </summary>
+    public IReadOnlyList<TemplateDefinition> PrintedVersions(System.Text.Json.Nodes.JsonObject data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (English is not { } english)
+        {
+            return [this];
+        }
+
+        if (LanguageBy is { } by && data[by.Key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var answer)
+            && !string.IsNullOrEmpty(answer))
+        {
+            return by.English.Contains(answer, StringComparer.Ordinal) ? [english] : [this];
+        }
+
+        return [this, english];
+    }
+
+    public const string LanguageVietnamese = "vi";
+    public const string LanguageEnglish = "en";
+
+    /// <summary>Định nghĩa tiếng Anh (<see cref="Language"/> = <c>en</c>).</summary>
+    [JsonIgnore]
+    public bool IsEnglish => string.Equals(Language, LanguageEnglish, StringComparison.Ordinal);
 
     /// <summary>
     /// Mọi khối nhập liệu (có <see cref="TemplateBlock.Key"/>), theo thứ tự xuất hiện. Chỉ để tính toán: không ghi vào JSON
@@ -59,6 +114,12 @@ public sealed record TemplateDefinition(
     public IEnumerable<TemplateBlock> InputBlocks =>
         Sections.SelectMany(s => s.Blocks).Where(b => BlockTypes.IsInput(b.Type));
 }
+
+/// <summary>
+/// Câu hỏi chọn ngôn ngữ của phiếu (quyết định 107): <see cref="Key"/> là khóa câu hỏi lựa chọn, <see cref="English"/> là các
+/// giá trị lựa chọn dùng bản tiếng Anh (ví dụ quốc tịch "other").
+/// </summary>
+public sealed record TemplateLanguageBy(string Key, IReadOnlyList<string> English);
 
 public sealed record TemplateSection(string? Title, IReadOnlyList<TemplateBlock> Blocks)
 {
@@ -119,13 +180,16 @@ public sealed record TemplateBlock
     /// <summary>
     /// <c>inline</c>: các lựa chọn trên một dòng; <c>ordered</c>: danh sách có đánh số; <c>row</c> (câu hỏi chọn một): PDF in
     /// thành một hàng của bảng kẻ ô (câu hỏi, rồi mỗi lựa chọn một ô), các câu <c>row</c> liền nhau cùng một bảng, như bảng
-    /// "Có/Không" của bản giấy BM10 (quyết định 43); màn hình nhập liệu in các lựa chọn trên một dòng.
+    /// "Có/Không" của bản giấy BM10 (quyết định 43); màn hình nhập liệu in các lựa chọn trên một dòng. <c>start</c> (đoạn văn
+    /// tiêu đề, <see cref="Heading"/>): PDF in đậm, canh trái, giữ chữ thường như bản giấy QT-KNGT/BM03 lần 08 (quyết định
+    /// 104), thay cho kiểu mặc định canh giữa, chữ hoa.
     /// </summary>
     public string? Layout { get; init; }
 
     public const string LayoutInline = "inline";
     public const string LayoutOrdered = "ordered";
     public const string LayoutRow = "row";
+    public const string LayoutStart = "start";
 
     /// <summary>
     /// Danh sách cố định: PDF in trong khung nền xám, <see cref="Label"/> là tiêu đề khung (canh giữa, đậm nghiêng), các mục
@@ -151,6 +215,14 @@ public sealed record TemplateBlock
     /// hỏi (như bản giấy). Màn hình nhập liệu vẫn hiện câu hỏi.
     /// </summary>
     public bool PrintOptionsOnly { get; init; }
+
+    /// <summary>
+    /// Câu hỏi chọn một do <b>người ký chọn khi ký</b> (quyết định 105), ví dụ "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo
+    /// chế độ" của QT-KNGT/BM03: nhân viên soạn và trình ký không cần điền; màn hình ký (máy tính bảng, điện thoại, ký cả bộ)
+    /// hiện các lựa chọn, người ký phải chọn (nếu <see cref="Required"/>) rồi mới ký; lựa chọn lưu vào nội dung phiếu và in PDF.
+    /// Kiosk hỏi như câu thường. Không có điều kiện hiển thị và không trường nào phụ thuộc vào câu này.
+    /// </summary>
+    public bool SignerChoice { get; init; }
 
     public IReadOnlyList<TemplateOption>? Options { get; init; }
 
@@ -218,6 +290,10 @@ public sealed record ScoreLevel(string Code, string Label, int Min);
 /// PDF in tên ô ký đậm nhưng giữ chữ thường như đã ghi (mặc định viết hoa toàn bộ), như bản giấy QĐ-VHTT-BM02 và QT-KNGT/BM10
 /// (quyết định 43).
 /// </param>
+/// <param name="Place">
+/// Địa danh trên dòng ngày tháng của PDF, thay cho địa danh trong cài đặt bệnh viện (ví dụ bản tiếng Anh ghi "Ho Chi Minh
+/// City", quyết định 104).
+/// </param>
 public sealed record TemplateSignatures(
     string? Patient = null,
     string? Representative = null,
@@ -234,9 +310,13 @@ public sealed record TemplateSignatures(
     string? PatientHint = null,
     bool CenterDate = false,
     bool PaperHints = false,
-    bool BoldTitles = false)
+    bool BoldTitles = false,
+    string? Place = null)
 {
     public const int MaxSteps = 5;
+
+    /// <summary>Độ dài tối đa của địa danh trên dòng ngày tháng (<see cref="Place"/>).</summary>
+    public const int MaxPlaceLength = 100;
 
     public const string DecisionRequired = "required";
     public const string DecisionNone = "none";

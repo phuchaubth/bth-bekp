@@ -254,11 +254,27 @@ export const auditActionLabels: Record<string, string> = {
   'ConsentForms.Viewed': 'Xem phiếu',
   'ConsentForms.Inherited': 'Điền sẵn theo phiếu lần trước',
   'ConsentForms.PdfViewed': 'Tải PDF phiếu',
+  'ConsentForms.PdfExported': 'Xuất PDF phiếu ra thư mục',
   'ConsentForms.SigningStarted': 'Mở phiên ký',
   'ConsentForms.PatientSigned': 'Người bệnh ký',
   'ConsentForms.Completed': 'Hoàn tất phiếu',
   'ConsentForms.Revoked': 'Thu hồi phiếu',
   'Exports.ConsentForms': 'Xuất dữ liệu phiếu',
+  // Ghi bởi script xoa-du-lieu-chay-thu.ps1 (quyết định 52), không phải bởi người dùng trên giao diện.
+  'Maintenance.TrialDataPurged': 'Xóa dữ liệu chạy thử',
+  'Maintenance.Enabled': 'Bật chế độ bảo trì',
+  'Maintenance.Updated': 'Sửa thông báo bảo trì',
+  'Maintenance.Disabled': 'Tắt chế độ bảo trì',
+  'CriticalResults.SettingsUpdated': 'Sửa thông số kết quả nguy cấp',
+  'CriticalResults.LogbookPrinted': 'In sổ kết quả nguy cấp',
+  // Quyết định 118: phiếu đăng ký của đơn vị gửi mẫu cận lâm sàng.
+  'SampleRegistrations.Viewed': 'Xem phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Printed': 'In phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Exported': 'Xuất danh sách phiếu đăng ký gửi mẫu',
+  // Quyết định 119: nhận mẫu theo phiếu, hủy nhận mẫu ghi nhầm, hạn nhận mẫu.
+  'SampleRegistrations.Received': 'Nhận mẫu theo phiếu đăng ký',
+  'SampleRegistrations.ReceiptUndone': 'Hủy nhận mẫu',
+  'SampleRegistrations.SettingsUpdated': 'Sửa hạn nhận mẫu',
 }
 
 export const auditEntityLabels: Record<string, string> = {
@@ -274,4 +290,9 @@ export const auditEntityLabels: Record<string, string> = {
   ConsentSignature: 'Chữ ký',
   ExportJob: 'Lần xuất dữ liệu',
   RefreshToken: 'Phiên đăng nhập',
+  CriticalResult: 'Hồ sơ kết quả nguy cấp',
+  CriticalNotification: 'Lần báo kết quả nguy cấp',
+  CriticalTest: 'Danh mục kết quả nguy cấp',
+  SampleUnit: 'Đơn vị gửi mẫu',
+  SampleRegistration: 'Phiếu đăng ký gửi mẫu',
 }

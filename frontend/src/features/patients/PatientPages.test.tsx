@@ -419,7 +419,8 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
     expect(screen.getByText('Chờ ký')).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/api/v1/consent-forms')!.search).toContain('patientId=p-1')
 
-    await user.click(screen.getByRole('button', { name: /Lập phiếu/ }))
+    // Nút của hồ sơ ("Lập phiếu"), không phải nút "Lập phiếu mới" chung trên thanh trên (quyết định 73).
+    await user.click(screen.getByRole('button', { name: /Lập phiếu$/ }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/phieu-dong-thuan/tao-moi'))
     expect(router.state.location.search).toBe('?patientId=p-1')

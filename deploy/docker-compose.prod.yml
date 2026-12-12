@@ -28,8 +28,8 @@ services:
       His__Provider: None
       # Chỉ tin X-Forwarded-* vì API chỉ nhận yêu cầu từ container web (mạng nội bộ Docker).
       ReverseProxy__TrustAllProxies: "true"
-      # Tên máy chủ người dùng truy cập (chống Host header injection). Bắt buộc: phieudongthuan.bth.org.vn
-      AllowedHosts: ${ALLOWED_HOSTS:?Đặt ALLOWED_HOSTS=phieudongthuan.bth.org.vn}
+      # Tên máy chủ người dùng truy cập (chống Host header injection). Bắt buộc: tên miền của phần mềm, ví dụ phieudongthuan.benhvien.example (tên giả)
+      AllowedHosts: ${ALLOWED_HOSTS:?Đặt ALLOWED_HOSTS bằng tên miền của phần mềm}
       Storage__DocumentsPath: /app/storage/documents
     volumes:
       # Thư mục PDF đã ký: SAO LƯU CÙNG CSDL. Có thể trỏ tới thư mục trên ổ đĩa/thư mục mạng của máy chủ.
@@ -43,6 +43,9 @@ services:
   web:
     build:
       context: ../frontend
+      # Hướng dẫn sử dụng cho trang Hỗ trợ (quyết định 79), xem frontend/Dockerfile.
+      additional_contexts:
+        docs: ../docs
     image: consent-management-web:${APP_VERSION:-latest}
     restart: unless-stopped
     ports:

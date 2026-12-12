@@ -10,10 +10,16 @@ import {
   type PermissionDefinition,
   type Role,
 } from '../../../api/admin'
-import { Permissions } from '../../../auth/permissions'
+import { Permissions, SAMPLE_UNIT_ROLE_CODE } from '../../../auth/permissions'
 import { PageHeader } from '../../../components/PageHeader'
 import { errorMessage } from '../../../utils/formErrors'
 import { RoleFormModal } from './RoleFormModal'
+
+/** Quyền chỉ thuộc một vai trò có quyền cố định (như máy chủ): quyền → tên vai trò ghi cạnh quyền trên ma trận. */
+const EXCLUSIVE_PERMISSIONS: Record<string, string | undefined> = {
+  [Permissions.KioskUse]: 'Kiosk',
+  [Permissions.SamplesRegister]: 'Đơn vị gửi mẫu CLS',
+}
 
 function groupPermissions(catalog: PermissionDefinition[]): [string, PermissionDefinition[]][] {
   const groups = new Map<string, PermissionDefinition[]>()
@@ -124,7 +130,11 @@ function RolePermissionsEditor({ role, catalog, onEdit }: EditorProps) {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Vai trò này có quyền cố định và không thể thay đổi (máy kiosk đặt ở nơi công cộng chỉ dùng được màn hình kiosk)."
+          title={
+            role.code === SAMPLE_UNIT_ROLE_CODE
+              ? 'Vai trò này có quyền cố định và không thể thay đổi (tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, chỉ dùng được phần Gửi mẫu CLS).'
+              : 'Vai trò này có quyền cố định và không thể thay đổi (máy kiosk đặt ở nơi công cộng chỉ dùng được màn hình kiosk).'
+          }
         />
       )}
       {groups.map(([group, permissions]) => (
@@ -134,19 +144,20 @@ function RolePermissionsEditor({ role, catalog, onEdit }: EditorProps) {
           </Typography.Title>
           <Row gutter={[16, 8]}>
             {permissions.map((permission) => {
-              // Quyền dùng kiosk chỉ thuộc vai trò Kiosk (quyết định 24): vai trò khác không đánh dấu được, chỉ bỏ dấu được.
-              const kioskOnly = !locked && permission.code === Permissions.KioskUse
+              // Quyền dùng kiosk chỉ thuộc vai trò Kiosk (quyết định 24), quyền lập phiếu gửi mẫu chỉ thuộc vai trò Đơn vị gửi mẫu CLS
+              // (quyết định 118): vai trò khác không đánh dấu được, chỉ bỏ dấu được.
+              const onlyForRole = locked ? undefined : EXCLUSIVE_PERMISSIONS[permission.code]
               return (
                 <Col xs={24} sm={12} key={permission.code}>
                   <Checkbox
                     checked={selected.has(permission.code)}
-                    disabled={locked || (kioskOnly && !selected.has(permission.code))}
+                    disabled={locked || (!!onlyForRole && !selected.has(permission.code))}
                     onChange={(e) => toggle(permission.code, e.target.checked)}
                   >
                     {permission.name}{' '}
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       ({permission.code}
-                      {kioskOnly && ', chỉ dành cho vai trò Kiosk'})
+                      {onlyForRole && `, chỉ dành cho vai trò ${onlyForRole}`})
                     </Typography.Text>
                   </Checkbox>
                 </Col>

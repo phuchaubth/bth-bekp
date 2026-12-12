@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TemplateBlock, TemplateDefinition } from '../../api/consentTemplates'
 import type { KioskTemplate } from '../../api/kiosk'
 import { birthDateError, dateDigitsToIso, formatDateDigits } from './kioskDates'
+import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { keyboardFor, kioskQuestions, questionKey, usesNumberPad, validateAnswer } from './kioskQuestions'
 import { appendChar, applyTone, backspace } from './vietnameseInput'
 
@@ -106,5 +107,39 @@ describe('danh sách câu hỏi trên kiosk', () => {
     expect(usesNumberPad(block({ key: 'name' }))).toBe(false)
     expect(validateAnswer(block({ type: 'choice', key: 'c', required: true }), undefined)).toBe('Vui lòng chọn một câu trả lời.')
     expect(validateAnswer(block({ type: 'confirm', key: 'ok', required: true }), false)).toBe('Vui lòng chạm để xác nhận.')
+  })
+
+  // Bệnh viện báo: mạch, nhiệt độ, huyết áp… (phiếu QT-KNGT/BM10) hiện bàn phím chữ in hoa, ô huyết áp không có phím "/".
+  // Định dạng dưới đây là của các ô trong mẫu BM10.
+  it.each([
+    ['mạch', '^[0-9]{2,3}$', []],
+    ['nhiệt độ', '^[0-9]{2}([.,][0-9])?$', [',']],
+    ['huyết áp', '^[0-9]{2,3}/[0-9]{2,3}$', ['/']],
+    ['nhịp thở', '^[0-9]{1,3}$', []],
+    ['SpO2', '^[0-9]{2,3}$', []],
+    ['chiều cao', '^[0-9]{2,3}([.,][0-9])?$', [',']],
+    ['cân nặng', '^[0-9]{1,3}([.,][0-9])?$', [',']],
+    ['% sụt cân', '^[0-9]{1,2}([.,][0-9]{1,2})?$', [',']],
+    ['điểm đau', '^([0-9]|10)$', []],
+    ['điện thoại người nhà', '^\\+?[0-9][0-9 .-]{7,18}$', []],
+    ['điện thoại bắt đầu bằng 0', '^0[0-9]{9}$', []],
+    ['chỉ dấu chấm thập phân', '^[0-9]{1,3}(\\.[0-9])?$', ['.']],
+  ] as const)('ô %s chỉ nhận số: bàn phím số, phím ký hiệu %j', (_, pattern, symbols) => {
+    expect(fieldKeyboard(block({ key: 'x', pattern }))).toEqual({ kind: 'number', symbols })
+    expect(keyboardFor(block({ key: 'x', pattern }))).toBe('number')
+  })
+
+  it('ô mã có chữ cái dùng bàn phím mã; ô chữ, định dạng lỗi dùng bàn phím tiếng Việt; bàn phím máy tính bảng ở ô số', () => {
+    expect(fieldKeyboard(block({ key: 'bhyt', pattern: '^[A-Z]{2}([0-9]{15}|[0-9]{13})$' })).kind).toBe('code')
+    expect(fieldKeyboard(block({ key: 'ma', pattern: '^[A-Z0-9]{5,10}$' })).kind).toBe('code')
+    expect(fieldKeyboard(block({ key: 'ten', pattern: '^[\\p{L} ]{2,50}$' })).kind).toBe('text')
+    expect(fieldKeyboard(block({ key: 'loi', pattern: '([' })).kind).toBe('text')
+    expect(fieldKeyboard(block({ type: 'date', key: 'ngay', pattern: '^[0-9]{2}$' })).kind).toBe('text')
+
+    expect(fieldInputMode(block({ key: 'mach', pattern: '^[0-9]{2,3}$' }))).toBe('numeric')
+    expect(fieldInputMode(block({ key: 'can', pattern: '^[0-9]{1,3}([.,][0-9])?$' }))).toBe('decimal')
+    // Bàn phím số của nhiều máy tính bảng không có "/": ô huyết áp để bàn phím thường.
+    expect(fieldInputMode(block({ key: 'ha', pattern: '^[0-9]{2,3}/[0-9]{2,3}$' }))).toBeUndefined()
+    expect(fieldInputMode(block({ key: 'ten' }))).toBeUndefined()
   })
 })

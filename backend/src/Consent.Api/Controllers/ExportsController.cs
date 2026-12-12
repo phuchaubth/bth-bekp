@@ -9,11 +9,14 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace Consent.Api.Controllers;
 
-/// <summary>Xuất dữ liệu (màn hình 13): file Excel/CSV theo bộ lọc, lịch sử xuất.</summary>
+/// <summary>
+/// Xuất dữ liệu (màn hình 13): file Excel/CSV theo bộ lọc, lịch sử xuất; xuất PDF phiếu đã ký ra thư mục theo quy tắc đặt tên
+/// (quyết định 113).
+/// </summary>
 [ApiController]
 [Route("api/v1/exports")]
 [Produces("application/json")]
-public sealed class ExportsController(ConsentFormExportService exports) : ControllerBase
+public sealed class ExportsController(ConsentFormExportService exports, PdfExportService pdfExports) : ControllerBase
 {
     /// <summary>Danh mục cột có thể chọn khi xuất phiếu (cột nhạy cảm bị che, trừ khi xuất đầy đủ).</summary>
     [HttpGet("consent-forms/columns")]
@@ -39,6 +42,59 @@ public sealed class ExportsController(ConsentFormExportService exports) : Contro
             return File(file.Content, file.ContentType, file.FileName);
         });
     }
+
+    /// <summary>
+    /// Phiếu hoàn tất trong khoảng ngày (tối đa 31 ngày, 500 phiếu) kèm tên file PDF theo quy tắc đặt tên, hoặc lý do không xuất được
+    /// (ví dụ chưa gắn lượt tiếp nhận). Chỉ phiếu trong phạm vi khoa của người dùng.
+    /// </summary>
+    [HttpGet("pdf")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> ListPdf([FromQuery] PdfExportQuery query, CancellationToken cancellationToken)
+    {
+        var result = await pdfExports.ListAsync(query, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, list =>
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Ok(list);
+        });
+    }
+
+    /// <summary>Quy tắc đặt tên file PDF đang dùng, các trường dùng được và tên file mẫu.</summary>
+    [HttpGet("pdf/rule")]
+    [HasPermission(Permissions.ExportsRun)]
+    public Task<PdfFileNameRuleDto> GetPdfRule(CancellationToken cancellationToken) => pdfExports.GetRuleAsync(cancellationToken);
+
+    /// <summary>Sửa quy tắc đặt tên file PDF (quyền cấu hình hệ thống). Quy tắc không hợp lệ: <c>400</c> kèm lỗi của trường <c>rule</c>.</summary>
+    [HttpPut("pdf/rule")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdatePdfRule(UpdatePdfFileNameRuleRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await pdfExports.UpdateRuleAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
+    /// PDF đã ký của một phiếu để ghi vào thư mục, tên file theo quy tắc (tiêu đề <c>Content-Disposition</c>). Mỗi lần tải được ghi
+    /// nhật ký. Phiếu chưa hoàn tất hoặc thiếu giá trị để đặt tên: <c>422</c>; file không khớp mã băm: <c>409</c>.
+    /// </summary>
+    [HttpGet("pdf/{formId:guid}")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> GetPdf(Guid formId, CancellationToken cancellationToken)
+    {
+        var result = await pdfExports.GetFileAsync(formId, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, file =>
+        {
+            Response.Headers.CacheControl = "no-store";
+            return File(file.Content, "application/pdf", file.FileName);
+        });
+    }
+
+    /// <summary>
+    /// Ghi nhận phiếu đã xuất ra thư mục (quyết định 114): giao diện gọi sau khi đã ghi file vào thư mục người dùng chọn (hoặc thấy
+    /// đúng file đó đã có), kèm nơi ghi tính từ thư mục đã chọn. Xuất lại thì cập nhật lần gần nhất. Thành công: <c>204</c>; phiếu
+    /// ngoài phạm vi: <c>404</c>; phiếu chưa hoàn tất: <c>422</c>; thiếu nơi ghi: <c>400</c> kèm lỗi của trường <c>path</c>.
+    /// </summary>
+    [HttpPost("pdf/{formId:guid}/exported")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> MarkPdfExported(Guid formId, MarkPdfExportedRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await pdfExports.MarkExportedAsync(formId, request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Lịch sử xuất của người dùng (người có quyền xem nhật ký thấy mọi lần xuất).</summary>
     [HttpGet]

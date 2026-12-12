@@ -20,6 +20,12 @@ public interface ICurrentUser
 
     bool HasPermission(string permission);
 
+    /// <summary>
+    /// Nhân viên: có ít nhất một quyền không phải quyền màn hình (kiosk, màn hình theo dõi, màn hình điểm danh, màn hình phòng họp).
+    /// Nhân viên có tên trong cuộc họp xem, trả lời, điểm danh được dù vai trò chưa có quyền dùng phòng họp (quyết định 95).
+    /// </summary>
+    bool IsStaff { get; }
+
     /// <summary>Người dùng có vai trò (theo mã vai trò, ví dụ <c>NURSE</c>).</summary>
     bool IsInRole(string roleCode);
 

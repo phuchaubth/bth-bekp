@@ -10,6 +10,7 @@ public sealed record UserQuery(string? Keyword = null, Guid? DepartmentId = null
 /// thao tác Mở khóa.
 /// </param>
 /// <param name="AdditionalDepartmentNames">Tên các khoa/phòng khác của tài khoản (quyết định 41).</param>
+/// <param name="SampleUnitName">Đơn vị gửi mẫu của tài khoản đơn vị (quyết định 118).</param>
 public sealed record UserListItemDto(
     Guid Id,
     string UserName,
@@ -22,7 +23,8 @@ public sealed record UserListItemDto(
     bool IsLockedOut,
     DateTimeOffset? LastLoginAtUtc,
     bool IsKioskLookupLocked = false,
-    IReadOnlyList<string>? AdditionalDepartmentNames = null);
+    IReadOnlyList<string>? AdditionalDepartmentNames = null,
+    string? SampleUnitName = null);
 
 public sealed record UserDetailDto(
     Guid Id,
@@ -41,7 +43,9 @@ public sealed record UserDetailDto(
     bool MustChangePassword,
     DateTimeOffset? LastLoginAtUtc,
     DateTimeOffset CreatedAtUtc,
-    IReadOnlyList<DepartmentRefDto> AdditionalDepartments);
+    IReadOnlyList<DepartmentRefDto> AdditionalDepartments,
+    Guid? SampleUnitId = null,
+    string? SampleUnitName = null);
 
 /// <summary>Thông tin hồ sơ dùng chung cho tạo và cập nhật người dùng.</summary>
 public interface IUserProfileRequest
@@ -63,6 +67,11 @@ public interface IUserProfileRequest
 
     /// <summary>Khoa/phòng khác (quyết định 41); bỏ trống là không có. Cập nhật thay toàn bộ danh sách.</summary>
     IReadOnlyList<Guid>? AdditionalDepartmentIds { get; }
+
+    /// <summary>
+    /// Đơn vị gửi mẫu (quyết định 118): bắt buộc với tài khoản có vai trò Đơn vị gửi mẫu CLS, không được có với tài khoản khác.
+    /// </summary>
+    Guid? SampleUnitId { get; }
 }
 
 /// <summary>Tạo người dùng. Mật khẩu ban đầu do quản trị viên đặt; người dùng phải đổi ở lần đăng nhập đầu.</summary>
@@ -76,7 +85,8 @@ public sealed record CreateUserRequest(
     string? SmartCaUserId,
     IReadOnlyList<Guid> RoleIds,
     string Password,
-    IReadOnlyList<Guid>? AdditionalDepartmentIds = null) : IUserProfileRequest;
+    IReadOnlyList<Guid>? AdditionalDepartmentIds = null,
+    Guid? SampleUnitId = null) : IUserProfileRequest;
 
 public sealed record UpdateUserRequest(
     string FullName,
@@ -86,6 +96,7 @@ public sealed record UpdateUserRequest(
     Guid? DepartmentId,
     string? SmartCaUserId,
     IReadOnlyList<Guid> RoleIds,
-    IReadOnlyList<Guid>? AdditionalDepartmentIds = null) : IUserProfileRequest;
+    IReadOnlyList<Guid>? AdditionalDepartmentIds = null,
+    Guid? SampleUnitId = null) : IUserProfileRequest;
 
 public sealed record ResetPasswordRequest(string NewPassword);

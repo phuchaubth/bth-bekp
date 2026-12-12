@@ -2,10 +2,14 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Flex, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { ApiError } from '../api/http'
+import { useMaintenanceState } from '../api/maintenanceStore'
+import { OUTSIDE_NETWORK_ERROR_CODE, useNetworkAccessNotice } from '../api/networkAccessStore'
 import { BRAND } from '../app/theme'
 import { useAuth } from '../auth/authContext'
 import { BrandMark } from '../components/layout/BrandMark'
 import { FullPageSpinner } from '../auth/guards'
+import { RemoteAccessRequestModal } from './RemoteAccessRequestModal'
 import { safeRedirectPath } from '../auth/paths'
 import { errorMessage } from '../utils/formErrors'
 
@@ -21,6 +25,12 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const redirect = safeRedirectPath(searchParams.get('redirect'))
+  // Đang bảo trì (quyết định 53): trang này chỉ hiện khi đã chọn "Đăng nhập bằng tài khoản quản trị".
+  const { notice } = useMaintenanceState()
+  // Ngoài mạng bệnh viện (quyết định 80): lý do phiên vừa đóng hoặc lần đăng nhập vừa bị từ chối.
+  const outsideNotice = useNetworkAccessNotice()
+  const [form] = Form.useForm<LoginValues>()
+  const [requesting, setRequesting] = useState(false)
 
   if (status === 'loading') {
     return <FullPageSpinner />
@@ -37,7 +47,8 @@ export function LoginPage() {
       await login(values.userName, values.password)
       navigate(redirect, { replace: true })
     } catch (e) {
-      setError(errorMessage(e))
+      // Bị chặn vì ở ngoài mạng bệnh viện: lý do đã hiện ở khung cảnh báo phía trên, không lặp lại.
+      setError(e instanceof ApiError && e.code === OUTSIDE_NETWORK_ERROR_CODE ? null : errorMessage(e))
     } finally {
       setSubmitting(false)
     }
@@ -59,9 +70,36 @@ export function LoginPage() {
           <Typography.Text type="secondary">Đăng nhập bằng tài khoản được cấp</Typography.Text>
         </Flex>
 
+        {notice?.kind === 'maintenance' && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Hệ thống đang bảo trì."
+            description="Trong lúc bảo trì chỉ tài khoản có quyền bảo trì hệ thống đăng nhập được."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        {outsideNotice && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Đang ở ngoài mạng của bệnh viện"
+            description={
+              <Flex vertical gap={8} align="flex-start">
+                <span>{outsideNotice}</span>
+                <span>Cần dùng từ ngoài: gửi yêu cầu để quản trị hệ thống duyệt cho máy này.</span>
+                <Button size="small" onClick={() => setRequesting(true)}>
+                  Gửi yêu cầu dùng từ ngoài
+                </Button>
+              </Flex>
+            }
+            style={{ marginBottom: 16 }}
+            role="alert"
+          />
+        )}
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} role="alert" />}
 
-        <Form<LoginValues> layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>
+        <Form<LoginValues> form={form} layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>
           <Form.Item
             label="Tên đăng nhập"
             name="userName"
@@ -81,6 +119,13 @@ export function LoginPage() {
           Hệ thống chỉ dành cho nhân viên bệnh viện. Quên mật khẩu, vui lòng liên hệ bộ phận CNTT.
         </Typography.Paragraph>
       </Card>
+      {requesting && (
+        <RemoteAccessRequestModal
+          initialUserName={(form.getFieldValue('userName') as string | undefined) ?? ''}
+          initialPassword={(form.getFieldValue('password') as string | undefined) ?? ''}
+          onClose={() => setRequesting(false)}
+        />
+      )}
     </Flex>
   )
 }

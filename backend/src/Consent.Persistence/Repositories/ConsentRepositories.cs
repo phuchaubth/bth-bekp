@@ -6,10 +6,76 @@ using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Exports;
 using Consent.Domain.Patients;
+using Consent.Persistence.Configurations;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
+
+/// <summary>
+/// Phiếu đã hoàn tất để xuất PDF ra thư mục theo quy tắc đặt tên (quyết định 113), kèm trạng thái đã xuất ra thư mục (quyết định
+/// 114).
+/// </summary>
+internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepository
+{
+    public async Task<IReadOnlyList<PdfExportRecord>> ListAsync(PdfExportSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var scope = new ConsentFormSearch(
+            ConsentFormStatus.Completed, search.TemplateId, null, search.DepartmentId, null, null, null, 1, 1,
+            search.ScopeAll, search.ScopeDepartmentIds, search.ScopeUserId);
+        var fromUtc = search.FromUtc;
+        var toUtc = search.ToUtc;
+        var forms = ConsentFormFilters.Apply(db, scope).Where(f => f.CompletedAtUtc >= fromUtc && f.CompletedAtUtc < toUtc);
+        forms = search.Exported switch
+        {
+            true => forms.Where(f => db.ConsentFormPdfExports.Any(x => x.FormId == f.Id)),
+            false => forms.Where(f => !db.ConsentFormPdfExports.Any(x => x.FormId == f.Id)),
+            null => forms,
+        };
+        return await Records(forms).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<PdfExportRecord?> GetAsync(Guid formId, CancellationToken cancellationToken) =>
+        Records(db.ConsentForms.AsNoTracking().Where(f => f.Id == formId && f.CompletedAtUtc != null))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken) =>
+        db.ConsentFormPdfExports.FirstOrDefaultAsync(x => x.FormId == formId, cancellationToken);
+
+    public void Add(ConsentFormPdfExport export) => db.ConsentFormPdfExports.Add(export);
+
+    /// <summary>
+    /// Phiếu kèm người bệnh, mẫu, khoa, lần xuất ra thư mục gần nhất (nếu có) và người xuất; theo thứ tự hoàn tất (sắp xếp trước
+    /// khi dựng bản ghi để EF dịch được sang SQL).
+    /// </summary>
+    private IQueryable<PdfExportRecord> Records(IQueryable<ConsentForm> forms) =>
+        from f in forms
+        join p in db.Patients on f.PatientId equals p.Id
+        join t in db.ConsentTemplates on f.TemplateId equals t.Id
+        join d in db.Departments on f.DepartmentId equals d.Id
+        join x in db.ConsentFormPdfExports on f.Id equals x.FormId into exports
+        from x in exports.DefaultIfEmpty()
+        join u in db.Users on x.LastExportedByUserId equals u.Id into exporters
+        from u in exporters.DefaultIfEmpty()
+        orderby f.CompletedAtUtc, f.FormNo
+        select new PdfExportRecord(
+            f.Id,
+            f.FormNo,
+            p.FullName,
+            p.PatientCode,
+            t.Code,
+            t.Name,
+            d.Code,
+            d.Name,
+            f.CompletedAtUtc!.Value,
+            f.EncounterNo,
+            f.SignedPdfKey != null ? f.SignedPdfSha256 : null,
+            x != null ? x.LastExportedAtUtc : null,
+            x != null ? x.ExportCount : 0,
+            x != null ? x.LastPath : null,
+            u != null ? u.FullName : null);
+}
 
 internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentTemplateRepository
 {
@@ -42,7 +108,7 @@ internal sealed class RemoteSigningLinkRepository(ConsentDbContext db) : IRemote
     public void Add(RemoteSigningLink link) => db.RemoteSigningLinks.Add(link);
 }
 
-internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormRepository
+internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer blindIndexer) : IConsentFormRepository
 {
     public Task<ConsentForm?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.ConsentForms.Include(f => f.Signatures).FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
@@ -90,7 +156,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     {
         ArgumentNullException.ThrowIfNull(query);
         var rows =
-            from f in ConsentFormFilters.Apply(db, query)
+            from f in ConsentFormFilters.Apply(db, query, blindIndexer)
             join p in db.Patients on f.PatientId equals p.Id
             join t in db.ConsentTemplates on f.TemplateId equals t.Id
             join v in db.Set<ConsentTemplateVersion>() on f.TemplateVersionId equals v.Id
@@ -118,7 +184,9 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
                 r.Department.Name,
                 r.Creator.FullName,
                 r.Form.CreatedAtUtc,
-                r.Form.UpdatedAtUtc))
+                r.Form.UpdatedAtUtc,
+                r.Form.Status == ConsentFormStatus.PendingSignature
+                    && r.Form.Signatures.Any(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return new PagedResult<ConsentFormListItemDto>(items, query.Page, query.PageSize, total);
@@ -127,7 +195,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     public Task<int> CountAsync(ConsentFormSearch query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ConsentFormFilters.Apply(db, query).CountAsync(cancellationToken);
+        return ConsentFormFilters.Apply(db, query, blindIndexer).CountAsync(cancellationToken);
     }
 
     public async IAsyncEnumerable<ConsentFormExportRecord> StreamForExportAsync(
@@ -135,7 +203,7 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
     {
         ArgumentNullException.ThrowIfNull(query);
         var rows =
-            from f in ConsentFormFilters.Apply(db, query)
+            from f in ConsentFormFilters.Apply(db, query, blindIndexer)
             join p in db.Patients on f.PatientId equals p.Id
             join t in db.ConsentTemplates on f.TemplateId equals t.Id
             join v in db.Set<ConsentTemplateVersion>() on f.TemplateVersionId equals v.Id
@@ -203,7 +271,13 @@ internal sealed class ConsentFormRepository(ConsentDbContext db) : IConsentFormR
 internal static class ConsentFormFilters
 {
     /// <summary>Họ tên dùng collation không phân biệt dấu (tìm "pham thi dung" khớp "Phạm Thị Dung").</summary>
-    public static IQueryable<ConsentForm> Apply(ConsentDbContext db, ConsentFormSearch query)
+    /// <remarks>
+    /// Từ khóa là số CCCD (12 chữ số) và có <paramref name="blindIndexer"/>: khớp cả người bệnh có số CCCD đó (qua chỉ mục mù,
+    /// như tìm người bệnh) — nhân viên quét mã QR trên CCCD ở danh sách phiếu để ra phiếu của người bệnh (quyết định 110).
+    /// Tìm theo họ tên (quyết định 116): mỗi chữ của từ khóa phải có trong họ tên, không cần liền nhau, thứ tự nào cũng được
+    /// ("pham dung", "Dung Phạm" đều khớp "Phạm Thị Dung"); xét tối đa <see cref="MaxNameWords"/> chữ đầu.
+    /// </remarks>
+    public static IQueryable<ConsentForm> Apply(ConsentDbContext db, ConsentFormSearch query, IBlindIndexer? blindIndexer = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         var forms = db.ConsentForms.AsNoTracking();
@@ -216,6 +290,14 @@ internal static class ConsentFormFilters
         if (query.Status is { } status)
         {
             forms = forms.Where(f => f.Status == status);
+        }
+
+        if (query.Stage is { } stage)
+        {
+            // Quyết định 117: phiếu đang chờ ký, người bệnh chưa ký hoặc đã ký xong (chờ bệnh viện ký xác nhận).
+            var patientSigned = stage == ConsentSigningStage.AwaitingHospital;
+            forms = forms.Where(f => f.Status == ConsentFormStatus.PendingSignature
+                && f.Signatures.Any(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative) == patientSigned);
         }
 
         if (query.TemplateId is { } templateId)
@@ -245,12 +327,33 @@ internal static class ConsentFormFilters
 
         if (query.Keyword is { } keyword)
         {
+            var citizenIdHash = blindIndexer is not null && CitizenIdNumber.HasValidFormat(keyword) ? blindIndexer.Compute(keyword) : null;
+            var byName = db.Patients.AsNoTracking();
+            foreach (var word in NameWords(keyword))
+            {
+                byName = byName.Where(p => p.FullName.Contains(word));
+            }
+
+            var namedPatientIds = byName.Select(p => p.Id);
             forms = forms.Where(f => f.FormNo.Contains(keyword)
-                || db.Patients.Any(p => p.Id == f.PatientId && (p.FullName.Contains(keyword) || p.PatientCode == keyword)));
+                || namedPatientIds.Contains(f.PatientId)
+                || db.Patients.Any(p => p.Id == f.PatientId
+                    && (p.PatientCode == keyword
+                        || (citizenIdHash != null && EF.Property<string?>(p, PatientConfiguration.CitizenIdHash) == citizenIdHash))));
         }
 
         return forms;
     }
+
+    /// <summary>Số chữ tối đa của từ khóa được xét khi tìm theo họ tên (họ tên người Việt hiếm khi quá 6 chữ).</summary>
+    internal const int MaxNameWords = 6;
+
+    /// <summary>Các chữ của từ khóa (tách theo khoảng trắng, bỏ chữ trùng), tối đa <see cref="MaxNameWords"/> chữ.</summary>
+    internal static IReadOnlyList<string> NameWords(string keyword) =>
+        keyword.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxNameWords)
+            .ToList();
 }
 
 internal sealed class ExportJobRepository(ConsentDbContext db) : IExportJobRepository

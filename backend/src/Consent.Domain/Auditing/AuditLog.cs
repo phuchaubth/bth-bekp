@@ -118,6 +118,11 @@ public static class AuditActions
     public const string ConsentFormStepConfirmed = "ConsentForms.StepConfirmed";
     public const string ConsentFormCompleted = "ConsentForms.Completed";
     public const string ConsentFormRevoked = "ConsentForms.Revoked";
+
+    /// <summary>
+    /// PDF phiếu đã ký được tải để xuất ra thư mục theo quy tắc đặt tên (quyết định 113); mỗi phiếu một dòng, chi tiết ghi tên file.
+    /// </summary>
+    public const string ConsentFormPdfExported = "ConsentForms.PdfExported";
     public const string ConsentFormsExported = "Exports.ConsentForms";
 
     /// <summary>Kiosk: người bệnh tự nhận diện thành công (ghi cách nhận diện, không ghi mã hay số CCCD).</summary>
@@ -131,4 +136,60 @@ public static class AuditActions
 
     /// <summary>Kiosk: người bệnh nộp và ký bộ phiếu.</summary>
     public const string KioskSubmitted = "Kiosk.Submitted";
+
+    /// <summary>Quản trị bật chế độ bảo trì (quyết định 53); chi tiết ghi lý do và giờ dự kiến xong.</summary>
+    public const string MaintenanceEnabled = "Maintenance.Enabled";
+
+    /// <summary>Quản trị sửa lý do hoặc giờ dự kiến xong khi đang bảo trì.</summary>
+    public const string MaintenanceUpdated = "Maintenance.Updated";
+
+    /// <summary>Quản trị tắt chế độ bảo trì; chi tiết ghi thời điểm đã bật.</summary>
+    public const string MaintenanceDisabled = "Maintenance.Disabled";
+
+    /// <summary>
+    /// Quản trị lưu cấu hình truy cập theo mạng (quyết định 80): chi tiết ghi bật/tắt và các dải trước, sau khi lưu, địa chỉ máy đã lưu.
+    /// </summary>
+    public const string NetworkAccessUpdated = "Settings.NetworkAccessUpdated";
+
+    /// <summary>
+    /// Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): gửi (chi tiết ghi địa chỉ máy), gửi không thành vì sai tên hoặc mật khẩu,
+    /// duyệt (thời hạn), không duyệt, thu hồi.
+    /// </summary>
+    public const string RemoteAccessRequested = "RemoteAccess.Requested";
+    public const string RemoteAccessRequestFailed = "RemoteAccess.RequestFailed";
+    public const string RemoteAccessApproved = "RemoteAccess.Approved";
+    public const string RemoteAccessRejected = "RemoteAccess.Rejected";
+    public const string RemoteAccessRevoked = "RemoteAccess.Revoked";
+
+    /// <summary>Sửa thông số vận hành kết quả nguy cấp (quyết định 60); chi tiết ghi từng thông số: giá trị cũ, giá trị mới.</summary>
+    public const string CriticalSettingsUpdated = "CriticalResults.SettingsUpdated";
+
+    /// <summary>Tải sổ kết quả nguy cấp (PDF); chi tiết ghi mẫu sổ, khoa, tháng (sổ có thông tin người bệnh).</summary>
+    public const string CriticalLogbookPrinted = "CriticalResults.LogbookPrinted";
+
+    /// <summary>Sửa tham số phân hệ thiết bị CNTT (quyết định 70); chi tiết ghi từng tham số: giá trị cũ, giá trị mới.</summary>
+    public const string EquipmentSettingsUpdated = "Equipment.SettingsUpdated";
+
+    /// <summary>
+    /// Xem chi tiết phiếu đăng ký người bệnh của đơn vị gửi mẫu (quyết định 118): phiếu có đủ số căn cước, số thẻ BHYT, số điện thoại.
+    /// </summary>
+    public const string SampleRegistrationViewed = "SampleRegistrations.Viewed";
+
+    /// <summary>In PDF phiếu đăng ký gửi mẫu (một phiếu, hoặc các phiếu khớp bộ lọc); chi tiết ghi số phiếu hoặc bộ lọc và số phiếu.</summary>
+    public const string SampleRegistrationsPrinted = "SampleRegistrations.Printed";
+
+    /// <summary>
+    /// Xuất danh sách phiếu đăng ký gửi mẫu (Excel, hoặc PDF từ quyết định 119); chi tiết ghi bộ lọc (đơn vị, ngày, trạng thái), số dòng
+    /// và dạng file.
+    /// </summary>
+    public const string SampleRegistrationsExported = "SampleRegistrations.Exported";
+
+    /// <summary>Bệnh viện ghi nhận mẫu theo phiếu đăng ký (quyết định 119); chi tiết ghi số phiếu.</summary>
+    public const string SampleRegistrationReceived = "SampleRegistrations.Received";
+
+    /// <summary>Hủy nhận mẫu ghi nhầm (quyết định 119); chi tiết ghi số phiếu, lý do, người và giờ đã nhận.</summary>
+    public const string SampleRegistrationReceiptUndone = "SampleRegistrations.ReceiptUndone";
+
+    /// <summary>Sửa tham số gửi mẫu cận lâm sàng (quyết định 119); chi tiết ghi tham số: giá trị cũ, giá trị mới.</summary>
+    public const string SampleSettingsUpdated = "SampleRegistrations.SettingsUpdated";
 }

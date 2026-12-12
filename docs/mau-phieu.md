@@ -1,5 +1,53 @@
 # Mẫu phiếu của bệnh viện (khởi tạo sẵn)
 
+> **Cập nhật 11/12/2026 (quyết định 104).** Mẫu khởi tạo sẵn nay chỉ còn **`QT-KNGT-BM03` – Phiếu đăng ký khám bệnh ngoại
+> trú** (bản giấy QT-KNGT/BM03 lần ban hành 08, bản tiếng Việt kèm bản tiếng Anh, mục 0 dưới đây). Bốn mẫu mô tả ở các
+> mục sau (`QT-KNGT-BM02`, `TTNB-NGOAITRU`, `QT-KNGT-BM10`, `TUVAN-CONGTT`) không còn được khởi tạo; định nghĩa của chúng
+> chuyển sang `backend/tests/SampleTemplates` làm mẫu minh họa cho kiểm thử. Trên máy chủ đang chạy, các mẫu này vẫn còn
+> (giữ phiếu đã ký) cho đến khi quản trị tắt **Đang sử dụng** (mẫu hiện nhãn *Ngừng sử dụng*).
+
+## 0. QT-KNGT-BM03 – Phiếu đăng ký khám bệnh ngoại trú (từ 11/12/2026)
+
+- **Nguồn:** bản Word tiếng Việt và tiếng Anh bệnh viện gửi ngày 11/12/2026 (không đưa vào mã nguồn, kể cả logo). Định nghĩa
+  ở `backend/src/Consent.Application/ConsentTemplates/Defaults/QT-KNGT-BM03.json`; bản tiếng Anh nằm trong thuộc tính
+  `english` của cùng định nghĩa.
+- **Phía bệnh viện xác nhận:** Tiếp đón ("Nhân viên tiếp nhận", đã đối chiếu thông tin trên giấy tờ tùy thân). Người bệnh
+  chỉ ký xác nhận ("Người khai"), không chọn Đồng ý/Từ chối.
+- **Chọn ngôn ngữ:** khi lập phiếu (máy tính, kiosk, xem phiếu khi ký) chọn *Tiếng Việt* hoặc *English*; chỉ đổi chữ hiển
+  thị, câu trả lời giữ nguyên. **PDF luôn có cả hai bản**: bản tiếng Việt (trang đầu) rồi bản tiếng Anh (sang trang mới), cùng
+  dữ liệu và chữ ký.
+- **Phần I. Đăng ký thông tin** (17 dòng đánh số như bản giấy):
+
+| Dòng | Lấy từ | Bắt buộc (*) |
+|---|---|---|
+| 1. Họ và tên, 2. Giới tính, 3. Ngày sinh | Hồ sơ người bệnh (quét QR căn cước) | Có |
+| 4. Dân tộc (ô Kinh / Khác, ghi rõ) | Trường chữ, tự điền từ hồ sơ | Có |
+| 5. Quốc tịch (Việt Nam / Khác, ghi rõ) | Lựa chọn; "Khác" phải ghi rõ | Có |
+| 6. Tôn giáo (Phật giáo / Không / Thiên chúa giáo / Khác) | Lựa chọn; "Khác" phải ghi rõ | Có |
+| 7. Trình độ văn hóa | Trường chữ | Không |
+| 8. Số căn cước/mã số định danh cá nhân/số hộ chiếu | Hồ sơ người bệnh (quét QR căn cước) | Không |
+| 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền từ hồ sơ | Không |
+| 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Không |
+| 11. Địa chỉ thường trú | Trường chữ, tự điền từ hồ sơ (địa chỉ trên căn cước) | Có |
+| 12. Chỗ ở hiện nay | Trường chữ, tự điền từ hồ sơ | Không |
+| 13. Số điện thoại liên lạc | Trường chữ, tự điền từ hồ sơ | Có |
+| 14–16. Người nhà (họ tên, quan hệ, số điện thoại) | Trường chữ | Không |
+| 17. Có phải người liên hệ khẩn cấp không? (Không → họ tên, quan hệ, số điện thoại người liên hệ khẩn cấp) | Lựa chọn | Không |
+
+- **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (nội dung tư vấn BHYT và khám theo yêu cầu); 2. Cổng thông tin
+  chính thức của bệnh viện; lời cam kết.
+- **"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ"** (quyết định 105): **người ký chọn khi ký** (`signerChoice`),
+  bắt buộc: *Bảo hiểm y tế* hoặc *Khám theo yêu cầu*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
+  chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
+  bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
+- **Ngôn ngữ theo quốc tịch (quyết định 107):** `languageBy` theo câu `nationality`: *Việt Nam* thì màn hình tiếng Việt và PDF
+  chỉ in bản tiếng Việt; *Khác* thì màn hình tiếng Anh và PDF chỉ in bản tiếng Anh. Quyết định 112: trên màn hình, hai lựa
+  chọn luôn ghi bằng ngôn ngữ của nó ở cả hai bản: "Việt Nam" (tiếng Việt) và "Other, specify" (tiếng Anh). PDF in như cũ
+  (bản tiếng Việt "Khác, ghi rõ", bản tiếng Anh "Vietnam"). Không cần sửa mẫu.
+- **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
+  của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
+  (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.
+
 > Cập nhật 18/11/2026. Bốn mẫu dưới đây được chuyển từ bản Word bệnh viện gửi (song ngữ Việt – Anh) sang định nghĩa
 > mẫu phiếu của ứng dụng (`backend/src/Consent.Application/ConsentTemplates/Defaults/*.json`), rồi chỉnh theo bản giấy
 > bệnh viện gửi sau (BM02 15/11, TTNB 16/11, BM10 và phiếu tư vấn 18/11). Bản Word, bản giấy gốc **không** được đưa vào
@@ -185,7 +233,7 @@ rất cao).
   - Khác bản giấy: mã QR (mã đáp ứng nhanh, tải ứng dụng) chưa in, vì định nghĩa mẫu chưa hỗ trợ hình ảnh; câu "Chân thành
     cám ơn sự hợp tác của ông (bà)" in trước câu hỏi ý kiến (ô Đồng ý/Không đồng ý do khối chữ ký in ngay sau); dòng ngày
     tháng in ngày lập phiếu, giờ ký in dưới từng chữ ký (bản giấy để "…giờ…phút" viết tay); dòng Facebook dùng email
-    ctxh_bth@bth.org.vn (điểm khác 2 ở mục 4).
+    ctxh@benhvien.example (điểm khác 2 ở mục 4).
 
 ## 3. Giới hạn hiện tại
 
@@ -202,9 +250,9 @@ rất cao).
 > Bệnh viện đã đồng ý các cách hiểu dưới đây (13/11/2026), gồm cả hai mã `TTNB-NGOAITRU`, `TUVAN-CONGTT`.
 
 1. **BM10, bảng BMI người lớn:** ô điểm 0 ghi "≥ 20%". Ứng dụng hiểu là BMI ≥ 20 (không có dấu %).
-2. **Phiếu tư vấn cổng thông tin:** email ghi "ctxh_bth@bthh.org.vn" ở một chỗ, "ctxh_bth@bth.org.vn" ở chỗ khác. Ứng
-   dụng dùng **ctxh_bth@bth.org.vn** (trùng tên miền website). Bản giấy QĐ-VHTT-BM02 (18/11/2026) vẫn ghi
-   "ctxh_bth@bthh.org.vn" ở dòng Facebook; ứng dụng vẫn dùng ctxh_bth@bth.org.vn.
+2. **Phiếu tư vấn cổng thông tin:** email ghi "ctxh@benhvienn.example" ở một chỗ, "ctxh@benhvien.example" ở chỗ khác. Ứng
+   dụng dùng **ctxh@benhvien.example** (trùng tên miền website). Bản giấy QĐ-VHTT-BM02 (18/11/2026) vẫn ghi
+   "ctxh@benhvienn.example" ở dòng Facebook; ứng dụng vẫn dùng ctxh@benhvien.example.
 3. **Phiếu tư vấn cổng thông tin:** dòng ứng dụng di động bị ghi nhầm nhãn "Đường dây nóng bệnh viện" ở cột bên (bản giấy
    QĐ-VHTT-BM02 cũng vậy). Ứng dụng ghi đúng nội dung "Đăng ký khám chữa bệnh qua ứng dụng di động".
 4. **BM02:** sửa lỗi chính tả "chênh lệnh" thành "chênh lệch".

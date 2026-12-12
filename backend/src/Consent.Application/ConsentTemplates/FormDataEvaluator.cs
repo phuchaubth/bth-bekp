@@ -32,7 +32,12 @@ public static class FormDataEvaluator
     /// Lưu nháp: giữ cả giá trị của trường đang ẩn (ví dụ số thẻ BHYT điền sẵn khi chưa chọn hình thức khám) nhưng không
     /// kiểm tra chúng. Trình ký: bỏ trường ẩn để nội dung đem ký chỉ gồm những gì hiển thị trên phiếu.
     /// </param>
-    public static FormEvaluation Evaluate(TemplateDefinition definition, JsonObject? input, bool keepHidden = false)
+    /// <param name="signerChoicesPending">
+    /// Soạn và trình ký (quyết định 105): câu người ký chọn khi ký (<see cref="TemplateBlock.SignerChoice"/>) chưa được trả lời,
+    /// nên không kiểm tra và không nhận giá trị nhân viên gửi lên.
+    /// </param>
+    public static FormEvaluation Evaluate(
+        TemplateDefinition definition, JsonObject? input, bool keepHidden = false, bool signerChoicesPending = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         input ??= [];
@@ -50,6 +55,11 @@ public static class FormDataEvaluator
             if (block.Type == BlockTypes.Score)
             {
                 scores[key] = ComputeScore(block, visibleValues, blocks);
+                continue;
+            }
+
+            if (signerChoicesPending && block.SignerChoice)
+            {
                 continue;
             }
 
@@ -105,6 +115,26 @@ public static class FormDataEvaluator
             output,
             errors.ToDictionary(e => e.Key, e => e.Value.ToArray(), StringComparer.Ordinal),
             scores);
+    }
+
+    /// <summary>
+    /// Ghép lựa chọn của người ký (<see cref="TemplateBlock.SignerChoice"/>, quyết định 105) vào nội dung phiếu đã trình ký rồi
+    /// kiểm tra lại cả phiếu. Chỉ nhận câu người ký chọn; câu bắt buộc phải chọn, giá trị phải là một lựa chọn của câu.
+    /// </summary>
+    public static FormEvaluation ApplySignerChoices(
+        TemplateDefinition definition, JsonObject data, IReadOnlyDictionary<string, string>? choices)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(data);
+        var merged = (JsonObject)data.DeepClone();
+        foreach (var block in definition.InputBlocks.Where(b => b.SignerChoice))
+        {
+            merged[block.Key!] = choices is not null && choices.TryGetValue(block.Key!, out var choice) && !string.IsNullOrWhiteSpace(choice)
+                ? choice.Trim()
+                : null;
+        }
+
+        return Evaluate(definition, merged);
     }
 
     /// <summary>Đánh giá lại khi chỉ cần điểm (ví dụ để in PDF), bỏ qua lỗi.</summary>

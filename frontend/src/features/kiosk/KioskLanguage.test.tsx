@@ -1,0 +1,163 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import type { FormLanguage, TemplateDefinition } from '../../api/consentTemplates'
+import type { KioskTemplate } from '../../api/kiosk'
+import { AUTO_NEXT_MS, QuestionScreen } from './AnswerScreens'
+import { kioskQuestions } from './kioskQuestions'
+
+/** Mẫu giả lập có bản tiếng Anh cùng cấu trúc (quyết định 104). */
+const definition: TemplateDefinition = {
+  title: 'Phiếu đăng ký (giả lập)',
+  signatures: { decision: 'none' },
+  sections: [
+    {
+      blocks: [
+        {
+          type: 'choice',
+          key: 'religion',
+          label: 'Tôn giáo',
+          required: true,
+          options: [
+            { value: 'buddhism', label: 'Phật giáo' },
+            { value: 'none', label: 'Không' },
+          ],
+        },
+      ],
+    },
+  ],
+  english: {
+    title: 'Registration form (sample)',
+    language: 'en',
+    signatures: { decision: 'none' },
+    sections: [
+      {
+        blocks: [
+          {
+            type: 'choice',
+            key: 'religion',
+            label: 'Religion',
+            required: true,
+            options: [
+              { value: 'buddhism', label: 'Buddhism' },
+              { value: 'none', label: 'None' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}
+
+const template: KioskTemplate = { id: 't-1', code: 'QT-KNGT-BM03', name: 'Phiếu đăng ký khám bệnh ngoại trú', definition }
+
+function Harness({
+  onAnswer,
+  kioskTemplate = template,
+  onNext = vi.fn(),
+}: {
+  onAnswer: (templateId: string, key: string, value: unknown) => void
+  kioskTemplate?: KioskTemplate
+  onNext?: () => void
+}) {
+  const [language, setLanguage] = useState<FormLanguage>('vi')
+  const questions = kioskQuestions([kioskTemplate], new Set(), {})
+  return (
+    <QuestionScreen
+      templates={[kioskTemplate]}
+      questions={questions}
+      index={0}
+      answers={{}}
+      decisions={{}}
+      prefilled={new Set()}
+      language={language}
+      onLanguageChange={setLanguage}
+      onAnswer={onAnswer}
+      onDecision={vi.fn()}
+      onNext={onNext}
+      onBack={vi.fn()}
+    />
+  )
+}
+
+describe('Kiosk – mẫu có bản tiếng Anh (quyết định 104)', () => {
+  it('người bệnh chọn English: câu hỏi và lựa chọn bằng tiếng Anh, giá trị trả lời như bản tiếng Việt', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    render(<Harness onAnswer={onAnswer} />)
+
+    expect(screen.getByRole('heading', { name: 'Tôn giáo' })).toBeInTheDocument()
+    await user.click(screen.getByText('English'))
+
+    expect(screen.getByRole('heading', { name: 'Religion' })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Buddhism' }))
+    expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'buddhism')
+  })
+})
+
+describe('Kiosk – ngôn ngữ theo câu trả lời (quyết định 107)', () => {
+  it('mẫu chọn ngôn ngữ theo câu trả lời: chọn giá trị tiếng Anh thì chuyển sang tiếng Anh', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    // Giả lập: dùng câu tôn giáo làm câu chọn ngôn ngữ (mẫu thật dùng quốc tịch).
+    const byAnswer = { ...template, definition: { ...definition, languageBy: { key: 'religion', english: ['none'] } } }
+    render(<Harness onAnswer={onAnswer} kioskTemplate={byAnswer} />)
+
+    // Quyết định 112: lựa chọn dẫn sang tiếng Anh ghi bằng tiếng Anh ngay trên màn hình tiếng Việt.
+    expect(screen.getByRole('heading', { name: 'Tôn giáo' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Không' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'None' }))
+
+    expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'none')
+    expect(screen.getByRole('heading', { name: 'Religion' })).toBeInTheDocument()
+    // Màn hình tiếng Anh: lựa chọn dẫn về tiếng Việt ghi bằng tiếng Việt.
+    expect(screen.getByRole('radio', { name: 'Phật giáo' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Buddhism' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Kiosk – chọn đáp án xong tự sang câu sau', () => {
+  it('chọn một đáp án: tự sang câu sau một lần, không cần bấm Tiếp', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Harness onAnswer={vi.fn()} onNext={onNext} />)
+
+    await user.click(screen.getByRole('radio', { name: 'Phật giáo' }))
+
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1))
+  })
+
+  it('câu chọn nhiều đáp án: không tự sang câu sau', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    const multi: KioskTemplate = {
+      ...template,
+      definition: {
+        title: 'Phiếu (giả lập)',
+        signatures: { decision: 'none' },
+        sections: [
+          {
+            blocks: [
+              {
+                type: 'multiChoice',
+                key: 'symptoms',
+                label: 'Triệu chứng',
+                options: [
+                  { value: 'fever', label: 'Sốt' },
+                  { value: 'cough', label: 'Ho' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }
+    render(<Harness onAnswer={vi.fn()} onNext={onNext} kioskTemplate={multi} />)
+
+    await user.click(screen.getByRole('button', { name: 'Sốt' }))
+    await new Promise((resolve) => setTimeout(resolve, AUTO_NEXT_MS + 200))
+
+    expect(onNext).not.toHaveBeenCalled()
+  })
+})

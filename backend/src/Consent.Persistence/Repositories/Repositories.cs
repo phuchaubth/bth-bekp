@@ -4,6 +4,7 @@ using Consent.Application.Users;
 using Consent.Domain.Auditing;
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
+using Consent.Domain.Notifications;
 using Consent.Domain.Settings;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -22,9 +23,6 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
             .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.UserName == normalizedUserName, cancellationToken);
 
-    public Task<bool> UserNameExistsAsync(string normalizedUserName, CancellationToken cancellationToken) =>
-        db.Users.AnyAsync(u => u.UserName == normalizedUserName, cancellationToken);
-
     /// <summary>Có người dùng thuộc khoa (khoa chính hoặc khoa/phòng khác).</summary>
     public Task<bool> AnyInDepartmentAsync(Guid departmentId, CancellationToken cancellationToken) =>
         db.Users.AnyAsync(
@@ -41,11 +39,24 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
     public Task<int> CountUsersInRoleAsync(Guid roleId, CancellationToken cancellationToken) =>
         db.Users.CountAsync(u => u.Roles.Any(r => r.RoleId == roleId), cancellationToken);
 
+    public async Task<IReadOnlyList<User>> ListActiveInRolesAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        return roleIds.Count == 0
+            ? []
+            : await db.Users.Include(u => u.Roles).Include(u => u.AdditionalDepartments)
+                .AsSingleQuery()
+                .Where(u => u.IsActive && u.Roles.Any(r => roleIds.Contains(r.RoleId)))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+    }
+
     public async Task<PagedResult<UserListItemDto>> SearchAsync(
         UserQuery query, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var users = db.Users.AsNoTracking();
+        // Tài khoản đã xóa không còn trong danh sách quản trị (quyết định 51).
+        var users = db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null);
 
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
@@ -87,6 +98,7 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
                     .OrderBy(r => r.Name)
                     .Select(r => r.Name)
                     .ToList(),
+                SampleUnitName = db.SampleUnits.Where(s => s.Id == u.SampleUnitId).Select(s => s.Name).FirstOrDefault(),
                 u.IsActive,
                 u.LockoutEndUtc,
                 u.LastLoginAtUtc,
@@ -107,7 +119,8 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
             r.LockoutEndUtc > nowUtc,
             r.LastLoginAtUtc,
             r.KioskLookupLockedUntilUtc > nowUtc,
-            r.AdditionalDepartmentNames));
+            r.AdditionalDepartmentNames,
+            r.SampleUnitName));
         return new PagedResult<UserListItemDto>(items, query.Page, query.PageSize, total);
     }
 
@@ -231,6 +244,79 @@ internal sealed class AuditLogRepository(ConsentDbContext db) : IAuditLogReposit
             .ConfigureAwait(false);
         return new PagedResult<AuditLogDto>(items, query.Page, query.PageSize, total);
     }
+}
+
+internal sealed class RemoteAccessRequestRepository(ConsentDbContext db) : IRemoteAccessRequestRepository
+{
+    public Task<RemoteAccessRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<RemoteAccessRequest?> GetPendingByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.FirstOrDefaultAsync(
+            r => r.UserId == userId && r.Status == RemoteAccessRequestStatus.Pending, cancellationToken);
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken) =>
+        db.RemoteAccessRequests.CountAsync(r => r.Status == RemoteAccessRequestStatus.Pending, cancellationToken);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListPendingAsync(CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status == RemoteAccessRequestStatus.Pending)
+            .OrderBy(r => r.RequestedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListActiveAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status == RemoteAccessRequestStatus.Approved && r.ValidUntilUtc > nowUtc)
+            .OrderBy(r => r.ValidUntilUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RemoteAccessRequest>> ListDecidedAsync(int take, CancellationToken cancellationToken) =>
+        await db.RemoteAccessRequests
+            .AsNoTracking()
+            .Where(r => r.Status != RemoteAccessRequestStatus.Pending)
+            .OrderByDescending(r => r.DecidedAtUtc)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public void Add(RemoteAccessRequest request) => db.RemoteAccessRequests.Add(request);
+}
+
+internal sealed class PushSubscriptionRepository(ConsentDbContext db) : IPushSubscriptionRepository
+{
+    public Task<PushSubscription?> GetByEndpointAsync(string endpoint, CancellationToken cancellationToken) =>
+        db.PushSubscriptions.FirstOrDefaultAsync(s => s.Endpoint == endpoint, cancellationToken);
+
+    public async Task<IReadOnlyList<PushSubscription>> ListByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.PushSubscriptions
+            .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.UpdatedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<PushSubscription>> ListForActiveUsersAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = userIds.Distinct().ToList();
+        return await db.PushSubscriptions
+            .Where(s => ids.Contains(s.UserId) && db.Users.Any(u => u.Id == s.UserId && u.IsActive && u.DeletedAtUtc == null))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public void Add(PushSubscription subscription) => db.PushSubscriptions.Add(subscription);
+
+    public void Remove(PushSubscription subscription) => db.PushSubscriptions.Remove(subscription);
 }
 
 internal sealed class SystemSettingRepository(ConsentDbContext db) : ISystemSettingRepository

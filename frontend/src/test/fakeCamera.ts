@@ -14,11 +14,30 @@ export interface FakeCamera {
    * Trình duyệt cho phép, camera bật. `facingMode`: hướng camera trình duyệt ghi cho camera đó (`environment`: camera sau
    * của máy tính bảng, điện thoại); bỏ trống như webcam máy tính.
    */
-  start: (facingMode?: string) => void
+  start: (facingMode?: string, track?: Partial<FakeTrack>) => void
   /** Không mở được camera, với tên lỗi của trình duyệt (ví dụ `NotAllowedError`). */
   fail: (name: string) => void
   /** Camera thấy một mã QR trong khung hình. */
   read: (text: string) => void
+}
+
+/** Luồng hình giả lập của camera: khả năng (đèn, phóng to) và các thiết lập đã áp. */
+export interface FakeTrack {
+  getSettings: () => MediaTrackSettings
+  getCapabilities: () => Record<string, unknown>
+  applyConstraints: Mock<(constraints: MediaTrackConstraints) => Promise<void>>
+  stop: Mock<() => void>
+}
+
+/** Luồng hình giả lập; `capabilities` như trình duyệt trả (ví dụ `{ torch: true, zoom: { min: 1, max: 5 } }`). */
+export function fakeTrack(facingMode?: string, capabilities: Record<string, unknown> = {}): FakeTrack {
+  const settings = facingMode ? { facingMode } : {}
+  return {
+    getSettings: () => settings,
+    getCapabilities: () => capabilities,
+    applyConstraints: vi.fn(async () => undefined),
+    stop: vi.fn(),
+  }
 }
 
 /** Các lần mở camera, theo thứ tự. */
@@ -36,9 +55,22 @@ export class FakeQrReader {
     this.options = options
   }
 
+  /** Ảnh đen trắng đã đọc qua `decodeBitmap` (cách tách ngưỡng chung khi đọc khung hình không được). */
+  readonly decodedBitmaps: unknown[] = []
+  /** Đặt true để đọc khung hình (`decodeFromCanvas`) không ra mã. */
+  canvasFails = false
+
   decodeFromCanvas(canvas: HTMLCanvasElement) {
     this.decodedCanvases.push(canvas)
+    if (this.canvasFails) {
+      throw new Error('Không thấy mã')
+    }
     return { getText: () => `khung ${this.decodedCanvases.length}` }
+  }
+
+  decodeBitmap(bitmap: unknown) {
+    this.decodedBitmaps.push(bitmap)
+    return { getText: () => 'ảnh đen trắng' }
   }
 
   decodeFromConstraints(constraints: MediaStreamConstraints, video: HTMLVideoElement, callback: DecodeCallback) {
@@ -50,12 +82,13 @@ export class FakeQrReader {
         video,
         reader: this,
         stop,
-        start: (facingMode) => {
+        start: (facingMode, track) => {
           // Thư viện thật gắn luồng camera vào thẻ video; trình duyệt cho biết hướng camera qua `getSettings()`.
           const settings = facingMode ? { facingMode } : {}
+          const videoTrack = track ? { ...fakeTrack(facingMode), ...track } : { getSettings: () => settings }
           Object.defineProperty(video, 'srcObject', {
             configurable: true,
-            value: { getVideoTracks: () => [{ getSettings: () => settings }] },
+            value: { getVideoTracks: () => [videoTrack] },
           })
           resolve(controls)
         },
@@ -67,7 +100,16 @@ export class FakeQrReader {
 }
 
 /** Thay thư viện đọc mã trong test: `vi.mock('@zxing/browser', () => import('../../test/fakeCamera').then((m) => m.fakeZxing))`. */
-export const fakeZxing = { BrowserQRCodeReader: FakeQrReader }
+/** Nguồn độ sáng giả từ khung hình (thư viện thật đọc điểm ảnh của canvas). */
+class FakeCanvasLuminanceSource {
+  readonly canvas: HTMLCanvasElement
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+  }
+}
+
+export const fakeZxing = { BrowserQRCodeReader: FakeQrReader, HTMLCanvasElementLuminanceSource: FakeCanvasLuminanceSource }
 
 /**
  * jsdom không có camera: giả lập `navigator.mediaDevices` như trang chạy HTTPS, với các thiết bị cho trước, và quyền camera

@@ -166,7 +166,7 @@ describe('Phiên bản mẫu phiếu (màn hình 12)', () => {
     expect(await screen.findByText('Phiên bản 2 · Nháp')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Tạo phiên bản mới/ })).toBeDisabled()
 
-    // Xem trước: trường chỉ hiện khi chọn "Có" (nhãn trường không bắt buộc có thêm chữ "tùy chọn").
+    // Xem trước: trường chỉ hiện khi chọn "Có" (nhãn trường bắt buộc có thêm "(*)").
     expect(screen.queryByLabelText(/^Dị ứng với/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Có' }))
     expect(await screen.findByLabelText(/^Dị ứng với/)).toBeInTheDocument()

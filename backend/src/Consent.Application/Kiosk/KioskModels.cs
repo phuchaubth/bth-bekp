@@ -10,11 +10,13 @@ namespace Consent.Application.Kiosk;
 /// nhận chung cho cả bộ (gộp từ các mẫu).
 /// </summary>
 /// <param name="Ready">Có ít nhất một mẫu dùng được: chưa sẵn sàng thì kiosk mời người bệnh đến quầy.</param>
+/// <param name="PhotoAfterSeconds">Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (quyết định 108).</param>
 public sealed record KioskConfigDto(
     string DepartmentName,
     bool Ready,
     IReadOnlyList<KioskTemplateDto> Templates,
-    TemplateStatement? Statement);
+    TemplateStatement? Statement,
+    int PhotoAfterSeconds = KioskTemplates.DefaultPhotoAfterSeconds);
 
 /// <summary>Một mẫu trên kiosk, kèm định nghĩa để hiện câu hỏi và nội dung phiếu.</summary>
 public sealed record KioskTemplateDto(Guid Id, string Code, string Name, TemplateDefinition Definition);
@@ -114,7 +116,11 @@ public sealed record KioskSubmitResultDto(
 /// <summary>Một mẫu trong cấu hình kiosk (màn hình Cấu hình hệ thống), kèm lý do chưa dùng được trên kiosk (nếu có).</summary>
 public sealed record KioskTemplateSettingDto(Guid Id, string Code, string Name, IReadOnlyList<string> Problems);
 
-public sealed record KioskSettingsDto(IReadOnlyList<KioskTemplateSettingDto> Templates, DateTimeOffset? UpdatedAtUtc);
+public sealed record KioskSettingsDto(
+    IReadOnlyList<KioskTemplateSettingDto> Templates,
+    DateTimeOffset? UpdatedAtUtc,
+    int PhotoAfterSeconds = KioskTemplates.DefaultPhotoAfterSeconds);
 
 /// <summary>Các mẫu người bệnh tự làm trên kiosk, theo thứ tự làm. Danh sách rỗng: kiosk chưa có phiếu nào.</summary>
-public sealed record UpdateKioskSettingsRequest(IReadOnlyList<Guid>? TemplateIds);
+/// <param name="PhotoAfterSeconds">Số giây quét chưa được thì hiện nút chụp ảnh mã QR (0–60); bỏ trống thì giữ nguyên.</param>
+public sealed record UpdateKioskSettingsRequest(IReadOnlyList<Guid>? TemplateIds, int? PhotoAfterSeconds = null);

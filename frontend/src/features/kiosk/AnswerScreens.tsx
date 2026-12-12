@@ -1,7 +1,7 @@
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
-import type { TemplateBlock } from '../../api/consentTemplates'
+import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
   kioskApi,
   type KioskConfig,
@@ -10,7 +10,8 @@ import {
   type KioskTemplate,
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
-import { DynamicForm } from '../consents/DynamicForm'
+import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
+import { fieldKeyboard } from '../consents/fieldKeyboard'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
 import { dateDigitsToIso, DATE_DIGITS, formatDateDigits } from './kioskDates'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
@@ -18,7 +19,6 @@ import { KioskFooter } from './KioskLayout'
 import { kioskErrorMessage } from './kioskSession'
 import {
   asksDecision,
-  keyboardFor,
   questionKey,
   validateAnswer,
   type KioskAnswers,
@@ -27,6 +27,8 @@ import {
 } from './kioskQuestions'
 
 const CUSTOM_STATEMENT = '__custom__'
+/** Chọn đáp án xong thì chờ khoảng này (ms) rồi tự sang câu sau: đủ để thấy dấu ✓ đã chọn. */
+export const AUTO_NEXT_MS = 400
 
 /** Nội dung phiếu (chỉ xem) với câu trả lời hiện có; trường lấy từ hồ sơ ghi "Đã có trong hồ sơ". */
 export function FormPreview({
@@ -34,11 +36,13 @@ export function FormPreview({
   values,
   prefilled,
   onClose,
+  language,
 }: {
   template: KioskTemplate
   values: Record<string, unknown>
   prefilled: ReadonlySet<string>
   onClose: () => void
+  language?: FormLanguage
 }) {
   const [form] = Form.useForm()
   const fromRecord = Object.fromEntries(
@@ -60,7 +64,13 @@ export function FormPreview({
       }
     >
       <ConfigProvider theme={{ token: { fontSize: 20 } }}>
-        <DynamicForm definition={template.definition} form={form} initialValues={{ ...fromRecord, ...values } as never} disabled />
+        <DynamicForm
+          definition={template.definition}
+          form={form}
+          initialValues={{ ...fromRecord, ...values } as never}
+          disabled
+          language={language}
+        />
       </ConfigProvider>
     </Modal>
   )
@@ -109,6 +119,8 @@ export function QuestionScreen({
   onDecision,
   onNext,
   onBack,
+  language = 'vi',
+  onLanguageChange,
 }: {
   templates: KioskTemplate[]
   questions: KioskQuestion[]
@@ -116,6 +128,9 @@ export function QuestionScreen({
   answers: KioskAnswers
   decisions: KioskDecisions
   prefilled: ReadonlySet<string>
+  /** Ngôn ngữ hiển thị câu hỏi của mẫu có bản tiếng Anh (quyết định 104). */
+  language?: FormLanguage
+  onLanguageChange?: (language: FormLanguage) => void
   onAnswer: (templateId: string, key: string, value: unknown) => void
   onDecision: (templateId: string, decision: ConsentDecision) => void
   onNext: () => void
@@ -150,17 +165,41 @@ export function QuestionScreen({
     onNext()
   }
 
+  // Chọn xong một đáp án (một lựa chọn, ý kiến đồng ý, xác nhận) thì tự sang câu sau, không cần bấm Tiếp. Chờ một chút để người
+  // bệnh thấy dấu ✓ đã chọn; gọi bản onNext mới nhất (câu hỏi có thể thay đổi theo câu trả lời vừa chọn).
+  const [autoNext, setAutoNext] = useState(0)
+  const advance = useEffectEvent(() => onNext())
+  useEffect(() => {
+    if (autoNext === 0) {
+      return undefined
+    }
+    const timer = setTimeout(advance, AUTO_NEXT_MS)
+    return () => clearTimeout(timer)
+  }, [autoNext])
+  const advanceSoon = () => setAutoNext((n) => n + 1)
+
   const set = (next: unknown) => {
     setError(null)
     if (question.kind === 'field') {
       onAnswer(question.template.id, question.block.key!, next)
+      // Quyết định 107: trả lời câu chọn ngôn ngữ (quốc tịch) thì các câu sau hiện theo ngôn ngữ đó.
+      const answered = languageFromAnswer(question.template.definition, { [question.block.key!]: next })
+      if (answered && answered !== language) {
+        onLanguageChange?.(answered)
+      }
     }
   }
 
-  const signatures = question.template.definition.signatures
-  const label =
+  // Mẫu có bản tiếng Anh: chữ của câu hỏi theo ngôn ngữ đã chọn; kiểm tra câu trả lời theo bản tiếng Việt (cùng cấu trúc).
+  const shownDefinition = inLanguage(question.template.definition, language)
+  const shownBlock =
     question.kind === 'field'
-      ? (question.block.label ?? question.block.key!)
+      ? (shownDefinition.sections.flatMap((section) => section.blocks).find((b) => b.key === question.block.key) ?? question.block)
+      : undefined
+  const signatures = shownDefinition.signatures
+  const label =
+    shownBlock
+      ? (shownBlock.label ?? shownBlock.key!)
       : (signatures?.decisionLabel ?? 'Ông/bà có đồng ý với nội dung phiếu này không?')
 
   let body: ReactNode = null
@@ -182,6 +221,7 @@ export function QuestionScreen({
               onClick={() => {
                 setError(null)
                 onDecision(question.template.id, decision)
+                advanceSoon()
               }}
             >
               {value === decision ? '✓ ' : ''}
@@ -192,7 +232,7 @@ export function QuestionScreen({
       </>
     )
   } else {
-    const { block } = question
+    const block = shownBlock ?? question.block
     if (block.type === 'choice' || block.type === 'multiChoice') {
       const multiple = block.type === 'multiChoice'
       const selected = multiple ? (Array.isArray(value) ? (value as string[]) : []) : value
@@ -213,7 +253,7 @@ export function QuestionScreen({
                 aria-checked={multiple ? undefined : isOn}
                 aria-pressed={multiple ? isOn : undefined}
                 className="kiosk-choice"
-                onClick={() =>
+                onClick={() => {
                   set(
                     multiple
                       ? isOn
@@ -221,7 +261,10 @@ export function QuestionScreen({
                         : [...(selected as string[]), option.value]
                       : option.value,
                   )
-                }
+                  if (!multiple) {
+                    advanceSoon()
+                  }
+                }}
               >
                 {isOn ? '✓ ' : ''}
                 <Bilingual text={option.label} />
@@ -233,7 +276,12 @@ export function QuestionScreen({
     } else if (block.type === 'confirm') {
       body = (
         <div className="kiosk-choices single kiosk-bottom">
-          <button type="button" aria-pressed={value === true} className="kiosk-choice" onClick={() => set(value !== true)}>
+          <button type="button" aria-pressed={value === true} className="kiosk-choice" onClick={() => {
+              set(value !== true)
+              if (value !== true) {
+                advanceSoon()
+              }
+            }}>
             {value === true ? '✓ Tôi xác nhận' : 'Chạm để xác nhận'}
           </button>
         </div>
@@ -261,7 +309,8 @@ export function QuestionScreen({
       )
     } else {
       const text = typeof value === 'string' ? value : ''
-      const kind = keyboardFor(block)
+      const keys = fieldKeyboard(block)
+      const kind = keys.kind
       body = (
         <input
           aria-label={block.label ?? block.key}
@@ -276,6 +325,7 @@ export function QuestionScreen({
       keyboard =
         kind === 'number' ? (
           <NumberPad
+            symbols={keys.symbols}
             onDigit={(digit) => set((text + digit).slice(0, block.maxLength ?? 20))}
             onBackspace={() => set(text.slice(0, -1))}
             extraKey={{ label: 'Tiếp tục', onPress: next }}
@@ -309,6 +359,9 @@ export function QuestionScreen({
             <div style={{ width: `${(position / templateQuestions.length) * 100}%` }} />
           </div>
         </div>
+        {question.template.definition.english && onLanguageChange && (
+          <FormLanguagePicker value={language} onChange={onLanguageChange} />
+        )}
         <h1 className="kiosk-question" id="kiosk-question">
           <Bilingual text={label} />
         </h1>
@@ -329,7 +382,13 @@ export function QuestionScreen({
         </button>
       </KioskFooter>
       {preview && (
-        <FormPreview template={question.template} values={values} prefilled={prefilled} onClose={() => setPreview(false)} />
+        <FormPreview
+          template={question.template}
+          values={values}
+          prefilled={prefilled}
+          onClose={() => setPreview(false)}
+          language={language}
+        />
       )}
     </>
   )

@@ -1,4 +1,6 @@
 import { tokenStore } from '../auth/tokenStore'
+import { MAINTENANCE_ERROR_CODE, maintenanceStore } from './maintenanceStore'
+import { OUTSIDE_NETWORK_ERROR_CODE, networkAccessStore } from './networkAccessStore'
 
 /** Lỗi trả về từ API, đọc từ ProblemDetails (RFC 9457) nếu có. */
 export class ApiError extends Error {
@@ -45,6 +47,8 @@ export interface RequestOptions {
   auth?: boolean
   /** Dùng token này thay cho access token đang đăng nhập (ví dụ token phiên ký); không tự làm mới phiên. */
   token?: string
+  /** Header thêm (ví dụ khóa điện thoại điểm danh); không ghi đè header của phiên đăng nhập. */
+  headers?: Record<string, string>
 }
 
 /** Được AuthProvider đăng ký: làm mới phiên và trả về access token mới (hoặc null nếu phải đăng nhập lại). */
@@ -107,7 +111,15 @@ export interface DownloadedFile {
 
 /** Tải file do máy chủ tạo (POST, ví dụ xuất Excel/CSV); lấy tên file từ Content-Disposition. */
 export async function apiDownload(path: string, body: unknown, signal?: AbortSignal): Promise<DownloadedFile> {
-  const options: RequestOptions = { method: 'POST', body, signal }
+  return downloadFile(path, { method: 'POST', body, signal })
+}
+
+/** Tải file do máy chủ tạo bằng GET (ví dụ danh sách thiết bị theo bộ lọc, file mẫu nhập); lấy tên file từ Content-Disposition. */
+export async function apiGetFile(path: string, signal?: AbortSignal): Promise<DownloadedFile> {
+  return downloadFile(path, { signal })
+}
+
+async function downloadFile(path: string, options: RequestOptions): Promise<DownloadedFile> {
   let response = await send(path, options, true)
   if (response.status === 401 && refreshHandler) {
     const newToken = await refreshHandler()
@@ -147,6 +159,7 @@ export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 async function send(path: string, options: RequestOptions, useAuth: boolean): Promise<Response> {
   const headers: Record<string, string> = {
+    ...options.headers,
     Accept: 'application/json',
     // Header bắt buộc cho endpoint dùng cookie (chống CSRF); trình duyệt không cho trang khác tự gửi header này.
     'X-Requested-With': 'consent-web',
@@ -183,10 +196,32 @@ async function toApiError(response: Response): Promise<ApiError> {
     problem = undefined
   }
 
-  return new ApiError(problem?.title ?? `Máy chủ trả về lỗi (${response.status}).`, response.status, {
+  const error = new ApiError(problem?.title ?? `Máy chủ trả về lỗi (${response.status}).`, response.status, {
     code: problem?.code,
     traceId: problem?.traceId,
     fieldErrors: problem?.errors,
     problem: problem as Record<string, unknown> | undefined,
+  })
+  if (response.status === 503) {
+    reportUnavailable(error)
+  }
+  // Ngoài mạng bệnh viện (quyết định 80): phiên đóng lại, trang đăng nhập báo lý do.
+  if (response.status === 403 && error.code === OUTSIDE_NETWORK_ERROR_CODE) {
+    networkAccessStore.report(error.message)
+  }
+  return error
+}
+
+/**
+ * 503 (quyết định 53): hiện màn hình "Hệ thống đang bảo trì". Có mã `system.maintenance` là quản trị đang bật bảo trì (kèm lý do,
+ * giờ dự kiến xong); không có là IIS trả khi ứng dụng đang dừng (đang cài gói, chạy script).
+ */
+function reportUnavailable(error: ApiError): void {
+  const maintenance = error.code === MAINTENANCE_ERROR_CODE
+  const text = (value: unknown) => (maintenance && typeof value === 'string' && value ? value : null)
+  maintenanceStore.report({
+    kind: maintenance ? 'maintenance' : 'unavailable',
+    reason: text(error.problem?.reason),
+    expectedEndAtUtc: text(error.problem?.expectedEndAtUtc),
   })
 }

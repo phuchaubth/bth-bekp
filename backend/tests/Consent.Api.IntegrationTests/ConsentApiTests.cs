@@ -94,9 +94,9 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(2, formV2.GetProperty("templateVersionNo").GetInt32());
         Assert.Equal("Giấy cam kết (phiên bản 2)", formV2.GetProperty("definition").GetProperty("title").GetString());
 
-        // Bốn mẫu thật do ứng dụng khởi tạo, cộng ba mẫu minh họa do bộ kiểm thử thêm.
+        // Mẫu thật do ứng dụng khởi tạo (QT-KNGT-BM03, quyết định 104), cộng bảy mẫu minh họa do bộ kiểm thử thêm.
         Assert.Equal(
-            ["CK-01", "QT-KNGT-BM02", "QT-KNGT-BM10", "TN-01", "TT-01", "TTNB-NGOAITRU", "TUVAN-CONGTT"],
+            ["CK-01", "QT-KNGT-BM02", "QT-KNGT-BM03", "QT-KNGT-BM10", "TN-01", "TT-01", "TTNB-NGOAITRU", "TUVAN-CONGTT"],
             list.EnumerateArray().Select(t => t.GetProperty("code").GetString()).Order(StringComparer.Ordinal));
         Assert.All(list.EnumerateArray(), t => Assert.Equal(1, t.GetProperty("publishedVersionNo").GetInt32()));
         Assert.Equal(HttpStatusCode.Created, draftStatus);
@@ -206,6 +206,119 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
     /// Quyết định 41: quản trị gán thêm khoa cho tài khoản; đăng nhập lại thì tài khoản thấy phiếu của khoa thêm, khoa chính
     /// vẫn là khoa mặc định; khoa đang là khoa khác của ai đó thì không xóa được.
     /// </summary>
+    [Fact]
+    public async Task FormList_KeywordIsCitizenId_FindsThePatientsForms()
+    {
+        // Quét mã QR trên CCCD ở danh sách phiếu (quyết định 110): từ khóa là số CCCD (giả lập) ra phiếu của người bệnh đó.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var (_, created) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId = TemplateId(available, "CK-01") });
+        var formId = created.GetProperty("id").GetString();
+
+        var (status, found) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-forms?keyword=001085000001", receptionist);
+        var (_, other) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-forms?keyword=001085009999", receptionist);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains(found.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+        Assert.All(found.GetProperty("items").EnumerateArray(), f => Assert.Equal(patientId, f.GetProperty("patientId").GetString()));
+        Assert.Equal(0, other.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task FormList_KeywordIsAName_MatchesEveryWord_InAnyOrder_WithOrWithoutAccents()
+    {
+        // Quyết định 116: tìm phiếu theo họ tên người bệnh (giả lập "Nguyễn Văn An (giả lập)"): mỗi chữ phải có trong họ tên,
+        // không cần liền nhau, thứ tự nào cũng được, gõ có dấu hay không dấu, thừa khoảng trắng vẫn ra.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var (_, created) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId = TemplateId(available, "CK-01") });
+        var formId = created.GetProperty("id").GetString();
+
+        async Task<JsonElement> SearchAsync(string keyword)
+        {
+            var (status, page) = await _client.SendJsonAsync(
+                HttpMethod.Get, $"/api/v1/consent-forms?pageSize=100&keyword={Uri.EscapeDataString(keyword)}", receptionist);
+            Assert.True(status == HttpStatusCode.OK, page.ToString());
+            return page;
+        }
+
+        foreach (var keyword in new[] { "Văn An", "an nguyen", "NGUYỄN   AN", "an Nguyễn văn" })
+        {
+            var found = await SearchAsync(keyword);
+            Assert.Contains(found.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+            Assert.All(found.GetProperty("items").EnumerateArray(), f => Assert.Equal(patientId, f.GetProperty("patientId").GetString()));
+        }
+
+        // Chữ "nguyen" có trong họ tên này nhưng "binh" thì không: không ra phiếu của người bệnh này.
+        var mixed = await SearchAsync("nguyen binh");
+        Assert.DoesNotContain(mixed.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+    }
+
+    [Fact]
+    public async Task FormList_Stage_SeparatesFormsAwaitingThePatient_FromFormsAwaitingTheHospital()
+    {
+        // Quyết định 117: lọc phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận (xác nhận, chọn lượt tiếp nhận ngay trên
+        // danh sách) và phiếu người bệnh chưa ký; dòng phiếu cho biết phiếu đang chờ ai.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var templateId = TemplateId(available, "QT-KNGT-BM02");
+
+        async Task<string> SubmittedAsync()
+        {
+            var (_, created) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId });
+            var id = created.GetProperty("id").GetString()!;
+            await _client.SendJsonAsync(
+                HttpMethod.Put, $"/api/v1/consent-forms/{id}", receptionist, new { data = new { careScheme = "nonInsurance" }, signerKind = "Patient" });
+            var (submitted, body) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/consent-forms/{id}/submit", receptionist);
+            Assert.True(submitted == HttpStatusCode.OK, body.ToString());
+            return id;
+        }
+
+        var awaitingPatient = await SubmittedAsync();
+        var awaitingHospital = await SubmittedAsync();
+        var form = $"/api/v1/consent-forms/{awaitingHospital}";
+        var (_, session) = await _client.SendJsonAsync(HttpMethod.Post, $"{form}/signing-session", receptionist);
+        var (signedStatus, signed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/patient-signature", session.GetProperty("token").GetString()!,
+            new { image = Convert.ToBase64String(TestPng.Signature()), statement = "Tôi đã nghe, hiểu và đồng ý" });
+        Assert.True(signedStatus == HttpStatusCode.OK, signed.ToString());
+
+        async Task<List<JsonElement>> ListAsync(string filter)
+        {
+            var (status, page) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms?pageSize=100&{filter}", receptionist);
+            Assert.True(status == HttpStatusCode.OK, page.ToString());
+            return [.. page.GetProperty("items").EnumerateArray()];
+        }
+
+        static bool Is(JsonElement item, string id) => item.GetProperty("id").GetString() == id;
+
+        var hospital = await ListAsync("stage=AwaitingHospital");
+        var patient = await ListAsync("stage=AwaitingPatient");
+        var pending = await ListAsync("status=PendingSignature");
+
+        Assert.Contains(hospital, f => Is(f, awaitingHospital));
+        Assert.DoesNotContain(hospital, f => Is(f, awaitingPatient));
+        Assert.All(hospital, f => Assert.True(f.GetProperty("awaitingHospital").GetBoolean()));
+        Assert.Contains(patient, f => Is(f, awaitingPatient));
+        Assert.DoesNotContain(patient, f => Is(f, awaitingHospital));
+        Assert.All(patient, f => Assert.False(f.GetProperty("awaitingHospital").GetBoolean()));
+        // "Chờ ký" vẫn gồm cả hai.
+        Assert.True(pending.Single(f => Is(f, awaitingHospital)).GetProperty("awaitingHospital").GetBoolean());
+        Assert.False(pending.Single(f => Is(f, awaitingPatient)).GetProperty("awaitingHospital").GetBoolean());
+
+        // Bệnh viện ký xác nhận hoàn tất thì phiếu ra khỏi lọc chờ bệnh viện.
+        var (completedStatus, completed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/complete", receptionist, new { image = Convert.ToBase64String(TestPng.Signature()) });
+        Assert.True(completedStatus == HttpStatusCode.OK, completed.ToString());
+        Assert.DoesNotContain(await ListAsync("stage=AwaitingHospital"), f => Is(f, awaitingHospital));
+        Assert.False((await ListAsync("status=Completed")).Single(f => Is(f, awaitingHospital)).GetProperty("awaitingHospital").GetBoolean());
+    }
+
     [Fact]
     public async Task AccountWithSeveralDepartments_SeesFormsOfEachOfThem()
     {

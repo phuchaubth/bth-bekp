@@ -22,6 +22,7 @@ public sealed class FeaturesApiTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.False(body.RootElement.GetProperty("his").GetBoolean());
         Assert.False(body.RootElement.GetProperty("smartCa").GetBoolean());
+        Assert.False(body.RootElement.TryGetProperty("emrSend", out _));
     }
 
     [Fact]

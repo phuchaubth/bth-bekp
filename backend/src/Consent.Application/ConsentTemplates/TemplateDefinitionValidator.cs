@@ -79,6 +79,11 @@ public static partial class TemplateDefinitionValidator
 
         ValidateDocumentControl(definition.DocumentControl, errors);
         ValidatePatientLines(definition.PatientLines, declared, errors);
+        if (definition.PatientTitle is { } patientTitle
+            && (definition.PatientLines is null || patientTitle.Length is 0 or > MaxLabelLength))
+        {
+            errors.Add($"Tên phần thông tin người bệnh (\"patientTitle\"): 1–{MaxLabelLength} ký tự, chỉ dùng cùng \"patientLines\".");
+        }
         ValidateSignatures(definition.Signatures, errors);
         ValidateSectionSigners(definition, errors);
         if (definition.Footnote is { Length: > TemplateDefinition.MaxFootnoteLength })
@@ -86,7 +91,154 @@ public static partial class TemplateDefinitionValidator
             errors.Add($"Ghi chú cuối phiếu (\"footnote\"): tối đa {TemplateDefinition.MaxFootnoteLength} ký tự.");
         }
 
+        ValidateLanguage(definition, errors);
         return errors;
+    }
+
+    /// <summary>
+    /// Ngôn ngữ và bản tiếng Anh (quyết định 104): bản tiếng Anh ghi <c>"language": "en"</c>, không lồng bản khác, hợp lệ như
+    /// một mẫu và cùng cấu trúc với bản tiếng Việt để dữ liệu phiếu dùng chung cho cả hai.
+    /// </summary>
+    private static void ValidateLanguage(TemplateDefinition definition, List<string> errors)
+    {
+        if (definition.Language is not (null or TemplateDefinition.LanguageVietnamese or TemplateDefinition.LanguageEnglish))
+        {
+            errors.Add("Ngôn ngữ (\"language\") chỉ nhận \"vi\" hoặc \"en\".");
+        }
+
+        if (definition.English is not { } english)
+        {
+            if (definition.LanguageBy is not null)
+            {
+                errors.Add("Chọn bản in theo câu trả lời (\"languageBy\") cần có bản tiếng Anh (\"english\").");
+            }
+
+            return;
+        }
+
+        ValidateLanguageBy(definition, errors);
+
+        if (definition.IsEnglish)
+        {
+            errors.Add("Bản tiếng Anh (\"english\") chỉ khai báo ở bản tiếng Việt.");
+            return;
+        }
+
+        if (!english.IsEnglish)
+        {
+            errors.Add("Bản tiếng Anh (\"english\") phải ghi \"language\": \"en\".");
+        }
+
+        if (english.English is not null)
+        {
+            errors.Add("Bản tiếng Anh (\"english\") không được chứa bản tiếng Anh khác.");
+            return;
+        }
+
+        var englishErrors = Validate(english);
+        errors.AddRange(englishErrors.Select(e => $"Bản tiếng Anh: {e}"));
+        if (englishErrors.Count == 0)
+        {
+            errors.AddRange(StructureDifferences(definition, english).Select(e => $"Bản tiếng Anh khác cấu trúc bản tiếng Việt: {e}"));
+        }
+    }
+
+    /// <summary>Câu hỏi chọn bản in (quyết định 107): câu hỏi lựa chọn có thật, giá trị tiếng Anh là lựa chọn của câu đó.</summary>
+    private static void ValidateLanguageBy(TemplateDefinition definition, List<string> errors)
+    {
+        if (definition.LanguageBy is not { } by)
+        {
+            return;
+        }
+
+        var block = definition.InputBlocks.FirstOrDefault(b => string.Equals(b.Key, by.Key, StringComparison.Ordinal));
+        if (block is null || block.Type != BlockTypes.Choice)
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{by.Key}\" phải là khóa một câu hỏi lựa chọn (choice).");
+            return;
+        }
+
+        if (block.SignerChoice)
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{by.Key}\" không được là câu người ký chọn khi ký.");
+        }
+
+        if (by.English is not { Count: > 0 })
+        {
+            errors.Add("Chọn bản in theo câu trả lời: cần ít nhất một giá trị dùng bản tiếng Anh (\"english\").");
+            return;
+        }
+
+        var values = (block.Options ?? []).Select(o => o.Value).ToHashSet(StringComparer.Ordinal);
+        foreach (var value in by.English.Where(v => !values.Contains(v)))
+        {
+            errors.Add($"Chọn bản in theo câu trả lời: \"{value}\" không phải lựa chọn của câu \"{by.Key}\".");
+        }
+    }
+
+    /// <summary>Những chỗ bản tiếng Anh khác cấu trúc bản tiếng Việt (chỉ được khác chữ).</summary>
+    private static IEnumerable<string> StructureDifferences(TemplateDefinition vietnamese, TemplateDefinition english)
+    {
+        var vi = vietnamese.InputBlocks.ToList();
+        var en = english.InputBlocks.ToList();
+        if (vi.Count != en.Count)
+        {
+            yield return $"số trường {en.Count}, bản tiếng Việt {vi.Count}.";
+            yield break;
+        }
+
+        for (var i = 0; i < vi.Count; i++)
+        {
+            if (StructureKey(vi[i]) != StructureKey(en[i]))
+            {
+                yield return $"trường thứ {i + 1} (\"{en[i].Key}\") phải cùng tên, kiểu, bắt buộc, lựa chọn, điều kiện hiển thị như trường \"{vi[i].Key}\".";
+            }
+        }
+
+        if (LinesKey(vietnamese.PatientLines) != LinesKey(english.PatientLines))
+        {
+            yield return "dòng thông tin người bệnh (\"patientLines\") phải cùng thứ tự thông tin và trường.";
+        }
+
+        if (SignersKey(vietnamese) != SignersKey(english))
+        {
+            yield return "khối chữ ký phải cùng cách ký (ý kiến Đồng ý/Từ chối, các bước xác nhận, lời xác nhận bắt buộc, ô ký cuối phần).";
+        }
+    }
+
+    private static string StructureKey(TemplateBlock block) => string.Join(
+        "|",
+        block.Key,
+        block.Type,
+        block.Required,
+        block.RequireAll,
+        block.MinItems,
+        block.MaxItems,
+        block.MaxLength,
+        block.Pattern,
+        block.Prefill,
+        block.SignerChoice,
+        block.ValueFrom,
+        block.Formula,
+        string.Join(",", block.Inputs ?? []),
+        string.Join(",", block.SumOf ?? []),
+        string.Join(",", (block.Options ?? []).Select(o => $"{o.Value}:{o.Score}:{o.Min}:{o.Max}")),
+        string.Join(",", (block.Columns ?? []).Select(c => c.Key)),
+        string.Join(",", (block.Levels ?? []).Select(l => $"{l.Code}:{l.Min}")),
+        block.VisibleWhen is { } w ? $"{w.Field}:{string.Join(",", w.In ?? [])}:{w.MinLevel}" : string.Empty);
+
+    private static string LinesKey(IReadOnlyList<IReadOnlyList<PatientLineItem>>? lines) => string.Join(
+        ";", (lines ?? []).Select(line => string.Join(",", line.Select(i => $"{i.Patient}/{i.Field}/{i.Other}/{i.Indent}"))));
+
+    private static string SignersKey(TemplateDefinition definition)
+    {
+        var signatures = definition.Signatures;
+        return string.Join(
+            "|",
+            signatures?.RequiresDecision ?? true,
+            string.Join(",", (signatures?.Steps ?? []).Select(s => $"{s.Key}:{s.RoleCode}")),
+            signatures?.Statement is { } statement ? $"statement:{statement.Required}" : string.Empty,
+            string.Join(",", definition.Sections.Select(s => s.Signer)));
     }
 
     /// <summary>
@@ -259,6 +411,11 @@ public static partial class TemplateDefinitionValidator
             errors.Add("Khối chữ ký: \"decision\" chỉ nhận \"required\" (bắt buộc chọn Đồng ý/Từ chối) hoặc \"none\" (chỉ ký xác nhận).");
         }
 
+        if (signatures.Place is { } place && (string.IsNullOrWhiteSpace(place) || place.Length > TemplateSignatures.MaxPlaceLength))
+        {
+            errors.Add($"Khối chữ ký: địa danh (\"place\") từ 1 đến {TemplateSignatures.MaxPlaceLength} ký tự.");
+        }
+
         foreach (var label in new[]
                  {
                      signatures.Patient, signatures.Representative, signatures.Hospital, signatures.HospitalHint, signatures.PatientHint,
@@ -360,6 +517,26 @@ public static partial class TemplateDefinitionValidator
         if (block.PrintOptionsOnly && block.Type is not (BlockTypes.Choice or BlockTypes.MultiChoice))
         {
             errors.Add($"{where}: \"printOptionsOnly\" (chỉ in các ô lựa chọn) chỉ dùng cho câu hỏi chọn một hoặc chọn nhiều.");
+        }
+
+        if (block.SignerChoice && (block.Type != BlockTypes.Choice || block.VisibleWhen is not null || block.ValueFrom is not null))
+        {
+            errors.Add($"{where}: \"signerChoice\" (người ký chọn khi ký) chỉ dùng cho câu hỏi chọn một, không có điều kiện hiển thị hay tự chọn.");
+        }
+
+        if (block.VisibleWhen is { Field: { } dependsOn } && declared.TryGetValue(dependsOn, out var signerSource) && signerSource.SignerChoice)
+        {
+            errors.Add($"{where}: điều kiện hiển thị không được dựa trên câu người ký chọn khi ký (\"{dependsOn}\").");
+        }
+
+        if (block.SumOf?.Any(k => declared.TryGetValue(k, out var summed) && summed.SignerChoice) == true)
+        {
+            errors.Add($"{where}: tổng điểm không được tính từ câu người ký chọn khi ký.");
+        }
+
+        if (block.Layout == TemplateBlock.LayoutStart && !(block.Type == BlockTypes.Paragraph && block.Heading))
+        {
+            errors.Add($"{where}: kiểu trình bày \"start\" chỉ dùng cho đoạn văn tiêu đề (\"heading\").");
         }
 
         if (block.Layout == TemplateBlock.LayoutRow

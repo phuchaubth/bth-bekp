@@ -6,7 +6,21 @@ using FluentValidation;
 
 namespace Consent.Application.ConsentForms;
 
+/// <summary>
+/// Phiếu đang chờ ký đang chờ ai (quyết định 117): người bệnh chưa ký, hay người bệnh đã ký xong và chờ bệnh viện ký xác nhận
+/// (bước xác nhận trung gian hoặc xác nhận cuối, khi đó chọn lượt tiếp nhận nếu bệnh viện bật gắn lượt tiếp nhận).
+/// </summary>
+public enum ConsentSigningStage
+{
+    /// <summary>Đang chờ ký, người bệnh (người đại diện) chưa ký.</summary>
+    AwaitingPatient,
+
+    /// <summary>Đang chờ ký, người bệnh đã ký xong, bệnh viện chưa ký xác nhận hoàn tất.</summary>
+    AwaitingHospital,
+}
+
 /// <summary>Tham số tìm kiếm phiếu từ query string (ngày theo giờ Việt Nam).</summary>
+/// <param name="Stage">Chỉ phiếu đang chờ ký ở giai đoạn này (quyết định 117); bỏ trống là không lọc.</param>
 public sealed record ConsentFormQuery(
     ConsentFormStatus? Status = null,
     Guid? TemplateId = null,
@@ -16,7 +30,8 @@ public sealed record ConsentFormQuery(
     DateOnly? To = null,
     string? Keyword = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    ConsentSigningStage? Stage = null);
 
 /// <summary>
 /// Truy vấn đã chuẩn hóa cho repository. <see cref="ScopeAll"/> = xem toàn viện; ngược lại chỉ phiếu của các khoa
@@ -35,8 +50,12 @@ public sealed record ConsentFormSearch(
     int PageSize,
     bool ScopeAll,
     IReadOnlyList<Guid> ScopeDepartmentIds,
-    Guid? ScopeUserId);
+    Guid? ScopeUserId,
+    ConsentSigningStage? Stage = null);
 
+/// <param name="AwaitingHospital">
+/// Phiếu đang chờ ký mà người bệnh đã ký xong, chờ bệnh viện ký xác nhận (quyết định 117): danh sách hiện nút Xác nhận.
+/// </param>
 public sealed record ConsentFormListItemDto(
     Guid Id,
     string FormNo,
@@ -52,7 +71,8 @@ public sealed record ConsentFormListItemDto(
     string DepartmentName,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    bool AwaitingHospital = false);
 
 /// <summary>Thông tin người bệnh in trên phiếu (lấy từ hồ sơ khi đang nháp, "đóng băng" khi trình ký).</summary>
 public sealed record ConsentPatientInfo(
@@ -198,7 +218,9 @@ public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc
 /// Chữ ký tay của người bệnh/người đại diện: quyết định (bắt buộc, trừ mẫu chỉ ký xác nhận) và ảnh PNG của khung ký (Base64).
 /// </summary>
 /// <param name="Statement">Lời xác nhận của người ký (khi mẫu có ô này), ví dụ "Tôi đã nghe, hiểu và đồng ý".</param>
-public sealed record PatientSignatureRequest(ConsentDecision? Decision, string? Image, string? Statement = null);
+/// <param name="Choices">Lựa chọn của người ký cho các câu "người ký chọn khi ký" của mẫu (khóa là tên trường; quyết định 105).</param>
+public sealed record PatientSignatureRequest(
+    ConsentDecision? Decision, string? Image, string? Statement = null, IReadOnlyDictionary<string, string>? Choices = null);
 
 /// <summary>Kết quả ký: <paramref name="Decision"/> rỗng khi mẫu không hỏi Đồng ý/Từ chối.</summary>
 public sealed record PatientSignatureResultDto(ConsentDecision? Decision, DateTimeOffset SignedAtUtc);
@@ -245,10 +267,12 @@ public sealed record BundleSigningSessionDto(string Token, DateTimeOffset Expire
 /// Người bệnh ký một lần cho cả bộ (phương án b): một ảnh chữ ký và một lời xác nhận dùng cho mọi phiếu trong phiên ký;
 /// quyết định Đồng ý/Không đồng ý riêng cho từng phiếu có hỏi (khóa là mã phiếu).
 /// </summary>
+/// <param name="Choices">Lựa chọn của người ký theo từng phiếu (khóa là mã phiếu, rồi tên trường; quyết định 105).</param>
 public sealed record BundlePatientSignatureRequest(
     string? Image,
     string? Statement,
-    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions);
+    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions,
+    IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>>? Choices = null);
 
 public sealed record BundleSignedFormDto(Guid Id, string FormNo, ConsentDecision? Decision);
 

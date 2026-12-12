@@ -110,7 +110,8 @@ public sealed class ConsentSigningService(
 
         // Mẫu chỉ ký xác nhận: bỏ qua quyết định gửi lên; mẫu còn lại: bắt buộc chọn Đồng ý/Từ chối.
         var (_, version) = await formService.LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
-        var signatures = ConsentTemplateService.ReadDefinition(version).Signatures;
+        var definition = ConsentTemplateService.ReadDefinition(version);
+        var signatures = definition.Signatures;
         var requiresDecision = signatures?.RequiresDecision ?? true;
         if (requiresDecision && request.Decision is null)
         {
@@ -131,6 +132,12 @@ public sealed class ConsentSigningService(
             return Error.ValidationField("statement", $"Vui lòng ghi lời xác nhận{example}.");
         }
 
+        var choices = SignerChoicesData(definition, form, request.Choices);
+        if (choices.IsFailure)
+        {
+            return choices.Error!;
+        }
+
         var normalized = NormalizeSignature(request.Image);
         if (normalized.IsFailure)
         {
@@ -146,13 +153,39 @@ public sealed class ConsentSigningService(
             requestContext.UserAgent,
             currentUser.UserId,
             clock.UtcNow,
-            statement);
+            statement,
+            choices.Value);
         formService.AddAudit(
             AuditActions.ConsentFormPatientSigned,
             form.Id,
             JsonSerializer.Serialize(new { decision = decision?.ToString(), signer = signature.Role.ToString() }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new PatientSignatureResultDto(decision, signature.SignedAtUtc);
+    }
+
+    /// <summary>
+    /// Nội dung phiếu kèm lựa chọn của người ký (câu <c>signerChoice</c> của mẫu, quyết định 105); <c>null</c> khi mẫu không có
+    /// câu nào như vậy (giữ nguyên nội dung đã trình ký). Lỗi trả về theo tên trường, kèm tên mẫu khi ký cả bộ.
+    /// </summary>
+    private static Result<string?> SignerChoicesData(
+        TemplateDefinition definition, ConsentForm form, IReadOnlyDictionary<string, string>? choices, string? templateName = null)
+    {
+        if (!definition.InputBlocks.Any(b => b.SignerChoice))
+        {
+            return (string?)null;
+        }
+
+        var evaluation = FormDataEvaluator.ApplySignerChoices(definition, FormDataEvaluator.ParseData(form.DataJson), choices);
+        var signerKeys = definition.InputBlocks.Where(b => b.SignerChoice).Select(b => b.Key!).ToHashSet(StringComparer.Ordinal);
+        var problems = evaluation.Errors.Where(e => signerKeys.Contains(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        if (problems.Count > 0)
+        {
+            var label = definition.InputBlocks.First(b => b.Key == problems.Keys.First()).Label;
+            var where = templateName is null ? string.Empty : $" (phiếu “{templateName}”)";
+            return Error.Validation("consent_forms.signer_choice_required", $"Vui lòng chọn: {label}{where}.", problems);
+        }
+
+        return evaluation.Data.ToJsonString();
     }
 
     /// <summary>
@@ -393,6 +426,7 @@ public sealed class ConsentSigningService(
         }
 
         var loaded = new List<(ConsentForm Form, TemplateSignatures? Signatures, string TemplateName)>(formIds.Count);
+        var choiceData = new Dictionary<Guid, string?>();
         foreach (var formId in formIds)
         {
             var form = await forms.GetByIdAsync(formId, cancellationToken).ConfigureAwait(false);
@@ -412,7 +446,16 @@ public sealed class ConsentSigningService(
             }
 
             var (template, version) = await formService.LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
-            loaded.Add((form, ConsentTemplateService.ReadDefinition(version).Signatures, template.Name));
+            var definition = ConsentTemplateService.ReadDefinition(version);
+            var formChoices = request.Choices is not null && request.Choices.TryGetValue(form.Id, out var given) ? given : null;
+            var data = SignerChoicesData(definition, form, formChoices, template.Name);
+            if (data.IsFailure)
+            {
+                return data.Error!;
+            }
+
+            choiceData[form.Id] = data.Value;
+            loaded.Add((form, definition.Signatures, template.Name));
         }
 
         if (loaded.Select(x => x.Form.BundleId).Distinct().Count() > 1)
@@ -469,7 +512,8 @@ public sealed class ConsentSigningService(
                 requestContext.UserAgent,
                 currentUser.UserId,
                 now,
-                signatures?.Statement is not null ? statement : null);
+                signatures?.Statement is not null ? statement : null,
+                choiceData[form.Id]);
             formService.AddAudit(
                 AuditActions.ConsentFormPatientSigned,
                 form.Id,
