@@ -214,3 +214,18 @@ body {
 .attendance-day-off > td {
   background: #fafafa;
 }
+
+/* Watermark trên màn hình (quyết định 115): phủ cả màn hình, nằm trên hộp thoại, menu thả xuống nhưng không chặn bấm, không in ra. */
+.screen-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+
+@media print {
+  .screen-watermark {
+    display: none;
+  }
+}

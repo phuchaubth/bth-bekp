@@ -902,6 +902,28 @@ internal sealed class InMemoryDocumentStore : IDocumentStore
     public void Tamper(string key) => Files[key] = [.. Files[key], 0x20];
 }
 
+/// <summary>
+/// Watermark giả (quyết định 115): ghi lại watermark được yêu cầu, trả PDF gốc nối thêm một dòng ghi các dòng chữ và mã băm gốc;
+/// <see cref="Fail"/> giả lập PDF không đọc được.
+/// </summary>
+internal sealed class RecordingPdfWatermarker : IPdfWatermarker
+{
+    public List<PdfWatermark> Applied { get; } = [];
+
+    public bool Fail { get; set; }
+
+    public byte[] Apply(byte[] pdf, PdfWatermark watermark)
+    {
+        if (Fail)
+        {
+            throw new PdfWatermarkException("PDF hỏng (giả lập).");
+        }
+
+        Applied.Add(watermark);
+        return [.. pdf, .. Encoding.UTF8.GetBytes($"\n% {string.Join(" | ", watermark.Lines)} /ConsentSignedPdfSha256 ({watermark.SourceSha256})")];
+    }
+}
+
 /// <summary>Ghi lại nội dung được yêu cầu in, trả về PDF giả.</summary>
 internal sealed class RecordingPdfRenderer : IConsentPdfRenderer
 {

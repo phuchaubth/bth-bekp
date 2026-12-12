@@ -15,6 +15,7 @@ import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner
 import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
+import { ScreenWatermark } from './ScreenWatermark'
 import { APP_TITLE, Sidebar } from './Sidebar'
 import { usePushMessages } from './usePushMessages'
 
@@ -244,6 +245,8 @@ export function AppLayout() {
           Dữ liệu minh họa là dữ liệu giả lập. Không nhập thông tin người bệnh thật trên môi trường thử nghiệm.
         </Footer>
       </Layout>
+      {/* Quyết định 115: watermark người đang đăng nhập và giờ hiện tại trên mọi trang có menu. */}
+      <ScreenWatermark />
     </Layout>
   )
 }

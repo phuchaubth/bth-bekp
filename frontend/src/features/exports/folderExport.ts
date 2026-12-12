@@ -3,9 +3,10 @@ import { errorMessage } from '../../utils/formErrors'
 /**
  * Ghi PDF phiếu đã ký vào một thư mục trên máy người dùng (quyết định 113) bằng File System Access API: chỉ Chrome, Edge trên máy tính
  * có hàm chọn thư mục để ghi, và chỉ trên trang https. Mỗi mẫu phiếu một thư mục con đặt tên theo mã mẫu, chưa có thì tự tạo; các phiếu
- * cùng mẫu chung thư mục đó (quyết định 114). Không bao giờ ghi đè file đã có: phiếu đã có trong thư mục con (cùng nội dung) thì bỏ qua;
- * tên đã có file khác thì thêm _2, _3… trước đuôi .pdf. Nhờ vậy xuất lại cùng khoảng ngày nhiều lần không sinh file trùng. Ghi xong
- * (hoặc thấy đúng file đã có) thì báo máy chủ ghi nhận phiếu đã xuất, kèm nơi ghi.
+ * cùng mẫu chung thư mục đó (quyết định 114). Không bao giờ ghi đè file đã có: phiếu đã có file trong thư mục con thì bỏ qua; tên đã có
+ * file khác thì thêm _2, _3… trước đuôi .pdf. Nhờ vậy xuất lại cùng khoảng ngày nhiều lần không sinh file trùng. Ghi xong (hoặc thấy
+ * file của phiếu đã có) thì báo máy chủ ghi nhận phiếu đã xuất, kèm nơi ghi. PDF tải về có watermark người xuất, thời điểm xuất
+ * (quyết định 115) nên mỗi lần xuất khác nội dung: file của phiếu nhận ra bằng mã băm PDF đã ký ghi trong file (`pdfIdentity`).
  */
 
 interface DirectoryPickerWindow {
@@ -63,8 +64,29 @@ export const MaxCandidates = 100
 
 /** Mã băm SHA-256 (chữ thường) của nội dung file. */
 export async function sha256Hex(data: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await data.arrayBuffer())
+  return hexDigest(await data.arrayBuffer())
+}
+
+async function hexDigest(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Mã băm PDF đã ký mà máy chủ ghi vào thông tin file khi đóng watermark (quyết định 115), dạng chữ, không nén. */
+const signedHashMarker = /\/ConsentSignedPdfSha256\s*\(([0-9a-fA-F]{64})\)/g
+
+/**
+ * Mã nhận dạng PDF của một phiếu, để so với `sha256` của phiếu: PDF có watermark (quyết định 115) khác nội dung PDF đã ký nhưng mang
+ * mã băm của PDF đã ký trong thông tin file (lấy giá trị cuối nếu có nhiều); file không có (xuất trước quyết định 115, chưa có
+ * watermark) thì là mã băm SHA-256 của cả file, cũng bằng mã băm PDF đã ký.
+ */
+export async function pdfIdentity(data: Blob): Promise<string> {
+  const bytes = await data.arrayBuffer()
+  let marked: string | null = null
+  for (const match of new TextDecoder('latin1').decode(bytes).matchAll(signedHashMarker)) {
+    marked = match[1]
+  }
+  return marked ? marked.toLowerCase() : hexDigest(bytes)
 }
 
 /** Tên thứ `n` của một file: 1 là tên theo quy tắc, sau đó thêm _2, _3… trước đuôi .pdf. */
@@ -96,8 +118,12 @@ function describeError(error: unknown): string {
   return errorMessage(error)
 }
 
-/** Mã băm của file đã có trong thư mục; null: chưa có file tên này. */
-async function existingHash(folder: FileSystemDirectoryHandle, name: string, hash: (data: Blob) => Promise<string>): Promise<string | null> {
+/** Mã nhận dạng của file đã có trong thư mục; null: chưa có file tên này. */
+async function existingIdentity(
+  folder: FileSystemDirectoryHandle,
+  name: string,
+  identify: (data: Blob) => Promise<string>,
+): Promise<string | null> {
   let handle: FileSystemFileHandle
   try {
     handle = await folder.getFileHandle(name)
@@ -107,7 +133,7 @@ async function existingHash(folder: FileSystemDirectoryHandle, name: string, has
     }
     throw error
   }
-  return hash(await handle.getFile())
+  return identify(await handle.getFile())
 }
 
 async function writeFile(folder: FileSystemDirectoryHandle, name: string, content: Blob): Promise<void> {
@@ -122,16 +148,16 @@ async function writeFile(folder: FileSystemDirectoryHandle, name: string, conten
   }
 }
 
-/** Những gì một lượt xuất nhớ để không mở lại: thư mục con đã mở, mã băm các file đã gặp. */
+/** Những gì một lượt xuất nhớ để không mở lại: thư mục con đã mở, mã nhận dạng các file đã gặp. */
 interface ExportSession {
   root: FileSystemDirectoryHandle
   /** Mã mẫu (chữ thường) → thư mục con. */
   folders: Map<string, FileSystemDirectoryHandle>
-  /** `thư mục\tên file` (chữ thường) → mã băm nội dung: không đọc lại file vừa ghi. */
+  /** `thư mục\tên file` (chữ thường) → mã nhận dạng file (mã băm PDF đã ký của phiếu): không đọc lại file vừa ghi. */
   known: Map<string, string>
   download: (formId: string) => Promise<Blob>
   mark: (formId: string, path: string) => Promise<void>
-  hash: (data: Blob) => Promise<string>
+  identify: (data: Blob) => Promise<string>
 }
 
 /** Thư mục con của một mẫu trong thư mục đã chọn; chưa có thì tạo. Tên thư mục trên Windows không phân biệt hoa thường. */
@@ -191,7 +217,7 @@ async function exportOne(session: ExportSession, job: FolderExportJob): Promise<
     const name = candidateName(job.fileName, n)
     // Tên file trên Windows không phân biệt hoa thường.
     const key = `${folderKey}\\${name.toLocaleLowerCase('vi')}`
-    const current = session.known.has(key) ? (session.known.get(key) ?? null) : await existingHash(folder, name, session.hash)
+    const current = session.known.has(key) ? (session.known.get(key) ?? null) : await existingIdentity(folder, name, session.identify)
     if (current === job.sha256) {
       session.known.set(key, current)
       return recordExport(session, result('exists', name))
@@ -201,7 +227,7 @@ async function exportOne(session: ExportSession, job: FolderExportJob): Promise<
       continue
     }
     const content = await session.download(job.formId)
-    if ((await session.hash(content)) !== job.sha256) {
+    if ((await session.identify(content)) !== job.sha256) {
       return result('failed', null, 'File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.')
     }
     await writeFile(folder, name, content)
@@ -216,8 +242,8 @@ async function exportOne(session: ExportSession, job: FolderExportJob): Promise<
 
 /**
  * Ghi lần lượt từng phiếu vào thư mục con theo mẫu của thư mục đã chọn: tìm tên trống (hoặc file đã có của chính phiếu đó, so bằng mã
- * băm), tải PDF đã ký, kiểm tra mã băm rồi ghi, rồi báo máy chủ ghi nhận (`mark`). `onResult` báo kết quả từng phiếu ngay khi xong;
- * `shouldStop` được hỏi trước mỗi phiếu (người dùng bấm dừng).
+ * nhận dạng `identify`), tải PDF (có watermark), kiểm tra đúng phiếu rồi ghi, rồi báo máy chủ ghi nhận (`mark`). `onResult` báo kết
+ * quả từng phiếu ngay khi xong; `shouldStop` được hỏi trước mỗi phiếu (người dùng bấm dừng).
  */
 export async function exportToFolder(
   root: FileSystemDirectoryHandle,
@@ -226,9 +252,9 @@ export async function exportToFolder(
   mark: (formId: string, path: string) => Promise<void>,
   onResult: (result: FolderExportResult) => void,
   shouldStop: () => boolean = () => false,
-  hash: (data: Blob) => Promise<string> = sha256Hex,
+  identify: (data: Blob) => Promise<string> = pdfIdentity,
 ): Promise<FolderExportRun> {
-  const session: ExportSession = { root, folders: new Map(), known: new Map(), download, mark, hash }
+  const session: ExportSession = { root, folders: new Map(), known: new Map(), download, mark, identify }
   const results: FolderExportResult[] = []
   for (const job of jobs) {
     if (shouldStop()) {

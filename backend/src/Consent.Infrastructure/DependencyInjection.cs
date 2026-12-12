@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddSingleton<IFieldEncryptor, AesGcmFieldEncryptor>();
         services.AddSingleton<IBlindIndexer, HmacBlindIndexer>();
         services.AddSingleton<IConsentPdfRenderer, MigraDocConsentPdfRenderer>();
+        services.AddSingleton<Application.Exports.IPdfWatermarker, PdfSharpWatermarker>();
         services.AddSingleton<INursingReportPdfRenderer, MigraDocNursingReportPdfRenderer>();
         services.AddSingleton<INursingSummaryWorkbookWriter, XlsxNursingSummaryWriter>();
         services.AddSingleton<ILeaveFormWorkbookWriter, XlsxLeaveFormWriter>();

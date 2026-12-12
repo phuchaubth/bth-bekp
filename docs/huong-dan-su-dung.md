@@ -158,6 +158,13 @@ Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở 
 
 *Hình 1.5. Menu trên điện thoại: bấm ☰ ở góc trên bên trái, chọn mục cần mở. Bấm × hoặc chạm ra ngoài menu để đóng.*
 
+**Watermark trên màn hình (quyết định 115).** Mọi trang có menu (và màn hình theo dõi kết quả nguy cấp tại khoa, mục 12.7) hiện mờ, nghiêng, lặp khắp màn hình dòng **Họ tên · tên đăng nhập** của người đang đăng nhập và ngày giờ hiện tại (tự cập nhật mỗi 30 giây). Nhờ vậy ảnh chụp hay ảnh quay màn hình luôn cho biết ai đang xem và lúc nào. Watermark nằm trên nội dung nhưng không cản thao tác: bấm, gõ, cuộn, chọn chữ như bình thường. Watermark không có khi in trang. Các màn hình sau không có watermark:
+
+- trang **Đăng nhập** và **Đổi mật khẩu lần đầu** (chưa vào phần mềm);
+- máy **kiosk** và trang người bệnh ký (người bệnh tự thao tác);
+- màn hình hiện **mã QR** để quét: trạm điểm danh, màn hình phòng họp, trang chiếu mã điểm danh họp (watermark có thể làm khó quét mã);
+- trang **in** (tem nhãn tài sản, biên bản in A4).
+
 ### 1.4. Trang Tổng quan
 
 Trang **Tổng quan** mở ra ngay sau khi đăng nhập. Muốn quay lại trang này, bấm **Tổng quan** trên menu hoặc bấm tên phần mềm ở góc trên bên trái.
@@ -1138,11 +1145,12 @@ Lưu ý:
 - Ghi file xong mà không ghi nhận được trạng thái đã xuất (ví dụ mất mạng) thì phiếu báo **Lỗi**, lý do bắt đầu bằng *"Đã ghi file…"*: xuất lại phiếu đó vào cùng thư mục để ghi nhận, file đã có không bị ghi thêm.
 - Thư mục đã chọn có sẵn một **file** (không phải thư mục) trùng tên mã mẫu thì không tạo được thư mục con của mẫu đó: phiếu báo **Lỗi**; đổi tên hoặc chuyển file đó đi rồi xuất lại.
 - Phiếu xuất bằng bản phần mềm trước quyết định 114 (file nằm ngay trong thư mục đã chọn, chưa có thư mục con) chưa được ghi nhận nên hiện **Chưa xuất**. Xuất lại thì file ghi vào thư mục con theo mã mẫu; file cũ ở ngoài vẫn còn, xóa tay nếu không cần.
-- Phần mềm không ghi đè file nào trong thư mục. Phiếu đã có file cùng nội dung trong thư mục con của mẫu (lần xuất trước) thì bỏ qua, nên xuất lại cùng khoảng ngày vào cùng thư mục không sinh file thừa; xuất lại vào **thư mục khác** thì có thêm một bản file. Tên file đã có file khác trong cùng thư mục con (ví dụ hai phiếu cùng mẫu, cùng lượt tiếp nhận khi dùng quy tắc mặc định) thì thêm **_2**, **_3**… vào cuối tên; bảng đánh dấu **Trùng tên** cho các phiếu này trước khi xuất.
+- Phần mềm không ghi đè file nào trong thư mục. Phiếu đã có file của chính phiếu đó trong thư mục con của mẫu (lần xuất trước) thì bỏ qua, nên xuất lại cùng khoảng ngày vào cùng thư mục không sinh file thừa; xuất lại vào **thư mục khác** thì có thêm một bản file. Tên file đã có file khác trong cùng thư mục con (ví dụ hai phiếu cùng mẫu, cùng lượt tiếp nhận khi dùng quy tắc mặc định) thì thêm **_2**, **_3**… vào cuối tên; bảng đánh dấu **Trùng tên** cho các phiếu này trước khi xuất.
 - Phiếu thiếu thông tin để đặt tên (ví dụ chưa gắn lượt tiếp nhận, người bệnh chưa có mã y tế) hiện **Không xuất được** kèm lý do và không chọn được. Bổ sung thông tin cho phiếu hoặc đổi quy tắc đặt tên.
 - Mỗi lần trang hiện tối đa 500 phiếu (phiếu hoàn tất sớm hơn trước). Nhiều hơn thì trang báo: thu hẹp khoảng ngày hoặc lọc theo mẫu, khoa. Với lọc **Chưa xuất**, xuất xong 500 phiếu đầu thì bảng tự hiện các phiếu chưa xuất tiếp theo.
 - Nút tải ở cuối dòng tải riêng một file về thư mục tải xuống của trình duyệt (dùng được trên mọi trình duyệt).
-- Trước khi ghi, phần mềm so mã băm SHA-256 của file tải về với PDF đã ký lưu trên máy chủ. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
+- Mỗi file xuất (cả tải riêng) là PDF đã ký của phiếu **có đóng watermark** (quyết định 115): trên mọi trang có dòng chữ mờ, nghiêng, lặp khắp trang **Họ tên · tên đăng nhập** của người xuất và **Xuất PDF ngày giờ** (giờ Việt Nam). Nội dung, chữ ký trên phiếu vẫn đọc rõ. PDF đã ký lưu trên máy chủ không đổi; xem, tải phiếu ở trang chi tiết phiếu không có watermark xuất.
+- Trước khi ghi, phần mềm kiểm tra file tải về đúng là PDF đã ký của phiếu (so mã băm SHA-256 của PDF đã ký lưu trên máy chủ, ghi kèm trong file). Nhờ vậy file đã xuất trước đây, dù có watermark của người khác, lúc khác, hay xuất bằng bản phần mềm trước quyết định 115 (chưa có watermark), vẫn được nhận là **Đã có trong thư mục** và không ghi thêm bản mới. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
 
 **Quy tắc đặt tên file.** Dòng **Quy tắc đặt tên** ở đầu trang cho biết quy tắc đang dùng và tên file ví dụ. Người có quyền cấu hình hệ thống (mặc định là quản trị hệ thống) bấm **Sửa quy tắc**:

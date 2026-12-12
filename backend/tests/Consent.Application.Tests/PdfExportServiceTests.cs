@@ -153,7 +153,8 @@ public sealed class PdfExportServiceTests
             .ToList();
         var stub = new StubPdfExportRepository(records);
         var service = new PdfExportService(
-            s.Service, stub, new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
+            s.Service, stub, new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents, new InMemoryUserRepository(s.Ctx.Store),
+            s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(Exported: false), Ct)).Value;
 
@@ -163,20 +164,71 @@ public sealed class PdfExportServiceTests
     }
 
     [Fact]
-    public async Task GetFile_ReturnsTheSignedPdf_WithTheRuleName_AndRecordsTheExport()
+    public async Task GetFile_ReturnsTheSignedPdf_WithAWatermark_AndTheRuleName_AndRecordsTheExport()
+    {
+        var s = Scenario();
+        var form = await CompletedCk01(s);
+        var exporter = LogInAsExporter(s, s.Kkb);
+        var auditsBefore = s.Ctx.Store.AuditLogs.Count;
+        var signed = await s.Ctx.Documents.ReadAsync(form.SignedPdfKey!, Ct);
+        // 17:05 giờ UTC là 00:05 sáng hôm sau ở Việt Nam.
+        s.Ctx.Clock.UtcNow = new DateTimeOffset(2026, 11, 11, 17, 5, 0, TimeSpan.Zero);
+
+        var file = (await s.Ctx.CreatePdfExportService().GetFileAsync(form.Id, Ct)).Value;
+
+        Assert.Equal("TN-0001-BN000125.pdf", file.FileName);
+        Assert.Equal(form.SignedPdfSha256, Convert.ToHexStringLower(SHA256.HashData(signed)));
+        var watermark = Assert.Single(s.Ctx.Watermarker.Applied);
+        Assert.Equal([$"{exporter.FullName} · {exporter.UserName}", "Xuất PDF 12/11/2026 00:05"], watermark.Lines);
+        Assert.Equal(form.SignedPdfSha256, watermark.SourceSha256);
+        // File trả về là PDF đã ký đã đóng watermark (watermark giả nối thêm vào cuối PDF gốc).
+        Assert.NotEqual(signed, file.Content);
+        Assert.True(file.Content.AsSpan().StartsWith(signed));
+        var audit = Assert.Single(s.Ctx.Store.AuditLogs.Skip(auditsBefore));
+        Assert.Equal((AuditActions.ConsentFormPdfExported, form.Id.ToString()), (audit.Action, audit.EntityId));
+        Assert.Contains("TN-0001-BN000125.pdf", audit.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetFile_WhenTheWatermarkCannotBeApplied_IsAConflict_AndNothingIsRecorded()
     {
         var s = Scenario();
         var form = await CompletedCk01(s);
         LogInAsExporter(s, s.Kkb);
         var auditsBefore = s.Ctx.Store.AuditLogs.Count;
+        s.Ctx.Watermarker.Fail = true;
 
-        var file = (await s.Ctx.CreatePdfExportService().GetFileAsync(form.Id, Ct)).Value;
+        var result = await s.Ctx.CreatePdfExportService().GetFileAsync(form.Id, Ct);
 
-        Assert.Equal("TN-0001-BN000125.pdf", file.FileName);
-        Assert.Equal(form.SignedPdfSha256, Convert.ToHexStringLower(SHA256.HashData(file.Content)));
-        var audit = Assert.Single(s.Ctx.Store.AuditLogs.Skip(auditsBefore));
-        Assert.Equal((AuditActions.ConsentFormPdfExported, form.Id.ToString()), (audit.Action, audit.EntityId));
-        Assert.Contains("TN-0001-BN000125.pdf", audit.Details, StringComparison.Ordinal);
+        Assert.Equal((ErrorType.Conflict, "pdf_export.watermark_failed"), (result.Error!.Type, result.Error.Code));
+        Assert.Equal(auditsBefore, s.Ctx.Store.AuditLogs.Count);
+    }
+
+    [Fact]
+    public async Task GetFile_NeedsASignedInUser()
+    {
+        var s = Scenario();
+        var form = await CompletedCk01(s);
+        LogInAsExporter(s, s.Kkb);
+        s.Ctx.CurrentUser.UserId = null;
+
+        var result = await s.Ctx.CreatePdfExportService().GetFileAsync(form.Id, Ct);
+
+        Assert.Equal(ErrorType.Unauthorized, result.Error!.Type);
+        Assert.Empty(s.Ctx.Watermarker.Applied);
+    }
+
+    [Theory]
+    [InlineData(" Báo cáo Demo ", " baocao.demo ", 3, 5, "Báo cáo Demo · baocao.demo", "Xuất PDF 12/12/2026 10:05")]
+    [InlineData("Nguyễn Thị Giả Lập", "nv.gialap", 17, 0, "Nguyễn Thị Giả Lập · nv.gialap", "Xuất PDF 13/12/2026 00:00")]
+    public void Watermark_ShowsWhoExported_AndWhen_InVietnamTime(
+        string fullName, string userName, int utcHour, int utcMinute, string firstLine, string secondLine)
+    {
+        var watermark = PdfWatermark.ForExport(
+            fullName, userName, new DateTimeOffset(2026, 12, 12, utcHour, utcMinute, 0, TimeSpan.Zero), "ab12");
+
+        Assert.Equal([firstLine, secondLine], watermark.Lines);
+        Assert.Equal("ab12", watermark.SourceSha256);
     }
 
     [Fact]
@@ -217,6 +269,7 @@ public sealed class PdfExportServiceTests
         Assert.Equal("consent_forms.signed_pdf_unavailable", tamperedFile.Error!.Code);
         Assert.Equal("pdf_export.not_signed", draftFile.Error!.Code);
         Assert.Equal(auditsBefore, s.Ctx.Store.AuditLogs.Count);
+        Assert.Empty(s.Ctx.Watermarker.Applied);
     }
 
     [Fact]
@@ -366,8 +419,8 @@ public sealed class PdfExportServiceTests
                 s.Ctx.Clock.UtcNow, "TN-" + n, "ab"))
             .ToList();
         var service = new PdfExportService(
-            s.Service, new StubPdfExportRepository(records), new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents, s.Ctx.Store,
-            s.Ctx.Clock, s.Ctx.CurrentUser);
+            s.Service, new StubPdfExportRepository(records), new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
+            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(), Ct)).Value;
 

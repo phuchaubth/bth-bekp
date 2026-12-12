@@ -61,6 +61,9 @@ internal sealed class AppTestContext
 
     public FakeCurrentUser CurrentUser { get; } = new();
 
+    /// <summary>Watermark giả của PDF xuất (quyết định 115).</summary>
+    public RecordingPdfWatermarker Watermarker { get; } = new();
+
     public AuthOptions Options { get; }
 
     public StubHisGateway His { get; } = new();
@@ -800,6 +803,8 @@ internal sealed class AppTestContext
         new InMemoryPdfExportRepository(Store),
         new InMemorySystemSettingRepository(Store),
         Documents,
+        new InMemoryUserRepository(Store),
+        Watermarker,
         Store,
         Clock,
         CurrentUser);

@@ -1552,6 +1552,14 @@ Trang *Xuất PDF* (mục 5.51) ghi nhớ phiếu nào đã xuất ra thư mục
 - **Quyền, nhật ký:** như mục 5.51 (quyền *Xuất dữ liệu*, phạm vi khoa). Việc ghi nhận đã xuất không ghi thêm nhật ký: mỗi file tải về để ghi đã có dòng `ConsentForms.PdfExported`.
 - **Xóa dữ liệu chạy thử** (mục 5.11) xóa cả trạng thái đã xuất của các phiếu chạy thử; file đã xuất trên máy người dùng không bị đụng tới.
 
+### 5.53. Watermark trên PDF xuất và trên màn hình (quyết định 115)
+
+- **PDF xuất:** file tải ở trang *Xuất PDF* (xuất ra thư mục và nút tải từng file, mục 5.51) là PDF đã ký của phiếu, được máy chủ đóng watermark lên mọi trang lúc tải: chữ xám mờ, nghiêng, lặp khắp trang, ghi **họ tên · tên đăng nhập** của người xuất và **Xuất PDF ngày giờ** (giờ Việt Nam). PDF đã ký lưu trên máy chủ không đổi. Các PDF khác không có watermark này: xem, tải phiếu ở trang chi tiết phiếu, báo cáo, biên bản họp (bản ký số không được sửa).
+- **Nhận ra file đã xuất:** file có watermark ghi kèm mã băm SHA-256 của PDF đã ký trong thông tin tài liệu, nên trình duyệt vẫn nhận ra file đã có trong thư mục (của người khác, lúc khác, hay file xuất bằng gói trước, chưa có watermark) và không ghi thêm bản mới.
+- **Màn hình:** mọi trang có menu và màn hình theo dõi kết quả nguy cấp tại khoa (mục 5.14) hiện watermark mờ **họ tên · tên đăng nhập** và ngày giờ (cập nhật mỗi 30 giây), không cản thao tác, không in ra. Không có watermark ở: trang đăng nhập, đổi mật khẩu lần đầu, kiosk, trang người bệnh ký, màn hình có mã QR (trạm điểm danh, màn hình phòng họp, chiếu mã điểm danh họp) và trang in (tem nhãn tài sản, biên bản in A4).
+- **Cập nhật:** không có migration, **không có cấu hình mới**; cài gói như thường lệ (mục 5.10). Phông chữ của watermark nhúng sẵn trong phần mềm (cùng phông của PDF phiếu), máy chủ không cần cài thêm.
+- **Khi lỗi:** không đóng được watermark (ví dụ file PDF đã ký bị hỏng) thì phiếu báo lỗi *"Không đóng được watermark lên PDF đã ký của phiếu. Hãy báo quản trị hệ thống."*: không có file, không ghi nhật ký xuất, phiếu vẫn là chưa xuất.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

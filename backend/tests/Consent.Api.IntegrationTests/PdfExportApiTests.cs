@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Microsoft.Data.SqlClient;
+using PdfSharp.Pdf.IO;
 
 namespace Consent.Api.IntegrationTests;
 
@@ -148,7 +151,16 @@ public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("application/pdf", file.Content.Headers.ContentType!.MediaType);
         Assert.Equal($"{EncounterNo}-{PatientCode}.pdf", file.Content.Headers.ContentDisposition!.FileName?.Trim('"'));
         Assert.True(file.Headers.CacheControl!.NoStore);
-        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(await file.Content.ReadAsByteArrayAsync())));
+        // Quyết định 115: file xuất là PDF đã ký được đóng watermark người xuất, nên khác bản lưu; mã băm của
+        // bản đã ký đi kèm trong thông tin PDF để trình duyệt nhận ra file đã có trong thư mục.
+        var content = await file.Content.ReadAsByteArrayAsync();
+        Assert.NotEqual(sha256, Convert.ToHexStringLower(SHA256.HashData(content)));
+        var marker = Regex.Matches(Encoding.Latin1.GetString(content), @"/ConsentSignedPdfSha256\s*\(([0-9a-f]{64})\)");
+        Assert.Equal(sha256, Assert.Single(marker).Groups[1].Value);
+        using (var stamped = PdfReader.Open(new MemoryStream(content), PdfDocumentOpenMode.Import))
+        {
+            Assert.True(stamped.PageCount >= 1);
+        }
         var details = (string?)await ScalarAsync(
             "SELECT Details FROM AuditLogs WHERE Action = 'ConsentForms.PdfExported' AND EntityId = @id", formId);
         Assert.Contains($"{EncounterNo}-{PatientCode}.pdf", details, StringComparison.Ordinal);

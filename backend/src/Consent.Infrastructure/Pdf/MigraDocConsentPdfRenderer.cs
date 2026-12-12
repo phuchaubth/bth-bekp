@@ -154,7 +154,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         return minSize;
     }
 
-    private static void EnsureFontResolver()
+    internal static void EnsureFontResolver()
     {
         lock (FontGate)
         {

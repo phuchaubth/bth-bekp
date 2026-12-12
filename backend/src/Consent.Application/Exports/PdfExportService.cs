@@ -15,13 +15,16 @@ namespace Consent.Application.Exports;
 /// EMR của quyết định 111). Máy chủ chỉ liệt kê phiếu hoàn tất kèm tên file và trả từng PDF đã ký (kiểm tra mã băm, ghi nhật ký mỗi
 /// phiếu); trình duyệt ghi file vào thư mục người dùng chọn trên máy của họ, mỗi mẫu phiếu một thư mục con đặt tên theo mã mẫu, không
 /// ghi đè file đã có, rồi báo lại để máy chủ ghi nhận phiếu đã xuất (quyết định 114: lọc phiếu chưa xuất, cảnh báo khi xuất lại).
-/// Người dùng chỉ xuất được phiếu trong phạm vi khoa của mình như khi xem phiếu.
+/// Người dùng chỉ xuất được phiếu trong phạm vi khoa của mình như khi xem phiếu. PDF xuất ra được đóng watermark ghi người xuất và
+/// thời điểm xuất (quyết định 115); PDF đã ký lưu trên máy chủ giữ nguyên.
 /// </summary>
 public sealed class PdfExportService(
     ConsentFormService formService,
     IPdfExportRepository exports,
     ISystemSettingRepository settings,
     IDocumentStore documents,
+    IUserRepository users,
+    IPdfWatermarker watermarker,
     IUnitOfWork unitOfWork,
     IClock clock,
     ICurrentUser currentUser)
@@ -40,6 +43,9 @@ public sealed class PdfExportService(
     private static readonly Error SignedPdfUnavailable = Error.Conflict(
         "consent_forms.signed_pdf_unavailable",
         "Không đọc được PDF đã ký hoặc file không khớp mã băm (có thể đã bị sửa). Hãy báo quản trị hệ thống.");
+
+    private static readonly Error WatermarkFailed = Error.Conflict(
+        "pdf_export.watermark_failed", "Không đóng được watermark lên PDF đã ký của phiếu. Hãy báo quản trị hệ thống.");
 
     public async Task<PdfFileNameRuleDto> GetRuleAsync(CancellationToken cancellationToken)
     {
@@ -114,10 +120,19 @@ public sealed class PdfExportService(
 
     /// <summary>
     /// PDF đã ký của một phiếu để ghi vào thư mục, tên file theo quy tắc. Chỉ phiếu hoàn tất trong phạm vi người dùng; file phải khớp
-    /// mã băm lưu lúc hoàn tất. Mỗi lần tải được ghi nhật ký kèm tên file.
+    /// mã băm lưu lúc hoàn tất. File trả về được đóng watermark (họ tên, tên đăng nhập của người xuất, thời điểm xuất) trên mọi trang,
+    /// mang mã băm của PDF đã ký trong thông tin file (quyết định 115). Mỗi lần tải được ghi nhật ký kèm tên file.
     /// </summary>
     public async Task<Result<ConsentPdfFile>> GetFileAsync(Guid formId, CancellationToken cancellationToken)
     {
+        var exporter = currentUser.UserId is { } userId
+            ? await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (exporter is null)
+        {
+            return Error.Unauthorized("auth.required", "Vui lòng đăng nhập.");
+        }
+
         var form = await formService.LoadInScopeAsync(formId, cancellationToken).ConfigureAwait(false);
         if (form is null)
         {
@@ -157,9 +172,20 @@ public sealed class PdfExportService(
             return SignedPdfUnavailable;
         }
 
+        byte[] stamped;
+        try
+        {
+            stamped = watermarker.Apply(
+                content, PdfWatermark.ForExport(exporter.FullName, exporter.UserName, clock.UtcNow, form.SignedPdfSha256!));
+        }
+        catch (PdfWatermarkException)
+        {
+            return WatermarkFailed;
+        }
+
         formService.AddAudit(AuditActions.ConsentFormPdfExported, form.Id, JsonSerializer.Serialize(new { fileName }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new ConsentPdfFile(content, fileName);
+        return new ConsentPdfFile(stamped, fileName);
     }
 
     /// <summary>

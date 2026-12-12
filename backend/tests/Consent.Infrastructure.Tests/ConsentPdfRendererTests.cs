@@ -64,7 +64,7 @@ public sealed class ConsentPdfRendererTests
         },
     };
 
-    private static ConsentPdfDocument Document(string code, bool representative, bool isFinal, string? examType = null)
+    internal static ConsentPdfDocument Document(string code, bool representative, bool isFinal, string? examType = null)
     {
         var definition = TemplateDefinitionValidator.Parse(SampleConsentTemplates.All.Single(t => t.Code == code).ContentJson).Definition!;
         var data = SampleData(code);

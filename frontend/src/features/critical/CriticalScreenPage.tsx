@@ -16,6 +16,7 @@ import { accountDepartments } from '../../api/auth'
 import { useCriticalAlerts, useCriticalSettings, type CriticalAlertItem, type CriticalAlerts } from '../../api/critical'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
+import { ScreenWatermark } from '../../components/layout/ScreenWatermark'
 import {
   clockState,
   countdownText,
@@ -454,6 +455,8 @@ export function CriticalScreenPage() {
           </div>
         </div>
       )}
+      {/* Quyết định 115: màn hình có tên người bệnh nên cũng có watermark (tài khoản màn hình, giờ hiện tại). */}
+      <ScreenWatermark tone="dark" />
     </main>
   )
 }

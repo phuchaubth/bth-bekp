@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/http'
 import { FakeFolder } from '../../test/fakeFolder'
-import { candidateName, canPickFolder, exportToFolder, sha256Hex, type FolderExportJob, type FolderExportResult } from './folderExport'
+import {
+  candidateName,
+  canPickFolder,
+  exportToFolder,
+  pdfIdentity,
+  sha256Hex,
+  type FolderExportJob,
+  type FolderExportResult,
+} from './folderExport'
 
-// "Mã băm" trong test là chính nội dung file (hàm băm được truyền vào), để dễ đọc.
-const hash = (data: Blob) => data.text()
+// "Mã nhận dạng" của file trong test là chính nội dung file (hàm nhận dạng được truyền vào), để dễ đọc.
+const identify = (data: Blob) => data.text()
 const job = (formId: string, fileName: string, folder = 'CK-01'): FolderExportJob => ({ formId, folder, fileName, sha256: `pdf-${formId}` })
 
 interface RunOptions {
@@ -17,7 +25,7 @@ function run(folder: FakeFolder, jobs: FolderExportJob[], options: RunOptions = 
   const download = vi.fn(options.download ?? (async (formId: string) => new Blob([`pdf-${formId}`])))
   const mark = vi.fn(options.mark ?? (async () => undefined))
   const reported: FolderExportResult[] = []
-  const promise = exportToFolder(folder.handle, jobs, download, mark, (result) => reported.push(result), options.shouldStop, hash)
+  const promise = exportToFolder(folder.handle, jobs, download, mark, (result) => reported.push(result), options.shouldStop, identify)
   return { download, mark, reported, promise }
 }
 
@@ -221,6 +229,59 @@ describe('Xuất PDF ra thư mục (quyết định 113, 114)', () => {
 
   it('mã băm SHA-256 chữ thường của nội dung file', async () => {
     expect(await sha256Hex(new Blob(['abc']))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  })
+})
+
+describe('PDF có watermark (quyết định 115)', () => {
+  /** PDF đã đóng watermark: nội dung khác nhau mỗi lần xuất, mang mã băm PDF đã ký trong thông tin file (máy chủ ghi). */
+  const watermarked = (signedSha256: string, who: string) => `%PDF-1.7 watermark ${who}\n/ConsentSignedPdfSha256 (${signedSha256})\n%%EOF`
+
+  it('mã nhận dạng: mã băm PDF đã ký ghi trong file (giá trị cuối, chữ thường); không có thì mã băm của cả file', async () => {
+    expect(await pdfIdentity(new Blob([watermarked('AB'.repeat(32), 'Báo cáo Demo')]))).toBe('ab'.repeat(32))
+    const twice = `/ConsentSignedPdfSha256 (${'1'.repeat(64)})\n/ConsentSignedPdfSha256(${'2'.repeat(64)})`
+    expect(await pdfIdentity(new Blob([twice]))).toBe('2'.repeat(64))
+    // PDF xuất trước quyết định 115 (chưa có watermark), hoặc mã sai độ dài: mã băm của cả file.
+    expect(await pdfIdentity(new Blob(['abc']))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    const short = `/ConsentSignedPdfSha256 (${'1'.repeat(63)})`
+    expect(await pdfIdentity(new Blob([short]))).toBe(await sha256Hex(new Blob([short])))
+  })
+
+  it('nhận ra file của phiếu đã có (có watermark của người khác, hoặc PDF gốc xuất trước đó), không tải, không ghi thêm; file tải về phải mang mã của phiếu', async () => {
+    const original = 'PDF đã ký của phiếu f-1 (xuất trước quyết định 115)'
+    const sha = { f1: await sha256Hex(new Blob([original])), f2: '2'.repeat(64), f3: '3'.repeat(64), f4: '4'.repeat(64) }
+    const folder = new FakeFolder({
+      'CK-01\\A.pdf': original,
+      'CK-01\\B.pdf': watermarked(sha.f2, 'người khác, hôm qua'),
+      // File của phiếu khác trùng tên.
+      'CK-01\\C.pdf': watermarked('9'.repeat(64), 'phiếu khác'),
+    })
+    const jobs: FolderExportJob[] = [
+      { formId: 'f-1', folder: 'CK-01', fileName: 'A.pdf', sha256: sha.f1 },
+      { formId: 'f-2', folder: 'CK-01', fileName: 'B.pdf', sha256: sha.f2 },
+      { formId: 'f-3', folder: 'CK-01', fileName: 'C.pdf', sha256: sha.f3 },
+      { formId: 'f-4', folder: 'CK-01', fileName: 'D.pdf', sha256: sha.f4 },
+    ]
+    // Máy chủ trả nhầm PDF của phiếu khác cho f-4.
+    const download = vi.fn(async (formId: string) => new Blob([watermarked(formId === 'f-3' ? sha.f3 : '5'.repeat(64), 'tôi, hôm nay')]))
+    const mark = vi.fn<(formId: string, path: string) => Promise<void>>(async () => undefined)
+
+    const outcome = await exportToFolder(folder.handle, jobs, download, mark, () => undefined)
+
+    expect(outcome.results.map((r) => [r.formId, r.outcome, r.fileName])).toEqual([
+      ['f-1', 'exists', 'A.pdf'],
+      ['f-2', 'exists', 'B.pdf'],
+      ['f-3', 'written', 'C_2.pdf'],
+      ['f-4', 'failed', null],
+    ])
+    expect(outcome.results[3].message).toBe('File tải về không khớp mã băm của PDF đã ký. Hãy báo quản trị hệ thống.')
+    expect(download.mock.calls.map(([formId]) => formId)).toEqual(['f-3', 'f-4'])
+    expect(mark.mock.calls.map(([formId]) => formId)).toEqual(['f-1', 'f-2', 'f-3'])
+    expect(folder.tree()).toEqual({
+      'CK-01\\A.pdf': original,
+      'CK-01\\B.pdf': watermarked(sha.f2, 'người khác, hôm qua'),
+      'CK-01\\C.pdf': watermarked('9'.repeat(64), 'phiếu khác'),
+      'CK-01\\C_2.pdf': watermarked(sha.f3, 'tôi, hôm nay'),
+    })
   })
 })
 

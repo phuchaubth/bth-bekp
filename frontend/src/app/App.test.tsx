@@ -102,6 +102,23 @@ describe('Đăng nhập và phiên làm việc', () => {
     expect(calls.find((c) => c.path === '/api/v1/auth/refresh')!.headers['X-Requested-With']).toBe('consent-web')
   })
 
+  it('watermark người đang đăng nhập trên các trang có menu, không còn khi đã đăng xuất (quyết định 115)', async () => {
+    mockApi(baseRoutes(session()))
+    renderApp('/')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Xin chào Bác sĩ Demo – Khoa Nội tổng hợp.')).toBeInTheDocument()
+    const overlay = document.querySelector<HTMLElement>('.screen-watermark')!
+    expect(overlay).toHaveAttribute('aria-hidden', 'true')
+    expect(decodeURIComponent(overlay.style.backgroundImage)).toContain('>Bác sĩ Demo · bacsi.demo</tspan>')
+
+    await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
+    await user.click(await screen.findByText('Đăng xuất'))
+
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
+    expect(document.querySelector('.screen-watermark')).toBeNull()
+  })
+
   it('bắt buộc đổi mật khẩu trước khi sử dụng', async () => {
     const { calls } = mockApi({
       ...baseRoutes(adminSession()),
