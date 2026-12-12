@@ -227,6 +227,38 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FormList_KeywordIsAName_MatchesEveryWord_InAnyOrder_WithOrWithoutAccents()
+    {
+        // Quyết định 116: tìm phiếu theo họ tên người bệnh (giả lập "Nguyễn Văn An (giả lập)"): mỗi chữ phải có trong họ tên,
+        // không cần liền nhau, thứ tự nào cũng được, gõ có dấu hay không dấu, thừa khoảng trắng vẫn ra.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var (_, created) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId = TemplateId(available, "CK-01") });
+        var formId = created.GetProperty("id").GetString();
+
+        async Task<JsonElement> SearchAsync(string keyword)
+        {
+            var (status, page) = await _client.SendJsonAsync(
+                HttpMethod.Get, $"/api/v1/consent-forms?pageSize=100&keyword={Uri.EscapeDataString(keyword)}", receptionist);
+            Assert.True(status == HttpStatusCode.OK, page.ToString());
+            return page;
+        }
+
+        foreach (var keyword in new[] { "Văn An", "an nguyen", "NGUYỄN   AN", "an Nguyễn văn" })
+        {
+            var found = await SearchAsync(keyword);
+            Assert.Contains(found.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+            Assert.All(found.GetProperty("items").EnumerateArray(), f => Assert.Equal(patientId, f.GetProperty("patientId").GetString()));
+        }
+
+        // Chữ "nguyen" có trong họ tên này nhưng "binh" thì không: không ra phiếu của người bệnh này.
+        var mixed = await SearchAsync("nguyen binh");
+        Assert.DoesNotContain(mixed.GetProperty("items").EnumerateArray(), f => f.GetProperty("id").GetString() == formId);
+    }
+
+    [Fact]
     public async Task AccountWithSeveralDepartments_SeesFormsOfEachOfThem()
     {
         var admin = await _client.LoginAsAdministratorAsync();

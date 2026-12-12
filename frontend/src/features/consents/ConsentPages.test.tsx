@@ -725,6 +725,22 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(screen.getByRole('searchbox', { name: 'Tìm phiếu' })).toHaveValue('')
   })
 
+  it('danh sách phiếu: tìm theo họ tên người bệnh, gõ không dấu, thứ tự nào cũng được (quyết định 116)', async () => {
+    const { calls } = mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms': page([listItem]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    const search = await screen.findByRole('searchbox', { name: 'Tìm phiếu' })
+    expect(search).toHaveAttribute('placeholder', 'Tìm theo họ tên, số CCCD, số phiếu, mã người bệnh')
+    await user.type(search, '  dung pham {Enter}')
+
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path === '/api/v1/consent-forms' && new URLSearchParams(c.search).get('keyword') === 'dung pham'),
+      ).toBe(true),
+    )
+  })
+
   it('chưa có chữ ký mẫu: phải ký vào khung, có chỗ đăng ký chữ ký mẫu', async () => {
     mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms/f-1': () => signedByPatient(true) })
     renderApp('/phieu-dong-thuan/f-1')

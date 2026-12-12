@@ -272,6 +272,8 @@ internal static class ConsentFormFilters
     /// <remarks>
     /// Từ khóa là số CCCD (12 chữ số) và có <paramref name="blindIndexer"/>: khớp cả người bệnh có số CCCD đó (qua chỉ mục mù,
     /// như tìm người bệnh) — nhân viên quét mã QR trên CCCD ở danh sách phiếu để ra phiếu của người bệnh (quyết định 110).
+    /// Tìm theo họ tên (quyết định 116): mỗi chữ của từ khóa phải có trong họ tên, không cần liền nhau, thứ tự nào cũng được
+    /// ("pham dung", "Dung Phạm" đều khớp "Phạm Thị Dung"); xét tối đa <see cref="MaxNameWords"/> chữ đầu.
     /// </remarks>
     public static IQueryable<ConsentForm> Apply(ConsentDbContext db, ConsentFormSearch query, IBlindIndexer? blindIndexer = null)
     {
@@ -316,15 +318,32 @@ internal static class ConsentFormFilters
         if (query.Keyword is { } keyword)
         {
             var citizenIdHash = blindIndexer is not null && CitizenIdNumber.HasValidFormat(keyword) ? blindIndexer.Compute(keyword) : null;
+            var byName = db.Patients.AsNoTracking();
+            foreach (var word in NameWords(keyword))
+            {
+                byName = byName.Where(p => p.FullName.Contains(word));
+            }
+
+            var namedPatientIds = byName.Select(p => p.Id);
             forms = forms.Where(f => f.FormNo.Contains(keyword)
+                || namedPatientIds.Contains(f.PatientId)
                 || db.Patients.Any(p => p.Id == f.PatientId
-                    && (p.FullName.Contains(keyword)
-                        || p.PatientCode == keyword
+                    && (p.PatientCode == keyword
                         || (citizenIdHash != null && EF.Property<string?>(p, PatientConfiguration.CitizenIdHash) == citizenIdHash))));
         }
 
         return forms;
     }
+
+    /// <summary>Số chữ tối đa của từ khóa được xét khi tìm theo họ tên (họ tên người Việt hiếm khi quá 6 chữ).</summary>
+    internal const int MaxNameWords = 6;
+
+    /// <summary>Các chữ của từ khóa (tách theo khoảng trắng, bỏ chữ trùng), tối đa <see cref="MaxNameWords"/> chữ.</summary>
+    internal static IReadOnlyList<string> NameWords(string keyword) =>
+        keyword.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxNameWords)
+            .ToList();
 }
 
 internal sealed class ExportJobRepository(ConsentDbContext db) : IExportJobRepository

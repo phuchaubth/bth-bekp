@@ -129,7 +129,7 @@ export function ConsentFormsPage() {
         <Flex gap={12} wrap style={{ marginBottom: 16 }}>
           <Input.Search
             allowClear
-            placeholder="Tìm theo số phiếu, họ tên, mã người bệnh, số CCCD"
+            placeholder="Tìm theo họ tên, số CCCD, số phiếu, mã người bệnh"
             aria-label="Tìm phiếu"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
