@@ -1,7 +1,9 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Consent.Api.Infrastructure;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +17,8 @@ namespace Consent.Api.IntegrationTests;
 /// Phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu cận lâm sàng (quyết định 118) qua API, với SQL Server thật: tài khoản đơn
 /// vị (donvi.demo, đơn vị DV01) lập, sửa phiếu; tìm theo họ tên không dấu, số hộ chiếu; bộ phận nhận mẫu (nhanmau.demo) xem theo đơn
 /// vị, xuất Excel, in PDF, hủy phiếu; số căn cước, số thẻ BHYT, số điện thoại lưu dạng bản mã; tài khoản đơn vị không phải nhân viên,
-/// bị từ chối ở mọi endpoint ngoài phân hệ gửi mẫu và phiên đăng nhập; đổi đơn vị của tài khoản có hiệu lực ngay. Dữ liệu giả lập.
+/// bị từ chối ở mọi endpoint ngoài phân hệ gửi mẫu và phiên đăng nhập; đổi đơn vị, ngưng sử dụng tài khoản có hiệu lực ngay. Dữ liệu
+/// giả lập.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : IAsyncLifetime
@@ -87,6 +90,20 @@ public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : 
         }
 
         return rows;
+    }
+
+    /// <summary>Giá trị một cột (theo tên cột ở dòng tiêu đề) của trang đầu trong file Excel xuất ra; ô trống là chuỗi rỗng.</summary>
+    private static List<string> SheetColumn(byte[] workbook, string header)
+    {
+        using var zip = new ZipArchive(new MemoryStream(workbook), ZipArchiveMode.Read);
+        using var stream = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var rows = XDocument.Load(stream).Descendants().Where(e => e.Name.LocalName == "row")
+            .Select(row => row.Elements().ToDictionary(
+                cell => string.Concat(cell.Attribute("r")!.Value.TakeWhile(char.IsLetter)),
+                cell => string.Concat(cell.Descendants().Where(e => e.Name.LocalName is "t" or "v").Select(e => e.Value))))
+            .ToList();
+        var column = rows[0].Single(cell => cell.Value == header).Key;
+        return [.. rows.Skip(1).Select(row => row.GetValueOrDefault(column, string.Empty))];
     }
 
     [Fact]
@@ -189,7 +206,7 @@ public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : 
     }
 
     [Fact]
-    public async Task UnitAccount_IsNotStaff_SeesNothingElse_AndMovingItToAnotherUnitAppliesAtOnce()
+    public async Task UnitAccount_IsNotStaff_SeesNothingElse_AndMovingStoppingOrLockingItAppliesAtOnce()
     {
         var unit = await LoginAsync("donvi.demo");
         var doctor = await LoginAsync("bacsi.demo");
@@ -222,7 +239,7 @@ public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : 
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, Base, doctor)).Status);
 
         // Quản trị gắn tài khoản sang đơn vị khác: ngay lần gọi sau, tài khoản không còn thấy phiếu của đơn vị cũ.
-        var dv02 = await OkAsync(HttpMethod.Post, "/api/v1/sample-units", receiver, new { code = "DV02", name = "Trung tâm Demo (giả lập)", note = (string?)null, isActive = true });
+        var dv00 = await OkAsync(HttpMethod.Post, "/api/v1/sample-units", receiver, new { code = "DV00", name = "Trung tâm Demo (giả lập)", note = (string?)null, isActive = true });
         var user = Assert.Single((await OkAsync(HttpMethod.Get, "/api/v1/users?keyword=donvi.demo", admin)).GetProperty("items").EnumerateArray());
         Assert.Equal("Phòng khám Đa khoa Demo (giả lập)", user.GetProperty("sampleUnitName").GetString());
         var userId = user.GetProperty("id").GetString();
@@ -233,7 +250,7 @@ public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : 
             fullName = "Đơn vị gửi mẫu Demo",
             roleIds,
             departmentId = (await RowsAsync("SELECT TOP 1 Id FROM Departments WHERE Code = 'HSH'"))[0]["Id"],
-            sampleUnitId = dv02.GetProperty("id").GetString(),
+            sampleUnitId = dv00.GetProperty("id").GetString(),
         });
         Assert.Equal(HttpStatusCode.BadRequest, badStatus);
         Assert.True(bad.GetProperty("errors").TryGetProperty("departmentId", out _), bad.ToString());
@@ -241,18 +258,30 @@ public sealed partial class SampleRegistrationsApiTests(SqlServerFixture sql) : 
         {
             fullName = "Đơn vị gửi mẫu Demo",
             roleIds,
-            sampleUnitId = dv02.GetProperty("id").GetString(),
+            sampleUnitId = dv00.GetProperty("id").GetString(),
         });
 
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/{id}", unit)).Status);
         Assert.Equal(0, (await OkAsync(HttpMethod.Get, Base, unit)).GetProperty("totalCount").GetInt32());
-        Assert.Equal("DV02", (await OkAsync(HttpMethod.Get, $"{Base}/context", unit)).GetProperty("unit").GetProperty("code").GetString());
+        Assert.Equal("DV00", (await OkAsync(HttpMethod.Get, $"{Base}/context", unit)).GetProperty("unit").GetProperty("code").GetString());
+
+        // File xuất của bệnh viện xếp theo mã đơn vị rồi giờ lập: phiếu của DV00 (lập sau) đứng trước phiếu của DV01 (lập trước).
+        await OkAsync(HttpMethod.Post, Base, unit, Form("Lê Văn Sau (giả lập)", citizenId: null));
+        var export = await DownloadAsync($"{Base}/export", receiver);
+        Assert.Equal(HttpStatusCode.OK, export.Status);
+        Assert.Equal(["DV00", "DV01"], SheetColumn(export.Content, "Mã đơn vị gửi mẫu"));
+        Assert.Equal(["Lê Văn Sau (giả lập)", "Nguyễn Văn Mẫu (giả lập)"], SheetColumn(export.Content, "Họ và tên"));
 
         // Đơn vị ngưng dùng: tài khoản không lập được phiếu mới.
-        await OkAsync(HttpMethod.Put, $"/api/v1/sample-units/{dv02.GetProperty("id").GetString()}", receiver, new { code = "DV02", name = "Trung tâm Demo (giả lập)", isActive = false });
+        await OkAsync(HttpMethod.Put, $"/api/v1/sample-units/{dv00.GetProperty("id").GetString()}", receiver, new { code = "DV00", name = "Trung tâm Demo (giả lập)", isActive = false });
         var (stoppedStatus, stopped) = await _client.SendJsonAsync(HttpMethod.Post, Base, unit, Form());
         Assert.Equal(HttpStatusCode.UnprocessableEntity, stoppedStatus);
         Assert.Equal("samples.unit_inactive", stopped.GetProperty("code").GetString());
+
+        // Quản trị ngưng sử dụng tài khoản đơn vị: token đang còn hạn cũng không dùng được phân hệ nữa (không chờ hết phiên).
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/users/{userId}/lock", admin)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.SendJsonAsync(HttpMethod.Get, Base, unit)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/context", unit)).Status);
     }
 
     /// <summary>

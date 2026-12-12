@@ -250,6 +250,35 @@ describe('Gửi mẫu CLS: tài khoản đơn vị gửi mẫu', () => {
     expect(screen.getByLabelText(/1\. Họ và tên/)).toHaveValue('Nguyễn Văn An (giả lập)')
   })
 
+  it('trang sửa của phiếu không sửa được (đã hủy, hoặc máy chủ báo không được sửa): báo lý do, không mở form', async () => {
+    mockApi(
+      unitRoutes({
+        [`GET ${BASE}/p-1`]: {
+          ...registration,
+          isCancelled: true,
+          cancelledAtUtc: '2026-12-12T03:00:00Z',
+          cancelledByName: 'Đơn vị gửi mẫu Demo',
+          cancelReason: 'Lập trùng phiếu',
+          canEdit: false,
+          canCancel: false,
+        },
+        [`GET ${BASE}/p-2`]: { ...registration, id: 'p-2', number: 'CLS-2026-000002', canEdit: false },
+      }),
+    )
+    const { router } = renderApp('/gui-mau-cls/phieu/p-1/sua')
+
+    expect(await screen.findByRole('heading', { name: 'Sửa phiếu CLS-2026-000001' })).toBeInTheDocument()
+    expect(await screen.findByText('Phiếu đã hủy, không sửa được.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/1\. Họ và tên/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).not.toBeInTheDocument()
+
+    await router.navigate('/gui-mau-cls/phieu/p-2/sua')
+    expect(await screen.findByRole('heading', { name: 'Sửa phiếu CLS-2026-000002' })).toBeInTheDocument()
+    expect(await screen.findByText('Phiếu này không sửa được bằng tài khoản đang đăng nhập.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/1\. Họ và tên/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).not.toBeInTheDocument()
+  })
+
   it('xem phiếu: đủ 12 mục, in theo mẫu; hủy phiếu phải ghi lý do, phiếu đã hủy không còn nút Sửa, Hủy', { timeout: 20_000 }, async () => {
     const cancelled: SampleRegistration = {
       ...registration,
@@ -652,6 +681,133 @@ describe('Quản trị người dùng: tài khoản đơn vị gửi mẫu', () 
       sampleUnitId: 'dv-1',
       roleIds: ['r-unit'],
     })
+  })
+
+  const accountDetail = {
+    id: 'u-donvi',
+    userName: 'donvi.demo',
+    fullName: 'Đơn vị gửi mẫu Demo',
+    email: null,
+    phoneNumber: null,
+    title: null,
+    departmentId: null,
+    departmentName: null,
+    additionalDepartments: [],
+    smartCaUserId: null,
+    roles: [{ id: 'r-unit', code: 'SAMPLE_UNIT', name: 'Đơn vị gửi mẫu CLS' }],
+    isActive: true,
+    isLockedOut: false,
+    lockoutEndUtc: null,
+    mustChangePassword: false,
+    lastLoginAtUtc: null,
+    createdAtUtc: '2026-12-01T00:00:00Z',
+    sampleUnitId: otherUnit.id,
+    sampleUnitName: otherUnit.name,
+  }
+
+  it('sửa tài khoản của đơn vị đã ngưng dùng: vẫn hiện tên đơn vị đang gán, không chọn lại được; đổi sang đơn vị đang dùng', { timeout: 30_000 }, async () => {
+    const { calls } = mockApi(adminRoutes({ 'GET /api/v1/users/u-donvi': accountDetail, 'PUT /api/v1/users/u-donvi': accountDetail }))
+    renderApp('/quan-tri/nguoi-dung')
+    const user = userEvent.setup()
+
+    const row = (await screen.findByText('donvi.demo')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: /Sửa/ }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('Họ tên')).toHaveValue('Đơn vị gửi mẫu Demo'))
+
+    // Tài khoản đơn vị: ô đơn vị gửi mẫu thay cho khoa/phòng. Đơn vị đang gán đã ngưng dùng vẫn hiện đúng tên.
+    const unitSelect = await within(dialog).findByRole('combobox', { name: 'Đơn vị gửi mẫu' })
+    expect(within(dialog).queryByRole('combobox', { name: 'Khoa/phòng chính' })).not.toBeInTheDocument()
+    expect(await within(dialog).findByText('DV02 – Phòng xét nghiệm Ví Dụ (giả lập) (ngưng dùng)')).toBeInTheDocument()
+
+    // Đơn vị ngưng dùng (máy chủ không cho lưu) không chọn lại được; đổi sang đơn vị đang dùng.
+    await user.click(unitSelect)
+    const activeOption = await screen.findByTitle('DV01 – Phòng khám Minh Họa (giả lập)')
+    const dropdown = activeOption.closest<HTMLElement>('.ant-select-dropdown')!
+    expect(within(dropdown).getByTitle('DV02 – Phòng xét nghiệm Ví Dụ (giả lập) (ngưng dùng)').closest('.ant-select-item')).toHaveClass(
+      'ant-select-item-option-disabled',
+    )
+    expect(activeOption.closest('.ant-select-item')).not.toHaveClass('ant-select-item-option-disabled')
+    await user.click(activeOption)
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({
+      fullName: 'Đơn vị gửi mẫu Demo',
+      departmentId: null,
+      additionalDepartmentIds: [],
+      sampleUnitId: 'dv-1',
+      roleIds: ['r-unit'],
+    })
+  })
+
+  it('đổi nhân viên thành tài khoản đơn vị, và ngược lại: chỉ gửi khoa/phòng hoặc đơn vị gửi mẫu, không gửi cả hai', { timeout: 40_000 }, async () => {
+    const doctor = {
+      ...accountDetail,
+      id: 'u-bacsi',
+      userName: 'bacsi.demo',
+      fullName: 'Bác sĩ Demo',
+      title: 'Bác sĩ',
+      departmentId: 'd-noi',
+      departmentName: 'Khoa Nội tổng hợp',
+      additionalDepartments: [{ id: 'd-kkb', name: 'Khoa Khám bệnh' }],
+      roles: [{ id: 'r-doctor', code: 'DOCTOR', name: 'Bác sĩ' }],
+      sampleUnitId: null,
+      sampleUnitName: null,
+    }
+    const { calls } = mockApi(
+      adminRoutes({
+        'GET /api/v1/users': {
+          items: [account, { ...account, id: 'u-bacsi', userName: 'bacsi.demo', fullName: 'Bác sĩ Demo', title: 'Bác sĩ', departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp', sampleUnitName: null, roleNames: ['Bác sĩ'] }],
+          page: 1,
+          pageSize: 20,
+          totalCount: 2,
+          totalPages: 1,
+        },
+        'GET /api/v1/users/u-bacsi': doctor,
+        'PUT /api/v1/users/u-bacsi': doctor,
+        'GET /api/v1/users/u-donvi': { ...accountDetail, sampleUnitId: unit.id, sampleUnitName: unit.name },
+        'PUT /api/v1/users/u-donvi': accountDetail,
+      }),
+    )
+    renderApp('/quan-tri/nguoi-dung')
+    const user = userEvent.setup()
+    const lastPut = (path: string) => calls.filter((c) => c.method === 'PUT' && c.path === path).at(-1)?.body
+
+    // Nhân viên có khoa chính và khoa khác đổi thành tài khoản đơn vị.
+    await user.click(within((await screen.findByText('bacsi.demo')).closest('tr')!).getByRole('button', { name: /Sửa/ }))
+    let dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('Họ tên')).toHaveValue('Bác sĩ Demo'))
+    expect(within(dialog).getByTitle('Khoa Khám bệnh')).toBeInTheDocument()
+    await user.click(within(within(dialog).getByTitle('Bác sĩ')).getByRole('img', { name: 'close', hidden: true }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Vai trò' }))
+    await user.click(await screen.findByTitle('Đơn vị gửi mẫu CLS'))
+    const unitSelect = await within(dialog).findByRole('combobox', { name: 'Đơn vị gửi mẫu' })
+    expect(within(dialog).queryByRole('combobox', { name: 'Khoa/phòng chính' })).not.toBeInTheDocument()
+    await user.click(unitSelect)
+    await user.click(await screen.findByTitle('DV01 – Phòng khám Minh Họa (giả lập)'))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    await waitFor(() => expect(lastPut('/api/v1/users/u-bacsi')).toBeDefined())
+    expect(lastPut('/api/v1/users/u-bacsi')).toMatchObject({ departmentId: null, additionalDepartmentIds: [], sampleUnitId: 'dv-1', roleIds: ['r-unit'] })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Tài khoản đơn vị đổi thành nhân viên: bỏ đơn vị gửi mẫu, chọn khoa/phòng.
+    await user.click(within((await screen.findByText('donvi.demo')).closest('tr')!).getByRole('button', { name: /Sửa/ }))
+    dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('Họ tên')).toHaveValue('Đơn vị gửi mẫu Demo'))
+    expect(await within(dialog).findByText('DV01 – Phòng khám Minh Họa (giả lập)')).toBeInTheDocument()
+    await user.click(within(within(dialog).getByTitle('Đơn vị gửi mẫu CLS')).getByRole('img', { name: 'close', hidden: true }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Vai trò' }))
+    await user.click(await screen.findByTitle('Bác sĩ'))
+    const departmentSelect = await within(dialog).findByRole('combobox', { name: 'Khoa/phòng chính' })
+    expect(within(dialog).queryByRole('combobox', { name: 'Đơn vị gửi mẫu' })).not.toBeInTheDocument()
+    await user.click(departmentSelect)
+    await user.click(await screen.findByTitle('Khoa Nội tổng hợp'))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    await waitFor(() => expect(lastPut('/api/v1/users/u-donvi')).toBeDefined())
+    expect(lastPut('/api/v1/users/u-donvi')).toMatchObject({ departmentId: 'd-noi', additionalDepartmentIds: [], sampleUnitId: null, roleIds: ['r-doctor'] })
   })
 
   it('vai trò Đơn vị gửi mẫu CLS có quyền cố định, không sửa được', async () => {

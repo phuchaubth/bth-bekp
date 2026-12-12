@@ -120,6 +120,7 @@ public sealed class SampleRegistrationServiceTests
         AsManager();
         var hospital = await Service.CreateAsync(Request(), CancellationToken.None);
         Assert.Equal(ErrorType.Forbidden, hospital.Error!.Type);
+        Assert.Equal("samples.forbidden", hospital.Error.Code);
 
         var withoutUnit = _ctx.AddUser("donvi.chua.gan", SystemRoles.SampleUnit);
         AsUnit(withoutUnit);
@@ -400,6 +401,9 @@ public sealed class SampleRegistrationServiceTests
         Assert.StartsWith("ĐÃ HỦY lúc ", _ctx.SamplePdf.Last.Pages[0].CancelledText, StringComparison.Ordinal);
         Assert.EndsWith(": Lập nhầm", _ctx.SamplePdf.Last.Pages[0].CancelledText, StringComparison.Ordinal);
         Assert.Contains("nhanmau.demo Demo", _ctx.SamplePdf.Last.PrintedText, StringComparison.Ordinal);
+        var manyAudit = Assert.Single(_ctx.Store.AuditLogs, a => a.Action == AuditActions.SampleRegistrationsPrinted && a.EntityId is null);
+        Assert.Equal(_receiver.Id, manyAudit.UserId);
+        Assert.Contains("\"rows\":2", manyAudit.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -452,6 +456,11 @@ public sealed class SampleRegistrationServiceTests
         var units = _ctx.CreateSampleUnitService();
         AsReader();
         Assert.Equal(ErrorType.Forbidden, (await units.CreateAsync(new SaveSampleUnitRequest("DV03", "Đơn vị Demo 3 (giả lập)", null), CancellationToken.None)).Error!.Type);
+        Assert.Equal(
+            ErrorType.Forbidden,
+            (await units.UpdateAsync(_unit.Id, new SaveSampleUnitRequest("DV01", "Đổi tên (giả lập)", null, IsActive: false), CancellationToken.None)).Error!.Type);
+        Assert.True(_unit.IsActive);
+        Assert.Equal("Phòng khám Demo (giả lập)", _unit.Name);
         var listed = await units.ListAsync(CancellationToken.None);
         Assert.Equal(["DV01", "DV02"], listed.Value.Select(u => u.Code));
         Assert.Equal(1, listed.Value[0].AccountCount);
