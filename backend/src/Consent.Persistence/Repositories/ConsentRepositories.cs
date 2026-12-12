@@ -184,7 +184,9 @@ internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer b
                 r.Department.Name,
                 r.Creator.FullName,
                 r.Form.CreatedAtUtc,
-                r.Form.UpdatedAtUtc))
+                r.Form.UpdatedAtUtc,
+                r.Form.Status == ConsentFormStatus.PendingSignature
+                    && r.Form.Signatures.Any(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return new PagedResult<ConsentFormListItemDto>(items, query.Page, query.PageSize, total);
@@ -288,6 +290,14 @@ internal static class ConsentFormFilters
         if (query.Status is { } status)
         {
             forms = forms.Where(f => f.Status == status);
+        }
+
+        if (query.Stage is { } stage)
+        {
+            // Quyết định 117: phiếu đang chờ ký, người bệnh chưa ký hoặc đã ký xong (chờ bệnh viện ký xác nhận).
+            var patientSigned = stage == ConsentSigningStage.AwaitingHospital;
+            forms = forms.Where(f => f.Status == ConsentFormStatus.PendingSignature
+                && f.Signatures.Any(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative) == patientSigned);
         }
 
         if (query.TemplateId is { } templateId)

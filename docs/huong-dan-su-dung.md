@@ -727,8 +727,9 @@ Bấm **Phiếu đồng thuận** → **Danh sách phiếu** trên menu để xe
 
 - Ô tìm: gõ **họ tên** người bệnh, **số CCCD** (đủ 12 số), số phiếu hoặc mã người bệnh, rồi nhấn **Enter**. Tìm theo họ tên (quyết định 116): gõ có dấu hay không dấu đều được, gõ một phần họ tên cũng được, các chữ không cần liền nhau hay đúng thứ tự. Ví dụ `pham dung`, `Dung Phạm` hay `thi dung` đều ra phiếu của *Phạm Thị Dung*.
 - **Quét CCCD**: bấm nút rồi quét mã QR trên CCCD của người bệnh (máy quét 2D, camera hoặc chụp ảnh, như khi lập phiếu). Danh sách chỉ còn phiếu của người bệnh đó, phía trên ghi tên người bệnh vừa quét.
-- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** ở cuối dòng phiếu **Chờ ký**. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Người bệnh chưa ký xong hoặc bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**.
+- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** ở cuối dòng phiếu người bệnh đã ký xong, đang chờ bệnh viện xác nhận. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**. Phiếu người bệnh chưa ký thì chưa có nút (quyết định 117).
 - Lọc theo **Trạng thái**, **Mẫu phiếu**, khoảng ngày lập (**Từ ngày** – **Đến ngày**).
+- **Phiếu chờ bệnh viện ký xác nhận** (quyết định 117): ở ô **Trạng thái**, chọn **Chờ bệnh viện ký xác nhận** để chỉ còn phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận. Bấm **Xác nhận** ở từng dòng để ký, chọn lượt tiếp nhận khi bệnh viện bật gắn lượt tiếp nhận. Chọn **Chờ người bệnh ký** để xem phiếu người bệnh chưa ký, **Chờ ký (tất cả)** để xem cả hai. Cột **Trạng thái** của phiếu chờ ký ghi rõ dòng nhỏ **Chờ người bệnh ký** hay **Chờ bệnh viện xác nhận**.
 - Bấm số phiếu (hoặc bấm đúp vào dòng) để mở phiếu.
 
 ![Danh sách phiếu đồng thuận](huong-dan-su-dung/36-danh-sach-phieu.png)

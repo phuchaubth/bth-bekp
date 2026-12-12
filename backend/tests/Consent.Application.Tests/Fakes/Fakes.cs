@@ -550,7 +550,7 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
                     patient.Id, patient.FullName, patient.PatientCode, f.DepartmentId,
                     store.Departments.FirstOrDefault(d => d.Id == f.DepartmentId)?.Name ?? string.Empty,
                     store.Users.FirstOrDefault(u => u.Id == f.CreatedByUserId)?.FullName ?? string.Empty,
-                    f.CreatedAtUtc, f.UpdatedAtUtc);
+                    f.CreatedAtUtc, f.UpdatedAtUtc, f.Status == ConsentFormStatus.PendingSignature && f.PatientSignature is not null);
             })
             .ToList();
         return Task.FromResult(new PagedResult<ConsentFormListItemDto>(items, query.Page, query.PageSize, rows.Count));
@@ -634,6 +634,8 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
     internal static IEnumerable<ConsentForm> Filter(InMemoryStore store, ConsentFormSearch query) => store.ConsentForms
         .Where(f => query.ScopeAll || query.ScopeDepartmentIds.Contains(f.DepartmentId) || f.CreatedByUserId == query.ScopeUserId)
         .Where(f => query.Status is null || f.Status == query.Status)
+        .Where(f => query.Stage is not { } stage
+            || (f.Status == ConsentFormStatus.PendingSignature && (f.PatientSignature is not null) == (stage == ConsentSigningStage.AwaitingHospital)))
         .Where(f => query.PatientId is null || f.PatientId == query.PatientId)
         .Where(f => query.TemplateId is null || f.TemplateId == query.TemplateId)
         .Where(f => query.DepartmentId is null || f.DepartmentId == query.DepartmentId)

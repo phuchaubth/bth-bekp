@@ -259,6 +259,67 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FormList_Stage_SeparatesFormsAwaitingThePatient_FromFormsAwaitingTheHospital()
+    {
+        // Quyết định 117: lọc phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận (xác nhận, chọn lượt tiếp nhận ngay trên
+        // danh sách) và phiếu người bệnh chưa ký; dòng phiếu cho biết phiếu đang chờ ai.
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var templateId = TemplateId(available, "QT-KNGT-BM02");
+
+        async Task<string> SubmittedAsync()
+        {
+            var (_, created) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId });
+            var id = created.GetProperty("id").GetString()!;
+            await _client.SendJsonAsync(
+                HttpMethod.Put, $"/api/v1/consent-forms/{id}", receptionist, new { data = new { careScheme = "nonInsurance" }, signerKind = "Patient" });
+            var (submitted, body) = await _client.SendJsonAsync(HttpMethod.Post, $"/api/v1/consent-forms/{id}/submit", receptionist);
+            Assert.True(submitted == HttpStatusCode.OK, body.ToString());
+            return id;
+        }
+
+        var awaitingPatient = await SubmittedAsync();
+        var awaitingHospital = await SubmittedAsync();
+        var form = $"/api/v1/consent-forms/{awaitingHospital}";
+        var (_, session) = await _client.SendJsonAsync(HttpMethod.Post, $"{form}/signing-session", receptionist);
+        var (signedStatus, signed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/patient-signature", session.GetProperty("token").GetString()!,
+            new { image = Convert.ToBase64String(TestPng.Signature()), statement = "Tôi đã nghe, hiểu và đồng ý" });
+        Assert.True(signedStatus == HttpStatusCode.OK, signed.ToString());
+
+        async Task<List<JsonElement>> ListAsync(string filter)
+        {
+            var (status, page) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms?pageSize=100&{filter}", receptionist);
+            Assert.True(status == HttpStatusCode.OK, page.ToString());
+            return [.. page.GetProperty("items").EnumerateArray()];
+        }
+
+        static bool Is(JsonElement item, string id) => item.GetProperty("id").GetString() == id;
+
+        var hospital = await ListAsync("stage=AwaitingHospital");
+        var patient = await ListAsync("stage=AwaitingPatient");
+        var pending = await ListAsync("status=PendingSignature");
+
+        Assert.Contains(hospital, f => Is(f, awaitingHospital));
+        Assert.DoesNotContain(hospital, f => Is(f, awaitingPatient));
+        Assert.All(hospital, f => Assert.True(f.GetProperty("awaitingHospital").GetBoolean()));
+        Assert.Contains(patient, f => Is(f, awaitingPatient));
+        Assert.DoesNotContain(patient, f => Is(f, awaitingHospital));
+        Assert.All(patient, f => Assert.False(f.GetProperty("awaitingHospital").GetBoolean()));
+        // "Chờ ký" vẫn gồm cả hai.
+        Assert.True(pending.Single(f => Is(f, awaitingHospital)).GetProperty("awaitingHospital").GetBoolean());
+        Assert.False(pending.Single(f => Is(f, awaitingPatient)).GetProperty("awaitingHospital").GetBoolean());
+
+        // Bệnh viện ký xác nhận hoàn tất thì phiếu ra khỏi lọc chờ bệnh viện.
+        var (completedStatus, completed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/complete", receptionist, new { image = Convert.ToBase64String(TestPng.Signature()) });
+        Assert.True(completedStatus == HttpStatusCode.OK, completed.ToString());
+        Assert.DoesNotContain(await ListAsync("stage=AwaitingHospital"), f => Is(f, awaitingHospital));
+        Assert.False((await ListAsync("status=Completed")).Single(f => Is(f, awaitingHospital)).GetProperty("awaitingHospital").GetBoolean());
+    }
+
+    [Fact]
     public async Task AccountWithSeveralDepartments_SeesFormsOfEachOfThem()
     {
         var admin = await _client.LoginAsAdministratorAsync();

@@ -3,7 +3,14 @@ import { Alert, Button, Card, DatePicker, Flex, Input, Modal, Select, Table, Typ
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { formStatusLabels, useConsentForms, type ConsentFormListItem, type ConsentFormQuery, type ConsentFormStatus } from '../../api/consentForms'
+import {
+  formStatusLabels,
+  useConsentForms,
+  type ConsentFormListItem,
+  type ConsentFormQuery,
+  type ConsentFormStatus,
+  type ConsentSigningStage,
+} from '../../api/consentForms'
 import { useConsentTemplates } from '../../api/consentTemplates'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
@@ -15,7 +22,20 @@ import { QrScanInput } from '../patients/QrScanInput'
 import { FormStatusTag } from './FormStatusTag'
 import { QuickConfirm } from './QuickConfirm'
 
-const statusOptions = (Object.keys(formStatusLabels) as ConsentFormStatus[]).map((value) => ({ value, label: formStatusLabels[value] }))
+/** Lọc theo trạng thái, hoặc phiếu chờ ký đang chờ người bệnh hay chờ bệnh viện ký xác nhận (quyết định 117). */
+type StatusFilter = ConsentFormStatus | ConsentSigningStage
+
+const statusOptions: { value: StatusFilter; label: string }[] = [
+  { value: 'Draft', label: formStatusLabels.Draft },
+  { value: 'PendingSignature', label: 'Chờ ký (tất cả)' },
+  { value: 'AwaitingPatient', label: 'Chờ người bệnh ký' },
+  { value: 'AwaitingHospital', label: 'Chờ bệnh viện ký xác nhận' },
+  { value: 'Completed', label: formStatusLabels.Completed },
+  { value: 'Cancelled', label: formStatusLabels.Cancelled },
+  { value: 'Revoked', label: formStatusLabels.Revoked },
+]
+
+const isStage = (value: StatusFilter): value is ConsentSigningStage => value === 'AwaitingPatient' || value === 'AwaitingHospital'
 
 /** Màn hình 3: danh sách phiếu (lọc, phân trang ở máy chủ; chỉ thấy phiếu trong phạm vi khoa). */
 export function ConsentFormsPage() {
@@ -92,7 +112,23 @@ export function ConsentFormsPage() {
       ),
     },
     { title: 'Khoa/phòng', dataIndex: 'departmentName', width: 170 },
-    { title: 'Trạng thái', dataIndex: 'status', width: 120, render: (status: ConsentFormStatus) => <FormStatusTag status={status} /> },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      width: 170,
+      // Quyết định 117: phiếu chờ ký ghi rõ đang chờ người bệnh ký hay chờ bệnh viện ký xác nhận.
+      render: (status: ConsentFormStatus, form) =>
+        status === 'PendingSignature' ? (
+          <Flex vertical gap={2} align="flex-start">
+            <FormStatusTag status={status} />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {form.awaitingHospital ? 'Chờ bệnh viện xác nhận' : 'Chờ người bệnh ký'}
+            </Typography.Text>
+          </Flex>
+        ) : (
+          <FormStatusTag status={status} />
+        ),
+    },
     { title: 'Người lập', dataIndex: 'createdByName', width: 170 },
     { title: 'Ngày lập', dataIndex: 'createdAtUtc', width: 150, render: (value: string) => formatDateTime(value) },
     ...(canSign
@@ -102,8 +138,10 @@ export function ConsentFormsPage() {
             key: 'confirm',
             width: 120,
             fixed: 'right' as const,
+            // Bệnh viện chỉ ký xác nhận sau khi người bệnh đã ký (quyết định 117: phiếu người bệnh chưa ký không có nút).
             render: (_: unknown, form: ConsentFormListItem) =>
-              form.status === 'PendingSignature' && (
+              form.status === 'PendingSignature' &&
+              form.awaitingHospital && (
                 <Button size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
                   Xác nhận
                 </Button>
@@ -144,8 +182,11 @@ export function ConsentFormsPage() {
             placeholder="Trạng thái"
             aria-label="Lọc theo trạng thái"
             options={statusOptions}
-            onChange={(status?: ConsentFormStatus) => update({ status })}
-            style={{ width: 160 }}
+            onChange={(value?: StatusFilter) =>
+              update(value && isStage(value) ? { status: undefined, stage: value } : { status: value, stage: undefined })
+            }
+            style={{ width: 220 }}
+            popupMatchSelectWidth={false}
           />
           {templates.data && (
             <Select
@@ -171,7 +212,7 @@ export function ConsentFormsPage() {
           <Alert
             type="info"
             showIcon
-            title={`Phiếu của người bệnh ${scannedName} (theo CCCD vừa quét). Phiếu đang chờ ký: bấm “Xác nhận” để ký xác nhận ngay.`}
+            title={`Phiếu của người bệnh ${scannedName} (theo CCCD vừa quét). Phiếu người bệnh đã ký, chờ bệnh viện xác nhận: bấm “Xác nhận” để ký xác nhận ngay.`}
             style={{ marginBottom: 16 }}
           />
         )}
@@ -181,7 +222,7 @@ export function ConsentFormsPage() {
           columns={columns}
           dataSource={data?.items}
           loading={isPending || isFetching}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1150 }}
           locale={{ emptyText: 'Chưa có phiếu nào.' }}
           pagination={{
             current: query.page,

@@ -74,7 +74,8 @@ public sealed class ConsentFormService(
             pageSize,
             ScopeAll,
             currentUser.DepartmentIds,
-            currentUser.UserId);
+            currentUser.UserId,
+            query.Stage);
         return forms.SearchAsync(search, cancellationToken);
     }
 

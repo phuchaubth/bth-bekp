@@ -193,6 +193,7 @@ const listItem: ConsentFormListItem = {
   createdByName: 'Điều dưỡng Demo',
   createdAtUtc: '2026-11-11T02:00:00Z',
   updatedAtUtc: '2026-11-11T02:00:00Z',
+  awaitingHospital: true,
 }
 
 const page = <T,>(items: T[]) => ({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
@@ -739,6 +740,36 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
         calls.some((c) => c.path === '/api/v1/consent-forms' && new URLSearchParams(c.search).get('keyword') === 'dung pham'),
       ).toBe(true),
     )
+  })
+
+  it('danh sách phiếu: lọc phiếu chờ bệnh viện ký xác nhận; phiếu người bệnh chưa ký không có nút Xác nhận (quyết định 117)', async () => {
+    const signer = () => session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const waiting: ConsentFormListItem = { ...listItem, id: 'f-2', formNo: 'PDT-2026-000002', awaitingHospital: false }
+    const { calls } = mockApi({
+      ...baseRoutes(signer()),
+      'GET /api/v1/consent-forms': page([listItem, waiting]),
+      'GET /api/v1/consent-templates': [],
+    })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    const signed = (await screen.findByRole('link', { name: 'PDT-2026-000001' })).closest('tr')!
+    const unsigned = screen.getByRole('link', { name: 'PDT-2026-000002' }).closest('tr')!
+    expect(within(signed).getByText('Chờ bệnh viện xác nhận')).toBeInTheDocument()
+    expect(within(signed).getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument()
+    expect(within(unsigned).getByText('Chờ người bệnh ký')).toBeInTheDocument()
+    expect(within(unsigned).queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument()
+
+    const lastSearch = () => new URLSearchParams(calls.filter((c) => c.path === '/api/v1/consent-forms').at(-1)!.search)
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }))
+    await user.click(await screen.findByTitle('Chờ bệnh viện ký xác nhận'))
+    await waitFor(() => expect(lastSearch().get('stage')).toBe('AwaitingHospital'))
+    expect(lastSearch().get('status')).toBeNull()
+
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }))
+    await user.click(await screen.findByTitle('Chờ ký (tất cả)'))
+    await waitFor(() => expect(lastSearch().get('status')).toBe('PendingSignature'))
+    expect(lastSearch().get('stage')).toBeNull()
   })
 
   it('chưa có chữ ký mẫu: phải ký vào khung, có chỗ đăng ký chữ ký mẫu', async () => {
