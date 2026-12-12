@@ -148,8 +148,9 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
     public async Task<IReadOnlyList<MeetingPersonDto>> ListPeopleAsync(MeetingPeopleFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        // Quyết định 95: mọi nhân viên đang sử dụng (không phải tài khoản màn hình), không chỉ vai trò có quyền dùng phòng họp.
-        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        // Quyết định 95: mọi nhân viên đang sử dụng (không phải tài khoản màn hình, tài khoản đơn vị gửi mẫu), không chỉ vai trò có quyền
+        // dùng phòng họp.
+        string[] screen = [.. PermissionCatalog.NonStaffCodes];
         var screenRoleIds = db.Roles.Where(r => r.Permissions.Any(p => screen.Contains(p.PermissionCode))).Select(r => r.Id);
         var staffRoleIds = StaffRoles().Select(r => r.Id);
         var users = db.Users.AsNoTracking()
@@ -368,10 +369,12 @@ internal sealed class MeetingRepository(ConsentDbContext db) : IMeetingRepositor
                 && m.EndsAtUtc > fromUtc,
             cancellationToken);
 
-    /// <summary>Vai trò của nhân viên: có ít nhất một quyền không phải quyền màn hình (quyết định 95).</summary>
+    /// <summary>
+    /// Vai trò của nhân viên: có ít nhất một quyền không thuộc <see cref="PermissionCatalog.NonStaffCodes"/> (quyết định 95, 118).
+    /// </summary>
     private IQueryable<Role> StaffRoles()
     {
-        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        string[] screen = [.. PermissionCatalog.NonStaffCodes];
         return db.Roles.Where(r => r.Permissions.Any(p => !screen.Contains(p.PermissionCode)));
     }
 }

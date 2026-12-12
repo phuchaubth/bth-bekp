@@ -1,6 +1,7 @@
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
 using Consent.Application.Common;
+using Consent.Application.SampleRegistrations;
 using Consent.Domain.Identity;
 using Consent.Shared;
 using FluentValidation;
@@ -15,6 +16,7 @@ public sealed class UserAdminService(
     IUserRepository users,
     IRoleRepository roles,
     IDepartmentRepository departments,
+    ISampleUnitRepository sampleUnits,
     IRefreshTokenRepository refreshTokens,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
@@ -71,6 +73,7 @@ public sealed class UserAdminService(
         var user = User.Create(userName, request.FullName, clock.UtcNow);
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
+        user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
         user.SetPassword(passwordHasher.Hash(request.Password), mustChangePassword: true);
         users.Add(user);
@@ -108,6 +111,7 @@ public sealed class UserAdminService(
 
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
+        user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -279,7 +283,45 @@ public sealed class UserAdminService(
             }
         }
 
-        return null;
+        return await ValidateSampleUnitAsync(request, found, additional.Length > 0, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Quyết định 118: tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, chỉ có vai trò Đơn vị gửi mẫu CLS, gắn với một đơn vị đang
+    /// dùng, không thuộc khoa/phòng nào (không thấy dữ liệu của khoa); tài khoản khác không gắn với đơn vị gửi mẫu.
+    /// </summary>
+    private async Task<Error?> ValidateSampleUnitAsync(
+        IUserProfileRequest request, IReadOnlyCollection<Role> roles, bool hasAdditionalDepartments, CancellationToken cancellationToken)
+    {
+        if (!roles.Any(r => r.IsSampleUnit))
+        {
+            return request.SampleUnitId is null
+                ? null
+                : Error.ValidationField(
+                    "sampleUnitId", "Chỉ tài khoản có vai trò Đơn vị gửi mẫu CLS mới gắn với đơn vị gửi mẫu.");
+        }
+
+        if (roles.Count > 1)
+        {
+            return Error.ValidationField(
+                "roleIds", "Tài khoản đơn vị gửi mẫu chỉ có vai trò Đơn vị gửi mẫu CLS, không gán thêm vai trò khác.");
+        }
+
+        if (request.DepartmentId is not null || hasAdditionalDepartments)
+        {
+            return Error.ValidationField(
+                "departmentId", "Tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, không thuộc khoa/phòng nào. Bỏ chọn khoa/phòng.");
+        }
+
+        if (request.SampleUnitId is not { } unitId)
+        {
+            return Error.ValidationField("sampleUnitId", "Chọn đơn vị gửi mẫu của tài khoản.");
+        }
+
+        var unit = await sampleUnits.GetAsync(unitId, cancellationToken).ConfigureAwait(false);
+        return unit is { IsActive: true }
+            ? null
+            : Error.ValidationField("sampleUnitId", "Đơn vị gửi mẫu không tồn tại hoặc đã ngưng dùng.");
     }
 
     private async Task<bool> IsAdministratorAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
@@ -314,6 +356,9 @@ public sealed class UserAdminService(
             ? primary.Name
             : null;
 
+        var sampleUnit = user.SampleUnitId is { } sampleUnitId
+            ? await sampleUnits.GetAsync(sampleUnitId, cancellationToken).ConfigureAwait(false)
+            : null;
         var now = clock.UtcNow;
         return new UserDetailDto(
             user.Id,
@@ -335,6 +380,8 @@ public sealed class UserAdminService(
             [.. user.AdditionalDepartmentIds
                 .Where(departmentById.ContainsKey)
                 .Select(id => new DepartmentRefDto(id, departmentById[id].Name))
-                .OrderBy(d => d.Name, VietnameseComparer.Instance)]);
+                .OrderBy(d => d.Name, VietnameseComparer.Instance)],
+            user.SampleUnitId,
+            sampleUnit?.Name);
     }
 }

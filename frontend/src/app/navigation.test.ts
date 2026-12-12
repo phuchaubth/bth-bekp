@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStaffPermissions, Permissions, STAFF_ACCESS } from '../auth/permissions'
+import { isSampleUnitAccount, isStaffPermissions, Permissions, STAFF_ACCESS } from '../auth/permissions'
 import { safeRedirectPath } from '../auth/paths'
 import { filterNavItems, flattenNavItems, matchesNavPath, navItems, navTrail, openNavKeys, selectedNavKey, type NavItem } from './navigation'
 
@@ -29,16 +29,20 @@ describe('navigation', () => {
   })
 
   it('lọc menu theo quyền và bỏ nhóm rỗng', () => {
-    const granted = new Set<string>([Permissions.ConsentsRead, Permissions.UsersRead])
+    // STAFF_ACCESS: "quyền" giả mà phần mềm tự tính cho tài khoản nhân viên (có ít nhất một quyền của nhân viên).
+    const granted = new Set<string>([Permissions.ConsentsRead, Permissions.UsersRead, STAFF_ACCESS])
 
     const visible = filterNavItems(navItems, (p) => granted.has(p))
 
     const labels = visible.map((i) => i.label)
-    expect(labels).toEqual(['Tổng quan', 'Phiếu đồng thuận', 'Quản trị', 'Hỗ trợ'])
+    // Phòng họp: Cuộc họp của tôi mở cho mọi nhân viên (quyết định 95).
+    expect(labels).toEqual(['Tổng quan', 'Phiếu đồng thuận', 'Phòng họp', 'Quản trị', 'Hỗ trợ'])
     expect(visible.find((i) => i.label === 'Phiếu đồng thuận')!.children!.map((c) => c.label)).toEqual(['Danh sách phiếu'])
     expect(visible.find((i) => i.label === 'Quản trị')!.children!.map((c) => c.label)).toEqual(['Người dùng'])
-    // Tổng quan và Hỗ trợ (quyết định 79) không cần quyền riêng.
-    expect(filterNavItems(navItems, () => false).map((i) => i.label)).toEqual(['Tổng quan', 'Hỗ trợ'])
+    // Hỗ trợ (quyết định 79) không cần quyền riêng. Tổng quan là trang của nhân viên (quyết định 118): tài khoản không phải nhân
+    // viên không có.
+    expect(filterNavItems(navItems, () => false).map((i) => i.label)).toEqual(['Hỗ trợ'])
+    expect(filterNavItems(navItems, (p) => p === STAFF_ACCESS).map((i) => i.label)).toContain('Tổng quan')
   })
 
   it('quyết định 62: các chức năng phiếu đồng thuận chung một menu, đường dẫn và quyền giữ nguyên', () => {
@@ -60,6 +64,7 @@ describe('navigation', () => {
     expect(navItems.map((i) => i.label)).toEqual([
       'Tổng quan',
       'Phiếu đồng thuận',
+      'Gửi mẫu CLS',
       'Báo cáo điều dưỡng',
       'Nội kiểm đường huyết',
       'Kết quả nguy cấp',
@@ -295,5 +300,30 @@ describe('safeRedirectPath', () => {
     expect(isStaffPermissions([Permissions.MeetingsScreen, Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation])).toBe(false)
     expect(isStaffPermissions([Permissions.LeaveRequest])).toBe(true)
     expect(isStaffPermissions([Permissions.AttendanceStation, Permissions.AttendanceSelf])).toBe(true)
+  })
+
+  it('quyết định 118: tài khoản đơn vị gửi mẫu không phải nhân viên, chỉ thấy Gửi mẫu CLS và Hỗ trợ', () => {
+    const unit = [Permissions.SamplesRegister, Permissions.AccessRemote]
+    // Quyền dùng từ ngoài mạng bệnh viện là nơi được dùng, không phải việc được làm: không làm tài khoản thành nhân viên.
+    expect(isStaffPermissions(unit)).toBe(false)
+    expect(isStaffPermissions([Permissions.AccessRemote])).toBe(false)
+    expect(isStaffPermissions([Permissions.SamplesRead])).toBe(true)
+    expect(isSampleUnitAccount(unit)).toBe(true)
+    expect(isSampleUnitAccount([Permissions.SamplesRead, Permissions.SamplesManage])).toBe(false)
+    expect(isSampleUnitAccount(undefined)).toBe(false)
+
+    const menu = (...permissions: string[]) => filterNavItems(navItems, (p) => permissions.includes(p))
+    const unitMenu = menu(...unit)
+    expect(unitMenu.map((i) => i.label)).toEqual(['Gửi mẫu CLS', 'Hỗ trợ'])
+    expect(unitMenu[0].children!.map((c) => [c.label, c.path])).toEqual([['Phiếu đăng ký', '/gui-mau-cls/phieu']])
+    // Bệnh viện (bộ phận nhận mẫu) thấy thêm danh mục đơn vị gửi mẫu.
+    const hospital = menu(Permissions.SamplesRead, Permissions.SamplesManage, STAFF_ACCESS).find((i) => i.label === 'Gửi mẫu CLS')!
+    expect(hospital.children!.map((c) => [c.label, c.path])).toEqual([
+      ['Phiếu đăng ký', '/gui-mau-cls/phieu'],
+      ['Đơn vị gửi mẫu', '/gui-mau-cls/don-vi'],
+    ])
+    // Trang lập, sửa, chi tiết phiếu nằm dưới mục Phiếu đăng ký.
+    expect(navTrail(navItems, '/gui-mau-cls/phieu/tao-moi').map((i) => i.label)).toEqual(['Gửi mẫu CLS', 'Phiếu đăng ký'])
+    expect(selectedNavKey(navItems, '/gui-mau-cls/phieu/p-1/sua')).toBe('/gui-mau-cls/phieu')
   })
 })

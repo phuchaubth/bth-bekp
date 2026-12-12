@@ -3,8 +3,11 @@ import type { AuthResponse, CurrentUser } from '../api/auth'
 import { Permissions } from '../auth/permissions'
 import { noContent, problem } from './mockApi'
 
-/** Dữ liệu giả lập dùng trong test giao diện (không phải dữ liệu thật). */
-export const allPermissions = Object.values(Permissions)
+/**
+ * Dữ liệu giả lập dùng trong test giao diện (không phải dữ liệu thật). Như máy chủ: "toàn quyền" của Quản trị hệ thống không gồm quyền
+ * của tài khoản đơn vị gửi mẫu (quyết định 118), quyền chỉ thuộc vai trò Đơn vị gửi mẫu CLS.
+ */
+export const allPermissions = Object.values(Permissions).filter((p) => p !== Permissions.SamplesRegister)
 
 export const doctorPermissions = [
   Permissions.PatientsRead,

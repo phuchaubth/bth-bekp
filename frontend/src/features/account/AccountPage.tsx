@@ -1,12 +1,18 @@
 import { Card, Col, Descriptions, Row, Space, Tag, Typography } from 'antd'
 import { accountDepartments } from '../../api/auth'
+import { useSampleContext } from '../../api/sampleRegistrations'
 import { useAuth } from '../../auth/authContext'
+import { isSampleUnitAccount } from '../../auth/permissions'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { PushSettings } from './PushSettings'
 import { SignatureSpecimenCard } from './SignatureSpecimen'
 
 export function AccountPage() {
   const { user } = useAuth()
+  // Tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện: không thuộc khoa/phòng, không ký phiếu, không nhận thông báo
+  // của bệnh viện; trang này chỉ có thông tin tài khoản và đổi mật khẩu.
+  const isSampleUnit = isSampleUnitAccount(user?.permissions)
+  const sampleUnit = useSampleContext(isSampleUnit).data?.unit
   if (!user) {
     return null
   }
@@ -23,7 +29,11 @@ export function AccountPage() {
               <Descriptions.Item label="Họ tên">{user.fullName}</Descriptions.Item>
               <Descriptions.Item label="Tên đăng nhập">{user.userName}</Descriptions.Item>
               <Descriptions.Item label="Chức danh">{user.title ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Khoa/phòng chính">{user.departmentName ?? '—'}</Descriptions.Item>
+              {isSampleUnit ? (
+                <Descriptions.Item label="Đơn vị gửi mẫu">{sampleUnit ? `${sampleUnit.name} (${sampleUnit.code})` : '—'}</Descriptions.Item>
+              ) : (
+                <Descriptions.Item label="Khoa/phòng chính">{user.departmentName ?? '—'}</Descriptions.Item>
+              )}
               {accountDepartments(user).length > 1 && (
                 <Descriptions.Item label="Khoa/phòng khác">
                   {accountDepartments(user)
@@ -44,16 +54,20 @@ export function AccountPage() {
             </Descriptions>
           </Card>
         </Col>
-        <Col xs={24} lg={12}>
-          <Card title="Chữ ký mẫu">
-            <SignatureSpecimenCard />
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card title="Thông báo trên điện thoại" id="thong-bao">
-            <PushSettings />
-          </Card>
-        </Col>
+        {!isSampleUnit && (
+          <>
+            <Col xs={24} lg={12}>
+              <Card title="Chữ ký mẫu">
+                <SignatureSpecimenCard />
+              </Card>
+            </Col>
+            <Col xs={24} lg={12}>
+              <Card title="Thông báo trên điện thoại" id="thong-bao">
+                <PushSettings />
+              </Card>
+            </Col>
+          </>
+        )}
         <Col xs={24} lg={12}>
           <Card title="Đổi mật khẩu">
             <ChangePasswordForm />

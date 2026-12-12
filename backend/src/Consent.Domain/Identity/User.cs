@@ -62,6 +62,12 @@ public sealed class User : Entity, IAuditableEntity
     /// <summary>Định danh tài khoản VNPT SmartCA (thường là số CCCD). Không phải bí mật.</summary>
     public string? SmartCaUserId { get; private set; }
 
+    /// <summary>
+    /// Đơn vị gửi mẫu của tài khoản (quyết định 118): chỉ tài khoản có vai trò Đơn vị gửi mẫu CLS (người ngoài bệnh viện); tài khoản chỉ
+    /// lập và thấy phiếu đăng ký người bệnh của đơn vị này.
+    /// </summary>
+    public Guid? SampleUnitId { get; private set; }
+
     [SensitiveData]
     public string PasswordHash { get; private set; } = string.Empty;
 
@@ -153,6 +159,17 @@ public sealed class User : Entity, IAuditableEntity
         {
             _additionalDepartments.Add(new UserDepartment(Id, departmentId));
         }
+    }
+
+    /// <summary>Gắn hoặc gỡ đơn vị gửi mẫu (quyết định 118); quy tắc vai trò đi kèm do phần quản trị người dùng kiểm tra.</summary>
+    public void SetSampleUnit(Guid? sampleUnitId)
+    {
+        if (sampleUnitId == Guid.Empty)
+        {
+            throw new DomainException("Đơn vị gửi mẫu không hợp lệ.");
+        }
+
+        SampleUnitId = sampleUnitId;
     }
 
     /// <summary>Thay toàn bộ danh sách vai trò.</summary>
@@ -280,7 +297,8 @@ public sealed class User : Entity, IAuditableEntity
     /// <summary>
     /// Xóa tài khoản đã ngưng sử dụng (quyết định 51). Không xóa khỏi CSDL: phiếu đã ký, báo cáo, nhật ký vẫn giữ tên người
     /// làm. Tài khoản đã xóa không còn trong danh sách quản trị, không đăng nhập, không sử dụng lại được; tên đăng nhập không dùng
-    /// lại được (nhật ký không nhầm người). Gỡ vai trò và khoa/phòng: tài khoản đã xóa không còn quyền, không thuộc khoa nào.
+    /// lại được (nhật ký không nhầm người). Gỡ vai trò, khoa/phòng và đơn vị gửi mẫu: tài khoản đã xóa không còn quyền, không thuộc khoa,
+    /// đơn vị nào.
     /// </summary>
     public void Delete(Guid deletedByUserId, DateTimeOffset nowUtc)
     {
@@ -302,6 +320,7 @@ public sealed class User : Entity, IAuditableEntity
         _roles.Clear();
         _additionalDepartments.Clear();
         DepartmentId = null;
+        SampleUnitId = null;
         DeletedAtUtc = nowUtc;
         DeletedByUserId = deletedByUserId;
     }

@@ -275,6 +275,95 @@ public sealed class NetworkAccessApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("Signed", state.GetProperty("state").GetString());
     }
 
+    /// <summary>
+    /// Quyết định 118: tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, không có máy nào trong mạng bệnh viện. Đang giới hạn truy cập
+    /// theo mạng, tài khoản quản trị vừa tạo (còn phải đổi mật khẩu tạm) vẫn đăng nhập và đổi mật khẩu từ ngoài được. Lúc chưa đổi mật
+    /// khẩu, token chưa có quyền nào nhưng tài khoản vẫn chỉ gọi được endpoint của phiên đăng nhập và phân hệ gửi mẫu: endpoint chỉ cần
+    /// đăng nhập của nhân viên (vai trò, danh mục quyền, khoa/phòng) không mở. Đổi xong thì lập phiếu được từ ngoài. Dữ liệu giả lập.
+    /// </summary>
+    [Fact]
+    public async Task SampleUnitAccount_WithATemporaryPassword_SignsInFromOutside_AndIsScopedBeforeAndAfterChangingIt()
+    {
+        var admin = await _inside.LoginAsAdministratorAsync();
+        await RestrictAsync(admin);
+
+        var (_, roles) = await _inside.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var unitRoleId = roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == "SAMPLE_UNIT").GetProperty("id").GetString();
+        var (_, units) = await _inside.SendJsonAsync(HttpMethod.Get, "/api/v1/sample-units", admin);
+        var unitId = units.EnumerateArray().Single(u => u.GetProperty("code").GetString() == "DV01").GetProperty("id").GetString();
+        var (created, account) = await _inside.SendJsonAsync(HttpMethod.Post, "/api/v1/users", admin, new
+        {
+            userName = "donvi.moi",
+            fullName = "Nhân viên Đơn vị Mới (giả lập)",
+            roleIds = new[] { unitRoleId },
+            sampleUnitId = unitId,
+            password = "Mat-Khau-Tam-2026",
+        });
+        Assert.True(created == HttpStatusCode.Created, account.ToString());
+
+        // Lần đăng nhập đầu từ ngoài: được, nhưng chưa có quyền nào và phải đổi mật khẩu.
+        var first = await _outside.LoginAsync("donvi.moi", "Mat-Khau-Tam-2026");
+        Assert.True(first.Status == HttpStatusCode.OK, first.Body.ToString());
+        var (meStatus, me) = await _outside.SendJsonAsync(HttpMethod.Get, "/api/v1/auth/me", first.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, meStatus);
+        Assert.True(me.GetProperty("mustChangePassword").GetBoolean());
+        Assert.Empty(me.GetProperty("permissions").EnumerateArray());
+        Assert.Equal(HttpStatusCode.OK, (await _outside.RefreshAsync(first.RefreshCookie)).Status);
+
+        foreach (var path in new[] { "/api/v1/roles", "/api/v1/permissions", "/api/v1/departments", "/api/v1/sample-units", "/api/v1/users" })
+        {
+            var (status, problem) = await _outside.SendJsonAsync(HttpMethod.Get, path, first.AccessToken);
+            Assert.True(status == HttpStatusCode.Forbidden, $"{path}: {status}");
+            Assert.Equal("samples.unit_scope", problem.GetProperty("code").GetString());
+        }
+
+        // Chưa đổi mật khẩu thì chưa lập, chưa xem được phiếu.
+        var (early, earlyProblem) = await _outside.SendJsonAsync(HttpMethod.Get, "/api/v1/sample-registrations", first.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, early);
+        Assert.Equal("samples.forbidden", earlyProblem.GetProperty("code").GetString());
+
+        // Đổi mật khẩu từ ngoài: phiên mới có đủ hai quyền cố định của vai trò, lập phiếu được.
+        var (changed, session) = await _outside.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/auth/change-password", first.AccessToken,
+            new { currentPassword = "Mat-Khau-Tam-2026", newPassword = "Don-Vi-Gia-Lap-2026!" });
+        Assert.True(changed == HttpStatusCode.OK, session.ToString());
+        Assert.Equal(
+            ["access.remote", "samples.register"],
+            session.GetProperty("user").GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Order(StringComparer.Ordinal));
+        var token = session.GetProperty("accessToken").GetString();
+        var (contextStatus, context) = await _outside.SendJsonAsync(HttpMethod.Get, "/api/v1/sample-registrations/context", token);
+        Assert.Equal(HttpStatusCode.OK, contextStatus);
+        Assert.True(context.GetProperty("canRegister").GetBoolean());
+        Assert.Equal("DV01", context.GetProperty("unit").GetProperty("code").GetString());
+        var (registered, registration) = await _outside.SendJsonAsync(HttpMethod.Post, "/api/v1/sample-registrations", token, new
+        {
+            fullName = "Trần Thị Mẫu (giả lập)",
+            gender = "Female",
+            dateOfBirth = "1990-07-01",
+            ethnicity = "Kinh",
+            religion = "Không",
+            permanentAddress = "Số 2 Đường Thử Nghiệm, Phường Mẫu (giả lập)",
+            phoneNumber = "0900000456",
+        });
+        Assert.True(registered == HttpStatusCode.OK, registration.ToString());
+        var (scoped, scopedProblem) = await _outside.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", token);
+        Assert.Equal(HttpStatusCode.Forbidden, scoped);
+        Assert.Equal("samples.unit_scope", scopedProblem.GetProperty("code").GetString());
+
+        // Nhân viên bệnh viện mới tạo (còn phải đổi mật khẩu) vẫn phải đăng nhập lần đầu trong bệnh viện, kể cả có vai trò dùng từ ngoài.
+        var remoteRoleId = roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == "REMOTE_ACCESS").GetProperty("id").GetString();
+        var (staffCreated, staff) = await _inside.SendJsonAsync(HttpMethod.Post, "/api/v1/users", admin, new
+        {
+            userName = "giamsat.moi",
+            fullName = "Giám sát Mới (giả lập)",
+            roleIds = new[] { remoteRoleId },
+            password = "Mat-Khau-Tam-2026",
+        });
+        Assert.True(staffCreated == HttpStatusCode.Created, staff.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await _outside.LoginAsync("giamsat.moi", "Mat-Khau-Tam-2026")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _inside.LoginAsync("giamsat.moi", "Mat-Khau-Tam-2026")).Status);
+    }
+
     [Fact]
     public async Task EmergencyDisable_ByDeletingTheEnabledRow_LetsEveryoneBackIn()
     {

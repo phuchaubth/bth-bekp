@@ -890,7 +890,7 @@ Script xóa dữ liệu chạy thử (mục 5.11) **giữ lại** bốn bảng n
 
 Quản trị khai báo các **dải địa chỉ mạng của bệnh viện** và bật giới hạn ở **Quản trị → Cấu hình hệ thống**, thẻ **Truy cập từ ngoài bệnh viện** (hướng dẫn sử dụng, mục 8.8). Khi bật, tài khoản không có quyền `access.remote` (*Dùng phần mềm từ ngoài mạng bệnh viện*) chỉ đăng nhập, làm mới phiên và thao tác được từ máy có địa chỉ trong các dải đó; ở ngoài thì API trả `403` mã `auth.outside_network` và giao diện về trang đăng nhập, báo lý do. Tài khoản có quyền này dùng được từ bất cứ đâu. Không bị giới hạn: trang người bệnh ký qua mã QR (người bệnh dùng 4G được), các trang không cần đăng nhập, `/health`. **Không có migration**: cấu hình lưu ở bảng `SystemSettings` (`NetworkAccess.Networks`, `NetworkAccess.Enabled`, `NetworkAccess.UpdatedBy`). **Mặc định tắt**: cài gói không thay đổi gì cho tới khi quản trị bật.
 
-Quyền mới `access.remote` (nhóm **Hệ thống**) và vai trò hệ thống mới **Truy cập từ ngoài bệnh viện** (mã `REMOTE_ACCESS`, chỉ có quyền này) tự tạo khi khởi động, để gán thêm cho từng người. Vai trò **Quản trị hệ thống** có mọi quyền **trừ** `access.remote`: tài khoản quản trị cần dùng từ ngoài thì cũng gán thêm vai trò này. Tài khoản còn phải đổi mật khẩu lần đầu chưa có quyền nào nên lần đăng nhập đầu phải ở trong bệnh viện.
+Quyền mới `access.remote` (nhóm **Hệ thống**) và vai trò hệ thống mới **Truy cập từ ngoài bệnh viện** (mã `REMOTE_ACCESS`, chỉ có quyền này) tự tạo khi khởi động, để gán thêm cho từng người. Vai trò **Quản trị hệ thống** có mọi quyền **trừ** `access.remote`: tài khoản quản trị cần dùng từ ngoài thì cũng gán thêm vai trò này. Tài khoản còn phải đổi mật khẩu lần đầu chưa có quyền nào nên lần đăng nhập đầu phải ở trong bệnh viện. Riêng tài khoản đơn vị gửi mẫu (quyết định 118, mục 5.54) là người ngoài bệnh viện nên đăng nhập lần đầu và đổi mật khẩu tạm từ ngoài được.
 
 **Điều kiện: máy chủ phải thấy đúng địa chỉ máy người dùng.** Phần mềm so địa chỉ máy người dùng mà IIS (ARR) chuyển tới API trong header `X-Forwarded-For`:
 
@@ -1559,6 +1559,37 @@ Trang *Xuất PDF* (mục 5.51) ghi nhớ phiếu nào đã xuất ra thư mục
 - **Màn hình:** mọi trang có menu và màn hình theo dõi kết quả nguy cấp tại khoa (mục 5.14) hiện watermark mờ **họ tên · tên đăng nhập** và ngày giờ (cập nhật mỗi 30 giây), không cản thao tác, không in ra. Không có watermark ở: trang đăng nhập, đổi mật khẩu lần đầu, kiosk, trang người bệnh ký, màn hình có mã QR (trạm điểm danh, màn hình phòng họp, chiếu mã điểm danh họp) và trang in (tem nhãn tài sản, biên bản in A4).
 - **Cập nhật:** không có migration, **không có cấu hình mới**; cài gói như thường lệ (mục 5.10). Phông chữ của watermark nhúng sẵn trong phần mềm (cùng phông của PDF phiếu), máy chủ không cần cài thêm.
 - **Khi lỗi:** không đóng được watermark (ví dụ file PDF đã ký bị hỏng) thì phiếu báo lỗi *"Không đóng được watermark lên PDF đã ký của phiếu. Hãy báo quản trị hệ thống."*: không có file, không ghi nhật ký xuất, phiếu vẫn là chưa xuất.
+
+### 5.54. Gửi mẫu cận lâm sàng: phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu (quyết định 118)
+
+Đơn vị gửi mẫu cận lâm sàng (phòng khám, cơ sở y tế gửi mẫu tới bệnh viện, người bệnh không tới khám) lập **phiếu đăng ký thông tin người bệnh** (mẫu QT-KNGT/BM03, 12 mục, không có chữ ký) trên web, máy tính bảng hoặc điện thoại **trước khi gửi mẫu**; bệnh viện xem phiếu theo đơn vị, in theo mẫu, xuất danh sách ra Excel (hướng dẫn sử dụng, mục 18).
+
+- **Cập nhật CSDL:** gói có migration `AddSampleRegistrations`: bảng `SampleUnits` (danh mục đơn vị gửi mẫu), `SampleRegistrations` (phiếu; số căn cước, mã thẻ BHYT, số điện thoại lưu dạng bản mã như hồ sơ người bệnh), sequence `SampleRegistrationNumbers` (số phiếu `CLS-năm-000001`), cột `Users.SampleUnitId`. Dữ liệu đang có giữ nguyên. Cài gói như thường lệ (mục 5.10), script cập nhật CSDL tự chạy migration. **Không có cấu hình mới**, không có khóa bí mật mới.
+- **Quyền, vai trò mới** (tự tạo khi khởi động), nhóm quyền **Gửi mẫu cận lâm sàng**: `samples.register` (đơn vị gửi mẫu lập, sửa, hủy, in phiếu, xuất danh sách của đơn vị mình), `samples.read` (bệnh viện xem, in, xuất phiếu của mọi đơn vị), `samples.manage` (danh mục đơn vị gửi mẫu, hủy phiếu của mọi đơn vị). Vai trò **Đơn vị gửi mẫu CLS** (`SAMPLE_UNIT`: `samples.register` và `access.remote`, quyền cố định, không sửa được) cho tài khoản của nhân viên đơn vị; vai trò **Nhận mẫu CLS** (`SAMPLE_RECEIVER`: `samples.read`, `samples.manage`) cho bộ phận nhận mẫu của bệnh viện. Vai trò **Quản trị hệ thống** có `samples.read`, `samples.manage`, không có `samples.register`. Muốn nhóm khác của bệnh viện xem phiếu thì thêm `samples.read` vào vai trò của nhóm ở *Vai trò và quyền*.
+
+**Đưa vào dùng** (trên máy tính trong bệnh viện):
+
+1. *Quản trị → Người dùng*: gán vai trò **Nhận mẫu CLS** cho nhân viên bộ phận nhận mẫu.
+2. Bộ phận nhận mẫu (hoặc quản trị) mở **Gửi mẫu CLS → Đơn vị gửi mẫu**, thêm từng đơn vị: mã (ví dụ `DV01`, dùng khi lọc và trong file Excel), tên, ghi chú.
+3. *Quản trị → Người dùng* → **Thêm người dùng** cho từng nhân viên của đơn vị: vai trò **Đơn vị gửi mẫu CLS** (chỉ một vai trò này), chọn **Đơn vị gửi mẫu**, không chọn khoa/phòng, đặt mật khẩu tạm. Mỗi người một tài khoản riêng (phiếu ghi họ tên người lập). Giao tên đăng nhập và mật khẩu tạm cho đơn vị theo kênh riêng của bệnh viện; lần đăng nhập đầu phần mềm bắt đổi mật khẩu.
+4. Đơn vị mở `<địa chỉ phần mềm>` trên máy tính, máy tính bảng hoặc điện thoại, đăng nhập, lập phiếu rồi mới gửi mẫu (ghi số phiếu `CLS-…` kèm mẫu để bệnh viện đối chiếu).
+
+**Đơn vị dùng từ internet.** Đơn vị làm việc tại cơ sở của mình, nên phần mềm phải mở được từ internet qua HTTPS với chứng chỉ công cộng (mục 2a); phần mềm chỉ mở trong mạng bệnh viện thì đơn vị không dùng được. Đang giới hạn truy cập theo mạng (mục 5.26) không cần làm gì thêm: tài khoản đơn vị dùng được từ ngoài, **kể cả lần đăng nhập đầu để đổi mật khẩu tạm** (khác tài khoản nhân viên, vẫn phải đăng nhập lần đầu trong bệnh viện); sai mật khẩu nhiều lần thì tài khoản bị khóa tạm như thường.
+
+**Tài khoản đơn vị là người ngoài bệnh viện:**
+
+- Chỉ dùng được phần *Gửi mẫu CLS* và *Hỗ trợ* (chỉ mục 18 của hướng dẫn), trang *Tài khoản của tôi* để đổi mật khẩu. Ở máy chủ, tài khoản này bị từ chối (`403`, mã `samples.unit_scope`) ở mọi API khác: không xem được người bệnh, phiếu đồng thuận, nhân viên, khoa/phòng, vai trò, đơn vị gửi mẫu khác. Từ chối là mặc định, áp dụng cả cho chức năng thêm sau này.
+- Chỉ thấy phiếu của đơn vị mình. Đổi đơn vị của tài khoản, ngưng dùng đơn vị, ngưng sử dụng tài khoản có hiệu lực ngay ở lần thao tác tiếp theo.
+- Nhân viên của đơn vị nghỉ việc: *Người dùng* → **Ngưng sử dụng** tài khoản. Dừng hợp tác với đơn vị: sửa đơn vị thành **Ngưng dùng** (các tài khoản của đơn vị không lập, sửa, hủy phiếu được nữa, vẫn xem, in, xuất phiếu cũ) và ngưng sử dụng các tài khoản nếu không cần cho xem nữa. Đơn vị và phiếu không xóa được.
+
+**Nhật ký, dữ liệu:**
+
+- Nhật ký hệ thống ghi lập, sửa, hủy phiếu, thêm, sửa đơn vị (tự động, số căn cước, mã thẻ BHYT, số điện thoại hiện `***`), xem chi tiết phiếu (`SampleRegistrations.Viewed`), in PDF (`SampleRegistrations.Printed`), xuất Excel (`SampleRegistrations.Exported`, ghi bộ lọc và số dòng).
+- Danh sách trên màn hình che bớt số căn cước, số điện thoại; trang chi tiết, bản in và file Excel có đủ. File Excel, PDF tải về máy người dùng chứa dữ liệu cá nhân của người bệnh: bệnh viện và đơn vị gửi mẫu tự quản lý file đã tải.
+- Mỗi lần xuất Excel tối đa 20.000 phiếu, mỗi lần in tối đa 200 phiếu (mỗi phiếu một trang): quá thì chọn đơn vị hoặc khoảng ngày hẹp hơn.
+- Bản in lấy tên đơn vị chủ quản, tên bệnh viện, logo ở **Cấu hình hệ thống** (như phiếu đồng thuận); mã số `QT-KNGT/BM03`, lần ban hành `08` ghi cố định trong phần mềm, ngày hiệu lực để trống như bản giấy. Bệnh viện ban hành lại mẫu thì báo để cập nhật.
+- **Xóa dữ liệu chạy thử** (mục 5.11) **không xóa** đơn vị gửi mẫu và phiếu đăng ký (như sổ kết quả nguy cấp): chạy thử phân hệ này ở môi trường UAT; phiếu lập thử ở Production thì hủy, ghi lý do.
+- **Dữ liệu demo** (chỉ khi bật tạo dữ liệu demo, môi trường thử): đơn vị `DV01` *Phòng khám Đa khoa Demo (giả lập)*, tài khoản `donvi.demo` (đơn vị gửi mẫu), `nhanmau.demo` (nhận mẫu).
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

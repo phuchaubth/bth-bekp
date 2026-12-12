@@ -310,11 +310,21 @@ public sealed class AuthService(
 
     /// <summary>
     /// Tài khoản (còn dùng) có quyền dùng phần mềm từ ngoài mạng bệnh viện. Người còn phải đổi mật khẩu chưa có quyền nào nên lần đăng
-    /// nhập đầu phải ở trong bệnh viện.
+    /// nhập đầu phải ở trong bệnh viện. Riêng tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện, không có máy nào trong
+    /// mạng bệnh viện: đăng nhập và đổi mật khẩu tạm từ ngoài được (vai trò của tài khoản có sẵn quyền dùng từ ngoài, cố định), lúc đó
+    /// vẫn chưa có quyền nào và chỉ gọi được endpoint của phiên đăng nhập.
     /// </summary>
-    private async Task<bool> CanAccessRemotelyAsync(User? user, CancellationToken cancellationToken) =>
-        user is { IsDeleted: false }
-        && NetworkAccessService.CanAccessRemotely(await GetPermissionsAsync(user, cancellationToken).ConfigureAwait(false));
+    private async Task<bool> CanAccessRemotelyAsync(User? user, CancellationToken cancellationToken)
+    {
+        if (user is not { IsDeleted: false })
+        {
+            return false;
+        }
+
+        var userRoles = await roles.GetByIdsAsync(user.RoleIds, cancellationToken).ConfigureAwait(false);
+        return userRoles.Any(r => r.IsSampleUnit)
+            || (!user.MustChangePassword && NetworkAccessService.CanAccessRemotely(PermissionResolver.Resolve(userRoles)));
+    }
 
     /// <summary>
     /// Tài khoản dùng được từ máy đang ở ngoài mạng bệnh viện: có quyền dùng từ ngoài, hoặc có yêu cầu đã duyệt còn hạn cho đúng địa

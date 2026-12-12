@@ -13,7 +13,9 @@ namespace Consent.Api.Infrastructure;
 /// <see cref="NetworkAccessService.ErrorCode"/>); giao diện về trang đăng nhập và báo lý do. Không đụng tới endpoint không cần đăng
 /// nhập (đăng nhập, làm mới phiên, đăng xuất, nhãn môi trường, logo, trang người bệnh ký qua mã QR) và token phiên ký của người bệnh:
 /// đăng nhập, làm mới phiên tự chặn tài khoản không được dùng từ ngoài. Chạy sau xác thực (đã biết quyền trong token), trước phân
-/// quyền.
+/// quyền. Tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện: qua được cả khi còn phải đổi mật khẩu tạm (token lúc đó
+/// chưa có quyền nào, nhận ra bằng vai trò), để đổi mật khẩu từ ngoài; <see cref="SampleUnitAccessMiddleware"/> chạy ngay sau giới
+/// hạn tài khoản này ở các endpoint được phép.
 /// </summary>
 internal sealed class NetworkAccessMiddleware(RequestDelegate next)
 {
@@ -26,6 +28,7 @@ internal sealed class NetworkAccessMiddleware(RequestDelegate next)
             || context.GetEndpoint() is not { } endpoint
             || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null
             || context.User.HasClaim(AppClaimTypes.Permission, Permissions.AccessRemote)
+            || SampleUnitAccessMiddleware.IsSampleUnitAccount(context.User)
             || !await network.IsOutsideAsync(context.RequestAborted).ConfigureAwait(false)
             || (currentUser.UserId is { } userId && await network.HasGrantAsync(userId, context.RequestAborted).ConfigureAwait(false)))
         {

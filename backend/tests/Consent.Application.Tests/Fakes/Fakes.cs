@@ -170,6 +170,14 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public List<CriticalResult> CriticalResults { get; } = [];
 
+    /// <summary>Đơn vị gửi mẫu và phiếu đăng ký người bệnh của đơn vị (quyết định 118).</summary>
+    public List<Consent.Domain.SampleRegistrations.SampleUnit> SampleUnits { get; } = [];
+
+    public List<Consent.Domain.SampleRegistrations.SampleRegistration> SampleRegistrations { get; } = [];
+
+    /// <summary>Bộ lọc của lần tìm phiếu gửi mẫu gần nhất (phạm vi đơn vị đã xác định).</summary>
+    public Consent.Application.SampleRegistrations.SampleRegistrationSearch? LastSampleSearch { get; set; }
+
     public List<EquipmentType> EquipmentTypes { get; } = [];
 
     public List<Asset> Assets { get; } = [];

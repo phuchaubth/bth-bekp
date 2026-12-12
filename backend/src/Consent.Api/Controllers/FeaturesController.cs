@@ -1,3 +1,4 @@
+using Consent.Api.Infrastructure;
 using Consent.Application.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,6 +8,7 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/features")]
 [Produces("application/json")]
+[AllowSampleUnit]
 public sealed class FeaturesController(
     IHisGateway his, IPatientSource patientSource, IDepartmentSource departmentSource) : ControllerBase
 {

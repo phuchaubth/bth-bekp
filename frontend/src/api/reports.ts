@@ -267,6 +267,10 @@ export const auditActionLabels: Record<string, string> = {
   'Maintenance.Disabled': 'Tắt chế độ bảo trì',
   'CriticalResults.SettingsUpdated': 'Sửa thông số kết quả nguy cấp',
   'CriticalResults.LogbookPrinted': 'In sổ kết quả nguy cấp',
+  // Quyết định 118: phiếu đăng ký của đơn vị gửi mẫu cận lâm sàng.
+  'SampleRegistrations.Viewed': 'Xem phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Printed': 'In phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Exported': 'Xuất danh sách phiếu đăng ký gửi mẫu',
 }
 
 export const auditEntityLabels: Record<string, string> = {
@@ -285,4 +289,6 @@ export const auditEntityLabels: Record<string, string> = {
   CriticalResult: 'Hồ sơ kết quả nguy cấp',
   CriticalNotification: 'Lần báo kết quả nguy cấp',
   CriticalTest: 'Danh mục kết quả nguy cấp',
+  SampleUnit: 'Đơn vị gửi mẫu',
+  SampleRegistration: 'Phiếu đăng ký gửi mẫu',
 }

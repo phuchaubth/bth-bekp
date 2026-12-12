@@ -241,6 +241,19 @@ public static class Permissions
 
     /// <summary>Theo dõi trình ký toàn viện: xem mọi hồ sơ trình ký và nhật ký, không thao tác.</summary>
     public const string DocumentsMonitor = "documents.monitor";
+
+    /// <summary>
+    /// Đơn vị gửi mẫu cận lâm sàng (quyết định 118): tài khoản của nhân viên đơn vị (gắn với một đơn vị gửi mẫu) lập, sửa, hủy phiếu
+    /// đăng ký thông tin người bệnh của đơn vị mình, in phiếu, xuất danh sách của đơn vị. Chỉ vai trò Đơn vị gửi mẫu CLS có quyền này;
+    /// tài khoản có quyền này là người ngoài bệnh viện, không phải nhân viên (<see cref="PermissionCatalog.NonStaffCodes"/>).
+    /// </summary>
+    public const string SamplesRegister = "samples.register";
+
+    /// <summary>Bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị.</summary>
+    public const string SamplesRead = "samples.read";
+
+    /// <summary>Bệnh viện: danh mục đơn vị gửi mẫu (thêm, sửa, ngưng dùng); hủy phiếu đăng ký lập nhầm của mọi đơn vị.</summary>
+    public const string SamplesManage = "samples.manage";
 }
 
 /// <summary>Mô tả một quyền để hiển thị trên ma trận phân quyền.</summary>
@@ -264,6 +277,7 @@ public static class PermissionCatalog
     private const string AttendanceGroup = "Chấm công";
     private const string MeetingGroup = "Phòng họp";
     private const string DocumentGroup = "Trình ký văn bản";
+    private const string SampleGroup = "Gửi mẫu cận lâm sàng";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -329,22 +343,30 @@ public static class PermissionCatalog
         new(Permissions.DocumentsAssign, "Lãnh đạo, trưởng khoa/phòng: giao nhân viên soạn văn bản, theo dõi việc đã giao", DocumentGroup),
         new(Permissions.DocumentsIssue, "Văn thư: ghi số, ngày văn bản, đính kèm bản đóng dấu, ban hành; xem mọi hồ sơ, sổ văn bản đã ban hành", DocumentGroup),
         new(Permissions.DocumentsMonitor, "Theo dõi trình ký toàn viện: xem mọi hồ sơ và nhật ký trình ký, không thao tác", DocumentGroup),
+        new(Permissions.SamplesRegister, "Đơn vị gửi mẫu (người ngoài bệnh viện): lập, sửa, hủy phiếu đăng ký người bệnh của đơn vị mình, in phiếu, xuất danh sách của đơn vị", SampleGroup),
+        new(Permissions.SamplesRead, "Xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị", SampleGroup),
+        new(Permissions.SamplesManage, "Danh mục đơn vị gửi mẫu; hủy phiếu đăng ký của mọi đơn vị", SampleGroup),
     ];
 
     private static readonly HashSet<string> Codes = new(All.Select(p => p.Code), StringComparer.Ordinal);
 
     /// <summary>
-    /// Quyền về nơi được dùng phần mềm, không phải việc được làm: không thuộc "toàn quyền" của vai trò Quản trị hệ thống (quyết định
-    /// 80), để tài khoản quản trị cũng chỉ dùng được trong bệnh viện trừ khi được gán thêm.
+    /// Không thuộc "toàn quyền" của vai trò Quản trị hệ thống: quyền về nơi được dùng phần mềm, không phải việc được làm (quyết định
+    /// 80), để tài khoản quản trị cũng chỉ dùng được trong bệnh viện trừ khi được gán thêm; quyền của tài khoản đơn vị gửi mẫu (quyết
+    /// định 118), dành riêng cho người ngoài bệnh viện thuộc một đơn vị gửi mẫu.
     /// </summary>
-    private static readonly HashSet<string> NotGrantedToAdministrator = new([Permissions.AccessRemote], StringComparer.Ordinal);
+    private static readonly HashSet<string> NotGrantedToAdministrator =
+        new([Permissions.AccessRemote, Permissions.SamplesRegister], StringComparer.Ordinal);
 
     private static readonly HashSet<string> AdministratorSet =
         new(Codes.Where(code => !NotGrantedToAdministrator.Contains(code)), StringComparer.Ordinal);
 
     public static IReadOnlyCollection<string> AllCodes => Codes;
 
-    /// <summary>Quyền của vai trò Quản trị hệ thống ("toàn quyền"): mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện.</summary>
+    /// <summary>
+    /// Quyền của vai trò Quản trị hệ thống ("toàn quyền"): mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện và quyền của tài khoản
+    /// đơn vị gửi mẫu.
+    /// </summary>
     public static IReadOnlyCollection<string> AdministratorCodes => AdministratorSet;
 
     /// <summary>
@@ -355,8 +377,16 @@ public static class PermissionCatalog
     public static IReadOnlyList<string> ScreenCodes { get; } =
         [Permissions.KioskUse, Permissions.CriticalDisplay, Permissions.AttendanceStation, Permissions.MeetingsScreen];
 
+    /// <summary>
+    /// Quyền không làm tài khoản thành nhân viên bệnh viện: quyền màn hình (<see cref="ScreenCodes"/>), quyền của tài khoản đơn vị gửi
+    /// mẫu (quyết định 118, người ngoài bệnh viện) và quyền dùng phần mềm từ ngoài mạng bệnh viện (nơi được dùng, không phải việc được
+    /// làm). Tài khoản chỉ có các quyền này không có trên bảng chấm công, danh sách mời họp, bảng thu nhập tăng thêm.
+    /// </summary>
+    public static IReadOnlyList<string> NonStaffCodes { get; } =
+        [.. ScreenCodes, Permissions.SamplesRegister, Permissions.AccessRemote];
+
     public static bool IsDefined(string code) => Codes.Contains(code);
 
-    /// <summary>Nhân viên: có ít nhất một quyền không phải quyền màn hình (<see cref="ScreenCodes"/>).</summary>
-    public static bool IsStaff(IEnumerable<string> codes) => codes.Any(code => !ScreenCodes.Contains(code));
+    /// <summary>Nhân viên: có ít nhất một quyền không thuộc <see cref="NonStaffCodes"/>.</summary>
+    public static bool IsStaff(IEnumerable<string> codes) => codes.Any(code => !NonStaffCodes.Contains(code));
 }

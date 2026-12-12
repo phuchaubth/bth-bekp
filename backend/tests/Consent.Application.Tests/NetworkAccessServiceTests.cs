@@ -336,6 +336,41 @@ public sealed class NetworkAccessServiceTests
         Assert.True((await service.LoginAsync(new LoginRequest("moi", Password), CancellationToken.None)).IsSuccess);
     }
 
+    /// <summary>
+    /// Quyết định 118: tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, không có máy nào trong mạng bệnh viện, nên đăng nhập lần đầu
+    /// (còn phải đổi mật khẩu tạm) và đổi mật khẩu từ ngoài được. Token lúc đó chưa có quyền nào; đổi mật khẩu xong mới có hai quyền cố
+    /// định của vai trò. Nhân viên có vai trò dùng từ ngoài vẫn phải đăng nhập lần đầu trong bệnh viện (test ở trên).
+    /// </summary>
+    [Fact]
+    public async Task SampleUnitAccount_SignsInAndChangesItsTemporaryPasswordFromOutside()
+    {
+        var ctx = new AppTestContext();
+        Restrict(ctx);
+        var unit = ctx.AddUser("donvi", SystemRoles.SampleUnit, mustChangePassword: true);
+        ctx.Request.IpAddress = Outside;
+        var service = ctx.CreateAuthService();
+
+        // Sai mật khẩu từ ngoài: vẫn tính lần sai như mọi tài khoản dùng được từ ngoài.
+        var wrong = await service.LoginAsync(new LoginRequest("donvi", "Sai-Mat-Khau-1"), CancellationToken.None);
+        Assert.Equal(NetworkAccessService.LoginBlockedMessage, wrong.Error!.Message);
+        Assert.Equal(1, unit.FailedLoginCount);
+
+        var login = await service.LoginAsync(new LoginRequest("donvi", Password), CancellationToken.None);
+        Assert.True(login.IsSuccess);
+        Assert.True(login.Value.User.MustChangePassword);
+        Assert.Empty(login.Value.User.Permissions);
+        Assert.Empty(ctx.Tokens.LastClaims!.Permissions);
+        Assert.Equal([SystemRoles.SampleUnit], ctx.Tokens.LastClaims.Roles);
+        Assert.True((await service.RefreshAsync(login.Value.RefreshToken, CancellationToken.None)).IsSuccess);
+
+        var changed = await service.ChangePasswordAsync(unit.Id, new ChangePasswordRequest(Password, "Mat-Khau-Moi-2026"), CancellationToken.None);
+        Assert.True(changed.IsSuccess);
+        Assert.False(changed.Value.User.MustChangePassword);
+        Assert.Equal(
+            [Permissions.AccessRemote, Permissions.SamplesRegister], changed.Value.User.Permissions.Order(StringComparer.Ordinal));
+        Assert.True((await service.LoginAsync(new LoginRequest("donvi", "Mat-Khau-Moi-2026"), CancellationToken.None)).IsSuccess);
+    }
+
     [Fact]
     public async Task Refresh_FromOutside_WithoutRemoteAccess_IsRefused_ButTheSessionIsKeptForBackInside()
     {
@@ -389,10 +424,13 @@ public sealed class NetworkAccessServiceTests
         var ctx = new AppTestContext();
         var admin = PermissionResolver.Resolve([ctx.RoleByCode(SystemRoles.Administrator)]);
         Assert.DoesNotContain(Permissions.AccessRemote, admin);
-        Assert.Equal(PermissionCatalog.AllCodes.Count - 1, admin.Count);
+        // Lập phiếu gửi mẫu (quyết định 118) chỉ của tài khoản đơn vị gửi mẫu, quản trị cũng không có.
+        Assert.DoesNotContain(Permissions.SamplesRegister, admin);
+        Assert.Equal(PermissionCatalog.AllCodes.Count - 2, admin.Count);
 
         var both = PermissionResolver.Resolve([ctx.RoleByCode(SystemRoles.Administrator), ctx.RoleByCode(SystemRoles.RemoteAccess)]);
-        Assert.Equal(PermissionCatalog.AllCodes.Count, both.Count);
+        Assert.Equal(PermissionCatalog.AllCodes.Count - 1, both.Count);
+        Assert.Contains(Permissions.AccessRemote, both);
         Assert.Equal([Permissions.AccessRemote], PermissionResolver.Resolve([ctx.RoleByCode(SystemRoles.RemoteAccess)]));
     }
 }

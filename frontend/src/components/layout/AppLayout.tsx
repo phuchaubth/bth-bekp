@@ -10,9 +10,9 @@ import { useRemoteAccessPendingCount } from '../../api/settings'
 import { DOCUMENT_PERMISSIONS, filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
-import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
+import { Permissions, STAFF_ACCESS, hasAnyPermission, isSampleUnitAccount } from '../../auth/permissions'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
-import { HELP_PATH, helpTopicFor, helpUrl } from '../../features/help/helpTopics'
+import { HELP_PATH, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { ScreenWatermark } from './ScreenWatermark'
@@ -31,11 +31,14 @@ const CREATE_FORM_PATH = '/phieu-dong-thuan/tao-moi'
 /** Nội dung căn giữa, rộng tối đa 1280 px (giống nhau giữa nội dung và chân trang). */
 const CONTAINER: CSSProperties = { maxWidth: 1280, margin: '0 auto', width: '100%', boxSizing: 'border-box' }
 
-/** Đường dẫn vị trí: Tổng quan → nhóm → mục menu; mục menu là liên kết khi đang ở trang con của nó (hồ sơ, phiếu…). */
-function trailItems(trail: NavItem[], pathname: string): NonNullable<BreadcrumbProps['items']> {
+/**
+ * Đường dẫn vị trí: Tổng quan → nhóm → mục menu; mục menu là liên kết khi đang ở trang con của nó (hồ sơ, phiếu…). Tài khoản không
+ * có trang Tổng quan (đơn vị gửi mẫu, quyết định 118) thì đường dẫn bắt đầu từ nhóm.
+ */
+function trailItems(trail: NavItem[], pathname: string, withHome: boolean): NonNullable<BreadcrumbProps['items']> {
   const home = pathname === '/' ? { title: <span aria-current="page">Tổng quan</span> } : { title: <Link to="/">Tổng quan</Link> }
   return [
-    home,
+    ...(withHome ? [home] : []),
     ...trail
       .filter((item) => item.path !== '/')
       .map((item) => {
@@ -82,7 +85,7 @@ export function AppLayout() {
   }
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { hasPermission } = useAuth()
+  const { user, hasPermission } = useAuth()
 
   const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
   // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
@@ -134,7 +137,8 @@ export function AppLayout() {
   const showCreate = hasPermission(Permissions.ConsentsCreate) && pathname !== CONSENT_LIST_PATH && pathname !== CREATE_FORM_PATH
   const compactCreate = screens.sm === false
   // Quyết định 79: nút Hướng dẫn mở đúng mục hướng dẫn của trang đang dùng, ở thẻ mới để không mất dữ liệu đang nhập.
-  const helpHref = useHref(helpUrl(helpTopicFor(pathname)))
+  // Tài khoản đơn vị gửi mẫu (quyết định 118) chỉ đọc phần Gửi mẫu cận lâm sàng của hướng dẫn.
+  const helpHref = useHref(helpUrl(isSampleUnitAccount(user?.permissions) ? sampleUnitHelpTopicFor(pathname) : helpTopicFor(pathname)))
 
   const onNavigate = (path: string) => {
     navigate(path)
@@ -197,7 +201,7 @@ export function AppLayout() {
               />
             </Tooltip>
           )}
-          {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname)} />}
+          {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname, hasPermission(STAFF_ACCESS))} />}
           <div style={{ flex: '1 1 auto' }} />
           {pathname !== HELP_PATH && (
             <Tooltip

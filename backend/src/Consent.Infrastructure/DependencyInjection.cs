@@ -8,6 +8,7 @@ using Consent.Application.Notifications;
 using Consent.Application.NursingReports;
 using Consent.Application.Personnel;
 using Consent.Application.QualityControl;
+using Consent.Application.SampleRegistrations;
 using Consent.Infrastructure.Exports;
 using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddSingleton<Application.Attendance.IAttendanceWorkbookWriter, XlsxAttendanceWorkbookWriter>();
         services.AddSingleton<IQcLogPdfRenderer, MigraDocQcLogPdfRenderer>();
         services.AddSingleton<ICriticalLogbookPdfRenderer, MigraDocCriticalLogbookPdfRenderer>();
+        services.AddSingleton<ISampleRegistrationPdfRenderer, MigraDocSampleRegistrationPdfRenderer>();
         services.AddSingleton<IMeetingPdfRenderer, MigraDocMeetingPdfRenderer>();
         services.AddSingleton<IDutyRosterPdfRenderer, MigraDocDutyRosterPdfRenderer>();
         services.AddSingleton<IOvertimeSummaryPdfRenderer, MigraDocOvertimeSummaryPdfRenderer>();

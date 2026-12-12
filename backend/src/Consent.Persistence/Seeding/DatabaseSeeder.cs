@@ -7,6 +7,7 @@ using Consent.Domain.Equipment;
 using Consent.Domain.Identity;
 using Consent.Domain.Patients;
 using Consent.Domain.QualityControl;
+using Consent.Domain.SampleRegistrations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -53,7 +54,13 @@ internal sealed partial class DatabaseSeeder(
         ("kythuat.demo", "Kỹ thuật viên CNTT Demo", "Kỹ thuật viên", SystemRoles.ItTechnician, "CNTT"),
         ("lanhdao.demo", "Lãnh đạo Demo", "Phó Giám đốc", SystemRoles.EquipmentDirector, "KHTH"),
         ("tckt.demo", "Phòng TCKT Demo", "Kế toán viên", SystemRoles.FinanceAssets, "KHTH"),
+        ("nhanmau.demo", "Nhận mẫu CLS Demo", "Kỹ thuật viên", SystemRoles.SampleReceiver, "HSH"),
     ];
+
+    /// <summary>Đơn vị gửi mẫu demo (quyết định 118) và tài khoản của đơn vị: tên giả lập, không phải đơn vị thật.</summary>
+    private const string DemoSampleUnitCode = "DV01";
+
+    private const string DemoSampleUnitUserName = "donvi.demo";
 
     /// <summary>Người bệnh demo: họ tên có "(giả lập)", số giấy tờ là số thử nghiệm, không phải người thật.</summary>
     private static readonly PatientDetails[] DemoPatients =
@@ -247,9 +254,37 @@ internal sealed partial class DatabaseSeeder(
             db.Users.Add(user);
         }
 
+        await SeedDemoSampleUnitAsync(roles, passwordHash, existingUserNames, cancellationToken).ConfigureAwait(false);
         await SeedDemoQualityControlAsync(departments["NOI"].Id, cancellationToken).ConfigureAwait(false);
         await SeedDemoCriticalTestsAsync(cancellationToken).ConfigureAwait(false);
         await SeedDemoEquipmentAsync(departments, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Đơn vị gửi mẫu demo (quyết định 118) và tài khoản của đơn vị (vai trò Đơn vị gửi mẫu CLS, không thuộc khoa/phòng nào). Đơn vị
+    /// chỉ tạo khi chưa có mã <see cref="DemoSampleUnitCode"/>, tài khoản chỉ tạo khi chưa có tên đăng nhập.
+    /// </summary>
+    private async Task SeedDemoSampleUnitAsync(
+        Dictionary<string, Role> roles, string passwordHash, List<string> existingUserNames, CancellationToken cancellationToken)
+    {
+        var unit = await db.SampleUnits.FirstOrDefaultAsync(u => u.Code == DemoSampleUnitCode, cancellationToken).ConfigureAwait(false);
+        if (unit is null)
+        {
+            unit = SampleUnit.Create(DemoSampleUnitCode, "Phòng khám Đa khoa Demo (giả lập)", "Đơn vị demo để thử phân hệ gửi mẫu.", clock.UtcNow);
+            db.SampleUnits.Add(unit);
+        }
+
+        if (existingUserNames.Contains(DemoSampleUnitUserName))
+        {
+            return;
+        }
+
+        var user = User.Create(DemoSampleUnitUserName, "Đơn vị gửi mẫu Demo", clock.UtcNow);
+        user.UpdateProfile("Đơn vị gửi mẫu Demo", null, null, "Nhân viên đơn vị gửi mẫu", null);
+        user.SetSampleUnit(unit.Id);
+        user.SetRoles([roles[SystemRoles.SampleUnit].Id]);
+        user.SetPassword(passwordHash, mustChangePassword: false);
+        db.Users.Add(user);
     }
 
     /// <summary>

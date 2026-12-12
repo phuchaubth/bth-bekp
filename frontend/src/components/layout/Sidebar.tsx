@@ -3,9 +3,11 @@ import { Avatar, Badge, Button, Dropdown, Menu, Tooltip, type MenuProps } from '
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
+import { useSampleContext } from '../../api/sampleRegistrations'
 import { openNavKeys, selectedNavKey, type NavItem } from '../../app/navigation'
 import { SIDEBAR_BG } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
+import { STAFF_ACCESS, isSampleUnitAccount } from '../../auth/permissions'
 import { departmentSummary, nameInitials } from './accountLabels'
 import { BrandMark } from './BrandMark'
 
@@ -85,8 +87,13 @@ interface SidebarProps {
  * (cột cố định bên trái, thu gọn được) và điện thoại (ngăn kéo).
  */
 export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClose, badges }: SidebarProps) {
-  const { user, logout } = useAuth()
+  const { user, logout, hasPermission } = useAuth()
   const departmentNames = accountDepartments(user).map((d) => d.name)
+  // Tài khoản đơn vị gửi mẫu (quyết định 118) không thuộc khoa/phòng nào: dòng dưới tên phần mềm ghi tên đơn vị gửi mẫu.
+  const isSampleUnit = isSampleUnitAccount(user?.permissions)
+  const sampleUnitName = useSampleContext(isSampleUnit).data?.unit?.name
+  const scopeNames = isSampleUnit ? (sampleUnitName ? [sampleUnitName] : []) : departmentNames
+  const scopeLabel = isSampleUnit ? (sampleUnitName ?? 'Đơn vị gửi mẫu') : departmentSummary(departmentNames)
   const roleNames = (user?.roles ?? []).map((r) => r.name).join(', ')
 
   // Nhóm đang mở do người dùng chọn; khi sang trang thuộc nhóm khác (bấm liên kết trong trang) thì mở thêm nhóm đó.
@@ -102,7 +109,8 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
   const accountMenu: MenuProps = {
     items: [
       { key: 'account', icon: <UserOutlined />, label: 'Tài khoản của tôi' },
-      { key: 'testing', icon: <ExperimentOutlined />, label: 'Việc kiểm thử của tôi' },
+      // Việc kiểm thử của tôi (quyết định 49) là việc của nhân viên: tài khoản đơn vị gửi mẫu không có.
+      ...(hasPermission(STAFF_ACCESS) ? [{ key: 'testing', icon: <ExperimentOutlined />, label: 'Việc kiểm thử của tôi' }] : []),
       { type: 'divider' },
       { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
     ],
@@ -138,7 +146,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
       >
         <Link
           to="/"
-          aria-label={collapsed ? `${APP_TITLE} – Tổng quan` : undefined}
+          aria-label={collapsed ? `${APP_TITLE} – ${isSampleUnit ? 'Phiếu đăng ký gửi mẫu' : 'Tổng quan'}` : undefined}
           onClick={(e) => {
             e.preventDefault()
             onNavigate('/')
@@ -150,10 +158,10 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
             <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>{APP_TITLE}</span>
               <span
-                title={departmentNames.join(', ') || undefined}
+                title={scopeNames.join(', ') || undefined}
                 style={{ fontSize: 12, color: ON_DARK_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
-                {departmentSummary(departmentNames)}
+                {scopeLabel}
               </span>
             </span>
           )}

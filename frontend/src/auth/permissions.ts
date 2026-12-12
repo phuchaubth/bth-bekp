@@ -106,6 +106,12 @@ export const Permissions = {
   DocumentsIssue: 'documents.issue',
   /** Theo dõi trình ký toàn viện: xem mọi hồ sơ. */
   DocumentsMonitor: 'documents.monitor',
+  /** Đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118): lập, sửa, hủy phiếu đăng ký người bệnh của đơn vị mình, in, xuất danh sách. */
+  SamplesRegister: 'samples.register',
+  /** Bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị. */
+  SamplesRead: 'samples.read',
+  /** Bộ phận nhận mẫu: danh mục đơn vị gửi mẫu; hủy phiếu đăng ký của mọi đơn vị. */
+  SamplesManage: 'samples.manage',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]
@@ -119,17 +125,35 @@ export const SCREEN_PERMISSION_CODES: readonly string[] = [
 ]
 
 /**
- * "Quyền" giả của nhân viên: tài khoản có ít nhất một quyền không phải quyền màn hình (quyết định 95). Dùng cho mục menu mở cho mọi
- * nhân viên, ví dụ Cuộc họp của tôi: người được mời là mọi nhân viên, kể cả vai trò chưa có quyền dùng phòng họp.
+ * Quyền không làm nên nhân viên (khớp PermissionCatalog.NonStaffCodes của máy chủ): quyền của tài khoản màn hình, quyền của tài khoản
+ * đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118) và quyền dùng phần mềm từ ngoài mạng bệnh viện.
+ */
+export const NON_STAFF_PERMISSION_CODES: readonly string[] = [
+  ...SCREEN_PERMISSION_CODES,
+  Permissions.SamplesRegister,
+  Permissions.AccessRemote,
+]
+
+/**
+ * "Quyền" giả của nhân viên: tài khoản có ít nhất một quyền không thuộc NON_STAFF_PERMISSION_CODES (quyết định 95, 118). Dùng cho mục
+ * menu mở cho mọi nhân viên, ví dụ Cuộc họp của tôi: người được mời là mọi nhân viên, kể cả vai trò chưa có quyền dùng phòng họp.
  */
 export const STAFF_ACCESS = '@staff'
 
 export function isStaffPermissions(permissions: readonly string[]): boolean {
-  return permissions.some((p) => !SCREEN_PERMISSION_CODES.includes(p))
+  return permissions.some((p) => !NON_STAFF_PERMISSION_CODES.includes(p))
 }
 
 /** Mã vai trò Kiosk: tài khoản máy kiosk chỉ dùng màn hình kiosk. */
 export const KIOSK_ROLE_CODE = 'KIOSK'
+
+/** Mã vai trò Đơn vị gửi mẫu CLS (quyết định 118): tài khoản gắn với một đơn vị gửi mẫu, không thuộc khoa/phòng, không có vai trò khác. */
+export const SAMPLE_UNIT_ROLE_CODE = 'SAMPLE_UNIT'
+
+/** Tài khoản đơn vị gửi mẫu (quyết định 118): người ngoài bệnh viện, chỉ dùng phần Gửi mẫu cận lâm sàng. */
+export function isSampleUnitAccount(permissions: readonly string[] | undefined): boolean {
+  return permissions?.includes(Permissions.SamplesRegister) ?? false
+}
 
 /** Có quyền, hoặc có một trong các quyền khi truyền danh sách (mục menu mở cho nhiều nhóm người dùng). */
 export function hasAnyPermission(permission: string | readonly string[], hasPermission: (permission: string) => boolean): boolean {

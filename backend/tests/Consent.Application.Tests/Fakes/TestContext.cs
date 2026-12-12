@@ -11,6 +11,7 @@ using Consent.Application.Maintenance;
 using Consent.Application.Notifications;
 using Consent.Application.NursingReports;
 using Consent.Application.QualityControl;
+using Consent.Application.SampleRegistrations;
 using Consent.Application.Testing;
 using Consent.Application.Patients;
 using Consent.Application.Personnel;
@@ -205,6 +206,7 @@ internal sealed class AppTestContext
         new InMemoryUserRepository(Store),
         new InMemoryRoleRepository(Store),
         new InMemoryDepartmentRepository(Store),
+        new InMemorySampleUnitRepository(Store),
         new InMemoryRefreshTokenRepository(Store),
         Store,
         Hasher,
@@ -676,6 +678,25 @@ internal sealed class AppTestContext
         CreateCriticalSettingsService(),
         CreateSettingsService(),
         CriticalPdf);
+
+    public SequentialSampleNumbers SampleNumbers { get; } = new();
+
+    public CapturingSampleRegistrationPdf SamplePdf { get; } = new();
+
+    public SampleUnitService CreateSampleUnitService() => new(new InMemorySampleUnitRepository(Store), Store, CurrentUser, Clock);
+
+    public SampleRegistrationService CreateSampleRegistrationService() => new(
+        new InMemorySampleRegistrationRepository(Store),
+        new InMemorySampleUnitRepository(Store),
+        SampleNumbers,
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock,
+        CreateSettingsService(),
+        [XlsxWriter, CsvWriter],
+        SamplePdf);
 
     public NursingReportService CreateNursingReportService() => new(
         new InMemoryNursingReportRepository(Store),

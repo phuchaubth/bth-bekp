@@ -196,7 +196,8 @@ internal sealed class AttendanceRepository(ConsentDbContext db) : IAttendanceRep
     /// </summary>
     private IQueryable<User> Staff()
     {
-        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        // Quyết định 118: tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) cũng không phải nhân viên.
+        string[] screen = [.. PermissionCatalog.NonStaffCodes];
         var screenRoleIds = db.Roles.Where(r => r.Permissions.Any(p => screen.Contains(p.PermissionCode))).Select(r => r.Id);
         var otherRoleIds = db.Roles.Where(r => r.Permissions.Any(p => !screen.Contains(p.PermissionCode))).Select(r => r.Id);
         return db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null && u.IsActive

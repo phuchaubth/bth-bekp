@@ -39,6 +39,16 @@ export const KioskPage = lazy(() => import('../features/kiosk/KioskPage').then((
 export const ExportsPage = lazy(() => import('../features/exports/ExportsPage').then((m) => ({ default: m.ExportsPage })))
 export const PdfExportPage = lazy(() => import('../features/exports/PdfExportPage').then((m) => ({ default: m.PdfExportPage })))
 export const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+export const SampleRegistrationsPage = lazy(() =>
+  import('../features/samples/SampleRegistrationsPage').then((m) => ({ default: m.SampleRegistrationsPage })),
+)
+export const SampleRegistrationFormPage = lazy(() =>
+  import('../features/samples/SampleRegistrationFormPage').then((m) => ({ default: m.SampleRegistrationFormPage })),
+)
+export const SampleRegistrationDetailPage = lazy(() =>
+  import('../features/samples/SampleRegistrationDetailPage').then((m) => ({ default: m.SampleRegistrationDetailPage })),
+)
+export const SampleUnitsPage = lazy(() => import('../features/samples/SampleUnitsPage').then((m) => ({ default: m.SampleUnitsPage })))
 export const NursingReportPage = lazy(() =>
   import('../features/nursing/NursingReportPage').then((m) => ({ default: m.NursingReportPage })),
 )

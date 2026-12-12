@@ -3,8 +3,8 @@ import { Navigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { markdown } from 'virtual:user-guide'
 import { appRoutes } from '../../app/routes'
-import { locate, parseGuide } from './guideParser'
-import { DEFAULT_HELP_TOPIC, HELP_PATH, HELP_TOPICS, helpTopicFor, helpUrl } from './helpTopics'
+import { guideSection, locate, parseGuide } from './guideParser'
+import { DEFAULT_HELP_TOPIC, HELP_PATH, HELP_TOPICS, SAMPLE_HELP_SECTION, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from './helpTopics'
 
 // Quyết định 79: nút Hướng dẫn trên thanh trên mở đúng mục hướng dẫn của trang đang dùng.
 describe('Trang → mục hướng dẫn', () => {
@@ -49,6 +49,35 @@ describe('Trang → mục hướng dẫn', () => {
     // Không nhận nhầm đường dẫn có cùng phần đầu; trang không có mục riêng mở phần chung.
     expect(helpTopicFor('/bao-cao-khac')).toBe(DEFAULT_HELP_TOPIC)
     expect(helpTopicFor('/khong-ton-tai')).toBe(DEFAULT_HELP_TOPIC)
+  })
+
+  // Quyết định 118: tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần Gửi mẫu cận lâm sàng.
+  it('tài khoản đơn vị gửi mẫu: hướng dẫn chỉ có phần Gửi mẫu; mục của mọi trang nằm trong phần này', () => {
+    const full = parseGuide(markdown)
+    const guide = guideSection(full, SAMPLE_HELP_SECTION)
+
+    expect(guide.sections.map((section) => section.title)).toEqual(['Gửi mẫu cận lâm sàng'])
+    expect(guide.headings.length).toBeGreaterThan(5)
+    expect(guide.headings.every((heading) => heading.number === SAMPLE_HELP_SECTION || heading.number?.startsWith(`${SAMPLE_HELP_SECTION}.`))).toBe(true)
+    // Mốc của phần (#gui-mau-cls) còn dùng được; mốc, mục của phần khác thì không.
+    expect(locate(guide, 'gui-mau-cls')).toEqual({ sectionId: guide.sections[0].id })
+    expect(locate(guide, 'phan-chung')).toBeNull()
+    expect(locate(guide, '8.1')).toBeNull()
+    expect(guideSection(full, '99').sections).toEqual([])
+
+    expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu')).toBe('18.3')
+    expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu/tao-moi')).toBe('18.2')
+    expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu/p-1')).toBe('18.4')
+    expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu/p-1/sua')).toBe('18.4')
+    // Trang Tài khoản của tôi mở mục đăng nhập, đổi mật khẩu của phần Gửi mẫu; trang khác mở đầu phần.
+    expect(sampleUnitHelpTopicFor('/tai-khoan')).toBe('18.1')
+    expect(sampleUnitHelpTopicFor('/')).toBe(SAMPLE_HELP_SECTION)
+    expect(sampleUnitHelpTopicFor('/phieu-dong-thuan')).toBe(SAMPLE_HELP_SECTION)
+    for (const path of ['/gui-mau-cls/phieu', '/gui-mau-cls/phieu/tao-moi', '/gui-mau-cls/phieu/p-1', '/tai-khoan', '/']) {
+      expect(locate(guide, sampleUnitHelpTopicFor(path)), path).not.toBeNull()
+    }
+    // Nhân viên bệnh viện: trang danh mục đơn vị gửi mẫu có mục riêng.
+    expect(helpTopicFor('/gui-mau-cls/don-vi')).toBe('18.7')
   })
 
   it('địa chỉ trang Hỗ trợ mở đúng mục', () => {

@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
-import { RedirectDisplayAccount, RedirectKioskAccount, RedirectStationAccount, RequireAuth, RequirePermission } from '../auth/guards'
+import {
+  RedirectDisplayAccount,
+  RedirectKioskAccount,
+  RedirectSampleUnitAccount,
+  RedirectStationAccount,
+  RequireAuth,
+  RequirePermission,
+} from '../auth/guards'
 import { FORCED_PASSWORD_CHANGE_PATH, KIOSK_PATH, LOGIN_PATH } from '../auth/paths'
 import { AppLayout } from '../components/layout/AppLayout'
 import { MaintenanceGate } from '../components/MaintenanceGate'
@@ -11,7 +18,7 @@ import { ForcedChangePasswordPage } from '../pages/ForcedChangePasswordPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
-import { Permissions } from '../auth/permissions'
+import { Permissions, STAFF_ACCESS } from '../auth/permissions'
 import {
   AccountPage,
   AssetCodePage,
@@ -94,6 +101,10 @@ import {
   RolesPage,
   RoomRequestsPage,
   RoomSchedulePage,
+  SampleRegistrationDetailPage,
+  SampleRegistrationFormPage,
+  SampleRegistrationsPage,
+  SampleUnitsPage,
   SettingsPage,
   SigningKioskPage,
   TestAssignmentsPage,
@@ -109,6 +120,7 @@ import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
 import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import { STATION_PATH } from '../features/attendance/punchDevice'
 import { MEETING_CODE_ROUTE, MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
+import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
@@ -118,6 +130,8 @@ const implementedPages: Record<string, ReactNode> = {
   '/xuat-du-lieu': <ExportsPage />,
   '/xuat-pdf': <PdfExportPage />,
   '/bao-cao': <ReportsPage />,
+  [SAMPLE_LIST_PATH]: <SampleRegistrationsPage />,
+  [SAMPLE_UNITS_PATH]: <SampleUnitsPage />,
   '/nhat-ky': <AuditLogsPage />,
   '/dieu-duong/bao-cao-khoa': <NursingReportPage />,
   '/dieu-duong/dashboard': <NursingDashboardPage />,
@@ -360,7 +374,15 @@ const pageRoutes: RouteObject[] = [
     ),
     errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <DashboardPage /> },
+      // Tài khoản đơn vị gửi mẫu (quyết định 118) không có trang Tổng quan: vào thẳng danh sách phiếu đăng ký.
+      {
+        index: true,
+        element: (
+          <RedirectSampleUnitAccount>
+            <DashboardPage />
+          </RedirectSampleUnitAccount>
+        ),
+      },
       {
         path: 'tai-khoan',
         element: (
@@ -369,13 +391,15 @@ const pageRoutes: RouteObject[] = [
           </Lazy>
         ),
       },
-      // Việc kiểm thử của tôi (quyết định 49): mọi tài khoản mở được, chỉ thấy việc được phân công cho mình.
+      // Việc kiểm thử của tôi (quyết định 49): mọi nhân viên mở được, chỉ thấy việc được phân công cho mình.
       {
         path: 'kiem-thu',
         element: (
-          <Lazy>
-            <MyTestAssignmentsPage />
-          </Lazy>
+          <RequirePermission permission={STAFF_ACCESS}>
+            <Lazy>
+              <MyTestAssignmentsPage />
+            </Lazy>
+          </RequirePermission>
         ),
       },
       ...featureRoutes,
@@ -398,6 +422,28 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={Permissions.ConsentsRead}>
             <Lazy>
               <ConsentFormDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Gửi mẫu cận lâm sàng (quyết định 118): tài khoản đơn vị lập, sửa phiếu; chi tiết phiếu cho cả đơn vị và bệnh viện. Máy chủ kiểm
+      // tra phiếu thuộc đơn vị nào.
+      ...['tao-moi', ':id/sua'].map((path) => ({
+        path: `${SAMPLE_LIST_PATH.slice(1)}/${path}`,
+        element: (
+          <RequirePermission permission={Permissions.SamplesRegister}>
+            <Lazy>
+              <SampleRegistrationFormPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      })),
+      {
+        path: `${SAMPLE_LIST_PATH.slice(1)}/:id`,
+        element: (
+          <RequirePermission permission={SAMPLE_PERMISSIONS}>
+            <Lazy>
+              <SampleRegistrationDetailPage />
             </Lazy>
           </RequirePermission>
         ),

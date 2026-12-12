@@ -141,7 +141,8 @@ export function UsersPage() {
       width: 200,
       render: (_, user) => (
         <Flex vertical>
-          <span>{user.departmentName ?? '—'}</span>
+          {/* Tài khoản đơn vị gửi mẫu (quyết định 118) không thuộc khoa/phòng: hiện đơn vị gửi mẫu. */}
+          <span>{user.sampleUnitName ? `Đơn vị gửi mẫu: ${user.sampleUnitName}` : (user.departmentName ?? '—')}</span>
           {user.additionalDepartmentNames && user.additionalDepartmentNames.length > 0 && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Khoa khác: {user.additionalDepartmentNames.join(', ')}

@@ -8,6 +8,7 @@ import {
   FileProtectOutlined,
   MedicineBoxOutlined,
   QuestionCircleOutlined,
+  SendOutlined,
   SettingOutlined,
   TeamOutlined,
   ToolOutlined,
@@ -15,6 +16,7 @@ import {
 import type { ReactNode } from 'react'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
+import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -62,7 +64,8 @@ export const DOCUMENT_PERMISSIONS = [
 
 /** Menu chính. Dùng chung cho thanh điều hướng và định nghĩa route. */
 export const navItems: NavItem[] = [
-  { path: '/', label: 'Tổng quan', icon: <DashboardOutlined /> },
+  // Tổng quan là trang của nhân viên; tài khoản đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118) vào thẳng phần Gửi mẫu CLS.
+  { path: '/', label: 'Tổng quan', icon: <DashboardOutlined />, permission: STAFF_ACCESS },
   {
     // Quyết định 62: các chức năng phiếu đồng thuận chung một menu. Đường dẫn và quyền từng trang giữ nguyên (liên kết đã lưu
     // vẫn mở được); "/dong-thuan" chỉ là khóa của nhóm, không có trang riêng.
@@ -77,6 +80,18 @@ export const navItems: NavItem[] = [
       // Quyết định 113: xuất PDF phiếu đã ký ra thư mục, tên file theo quy tắc cấu hình (thay gửi EMR).
       { path: '/xuat-pdf', label: 'Xuất PDF', permission: Permissions.ExportsRun },
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
+    ],
+  },
+  {
+    // Quyết định 118: đơn vị gửi mẫu cận lâm sàng (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu;
+    // bệnh viện xem theo đơn vị, in theo mẫu, xuất danh sách. "/gui-mau-cls" chỉ là khóa của nhóm; trang lập, sửa, chi tiết phiếu
+    // (/gui-mau-cls/phieu/...) nằm ở routes.tsx.
+    path: '/gui-mau-cls',
+    label: 'Gửi mẫu CLS',
+    icon: <SendOutlined />,
+    children: [
+      { path: SAMPLE_LIST_PATH, label: 'Phiếu đăng ký', permission: SAMPLE_PERMISSIONS },
+      { path: SAMPLE_UNITS_PATH, label: 'Đơn vị gửi mẫu', permission: SAMPLE_HOSPITAL_PERMISSIONS },
     ],
   },
   {
@@ -252,7 +267,8 @@ export const navItems: NavItem[] = [
       { path: '/quan-tri/kiem-thu', label: 'Phân công kiểm thử', permission: Permissions.TestingManage },
     ],
   },
-  // Quyết định 79: hướng dẫn sử dụng trong phần mềm, ai đăng nhập cũng mở được (không cần quyền riêng).
+  // Quyết định 79: hướng dẫn sử dụng trong phần mềm, ai đăng nhập cũng mở được (không cần quyền riêng). Tài khoản đơn vị gửi mẫu chỉ
+  // thấy phần hướng dẫn của mình (quyết định 118).
   { path: '/ho-tro', label: 'Hỗ trợ', section: 'system', icon: <QuestionCircleOutlined /> },
 ]
 

@@ -138,6 +138,19 @@ public static class SystemRoles
     /// </summary>
     public const string Kiosk = "KIOSK";
 
+    /// <summary>
+    /// Tài khoản của nhân viên đơn vị gửi mẫu cận lâm sàng (quyết định 118): người ngoài bệnh viện, gắn với một đơn vị gửi mẫu; chỉ lập,
+    /// sửa, hủy, in phiếu đăng ký người bệnh và xuất danh sách của đơn vị mình, dùng được từ ngoài mạng bệnh viện. Quyền cố định (không
+    /// sửa được); tài khoản mang vai trò này không có vai trò khác, không thuộc khoa/phòng nào.
+    /// </summary>
+    public const string SampleUnit = "SAMPLE_UNIT";
+
+    /// <summary>
+    /// Bộ phận nhận mẫu của bệnh viện (quyết định 118): xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn
+    /// vị; danh mục đơn vị gửi mẫu; hủy phiếu lập nhầm.
+    /// </summary>
+    public const string SampleReceiver = "SAMPLE_RECEIVER";
+
     private static readonly string[] ClinicalStaff =
     [
         Permissions.PatientsRead,
@@ -154,6 +167,12 @@ public static class SystemRoles
 
     /// <summary>Quyền cố định của vai trò Kiosk (khai báo trước <see cref="Defaults"/> vì khởi tạo tĩnh chạy theo thứ tự).</summary>
     public static IReadOnlyList<string> KioskPermissions { get; } = [Permissions.KioskUse];
+
+    /// <summary>
+    /// Quyền cố định của vai trò Đơn vị gửi mẫu CLS (quyết định 118): lập phiếu của đơn vị mình và dùng phần mềm từ ngoài mạng bệnh viện
+    /// (đơn vị làm tại cơ sở của mình). Khai báo trước <see cref="Defaults"/>.
+    /// </summary>
+    public static IReadOnlyList<string> SampleUnitPermissions { get; } = [Permissions.SamplesRegister, Permissions.AccessRemote];
 
     public static IReadOnlyList<SystemRoleDefinition> Defaults { get; } =
     [
@@ -226,5 +245,9 @@ public static class SystemRoles
         new(RemoteAccess, "Truy cập từ ngoài bệnh viện", "Gán thêm cho người được dùng phần mềm từ ngoài mạng bệnh viện (lãnh đạo, quản lý theo dõi, giám sát) khi quản trị bật giới hạn truy cập theo mạng ở Cấu hình hệ thống.",
             [Permissions.AccessRemote]),
         new(Kiosk, "Kiosk người bệnh", "Máy kiosk cho người bệnh tự làm phiếu: chỉ dùng được màn hình kiosk.", KioskPermissions),
+        new(SampleUnit, "Đơn vị gửi mẫu CLS", "Tài khoản của nhân viên đơn vị gửi mẫu cận lâm sàng (người ngoài bệnh viện, gắn với một đơn vị gửi mẫu): lập, sửa, hủy, in phiếu đăng ký thông tin người bệnh và xuất danh sách của đơn vị mình trên web, máy tính bảng, điện thoại; dùng được từ ngoài mạng bệnh viện. Quyền cố định.",
+            SampleUnitPermissions),
+        new(SampleReceiver, "Nhận mẫu CLS", "Bộ phận nhận mẫu của bệnh viện: xem, in phiếu đăng ký người bệnh gửi mẫu của mọi đơn vị, xuất danh sách theo đơn vị; danh mục đơn vị gửi mẫu; hủy phiếu lập nhầm.",
+            [Permissions.SamplesRead, Permissions.SamplesManage, Permissions.LeaveRequest, Permissions.AttendanceSelf, Permissions.MeetingsUse, Permissions.DocumentsUse]),
     ];
 }

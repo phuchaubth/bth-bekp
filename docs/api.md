@@ -25,7 +25,7 @@
 | 200 / 201 / 204 | Thành công (201 khi tạo mới, kèm header `Location`; 204 khi không có nội dung) |
 | 400 | Dữ liệu không hợp lệ (`code: "validation"`) |
 | 401 | Chưa đăng nhập, token hết hạn/không hợp lệ, hoặc đăng nhập thất bại |
-| 403 | Không có quyền; thiếu header `X-Requested-With` ở endpoint dùng cookie; hoặc ở ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng (`code: "auth.outside_network"`, quyết định 80) |
+| 403 | Không có quyền; thiếu header `X-Requested-With` ở endpoint dùng cookie; hoặc ở ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng (`code: "auth.outside_network"`, quyết định 80); hoặc tài khoản đơn vị gửi mẫu gọi endpoint ngoài phân hệ gửi mẫu (`code: "samples.unit_scope"`, quyết định 118, mục 6w) |
 | 404 | Không tìm thấy |
 | 409 | Trùng dữ liệu (ví dụ trùng mã khoa, trùng tên đăng nhập) hoặc xung đột cập nhật đồng thời |
 | 422 | Vi phạm quy tắc nghiệp vụ (ví dụ xóa khoa đang có người dùng) |
@@ -173,6 +173,8 @@ Dữ liệu tạo người dùng:
 
 `departmentId` là khoa chính; `additionalDepartmentIds` là các khoa/phòng khác (quyết định 41): tối đa 20, khoa trùng khoa chính hay lặp lại thì bỏ qua; có khoa khác mà không có khoa chính, hoặc khoa không tồn tại/ngừng dùng → `400` ở `additionalDepartmentIds`; tài khoản kiosk không có khoa khác.
 
+`sampleUnitId` (quyết định 118, không bắt buộc, bỏ trống với tài khoản của bệnh viện) là đơn vị gửi mẫu của tài khoản đơn vị; chi tiết người dùng trả `sampleUnitId`, `sampleUnitName`, danh sách trả `sampleUnitName`. Tài khoản mang vai trò `SAMPLE_UNIT` (Đơn vị gửi mẫu CLS) là người ngoài bệnh viện: chỉ có một vai trò đó (`400` ở `roleIds`), không thuộc khoa/phòng nào (`400` ở `departmentId`), phải gắn với một đơn vị đang dùng (`400` ở `sampleUnitId`); tài khoản không có vai trò này mà gửi `sampleUnitId` → `400` ở `sampleUnitId`. Danh mục đơn vị: `GET /api/v1/sample-units` (mục 6w).
+
 Quy tắc nghiệp vụ: không tự ngưng sử dụng chính mình (`422 users.cannot_lock_self`); hệ thống luôn phải còn ít nhất một quản trị viên đang hoạt động (`422 users.last_administrator`); tên đăng nhập trùng → `409 users.username_exists` (kể cả tên đăng nhập của tài khoản đã xóa: không dùng lại được, thông báo ghi rõ). Tài khoản đã xóa (quyết định 51): `GET`, `PUT`, `lock`, `unlock`, `reset-password`, `DELETE` đều trả `404`; đăng nhập trả `401 auth.invalid_credentials` như tài khoản không tồn tại. Đổi vai trò, khoa của tài khoản có hiệu lực ở lần làm mới token tiếp theo (≤ 15 phút) hoặc khi đăng nhập lại.
 
 ---
@@ -186,7 +188,7 @@ Quy tắc nghiệp vụ: không tự ngưng sử dụng chính mình (`422 users
 | POST | `/api/v1/roles` | `roles.manage` | Thêm vai trò (quyết định 40) `{ "name", "description"?, "permissions": [...] }` → `201`. Mã vai trò do máy chủ sinh từ tên: tiền tố `VT_`, tên bỏ dấu viết hoa nối bằng `_`, trùng thì thêm `_2`, `_3`… Lỗi `400`: tên trống, quá 100 ký tự hoặc trùng tên vai trò khác (không phân biệt hoa thường, khoảng trắng thừa) ở `errors.name`; mô tả quá 500 ký tự ở `errors.description`; quyền không tồn tại hoặc `kiosk.use` (chỉ dành cho vai trò Kiosk) ở `errors.permissions` |
 | PUT | `/api/v1/roles/{id}` | `roles.manage` | Đổi tên, mô tả `{ "name", "description"? }` (cả vai trò có sẵn); mã giữ nguyên. Lỗi như khi thêm; `404 roles.not_found` |
 | DELETE | `/api/v1/roles/{id}` | `roles.manage` | Xóa vai trò tự tạo → `204`. `422 roles.system_role` (vai trò có sẵn), `422 roles.in_use` (còn gán cho tài khoản, kể cả tài khoản đã khóa), `422 roles.used_by_templates` (đang dùng ở bước xác nhận cuối hoặc bước xác nhận trung gian của mẫu phiếu, mọi phiên bản; thông báo kèm tên mẫu) |
-| PUT | `/api/v1/roles/{id}/permissions` | `roles.manage` | Thay toàn bộ quyền `{ "permissions": ["consents.read", …] }`. Vai trò Quản trị hệ thống luôn có toàn quyền và không sửa được (`422 roles.admin_immutable`); vai trò Kiosk chỉ có `kiosk.use` và không sửa được (`422 roles.kiosk_immutable`). Danh sách vai trò có `isLocked` cho hai vai trò này. Quyền `kiosk.use` không gán được cho vai trò khác (`400`, `errors.permissions`) |
+| PUT | `/api/v1/roles/{id}/permissions` | `roles.manage` | Thay toàn bộ quyền `{ "permissions": ["consents.read", …] }`. Vai trò Quản trị hệ thống luôn có toàn quyền và không sửa được (`422 roles.admin_immutable`); vai trò Kiosk chỉ có `kiosk.use` và không sửa được (`422 roles.kiosk_immutable`). Danh sách vai trò có `isLocked` cho hai vai trò này. Quyền `kiosk.use` không gán được cho vai trò khác (`400`, `errors.permissions`). Quyết định 118: vai trò Đơn vị gửi mẫu CLS chỉ có `samples.register`, `access.remote` và không sửa được (`422 roles.sample_unit_immutable`, cũng có `isLocked`); quyền `samples.register` không gán được cho vai trò khác, kể cả khi thêm vai trò (`400`, `errors.permissions`) |
 
 Quyền mới có hiệu lực khi access token được làm mới (tối đa 15 phút).
 
@@ -202,7 +204,7 @@ Quyền mới có hiệu lực khi access token được làm mới (tối đa 1
 | Phạm vi dữ liệu | `scope.all_departments` (xem dữ liệu mọi khoa) |
 | Nội kiểm đường huyết (quyết định 57) | `qc.record` (khoa ghi kết quả, gửi sổ tháng), `qc.review` (Khoa HSH xem xét, xác nhận sổ), `qc.manage` (Khoa HSH khai báo máy đo, lô), `qc.monitor` (quyết định 59: xem dashboard nội kiểm mọi khoa, chỉ xem; không vai trò mặc định nào ngoài Quản trị hệ thống có sẵn) |
 
-**Vai trò mặc định**: `ADMIN` (Quản trị hệ thống), `TEMPLATE_MANAGER`, `DOCTOR`, `NURSE`, `RECEPTIONIST`, `DEPARTMENT_HEAD`, `REPORTER`, `AUDITOR`, `LAB_QC` (Khoa HSH, quyết định 57: `qc.review`, `qc.manage`), `KIOSK` (máy kiosk người bệnh: chỉ `kiosk.use`; tài khoản mang vai trò này không được có vai trò khác và phải thuộc một khoa — `400` ở `roleIds`/`departmentId`). Vai trò hệ thống còn thiếu được tự tạo khi khởi động (nâng cấp phiên bản không cần thao tác). Quyền mặc định của từng vai trò: xem `backend/src/Consent.Domain/Identity/SystemRoles.cs`. Quyền thu hồi phiếu (`consents.revoke`) mặc định có ở Quản trị hệ thống và Trưởng khoa.
+**Vai trò mặc định**: `ADMIN` (Quản trị hệ thống), `TEMPLATE_MANAGER`, `DOCTOR`, `NURSE`, `RECEPTIONIST`, `DEPARTMENT_HEAD`, `REPORTER`, `AUDITOR`, `LAB_QC` (Khoa HSH, quyết định 57: `qc.review`, `qc.manage`), `KIOSK` (máy kiosk người bệnh: chỉ `kiosk.use`; tài khoản mang vai trò này không được có vai trò khác và phải thuộc một khoa — `400` ở `roleIds`/`departmentId`). `SAMPLE_UNIT` (Đơn vị gửi mẫu CLS, quyết định 118: quyền cố định `samples.register`, `access.remote`; tài khoản mang vai trò này không có vai trò khác, không thuộc khoa/phòng nào, gắn với một đơn vị gửi mẫu), `SAMPLE_RECEIVER` (Nhận mẫu CLS: `samples.read`, `samples.manage`). Vai trò Quản trị hệ thống có `samples.read`, `samples.manage` nhưng không có `samples.register` (quyền của người ngoài bệnh viện) và `access.remote`. Vai trò hệ thống còn thiếu được tự tạo khi khởi động (nâng cấp phiên bản không cần thao tác). Quyền mặc định của từng vai trò: xem `backend/src/Consent.Domain/Identity/SystemRoles.cs`. Quyền thu hồi phiếu (`consents.revoke`) mặc định có ở Quản trị hệ thống và Trưởng khoa.
 
 ---
 
@@ -1125,6 +1127,56 @@ Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hì
 | POST | `/push/subscriptions/remove` | Gỡ một máy: `{ endpoint }`; gọi lại nhiều lần không lỗi (phần mềm gọi khi đăng xuất) |
 | POST | `/push/subscriptions/test` | Gửi thông báo thử "Thông báo thử" tới máy đó, trả kết quả gửi |
 
+## 6w. Gửi mẫu cận lâm sàng (`/api/v1/sample-registrations`, `/api/v1/sample-units`, quyết định 118)
+
+Đơn vị gửi mẫu cận lâm sàng (phòng khám, cơ sở y tế gửi mẫu tới bệnh viện, người bệnh không tới khám) lập **phiếu đăng ký thông tin người bệnh** (mẫu QT-KNGT/BM03 lần 08, 12 mục, không có chữ ký) trước khi gửi mẫu. Quyền do nghiệp vụ kiểm tra:
+
+| Quyền | Ai | Làm được |
+|---|---|---|
+| `samples.register` | Tài khoản của đơn vị gửi mẫu (vai trò `SAMPLE_UNIT`, gắn với một đơn vị qua `sampleUnitId`, mục 4) | Lập, sửa, hủy, xem, in phiếu và xuất danh sách **của đơn vị mình** |
+| `samples.read` | Bệnh viện | Xem, in phiếu, xuất danh sách của mọi đơn vị, lọc theo đơn vị; xem danh mục đơn vị |
+| `samples.manage` | Bộ phận nhận mẫu (vai trò `SAMPLE_RECEIVER` có cả hai quyền) | Như `samples.read`, thêm: hủy phiếu của mọi đơn vị; thêm, sửa, ngưng dùng đơn vị gửi mẫu |
+
+**Tài khoản đơn vị gửi mẫu là người ngoài bệnh viện.** Tài khoản có `samples.register`, hoặc mang vai trò `SAMPLE_UNIT` (tài khoản còn phải đổi mật khẩu tạm chưa có quyền nào trong token, nhận ra bằng vai trò), chỉ gọi được các endpoint `/sample-registrations` ở bảng dưới, `GET /auth/me`, `POST /auth/change-password`, `GET /features` và các endpoint không cần đăng nhập (đăng nhập, làm mới phiên, đăng xuất, logo, nhãn môi trường, trạng thái bảo trì). Mọi endpoint khác, kể cả `/sample-units`, `/departments`, `/users`, `/roles`, `/patients` và endpoint thêm sau này, trả `403 samples.unit_scope` (`SampleUnitAccessMiddleware`: mặc định từ chối, endpoint được phép gắn `[AllowSampleUnit]`). Đơn vị của tài khoản đọc từ CSDL ở mỗi lần gọi: đổi đơn vị, ngưng dùng đơn vị, ngưng sử dụng tài khoản có hiệu lực ngay, không chờ hết phiên. Khi đang giới hạn truy cập theo mạng (quyết định 80), tài khoản đơn vị đăng nhập, làm mới phiên và gọi các endpoint trên từ ngoài mạng bệnh viện được, kể cả lúc còn phải đổi mật khẩu tạm (lúc đó `/sample-registrations` trả `403 samples.forbidden` cho tới khi đổi mật khẩu).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/sample-registrations/context` | Việc tài khoản làm được: `{ canRegister, canReadAll, canManage, unit }`. `unit` (`id`, `code`, `name`, `isActive`) là đơn vị của tài khoản đơn vị, `null` với tài khoản bệnh viện. `canRegister` chỉ `true` khi tài khoản có `samples.register`, đã gắn đơn vị và đơn vị đang dùng |
+| GET | `/sample-registrations?unitId=&from=&to=&keyword=&state=&page=1&pageSize=20` | Danh sách, mới lập trước. `unitId` chỉ có tác dụng với bệnh viện (tài khoản đơn vị luôn chỉ nhận phiếu của đơn vị mình, kể cả khi gửi `unitId` khác). `from`, `to` (`yyyy-MM-dd`) là ngày lập theo giờ Việt Nam, tính cả hai đầu. `keyword` (tối đa 100 ký tự) khớp số phiếu, họ tên (đủ mọi chữ, thứ tự nào cũng được, không phân biệt dấu, như quyết định 116) hoặc đúng cả số căn cước, số hộ chiếu (tìm qua chỉ mục mù). `state`: `Active` (chưa hủy), `Cancelled` (đã hủy), bỏ trống là cả hai. Mỗi dòng: `id`, `number`, `sampleUnitId`, `sampleUnitCode`, `sampleUnitName`, `fullName`, `gender`, `dateOfBirth`, `citizenIdMasked`, `phoneNumberMasked` (che bớt), `createdByName`, `createdAtUtc`, `isCancelled` |
+| GET | `/sample-registrations/{id}` | Chi tiết đủ 12 mục (số căn cước, mã thẻ BHYT, số điện thoại đầy đủ), `createdByName`, `createdAtUtc`, `updatedAtUtc`, `isCancelled`, `cancelledAtUtc`, `cancelledByName`, `cancelReason`, `canEdit`, `canCancel`. Ghi nhật ký `SampleRegistrations.Viewed`. Phiếu của đơn vị khác → `404 samples.not_found` (không lộ là có phiếu) |
+| POST | `/sample-registrations` | Lập phiếu (chỉ tài khoản đơn vị). Số phiếu `CLS-{năm}-{6 chữ số}` do máy chủ cấp (sequence, không trùng khi lập đồng thời); phiếu sai dữ liệu không làm mất số. Đơn vị gửi mẫu lấy theo tài khoản, không nhận từ dữ liệu gửi lên |
+| PUT | `/sample-registrations/{id}` | Sửa phiếu chưa hủy của đơn vị mình (đơn vị đang dùng), gửi đủ các trường |
+| POST | `/sample-registrations/{id}/cancel` | Hủy phiếu lập nhầm `{ "reason": "…" }` (bắt buộc, tối đa 500 ký tự): đơn vị lập phiếu, hoặc `samples.manage`. Phiếu giữ lại (ghi người hủy, giờ hủy, lý do), không sửa được nữa. Không có API xóa phiếu |
+| GET | `/sample-registrations/{id}/pdf` | In một phiếu theo mẫu (PDF A4, `Cache-Control: no-store`): tên đơn vị chủ quản, tên bệnh viện, logo lấy ở Cấu hình hệ thống; ô mã số `QT-KNGT/BM03`, lần ban hành `08`; số phiếu, đơn vị gửi mẫu, người lập và giờ lập; phiếu đã hủy có dòng **ĐÃ HỦY** kèm lý do. Ghi nhật ký `SampleRegistrations.Printed` |
+| GET | `/sample-registrations/pdf?…` | In mọi phiếu khớp bộ lọc (cùng tham số với danh sách, không phân trang), mỗi phiếu một trang, xếp theo mã đơn vị rồi giờ lập. Quá 200 phiếu → `422 samples.too_many`; không có phiếu nào → `422 samples.nothing_to_print` |
+| GET | `/sample-registrations/export?…` | Excel (`.xlsx`) mọi phiếu khớp bộ lọc, xếp theo mã đơn vị rồi giờ lập: STT, số phiếu, mã và tên đơn vị gửi mẫu, ngày lập, đủ 12 mục (số căn cước, mã thẻ BHYT, số điện thoại đầy đủ), người lập, trạng thái (kèm lý do hủy); trang *Thông tin xuất* ghi bộ lọc, số phiếu, người xuất. Quá 20.000 phiếu → `422 samples.too_many`. Ghi nhật ký `SampleRegistrations.Exported` (bộ lọc, số dòng; không ghi từ khóa) |
+| GET | `/sample-units` | Danh mục đơn vị gửi mẫu, cả đơn vị ngưng dùng, xếp theo tên: `id`, `code`, `name`, `note`, `isActive`, `accountCount` (số tài khoản chưa xóa gắn với đơn vị), `updatedAtUtc`. Cần `samples.read`, `samples.manage`, `users.read` hoặc `users.manage` (để gắn tài khoản với đơn vị) |
+| POST | `/sample-units` | `samples.manage`. `{ "code", "name", "note"?, "isActive" }`. `code` tối đa 20 ký tự (chữ không dấu, chữ số, `.`, `-`, `_`; tự viết hoa), trùng → `409 samples.unit_code_exists`; `name` tối đa 200 ký tự; `note` tối đa 500 ký tự |
+| PUT | `/sample-units/{id}` | `samples.manage`. Sửa mã, tên, ghi chú, ngưng dùng hoặc dùng lại (`isActive`). Không có API xóa đơn vị: phiếu đã lập vẫn ghi đơn vị. Đơn vị ngưng dùng: tài khoản của đơn vị vẫn đăng nhập, xem, in, xuất phiếu cũ, nhưng không lập, sửa, hủy được |
+
+Dữ liệu lập, sửa phiếu:
+
+```json
+{
+  "fullName": "NGUYỄN VĂN AN (giả lập)",
+  "gender": "Male",
+  "dateOfBirth": "1985-03-12",
+  "ethnicity": "Kinh",
+  "religion": "Không",
+  "educationLevel": "12/12",
+  "citizenId": null,
+  "healthInsuranceNumber": null,
+  "occupation": "Công nhân",
+  "permanentAddress": "Số 1 đường Mẫu, phường Mẫu (giả lập)",
+  "currentAddress": null,
+  "phoneNumber": "0900000000"
+}
+```
+
+Bắt buộc: `fullName` (tối đa 200 ký tự), `gender` (`Male`, `Female`), `dateOfBirth` (từ năm 1900 đến hôm nay theo giờ Việt Nam), `ethnicity` (`Kinh` hoặc dân tộc khác ghi rõ, tối đa 50 ký tự), `religion` (`Phật giáo`, `Không`, `Thiên chúa giáo` hoặc tôn giáo khác ghi rõ, tối đa 50 ký tự), `permanentAddress` (tối đa 300 ký tự), `phoneNumber` (8 đến 15 chữ số, cho phép dấu `+` đầu số; khoảng trắng, dấu chấm, gạch ngang, ngoặc được bỏ). Không bắt buộc: `educationLevel` (50), `occupation` (100), `currentAddress` (300), `healthInsuranceNumber` (kiểm tra như hồ sơ người bệnh), `citizenId`: 12 chữ số là số căn cước, mã số định danh cá nhân (kiểm tra mã tỉnh, năm sinh, giới tính như hồ sơ người bệnh); có chữ là số hộ chiếu (6 đến 20 ký tự, chữ không dấu và chữ số, có ít nhất một chữ số). Số căn cước, mã thẻ BHYT, số điện thoại lưu dạng bản mã như hồ sơ người bệnh.
+
+Lỗi: `403 samples.forbidden` (không có quyền; tài khoản bệnh viện lập, sửa phiếu; hủy phiếu khi không phải đơn vị lập hay `samples.manage`), `403 samples.no_unit` (tài khoản đơn vị chưa gắn đơn vị), `422 samples.unit_inactive` (đơn vị đã ngưng dùng, không lập phiếu mới), `422 samples.rule` (dữ liệu phiếu sai, `detail` ghi rõ mục nào), `422 samples.cancelled` (phiếu đã hủy), `422 samples.unit_rule` (dữ liệu đơn vị sai), `404 samples.unit_not_found`, `400` ở `to` (ngày kết thúc trước ngày bắt đầu), `keyword`, `state`.
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
@@ -1145,6 +1197,7 @@ Hành động (`action`) được ghi:
 | `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
 | `Exports.ConsentForms` | Xuất dữ liệu phiếu (`details`: định dạng, số dòng, cột, kèm nội dung, dữ liệu nhạy cảm, bộ lọc, SHA-256 của file; `entityId` = mã lần xuất) |
 | `ConsentForms.PdfExported` | Tải PDF đã ký của phiếu để xuất ra thư mục (quyết định 113; `details.fileName`: tên file theo quy tắc) |
+| `SampleRegistrations.Viewed`, `SampleRegistrations.Printed`, `SampleRegistrations.Exported` | Phân hệ gửi mẫu (quyết định 118): xem chi tiết phiếu đăng ký; in PDF (`details.numbers` khi in một phiếu; bộ lọc và số phiếu khi in nhiều phiếu); xuất Excel (bộ lọc, số dòng; từ khóa ghi `***`). Lập, sửa, hủy phiếu và thêm, sửa đơn vị gửi mẫu được ghi tự động (`Create`, `Update`; số căn cước, mã thẻ BHYT, số điện thoại hiển thị `***`) |
 | `Maintenance.Enabled`, `Maintenance.Updated`, `Maintenance.Disabled` | Bật, sửa (lý do, giờ dự kiến xong), tắt chế độ bảo trì (quyết định 53). `details`: `reason`, `expectedEndAtUtc` (bật, sửa); `reason`, `startedAtUtc`, `startedBy` (tắt). Các dòng `SystemSetting` (`Maintenance.*`) cũng được ghi tự động như mọi cấu hình |
 | `Maintenance.TrialDataPurged` | Xóa dữ liệu chạy thử bằng script `xoa-du-lieu-chay-thu.ps1` trên máy chủ (quyết định 52, không có API). `userName` = tài khoản Windows chạy script, `userId` trống; `details`: `keepPatients`, `restartFormNumbers`, `deleted` (số dòng đã xóa từng bảng). Các dòng nhật ký cũ giữ nguyên |
 

@@ -126,6 +126,8 @@ internal static class ApiServiceCollectionExtensions
         app.UseMiddleware<MaintenanceModeMiddleware>();
         // Giới hạn truy cập theo mạng (quyết định 80): sau xác thực (biết quyền trong token), trước phân quyền.
         app.UseMiddleware<NetworkAccessMiddleware>();
+        // Tài khoản đơn vị gửi mẫu (quyết định 118) chỉ gọi được endpoint gắn [AllowSampleUnit]: sau xác thực, trước phân quyền.
+        app.UseMiddleware<SampleUnitAccessMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
 

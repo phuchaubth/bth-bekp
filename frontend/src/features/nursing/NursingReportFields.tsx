@@ -165,7 +165,15 @@ function useObjectUrl(blob: Blob | undefined) {
   return url
 }
 
-/** Xem PDF (tải có xác thực khi mở), có nút tải về. */
+/**
+ * Trình duyệt có hiện được PDF ngay trong trang không. Nhiều trình duyệt trên điện thoại (ví dụ Chrome trên Android) không hiện được,
+ * khung xem để trống: thay bằng lời nhắc tải file. Trình duyệt không cho biết thì coi như hiện được.
+ */
+function canShowPdfInline() {
+  return typeof navigator === 'undefined' || navigator.pdfViewerEnabled !== false
+}
+
+/** Xem PDF (tải có xác thực khi mở), có nút tải về. Trình duyệt không hiện được PDF trong trang thì nhắc tải file về để xem, in. */
 export function PdfModal({
   open,
   title,
@@ -201,7 +209,16 @@ export function PdfModal({
       {pdf.isError ? (
         <Alert type="error" showIcon title={errorMessage(pdf.error)} />
       ) : url ? (
-        <iframe title={title} src={url} style={{ width: '100%', height: '75vh', border: 0 }} />
+        canShowPdfInline() ? (
+          <iframe title={title} src={url} style={{ width: '100%', height: '75vh', border: 0 }} />
+        ) : (
+          <Alert
+            type="info"
+            showIcon
+            title="Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang."
+            description="Bấm Tải PDF để tải file về máy, rồi mở bằng ứng dụng xem PDF của thiết bị để xem hoặc in."
+          />
+        )
       ) : (
         <Spin style={{ display: 'block', padding: 48 }} />
       )}

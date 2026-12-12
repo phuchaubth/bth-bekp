@@ -93,6 +93,10 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Thông báo đẩy (quyết định 98): điện thoại nhân viên đã bật nhận thông báo đi theo tài khoản (giữ như tài khoản), không chứa dữ
         // liệu người bệnh; chỉ tham chiếu Users.
         "PushSubscriptions",
+        // Gửi mẫu cận lâm sàng (quyết định 118): danh mục đơn vị gửi mẫu (tài khoản đơn vị tham chiếu tới) và phiếu đăng ký thông tin
+        // người bệnh của đơn vị là sổ nhận mẫu, chạy thử ở môi trường UAT (phiếu lập nhầm thì hủy có lý do). Phiếu chép thông tin người
+        // bệnh lúc lập, không tham chiếu bảng Patients; chỉ tham chiếu Users, SampleUnits.
+        "SampleUnits", "SampleRegistrations",
     ];
 
     /// <summary>Đếm mọi bảng (câu lệnh cố định, không ghép chuỗi).</summary>
@@ -204,6 +208,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'BonusGroupDepartments', COUNT(*) FROM dbo.BonusGroupDepartments UNION ALL
         SELECT 'BonusSheets', COUNT(*) FROM dbo.BonusSheets UNION ALL
         SELECT 'BonusSheetRows', COUNT(*) FROM dbo.BonusSheetRows UNION ALL
+        SELECT 'SampleUnits', COUNT(*) FROM dbo.SampleUnits UNION ALL
+        SELECT 'SampleRegistrations', COUNT(*) FROM dbo.SampleRegistrations UNION ALL
         SELECT '__EFMigrationsHistory', COUNT(*) FROM dbo.__EFMigrationsHistory
         """;
 

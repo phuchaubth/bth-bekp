@@ -45,6 +45,9 @@ public sealed class Role : Entity, IAuditableEntity
     /// <summary>Vai trò Kiosk (quyết định 24): quyền cố định, chỉ dùng màn hình kiosk.</summary>
     public bool IsKiosk => Code == SystemRoles.Kiosk;
 
+    /// <summary>Vai trò Đơn vị gửi mẫu CLS (quyết định 118): quyền cố định, tài khoản người ngoài bệnh viện gắn với một đơn vị.</summary>
+    public bool IsSampleUnit => Code == SystemRoles.SampleUnit;
+
     public static Role Create(string code, string name, string? description, bool isSystem)
     {
         if (string.IsNullOrWhiteSpace(code) || code.Length > CodeMaxLength)
@@ -87,11 +90,25 @@ public sealed class Role : Entity, IAuditableEntity
             throw new DomainException("Quyền dùng kiosk chỉ dành cho vai trò Kiosk người bệnh.");
         }
 
+        // Quyết định 118: tài khoản đơn vị gửi mẫu là người ngoài bệnh viện, không được thêm quyền xem dữ liệu của bệnh viện; quyền lập
+        // phiếu gửi mẫu cần tài khoản gắn với một đơn vị nên chỉ thuộc vai trò này.
+        if (IsSampleUnit && !codes.ToHashSet(StringComparer.Ordinal).SetEquals(SystemRoles.SampleUnitPermissions))
+        {
+            throw new DomainException("Vai trò Đơn vị gửi mẫu CLS có quyền cố định; không thể thêm hay bớt quyền.");
+        }
+
+        if (!IsSampleUnit && codes.Contains(Authorization.Permissions.SamplesRegister, StringComparer.Ordinal))
+        {
+            throw new DomainException("Quyền lập phiếu đăng ký gửi mẫu chỉ dành cho vai trò Đơn vị gửi mẫu CLS.");
+        }
+
         ReplacePermissions(codes);
     }
 
-    /// <summary>Bảo đảm vai trò có đủ mọi quyền trong danh mục (dùng cho vai trò Quản trị hệ thống).</summary>
-    /// <summary>Toàn quyền quản trị: mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện (<see cref="PermissionCatalog.AdministratorCodes"/>).</summary>
+    /// <summary>
+    /// Toàn quyền quản trị (<see cref="PermissionCatalog.AdministratorCodes"/>): mọi quyền trừ dùng phần mềm từ ngoài mạng bệnh viện và
+    /// quyền của tài khoản đơn vị gửi mẫu.
+    /// </summary>
     public void GrantAllPermissions() => ReplacePermissions(PermissionCatalog.AdministratorCodes);
 
     private static string ValidName(string name)

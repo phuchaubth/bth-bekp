@@ -4,10 +4,22 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSPropert
 import { Link, useSearchParams } from 'react-router'
 import { markdown } from 'virtual:user-guide'
 import { BORDER, SELECTED_BG, SELECTED_TEXT, TEXT_SECONDARY } from '../../app/theme'
+import { useAuth } from '../../auth/authContext'
+import { isSampleUnitAccount } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { GuideBlocks } from './GuideContent'
-import { INTRO_SECTION_ID, locate, parseGuide, searchGuide, topicKey, type Guide, type GuideSearchHit, type GuideSection } from './guideParser'
-import { helpUrl } from './helpTopics'
+import {
+  INTRO_SECTION_ID,
+  guideSection,
+  locate,
+  parseGuide,
+  searchGuide,
+  topicKey,
+  type Guide,
+  type GuideSearchHit,
+  type GuideSection,
+} from './guideParser'
+import { SAMPLE_HELP_SECTION, helpUrl } from './helpTopics'
 
 /** Số kết quả tìm kiếm hiện tối đa. */
 const SEARCH_LIMIT = 30
@@ -147,6 +159,10 @@ const pagerStyle: CSSProperties = {
 
 /** Nút sang phần trước, phần sau ở cuối phần đang xem. */
 function SectionPager({ prev, next }: { prev?: GuideSection; next?: GuideSection }) {
+  // Hướng dẫn chỉ có một phần (tài khoản đơn vị gửi mẫu): không có phần nào để sang.
+  if (!prev && !next) {
+    return null
+  }
   return (
     <nav aria-label="Phần trước, phần sau" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 24, paddingTop: 16, borderTop: `1px solid ${BORDER}` }}>
       {prev && (
@@ -179,7 +195,14 @@ export function HelpPage() {
   const screens = Grid.useBreakpoint()
   // Màn hình rộng: mục lục một cột bên trái, bám khi cuộn. Điện thoại: mục lục ở trên, nội dung ở dưới.
   const wide = screens.lg === true
-  const guide = useMemo(() => parseGuide(markdown), [])
+  // Tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện: chỉ đọc phần Gửi mẫu cận lâm sàng, các phần khác là quy
+  // trình nội bộ của bệnh viện.
+  const { user } = useAuth()
+  const sampleUnitOnly = isSampleUnitAccount(user?.permissions)
+  const guide = useMemo(() => {
+    const full = parseGuide(markdown)
+    return sampleUnitOnly ? guideSection(full, SAMPLE_HELP_SECTION) : full
+  }, [sampleUnitOnly])
   const [params] = useSearchParams()
   const key = params.get('muc')
   const found = useMemo(() => locate(guide, key), [guide, key])

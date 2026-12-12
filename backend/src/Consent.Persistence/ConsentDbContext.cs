@@ -15,6 +15,7 @@ using Consent.Domain.Meetings;
 using Consent.Domain.Notifications;
 using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
+using Consent.Domain.SampleRegistrations;
 using Consent.Domain.Settings;
 using Consent.Domain.Testing;
 using Consent.Persistence.Configurations;
@@ -79,6 +80,12 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<CriticalTest> CriticalTests => Set<CriticalTest>();
 
     public DbSet<CriticalResult> CriticalResults => Set<CriticalResult>();
+
+    /// <summary>Đơn vị gửi mẫu cận lâm sàng (quyết định 118).</summary>
+    public DbSet<SampleUnit> SampleUnits => Set<SampleUnit>();
+
+    /// <summary>Phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu (quyết định 118).</summary>
+    public DbSet<SampleRegistration> SampleRegistrations => Set<SampleRegistration>();
 
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
 
@@ -269,6 +276,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         ConsentFormConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         NursingDailyReportConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         TestAssignmentConfiguration.ConfigureEncryption(modelBuilder, encrypted);
+        SampleRegistrationConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         var encryptedBytes = new EncryptedBytesConverter(fieldEncryptor);
         ConsentSignatureConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         UserConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
@@ -280,6 +288,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(TransferNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(DisposalNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(LeaveNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(SampleRegistrationNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

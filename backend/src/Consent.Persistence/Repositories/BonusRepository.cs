@@ -71,11 +71,12 @@ internal sealed class BonusRepository(ConsentDbContext db) : IBonusRepository
 
     /// <summary>
     /// Nhân viên của trang Thu nhập tăng thêm: tài khoản chưa xóa (kể cả đang ngưng sử dụng, để ghi ngày nghỉ việc) không phải tài khoản
-    /// màn hình (vai trò chỉ mang quyền màn hình <see cref="PermissionCatalog.ScreenCodes"/>; như danh sách nhân viên của bảng chấm công).
+    /// màn hình hay tài khoản đơn vị gửi mẫu (vai trò chỉ mang quyền <see cref="PermissionCatalog.NonStaffCodes"/>; như danh sách nhân
+    /// viên của bảng chấm công).
     /// </summary>
     private IQueryable<User> People()
     {
-        string[] screen = [.. PermissionCatalog.ScreenCodes];
+        string[] screen = [.. PermissionCatalog.NonStaffCodes];
         var screenRoleIds = db.Roles.Where(r => r.Permissions.Any(p => screen.Contains(p.PermissionCode))).Select(r => r.Id);
         var otherRoleIds = db.Roles.Where(r => r.Permissions.Any(p => !screen.Contains(p.PermissionCode))).Select(r => r.Id);
         return db.Users.AsNoTracking().Where(u => u.DeletedAtUtc == null

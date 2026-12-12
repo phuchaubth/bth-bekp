@@ -169,4 +169,15 @@ public static class AuditActions
 
     /// <summary>Sửa tham số phân hệ thiết bị CNTT (quyết định 70); chi tiết ghi từng tham số: giá trị cũ, giá trị mới.</summary>
     public const string EquipmentSettingsUpdated = "Equipment.SettingsUpdated";
+
+    /// <summary>
+    /// Xem chi tiết phiếu đăng ký người bệnh của đơn vị gửi mẫu (quyết định 118): phiếu có đủ số căn cước, số thẻ BHYT, số điện thoại.
+    /// </summary>
+    public const string SampleRegistrationViewed = "SampleRegistrations.Viewed";
+
+    /// <summary>In PDF phiếu đăng ký gửi mẫu (một phiếu, hoặc các phiếu khớp bộ lọc); chi tiết ghi số phiếu hoặc bộ lọc và số phiếu.</summary>
+    public const string SampleRegistrationsPrinted = "SampleRegistrations.Printed";
+
+    /// <summary>Xuất Excel danh sách phiếu đăng ký gửi mẫu; chi tiết ghi bộ lọc (đơn vị, ngày, trạng thái) và số dòng.</summary>
+    public const string SampleRegistrationsExported = "SampleRegistrations.Exported";
 }

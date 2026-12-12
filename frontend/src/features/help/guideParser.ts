@@ -599,6 +599,19 @@ export function locate(guide: Guide, key: string | null | undefined): GuideLocat
   return byHeading(value)
 }
 
+/**
+ * Hướng dẫn chỉ gồm một phần (theo số phần) cùng các mục, mốc của phần đó: tài khoản đơn vị gửi mẫu (quyết định 118) chỉ đọc phần Gửi
+ * mẫu cận lâm sàng. Không có phần đó thì hướng dẫn rỗng.
+ */
+export function guideSection(guide: Guide, number: string): Guide {
+  const sections = guide.sections.filter((section) => section.number === number)
+  const sectionIds = new Set(sections.map((section) => section.id))
+  const headings = guide.headings.filter((heading) => sectionIds.has(heading.sectionId))
+  const headingIds = new Set(headings.map((heading) => heading.id))
+  const anchors = Object.fromEntries(Object.entries(guide.anchors).filter(([, id]) => headingIds.has(id)))
+  return { ...guide, sections, headings, anchors }
+}
+
 /** Khóa dùng trong địa chỉ cho một tiêu đề: số mục nếu có, không thì id. */
 export function topicKey(heading: Pick<GuideHeading, 'id' | 'number'>): string {
   return heading.number ?? heading.id

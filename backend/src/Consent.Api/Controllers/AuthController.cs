@@ -79,6 +79,7 @@ public sealed class AuthController(
     /// <summary>Thông tin người dùng đang đăng nhập, gồm vai trò và quyền.</summary>
     [HttpGet("me")]
     [Authorize]
+    [AllowSampleUnit]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var result = await auth.GetCurrentUserAsync(currentUser.UserId!.Value, cancellationToken).ConfigureAwait(false);
@@ -88,6 +89,7 @@ public sealed class AuthController(
     /// <summary>Đổi mật khẩu của chính mình. Các phiên đăng nhập khác bị thu hồi.</summary>
     [HttpPost("change-password")]
     [Authorize]
+    [AllowSampleUnit]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
     {

@@ -98,6 +98,7 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
                     .OrderBy(r => r.Name)
                     .Select(r => r.Name)
                     .ToList(),
+                SampleUnitName = db.SampleUnits.Where(s => s.Id == u.SampleUnitId).Select(s => s.Name).FirstOrDefault(),
                 u.IsActive,
                 u.LockoutEndUtc,
                 u.LastLoginAtUtc,
@@ -118,7 +119,8 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
             r.LockoutEndUtc > nowUtc,
             r.LastLoginAtUtc,
             r.KioskLookupLockedUntilUtc > nowUtc,
-            r.AdditionalDepartmentNames));
+            r.AdditionalDepartmentNames,
+            r.SampleUnitName));
         return new PagedResult<UserListItemDto>(items, query.Page, query.PageSize, total);
     }
 

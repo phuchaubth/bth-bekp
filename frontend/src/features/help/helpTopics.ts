@@ -4,6 +4,15 @@ export const HELP_PATH = '/ho-tro'
 /** Mục hướng dẫn khi trang không có mục riêng: phần chung. */
 export const DEFAULT_HELP_TOPIC = '1'
 
+/**
+ * Phần hướng dẫn Gửi mẫu cận lâm sàng (quyết định 118). Tài khoản đơn vị gửi mẫu là người ngoài bệnh viện: trang Hỗ trợ chỉ hiện phần
+ * này, phần viết đủ để tự dùng (đăng nhập, đổi mật khẩu, lập, in, xuất phiếu).
+ */
+export const SAMPLE_HELP_SECTION = '18'
+
+/** Mục "Đăng nhập, đổi mật khẩu" của phần Gửi mẫu: mục hướng dẫn của trang Tài khoản của tôi với tài khoản đơn vị gửi mẫu. */
+const SAMPLE_ACCOUNT_TOPIC = `${SAMPLE_HELP_SECTION}.1`
+
 interface HelpTopic {
   /** Đường dẫn trang (khớp đúng đường dẫn, hoặc trang con khi có `child`). */
   path: string
@@ -83,6 +92,9 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/phong-hop/duyet-phong', topic: '16.5' },
   { path: '/phong-hop/danh-muc', topic: '16.6' },
   { path: '/trinh-ky', topic: '17.1', child: '17.3' },
+  { path: '/gui-mau-cls/phieu', topic: '18.3', child: '18.4' },
+  { path: '/gui-mau-cls/phieu/tao-moi', topic: '18.2' },
+  { path: '/gui-mau-cls/don-vi', topic: '18.7' },
 ]
 
 /**
@@ -99,6 +111,18 @@ export function helpTopicFor(pathname: string): string {
     }
   }
   return best?.topic ?? DEFAULT_HELP_TOPIC
+}
+
+/**
+ * Mục hướng dẫn của trang đang mở với tài khoản đơn vị gửi mẫu: luôn nằm trong phần Gửi mẫu cận lâm sàng (trang Tài khoản của tôi mở
+ * mục đăng nhập, đổi mật khẩu; trang khác ngoài phân hệ mở đầu phần).
+ */
+export function sampleUnitHelpTopicFor(pathname: string): string {
+  if (pathname === '/tai-khoan') {
+    return SAMPLE_ACCOUNT_TOPIC
+  }
+  const topic = helpTopicFor(pathname)
+  return topic.startsWith(`${SAMPLE_HELP_SECTION}.`) ? topic : SAMPLE_HELP_SECTION
 }
 
 /** Địa chỉ trang Hỗ trợ mở đúng mục. */
