@@ -521,7 +521,7 @@ Khi phần mềm phiếu đã kết nối API thông tin người bệnh (mục 
 
 ### 5.10. Môi trường UAT (kiểm thử) và Production (chạy thật) (quyết định 50)
 
-Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ IIS (hoặc hai máy): **UAT** để kiểm thử bản mới, **Prod** để chạy thật. Mỗi bản mới đi theo một đường: **cài lên UAT → phân công kiểm thử (mục 10 hướng dẫn sử dụng, quyết định 49) → đạt thì cài đúng gói đó (cùng mã SHA256) lên Prod**. Không build lại gói cho Prod: gói đã kiểm thử trên UAT chính là gói chạy thật.
+Bệnh viện chạy **hai môi trường tách biệt** trên cùng máy chủ IIS (hoặc hai máy, xem *UAT và Prod ở hai máy khác nhau* ở cuối mục): **UAT** để kiểm thử bản mới, **Prod** để chạy thật. Mỗi bản mới đi theo một đường: **cài lên UAT → phân công kiểm thử (mục 10 hướng dẫn sử dụng, quyết định 49) → đạt thì cài đúng gói đó (cùng mã SHA256) lên Prod**. Không build lại gói cho Prod: gói đã kiểm thử trên UAT chính là gói chạy thật.
 
 | | UAT (kiểm thử) | Prod (chạy thật) |
 |---|---|---|
@@ -604,6 +604,57 @@ Script [`cap-nhat-moi-truong.ps1`](../deploy/iis/cap-nhat-moi-truong.ps1) có tr
 6. **Kiểm tra Prod:** không có dải vàng; đăng nhập, mở một phiếu, một báo cáo. `lich-su-cai-dat.csv` ghi lại mọi lần cài (thời điểm, môi trường, mã SHA256, mã commit, người cài, kết quả) làm biên bản.
 
 Script đọc máy chủ SQL và tên CSDL từ chuỗi kết nối của chính Application Pool API nên không cập nhật nhầm CSDL của môi trường kia. Thư mục, tên Application Pool, cổng của mỗi môi trường khai ở đầu script (bảng `$CauHinh`); bệnh viện đặt khác thì sửa ở đó. Gói có `PatientInfoApi` và máy chủ có thư mục `PatientInfoApi` của môi trường đó thì script cập nhật luôn.
+
+**UAT và Prod ở hai máy khác nhau (quyết định 120)**
+
+Khi UAT và Prod nằm trên hai máy chủ (ví dụ máy chạy thử từ trước giữ làm UAT, Prod chạy trên máy chủ ứng dụng mới ở mục 5.47), mỗi máy chỉ chạy một môi trường. Quy trình vẫn là **UAT trước, Prod sau, cùng một gói**; chỉ khác bố cục của máy UAT và cách máy Prod biết gói đã qua UAT:
+
+| | Máy UAT | Máy Prod |
+|---|---|---|
+| Thư mục, Application Pool, cổng | **Như Prod**: `C:\Apps\ConsentApi`, `C:\Apps\ConsentWeb`; `ConsentApi` (http `127.0.0.1:5080`), `ConsentWeb` | Như bảng ở đầu mục |
+| Tài khoản cập nhật CSDL | `consent_migrator` của SQL Server UAT | `consent_migrator` của SQL Server Prod |
+| `ASPNETCORE_ENVIRONMENT`, nhãn | `Staging` (ở Application Pool **và** `web.config` của API), `App__EnvironmentLabel=UAT` | `Production`, không đặt nhãn |
+| Lệnh cài | `-MoiTruong UAT -MayRieng` | `-MoiTruong Prod -NhatKyUat <nhật ký của máy UAT>` |
+
+Hai máy cùng tên thư mục, Application Pool và cổng nên lệnh vận hành (xem log, đặt biến môi trường, khởi động lại Application Pool) dùng được cho cả hai. CSDL, khóa, thư mục PDF, tên miền, chứng chỉ và mật khẩu của hai máy vẫn riêng; không chép từ máy này sang máy kia.
+
+1. **Cài lên máy UAT:**
+
+   ```powershell
+   .\cap-nhat-moi-truong.ps1 -MoiTruong UAT -MayRieng -Goi C:\Setup\goi-trien-khai-iis-<mã commit>.zip -Sha256 <mã SHA256>
+   ```
+
+   Script kiểm tra Application Pool `ConsentApi` chạy `Staging` và có nhãn, hỏi gõ `UAT` và mật khẩu `consent_migrator`, sao lưu thư mục vào `C:\Backup\Consent\UAT`, ghi dòng `UAT` vào `C:\Apps\lich-su-cai-dat.csv` của máy UAT. Thiếu `-MayRieng` thì script tìm Application Pool `ConsentApi-UAT` và dừng. Chạy nhầm `-MoiTruong UAT -MayRieng` trên máy Prod, hoặc `-MoiTruong Prod` trên máy UAT, script dừng ở bước kiểm tra cấu hình (sai loại môi trường, sai nhãn), chưa đổi gì. Máy có Application Pool `ConsentApi-UAT` (UAT chung máy với Prod) không dùng `-MayRieng`.
+2. **Kiểm thử trên UAT** như bước 3 và 4 ở trên.
+3. **Cài lên máy Prod**, cùng file gói, cùng mã SHA256:
+
+   ```powershell
+   .\cap-nhat-moi-truong.ps1 -MoiTruong Prod -NhatKyUat '\\<máy UAT>\C$\Apps\lich-su-cai-dat.csv' -Goi C:\Setup\goi-trien-khai-iis-<mã commit>.zip -Sha256 <mã SHA256>
+   ```
+
+   Nhật ký của máy Prod chưa có dòng UAT của gói, nên script mở nhật ký của máy UAT và chép **đúng dòng "cài UAT thành công" của gói này** sang nhật ký máy Prod (ghi chú `Chep tu nhat ky may chu UAT`), rồi mới cài. Không mở được file, hoặc nhật ký UAT không có dòng đó, thì dừng, chưa đổi gì. Script chỉ đọc nhật ký UAT, không sửa. Máy Prod không mở được thư mục chia sẻ của máy UAT (tường lửa chặn chia sẻ file giữa hai máy): chép file `C:\Apps\lich-su-cai-dat.csv` của máy UAT sang máy Prod (ví dụ thành `C:\Setup\nhat-ky-uat.csv`) rồi truyền đường dẫn đó. Lần cài đầu tiên trên máy Prod mới, `dung-may-chu-prod.ps1 -NhatKyUat` làm việc này (mục 5.47).
+4. **Khôi phục khi bản mới lỗi** làm như mục dưới; trên máy UAT, bản sao lưu nằm ở `C:\Backup\Consent\UAT\…` và chép về `C:\Apps\ConsentApi`, `C:\Apps\ConsentWeb`.
+
+**Chuyển máy đang cài kiểu Prod thành máy UAT (làm một lần).** Máy chạy thử từ trước đến nay cài bằng `-MoiTruong Prod`, nay Prod chạy trên máy khác: giữ nguyên thư mục, Application Pool, CSDL, khóa, tên miền; chỉ đổi loại môi trường và gắn nhãn. Giá trị trong `web.config` của API ghi đè biến của Application Pool nên phải sửa cả hai nơi:
+
+```powershell
+Import-Module WebAdministration
+$pool = 'ConsentApi'
+$f = "system.applicationHost/applicationPools/add[@name='$pool']/environmentVariables"
+foreach ($bien in @(@('ASPNETCORE_ENVIRONMENT', 'Staging'), @('App__EnvironmentLabel', 'UAT'))) {
+    try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name=$bien[0]} -ErrorAction Stop } catch { }
+    Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -Value @{name=$bien[0]; value=$bien[1]}
+}
+$file = 'C:\Apps\ConsentApi\web.config'
+$noiDung = [System.IO.File]::ReadAllText($file)
+$noiDung = [regex]::Replace($noiDung, '(<environmentVariable\s+name="ASPNETCORE_ENVIRONMENT"\s+value=")[^"]*(")', '${1}Staging${2}')
+[System.IO.File]::WriteAllText($file, $noiDung, (New-Object System.Text.UTF8Encoding($false)))
+Restart-WebAppPool -Name $pool
+```
+
+Mở trang phần mềm: phải thấy dải vàng **UAT** (mọi trang, kể cả đăng nhập). `Staging` chạy như `Production`, chỉ khác là cho phép dữ liệu giả lập, nên dữ liệu, tài khoản, cấu hình trên máy không đổi. Từ đó cài mọi gói lên máy này bằng `-MoiTruong UAT -MayRieng`.
+
+**Kiểm thử (quyết định 120):** `DeployScriptTests` (BOM UTF-8, khối `param()`); 108 kiểm tra bằng PowerShell 7 với IIS giả lập cho ba kiểu máy (máy chỉ chạy UAT, máy chỉ chạy Prod, UAT và Prod chung máy): cài đúng thư mục, Application Pool, cổng, tài khoản migrator; quên hoặc dùng nhầm `-MayRieng`, `-NhatKyUat`; máy chưa gắn nhãn; `web.config` còn `Production`; nhật ký UAT thiếu dòng, chỉ có dòng lỗi, không mở được, có cột lạ; chạy lại không chép trùng. Thử làm hỏng mã 34/34 bị bắt. Script viết cho Windows PowerShell 5.1; lần chạy đầu trên máy thật vẫn cần người theo dõi.
 
 **Khôi phục khi bản mới lỗi**
 
@@ -1411,7 +1462,7 @@ Script hỏi xác nhận (gõ `DUNG PROD`), rồi:
 - `-Goi`, `-Sha256`: gọi `cap-nhat-moi-truong.ps1 -MoiTruong Prod` cài gói (hỏi mật khẩu `consent_migrator`, cập nhật CSDL, lần đầu chép `web.config` mẫu). Không truyền thì cài gói sau bằng script đó.
 - `-EmailLienHe`: khi đã có `Consent.Api.dll`, tạo cặp khóa thông báo đẩy **riêng cho Prod** (mục 5.46), đặt `WebPush__*`, khởi động lại API. Khóa bí mật không in ra.
 
-Chạy lại script nhiều lần được (phần đã có thì giữ). Cuối script in việc còn làm tay: bản ghi DNS, tường lửa cổng 443, đăng nhập `admin` đổi mật khẩu, nhập tên đơn vị. Sau khi đăng nhập được: `.\dung-may-chu-prod.ps1 -XoaMatKhauKhoiTao` (xóa `Seed__AdminPassword`, khởi động lại API).
+Chạy lại script nhiều lần được (phần đã có thì giữ). Cuối script in việc còn làm tay: bản ghi DNS, tường lửa cổng 443, đăng nhập `admin` đổi mật khẩu, nhập tên đơn vị. Sau khi đăng nhập được: `.\dung-may-chu-prod.ps1 -XoaMatKhauKhoiTao` (xóa `Seed__AdminPassword`, khởi động lại API). **Các gói sau** cài bằng `cap-nhat-moi-truong.ps1 -MoiTruong Prod -NhatKyUat <nhật ký của máy UAT>` (mục 5.10, *UAT và Prod ở hai máy khác nhau*, quyết định 120); máy UAT chỉ chạy UAT thì cài bằng `-MoiTruong UAT -MayRieng`.
 
 **Kiểm thử:** `DeployScriptTests` (BOM UTF-8, không dùng `$PSScriptRoot` trong `param()`); các hàm và luồng chạy (cài mới, chạy lại không đổi gì, đổi chứng chỉ, thiếu chứng chỉ, khóa thiếu một phần, nhãn UAT, hủy, SQL lỗi không ghi biến, nhập khóa cũ sai/đúng/trùng, thiếu phần cài tay, tham số sai, chép nhật ký UAT, gọi cài gói, khóa thông báo đẩy, xóa mật khẩu khởi tạo) kiểm tra bằng PowerShell 7 với IIS giả lập: 90 kiểm tra đạt, thử làm hỏng mã 14/14 bị bắt. Script viết cho Windows PowerShell 5.1; lần chạy đầu trên máy thật vẫn cần người theo dõi.
 

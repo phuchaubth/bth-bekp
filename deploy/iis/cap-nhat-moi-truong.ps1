@@ -18,6 +18,9 @@
        đồ CSDL (cap-nhat-csdl.ps1 chạy cap-nhat-csdl.sql của gói, quyết định 83), chép file mới (giữ web.config và thư mục
        logs; giao diện chỉ dừng vài giây lúc chép file giao diện), chạy lại.
     7. Kiểm tra /health/ready, ghi nhật ký cài đặt (lich-su-cai-dat.csv).
+  UAT và Prod ở hai máy khác nhau (quyết định 120): máy UAT cài bằng -MoiTruong UAT -MayRieng (UAT dùng thư mục, Application
+  Pool, cổng và tài khoản migrator như Prod, vẫn chạy Staging và có nhãn); máy Prod cài bằng -MoiTruong Prod -NhatKyUat <nhật ký
+  của máy UAT> (script chép dòng "cài UAT thành công" của đúng gói này sang nhật ký máy Prod rồi mới kiểm tra ở bước 2).
   Không chứa bí mật. Chạy trong Windows PowerShell mở bằng "Run as Administrator" trên máy chủ IIS.
   Hướng dẫn đầy đủ: docs/trien-khai.md, mục 5.10.
 
@@ -26,6 +29,15 @@
 
 .EXAMPLE
   .\cap-nhat-moi-truong.ps1 -MoiTruong Prod -Goi C:\Setup\goi-trien-khai-iis-1a2b3c4.zip -Sha256 <cùng mã đã cài UAT>
+
+.EXAMPLE
+  .\cap-nhat-moi-truong.ps1 -MoiTruong UAT -MayRieng -Goi C:\Setup\goi-trien-khai-iis-1a2b3c4.zip -Sha256 <64 ký tự>
+  Trên máy chỉ chạy UAT (Prod ở máy khác).
+
+.EXAMPLE
+  .\cap-nhat-moi-truong.ps1 -MoiTruong Prod -NhatKyUat \\MAY-UAT\C$\Apps\lich-su-cai-dat.csv `
+    -Goi C:\Setup\goi-trien-khai-iis-1a2b3c4.zip -Sha256 <cùng mã đã cài UAT>
+  Trên máy Prod khi UAT ở máy khác.
 #>
 [CmdletBinding()]
 param(
@@ -34,6 +46,12 @@ param(
     [Parameter(Mandatory = $true)][string]$Sha256,
     # Chỉ dùng khi sửa lỗi khẩn cấp trên Prod mà chưa kịp cài UAT; ghi lý do vào biên bản.
     [switch]$BoQuaKiemTraUAT,
+    # Quyết định 120, trên máy chỉ chạy UAT (Prod ở máy khác): UAT dùng thư mục, Application Pool, cổng và tài khoản migrator như
+    # Prod. Vẫn phải chạy Staging và có nhãn App__EnvironmentLabel.
+    [switch]$MayRieng,
+    # Quyết định 120, trên máy Prod khi UAT ở máy khác: nhật ký cài đặt của máy UAT (ví dụ \\MAY-UAT\C$\Apps\lich-su-cai-dat.csv,
+    # hoặc bản chép của file đó trên máy này).
+    [string]$NhatKyUat,
     [string]$ThuMucGoc = 'C:\Apps',
     [string]$ThuMucSaoLuu = 'C:\Backup\Consent',
     [string]$ThuMucGiaiNen = 'C:\Setup'
@@ -67,6 +85,18 @@ $CauHinh = @{
 
 # Các biến môi trường không được dùng chung giữa UAT và Prod (khóa, thư mục PDF).
 $BienRieng = @('Jwt__SigningKey', 'DataProtection__FieldEncryptionKey', 'DataProtection__BlindIndexKey', 'Storage__DocumentsPath')
+
+# Cấu hình của môi trường định cài. Quyết định 120: UAT ở máy riêng dùng thư mục, Application Pool, cổng và tài khoản migrator của
+# Prod (hai máy cùng bố cục nên lệnh vận hành giống nhau); loại môi trường (Staging) và yêu cầu có nhãn vẫn là của UAT.
+function Get-CauHinhMoiTruong([string]$moiTruong, [bool]$mayRieng) {
+    $cfg = $CauHinh[$moiTruong].Clone()
+    if ($mayRieng) {
+        foreach ($ten in @('ThuMuc', 'PoolApi', 'PoolWeb', 'PoolHis', 'SucKhoe', 'CongApi', 'Migrator')) {
+            $cfg[$ten] = $CauHinh['Prod'][$ten]
+        }
+    }
+    return $cfg
+}
 
 function Write-Buoc([string]$noiDung) {
     Write-Host ''
@@ -150,19 +180,39 @@ function Test-DaQuaUat([string]$nhatKy, [string]$sha) {
     return $dong.Count -gt 0
 }
 
-function Add-NhatKy([string]$nhatKy, [string]$moiTruong, [string]$sha, [string]$maCommit, [string]$ketQua, [string]$ghiChu) {
-    $dong = [pscustomobject]@{
-        ThoiGian  = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-        MoiTruong = $moiTruong
+# Dòng "cài UAT thành công" của gói trong nhật ký máy UAT, để chép sang nhật ký máy này (quyết định 120: UAT và Prod khác máy);
+# $null khi nhật ký UAT không có dòng đó. Chỉ lấy các cột của nhật ký; cùng cách chép với dung-may-chu-prod.ps1.
+function Get-DongUatCanChep($dongUat, [string]$sha) {
+    $khop = @($dongUat | Where-Object { $_.MoiTruong -eq 'UAT' -and $_.Sha256 -eq $sha -and $_.KetQua -eq 'ThanhCong' })
+    if ($khop.Count -eq 0) { return $null }
+    $dong = $khop[$khop.Count - 1]
+    return [pscustomobject]@{
+        ThoiGian  = $dong.ThoiGian
+        MoiTruong = 'UAT'
         Sha256    = $sha
-        MaCommit  = $maCommit
-        NguoiCai  = "$env:USERDOMAIN\$env:USERNAME"
-        KetQua    = $ketQua
-        GhiChu    = $ghiChu
+        MaCommit  = $dong.MaCommit
+        NguoiCai  = $dong.NguoiCai
+        KetQua    = 'ThanhCong'
+        GhiChu    = (@($dong.GhiChu, 'Chep tu nhat ky may chu UAT') | Where-Object { $_ }) -join '; '
     }
+}
+
+function Add-DongNhatKy([string]$nhatKy, $dong) {
     $thuMuc = Split-Path -Parent $nhatKy
     if ($thuMuc -and -not (Test-Path -LiteralPath $thuMuc)) { New-Item -ItemType Directory -Path $thuMuc | Out-Null }
     $dong | Export-Csv -LiteralPath $nhatKy -Append -NoTypeInformation -Encoding UTF8
+}
+
+function Add-NhatKy([string]$nhatKy, [string]$moiTruong, [string]$sha, [string]$maCommit, [string]$ketQua, [string]$ghiChu) {
+    Add-DongNhatKy $nhatKy ([pscustomobject]@{
+            ThoiGian  = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+            MoiTruong = $moiTruong
+            Sha256    = $sha
+            MaCommit  = $maCommit
+            NguoiCai  = "$env:USERDOMAIN\$env:USERNAME"
+            KetQua    = $ketQua
+            GhiChu    = $ghiChu
+        })
 }
 
 # Kiểm tra biến môi trường của Application Pool API: đúng loại môi trường, có/không có nhãn, không dùng chung với môi trường kia.
@@ -309,7 +359,13 @@ function Wait-SucKhoe([string]$url) {
 }
 
 function Invoke-CapNhat {
-    $cfg = $CauHinh[$MoiTruong]
+    if ($MayRieng -and $MoiTruong -ne 'UAT') {
+        throw '-MayRieng chỉ dùng với -MoiTruong UAT (máy chỉ chạy UAT, dùng thư mục và Application Pool như Prod). Cài Prod không cần tham số này.'
+    }
+    if ($NhatKyUat -and $MoiTruong -ne 'Prod') {
+        throw '-NhatKyUat chỉ dùng với -MoiTruong Prod (chép dòng cài UAT của gói từ nhật ký máy UAT sang máy Prod).'
+    }
+    $cfg = Get-CauHinhMoiTruong $MoiTruong ([bool]$MayRieng)
     $khac = if ($MoiTruong -eq 'UAT') { 'Prod' } else { 'UAT' }
     $nhatKy = Join-Path $ThuMucGoc 'lich-su-cai-dat.csv'
 
@@ -324,14 +380,26 @@ function Invoke-CapNhat {
     Write-Host "Khớp: $sha"
 
     if ($MoiTruong -eq 'Prod') {
+        # Quyết định 120: UAT ở máy khác thì nhật ký máy này chưa có dòng UAT của gói; chép đúng dòng đó từ nhật ký máy UAT.
+        if ($NhatKyUat -and -not (Test-DaQuaUat $nhatKy $sha)) {
+            if (-not (Test-Path -LiteralPath $NhatKyUat -PathType Leaf)) { throw "Không mở được nhật ký UAT: $NhatKyUat" }
+            $chep = Get-DongUatCanChep @(Import-Csv -LiteralPath $NhatKyUat -Encoding UTF8) $sha
+            if ($null -ne $chep) {
+                Add-DongNhatKy $nhatKy $chep
+                Write-Host "Đã chép dòng cài UAT ngày $($chep.ThoiGian) của gói từ $NhatKyUat vào $nhatKy"
+            }
+        }
         if (Test-DaQuaUat $nhatKy $sha) {
             Write-Host 'Gói này đã cài thành công lên UAT.'
         }
         elseif ($BoQuaKiemTraUAT) {
             Write-Warning 'Bỏ qua kiểm tra UAT (-BoQuaKiemTraUAT): chỉ dùng khi sửa lỗi khẩn cấp, ghi lý do vào biên bản.'
         }
+        elseif ($NhatKyUat) {
+            throw "Nhật ký UAT ($NhatKyUat) không có dòng cài thành công của gói này. Cài lên UAT và kiểm thử trước (docs/trien-khai.md, mục 5.10)."
+        }
         else {
-            throw 'Gói này chưa cài thành công lên UAT. Cài lên UAT và kiểm thử trước (docs/trien-khai.md, mục 5.10).'
+            throw 'Gói này chưa cài thành công lên UAT. Cài lên UAT và kiểm thử trước (docs/trien-khai.md, mục 5.10). UAT ở máy khác thì thêm -NhatKyUat <nhật ký cài đặt của máy UAT>.'
         }
     }
 
@@ -353,8 +421,20 @@ function Invoke-CapNhat {
 
     Write-Buoc "3. Kiểm tra cấu hình môi trường $MoiTruong"
     $bien = Get-BienPool $cfg.PoolApi
-    if ($null -eq $bien) { throw "Chưa có Application Pool $($cfg.PoolApi). Tạo môi trường $MoiTruong trước (docs/trien-khai.md, mục 5.10)." }
-    $bienKhac = Get-BienPool $CauHinh[$khac].PoolApi
+    if ($null -eq $bien) {
+        $goiY = if ($MoiTruong -eq 'UAT' -and -not $MayRieng) { ' Máy chỉ chạy UAT (Prod ở máy khác), dùng thư mục và Application Pool như Prod thì thêm -MayRieng.' } else { '' }
+        throw "Chưa có Application Pool $($cfg.PoolApi). Tạo môi trường $MoiTruong trước (docs/trien-khai.md, mục 5.10).$goiY"
+    }
+    if ($MayRieng) {
+        # Máy riêng chỉ chạy UAT: không có môi trường kia trên máy để so, và không được có UAT kiểu chung máy với Prod.
+        if ($null -ne (Get-BienPool $CauHinh['UAT'].PoolApi)) {
+            throw "Máy này có Application Pool $($CauHinh['UAT'].PoolApi) (UAT chung máy với Prod): cài UAT không dùng -MayRieng."
+        }
+        $bienKhac = $null
+    }
+    else {
+        $bienKhac = Get-BienPool $CauHinh[$khac].PoolApi
+    }
     $thuMucApi = Join-Path $cfg.ThuMuc 'ConsentApi'
     $loi = Get-LoiTachBiet $MoiTruong $bien $bienKhac $cfg.MoiTruongAsp
     $loiWebConfig = Get-LoiWebConfig $thuMucApi $cfg.MoiTruongAsp
@@ -372,7 +452,7 @@ function Invoke-CapNhat {
     # Quyết định 67: so số gói của ConsentApi đang cài với gói này (bảng đầy đủ: xem-phien-ban.ps1).
     $goiDangCai = Get-SoGoi $thuMucApi
     $goiNay = Get-SoGoi (Join-Path $giaiNen 'ConsentApi')
-    Write-Host "Môi trường : $MoiTruong ($($cfg.MoiTruongAsp))"
+    Write-Host "Môi trường : $MoiTruong ($($cfg.MoiTruongAsp))$(if ($MayRieng) { ', máy riêng: thư mục và Application Pool như Prod' })"
     Write-Host "CSDL       : $($ketNoi.Csdl) trên $($ketNoi.MayChu)"
     Write-Host "Thư mục    : $thuMucApi, $thuMucWeb$(if ($coHis) { ", $thuMucHis" })"
     Write-Host "Kiểm tra   : $($cfg.SucKhoe)"

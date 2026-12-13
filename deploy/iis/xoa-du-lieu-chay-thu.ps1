@@ -203,6 +203,13 @@ function Get-ThuMucSaoLuuSql([string]$ketNoi) {
     }
 }
 
+# Đường dẫn file sao lưu CSDL để in ra. Thư mục là của máy SQL Server: ghép chuỗi, không dùng Join-Path, vì SQL Server ở máy khác
+# (quyết định 120) thì ổ đĩa đó có thể không có trên máy chủ ứng dụng và Join-Path báo lỗi "Cannot find drive".
+function Get-NoiSaoLuuSql([string]$thuMucBak, [string]$fileBak) {
+    if ([string]::IsNullOrWhiteSpace($thuMucBak)) { return "$fileBak (thư mục sao lưu mặc định của SQL Server)" }
+    return $thuMucBak.TrimEnd('\', '/') + '\' + $fileBak
+}
+
 # File SQL đi kèm: trong gói triển khai nằm ở sql\ cạnh script; trong mã nguồn nằm ở deploy\sql.
 function Get-DuongDanFileSql([string]$thuMucScript) {
     $ungVien = @(
@@ -391,7 +398,7 @@ function Invoke-XoaDuLieu {
         $fileBak = "$($ketNoi.Csdl)_truoc-xoa-du-lieu-chay-thu_$thoiDiem.bak"
         Invoke-SaoLuuCsdl $ketNoiMigrator $ketNoi.Csdl $fileBak
         $thuMucBak = Get-ThuMucSaoLuuSql $ketNoiMigrator
-        $noiBak = if ($thuMucBak) { Join-Path $thuMucBak $fileBak } else { "$fileBak (thư mục sao lưu mặc định của SQL Server)" }
+        $noiBak = Get-NoiSaoLuuSql $thuMucBak $fileBak
         Write-Host "CSDL: $noiBak (sao lưu COPY_ONLY)"
 
         $daDung = $false
