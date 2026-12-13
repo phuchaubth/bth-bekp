@@ -977,13 +977,13 @@ API thấy thay đổi sau tối đa 5 giây, không cần khởi động lại;
 
 ### 5.27. Hướng dẫn sử dụng trong phần mềm: trang Hỗ trợ (quyết định 79)
 
-Menu mới **Hỗ trợ** (cuối menu, nhóm *Hệ thống*) và nút **Hướng dẫn** trên thanh trên của mọi trang (hướng dẫn sử dụng, mục 1.7): mở hướng dẫn sử dụng ngay trong phần mềm, đúng mục của trang đang xem, có mục lục và tìm không dấu. Ai đăng nhập cũng mở được (trừ tài khoản kiosk, màn hình theo dõi). Không có migration, không thêm quyền, không cần cấu hình.
+Menu mới **Hỗ trợ** (cuối menu, nhóm *Hệ thống*) và nút **Hướng dẫn** trên thanh trên của mọi trang (hướng dẫn sử dụng, mục 1.7): mở hướng dẫn sử dụng ngay trong phần mềm, đúng mục của trang đang xem, có mục lục và tìm không dấu. Ai đăng nhập cũng mở được (trừ tài khoản kiosk, màn hình theo dõi). Từ quyết định 122, trang chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền (cùng quyền với menu; phần chung và câu hỏi thường gặp mọi nhân viên đều đọc được). Không có migration, không thêm quyền, không cần cấu hình.
 
 Hướng dẫn đóng gói cùng giao diện lúc build: chữ nằm trong file JavaScript của trang Hỗ trợ (chỉ tải khi mở trang), ảnh ở thư mục `ConsentWeb\huong-dan-su-dung\` (gần 200 ảnh PNG, khoảng 24 MB). IIS phục vụ ảnh như file tĩnh, không sửa `web.config`; lệnh `robocopy … /MIR` khi cài gói chép thư mục này cùng các file khác. Quy trình *Gói triển khai IIS* dừng nếu bản build thiếu ảnh hướng dẫn. Cài bản mới thì hướng dẫn cũng mới theo.
 
 Docker (hình thức B, mục 6): `docker compose` đưa thư mục `docs` vào lúc build ảnh `web` (`additional_contexts`, cần Docker Compose 2.17 trở lên), nên trên máy chủ Docker cần có thư mục `docs` cạnh `backend`, `frontend`, `deploy`. Build riêng thư mục `frontend` (không có `docs`) thì trang Hỗ trợ báo *Bản cài này chưa kèm hướng dẫn sử dụng*, các trang khác không ảnh hưởng.
 
-Sửa hướng dẫn: sửa `docs/huong-dan-su-dung.md` và ảnh trong `docs/huong-dan-su-dung/` rồi đóng gói lại. Đổi số mục thì sửa bảng trang → mục trong `frontend/src/features/help/helpTopics.ts`; test tự động báo mục không còn trong hướng dẫn và trang mới chưa có mục.
+Sửa hướng dẫn: sửa `docs/huong-dan-su-dung.md` và ảnh trong `docs/huong-dan-su-dung/` rồi đóng gói lại. Đổi số mục thì sửa bảng trang → mục trong `frontend/src/features/help/helpTopics.ts` và quyền đọc phần, mục trong `frontend/src/features/help/helpAccess.ts`; test tự động báo mục không còn trong hướng dẫn, trang mới chưa có mục, phần mới chưa có quyền đọc, người mở được trang mà không đọc được mục của trang.
 
 ### 5.28. Trang thiết bị: loại thiết bị ghi lịch cần theo dõi, nhắc gần hạn, đến hạn, hết hạn (quyết định 82)
 

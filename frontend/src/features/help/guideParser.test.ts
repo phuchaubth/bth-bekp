@@ -173,6 +173,15 @@ describe('Hướng dẫn sử dụng thật (docs/huong-dan-su-dung.md)', () => 
     }
   })
 
+  it('mỗi dòng mục lục mở đúng phần cùng số (mốc nằm ngay trên tiêu đề phần, không lạc sang mục chèn thêm phía trước)', () => {
+    const toc = realGuide.slice(realGuide.indexOf('## Mục lục'), realGuide.indexOf('\n### ', realGuide.indexOf('## Mục lục')))
+    const lines = [...toc.matchAll(/^(\d+)\. \[[^\]]+\]\(#([A-Za-z0-9_-]+)\)/gm)]
+    expect(lines.map((line) => line[1])).toEqual(guide.sections.flatMap((s) => (s.number ? [s.number] : [])))
+    for (const [, number, anchor] of lines) {
+      expect(locate(guide, anchor), `${number}. #${anchor}`).toEqual({ sectionId: guide.sections.find((s) => s.number === number)!.id })
+    }
+  })
+
   it('mọi ảnh dùng trong hướng dẫn đều được nhận (đúng thư mục, đúng dạng tên file)', () => {
     const referenced = [...realGuide.matchAll(/huong-dan-su-dung\/([A-Za-z0-9._-]+\.(?:png|jpe?g))/gi)].map((m) => m[1])
     const parsed = new Set<string>()

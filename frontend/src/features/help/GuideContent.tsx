@@ -133,7 +133,8 @@ function Block({ block }: { block: GuideBlock }): ReactNode {
       )
     case 'list': {
       const items = block.items.map((item, index) => (
-        <li key={index} style={{ marginBottom: 4 }}>
+        // Danh sách có số đã bỏ bớt dòng (mục lục theo quyền, quyết định 122): dòng giữ đúng số của nó.
+        <li key={index} value={block.ordered ? block.numbers?.[index] : undefined} style={{ marginBottom: 4 }}>
           <GuideBlocks blocks={item} compact />
         </li>
       ))

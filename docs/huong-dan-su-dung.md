@@ -238,6 +238,14 @@ Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu 
 - **Nút Hướng dẫn** ở góc phải thanh trên (có ở mọi trang): mở hướng dẫn **đúng mục của trang đang xem**, ở một thẻ mới của trình duyệt. Trang đang làm vẫn giữ nguyên ở thẻ cũ, dữ liệu đang nhập không mất. Xem xong thì đóng thẻ hướng dẫn. Trên điện thoại, nút chỉ có biểu tượng dấu hỏi tròn, cạnh nút lập phiếu.
 - **Menu Hỗ trợ** (cuối menu, dưới nhãn **HỆ THỐNG**): mở trang Hỗ trợ từ đầu (phần giới thiệu và mục lục).
 
+Trang Hỗ trợ chỉ hiện **phần, mục hướng dẫn của tính năng tài khoản của bạn được cấp quyền** (quyết định 122), giống menu bên trái:
+
+- Phần 1 (Phần chung) và phần 19 (Câu hỏi thường gặp) ai cũng đọc được. Các phần khác chỉ hiện khi bạn được dùng tính năng của phần đó: không có quyền quản trị thì không thấy phần 8 Quản trị hệ thống.
+- Trong phần được đọc, mục của trang quản lý, danh mục, cấu hình chỉ hiện với người được dùng trang đó: nhân viên thấy mục 15.1 Công của tôi, không thấy mục 15.4 Danh mục chấm công của Phòng TCCB.
+- Mục lục, ô tìm, nút **Phần trước**, **Phần sau** chỉ có các phần, mục này. Mục lục ở đầu hướng dẫn giữ đúng số phần (ví dụ 1, 2, 3, 5, 10…). Tên mục chưa được đọc nhắc trong một dòng của mục lục là chữ thường, không bấm được.
+- Mở địa chỉ một mục của tính năng chưa được cấp quyền (ví dụ đồng nghiệp gửi), trang báo **Bạn chưa được cấp quyền xem mục …** và mở phần giới thiệu.
+- Cần dùng tính năng khác thì nhờ quản trị hệ thống cấp quyền. Quyền mới có hiệu lực khi phiên đăng nhập được làm mới (tối đa 15 phút) hoặc đăng nhập lại; khi đó trang Hỗ trợ hiện thêm hướng dẫn của tính năng đó.
+
 <img src="huong-dan-su-dung/ht-01-nut-huong-dan.png" alt="Nút Hướng dẫn trên thanh trên" width="560">
 
 *Hình 1.9. Nút **Hướng dẫn** ở góc phải thanh trên. Đang ở trang **Danh sách phiếu** thì bấm nút sẽ mở mục 2.14 Danh sách phiếu.*
@@ -3550,10 +3558,6 @@ Trang **Phòng họp → Việc sau họp** gom việc của mọi cuộc họp 
 
 Thẻ trạng thái của việc: **Mới giao**, **Đang làm**, **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**; kèm **Quá hạn** (đỏ), **Sắp đến hạn** (cam), **Mới** (việc của bạn chưa xem) hoặc **Người nhận chưa xem**. Ô **Trạng thái** lọc **Chưa xong** (mặc định, gồm cả việc chờ xác nhận), **Đã báo xong, chờ xác nhận**, **Đã hoàn thành**, **Đã hủy**, **Tất cả**; bảng xếp theo hạn, việc gần hạn trước.
 
----
-
-<a id="trinh-ky"></a>
-
 ### 16.13. Bắt đầu họp, kết thúc họp, đổi giờ họp (thư ký)
 
 Quyết định 95: cuộc họp bắt đầu khi **thư ký (hoặc người tổ chức) bấm Bắt đầu họp**; đi trễ tính từ lúc bấm.
@@ -3567,6 +3571,10 @@ Quyết định 95: cuộc họp bắt đầu khi **thư ký (hoặc người t�
    - Người có tên trong cuộc họp thấy thẻ **Có thay đổi** và dải vàng *Giờ họp đã đổi (người đổi, lúc đổi): giờ mới. Lý do: …*.
 
 Chủ trì và người dự không có các nút này.
+
+---
+
+<a id="trinh-ky"></a>
 
 ## 17. Trình ký văn bản
 

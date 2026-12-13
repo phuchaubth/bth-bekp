@@ -3,7 +3,9 @@ import { Navigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { markdown } from 'virtual:user-guide'
 import { appRoutes } from '../../app/routes'
-import { guideSection, locate, parseGuide } from './guideParser'
+import { Permissions } from '../../auth/permissions'
+import { locate, parseGuide } from './guideParser'
+import { permittedGuide } from './helpAccess'
 import { DEFAULT_HELP_TOPIC, HELP_PATH, HELP_TOPICS, SAMPLE_HELP_SECTION, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from './helpTopics'
 
 // Quyết định 79: nút Hướng dẫn trên thanh trên mở đúng mục hướng dẫn của trang đang dùng.
@@ -51,10 +53,10 @@ describe('Trang → mục hướng dẫn', () => {
     expect(helpTopicFor('/khong-ton-tai')).toBe(DEFAULT_HELP_TOPIC)
   })
 
-  // Quyết định 118: tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần Gửi mẫu cận lâm sàng.
+  // Quyết định 118: tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần Gửi mẫu cận lâm sàng (quyết định 122: lọc theo quyền).
   it('tài khoản đơn vị gửi mẫu: hướng dẫn chỉ có phần Gửi mẫu; mục của mọi trang nằm trong phần này', () => {
     const full = parseGuide(markdown)
-    const guide = guideSection(full, SAMPLE_HELP_SECTION)
+    const guide = permittedGuide(full, (permission) => permission === Permissions.SamplesRegister)
 
     expect(guide.sections.map((section) => section.title)).toEqual(['Gửi mẫu cận lâm sàng'])
     expect(guide.headings.length).toBeGreaterThan(5)
@@ -63,7 +65,6 @@ describe('Trang → mục hướng dẫn', () => {
     expect(locate(guide, 'gui-mau-cls')).toEqual({ sectionId: guide.sections[0].id })
     expect(locate(guide, 'phan-chung')).toBeNull()
     expect(locate(guide, '8.1')).toBeNull()
-    expect(guideSection(full, '99').sections).toEqual([])
 
     expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu')).toBe('18.3')
     expect(sampleUnitHelpTopicFor('/gui-mau-cls/phieu/tao-moi')).toBe('18.2')

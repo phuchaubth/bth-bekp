@@ -1,17 +1,19 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { imageSizes } from 'virtual:user-guide'
-import { baseRoutes, session } from '../../test/fixtures'
+import { Permissions } from '../../auth/permissions'
+import { adminSession, baseRoutes, session } from '../../test/fixtures'
 import { mockApi } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 
-// Quyết định 79: trang Hỗ trợ đọc hướng dẫn sử dụng đi kèm giao diện (docs/huong-dan-su-dung.md).
+// Quyết định 79: trang Hỗ trợ đọc hướng dẫn sử dụng đi kèm giao diện (docs/huong-dan-su-dung.md). Quyết định 122: chỉ phần, mục
+// của tính năng tài khoản được cấp quyền; quản trị (toàn quyền) đọc được cả hướng dẫn.
 const toc = () => screen.getByRole('navigation', { name: 'Mục lục hướng dẫn' })
 
 describe('Trang Hỗ trợ', () => {
   it('mở phần giới thiệu và mục lục các phần; liên kết trong hướng dẫn mở đúng phần ngay trong trang', { timeout: 20_000 }, async () => {
-    mockApi(baseRoutes(session()))
+    mockApi(baseRoutes(adminSession()))
     const user = userEvent.setup()
     const { router } = renderApp('/ho-tro')
 
@@ -38,7 +40,7 @@ describe('Trang Hỗ trợ', () => {
   })
 
   it('mở thẳng một mục (nút Hướng dẫn của từng trang): hiện cả phần, đánh dấu mục; ảnh có sẵn kích thước, bấm để xem lớn', { timeout: 20_000 }, async () => {
-    mockApi(baseRoutes(session()))
+    mockApi(baseRoutes(adminSession()))
     renderApp('/ho-tro?muc=8.8')
 
     const heading = await screen.findByRole('heading', { name: '8.8. Truy cập từ ngoài bệnh viện' })
@@ -62,7 +64,7 @@ describe('Trang Hỗ trợ', () => {
   })
 
   it('tìm không cần gõ dấu: thay mục lục bằng các mục khớp kèm đoạn trích; bấm kết quả mở đúng mục', { timeout: 20_000 }, async () => {
-    mockApi(baseRoutes(session()))
+    mockApi(baseRoutes(adminSession()))
     const user = userEvent.setup()
     const { router } = renderApp('/ho-tro')
     const search = await screen.findByRole('textbox', { name: 'Tìm trong hướng dẫn' })
@@ -86,6 +88,57 @@ describe('Trang Hỗ trợ', () => {
 
     await user.clear(search)
     expect(await screen.findByRole('navigation', { name: 'Mục lục hướng dẫn' })).toBeInTheDocument()
+  })
+
+  it('chỉ hiện phần, mục hướng dẫn của tính năng được cấp quyền; mở mục của tính năng khác thì báo chưa được cấp quyền (quyết định 122)', { timeout: 20_000 }, async () => {
+    // Bác sĩ: người bệnh, phiếu đồng thuận, xem mẫu phiếu; không có quyền quản trị, chấm công, nghỉ phép.
+    mockApi(baseRoutes(session()))
+    const user = userEvent.setup()
+    const { router } = renderApp('/ho-tro?muc=8.5')
+
+    expect(await screen.findByText('Bạn chưa được cấp quyền xem mục “8.5”')).toBeInTheDocument()
+    expect(screen.queryByText(/Không thấy mục/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^8\.5\./ })).not.toBeInTheDocument()
+    expect(within(toc()).getByRole('link', { name: 'Giới thiệu, mục lục' })).toHaveAttribute('aria-current', 'page')
+
+    // Mục lục cột trái: chỉ các phần được đọc.
+    const sections = ['1. Phần chung (mọi người)', '2. Tiếp đón, Điều dưỡng, Bác sĩ', '3. Người bệnh', '5. Quản lý mẫu phiếu', '10. Kiểm thử tính năng mới', '16. Phòng họp', '19. Câu hỏi thường gặp']
+    const numberedLinks = within(toc())
+      .getAllByRole('link')
+      .map((link) => link.textContent ?? '')
+      .filter((name) => /^\d+\. /.test(name))
+    expect(numberedLinks).toEqual(sections)
+    for (const name of ['8. Quản trị hệ thống', '14. Nghỉ phép năm', '15. Chấm công', '18. Gửi mẫu cận lâm sàng']) {
+      expect(within(toc()).queryByRole('link', { name }), name).not.toBeInTheDocument()
+    }
+
+    // Mục lục trong hướng dẫn: bỏ dòng của phần không được đọc, các dòng còn lại giữ đúng số phần.
+    const article = screen.getByRole('article')
+    expect(within(article).queryByRole('link', { name: 'Quản trị hệ thống' })).not.toBeInTheDocument()
+    const testing = within(article).getByRole('link', { name: 'Kiểm thử tính năng mới' }).closest('li')!
+    expect(testing).toHaveAttribute('value', '10')
+
+    // Phần được đọc: mục quản lý (Phân công kiểm thử) bị bỏ, mục của người được phân công còn.
+    await user.click(within(toc()).getByRole('link', { name: '10. Kiểm thử tính năng mới' }))
+    expect(router.state.location.search).toBe('?muc=10')
+    expect(await screen.findByRole('heading', { name: '10. Kiểm thử tính năng mới' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^10\.1\./ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^10\.2\./ })).toBeInTheDocument()
+
+    // Tìm kiếm chỉ trong phần, mục được đọc.
+    await user.type(screen.getByRole('textbox', { name: 'Tìm trong hướng dẫn' }), 'cham cong')
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Mục lục hướng dẫn' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: /^15\./ })).not.toBeInTheDocument()
+  })
+
+  it('tài khoản không được dùng tính năng nào có hướng dẫn: báo rõ, không hiện mục lục rỗng', async () => {
+    // Chỉ có quyền truy cập từ ngoài bệnh viện (chưa gán vai trò công việc nào): không phải nhân viên dùng tính năng nào.
+    mockApi(baseRoutes(session({ permissions: [Permissions.AccessRemote] })))
+    renderApp('/ho-tro?muc=1.1')
+
+    expect(await screen.findByText('Tài khoản của bạn chưa được cấp quyền dùng tính năng nào có hướng dẫn')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Mục lục hướng dẫn' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Tìm trong hướng dẫn' })).not.toBeInTheDocument()
   })
 
   it('mục không có trong hướng dẫn (đã đổi số mục): báo rõ, hiện phần giới thiệu', async () => {

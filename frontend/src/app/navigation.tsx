@@ -274,8 +274,9 @@ export const navItems: NavItem[] = [
       { path: '/quan-tri/kiem-thu', label: 'Phân công kiểm thử', permission: Permissions.TestingManage },
     ],
   },
-  // Quyết định 79: hướng dẫn sử dụng trong phần mềm, ai đăng nhập cũng mở được (không cần quyền riêng). Tài khoản đơn vị gửi mẫu chỉ
-  // thấy phần hướng dẫn của mình (quyết định 118).
+  // Quyết định 79: hướng dẫn sử dụng trong phần mềm, ai đăng nhập cũng mở được (không cần quyền riêng). Trang chỉ hiện phần, mục
+  // hướng dẫn của tính năng tài khoản được cấp quyền (quyết định 122, features/help/helpAccess.ts); tài khoản đơn vị gửi mẫu chỉ thấy
+  // phần hướng dẫn của mình (quyết định 118).
   { path: '/ho-tro', label: 'Hỗ trợ', section: 'system', icon: <QuestionCircleOutlined /> },
 ]
 

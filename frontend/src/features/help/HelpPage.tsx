@@ -5,12 +5,10 @@ import { Link, useSearchParams } from 'react-router'
 import { markdown } from 'virtual:user-guide'
 import { BORDER, SELECTED_BG, SELECTED_TEXT, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
-import { isSampleUnitAccount } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { GuideBlocks } from './GuideContent'
 import {
   INTRO_SECTION_ID,
-  guideSection,
   locate,
   parseGuide,
   searchGuide,
@@ -19,7 +17,8 @@ import {
   type GuideSearchHit,
   type GuideSection,
 } from './guideParser'
-import { SAMPLE_HELP_SECTION, helpUrl } from './helpTopics'
+import { permittedGuide } from './helpAccess'
+import { helpUrl } from './helpTopics'
 
 /** Số kết quả tìm kiếm hiện tối đa. */
 const SEARCH_LIMIT = 30
@@ -190,22 +189,22 @@ function SectionPager({ prev, next }: { prev?: GuideSection; next?: GuideSection
 /**
  * Trang Hỗ trợ (quyết định 79): hướng dẫn sử dụng ngay trong phần mềm. Mục lục theo phần, tìm kiếm không cần gõ dấu, đọc từng phần,
  * sang phần trước/phần sau. Địa chỉ `?muc=8.5` mở đúng mục (nút **Hướng dẫn** trên thanh trên của mọi trang dùng địa chỉ này).
+ * Quyết định 122: chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền (helpAccess.ts).
  */
 export function HelpPage() {
   const screens = Grid.useBreakpoint()
   // Màn hình rộng: mục lục một cột bên trái, bám khi cuộn. Điện thoại: mục lục ở trên, nội dung ở dưới.
   const wide = screens.lg === true
-  // Tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện: chỉ đọc phần Gửi mẫu cận lâm sàng, các phần khác là quy
-  // trình nội bộ của bệnh viện.
-  const { user } = useAuth()
-  const sampleUnitOnly = isSampleUnitAccount(user?.permissions)
-  const guide = useMemo(() => {
-    const full = parseGuide(markdown)
-    return sampleUnitOnly ? guideSection(full, SAMPLE_HELP_SECTION) : full
-  }, [sampleUnitOnly])
+  // Quyết định 122: chỉ phần, mục của tính năng được cấp quyền. Tài khoản đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118)
+  // chỉ đọc phần Gửi mẫu cận lâm sàng, các phần khác là quy trình nội bộ của bệnh viện.
+  const { hasPermission } = useAuth()
+  const full = useMemo(() => parseGuide(markdown), [])
+  const guide = useMemo(() => permittedGuide(full, hasPermission), [full, hasPermission])
   const [params] = useSearchParams()
   const key = params.get('muc')
   const found = useMemo(() => locate(guide, key), [guide, key])
+  // Mục có trong hướng dẫn nhưng của tính năng tài khoản chưa được cấp quyền.
+  const forbidden = useMemo(() => key !== null && found === null && locate(full, key) !== null, [full, key, found])
   const [query, setQuery] = useState('')
   const searchText = useDeferredValue(query).trim()
   const hits = useMemo(() => searchGuide(guide, searchText, SEARCH_LIMIT), [guide, searchText])
@@ -236,12 +235,21 @@ export function HelpPage() {
     return (
       <>
         <PageHeader title="Hỗ trợ" />
-        <Alert
-          type="warning"
-          showIcon
-          title="Bản cài này chưa kèm hướng dẫn sử dụng"
-          description="Báo phòng CNTT cài lại gói cài đầy đủ (gói cài có kèm hướng dẫn sử dụng và ảnh minh họa)."
-        />
+        {full.sections.length === 0 ? (
+          <Alert
+            type="warning"
+            showIcon
+            title="Bản cài này chưa kèm hướng dẫn sử dụng"
+            description="Báo phòng CNTT cài lại gói cài đầy đủ (gói cài có kèm hướng dẫn sử dụng và ảnh minh họa)."
+          />
+        ) : (
+          <Alert
+            type="info"
+            showIcon
+            title="Tài khoản của bạn chưa được cấp quyền dùng tính năng nào có hướng dẫn"
+            description="Trang Hỗ trợ chỉ hiện hướng dẫn của các tính năng bạn được dùng. Nhờ quản trị hệ thống cấp quyền."
+          />
+        )}
       </>
     )
   }
@@ -250,10 +258,19 @@ export function HelpPage() {
     <>
       <PageHeader title="Hỗ trợ" />
       <Typography.Paragraph type="secondary">
-        Hướng dẫn sử dụng từng tính năng. Đang ở trang nào, bấm nút <strong>Hướng dẫn</strong> trên thanh trên để mở đúng mục của
-        trang đó.
+        Hướng dẫn sử dụng các tính năng tài khoản của bạn được cấp quyền. Đang ở trang nào, bấm nút <strong>Hướng dẫn</strong> trên
+        thanh trên để mở đúng mục của trang đó.
       </Typography.Paragraph>
-      {key && !found && (
+      {forbidden && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`Bạn chưa được cấp quyền xem mục “${key}”`}
+          description="Mục này hướng dẫn tính năng tài khoản của bạn chưa được cấp quyền dùng. Cần dùng tính năng này thì nhờ quản trị hệ thống cấp quyền."
+        />
+      )}
+      {key && !found && !forbidden && (
         <Alert
           type="info"
           showIcon
