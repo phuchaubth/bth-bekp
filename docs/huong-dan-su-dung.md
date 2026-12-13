@@ -1,8 +1,10 @@
-# Hướng dẫn sử dụng — Quản lý Phiếu đồng thuận
+# Hướng dẫn sử dụng — BTH-DOP
+
+**BTH-DOP** (*Digital Operations Platform*, nền tảng quản trị và vận hành số bệnh viện) là phần mềm dùng chung cho nhiều phân hệ: phiếu đồng thuận, gửi mẫu cận lâm sàng, báo cáo điều dưỡng, nội kiểm đường huyết, kết quả nguy cấp, trang thiết bị, chấm công và nghỉ phép, phòng họp, trình ký văn bản. **Phiếu đồng thuận** là một phân hệ (nhóm menu cùng tên).
 
 > Dành cho nhân viên bệnh viện: tiếp đón, điều dưỡng, bác sĩ, trưởng khoa, quản lý mẫu phiếu, báo cáo, kiểm tra, Phòng Điều dưỡng và quản trị hệ thống. Phần 1 dành cho mọi người. Các phần sau dành cho từng nhóm người dùng. Nhân viên của **đơn vị gửi mẫu cận lâm sàng** (không thuộc bệnh viện) chỉ cần đọc mục 18.1 đến 18.5.
 >
-> Ảnh minh họa được chụp trên máy thử nghiệm với **dữ liệu giả lập**: tên người bệnh có chữ "(giả lập)", số CCCD, số điện thoại, số tiếp nhận đều là số thử. Tên đơn vị trên phiếu đang là giá trị mẫu. Màn hình của bạn có thể khác một chút: có logo và khung chữ ký của bệnh viện, hoặc ít mục menu hơn tùy vai trò. Từ quyết định 62, các mục phiếu đồng thuận nằm chung menu **Phiếu đồng thuận** (mục 1.3); một số ảnh chụp trước đó vẫn thấy các mục này nằm riêng trên thanh menu. Từ quyết định 73, menu nằm ở cột bên trái (mục 1.3); phần lớn ảnh chụp trước đó vẫn thấy menu ngang ở trên cùng, phần nội dung trang không đổi.
+> Ảnh minh họa được chụp trên máy thử nghiệm với **dữ liệu giả lập**: tên người bệnh có chữ "(giả lập)", số CCCD, số điện thoại, số tiếp nhận đều là số thử. Tên đơn vị trên phiếu đang là giá trị mẫu. Màn hình của bạn có thể khác một chút: có logo và khung chữ ký của bệnh viện, hoặc ít mục menu hơn tùy vai trò. Từ quyết định 62, các mục phiếu đồng thuận nằm chung menu **Phiếu đồng thuận** (mục 1.3); một số ảnh chụp trước đó vẫn thấy các mục này nằm riêng trên thanh menu. Từ quyết định 73, menu nằm ở cột bên trái (mục 1.3); phần lớn ảnh chụp trước đó vẫn thấy menu ngang ở trên cùng, phần nội dung trang không đổi. Từ quyết định 121, phần mềm tên **BTH-DOP** (trước đây là *Quản lý Phiếu đồng thuận*); ảnh chụp trước đó vẫn ghi tên cũ ở góc trên bên trái.
 
 ## Mục lục
 
@@ -60,7 +62,7 @@ Trạng thái của phiếu:
 
 ![Trang đăng nhập](huong-dan-su-dung/01-dang-nhap.png)
 
-*Hình 1.1. Trang đăng nhập: nhập tên đăng nhập, mật khẩu rồi bấm **Đăng nhập**.*
+*Hình 1.1. Trang đăng nhập: trên cùng là tên phần mềm **BTH-DOP**; nhập tên đăng nhập, mật khẩu rồi bấm **Đăng nhập**.*
 
 Lưu ý:
 
@@ -98,7 +100,7 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
-- trên cùng: tên phần mềm **Phiếu đồng thuận** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
+- trên cùng: tên phần mềm **BTH-DOP** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
 - ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Gửi mẫu CLS** (mục 18), **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**, **Phòng họp**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
@@ -274,7 +276,9 @@ Lưu ý:
 
 ### 1.8. Cài phần mềm lên màn hình chính điện thoại
 
-Phần mềm cài được lên màn hình chính của điện thoại như một ứng dụng (quyết định 97). Sau khi cài, điện thoại có biểu tượng chữ thập xanh ngọc tên **Phiếu đồng thuận**; bấm vào là mở thẳng phần mềm, toàn màn hình, không có thanh địa chỉ của trình duyệt. Không cần tải từ App Store hay Google Play. Phần mềm cài bản mới trên máy chủ thì ứng dụng trên điện thoại cũng mới theo, không phải cài lại.
+Phần mềm cài được lên màn hình chính của điện thoại như một ứng dụng (quyết định 97). Sau khi cài, điện thoại có biểu tượng chữ thập xanh ngọc tên **BTH-DOP**; bấm vào là mở thẳng phần mềm, toàn màn hình, không có thanh địa chỉ của trình duyệt. Không cần tải từ App Store hay Google Play. Phần mềm cài bản mới trên máy chủ thì ứng dụng trên điện thoại cũng mới theo, không phải cài lại.
+
+Điện thoại đã cài trước khi đổi tên (quyết định 121) có thể vẫn ghi tên cũ **Phiếu đồng thuận** dưới biểu tượng: vẫn mở đúng phần mềm, **không cần cài lại**. Android thường tự đổi tên sau khi mở ứng dụng (điện thoại có thể hỏi trước khi đổi). iPhone không tự đổi tên; muốn có tên mới thì xóa biểu tượng rồi thêm lại, nhưng sau đó phải đăng nhập lại, bật lại thông báo (mục 1.9) và đăng ký lại điện thoại điểm danh rồi chờ Phòng TCCB duyệt (mục 15), nên chỉ làm khi thật cần.
 
 **iPhone (Safari):**
 
@@ -322,7 +326,7 @@ Thông báo **không có tên, mã người bệnh**; họp kín không hiện t
 
 Lưu ý:
 
-- **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **Phiếu đồng thuận** (iPhone) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
+- **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **BTH-DOP** (iPhone; điện thoại cài trước quyết định 121 có thể vẫn ghi **Phiếu đồng thuận**) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
 - Đang mở phần mềm trên máy tính thì phần mềm cũng kêu chuông (sau khi bạn đã bấm chuột một lần trên trang).
 - Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.
 - **Đăng xuất** thì máy đó thôi nhận thông báo của tài khoản vừa đăng xuất. Điện thoại dùng chung của khoa: người đăng nhập sau bật lại cho mình.

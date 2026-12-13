@@ -25,6 +25,19 @@ describe('Đăng nhập và phiên làm việc', () => {
     expect(router.state.location.search).toBe('?redirect=%2F')
   })
 
+  it('trang đăng nhập ghi tên phần mềm BTH-DOP, tên tiếng Anh và tên đầy đủ (quyết định 121)', async () => {
+    mockApi(baseRoutes(anonymous))
+    renderApp('/dang-nhap')
+
+    expect(await screen.findByRole('heading', { name: 'BTH-DOP', level: 3 })).toBeInTheDocument()
+    expect(screen.getByText('Digital Operations Platform')).toBeInTheDocument()
+    // Tên đầy đủ in hoa bằng CSS: chữ trong trang giữ chữ thường để trình đọc màn hình đọc đúng.
+    const tagline = screen.getByText('Nền tảng quản trị và vận hành số bệnh viện').closest('.ant-typography')
+    expect(tagline).toHaveStyle({ textTransform: 'uppercase' })
+    // "Phiếu đồng thuận" chỉ còn là tên một phân hệ, không phải tên phần mềm.
+    expect(screen.queryByText(/Phiếu đồng thuận/)).not.toBeInTheDocument()
+  })
+
   it('đăng nhập thành công: hiển thị tổng quan và chỉ hiện menu theo quyền', async () => {
     const { calls } = mockApi({ ...baseRoutes(anonymous), 'POST /api/v1/auth/login': session() })
     renderApp('/')
@@ -375,7 +388,7 @@ describe('Khung trang: menu bên trái, thanh trên (quyết định 73)', () =>
       expect(sider()).toHaveClass('ant-layout-sider-collapsed')
       expect(menu()).toHaveClass('ant-menu-inline-collapsed')
       // Còn logo (liên kết về Tổng quan), ảnh đại diện và nút Đăng xuất; tên phần mềm, tên người dùng ẩn.
-      expect(screen.getByRole('link', { name: 'Phiếu đồng thuận – Tổng quan' })).toHaveAttribute('href', '/')
+      expect(screen.getByRole('link', { name: 'BTH-DOP – Tổng quan' })).toHaveAttribute('href', '/')
       expect(within(screen.getByRole('button', { name: 'Tài khoản' })).queryByText('Quản trị Demo')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
       expect(localStorage.getItem(SIDER_COLLAPSED_KEY)).toBe('1')

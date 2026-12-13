@@ -5,6 +5,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../api/http'
 import { useMaintenanceState } from '../api/maintenanceStore'
 import { OUTSIDE_NETWORK_ERROR_CODE, useNetworkAccessNotice } from '../api/networkAccessStore'
+import { APP_NAME, APP_NAME_EN, APP_TAGLINE } from '../app/product'
 import { BRAND } from '../app/theme'
 import { useAuth } from '../auth/authContext'
 import { BrandMark } from '../components/layout/BrandMark'
@@ -65,9 +66,18 @@ export function LoginPage() {
         <Flex vertical align="center" gap={4} style={{ marginBottom: 24 }}>
           <BrandMark size={48} />
           <Typography.Title level={3} style={{ margin: '8px 0 0', textAlign: 'center' }}>
-            Quản lý Phiếu đồng thuận
+            {APP_NAME}
           </Typography.Title>
-          <Typography.Text type="secondary">Đăng nhập bằng tài khoản được cấp</Typography.Text>
+          <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
+            {APP_NAME_EN}
+          </Typography.Text>
+          {/* Quyết định 121: tên đầy đủ in hoa bằng CSS (trình đọc màn hình đọc chữ thường). */}
+          <Typography.Text strong style={{ textAlign: 'center', fontSize: 12, letterSpacing: 0.3, textTransform: 'uppercase', color: BRAND }}>
+            {APP_TAGLINE}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ marginTop: 12 }}>
+            Đăng nhập bằng tài khoản được cấp
+          </Typography.Text>
         </Flex>
 
         {notice?.kind === 'maintenance' && (

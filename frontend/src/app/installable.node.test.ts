@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { APP_NAME, APP_TAGLINE } from './product'
 import { BRAND } from './theme'
 
 /**
@@ -48,9 +49,19 @@ describe('cài lên màn hình chính (quyết định 97)', () => {
     expect(pngSize('apple-touch-icon.png')).toEqual([180, 180])
   })
 
+  it('tiêu đề tab, tên biểu tượng iPhone và manifest ghi cùng tên phần mềm với giao diện (quyết định 121)', () => {
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    expect(APP_NAME).toBe('BTH-DOP')
+    expect(html).toContain(`<title>${APP_NAME}</title>`)
+    expect(html).toContain(`<meta name="apple-mobile-web-app-title" content="${APP_NAME}" />`)
+    const app = manifest()
+    expect(app.short_name).toBe(APP_NAME)
+    expect(app.name).toBe(`${APP_NAME} – ${APP_TAGLINE}`)
+    expect(JSON.stringify(app)).not.toMatch(/Phiếu đồng thuận/)
+  })
+
   it('manifest mở toàn màn hình từ trang chủ, có biểu tượng 192, 512 và biểu tượng bo theo hệ điều hành', () => {
     const app = manifest()
-    expect(app.name).toBe('Quản lý Phiếu đồng thuận')
     expect(app.short_name.length).toBeLessThanOrEqual(16)
     expect(app).toMatchObject({ start_url: '/', scope: '/', display: 'standalone', theme_color: BRAND })
     for (const icon of app.icons) {

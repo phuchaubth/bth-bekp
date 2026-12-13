@@ -1,4 +1,4 @@
-# Kiến trúc — Quản lý Phiếu đồng thuận
+# Kiến trúc — BTH-DOP
 
 > Cập nhật đến Sprint 6. Các sơ đồ dùng Mermaid (GitHub hiển thị trực tiếp).
 > Tài liệu liên quan: [Yêu cầu nghiệp vụ](yeu-cau-nghiep-vu.md) · [Kế hoạch](KE_HOACH_TRIEN_KHAI.md) · [Tích hợp SmartCA](tich-hop-smartca.md)

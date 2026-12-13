@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Xóa dữ liệu chạy thử (phiếu đồng thuận, báo cáo điều dưỡng) của phần mềm Phiếu đồng thuận trước khi dùng thật.
+  Xóa dữ liệu chạy thử (phiếu đồng thuận, báo cáo điều dưỡng) của phần mềm BTH-DOP trước khi dùng thật.
 
 .DESCRIPTION
   Quyết định 52. Script làm theo thứ tự:

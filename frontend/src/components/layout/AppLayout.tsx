@@ -8,6 +8,7 @@ import { useMeetingCounts } from '../../api/meetings'
 import { useOvertimePending } from '../../api/overtime'
 import { useRemoteAccessPendingCount } from '../../api/settings'
 import { DOCUMENT_PERMISSIONS, filterNavItems, navItems, navTrail, type NavItem } from '../../app/navigation'
+import { APP_NAME } from '../../app/product'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions, STAFF_ACCESS, hasAnyPermission, isSampleUnitAccount } from '../../auth/permissions'
@@ -16,7 +17,7 @@ import { HELP_PATH, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from '../../
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { ScreenWatermark } from './ScreenWatermark'
-import { APP_TITLE, Sidebar } from './Sidebar'
+import { Sidebar } from './Sidebar'
 import { usePushMessages } from './usePushMessages'
 
 const { Header, Sider, Content, Footer } = Layout
@@ -186,7 +187,7 @@ export function AppLayout() {
               <Button type="text" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setDrawerOpen(true)} />
               <Link to="/" style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'inherit', textDecoration: 'none' }}>
                 <BrandMark size={28} />
-                <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{APP_TITLE}</span>
+                <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{APP_NAME}</span>
               </Link>
             </>
           )}

@@ -8,7 +8,7 @@ import { renderApp } from '../test/renderApp'
 // Quyết định 50: UAT hiện dải báo môi trường kiểm thử, kể cả trang đăng nhập; môi trường chạy thật không có.
 describe('Dải báo môi trường kiểm thử', () => {
   const original = document.title
-  const title = 'Quản lý Phiếu đồng thuận'
+  const title = 'BTH-DOP'
   beforeEach(() => {
     document.title = title
   })

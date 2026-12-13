@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Cài một gói triển khai IIS lên môi trường UAT (kiểm thử) hoặc Prod (chạy thật) của phần mềm Phiếu đồng thuận.
+  Cài một gói triển khai IIS lên môi trường UAT (kiểm thử) hoặc Prod (chạy thật) của phần mềm BTH-DOP.
 
 .DESCRIPTION
   Quyết định 50: cùng một gói (cùng mã SHA256) được cài lên UAT trước, kiểm thử theo phân công (quyết định 49),

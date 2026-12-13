@@ -72,7 +72,7 @@ jobs:
             --configuration Release --output "$RUNNER_TEMP/migrations.sql"
           {
             printf '\xEF\xBB\xBF'
-            echo '-- Cập nhật lược đồ CSDL của phần mềm Phiếu đồng thuận, sinh từ các migration. Chạy lại nhiều lần không sao.'
+            echo '-- Cập nhật lược đồ CSDL của phần mềm BTH-DOP, sinh từ các migration. Chạy lại nhiều lần không sao.'
             echo '-- Chạy bằng cap-nhat-csdl.ps1 cạnh file này (docs/trien-khai.md, mục 4.2).'
             echo 'SET XACT_ABORT ON;'
             echo 'SET QUOTED_IDENTIFIER ON;'
@@ -114,7 +114,7 @@ jobs:
             printf '{"package":%s,"commit":"%s","builtAtUtc":"%s"}\n' "$VITE_APP_PACKAGE" "$VITE_APP_COMMIT" "$VITE_APP_BUILT_AT" > "$OUT/$app/version.json"
           done
           {
-            echo "Quan ly Phieu dong thuan - goi trien khai IIS"
+            echo "BTH-DOP - goi trien khai IIS"
             echo "So goi: ${VITE_APP_PACKAGE}"
             echo "Ma commit: ${GITHUB_SHA}"
             echo "Nhanh/the: ${GITHUB_REF_NAME}"

@@ -1,4 +1,4 @@
-# Hướng dẫn triển khai — Quản lý Phiếu đồng thuận
+# Hướng dẫn triển khai — BTH-DOP
 
 > Dành cho phòng CNTT bệnh viện. Áp dụng cho máy chủ **Windows Server** tại bệnh viện (quyết định 5).
 > **Bệnh viện triển khai theo hình thức A. IIS + SQL Server 2025 Standard** trên Windows Server (quyết định 12, điều chỉnh 13/11/2026: hiện chưa bố trí hạ tầng Docker) — làm theo **mục 5**. Hình thức B (Docker) giữ lại để chuyển sang sau này. Người bệnh **ký trên điện thoại thông minh** (quyết định 13) — chuẩn bị điện thoại theo **mục 9a**. Phần sao lưu, khôi phục, khóa và vận hành dùng chung.

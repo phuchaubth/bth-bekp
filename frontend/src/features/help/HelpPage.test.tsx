@@ -22,7 +22,7 @@ describe('Trang Hỗ trợ', () => {
     expect(within(toc()).getByRole('link', { name: '18. Gửi mẫu cận lâm sàng' })).toHaveAttribute('href', '/ho-tro?muc=18')
     expect(within(toc()).getByRole('link', { name: '19. Câu hỏi thường gặp' })).toHaveAttribute('href', '/ho-tro?muc=19')
     const article = screen.getByRole('article')
-    expect(within(article).getByRole('heading', { name: 'Hướng dẫn sử dụng — Quản lý Phiếu đồng thuận' })).toBeInTheDocument()
+    expect(within(article).getByRole('heading', { name: 'Hướng dẫn sử dụng — BTH-DOP' })).toBeInTheDocument()
     expect(within(article).getByRole('heading', { name: 'Mục lục' })).toBeInTheDocument()
     // Phần giới thiệu không có phần trước.
     const pager = screen.getByRole('navigation', { name: 'Phần trước, phần sau' })

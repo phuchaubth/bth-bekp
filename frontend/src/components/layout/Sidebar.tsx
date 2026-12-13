@@ -5,13 +5,12 @@ import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
 import { useSampleContext } from '../../api/sampleRegistrations'
 import { openNavKeys, selectedNavKey, type NavItem } from '../../app/navigation'
+import { APP_NAME, APP_TAGLINE } from '../../app/product'
 import { SIDEBAR_BG } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS, isSampleUnitAccount } from '../../auth/permissions'
 import { departmentSummary, nameInitials } from './accountLabels'
 import { BrandMark } from './BrandMark'
-
-export const APP_TITLE = 'Phiếu đồng thuận'
 
 /** Chữ phụ trên nền xanh đậm: đạt 7:1. */
 const ON_DARK_SECONDARY = '#9fb3c8'
@@ -146,7 +145,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
       >
         <Link
           to="/"
-          aria-label={collapsed ? `${APP_TITLE} – ${isSampleUnit ? 'Phiếu đăng ký gửi mẫu' : 'Tổng quan'}` : undefined}
+          aria-label={collapsed ? `${APP_NAME} – ${isSampleUnit ? 'Phiếu đăng ký gửi mẫu' : 'Tổng quan'}` : undefined}
           onClick={(e) => {
             e.preventDefault()
             onNavigate('/')
@@ -156,7 +155,9 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
           <BrandMark size={32} onDark />
           {!collapsed && (
             <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{APP_TITLE}</span>
+              <span title={`${APP_NAME} – ${APP_TAGLINE}`} style={{ fontSize: 15, fontWeight: 600 }}>
+                {APP_NAME}
+              </span>
               <span
                 title={scopeNames.join(', ') || undefined}
                 style={{ fontSize: 12, color: ON_DARK_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}

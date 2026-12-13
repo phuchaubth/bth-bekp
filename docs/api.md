@@ -1,4 +1,4 @@
-# Tài liệu API — Quản lý Phiếu đồng thuận
+# Tài liệu API — BTH-DOP
 
 > Phiên bản API: `v1`. Tài liệu được cập nhật theo từng sprint (hiện tại: Sprint 6 — thêm cấu hình hệ thống; Sprint 5: xuất Excel/CSV, báo cáo, tổng quan; Sprint 4: ký tay trên máy tính bảng, PDF đã ký, thu hồi).
 > Ở môi trường Development, đặc tả OpenAPI tự sinh có tại `GET /openapi/v1.json`.

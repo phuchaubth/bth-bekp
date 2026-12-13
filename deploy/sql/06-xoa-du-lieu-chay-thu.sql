@@ -35,7 +35,7 @@ SET NUMERIC_ROUNDABORT OFF;
 IF OBJECT_ID(N'dbo.ConsentForms', N'U') IS NULL
     OR OBJECT_ID(N'dbo.NursingDailyReports', N'U') IS NULL
     OR OBJECT_ID(N'dbo.AuditLogs', N'U') IS NULL
-    THROW 51020, N'Đây không phải CSDL của phần mềm Phiếu đồng thuận (thiếu bảng ConsentForms, NursingDailyReports hoặc AuditLogs). Không xóa gì.', 1;
+    THROW 51020, N'Đây không phải CSDL của BTH-DOP (thiếu bảng ConsentForms, NursingDailyReports hoặc AuditLogs). Không xóa gì.', 1;
 
 IF @ThucHien IS NULL OR @GiuNguoiBenh IS NULL OR @DanhSoLaiTu1 IS NULL
     THROW 51021, N'Thiếu giá trị cho @ThucHien, @GiuNguoiBenh hoặc @DanhSoLaiTu1. Không xóa gì.', 1;

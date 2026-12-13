@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Dựng máy chủ ứng dụng Prod (chạy thật) mới trên Windows Server + IIS cho phần mềm Phiếu đồng thuận: IIS, ARR, thư mục,
+  Dựng máy chủ ứng dụng Prod (chạy thật) mới trên Windows Server + IIS cho phần mềm BTH-DOP: IIS, ARR, thư mục,
   Application Pool, site, biến môi trường; tùy chọn cài luôn gói đầu tiên và bật thông báo đẩy (quyết định 99).
 
 .DESCRIPTION

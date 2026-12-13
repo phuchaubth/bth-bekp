@@ -1,5 +1,5 @@
 <#
-  lay-cau-hinh-may.ps1 - Lấy cấu hình máy tính cho phân hệ Thiết bị CNTT (phần mềm Phiếu đồng thuận, quyết định 72).
+  lay-cau-hinh-may.ps1 - Lấy cấu hình máy tính cho phân hệ Thiết bị CNTT (phần mềm BTH-DOP, quyết định 72).
 
   Cách dùng: chép file này vào máy cần lấy cấu hình, bấm chuột phải vào file, chọn "Run with PowerShell".
   Kết quả được chép vào Clipboard và lưu thành file cau-hinh-<tên máy>.txt trên Desktop. Trên phần mềm, mở hộp
