@@ -20,7 +20,8 @@
        - Cài mới: hỏi mật khẩu khởi tạo của tài khoản admin (kiểm tra đúng chính sách mật khẩu của phần mềm).
        - Các biến không bí mật (môi trường Production, tên miền, thư mục PDF, Seed...).
     7. Tùy chọn -NhatKyUat: chép dòng "cài UAT thành công" của gói từ nhật ký máy chủ UAT sang nhật ký máy này (UAT, Prod khác
-       máy), để cap-nhat-moi-truong.ps1 vẫn kiểm tra được gói đã qua UAT.
+       máy), để cap-nhat-moi-truong.ps1 vẫn kiểm tra được gói đã qua UAT. Nhật ký UAT được đọc và kiểm tra trước khi đổi gì trên
+       máy: không đọc được hoặc không có dòng cài UAT thành công của gói thì dừng ngay.
     8. Tùy chọn -Goi, -Sha256: gọi cap-nhat-moi-truong.ps1 -MoiTruong Prod cài gói (cùng thư mục với script này).
     9. Tùy chọn -EmailLienHe: tạo cặp khóa thông báo đẩy bằng Consent.Api.dll (khi đã cài gói), đặt biến, khởi động lại API.
    10. In các việc còn làm tay (DNS, tường lửa, đăng nhập lần đầu, xóa mật khẩu khởi tạo).
@@ -172,6 +173,17 @@ function Get-BienCoDinh([string]$tenMien, [string]$thuMucPdf) {
         'ReverseProxy__TrustAllProxies' = 'true'
         'Seed__Enabled'                 = 'true'
         'Seed__DemoData'                = 'false'
+    }
+}
+
+# Đọc nhật ký cài đặt của máy UAT (quyết định 120). Đọc thẳng để báo đúng lý do của Windows: trong Windows PowerShell 5.1,
+# Test-Path trả $false cả khi sai tên máy, không có quyền hay chưa đăng nhập vào máy UAT. Giống cap-nhat-moi-truong.ps1.
+function Read-NhatKyUat([string]$duongDan) {
+    try {
+        return @(Import-Csv -LiteralPath $duongDan -Encoding UTF8 -ErrorAction Stop)
+    }
+    catch {
+        throw "Không mở được nhật ký UAT $($duongDan): $($_.Exception.Message) Kiểm tra tên máy UAT và quyền đọc file; hoặc chép file đó sang máy này rồi ghi đường dẫn bản chép."
     }
 }
 
@@ -342,10 +354,27 @@ function Invoke-DungMayChu {
     $thuMucWeb = Join-Path $ThuMucGoc 'ConsentWeb'
     $nhatKy = Join-Path $ThuMucGoc 'lich-su-cai-dat.csv'
 
+    # Quyết định 120: đọc nhật ký UAT trước khi đổi gì trên máy. Không có dòng cài UAT thành công của gói thì dừng ngay, không để
+    # máy dựng dở (thành phần IIS, Application Pool, site, khóa đã tạo) rồi mới báo ở bước 7.
+    $chepUat = $null
+    $daCoUat = $false
+    if ($NhatKyUat) {
+        $dongProd = @()
+        if (Test-Path -LiteralPath $nhatKy) { $dongProd = @(Import-Csv -LiteralPath $nhatKy -Encoding UTF8) }
+        $daCoUat = @($dongProd | Where-Object { $_.MoiTruong -eq 'UAT' -and $_.Sha256 -eq $sha -and $_.KetQua -eq 'ThanhCong' }).Count -gt 0
+        if (-not $daCoUat) {
+            $chepUat = Get-DongUatCanChep (Read-NhatKyUat $NhatKyUat) $dongProd $sha
+            if ($null -eq $chepUat) {
+                throw "Nhật ký UAT ($NhatKyUat) không có dòng cài thành công của gói này. Cài gói lên máy UAT và kiểm thử trước; gói đang chạy trên máy chạy thử cài kiểu Prod không tính là đã qua UAT (docs/trien-khai.md, mục 5.10). Chưa thay đổi gì."
+            }
+        }
+    }
+
     Write-Host "Máy chủ   : $env:COMPUTERNAME (Prod)"
     Write-Host "Địa chỉ   : https://$TenMien"
     Write-Host "SQL Server: $MayChuSql, CSDL $Csdl, tài khoản $TaiKhoanSql"
     Write-Host "Thư mục   : $thuMucApi, $thuMucWeb; PDF: $ThuMucPdf"
+    if ($null -ne $chepUat) { Write-Host "Nhật ký UAT: có dòng cài thành công ngày $($chepUat.ThoiGian) của gói ($NhatKyUat)" }
     $traLoi = Read-Host 'Gõ DUNG PROD để dựng máy chủ Prod theo thông tin trên (gõ khác để hủy)'
     if ($traLoi -cne 'DUNG PROD') { throw 'Đã hủy, chưa thay đổi gì.' }
 
@@ -492,17 +521,10 @@ function Invoke-DungMayChu {
 
     if ($NhatKyUat) {
         Write-Buoc '7. Chép dòng nhật ký UAT của gói'
-        if (-not (Test-Path -LiteralPath $NhatKyUat)) { throw "Không mở được nhật ký UAT: $NhatKyUat" }
-        $dongProd = @()
-        if (Test-Path -LiteralPath $nhatKy) { $dongProd = @(Import-Csv -LiteralPath $nhatKy -Encoding UTF8) }
-        $dongUat = @(Import-Csv -LiteralPath $NhatKyUat -Encoding UTF8)
-        $chep = Get-DongUatCanChep $dongUat $dongProd $sha
-        if ($null -ne $chep) {
-            $chep | Export-Csv -LiteralPath $nhatKy -Append -NoTypeInformation -Encoding UTF8
-            Write-Host "Đã chép dòng cài UAT ngày $($chep.ThoiGian) của gói vào $nhatKy"
-        }
-        elseif (@($dongUat | Where-Object { $_.MoiTruong -eq 'UAT' -and $_.Sha256 -eq $sha -and $_.KetQua -eq 'ThanhCong' }).Count -eq 0) {
-            throw 'Nhật ký UAT không có dòng cài thành công của gói này. Cài và kiểm thử gói trên UAT trước.'
+        # Đã đọc và kiểm tra nhật ký UAT trước bước 1.
+        if ($null -ne $chepUat) {
+            $chepUat | Export-Csv -LiteralPath $nhatKy -Append -NoTypeInformation -Encoding UTF8
+            Write-Host "Đã chép dòng cài UAT ngày $($chepUat.ThoiGian) của gói vào $nhatKy"
         }
         else { Write-Host 'Nhật ký máy này đã có dòng UAT của gói.' }
     }

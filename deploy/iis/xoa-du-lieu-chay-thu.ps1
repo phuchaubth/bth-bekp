@@ -5,7 +5,8 @@
 .DESCRIPTION
   Quyết định 52. Script làm theo thứ tự:
     1. Đọc cấu hình Application Pool API của môi trường (CSDL, thư mục PDF đã ký), hỏi mật khẩu tài khoản migrator
-       (không hiện, không ghi ra file).
+       (không hiện, không ghi ra file). Quyết định 120: máy UAT riêng và máy Prod cùng bố cục, nên dừng khi Application
+       Pool API trông như của môi trường kia (Staging có nhãn: máy UAT; Production không nhãn: máy Prod).
     2. Đếm và in số dòng sẽ xóa, số file PDF (chưa thay đổi gì). Không có gì để xóa thì dừng.
     3. Hỏi xác nhận: gõ đúng XOA <tên CSDL>.
     4. Sao lưu CSDL (COPY_ONLY, vào thư mục sao lưu mặc định của SQL Server).
@@ -27,6 +28,10 @@
 
 .EXAMPLE
   .\xoa-du-lieu-chay-thu.ps1 -MoiTruong Prod -DanhSoLaiTu1
+
+.EXAMPLE
+  .\xoa-du-lieu-chay-thu.ps1 -MoiTruong UAT -MayRieng
+  Trên máy chỉ chạy UAT dựng theo bố cục của Prod (quyết định 120).
 #>
 [CmdletBinding()]
 param(
@@ -35,6 +40,9 @@ param(
     [switch]$GiuNguoiBenh,
     # Phiếu lập sau khi xóa được đánh số lại từ PDT-<năm>-000001 (mặc định số phiếu chạy tiếp, không trùng số phiếu chạy thử).
     [switch]$DanhSoLaiTu1,
+    # Quyết định 120, trên máy chỉ chạy UAT dựng theo bố cục của Prod (như cap-nhat-moi-truong.ps1 -MayRieng): dùng thư mục,
+    # Application Pool, cổng và tài khoản migrator của Prod; Application Pool phải chạy Staging và có nhãn môi trường.
+    [switch]$MayRieng,
     [string]$ThuMucGoc = 'C:\Apps',
     [string]$ThuMucSaoLuu = 'C:\Backup\Consent'
 )
@@ -117,6 +125,27 @@ function New-KetNoiMigrator([string]$ketNoiUngDung, [string]$taiKhoan, [string]$
     $builder['User Id'] = $taiKhoan
     $builder['Password'] = $matKhau
     return $builder.ConnectionString
+}
+
+# Application Pool API trông như của môi trường nào: 'Prod' (Production hoặc không đặt, không có nhãn), 'UAT' (Staging, có nhãn),
+# 'KhongRo' (cấu hình dở dang), $null (chưa có pool). Giống cap-nhat-moi-truong.ps1 (quyết định 120).
+function Get-KieuPool($bien) {
+    if ($null -eq $bien) { return $null }
+    $asp = [string]$bien['ASPNETCORE_ENVIRONMENT']
+    $coNhan = -not [string]::IsNullOrWhiteSpace([string]$bien['App__EnvironmentLabel'])
+    if (($asp -eq 'Production' -or [string]::IsNullOrWhiteSpace($asp)) -and -not $coNhan) { return 'Prod' }
+    if ($asp -eq 'Staging' -and $coNhan) { return 'UAT' }
+    return 'KhongRo'
+}
+
+# Cấu hình của môi trường định xóa. Quyết định 120: UAT ở máy riêng dựng theo bố cục của Prod dùng thư mục, Application Pool, cổng
+# và tài khoản migrator của Prod.
+function Get-CauHinhMoiTruong([string]$moiTruong, [bool]$mayRieng) {
+    $cfg = $CauHinh[$moiTruong].Clone()
+    if ($mayRieng) {
+        foreach ($ten in @('ThuMuc', 'PoolApi', 'SucKhoe', 'Migrator')) { $cfg[$ten] = $CauHinh['Prod'][$ten] }
+    }
+    return $cfg
 }
 
 # Biến môi trường của một Application Pool (đọc bằng thư viện quản trị IIS), $null nếu chưa có pool đó.
@@ -333,21 +362,48 @@ function Get-DongDem($dem, $thongKePdf) {
 }
 
 function Invoke-XoaDuLieu {
-    $cfg = $CauHinh[$MoiTruong]
+    if ($MayRieng -and $MoiTruong -ne 'UAT') {
+        throw '-MayRieng chỉ dùng với -MoiTruong UAT (máy chỉ chạy UAT, dùng thư mục và Application Pool như Prod).'
+    }
+    $cfg = Get-CauHinhMoiTruong $MoiTruong ([bool]$MayRieng)
     if (-not (Test-QuanTri)) { throw 'Mở Windows PowerShell bằng "Run as Administrator" rồi chạy lại.' }
     Import-Module WebAdministration
 
     Write-Buoc "1. Đọc cấu hình môi trường $MoiTruong"
     $lenh = [System.IO.File]::ReadAllText((Get-DuongDanFileSql $PSScriptRoot), [System.Text.Encoding]::UTF8)
+    $tenMay = $env:COMPUTERNAME
     $bien = Get-BienPool $cfg.PoolApi
-    if ($null -eq $bien) { throw "Chưa có Application Pool $($cfg.PoolApi) của môi trường $MoiTruong." }
+    # Quyết định 120: UAT và Prod có thể ở hai máy cùng bố cục (cùng tên Application Pool, cùng tên CSDL); dựa vào loại môi trường
+    # và nhãn của Application Pool để không xóa nhầm môi trường.
+    $kieuPoolProd = Get-KieuPool (Get-BienPool $CauHinh['Prod'].PoolApi)
+    $coPoolUatChung = $null -ne (Get-BienPool $CauHinh['UAT'].PoolApi)
+    if ($null -eq $bien) {
+        $goiY = ''
+        if ($MoiTruong -eq 'UAT' -and -not $MayRieng -and $kieuPoolProd -eq 'UAT') {
+            $goiY = ' Máy này là máy UAT riêng (Application Pool ConsentApi chạy Staging, có nhãn môi trường): thêm -MayRieng.'
+        }
+        elseif ($MayRieng -and $coPoolUatChung) {
+            $goiY = ' Máy này có Application Pool ConsentApi-UAT: xóa dữ liệu UAT không dùng -MayRieng.'
+        }
+        throw "Chưa có Application Pool $($cfg.PoolApi) của môi trường $MoiTruong.$goiY"
+    }
+    if ($MayRieng) {
+        if ($coPoolUatChung) { throw 'Máy này có Application Pool ConsentApi-UAT (UAT chung máy với Prod): xóa dữ liệu UAT không dùng -MayRieng.' }
+        if ($kieuPoolProd -ne 'UAT') {
+            throw "Máy $($tenMay): Application Pool ConsentApi không chạy Staging với nhãn môi trường, không phải máy UAT riêng (có thể đây là máy Prod). Không xóa gì."
+        }
+    }
+    elseif ($MoiTruong -eq 'Prod' -and -not $coPoolUatChung -and $kieuPoolProd -eq 'UAT') {
+        throw "Máy $($tenMay): Application Pool ConsentApi đang chạy Staging, có nhãn môi trường: đây là máy UAT riêng. Xóa dữ liệu UAT trên máy này bằng -MoiTruong UAT -MayRieng."
+    }
     $ketNoi = Get-ThongTinKetNoi $bien['ConnectionStrings__Default']
     $thuMucPdf = Get-ThuMucPdf ([string]$bien['Storage__DocumentsPath']) (Join-Path $cfg.ThuMuc 'ConsentApi')
     $tuyChon = @(
         $(if ($GiuNguoiBenh) { 'giữ hồ sơ người bệnh' } else { 'xóa cả hồ sơ người bệnh' }),
         $(if ($DanhSoLaiTu1) { 'phiếu mới đánh số lại từ 000001' } else { 'số phiếu chạy tiếp' })
     ) -join '; '
-    Write-Host "Môi trường : $MoiTruong"
+    Write-Host "Máy chủ    : $tenMay"
+    Write-Host "Môi trường : $MoiTruong$(if ($MayRieng) { ' (máy riêng: thư mục và Application Pool như Prod)' })"
     Write-Host "CSDL       : $($ketNoi.Csdl) trên $($ketNoi.MayChu)"
     Write-Host "Thư mục PDF: $thuMucPdf"
     Write-Host "Tùy chọn   : $tuyChon"
@@ -386,7 +442,7 @@ function Invoke-XoaDuLieu {
         Write-Host 'Dữ liệu trên sẽ bị xóa khỏi phần mềm; chỉ khôi phục được từ bản sao lưu tạo ở bước sau.' -ForegroundColor Yellow
         Write-Host 'Người dùng sẽ thấy màn hình "Hệ thống đang bảo trì" trong lúc xóa (thường dưới một phút).' -ForegroundColor Yellow
         $xacNhan = "XOA $($ketNoi.Csdl)"
-        $traLoi = Read-Host "Gõ $xacNhan để xóa (gõ khác để hủy)"
+        $traLoi = Read-Host "Gõ $xacNhan để xóa dữ liệu chạy thử của $MoiTruong trên máy $tenMay (gõ khác để hủy)"
         if ($traLoi -cne $xacNhan) { throw 'Đã hủy, chưa thay đổi gì.' }
 
         $thoiDiem = Get-Date -Format 'yyyyMMdd-HHmmss'
