@@ -7,7 +7,7 @@ import { RequirePermission } from '../../auth/guards'
 import { Permissions, STAFF_ACCESS, isStaffPermissions } from '../../auth/permissions'
 import { allPermissions, doctorPermissions } from '../../test/fixtures'
 import { INTRO_SECTION_ID, locate, parseGuide, type Guide, type GuideBlock, type GuideInline } from './guideParser'
-import { HELP_INTRO_ACCESS, HELP_SECTION_ACCESS, HELP_TOPIC_ACCESS, permittedGuide } from './helpAccess'
+import { HELP_INTRO_ACCESS, HELP_SECTION_ACCESS, HELP_TOPIC_ACCESS, HOSPITAL_ACCOUNT_ACCESS, permittedGuide } from './helpAccess'
 import { HELP_PATH, helpTopicFor, sampleUnitHelpTopicFor } from './helpTopics'
 
 // Quyết định 122: trang Hỗ trợ chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền.
@@ -20,8 +20,24 @@ const account = (permissions: readonly string[]) => (permission: string) =>
 /** Tài khoản chỉ có một quyền; STAFF_ACCESS là nhân viên ít quyền nhất (một quyền bất kỳ không phải của màn hình). */
 const only = (permission: string) => (permission === STAFF_ACCESS ? (p: string) => p === STAFF_ACCESS : account([permission]))
 
+/** Tài khoản của bệnh viện chưa được gán vai trò công việc nào; tài khoản đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118). */
+const noRole = account([])
+const sampleUnit = account([Permissions.SamplesRegister, Permissions.AccessRemote])
+
 const sectionNumbers = (guide: Guide) => guide.sections.map((section) => section.number ?? section.id)
 const topicNumbers = (guide: Guide) => guide.headings.flatMap((heading) => (heading.number ? [heading.number] : []))
+
+/** Phần, mục đọc được, gọn một dòng: phần đọc được kèm các mục bị bỏ trong phần (để xem cả ma trận quyền trong ảnh chụp). */
+function readable(guide: Guide): string {
+  return guide.sections
+    .map((section) => {
+      const shown = new Set(topicNumbers(guide))
+      const hidden = full.headings.filter((h) => h.sectionId === section.id && h.level === 3 && h.number && !shown.has(h.number)).map((h) => h.number)
+      const name = section.number ?? 'giới thiệu'
+      return hidden.length > 0 ? `${name} (trừ ${hidden.join(' ')})` : name
+    })
+    .join(', ')
+}
 
 function links(blocks: GuideBlock[]): Extract<GuideInline, { kind: 'link' }>[] {
   const fromInlines = (inlines: GuideInline[]): Extract<GuideInline, { kind: 'link' }>[] =>
@@ -45,15 +61,15 @@ function links(blocks: GuideBlock[]): Extract<GuideInline, { kind: 'link' }>[] {
   })
 }
 
-/** Trang trong khung chính (có menu) cùng quyền mở trang ghi ở routes.tsx; trang không ghi quyền thì ai đăng nhập cũng mở được. */
+/** Trang trong khung chính (có menu, kể cả trang Tổng quan) cùng quyền mở trang ghi ở routes.tsx; trang không ghi quyền thì ai đăng nhập cũng mở được. */
 function pagesWithPermission(): { path: string; permission?: string | readonly string[] }[] {
   const layout = appRoutes[0].children!.find((route) => route.path === '/')!
   return (layout.children as RouteObject[])
-    .filter((route) => route.path && route.path !== '*' && !(isValidElement(route.element) && route.element.type === Navigate))
+    .filter((route) => (route.index || (route.path && route.path !== '*')) && !(isValidElement(route.element) && route.element.type === Navigate))
     .map((route) => {
       const element = route.element as ReactElement<{ permission?: string | readonly string[] }> | undefined
       return {
-        path: `/${route.path!.replace(/:\w+/g, 'x')}`,
+        path: route.index ? '/' : `/${route.path!.replace(/:\w+/g, 'x')}`,
         permission: isValidElement(element) && element.type === RequirePermission ? element.props.permission : undefined,
       }
     })
@@ -79,14 +95,41 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
   it('ai mở được trang nào thì đọc được mục hướng dẫn của trang đó (nút Hướng dẫn không dẫn tới mục bị chặn)', () => {
     const pages = pagesWithPermission()
     expect(pages.length).toBeGreaterThan(40)
+    expect(pages.map((page) => page.path)).toEqual(expect.arrayContaining(['/', '/tai-khoan']))
     for (const page of pages) {
-      const permissions = page.permission === undefined ? [STAFF_ACCESS] : typeof page.permission === 'string' ? [page.permission] : page.permission
-      for (const permission of permissions) {
+      // Trang không ghi quyền: mọi tài khoản mở được, kể cả tài khoản chưa có vai trò công việc và tài khoản đơn vị gửi mẫu.
+      const accounts: [string, (permission: string) => boolean][] =
+        page.permission === undefined
+          ? [
+              ['chưa có vai trò', noRole],
+              ['chỉ dùng từ ngoài', account([Permissions.AccessRemote])],
+              [Permissions.SamplesRegister, sampleUnit],
+            ]
+          : (typeof page.permission === 'string' ? [page.permission] : page.permission).map((permission) => [permission, only(permission)])
+      for (const [who, hasPermission] of accounts) {
         // Tài khoản đơn vị gửi mẫu có nút Hướng dẫn riêng (chỉ mở trong phần Gửi mẫu cận lâm sàng).
-        const topic = permission === Permissions.SamplesRegister ? sampleUnitHelpTopicFor(page.path) : helpTopicFor(page.path)
-        expect(locate(permittedGuide(full, only(permission)), topic), `${page.path} → mục ${topic}, quyền ${permission}`).not.toBeNull()
+        const topic = who === Permissions.SamplesRegister ? sampleUnitHelpTopicFor(page.path) : helpTopicFor(page.path)
+        expect(locate(permittedGuide(full, hasPermission), topic), `${page.path} → mục ${topic}, ${who}`).not.toBeNull()
       }
     }
+  })
+
+  it('mỗi số phần, số mục ghi quyền đúng tên phần, mục trong hướng dẫn (đổi số mục thì xem lại quyền)', () => {
+    const title = (number: string) => full.headings.find((heading) => heading.number === number)?.title
+    const named = (rules: Readonly<Record<string, unknown>>) => Object.keys(rules).map((number) => `${number}. ${title(number)}`)
+    expect({ phan: named(HELP_SECTION_ACCESS), muc: named(HELP_TOPIC_ACCESS) }).toMatchSnapshot()
+  })
+
+  it('ma trận quyền đọc: phần, mục đọc được với từng quyền (đổi quyền đọc thì xem lại ảnh chụp)', () => {
+    const matrix: Record<string, string> = {
+      'chưa có vai trò': readable(permittedGuide(full, noRole)),
+      'đơn vị gửi mẫu': readable(permittedGuide(full, sampleUnit)),
+      [STAFF_ACCESS]: readable(permittedGuide(full, only(STAFF_ACCESS))),
+    }
+    for (const permission of Object.values(Permissions)) {
+      matrix[permission] = readable(permittedGuide(full, only(permission)))
+    }
+    expect(matrix).toMatchSnapshot()
   })
 
   it('toàn quyền: đọc được cả hướng dẫn, không đổi gì', () => {
@@ -96,10 +139,11 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
   it('bác sĩ: chỉ các phần của tính năng được dùng; mục quản lý bị bỏ; mục lục giữ đúng số phần; liên kết tới phần bị chặn thành chữ', () => {
     const guide = permittedGuide(full, account(doctorPermissions))
 
-    expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '2', '3', '5', '10', '16', '19'])
+    expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '2', '3', '4', '5', '10', '16', '19'])
     const topics = topicNumbers(guide)
-    expect(topics).toEqual(expect.arrayContaining(['1.1', '1.8', '2.2', '2.4', '5.1', '5.2', '10.2', '16.1', '16.3']))
-    for (const hidden of ['5.3', '5.7', '8.5', '10.1', '10.3', '16.2', '16.4', '16.6', '18.1']) {
+    // Người lập phiếu: lập phiếu thay thế (4.2); người tổ chức, thư ký cuộc họp: sửa, mời thêm như khi tạo (16.2); dùng từ ngoài (1.10).
+    expect(topics).toEqual(expect.arrayContaining(['1.1', '1.8', '1.10', '2.2', '2.4', '4.2', '5.1', '5.2', '10.2', '16.1', '16.2', '16.3']))
+    for (const hidden of ['4.1', '4.3', '5.3', '5.7', '8.5', '10.1', '10.3', '16.4', '16.6', '18.1']) {
       expect(topics, hidden).not.toContain(hidden)
       expect(locate(guide, hidden), hidden).toBeNull()
     }
@@ -111,8 +155,8 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
     // Mục lục ở phần giới thiệu: chỉ còn các phần được đọc, mỗi dòng giữ đúng số phần.
     const intro = guide.sections[0]
     const toc = intro.blocks.find((block): block is Extract<GuideBlock, { kind: 'list' }> => block.kind === 'list' && block.ordered)!
-    expect(toc.numbers).toEqual([1, 2, 3, 5, 10, 16, 19])
-    expect(toc.items).toHaveLength(7)
+    expect(toc.numbers).toEqual([1, 2, 3, 4, 5, 10, 16, 19])
+    expect(toc.items).toHaveLength(8)
 
     // Liên kết còn lại đều mở được; liên kết tới phần, mục bị chặn thành chữ thường (vẫn giữ chữ).
     const all = guide.sections.flatMap((section) => links(section.blocks))
@@ -146,18 +190,19 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
 
     expect(topicNumbers(timekeeper)).toEqual(expect.arrayContaining(['15.1', '15.2', '15.5', '15.7', '15.9', '14.1', '14.2']))
     expect(topicNumbers(timekeeper)).not.toEqual(expect.arrayContaining(['15.4']))
-    for (const hidden of ['15.2', '15.3', '15.4', '15.7', '15.8', '15.10', '15.11', '14.3']) {
+    for (const hidden of ['15.2', '15.3', '15.4', '15.7', '15.8', '15.11', '14.3']) {
       expect(topicNumbers(staff), hidden).not.toContain(hidden)
     }
-    expect(topicNumbers(staff)).toEqual(expect.arrayContaining(['15.1', '15.5', '15.6', '15.9', '14.1', '14.2']))
+    // Nhân viên xem làm thêm giờ của mình ở trang Công của tôi (thẻ Làm thêm giờ của tôi).
+    expect(topicNumbers(staff)).toEqual(expect.arrayContaining(['15.1', '15.5', '15.6', '15.9', '15.10', '14.1', '14.2']))
     expect(topicNumbers(hr)).toEqual(expect.arrayContaining(['15.2', '15.3', '15.4', '15.8', '15.11', '14.3']))
     expect(topicNumbers(hr)).not.toContain('15.1')
   })
 
   it('tài khoản đơn vị gửi mẫu: chỉ phần Gửi mẫu cận lâm sàng, không có phần giới thiệu và các mục của bệnh viện', () => {
-    const guide = permittedGuide(full, account([Permissions.SamplesRegister]))
+    const guide = permittedGuide(full, sampleUnit)
 
-    expect(HELP_INTRO_ACCESS).toEqual([STAFF_ACCESS])
+    expect(HELP_INTRO_ACCESS).toEqual([HOSPITAL_ACCOUNT_ACCESS])
     expect(sectionNumbers(guide)).toEqual(['18'])
     expect(topicNumbers(guide)).toEqual(['18', '18.1', '18.2', '18.3', '18.4', '18.5'])
     expect(locate(guide, 'gui-mau-cls')).toEqual({ sectionId: guide.sections[0].id })
@@ -168,5 +213,17 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
     const receiver = permittedGuide(full, account([Permissions.SamplesReceive]))
     expect(topicNumbers(receiver)).toEqual(expect.arrayContaining(['18.6', '18.7', '18.8']))
     expect(topicNumbers(receiver)).not.toContain('18.2')
+
+    // Quản trị người dùng tạo tài khoản cho đơn vị (mục 8.1 dẫn tới mục 18.8): đọc phần đầu và mục 18.8, không đọc mục của tính năng.
+    const userAdmin = permittedGuide(full, account([Permissions.UsersManage]))
+    expect(topicNumbers(userAdmin).filter((topic) => topic.split('.')[0] === '18')).toEqual(['18', '18.8'])
+  })
+
+  it('tài khoản của bệnh viện chưa có vai trò công việc: đọc phần giới thiệu, phần chung, câu hỏi thường gặp', () => {
+    for (const guide of [permittedGuide(full, noRole), permittedGuide(full, account([Permissions.AccessRemote]))]) {
+      expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '19'])
+      expect(locate(guide, '1.5')).not.toBeNull()
+      expect(locate(guide, '1.10')).not.toBeNull()
+    }
   })
 })

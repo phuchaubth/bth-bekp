@@ -997,7 +997,7 @@ API thấy thay đổi sau tối đa 5 giây, không cần khởi động lại;
 
 ### 5.27. Hướng dẫn sử dụng trong phần mềm: trang Hỗ trợ (quyết định 79)
 
-Menu mới **Hỗ trợ** (cuối menu, nhóm *Hệ thống*) và nút **Hướng dẫn** trên thanh trên của mọi trang (hướng dẫn sử dụng, mục 1.7): mở hướng dẫn sử dụng ngay trong phần mềm, đúng mục của trang đang xem, có mục lục và tìm không dấu. Ai đăng nhập cũng mở được (trừ tài khoản kiosk, màn hình theo dõi). Từ quyết định 122, trang chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền (cùng quyền với menu; phần chung và câu hỏi thường gặp mọi nhân viên đều đọc được). Không có migration, không thêm quyền, không cần cấu hình.
+Menu mới **Hỗ trợ** (cuối menu, nhóm *Hệ thống*) và nút **Hướng dẫn** trên thanh trên của mọi trang (hướng dẫn sử dụng, mục 1.7): mở hướng dẫn sử dụng ngay trong phần mềm, đúng mục của trang đang xem, có mục lục và tìm không dấu. Ai đăng nhập cũng mở được (trừ tài khoản kiosk, màn hình theo dõi). Từ quyết định 122, trang chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền (cùng quyền với menu; phần chung và câu hỏi thường gặp mọi tài khoản của bệnh viện đều đọc được, kể cả tài khoản chưa được gán vai trò công việc). Không có migration, không thêm quyền, không cần cấu hình.
 
 Hướng dẫn đóng gói cùng giao diện lúc build: chữ nằm trong file JavaScript của trang Hỗ trợ (chỉ tải khi mở trang), ảnh ở thư mục `ConsentWeb\huong-dan-su-dung\` (gần 200 ảnh PNG, khoảng 24 MB). IIS phục vụ ảnh như file tĩnh, không sửa `web.config`; lệnh `robocopy … /MIR` khi cài gói chép thư mục này cùng các file khác. Quy trình *Gói triển khai IIS* dừng nếu bản build thiếu ảnh hướng dẫn. Cài bản mới thì hướng dẫn cũng mới theo.
 

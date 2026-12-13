@@ -102,7 +102,16 @@ describe('Trang Hỗ trợ', () => {
     expect(within(toc()).getByRole('link', { name: 'Giới thiệu, mục lục' })).toHaveAttribute('aria-current', 'page')
 
     // Mục lục cột trái: chỉ các phần được đọc.
-    const sections = ['1. Phần chung (mọi người)', '2. Tiếp đón, Điều dưỡng, Bác sĩ', '3. Người bệnh', '5. Quản lý mẫu phiếu', '10. Kiểm thử tính năng mới', '16. Phòng họp', '19. Câu hỏi thường gặp']
+    const sections = [
+      '1. Phần chung (mọi người)',
+      '2. Tiếp đón, Điều dưỡng, Bác sĩ',
+      '3. Người bệnh',
+      '4. Trưởng khoa',
+      '5. Quản lý mẫu phiếu',
+      '10. Kiểm thử tính năng mới',
+      '16. Phòng họp',
+      '19. Câu hỏi thường gặp',
+    ]
     const numberedLinks = within(toc())
       .getAllByRole('link')
       .map((link) => link.textContent ?? '')
@@ -125,20 +134,29 @@ describe('Trang Hỗ trợ', () => {
     expect(screen.queryByRole('heading', { name: /^10\.1\./ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /^10\.2\./ })).toBeInTheDocument()
 
+    // Phần trước, phần sau: phần được đọc liền kề (không phải phần 9, 11 của cả hướng dẫn).
+    const pager = screen.getByRole('navigation', { name: 'Phần trước, phần sau' })
+    expect(within(pager).getByRole('link', { name: /Phần trước\s*5\. Quản lý mẫu phiếu/ })).toHaveAttribute('href', '/ho-tro?muc=5')
+    expect(within(pager).getByRole('link', { name: /Phần sau\s*16\. Phòng họp/ })).toHaveAttribute('href', '/ho-tro?muc=16')
+
     // Tìm kiếm chỉ trong phần, mục được đọc.
     await user.type(screen.getByRole('textbox', { name: 'Tìm trong hướng dẫn' }), 'cham cong')
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Mục lục hướng dẫn' })).not.toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /^15\./ })).not.toBeInTheDocument()
   })
 
-  it('tài khoản không được dùng tính năng nào có hướng dẫn: báo rõ, không hiện mục lục rỗng', async () => {
-    // Chỉ có quyền truy cập từ ngoài bệnh viện (chưa gán vai trò công việc nào): không phải nhân viên dùng tính năng nào.
+  it('tài khoản chưa được gán vai trò công việc: vẫn đọc phần chung và câu hỏi thường gặp (trang Tổng quan, Tài khoản của tôi)', async () => {
+    // Chỉ có quyền truy cập từ ngoài bệnh viện: không dùng tính năng nào, vẫn mở được Tổng quan, Tài khoản của tôi, Hỗ trợ.
     mockApi(baseRoutes(session({ permissions: [Permissions.AccessRemote] })))
-    renderApp('/ho-tro?muc=1.1')
+    renderApp('/ho-tro?muc=1.10')
 
-    expect(await screen.findByText('Tài khoản của bạn chưa được cấp quyền dùng tính năng nào có hướng dẫn')).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Mục lục hướng dẫn' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'Tìm trong hướng dẫn' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '1.10. Dùng phần mềm từ ngoài bệnh viện' })).toBeInTheDocument()
+    const numberedLinks = within(toc())
+      .getAllByRole('link')
+      .map((link) => link.textContent ?? '')
+      .filter((name) => /^\d+\. /.test(name))
+    expect(numberedLinks).toEqual(['1. Phần chung (mọi người)', '19. Câu hỏi thường gặp'])
+    expect(within(toc()).getByRole('link', { name: '1.5. Tài khoản của tôi và chữ ký mẫu' })).toHaveAttribute('href', '/ho-tro?muc=1.5')
   })
 
   it('mục không có trong hướng dẫn (đã đổi số mục): báo rõ, hiện phần giới thiệu', async () => {

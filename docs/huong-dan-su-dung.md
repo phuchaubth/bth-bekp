@@ -8,7 +8,7 @@
 
 ## Mục lục
 
-1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai)
+1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện
 2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
@@ -69,7 +69,7 @@ Lưu ý:
 - Nhập sai mật khẩu 5 lần thì tài khoản bị tạm khóa (mặc định 15 phút). Chờ hết thời gian, hoặc nhờ quản trị hệ thống mở khóa.
 - Quên mật khẩu: liên hệ bộ phận CNTT để được đặt lại mật khẩu tạm.
 - Khi phiên đăng nhập hết hạn, phần mềm đưa bạn về trang đăng nhập. Đăng nhập lại, phần mềm mở lại đúng trang bạn đang làm.
-- Khung vàng **Đang ở ngoài mạng của bệnh viện** (quyết định 80): bệnh viện đã giới hạn, tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện (kể cả Wi-Fi nội bộ). Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Đang dùng mà mang máy ra ngoài thì phần mềm đóng phiên, về trang đăng nhập; vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở. Cần dùng từ ngoài bệnh viện thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 8.8).
+- Khung vàng **Đang ở ngoài mạng của bệnh viện** (quyết định 80): bệnh viện đã giới hạn, tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện (kể cả Wi-Fi nội bộ). Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Đang dùng mà mang máy ra ngoài thì phần mềm đóng phiên, về trang đăng nhập; vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở. Cần dùng từ ngoài bệnh viện: gửi yêu cầu dùng từ ngoài ngay trên trang đăng nhập, hoặc đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 1.10).
 - Đầu trang có **dải vàng "UAT: môi trường kiểm thử"** (tab trình duyệt ghi `[UAT]`): bạn đang ở **môi trường kiểm thử**, dùng để thử bản mới trước khi đưa vào chạy thật (quyết định 50). Phiếu, báo cáo lập ở đây không có giá trị; không dùng cho người bệnh thật. Môi trường chạy thật không có dải này. Tài khoản và mật khẩu trên hai môi trường là riêng.
 
   ![Trang đăng nhập trên môi trường kiểm thử UAT: dải vàng UAT ở đầu trang](huong-dan-su-dung/uat-dang-nhap.png)
@@ -240,9 +240,9 @@ Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu 
 
 Trang Hỗ trợ chỉ hiện **phần, mục hướng dẫn của tính năng tài khoản của bạn được cấp quyền** (quyết định 122), giống menu bên trái:
 
-- Phần 1 (Phần chung) và phần 19 (Câu hỏi thường gặp) ai cũng đọc được. Các phần khác chỉ hiện khi bạn được dùng tính năng của phần đó: không có quyền quản trị thì không thấy phần 8 Quản trị hệ thống.
+- Phần giới thiệu, phần 1 (Phần chung) và phần 19 (Câu hỏi thường gặp) mọi tài khoản của bệnh viện đều đọc được, kể cả tài khoản chưa được gán vai trò công việc nào. Tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần 18. Các phần khác chỉ hiện khi bạn được dùng tính năng của phần đó: không có quyền quản trị thì không thấy phần 8 Quản trị hệ thống.
 - Trong phần được đọc, mục của trang quản lý, danh mục, cấu hình chỉ hiện với người được dùng trang đó: nhân viên thấy mục 15.1 Công của tôi, không thấy mục 15.4 Danh mục chấm công của Phòng TCCB.
-- Mục lục, ô tìm, nút **Phần trước**, **Phần sau** chỉ có các phần, mục này. Mục lục ở đầu hướng dẫn giữ đúng số phần (ví dụ 1, 2, 3, 5, 10…). Tên mục chưa được đọc nhắc trong một dòng của mục lục là chữ thường, không bấm được.
+- Mục lục, ô tìm, nút **Phần trước**, **Phần sau** chỉ có các phần, mục này. Mục lục ở đầu hướng dẫn giữ đúng số phần (ví dụ 1, 2, 3, 4, 5, 10…). Tên mục chưa được đọc nhắc trong một dòng của mục lục là chữ thường, không bấm được.
 - Mở địa chỉ một mục của tính năng chưa được cấp quyền (ví dụ đồng nghiệp gửi), trang báo **Bạn chưa được cấp quyền xem mục …** và mở phần giới thiệu.
 - Cần dùng tính năng khác thì nhờ quản trị hệ thống cấp quyền. Quyền mới có hiệu lực khi phiên đăng nhập được làm mới (tối đa 15 phút) hoặc đăng nhập lại; khi đó trang Hỗ trợ hiện thêm hướng dẫn của tính năng đó.
 
@@ -339,6 +339,32 @@ Lưu ý:
 - Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.
 - **Đăng xuất** thì máy đó thôi nhận thông báo của tài khoản vừa đăng xuất. Điện thoại dùng chung của khoa: người đăng nhập sau bật lại cho mình.
 - Thẻ báo **Máy chủ chưa bật thông báo đẩy**: báo phòng CNTT (tài liệu triển khai, mục 5.46).
+
+### 1.10. Dùng phần mềm từ ngoài bệnh viện
+
+Bệnh viện có thể giới hạn: **nhân viên chỉ dùng được phần mềm trên máy tính, điện thoại kết nối mạng của bệnh viện** (kể cả Wi-Fi nội bộ), còn người được giao (lãnh đạo, quản lý theo dõi, giám sát) dùng được cả từ ngoài bệnh viện (quyết định 80). Quản trị hệ thống bật giới hạn và chọn người được dùng từ ngoài (mục 8.8). Người bệnh ký trên điện thoại riêng qua mã QR (mục 3.1) không bị giới hạn.
+
+**Tài khoản không được dùng từ ngoài thấy gì:**
+
+- Đăng nhập từ ngoài mạng bệnh viện: trang đăng nhập báo **Đang ở ngoài mạng của bệnh viện**. Sai mật khẩu từ ngoài cũng nhận đúng câu này, để người dò mật khẩu từ Internet không biết tài khoản nào có thật; lần thử từ ngoài không làm khóa tài khoản.
+- Đang dùng trong bệnh viện rồi mang máy ra ngoài: ở thao tác kế tiếp, phần mềm đóng phiên, về trang đăng nhập và báo lý do. Vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở.
+
+<img src="huong-dan-su-dung/ta-02-dang-nhap-ngoai-mang.png" alt="Đăng nhập từ ngoài mạng bệnh viện bị từ chối" width="300"> <img src="huong-dan-su-dung/ta-03-ra-ngoai-mang.png" alt="Mang máy ra ngoài mạng bệnh viện" width="300">
+
+*Hình 1.13. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
+
+**Xin dùng từ ngoài cho một máy, có thời hạn (quyết định 92).** Người không có vai trò **Truy cập từ ngoài bệnh viện** nhưng cần dùng từ ngoài một đợt (trực từ xa, đi công tác) gửi yêu cầu ngay trên trang đăng nhập:
+
+1. Ở khung **Đang ở ngoài mạng của bệnh viện**, bấm **Gửi yêu cầu dùng từ ngoài**.
+2. Kiểm tra **Tên đăng nhập**, **Mật khẩu** (phần mềm điền sẵn theo ô đã nhập), ghi **Lý do cần dùng từ ngoài**, bấm **Gửi yêu cầu**.
+3. Phần mềm tự gửi **địa chỉ máy đang dùng** tới quản trị hệ thống và hiện địa chỉ đó. Người gửi không phải tự tìm hay nhập địa chỉ.
+4. Chờ quản trị duyệt (nên gọi điện báo quản trị), rồi đăng nhập lại **trên chính máy và mạng đó**.
+
+<img src="huong-dan-su-dung/ta-05-gui-yeu-cau.png" alt="Gửi yêu cầu dùng từ ngoài ở trang đăng nhập" width="300"> <img src="huong-dan-su-dung/ta-06-da-gui-yeu-cau.png" alt="Đã gửi yêu cầu, hiện địa chỉ máy" width="300">
+
+*Hình 1.14. Trái: điều dưỡng (giả lập) gửi yêu cầu trên điện thoại dùng 4G. Phải: phần mềm báo đã gửi kèm địa chỉ máy.*
+
+Sau khi quản trị duyệt: **đúng tài khoản của bạn** dùng được trên **đúng địa chỉ máy đã gửi**, tới hết thời hạn quản trị chọn (từ 8 giờ tới 30 ngày). Mạng di động (4G), Wi-Fi nhà riêng có thể đổi địa chỉ: bị chặn lại thì gửi yêu cầu mới. Phần mềm trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai; gửi sai mật khẩu ở đây không làm khóa tài khoản. Địa chỉ được duyệt không thành mạng của bệnh viện: không điểm danh được từ đó. Cần dùng từ ngoài thường xuyên thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện**.
 
 ---
 
@@ -1494,25 +1520,7 @@ Phần mềm không cho bật khi máy đang dùng không thuộc các dải v�
 
 *Hình 8.17. Thẻ **Truy cập từ ngoài bệnh viện**: máy đang dùng 192.168.4.20 thuộc các dải đã nhập; công tắc vừa bật, chờ bấm **Lưu cấu hình truy cập**.*
 
-**Người dùng thấy gì.** Với tài khoản không được dùng từ ngoài:
-
-- Đăng nhập từ ngoài mạng bệnh viện: trang đăng nhập báo **Đang ở ngoài mạng của bệnh viện**. Sai mật khẩu từ ngoài cũng nhận đúng câu này, để người dò mật khẩu từ Internet không biết tài khoản nào có thật; lần thử từ ngoài không làm khóa tài khoản.
-- Đang dùng trong bệnh viện rồi mang máy ra ngoài: ở thao tác kế tiếp, phần mềm đóng phiên, về trang đăng nhập và báo lý do. Vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở.
-
-<img src="huong-dan-su-dung/ta-02-dang-nhap-ngoai-mang.png" alt="Đăng nhập từ ngoài mạng bệnh viện bị từ chối" width="300"> <img src="huong-dan-su-dung/ta-03-ra-ngoai-mang.png" alt="Mang máy ra ngoài mạng bệnh viện" width="300">
-
-*Hình 8.18. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
-
-**Xin dùng từ ngoài cho một máy, có thời hạn (quyết định 92).** Người không có vai trò **Truy cập từ ngoài bệnh viện** nhưng cần dùng từ ngoài một đợt (trực từ xa, đi công tác) gửi yêu cầu ngay trên trang đăng nhập:
-
-1. Ở khung **Đang ở ngoài mạng của bệnh viện**, bấm **Gửi yêu cầu dùng từ ngoài**.
-2. Kiểm tra **Tên đăng nhập**, **Mật khẩu** (phần mềm điền sẵn theo ô đã nhập), ghi **Lý do cần dùng từ ngoài**, bấm **Gửi yêu cầu**.
-3. Phần mềm tự gửi **địa chỉ máy đang dùng** tới quản trị hệ thống và hiện địa chỉ đó. Người gửi không phải tự tìm hay nhập địa chỉ.
-4. Chờ quản trị duyệt (nên gọi điện báo quản trị), rồi đăng nhập lại **trên chính máy và mạng đó**.
-
-<img src="huong-dan-su-dung/ta-05-gui-yeu-cau.png" alt="Gửi yêu cầu dùng từ ngoài ở trang đăng nhập" width="300"> <img src="huong-dan-su-dung/ta-06-da-gui-yeu-cau.png" alt="Đã gửi yêu cầu, hiện địa chỉ máy" width="300">
-
-*Hình 8.19. Trái: điều dưỡng (giả lập) gửi yêu cầu trên điện thoại dùng 4G. Phải: phần mềm báo đã gửi kèm địa chỉ máy.*
+**Người dùng thấy gì, cách xin dùng từ ngoài cho một máy, có thời hạn (quyết định 92):** mục 1.10.
 
 Quản trị hệ thống duyệt ở **Quản trị → Cấu hình hệ thống**, thẻ **Yêu cầu dùng từ ngoài bệnh viện**. Số yêu cầu chờ duyệt hiện cạnh mục **Cấu hình hệ thống** trên menu.
 
@@ -1523,7 +1531,7 @@ Quản trị hệ thống duyệt ở **Quản trị → Cấu hình hệ thốn
 
 ![Thẻ Yêu cầu dùng từ ngoài bệnh viện](huong-dan-su-dung/ta-07-duyet-yeu-cau.png)
 
-*Hình 8.20. Thẻ **Yêu cầu dùng từ ngoài bệnh viện**: một yêu cầu chờ duyệt, một tài khoản đang được dùng từ ngoài.*
+*Hình 8.18. Thẻ **Yêu cầu dùng từ ngoài bệnh viện**: một yêu cầu chờ duyệt, một tài khoản đang được dùng từ ngoài.*
 
 Cần biết:
 
@@ -3958,7 +3966,7 @@ Do nhập sai mật khẩu 5 lần. Chờ hết thời gian khóa (mặc định
 Quản trị đang bảo trì hoặc phòng CNTT đang cài bản mới. Không cần tải lại trang hay đăng nhập lại: chờ đến giờ dự kiến xong, màn hình tự đóng (hoặc tự tải lại trang) khi xong. Dữ liệu đang nhập vẫn giữ trên màn hình. Xem mục 8.7.
 
 **Đăng nhập báo "Đang ở ngoài mạng của bệnh viện"?**
-Bệnh viện đã giới hạn: tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện. Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Ở trong bệnh viện mà vẫn bị báo thì báo phòng CNTT (mạng của khoa có thể chưa có trong các dải đã khai báo). Cần dùng từ ngoài bệnh viện thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 8.8).
+Bệnh viện đã giới hạn: tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện. Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Ở trong bệnh viện mà vẫn bị báo thì báo phòng CNTT (mạng của khoa có thể chưa có trong các dải đã khai báo). Cần dùng từ ngoài bệnh viện: gửi yêu cầu dùng từ ngoài ngay trên trang đăng nhập, hoặc đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 1.10).
 
 **Vừa cài bản mới, bấm sang trang khác thì màn hình "Máy chủ đang tạm dừng" hiện vài giây rồi trang tự tải lại?**
 Bình thường. Máy đang mở phần mềm từ trước khi cài vẫn chạy giao diện cũ, nên khi mở một trang chưa mở lần nào thì phần mềm tự tải lại để lấy giao diện mới. Nếu còn thấy trang **"Đã xảy ra lỗi – Trang không thể hiển thị"**, bấm **Tải lại trang** (hoặc **Ctrl+F5**); vẫn lỗi thì báo bộ phận CNTT.

@@ -6,24 +6,34 @@ import { INTRO_SECTION_ID, locate, type Guide, type GuideBlock, type GuideInline
 
 /**
  * Quyền đọc hướng dẫn (quyết định 122): trang Hỗ trợ chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền. Cần một
- * trong các quyền của danh sách; `STAFF_ACCESS` là mọi nhân viên (như menu). Quyền giống quyền mở trang trên menu: ai mở được trang
- * nào thì đọc được mục hướng dẫn của trang đó (helpAccess.test.ts kiểm tra với quyền của từng trang trong routes.tsx).
+ * trong các quyền của danh sách; `STAFF_ACCESS` là mọi nhân viên (như menu), `HOSPITAL_ACCOUNT_ACCESS` là mọi tài khoản của bệnh viện.
+ * Quyền giống quyền mở trang trên menu: ai mở được trang nào thì đọc được mục hướng dẫn của trang đó (helpAccess.test.ts kiểm tra với
+ * quyền của từng trang trong routes.tsx, kể cả trang không ghi quyền).
  */
 export type HelpRule = readonly string[]
 
-const STAFF: HelpRule = [STAFF_ACCESS]
+/**
+ * "Quyền" giả của mọi tài khoản của bệnh viện: nhân viên, kể cả tài khoản chưa được gán vai trò công việc nào (chỉ có vai trò Truy cập
+ * từ ngoài bệnh viện, vai trò chưa có quyền). Tài khoản này vẫn mở được trang Tổng quan, Tài khoản của tôi nên đọc được phần chung.
+ * Không gồm tài khoản đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118): chỉ đọc phần Gửi mẫu cận lâm sàng.
+ */
+export const HOSPITAL_ACCOUNT_ACCESS = '@hospital-account'
 
-/** Phần giới thiệu, mục lục: nhân viên bệnh viện (tài khoản đơn vị gửi mẫu chỉ đọc phần Gửi mẫu cận lâm sàng, quyết định 118). */
-export const HELP_INTRO_ACCESS: HelpRule = STAFF
+const STAFF: HelpRule = [STAFF_ACCESS]
+const HOSPITAL_ACCOUNT: HelpRule = [HOSPITAL_ACCOUNT_ACCESS]
+
+/** Phần giới thiệu, mục lục: mọi tài khoản của bệnh viện. */
+export const HELP_INTRO_ACCESS: HelpRule = HOSPITAL_ACCOUNT
 
 /** Quyền đọc từng phần (số phần trong docs/huong-dan-su-dung.md). Phần mới chưa có ở đây thì không ai thấy (test bắt thêm). */
 export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
-  // Phần chung: đăng nhập, menu, Tổng quan, tài khoản, Hỗ trợ, cài lên điện thoại, thông báo.
-  '1': STAFF,
+  // Phần chung: đăng nhập, menu, Tổng quan, tài khoản, Hỗ trợ, cài lên điện thoại, thông báo, dùng từ ngoài bệnh viện.
+  '1': HOSPITAL_ACCOUNT,
   '2': [P.PatientsRead, P.PatientsManage, P.ConsentsRead, P.ConsentsCreate, P.ConsentsSign],
   // Người bệnh ký trên điện thoại, tự làm phiếu tại kiosk: nhân viên lập phiếu, trình ký đọc để hướng dẫn người bệnh.
   '3': [P.ConsentsCreate, P.ConsentsSign],
-  '4': [P.ConsentsRevoke, P.ReportsRead, P.ExportsRun],
+  // Người lập phiếu bấm Lập phiếu thay thế được (mục 4.2).
+  '4': [P.ConsentsRevoke, P.ConsentsCreate, P.ReportsRead, P.ExportsRun],
   '5': [P.TemplatesRead, P.TemplatesManage],
   '6': [P.ReportsRead, P.ExportsRun],
   '7': [P.AuditRead],
@@ -39,9 +49,10 @@ export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
   // Mọi nhân viên là người được mời họp (quyết định 95).
   '16': MEETING_PARTICIPANT_PERMISSIONS,
   '17': DOCUMENT_PERMISSIONS,
-  '18': SAMPLE_PERMISSIONS,
+  // Quản trị người dùng tạo tài khoản cho đơn vị gửi mẫu (mục 8.1 dẫn tới mục 18.8).
+  '18': [...SAMPLE_PERMISSIONS, P.UsersManage],
   // Câu hỏi thường gặp: chung cho mọi tính năng, nhiều câu trả lời vì sao không thấy một menu.
-  '19': STAFF,
+  '19': HOSPITAL_ACCOUNT,
 }
 
 /**
@@ -56,7 +67,7 @@ export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
   '2.5': [P.ConsentsCreate],
   '2.7': [P.ConsentsCreate],
   '4.1': [P.ConsentsRevoke],
-  '4.2': [P.ConsentsRevoke],
+  '4.2': [P.ConsentsRevoke, P.ConsentsCreate],
   '4.3': [P.ReportsRead, P.ExportsRun],
   '5.3': [P.TemplatesManage],
   '5.4': [P.TemplatesManage],
@@ -109,18 +120,25 @@ export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
   '15.7': [P.AttendanceDepartment, P.AttendanceManage, P.AttendanceOverview],
   '15.8': [P.AttendanceManage],
   '15.9': [P.AttendanceSelf, P.DutyPlan, P.DutyApprove],
-  '15.10': OVERTIME_PERMISSIONS,
+  // Mọi nhân viên xem làm thêm giờ của mình (thẻ Làm thêm giờ của tôi ở trang Công của tôi).
+  '15.10': [P.AttendanceSelf, ...OVERTIME_PERMISSIONS],
   '15.11': [P.AttendanceManage, P.AttendanceOverview],
-  '16.2': MEETING_PERMISSIONS,
+  // Người tổ chức, thư ký (mọi nhân viên, quyết định 95) sửa, mời thêm như khi tạo (mục 16.3 dẫn tới mục này).
+  '16.2': MEETING_PARTICIPANT_PERMISSIONS,
   '16.4': MEETING_PERMISSIONS,
   '16.5': [P.MeetingsManage],
   '16.6': [P.MeetingsManage],
   '17.5': [P.DocumentsIssue],
-  // Đơn vị gửi mẫu lập phiếu; người quản lý đơn vị gửi mẫu của bệnh viện (cấp tài khoản cho đơn vị) đọc để hướng dẫn đơn vị.
+  // Quản trị người dùng chỉ đọc phần đầu (ai làm gì) và mục 18.8 (tạo tài khoản cho đơn vị), không đọc mục của tính năng gửi mẫu.
+  '18.1': SAMPLE_PERMISSIONS,
+  // Đơn vị gửi mẫu lập phiếu; bộ phận nhận mẫu (quản lý danh mục đơn vị gửi mẫu, hạn nhận mẫu) đọc để giải đáp cho đơn vị.
   '18.2': [P.SamplesRegister, P.SamplesManage],
+  '18.3': SAMPLE_PERMISSIONS,
+  '18.4': SAMPLE_PERMISSIONS,
+  '18.5': SAMPLE_PERMISSIONS,
   '18.6': SAMPLE_HOSPITAL_PERMISSIONS,
   '18.7': [P.SamplesReceive, P.SamplesManage],
-  '18.8': SAMPLE_HOSPITAL_PERMISSIONS,
+  '18.8': [...SAMPLE_HOSPITAL_PERMISSIONS, P.UsersManage],
 }
 
 type Can = (rule: HelpRule | undefined) => boolean
@@ -206,7 +224,9 @@ function relinkBlocks(blocks: GuideBlock[], resolves: Resolves, pruneToc: boolea
  * liệu thật (ảnh chụp dữ liệu giả lập) và đã công khai cùng mã nguồn, nên lọc ở giao diện là đủ.
  */
 export function permittedGuide(guide: Guide, hasPermission: (permission: string) => boolean): Guide {
-  const can: Can = (rule) => rule !== undefined && hasAnyPermission(rule, hasPermission)
+  const hospitalAccount = hasPermission(STAFF_ACCESS) || !hasPermission(P.SamplesRegister)
+  const has = (permission: string) => (permission === HOSPITAL_ACCOUNT_ACCESS ? hospitalAccount : hasPermission(permission))
+  const can: Can = (rule) => rule !== undefined && hasAnyPermission(rule, has)
   const sections: GuideSection[] = guide.sections
     .filter((section) => can(section.id === INTRO_SECTION_ID ? HELP_INTRO_ACCESS : section.number ? HELP_SECTION_ACCESS[section.number] : undefined))
     .map((section) => ({ ...section, blocks: withoutHiddenTopics(section.blocks, can) }))
