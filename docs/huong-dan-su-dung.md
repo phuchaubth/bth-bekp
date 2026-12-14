@@ -950,7 +950,7 @@ Lưu ý về kiosk:
 **Dành cho nhân viên: đăng nhập, chọn camera và đăng xuất máy kiosk**
 
 - Mỗi sáng, nhân viên bật máy và đăng nhập bằng **tài khoản kiosk** do quản trị cấp (lần đầu phải đổi mật khẩu). Phiên đăng nhập giữ trong ngày.
-- **Giữ biểu tượng bệnh viện ở góc trên bên trái 3 giây**: hộp **Dành cho nhân viên** hiện ra. Bấm **Đóng** nếu mở nhầm. Quên đóng thì hộp tự đóng sau 60 giây không ai chạm màn hình, kiosk về trang đầu, để người bệnh sau không thấy hộp. Đóng hộp xong máy quét đọc thẻ được ngay, không cần chạm màn hình.
+- **Giữ biểu tượng bệnh viện ở góc trên bên trái 3 giây** (ô vuông màu có dấu +, cạnh chữ *Làm phiếu tự phục vụ*; đặt một ngón, giữ đến khi hộp hiện, ngón nhích nhẹ vẫn được): hộp **Dành cho nhân viên** hiện ra. Chạm hai ngón hoặc tì cả bàn tay lên biểu tượng thì hộp không mở. Bấm **Đóng** nếu mở nhầm; chạm ra ngoài hộp không đóng hộp. Quên đóng thì hộp tự đóng sau 60 giây không ai chạm màn hình, kiosk về trang đầu, để người bệnh sau không thấy hộp. Đóng hộp xong máy quét đọc thẻ được ngay, không cần chạm màn hình.
 - Đăng xuất máy: trong hộp, bấm **Đăng xuất máy kiosk**.
 - Chọn camera quét thẻ (kiosk là máy tính bảng có camera trước và camera sau): trong hộp, mục **Camera quét thẻ căn cước**, chọn **Camera trước** hoặc **Camera sau**. Kiosk nhớ lựa chọn cho mọi lượt sau. Máy chỉ có một camera thì không có mục này.
 
@@ -4004,7 +4004,7 @@ Mã QR trên thẻ CCCD nhỏ (khoảng 1,4 cm), camera phải thấy rõ từng
 - Webcam đời cũ (độ phân giải thấp, không tự lấy nét) có thể vẫn khó đọc mã trên thẻ: dùng máy quét 2D (nhanh và chắc chắn nhất) hoặc nhập tay, và báo bộ phận CNTT.
 
 **Máy tính bảng mở camera trước, muốn dùng camera sau?**
-Màn hình nhân viên: bấm **Đổi sang camera sau** dưới khung hình. Kiosk: nhân viên giữ biểu tượng bệnh viện 3 giây, chọn **Camera sau** (mục 3.2). Máy nhớ lựa chọn cho các lần quét sau trên máy đó, nên chỉ cần chọn một lần. Không thấy nút: trình duyệt chỉ cho biết một camera, thử cập nhật trình duyệt rồi mở lại; ở màn hình nhân viên cũng có thể dùng **Chụp ảnh mã QR** (mở ứng dụng camera của máy, thường là camera sau). Sau khi xóa dữ liệu duyệt web, máy dùng lại camera mặc định: bấm đổi lại một lần. Camera sau mờ, không lấy nét được mã QR trên điện thoại, máy tính bảng nhiều ống kính: trình duyệt có thể đã mở ống kính góc rộng; bấm **Đổi sang camera trước** rồi **Đổi sang camera sau**, máy chuyển sang camera sau chính và nhớ cho lần sau.
+Màn hình nhân viên: bấm **Đổi sang camera sau** dưới khung hình. Kiosk: nhân viên giữ biểu tượng bệnh viện 3 giây, chọn **Camera sau** (mục 3.2). Máy nhớ lựa chọn cho các lần quét sau trên máy đó, nên chỉ cần chọn một lần. Không thấy nút: trình duyệt chỉ cho biết một camera, thử cập nhật trình duyệt rồi mở lại; ở màn hình nhân viên cũng có thể dùng **Chụp ảnh mã QR** (mở ứng dụng camera của máy, thường là camera sau). Sau khi xóa dữ liệu duyệt web, máy dùng lại camera mặc định: bấm đổi lại một lần. Camera sau mờ, không lấy nét được mã QR trên điện thoại, máy tính bảng nhiều ống kính: trình duyệt có thể đã mở ống kính góc siêu rộng; bấm **Đổi sang camera trước** rồi **Đổi sang camera sau**, máy chuyển sang camera sau chính và nhớ cho lần sau.
 
 **Người bệnh có ký trên điện thoại riêng của họ được không?**
 Được. Bấm **Mã QR cho người bệnh** (hoặc **Mã QR ký cả bộ**), người bệnh quét mã, nhập ngày sinh của người bệnh rồi ký (mục 2.8, cách 2 và mục 3.1). Điện thoại phải vào được địa chỉ của phần mềm, ví dụ qua Wi-Fi của bệnh viện.

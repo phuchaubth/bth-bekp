@@ -897,6 +897,34 @@ describe('Kiosk quét CCCD bằng camera', () => {
     expect(screen.getByRole('heading', { name: /Xin chào/ })).toBeInTheDocument()
   })
 
+  it('nhấc ngón sau khi giữ logo: cú bấm và menu chuột phải rơi vào lớp phủ không đóng hộp, kiosk không có menu chuột phải của trình duyệt', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config })
+    renderApp('/kiosk')
+    const logo = await screen.findByRole('button', { name: /Biểu tượng bệnh viện/ })
+    const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true }
+    fireEvent.pointerDown(logo, finger)
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    const dialog = await screen.findByRole('dialog', { name: 'Dành cho nhân viên' })
+    fireEvent.pointerUp(logo, finger)
+
+    // iPad bấm thay, Windows cảm ứng mở menu chuột phải ngay chỗ ngón nhấc: lúc đó chỗ đó là lớp phủ của hộp vừa hiện ra.
+    const wrap = document.querySelector('.ant-modal-wrap')!
+    expect(fireEvent.contextMenu(wrap)).toBe(false)
+    fireEvent.mouseDown(wrap)
+    fireEvent.mouseUp(wrap)
+    fireEvent.click(wrap)
+    expect(screen.getByRole('dialog', { name: 'Dành cho nhân viên' })).toBe(dialog)
+    expect(fireEvent.contextMenu(screen.getByRole('heading', { name: /Xin chào/ }))).toBe(false)
+
+    // Đóng hộp bằng nút Đóng như trước.
+    await user.click(within(dialog).getByText('Đóng'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('camera đã chọn của kiosk không còn trên máy: mở camera trước như mặc định, quên lựa chọn, không báo lỗi', async () => {
     saveCamera('kiosk', 'cam-da-thao')
     removeCamera = installFakeMediaDevices(TABLET)

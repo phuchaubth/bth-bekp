@@ -184,3 +184,9 @@ describe('kiosk.css: mỗi nút theo lớp riêng của nút, quy tắc chung ch
     }
   })
 })
+
+describe('kiosk.css', () => {
+  it('logo kiosk không cho trình duyệt kéo, thu phóng trang: đầu ngón nhích vài milimét không huỷ lượt giữ 3 giây (pointercancel)', () => {
+    expect(SOURCE).toMatch(/\.kiosk-logo\s*\{[^}]*touch-action:\s*none;/)
+  })
+})
