@@ -711,7 +711,9 @@ Phần này chỉ có khi quản trị đã bật **Gắn phiếu với lượt 
 
 Lưu ý:
 
-- Phần mềm tra lượt tiếp nhận trên HIS theo **mã người bệnh** (mã y tế) trong hồ sơ người bệnh. Hồ sơ chưa có mã người bệnh, hoặc tra theo mã không thấy lượt nào trong các ngày đang xem (ví dụ HIS đã cấp mã mới mà hồ sơ còn giữ mã cũ), thì phần mềm tự tra tiếp theo **số CCCD** trong hồ sơ (quyết định 125). Hồ sơ cần có ít nhất một trong hai.
+- Phần mềm tra lượt tiếp nhận trên HIS theo **mã người bệnh** (mã y tế) trong hồ sơ người bệnh. Hồ sơ chưa có mã người bệnh, hoặc tra theo mã không thấy lượt nào trong các ngày đang xem (ví dụ HIS đã cấp mã mới mà hồ sơ còn giữ mã cũ), thì phần mềm tự tra tiếp theo **số CCCD** trong hồ sơ (quyết định 125). Hồ sơ nên có ít nhất một trong hai: không có cả hai mà cũng không có gợi ý (bên dưới) thì phần mềm báo cần bổ sung hồ sơ.
+- Theo mã người bệnh và số CCCD vẫn không thấy lượt nào (hoặc hồ sơ không có cả hai), phần mềm **gợi ý** các lượt của người trùng **họ tên và năm sinh** với hồ sơ (quyết định 126, khi bệnh viện đã cài đặt). Bảng gợi ý có cảnh báo vàng **Gợi ý theo họ tên và năm sinh** và thêm cột **Người bệnh trên HIS** (họ tên, mã người bệnh, năm sinh trên HIS). Các lượt này **có thể là của người khác trùng tên**: đối chiếu mã người bệnh trên HIS, thời gian và nơi tiếp nhận với người bệnh rồi mới chọn. Không đúng người thì không chọn; báo bộ phận tiếp nhận kiểm tra mã người bệnh, số CCCD trong hồ sơ. Phiếu hoàn tất bằng lượt gợi ý được ghi lại trong nhật ký hệ thống.
+- Tên viết không dấu (trên HIS hoặc trong hồ sơ) vẫn được gợi ý; hai tên đều có dấu thì dấu phải giống nhau (*Dung* và *Dũng* là hai tên khác nhau). Không phân biệt chữ hoa, chữ thường và khoảng trắng thừa.
 - Số tiếp nhận, thời gian, nơi tiếp nhận và người tiếp nhận được in ở chân mỗi trang PDF.
 - Bảng báo lỗi (không lấy được danh sách từ HIS): bấm **Thử lại**. Nếu chưa khắc phục ngay được, báo quản trị tạm tắt chức năng này. Sau khi tắt, bấm **Thử lại** là ký hoàn tất được (phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận).
 - Hôm nay chưa có lượt nào và phiếu thuộc lượt trước: bấm **Chọn ngày khác**.

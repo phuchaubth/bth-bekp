@@ -477,6 +477,60 @@ internal sealed class StubEncounterSource : IEncounterSource
             : [];
         return Task.FromResult(new EncounterSourceResult(EncounterSourceStatus.Found, found));
     }
+
+    /// <summary>
+    /// Lượt mà lần tra theo họ tên trả về (quyết định 126), đúng như nguồn gửi lên: chỉ lọc theo khoảng ngày, chưa lọc họ tên,
+    /// năm sinh (để kiểm tra máy chủ tự đối chiếu lại).
+    /// </summary>
+    public List<ExternalEncounter> ByName { get; } = [];
+
+    /// <summary>Kết quả tra theo họ tên khác "tìm thấy" (chưa hỗ trợ, không lấy được).</summary>
+    public EncounterSourceStatus? NameStatus { get; set; }
+
+    public bool NameThrows { get; set; }
+
+    /// <summary>Lần tra theo họ tên treo đến khi bị hủy (kiểm tra thời gian chờ).</summary>
+    public bool NameHangs { get; set; }
+
+    public List<(string FullName, int BirthYear, DateOnly From, DateOnly To)> NameCalls { get; } = [];
+
+    public ExternalEncounter AddByName(
+        string encounterNo, DateTime receivedAt, string? hisPatientCode, string hisFullName, int hisBirthYear, string? place = null)
+    {
+        var encounter = new ExternalEncounter(
+            encounterNo, receivedAt, place, null, new ExternalEncounterPatient(hisPatientCode, hisFullName, hisBirthYear));
+        ByName.Add(encounter);
+        return encounter;
+    }
+
+    public async Task<EncounterSourceResult> FindByNameAsync(
+        string fullName, int birthYear, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        NameCalls.Add((fullName, birthYear, from, to));
+        if (NameHangs)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        if (Throws || NameThrows)
+        {
+            throw new HttpRequestException("Không kết nối được (giả lập).");
+        }
+
+        if (Unavailable)
+        {
+            return EncounterSourceResult.Unavailable;
+        }
+
+        if (NameStatus is { } status)
+        {
+            return new EncounterSourceResult(status, []);
+        }
+
+        var start = from.ToDateTime(TimeOnly.MinValue);
+        var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return new EncounterSourceResult(EncounterSourceStatus.Found, [.. ByName.Where(e => e.ReceivedAt >= start && e.ReceivedAt < end)]);
+    }
 }
 
 /// <summary>HIS giả cho kiểm thử: trả kết quả cấu hình sẵn, có thể mô phỏng lỗi hoặc treo (để kiểm tra timeout).</summary>

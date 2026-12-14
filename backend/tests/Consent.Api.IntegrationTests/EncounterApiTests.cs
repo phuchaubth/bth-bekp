@@ -203,6 +203,50 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
             completed.ToString());
     }
 
+    [Fact]
+    public async Task WhenHisHasNoEncounterForTheCitizenId_TheSameNameAndBirthYearAreSuggested_AndTheChoiceIsAudited()
+    {
+        await SwitchAsync(true);
+        var receptionist = (await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword)).AccessToken!;
+        var form = await PatientSignedBm02Async(receptionist);
+        // HIS lập hồ sơ mới cho người bệnh, chưa có CCCD: theo CCCD không thấy lượt nào (quyết định 126).
+        _api.NoneByCitizenId = true;
+
+        var (listStatus, list) = await _client.SendJsonAsync(HttpMethod.Get, $"{form}/encounters", receptionist);
+
+        Assert.True(listStatus == HttpStatusCode.OK, list.ToString());
+        Assert.True(list.GetProperty("suggestedByName").GetBoolean());
+        var today = list.GetProperty("from").GetString()!;
+        var day = today.Replace("-", "", StringComparison.Ordinal);
+        // Lượt khác năm sinh (1986) bị bỏ; lượt gợi ý kèm mã, họ tên, năm sinh trên HIS để đối chiếu.
+        var suggested = Assert.Single(list.GetProperty("items").EnumerateArray());
+        Assert.Equal($"TN-{day}-9", suggested.GetProperty("encounterNo").GetString());
+        var his = suggested.GetProperty("hisPatient");
+        Assert.Equal(
+            ("BN-GL-085", "NGUYỄN VĂN AN (GIẢ LẬP)", 1985),
+            (his.GetProperty("patientCode").GetString(), his.GetProperty("fullName").GetString(), his.GetProperty("birthYear").GetInt32()));
+        Assert.Equal(("Nguyễn Văn An (giả lập)", 1985), Assert.Single(_api.NameRequests));
+
+        var (completedStatus, completed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/complete", receptionist, new { image = Image(), encounterNo = $"TN-{day}-9", encounterDate = today });
+
+        Assert.True(completedStatus == HttpStatusCode.OK, completed.ToString());
+        Assert.Equal($"TN-{day}-9", completed.GetProperty("encounter").GetProperty("encounterNo").GetString());
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var audit = new SqlCommand("SELECT Details FROM AuditLogs WHERE Action = 'ConsentForms.Completed'", connection);
+        Assert.Contains("\"encounterSuggestedByName\":true", (string)(await audit.ExecuteScalarAsync())!, StringComparison.Ordinal);
+
+        // API thông tin người bệnh bản cũ (chưa tra theo họ tên, trả 400): như trước quyết định 126, danh sách trống.
+        _api.OldVersion = true;
+        var second = await PatientSignedBm02Async(receptionist);
+        var (oldStatus, old) = await _client.SendJsonAsync(HttpMethod.Get, $"{second}/encounters", receptionist);
+
+        Assert.True(oldStatus == HttpStatusCode.OK, old.ToString());
+        Assert.Equal(0, old.GetProperty("items").GetArrayLength());
+        Assert.False(old.GetProperty("suggestedByName").GetBoolean());
+    }
+
     /// <summary>Ngày "hôm nay" giờ bệnh viện có thể lệch một ngày nếu test chạy đúng lúc nửa đêm.</summary>
     private sealed class DateOnlyNear : IEqualityComparer<DateOnly>
     {
@@ -221,6 +265,14 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         public bool Down { get; set; }
 
+        /// <summary>Theo CCCD không thấy lượt nào (để máy chủ gợi ý theo họ tên, quyết định 126).</summary>
+        public bool NoneByCitizenId { get; set; }
+
+        /// <summary>API bản cũ: chỉ nhận mã hoặc CCCD, tra theo họ tên thì trả 400.</summary>
+        public bool OldVersion { get; set; }
+
+        public List<(string FullName, int BirthYear)> NameRequests { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (Down)
@@ -234,7 +286,24 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
             var from = DateOnly.Parse(body.RootElement.GetProperty("from").GetString()!, CultureInfo.InvariantCulture);
             var to = DateOnly.Parse(body.RootElement.GetProperty("to").GetString()!, CultureInfo.InvariantCulture);
             var items = new List<object>();
-            for (var day = to; citizenId == "001085000001" && day >= from && day >= to.AddDays(-30); day = day.AddDays(-1))
+            if (body.RootElement.TryGetProperty("fullName", out var fullName))
+            {
+                NameRequests.Add((fullName.GetString()!, body.RootElement.GetProperty("birthYear").GetInt32()));
+                if (OldVersion)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest);
+                }
+
+                // Như câu truy vấn viết rộng: trả cả người cùng họ tên khác năm sinh (máy chủ phải tự lọc lại).
+                for (var day = to; day >= from && day >= to.AddDays(-30); day = day.AddDays(-1))
+                {
+                    var code = day.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                    items.Add(new { encounterNo = $"TN-{code}-9", receivedAt = day.ToDateTime(new TimeOnly(9, 15)), place = "Phòng khám 9", patientCode = "BN-GL-085", fullName = "NGUYỄN VĂN AN (GIẢ LẬP)", birthYear = 1985 });
+                    items.Add(new { encounterNo = $"TN-{code}-8", receivedAt = day.ToDateTime(new TimeOnly(8, 15)), place = "Phòng khám 8", patientCode = "BN-GL-086", fullName = "Nguyễn Văn An (giả lập)", birthYear = 1986 });
+                }
+            }
+
+            for (var day = to; citizenId == "001085000001" && !NoneByCitizenId && day >= from && day >= to.AddDays(-30); day = day.AddDays(-1))
             {
                 var code = day.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
                 items.Add(new { encounterNo = $"TN-{code}-2", receivedAt = day.ToDateTime(new TimeOnly(10, 45)), place = "Phòng khám 3", receivedBy = "Người tiếp đón B (giả lập)" });

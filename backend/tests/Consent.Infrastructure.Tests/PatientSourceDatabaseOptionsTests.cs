@@ -32,6 +32,15 @@ public sealed class PatientSourceDatabaseOptionsTests
     {
         Assert.True(new PatientSourceOptions().HasValidEncounterQuery);
         Assert.False(new PatientSourceOptions { EncounterQuery = "SELECT 1 FROM V WHERE A = @PatientCode" }.HasValidEncounterQuery);
+        // Gợi ý theo họ tên (quyết định 126): dùng @FullName thì phải lọc cả năm sinh (@BirthYear).
+        const string ByKeys = "SELECT 1 FROM V WHERE (A = @PatientCode OR C = @CitizenId) AND T >= @From AND T < @To";
+        var byKeys = new PatientSourceOptions { EncounterQuery = ByKeys };
+        var byName = new PatientSourceOptions { EncounterQuery = ByKeys + " OR (N = @FullName AND YEAR(D) = @BirthYear)" };
+        var nameWithoutYear = new PatientSourceOptions { EncounterQuery = ByKeys + " OR N = @FullName" };
+        Assert.Equal((true, false), (byKeys.HasValidEncounterQuery, byKeys.SupportsNameSearch));
+        Assert.Equal((true, true), (byName.HasValidEncounterQuery, byName.SupportsNameSearch));
+        Assert.False(nameWithoutYear.HasValidEncounterQuery);
+        Assert.False(new PatientSourceOptions().SupportsNameSearch);
         Assert.False(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From" }.HasValidDailyStatisticsQuery);
         Assert.True(new PatientSourceOptions { DailyStatisticsQuery = "SELECT 1 FROM V WHERE T >= @From AND T < @To" }.HasValidDailyStatisticsQuery);
         Assert.False(new PatientSourceOptions { DepartmentQuery = "EXEC dbo.LayKhoa" }.HasValidCatalogQueries);

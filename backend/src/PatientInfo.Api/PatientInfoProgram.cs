@@ -9,8 +9,12 @@ namespace PatientInfo.Api;
 /// <summary>Yêu cầu tra cứu: mã người bệnh <b>hoặc</b> số CCCD (đúng một trong hai), gửi trong thân để không lộ trong URL/nhật ký.</summary>
 public sealed record PatientLookupRequest(string? PatientCode, string? CitizenId);
 
-/// <summary>Tra lượt tiếp nhận của một người bệnh (mã <b>hoặc</b> CCCD) từ ngày đến ngày (theo ngày của bệnh viện).</summary>
-public sealed record EncounterSearchRequest(string? PatientCode, string? CitizenId, DateOnly? From, DateOnly? To);
+/// <summary>
+/// Tra lượt tiếp nhận từ ngày đến ngày (theo ngày của bệnh viện) theo đúng một trong ba: mã người bệnh, số CCCD, hoặc họ tên
+/// kèm năm sinh (quyết định 126; cần câu truy vấn dùng <c>@FullName</c>, <c>@BirthYear</c>).
+/// </summary>
+public sealed record EncounterSearchRequest(
+    string? PatientCode, string? CitizenId, DateOnly? From, DateOnly? To, string? FullName = null, int? BirthYear = null);
 
 /// <summary>Lấy số liệu trong ngày (theo ngày của bệnh viện) cho bảng tổng hợp điều dưỡng.</summary>
 public sealed record DailyStatisticsRequest(DateOnly? Date);
@@ -36,7 +40,7 @@ public static partial class PatientInfoProgram
             .Validate(o => o.HasValidQuery, "PatientInfo:Query phải là một câu SELECT (hoặc WITH … SELECT) dùng tham số @PatientCode và/hoặc @CitizenId, không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidApiKeys, $"Thiếu khóa API: đặt PatientInfo__ApiKeys__0 (mỗi khóa ≥ {PatientInfoOptions.MinimumApiKeyLength} ký tự ngẫu nhiên).")
             .Validate(o => o.HasValidEncounterQuery,
-                "PatientInfo:EncounterQuery (nếu đặt) phải là một câu SELECT dùng @From, @To và @PatientCode/@CitizenId, không có dấu ';' giữa câu.")
+                "PatientInfo:EncounterQuery (nếu đặt) phải là một câu SELECT dùng @From, @To và @PatientCode/@CitizenId (dùng @FullName thì dùng cả @BirthYear), không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidDailyStatisticsQuery,
                 "PatientInfo:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidDepartmentQuery,
@@ -114,6 +118,11 @@ public static partial class PatientInfoProgram
 
     public const int MaxEncounterDays = 366;
 
+    /// <summary>Năm sinh nhận được khi tra theo họ tên.</summary>
+    public const int MinBirthYear = 1900;
+
+    public const int MaxBirthYear = 2100;
+
     internal static async Task<IResult> SearchEncountersAsync(
         EncounterSearchRequest? request,
         EncounterRepository repository,
@@ -128,9 +137,10 @@ public static partial class PatientInfoProgram
 
         var patientCode = string.IsNullOrWhiteSpace(request?.PatientCode) ? null : request.PatientCode.Trim();
         var citizenId = string.IsNullOrWhiteSpace(request?.CitizenId) ? null : request.CitizenId.Trim();
-        if ((patientCode is null) == (citizenId is null))
+        var fullName = PersonName.Normalize(request?.FullName);
+        if ((patientCode is null ? 0 : 1) + (citizenId is null ? 0 : 1) + (fullName is null ? 0 : 1) != 1)
         {
-            return Problem("Nhập mã người bệnh hoặc số CCCD (một trong hai).");
+            return Problem("Nhập mã người bệnh, số CCCD hoặc họ tên kèm năm sinh (một trong ba).");
         }
 
         if (patientCode is { Length: > 50 } || (citizenId is not null && !CitizenIdPattern().IsMatch(citizenId)))
@@ -138,7 +148,22 @@ public static partial class PatientInfoProgram
             return Problem("Mã người bệnh hoặc số CCCD không hợp lệ.");
         }
 
-        if (request!.From is not { } from || request.To is not { } to || to < from || to.DayNumber - from.DayNumber >= MaxEncounterDays)
+        var birthYear = request!.BirthYear;
+        if (fullName is null
+                ? birthYear is not null
+                : fullName.Length > PersonName.MaxLength || !fullName.Any(char.IsLetter) || birthYear is not (>= MinBirthYear and <= MaxBirthYear))
+        {
+            return Problem(
+                $"Tra theo họ tên cần họ tên (tối đa {PersonName.MaxLength} ký tự) kèm năm sinh ({MinBirthYear}–{MaxBirthYear}); năm sinh chỉ dùng khi tra theo họ tên.");
+        }
+
+        if (fullName is not null && !options.Value.SupportsNameSearch)
+        {
+            return Results.Problem(
+                "Câu truy vấn lượt tiếp nhận chưa có tra theo họ tên (@FullName, @BirthYear).", statusCode: StatusCodes.Status501NotImplemented);
+        }
+
+        if (request.From is not { } from || request.To is not { } to || to < from || to.DayNumber - from.DayNumber >= MaxEncounterDays)
         {
             return Problem($"Khoảng ngày không hợp lệ (từ ngày ≤ đến ngày, tối đa {MaxEncounterDays} ngày).");
         }
@@ -146,8 +171,9 @@ public static partial class PatientInfoProgram
         var logger = loggerFactory.CreateLogger("PatientInfo.Encounters");
         try
         {
-            var items = await repository.SearchAsync(patientCode, citizenId, from, to, cancellationToken).ConfigureAwait(false);
-            logger.LogInformation("Tra lượt tiếp nhận theo {By}: {Count} lượt", patientCode is null ? "citizenId" : "patientCode", items.Count);
+            var items = await repository.SearchAsync(patientCode, citizenId, fullName, birthYear, from, to, cancellationToken).ConfigureAwait(false);
+            var by = patientCode is not null ? "patientCode" : citizenId is not null ? "citizenId" : "fullName";
+            logger.LogInformation("Tra lượt tiếp nhận theo {By}: {Count} lượt", by, items.Count);
             return Results.Ok(new { items });
         }
         catch (SqlException ex)

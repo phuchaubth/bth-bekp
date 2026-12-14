@@ -49,6 +49,12 @@ public sealed class HisDatabaseReader(IOptions<PatientSourceOptions> options)
     internal static SqlParameter CitizenId(string? value) =>
         new("@CitizenId", SqlDbType.NVarChar, 20) { Value = (object?)value ?? DBNull.Value };
 
+    internal static SqlParameter FullName(string? value) =>
+        new("@FullName", SqlDbType.NVarChar, 100) { Value = (object?)value ?? DBNull.Value };
+
+    internal static SqlParameter BirthYear(int? value) =>
+        new("@BirthYear", SqlDbType.Int) { Value = (object?)value ?? DBNull.Value };
+
     internal static SqlParameter Day(string name, DateOnly value) =>
         new(name, SqlDbType.DateTime2) { Value = value.ToDateTime(TimeOnly.MinValue) };
 
@@ -119,6 +125,15 @@ internal static class HisRow
             }
             : null;
 
+    /// <summary>
+    /// Mã, họ tên, năm sinh trên HIS của một lượt tra theo họ tên (quyết định 126): năm sinh lấy cột BirthYear, không có thì năm
+    /// của cột DateOfBirth; thiếu họ tên hoặc năm sinh thì null (không đối chiếu được).
+    /// </summary>
+    public static ExternalEncounterPatient? EncounterPatient(IReadOnlyDictionary<string, object?> row) =>
+        Text(row, "FullName") is { } fullName && (Count(row, "BirthYear") ?? Date(row, "DateOfBirth")?.Year) is { } birthYear
+            ? new ExternalEncounterPatient(Text(row, "PatientCode"), fullName, birthYear)
+            : null;
+
     public static ExternalPatient Patient(IReadOnlyDictionary<string, object?> row, PatientSourceOptions settings) => new(
         Text(row, "PatientCode"),
         Text(row, "FullName"),
@@ -180,7 +195,10 @@ internal sealed partial class DatabasePatientSource(
     private static partial void LogFailed(ILogger logger, string error);
 }
 
-/// <summary>Lượt tiếp nhận trên CSDL chung (quyết định 25, 103): mới nhất trước, tối đa 200 lượt.</summary>
+/// <summary>
+/// Lượt tiếp nhận trên CSDL chung (quyết định 25, 103): mới nhất trước, tối đa 200 lượt. Câu truy vấn dùng @FullName, @BirthYear
+/// thì tra được theo họ tên kèm năm sinh (quyết định 126); không dùng thì báo <see cref="EncounterSourceStatus.NotSupported"/>.
+/// </summary>
 internal sealed partial class DatabaseEncounterSource(
     HisDatabaseReader reader, IOptions<PatientSourceOptions> options, ILogger<DatabaseEncounterSource> logger) : IEncounterSource
 {
@@ -188,8 +206,19 @@ internal sealed partial class DatabaseEncounterSource(
 
     public bool IsEnabled => true;
 
-    public async Task<EncounterSourceResult> FindAsync(
-        string? patientCode, string? citizenId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public Task<EncounterSourceResult> FindAsync(
+        string? patientCode, string? citizenId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        ReadAsync(patientCode, citizenId, null, null, from, to, cancellationToken);
+
+    public Task<EncounterSourceResult> FindByNameAsync(
+        string fullName, int birthYear, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        options.Value.SupportsNameSearch
+            ? ReadAsync(null, null, fullName, birthYear, from, to, cancellationToken)
+            : Task.FromResult(EncounterSourceResult.NotSupported);
+
+    /// <summary>Tham số không dùng truyền NULL (câu truy vấn có thể nhắc tới cả bốn khóa).</summary>
+    private async Task<EncounterSourceResult> ReadAsync(
+        string? patientCode, string? citizenId, string? fullName, int? birthYear, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         if (!settings.HasEncounterQuery)
@@ -204,17 +233,26 @@ internal sealed partial class DatabaseEncounterSource(
                 [
                     HisDatabaseReader.PatientCode(patientCode),
                     HisDatabaseReader.CitizenId(citizenId),
+                    HisDatabaseReader.FullName(fullName),
+                    HisDatabaseReader.BirthYear(birthYear),
                     HisDatabaseReader.Day("@From", from),
                     HisDatabaseReader.Day("@To", to.AddDays(1)),
                 ],
                 int.MaxValue,
                 cancellationToken).ConfigureAwait(false);
+            var byName = fullName is not null;
             List<ExternalEncounter> encounters =
             [
                 .. rows
                     .Select(r => (No: HisRow.Text(r, "EncounterNo"), At: HisRow.DateTimeValue(r, "ReceivedAt"), Row: r))
                     .Where(x => x.No is not null && x.At is not null)
-                    .Select(x => new ExternalEncounter(x.No!, x.At!.Value, HisRow.Text(x.Row, "Place"), HisRow.Text(x.Row, "ReceivedBy")))
+                    .Select(x => new ExternalEncounter(
+                        x.No!,
+                        x.At!.Value,
+                        HisRow.Text(x.Row, "Place"),
+                        HisRow.Text(x.Row, "ReceivedBy"),
+                        byName ? HisRow.EncounterPatient(x.Row) : null))
+                    .Where(e => !byName || e.Patient is not null)
                     .OrderByDescending(e => e.ReceivedAt)
                     .Take(MaxEncounters),
             ];

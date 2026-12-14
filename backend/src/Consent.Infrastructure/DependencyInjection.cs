@@ -135,7 +135,7 @@ public static class DependencyInjection
             .Validate(o => !o.IsDatabase || o.HasValidQuery,
                 "PatientSource:Query phải là một câu SELECT (hoặc WITH … SELECT) dùng tham số @PatientCode và/hoặc @CitizenId, không có dấu ';' giữa câu.")
             .Validate(o => !o.IsDatabase || o.HasValidEncounterQuery,
-                "PatientSource:EncounterQuery (nếu đặt) phải là một câu SELECT dùng @From, @To và @PatientCode/@CitizenId, không có dấu ';' giữa câu.")
+                "PatientSource:EncounterQuery (nếu đặt) phải là một câu SELECT dùng @From, @To và @PatientCode/@CitizenId (dùng @FullName thì dùng cả @BirthYear), không có dấu ';' giữa câu.")
             .Validate(o => !o.IsDatabase || o.HasValidDailyStatisticsQuery,
                 "PatientSource:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => !o.IsDatabase || o.HasValidCatalogQueries,

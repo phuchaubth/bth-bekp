@@ -27,16 +27,16 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
         await ExecAsync("master", $"ALTER DATABASE [{HisDb}] SET DB_CHAINING ON; ALTER DATABASE [{SharedDb}] SET DB_CHAINING ON;");
         await ExecAsync("master", $"CREATE LOGIN [{Reader}] WITH PASSWORD = N'{readerPassword}', CHECK_POLICY = OFF;");
         await ExecAsync(HisDb, """
-            CREATE TABLE dbo.BN (MA nvarchar(50), TEN nvarchar(100), CCCD nvarchar(20));
+            CREATE TABLE dbo.BN (MA nvarchar(50), TEN nvarchar(100), CCCD nvarchar(20), NS date);
             CREATE TABLE dbo.TN (ID int, MA nvarchar(50), NGAY datetime2);
             CREATE TABLE dbo.KHOA (ID int, TEN nvarchar(100));
             CREATE TABLE dbo.KHOA_CT (ID int);
-            INSERT dbo.BN VALUES (N'BN-GIA-1', N'Người bệnh (giả lập)', NULL);
+            INSERT dbo.BN VALUES (N'BN-GIA-1', N'Người bệnh (giả lập)', NULL, '1980-01-01');
             INSERT dbo.KHOA VALUES (1, N'Khoa A (giả lập)'), (2, N'Khoa B (giả lập)'), (3, N'Khoa C (giả lập)');
             """);
         // Tài khoản có mặt trong CSDL HIS nhưng không có quyền bảng nào: chỉ đọc được qua view nhờ ownership chaining.
         await ExecAsync(HisDb, $"CREATE USER [{Reader}] FOR LOGIN [{Reader}];");
-        await ExecAsync(SharedDb, $"CREATE VIEW dbo.BN AS SELECT MA, TEN, CCCD FROM [{HisDb}].dbo.BN;");
+        await ExecAsync(SharedDb, $"CREATE VIEW dbo.BN AS SELECT MA, TEN, CCCD, NS FROM [{HisDb}].dbo.BN;");
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.V_TN AS SELECT ID, MA, NGAY FROM [{HisDb}].dbo.TN;");
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.VW_KHOA AS SELECT ID, TEN FROM [{HisDb}].dbo.KHOA;");
         await ExecAsync(SharedDb, $"CREATE VIEW dbo.DS_KHOA_CHITIET AS SELECT ID FROM [{HisDb}].dbo.KHOA_CT;");
@@ -59,13 +59,16 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
         await ExecAsync("master", $"DROP LOGIN [{Reader}];");
     }
 
-    /// <summary>Câu truy vấn đang dùng: đọc thẳng bảng HIS (có dạng [dbo].[BANG], CSDL.dbo.BANG, CTE, tham số @From).</summary>
+    /// <summary>
+    /// Câu truy vấn đang dùng: đọc thẳng bảng HIS (có dạng [dbo].[BANG], CSDL.dbo.BANG, CTE, tham số @From). Câu lượt tiếp nhận
+    /// có tra theo họ tên kèm năm sinh (quyết định 126): script phải khai báo @FullName, @BirthYear khi chạy thử.
+    /// </summary>
     private Dictionary<string, string> CurrentQueries() => new()
     {
         ["PatientInfo__Query"] = "SELECT b.MA AS PatientCode, b.TEN AS FullName FROM dbo.BN b WHERE b.MA = @PatientCode OR b.CCCD = @CitizenId",
         ["PatientInfo__EncounterQuery"] =
             "SELECT t.ID FROM [dbo].[TN] t JOIN dbo.BN b ON b.MA = t.MA JOIN dbo.KHOA_CT c ON c.ID = t.ID "
-            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
+            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND (b.MA = @PatientCode OR (b.TEN = @FullName AND YEAR(b.NS) = @BirthYear))",
         ["PatientInfo__DepartmentQuery"] = $"WITH k AS (SELECT ID, TEN FROM {HisDb}.dbo.KHOA) SELECT k.ID, k.TEN FROM k",
     };
 
@@ -91,7 +94,7 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
         // @From không bị coi là mệnh đề FROM; [dbo].[TN] đổi sang view V_TN; KHOA_CT đổi sang view gán tay DS_KHOA_CHITIET.
         Assert.Equal(
             "SELECT t.ID FROM [dbo].[V_TN] t JOIN [dbo].[BN] b ON b.MA = t.MA JOIN [dbo].[DS_KHOA_CHITIET] c ON c.ID = t.ID "
-            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND b.MA = @PatientCode",
+            + "WHERE t.NGAY >= @From AND t.NGAY < @To AND (b.MA = @PatientCode OR (b.TEN = @FullName AND YEAR(b.NS) = @BirthYear))",
             result["EncounterQuery"]);
         // Tên CSDL HIS bị bỏ: view nằm trong CSDL chung. CTE "k" giữ nguyên.
         Assert.Equal("WITH k AS (SELECT ID, TEN FROM [dbo].[VW_KHOA]) SELECT k.ID, k.TEN FROM k", result["DepartmentQuery"]);

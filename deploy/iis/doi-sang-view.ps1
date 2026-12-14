@@ -106,6 +106,9 @@ function Test-TruyVan($cn, [string]$q) {
   if ($q -match '@CitizenId')   { [void]$cmd.Parameters.Add('@CitizenId',   [Data.SqlDbType]::NVarChar, 20); $cmd.Parameters['@CitizenId'].Value   = [DBNull]::Value }
   if ($q -match '@From')        { [void]$cmd.Parameters.Add('@From',        [Data.SqlDbType]::DateTime2);    $cmd.Parameters['@From'].Value        = [datetime]::Today }
   if ($q -match '@To')          { [void]$cmd.Parameters.Add('@To',          [Data.SqlDbType]::DateTime2);    $cmd.Parameters['@To'].Value          = [datetime]::Today.AddDays(1) }
+  # Tra luot tiep nhan theo ho ten kem nam sinh (quyet dinh 126): NULL nhu khi phan mem tra theo ma.
+  if ($q -match '@FullName')    { [void]$cmd.Parameters.Add('@FullName',    [Data.SqlDbType]::NVarChar, 100); $cmd.Parameters['@FullName'].Value  = [DBNull]::Value }
+  if ($q -match '@BirthYear')   { [void]$cmd.Parameters.Add('@BirthYear',   [Data.SqlDbType]::Int);           $cmd.Parameters['@BirthYear'].Value = [DBNull]::Value }
   try { $r = $cmd.ExecuteReader(); $n = 0; while ($r.Read()) { $n++ }; $r.Close(); "DAT ($n dong)" }
   catch { 'LOI - ' + $_.Exception.GetBaseException().Message }
 }

@@ -28,6 +28,9 @@ public sealed class PatientInfoOptions
     /// <c>@To</c> (đầu ngày <b>sau</b> ngày kết thúc: lọc <c>ThoiGian &gt;= @From AND ThoiGian &lt; @To</c>). Tên cột kết quả:
     /// EncounterNo (số tiếp nhận), ReceivedAt (thời gian tiếp nhận, giờ bệnh viện), Place (nơi tiếp nhận), ReceivedBy (người
     /// tiếp nhận). Để trống thì API không có chức năng tra lượt tiếp nhận.
+    /// Tùy chọn (quyết định 126): câu dùng thêm <c>@FullName</c> và <c>@BirthYear</c> (NULL khi tra theo mã hoặc CCCD) thì tra
+    /// được theo họ tên kèm năm sinh, để gợi ý lượt khi theo mã và CCCD không thấy; khi đó trả thêm cột PatientCode, FullName và
+    /// BirthYear (hoặc DateOfBirth), dòng không có họ tên, năm sinh khớp thì bị bỏ.
     /// </summary>
     public string? EncounterQuery { get; set; }
 
@@ -82,13 +85,21 @@ public sealed class PatientInfoOptions
 
     public bool HasEncounterQuery => !string.IsNullOrWhiteSpace(EncounterQuery);
 
-    /// <summary>Câu truy vấn lượt tiếp nhận (nếu đặt): một câu SELECT, dùng @From, @To và @PatientCode/@CitizenId.</summary>
+    /// <summary>
+    /// Câu truy vấn lượt tiếp nhận (nếu đặt): một câu SELECT, dùng @From, @To và @PatientCode/@CitizenId; dùng @FullName thì
+    /// phải dùng cả @BirthYear (không tra theo họ tên mà không lọc năm sinh).
+    /// </summary>
     public bool HasValidEncounterQuery =>
         !HasEncounterQuery
         || (IsSingleSelect(EncounterQuery, out var query)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase)
-            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase)));
+            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase))
+            && (!query.Contains("@FullName", StringComparison.OrdinalIgnoreCase) || query.Contains("@BirthYear", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Câu truy vấn lượt tiếp nhận có tra theo họ tên kèm năm sinh (quyết định 126).</summary>
+    public bool SupportsNameSearch =>
+        HasEncounterQuery && EncounterQuery!.Contains("@FullName", StringComparison.OrdinalIgnoreCase);
 
     public bool HasDailyStatisticsQuery => !string.IsNullOrWhiteSpace(DailyStatisticsQuery);
 

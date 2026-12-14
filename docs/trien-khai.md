@@ -331,8 +331,10 @@ Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL c�
 
 Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nhận, bác sĩ…) **bắt buộc chọn lượt tiếp nhận** của người bệnh trên HIS; số tiếp nhận, thời gian, nơi tiếp nhận và người tiếp nhận được in ở **chân mỗi trang PDF** để đối soát. Cần API thông tin người bệnh (mục 5.5) đang chạy. Bản phát hành có tính năng này kèm migration `AddConsentFormEncounter` (thêm 4 cột, 1 chỉ mục vào bảng phiếu): chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`.
 
+Từ quyết định 126, theo mã y tế và số CCCD không thấy lượt nào thì phần mềm **gợi ý** các lượt của người trùng **họ tên và năm sinh** để nhân viên đối chiếu rồi chọn. Phần này tùy chọn: cần câu truy vấn có thêm điều kiện họ tên (bước 2, 3) và `PatientInfoApi` bản từ gói có quyết định 126 (`cap-nhat-moi-truong.ps1` cập nhật luôn khi cài gói, mục 5.10; cài tay thì như mục 5.4 bước 5). Chưa sửa câu truy vấn thì không có gợi ý, mọi thứ khác như trước.
+
 1. **Quyền đọc**: cấp thêm `SELECT` cho `patientinfo_reader` trên bảng/view tiếp nhận và các bảng câu truy vấn nối thêm (phòng khám, nhân viên): xem phần *lượt tiếp nhận* cuối `deploy\sql\04-patientinfo-reader.sql`.
-2. **Câu truy vấn lượt tiếp nhận**: một câu `SELECT` trả **các lượt** của một người bệnh trong khoảng thời gian. Tham số: `@PatientCode` và/hoặc `@CitizenId` (như mục 5.5), `@From` (đầu ngày bắt đầu) và `@To` (đầu ngày **sau** ngày kết thúc). Lọc thời gian bằng `>= @From AND < @To`.
+2. **Câu truy vấn lượt tiếp nhận**: một câu `SELECT` trả **các lượt** của một người bệnh trong khoảng thời gian. Tham số: `@PatientCode` và/hoặc `@CitizenId` (như mục 5.5), `@From` (đầu ngày bắt đầu) và `@To` (đầu ngày **sau** ngày kết thúc). Lọc thời gian bằng `>= @From AND < @To`. Tùy chọn (quyết định 126): `@FullName` (họ tên, `nvarchar(100)`) và `@BirthYear` (năm sinh, `int`) để tra theo họ tên kèm năm sinh. Mỗi lần API chỉ đặt một cách tra, các tham số còn lại là `NULL`.
 
    | Tên sau `AS` | Ý nghĩa |
    |---|---|
@@ -340,31 +342,41 @@ Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nh�
    | `ReceivedAt` | Thời gian tiếp nhận, giờ bệnh viện (bắt buộc). Nhận `datetime` hoặc chữ `dd/MM/yyyy HH:mm[:ss]`, `yyyy-MM-dd HH:mm[:ss]`, `yyyyMMddHHmmss` |
    | `Place` | Nơi tiếp nhận (phòng khám, quầy, khoa) |
    | `ReceivedBy` | Người tiếp nhận: nhân viên đã tiếp nhận lượt đó trên HIS |
+   | `PatientCode` | (Khi tra theo họ tên) Mã người bệnh trên HIS, hiện trong bảng gợi ý để nhân viên đối chiếu |
+   | `FullName` | (Bắt buộc khi tra theo họ tên) Họ tên người bệnh trên HIS |
+   | `BirthYear` hoặc `DateOfBirth` | (Bắt buộc khi tra theo họ tên) Năm sinh (số), hoặc ngày sinh (`date`/`datetime`, chữ `dd/MM/yyyy`, `yyyy-MM-dd`, `yyyyMMdd`) để lấy năm |
 
-   Ví dụ (tên bảng/cột thay theo CSDL thật):
+   Ví dụ (tên bảng/cột thay theo CSDL thật; HIS lưu riêng năm sinh thì dùng cột đó thay cho `YEAR(bn.NgaySinh)`):
 
    ```sql
-   SELECT TOP 200 tn.SoTiepNhan AS EncounterNo, tn.ThoiGianTiepNhan AS ReceivedAt, pk.TenPhong AS Place, nv.HoTen AS ReceivedBy
+   SELECT TOP 200 tn.SoTiepNhan AS EncounterNo, tn.ThoiGianTiepNhan AS ReceivedAt, pk.TenPhong AS Place, nv.HoTen AS ReceivedBy,
+          bn.MaBN AS PatientCode, bn.HoTen AS FullName, YEAR(bn.NgaySinh) AS BirthYear
    FROM dbo.TiepNhan tn
    JOIN dbo.BenhNhan bn ON bn.MaBN = tn.MaBN
    LEFT JOIN dbo.DM_PhongKham pk ON pk.MaPhong = tn.MaPhong
    LEFT JOIN dbo.NhanVien nv ON nv.MaNV = tn.MaNVTiepNhan
-   WHERE (bn.MaBN = @PatientCode OR bn.SoCCCD = @CitizenId)
+   WHERE (bn.MaBN = @PatientCode OR bn.SoCCCD = @CitizenId
+          OR (bn.HoTen COLLATE Latin1_General_CI_AI = @FullName AND YEAR(bn.NgaySinh) = @BirthYear))
      AND tn.ThoiGianTiepNhan >= @From AND tn.ThoiGianTiepNhan < @To
    ORDER BY tn.ThoiGianTiepNhan DESC
    ```
 
-   Chạy thử trong SSMS với `DECLARE @PatientCode nvarchar(50) = N'…', @CitizenId nvarchar(20) = NULL, @From datetime2 = '2026-11-15', @To datetime2 = '2026-11-16';`. Câu thiếu `@From`, `@To` hoặc cả hai tham số người bệnh, có `;` giữa câu, hoặc không phải `SELECT`/`WITH` thì API dừng khi khởi động (HTTP 500.30). API trả tối đa 200 lượt, mới nhất trước.
+   Chạy thử trong SSMS với `DECLARE @PatientCode nvarchar(50) = N'…', @CitizenId nvarchar(20) = NULL, @FullName nvarchar(100) = NULL, @BirthYear int = NULL, @From datetime2 = '2026-11-15', @To datetime2 = '2026-11-16';`, rồi thử lại với `@PatientCode = NULL, @FullName = N'<họ tên>', @BirthYear = <năm sinh>`. Câu thiếu `@From`, `@To` hoặc cả hai tham số người bệnh, dùng `@FullName` mà không dùng `@BirthYear`, có `;` giữa câu, hoặc không phải `SELECT`/`WITH` thì API dừng khi khởi động (HTTP 500.30). API trả tối đa 200 lượt, mới nhất trước.
+
+   Về điều kiện họ tên: `COLLATE Latin1_General_CI_AI` để so không phân biệt hoa thường và dấu, HIS lưu tên không dấu vẫn khớp (collation `Vietnamese_CI_AI` không coi `đ` là `d`; collation có `_AS` phân biệt dấu). API lọc lại chặt hơn: bỏ khoảng trắng thừa, không phân biệt hoa thường; chỉ bỏ qua dấu khi một trong hai tên viết không dấu (`Nguyen Van Dung` khớp `Nguyễn Văn Dũng`, nhưng `Nguyễn Văn Dung` và `Nguyễn Văn Dũng` là hai tên khác nhau); năm sinh phải đúng. Dòng không có họ tên hoặc năm sinh thì không gợi ý. Không muốn gợi ý theo họ tên thì bỏ ba cột cuối và điều kiện `OR (…)`: API trả `501` khi được hỏi theo họ tên, phần mềm không gợi ý. Điều kiện có `COLLATE` không dùng được chỉ mục trên cột họ tên nên có thể chậm khi bảng tiếp nhận lớn: chạy thử với khoảng 30 ngày; `ConsentApi` chờ mỗi lần gọi tối đa `His__TimeoutSeconds` giây (mặc định 5).
 3. **Đặt biến** cho Application Pool `PatientInfoApi` (PowerShell Run as administrator; định nghĩa lại hàm `Set-PoolEnv` ở mục 5.5 bước 4 nếu mở cửa sổ mới):
 
    ```powershell
    $encounterQuery = @'
-   SELECT TOP 200 tn.SoTiepNhan AS EncounterNo, tn.ThoiGianTiepNhan AS ReceivedAt, pk.TenPhong AS Place, nv.HoTen AS ReceivedBy
+   SELECT TOP 200 tn.SoTiepNhan AS EncounterNo, tn.ThoiGianTiepNhan AS ReceivedAt, pk.TenPhong AS Place, nv.HoTen AS ReceivedBy,
+          bn.MaBN AS PatientCode, bn.HoTen AS FullName, YEAR(bn.NgaySinh) AS BirthYear
    FROM dbo.TiepNhan tn
    JOIN dbo.BenhNhan bn ON bn.MaBN = tn.MaBN
    LEFT JOIN dbo.DM_PhongKham pk ON pk.MaPhong = tn.MaPhong
    LEFT JOIN dbo.NhanVien nv ON nv.MaNV = tn.MaNVTiepNhan
-   WHERE (bn.MaBN = @PatientCode OR bn.SoCCCD = @CitizenId) AND tn.ThoiGianTiepNhan >= @From AND tn.ThoiGianTiepNhan < @To
+   WHERE (bn.MaBN = @PatientCode OR bn.SoCCCD = @CitizenId
+          OR (bn.HoTen COLLATE Latin1_General_CI_AI = @FullName AND YEAR(bn.NgaySinh) = @BirthYear))
+     AND tn.ThoiGianTiepNhan >= @From AND tn.ThoiGianTiepNhan < @To
    ORDER BY tn.ThoiGianTiepNhan DESC
    '@
    $encounterQuery = ($encounterQuery -replace '\s+', ' ').Trim()
@@ -386,8 +398,11 @@ Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nh�
    `(404)`: `PatientInfoApi` còn bản cũ, chưa có chức năng tra lượt tiếp nhận (thay thư mục như mục 5.4 bước 5). `(501)`: chưa đặt `PatientInfo__EncounterQuery`. `(400)`, `(503)`: như mục 5.5 bước 5. Số lượt bằng 0 dù người bệnh có lượt hôm nay: kiểm tra điều kiện ngày và cột thời gian trong câu truy vấn.
 
    Thử thêm theo CCCD (BTH-DOP tra theo CCCD khi hồ sơ chưa có mã y tế hoặc tra theo mã không thấy lượt, quyết định 125): trong lệnh trên thay `patientCode = '…'` bằng `citizenId = '<số CCCD 12 chữ số của người bệnh đó>'` rồi chạy lại. Số lượt phải bằng hoặc nhiều hơn khi tra theo mã (nhiều hơn khi HIS có nhiều mã y tế cùng một CCCD). Bằng 0 thì kiểm tra cột CCCD trong điều kiện `@CitizenId` của câu truy vấn.
+
+   Thử theo họ tên (khi câu truy vấn có `@FullName`, quyết định 126): thay `patientCode = '…'` bằng `fullName = '<họ tên người bệnh đó, gõ không dấu cũng được>'; birthYear = <năm sinh>` rồi chạy lại. Số lượt phải từ 1 trở lên, dòng in phải có `patientCode: True`, `fullName: True`, `birthYear: True`. Số lượt bằng 0: kiểm tra điều kiện họ tên, năm sinh và cột `FullName`, `BirthYear` của câu truy vấn. `(501)`: câu truy vấn chưa có `@FullName` (không có gợi ý theo họ tên). `(400)` khi tra theo họ tên: `PatientInfoApi` còn bản trước quyết định 126 (cài gói mới như mục 5.10, hoặc thay thư mục như mục 5.4 bước 5), hoặc năm sinh ngoài 1900–2100.
 5. **Bật**: quản trị vào *Quản trị → Cấu hình hệ thống*, thẻ **Gắn phiếu với lượt tiếp nhận (HIS)**, bật công tắc *Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu*. Có hiệu lực ngay, không cần khởi động lại; mỗi lần bật/tắt được ghi nhật ký hệ thống. Công tắc chỉ bật được khi `ConsentApi` đã cấu hình API thông tin người bệnh (mục 5.5 bước 6). Từ đó hộp **Ký xác nhận và hoàn tất** và **Xác nhận cả bộ** có bảng lượt tiếp nhận.
    - BTH-DOP tra lượt tiếp nhận theo **mã y tế** trong hồ sơ người bệnh; hồ sơ chưa có mã y tế, hoặc tra theo mã không thấy lượt nào trong khoảng ngày, thì gọi API thêm một lần theo **số CCCD** (quyết định 125; mỗi lần một tham số, `@PatientCode` hoặc `@CitizenId`). Người bệnh được HIS cấp mã y tế mới mà hồ sơ còn giữ mã cũ vẫn thấy lượt. Không phải sửa câu truy vấn (bước 2 đã dùng cả hai tham số). Mỗi lần gọi chờ tối đa `His__TimeoutSeconds` giây (mặc định 5) của `ConsentApi`. Lần tra theo mã lỗi thì báo không lấy được như trước, không tra theo CCCD. Hồ sơ cần có ít nhất một trong hai.
+   - Theo mã và CCCD không thấy lượt nào (hoặc hồ sơ không có cả hai), BTH-DOP gọi thêm một lần theo **họ tên và năm sinh** trong hồ sơ (quyết định 126, khi câu truy vấn có `@FullName`). Lượt tìm được hiện là **gợi ý**: hộp ký có cảnh báo vàng và cột *Người bệnh trên HIS* (họ tên, mã người bệnh, năm sinh trên HIS) để nhân viên đối chiếu trước khi chọn; không lượt nào được chọn sẵn. Lúc lưu, máy chủ tra lại theo cùng thứ tự. Ký hoàn tất bằng lượt gợi ý thì nhật ký `ConsentForms.Completed` ghi thêm `"encounterSuggestedByName":true`. Câu truy vấn chưa có `@FullName`, hoặc `PatientInfoApi` bản cũ, thì không có gợi ý (bảng trống như trước; nhật ký `ConsentApi` ghi một dòng thông tin); tra theo họ tên lỗi thì báo không lấy được như khi tra theo mã lỗi. Họ tên trong hồ sơ dài hơn 100 ký tự thì không tra theo họ tên.
    - **HIS hoặc API thông tin người bệnh lỗi:** nhân viên chưa hoàn tất được phiếu (phiếu vẫn chờ xác nhận, giữ chữ ký người bệnh). Quản trị **tắt công tắc** để nhân viên hoàn tất tiếp: trong hộp ký bấm *Thử lại* là ký được, không cần tải lại trang. Phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận. HIS ổn định thì bật lại.
 
 ### 5.7. Báo cáo điều dưỡng hằng ngày (quyết định 31)
@@ -1833,7 +1848,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 5. Tạo khoa/phòng và tài khoản thật; đăng nhập thử từng vai trò (menu chỉ hiện đúng chức năng).
 6. Trên điện thoại (mục 9a): quét QR CCCD bằng camera (cần HTTPS), lập một phiếu thử với người bệnh giả lập, ký, hoàn tất, xem PDF, rồi **thu hồi** phiếu thử (ghi lý do "kiểm tra triển khai").
 7. Kiosk (mục 9b): quét thử vài thẻ CCCD thật (họ tên có dấu đọc đúng), làm trọn một bộ phiếu với người bệnh giả lập, nhân viên tiếp đón **Xác nhận cả bộ**; nhập sai ngày sinh 5 lần thấy máy tạm khóa tra cứu; để yên 60 giây thấy màn hình tự về trang đầu.
-8. Lượt tiếp nhận (mục 5.6, nếu dùng): bật công tắc ở Cấu hình hệ thống; hoàn tất một phiếu thử của người bệnh có lượt tiếp nhận hôm nay trên HIS; danh sách đúng thời gian, nơi tiếp nhận; chân PDF có số tiếp nhận và người tiếp nhận; mở lại hộp ký phiếu khác của người bệnh đó thấy phiếu vừa gắn ở cột *Các phiếu đã gắn vào*. Tắt thử công tắc: hộp ký không còn bảng lượt. Thu hồi phiếu thử.
+8. Lượt tiếp nhận (mục 5.6, nếu dùng): bật công tắc ở Cấu hình hệ thống; hoàn tất một phiếu thử của người bệnh có lượt tiếp nhận hôm nay trên HIS; danh sách đúng thời gian, nơi tiếp nhận; chân PDF có số tiếp nhận và người tiếp nhận; mở lại hộp ký phiếu khác của người bệnh đó thấy phiếu vừa gắn ở cột *Các phiếu đã gắn vào*. Tắt thử công tắc: hộp ký không còn bảng lượt. Thu hồi phiếu thử. Nếu dùng gợi ý theo họ tên (quyết định 126): lập phiếu thử cho một hồ sơ thử không nhập mã y tế, số CCCD, chỉ có họ tên và năm sinh của một người có lượt tiếp nhận hôm nay trên HIS; hộp ký có cảnh báo *Gợi ý theo họ tên và năm sinh* và cột *Người bệnh trên HIS*; hoàn tất được với lượt gợi ý, rồi thu hồi phiếu thử.
 9. Báo cáo điều dưỡng (mục 5.7): Phòng Điều dưỡng cài khoa báo cáo và số giường; một điều dưỡng lập, lưu nháp, gửi báo cáo khoa mình (gửi xong thấy khóa); Phòng Điều dưỡng xem bảng tổng hợp, in PDF, xuất Excel, bấm **Trả lại khoa** một báo cáo thử kèm lý do (khoa thấy ai trả lại và lý do); giao khoa nhập số liệu HIS, một khoa được giao nhập thử ở trang Báo cáo của khoa và bảng tổng hợp hiện số đó kèm tên khoa; lấy số liệu HIS (nếu đã cài).
 10. Mã QR (mục 9a1): trên máy tính mở phần mềm bằng tên miền chính thức, bấm **Mã QR cho người bệnh** ở một phiếu thử; một điện thoại **bắt Wi-Fi dành cho người bệnh** quét mã, nhập ngày sinh, ký; màn hình nhân viên báo đã ký. Quét lại mã bằng điện thoại khác thấy bị từ chối. Thu hồi phiếu thử.
 11. Chạy sao lưu đầu tiên (CSDL + thư mục PDF) và **khôi phục thử** sang máy chủ thử nghiệm.
@@ -1856,6 +1871,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 | HTTP 500.30, nhật ký *.NET Runtime* ghi `Seed:AdminPassword … chưa đủ mạnh` | Mật khẩu tạm của `admin` không đạt quy tắc (10–128 ký tự, có chữ thường, chữ hoa, chữ số, ký tự đặc biệt, **không chứa `admin`**) | Đặt lại biến `Seed__AdminPassword`, rồi `Restart-WebAppPool ConsentApi`. Xem lỗi: `$e = Get-WinEvent -LogName Application -MaxEvents 50 \| Where-Object ProviderName -eq '.NET Runtime' \| Select-Object -First 1; ($e.Message -split "`r?`n")[0..14]` |
 | HTTP 500.30 ở `http://127.0.0.1:5081/health`, Event Log (*IIS AspNetCore Module V2*) ghi `failed to load coreclr … CLR worker thread exited prematurely` | API thông tin người bệnh dừng khi khởi động vì thiếu hoặc sai biến môi trường, thường là thiếu `PatientInfo__Query` | Xem tên các biến đã đặt (không in giá trị): `(Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "system.applicationHost/applicationPools/add[@name='PatientInfoApi']/environmentVariables/add").name`. Đặt lại biến còn thiếu như mục 5.5 bước 4, rồi `Restart-WebAppPool PatientInfoApi` |
 | Hộp ký báo *Không lấy được danh sách tiếp nhận từ HIS* | Site `PatientInfoApi` không chạy; chưa đặt `PatientInfo__EncounterQuery` (nhật ký `ConsentApi`: *trả mã 501 khi tra lượt tiếp nhận*); câu truy vấn lỗi hoặc CSDL HIS không truy cập được (mã 503, mã lỗi SQL trong Event Log) | Kiểm tra như mục 5.6 bước 4; sửa câu truy vấn hoặc quyền `SELECT`, `Restart-WebAppPool PatientInfoApi`. Trong lúc chờ sửa, quản trị tắt công tắc ở *Cấu hình hệ thống* để nhân viên hoàn tất tiếp (bấm *Thử lại* trong hộp ký) |
+| Không có gợi ý theo họ tên dù HIS có lượt của người trùng họ tên, năm sinh (quyết định 126) | Câu truy vấn chưa có `@FullName`, hoặc `PatientInfoApi` bản trước quyết định 126 (nhật ký `ConsentApi`: *chưa tra lượt tiếp nhận theo họ tên (mã 501)* hoặc *(mã 400)*); điều kiện họ tên của câu truy vấn phân biệt dấu (collation `_AS`); thiếu cột `FullName`, `BirthYear` (hoặc `DateOfBirth`); họ tên, năm sinh trong hồ sơ khác trên HIS (cả hai tên đều có dấu mà dấu khác nhau thì không khớp) | Cài gói mới (mục 5.10) hoặc thay thư mục `PatientInfoApi` (mục 5.4 bước 5); sửa câu truy vấn như mục 5.6 bước 2, 3; thử như mục 5.6 bước 4 (*Thử theo họ tên*) |
 | Công tắc *Bắt buộc chọn lượt tiếp nhận* ở Cấu hình hệ thống bị khóa (màu xám) | `ConsentApi` chưa cấu hình API thông tin người bệnh | Đặt `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` như mục 5.5 bước 6, rồi `Restart-WebAppPool ConsentApi` |
 | Tra cứu trả 503, hoặc màn hình báo "Chưa kết nối được hệ thống thông tin người bệnh" | API không truy vấn được CSDL bệnh viện, hoặc phần mềm phiếu không gọi được API | Xem Event Log: `Get-WinEvent -LogName Application -MaxEvents 100 \| Where-Object { $_.Message -like '*PatientInfo.Lookup*' -or $_.Message -like '*ApiPatientSource*' } \| Select-Object -First 3 \| Format-List TimeCreated, Message`. Mã lỗi SQL: `18456` sai tài khoản/mật khẩu, `208` sai tên bảng, `207` sai tên cột, `229` thiếu quyền `SELECT`, `53`/`-1` không tới được máy chủ SQL. *API thông tin người bệnh trả mã 401*: khóa của `ConsentApi` khác khóa của `PatientInfoApi` |
 | `/health/ready` trả 503 | Không kết nối được SQL Server | Kiểm tra chuỗi kết nối, tường lửa cổng 1433, chứng chỉ SQL (`TrustServerCertificate`) |

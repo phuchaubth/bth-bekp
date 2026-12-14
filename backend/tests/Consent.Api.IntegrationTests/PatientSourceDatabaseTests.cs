@@ -28,10 +28,12 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             CREATE TABLE dbo.G_TN (SOTN nvarchar(20), MA nvarchar(20), TG datetime2, NOI nvarchar(50));
             CREATE TABLE dbo.G_KHOA (MAKHOA nvarchar(20), TENKHOA nvarchar(100), HD bit);
             INSERT dbo.G_BN VALUES (N'BN-V-001', N'Trần Thị Thử (giả lập)', '1980-05-06', N'2', N'079180000777', N'Số 7 Đường Giả Lập'),
-                                   (N'BN-V-002', N'Lê Văn Mẫu (giả lập)', '1975-01-02', N'1', N'001075000888', NULL);
+                                   (N'BN-V-002', N'Lê Văn Mẫu (giả lập)', '1975-01-02', N'1', N'001075000888', NULL),
+                                   (N'BN-V-003', N'PHẠM THỊ GỢI Ý (GIẢ LẬP)', '1988-04-05', N'2', NULL, NULL);
             INSERT dbo.G_TN VALUES (N'TN-1', N'BN-V-001', '2026-12-01T08:00:00', N'Phòng khám 1'),
                                    (N'TN-2', N'BN-V-001', '2026-12-05T09:30:00', N'Phòng khám 2'),
-                                   (N'TN-0', N'BN-V-001', '2026-10-01T09:30:00', N'Ngoài khoảng ngày');
+                                   (N'TN-0', N'BN-V-001', '2026-10-01T09:30:00', N'Ngoài khoảng ngày'),
+                                   (N'TN-3', N'BN-V-003', '2026-12-03T10:15:00', N'Phòng khám 3');
             INSERT dbo.G_KHOA VALUES (N'K01', N'Khoa Khám bệnh', 1), (N'K09', N'Khoa Ngoại (giả lập)', 1), (N'K99', N'Khoa đã đóng', 0);
             """);
         await ExecAsync(Shared, $"""
@@ -66,16 +68,21 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             ApplicationIntent = ApplicationIntent.ReadOnly,
         }.ConnectionString;
 
-    private DatabaseApiFactory CreateFactory(string connectionString) => new(sql, new Dictionary<string, string?>
+    /// <summary>Câu truy vấn lượt tiếp nhận: theo mã, CCCD, hoặc họ tên kèm năm sinh (quyết định 126).</summary>
+    private const string EncounterQuery =
+        "SELECT t.SOTN AS EncounterNo, t.TG AS ReceivedAt, t.NOI AS Place, b.MA AS PatientCode, b.HOTEN AS FullName, b.NGAYSINH AS DateOfBirth "
+        + "FROM dbo.V_TN t JOIN dbo.V_BN b ON b.MA = t.MA "
+        + "WHERE (b.MA = @PatientCode OR b.SOCCCD = @CitizenId OR (b.HOTEN COLLATE Latin1_General_CI_AI = @FullName AND YEAR(b.NGAYSINH) = @BirthYear)) "
+        + "AND t.TG >= @From AND t.TG < @To";
+
+    private DatabaseApiFactory CreateFactory(string connectionString, string encounterQuery = EncounterQuery) => new(sql, new Dictionary<string, string?>
     {
         ["PatientSource:Provider"] = "Database",
         ["PatientSource:ConnectionString"] = connectionString,
         ["PatientSource:Query"] =
             "SELECT MA AS PatientCode, HOTEN AS FullName, NGAYSINH AS DateOfBirth, GT AS Gender, SOCCCD AS CitizenId, DIACHI AS PermanentAddress "
             + "FROM dbo.V_BN WHERE MA = @PatientCode OR SOCCCD = @CitizenId",
-        ["PatientSource:EncounterQuery"] =
-            "SELECT t.SOTN AS EncounterNo, t.TG AS ReceivedAt, t.NOI AS Place FROM dbo.V_TN t JOIN dbo.V_BN b ON b.MA = t.MA "
-            + "WHERE (b.MA = @PatientCode OR b.SOCCCD = @CitizenId) AND t.TG >= @From AND t.TG < @To",
+        ["PatientSource:EncounterQuery"] = encounterQuery,
         ["PatientSource:DailyStatisticsQuery"] =
             "SELECT 'outpatientVisits' AS Indicator, NULL AS DepartmentCode, COUNT(*) AS Value FROM dbo.V_TN WHERE TG >= @From AND TG < @To",
         ["PatientSource:DepartmentQuery"] = "SELECT MAKHOA AS Code, TENKHOA AS Name FROM dbo.V_KHOA",
@@ -113,6 +120,16 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         Assert.Equal(
             [("TN-2", new DateTime(2026, 12, 5, 9, 30, 0), "Phòng khám 2"), ("TN-1", new DateTime(2026, 12, 1, 8, 0, 0), "Phòng khám 1")],
             encounters.Encounters.Select(e => (e.EncounterNo, e.ReceivedAt, e.Place)));
+        Assert.All(encounters.Encounters, e => Assert.Null(e.Patient));
+
+        // Gợi ý theo họ tên kèm năm sinh (quyết định 126): HIS lưu chữ in hoa; lượt kèm mã, họ tên, năm sinh trên HIS.
+        var byName = await services.GetRequiredService<IEncounterSource>()
+            .FindByNameAsync("Phạm Thị Gợi Ý (giả lập)", 1988, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), CancellationToken.None);
+        Assert.Equal(EncounterSourceStatus.Found, byName.Status);
+        Assert.Equal(
+            new ExternalEncounter(
+                "TN-3", new DateTime(2026, 12, 3, 10, 15, 0), "Phòng khám 3", null, new ExternalEncounterPatient("BN-V-003", "PHẠM THỊ GỢI Ý (GIẢ LẬP)", 1988)),
+            Assert.Single(byName.Encounters));
 
         var statistics = await services.GetRequiredService<IDailyStatisticsSource>().GetAsync(new DateOnly(2026, 12, 5), CancellationToken.None);
         Assert.Equal(DailyStatisticsSourceStatus.Found, statistics.Status);
@@ -127,6 +144,23 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         var (syncStatus, sync) = await client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments/sync-his", admin);
         Assert.True(syncStatus == HttpStatusCode.OK, sync.ToString());
         Assert.Equal(2, sync.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task EncounterQueryWithoutTheName_CannotSuggestByName_ButStillSearchesByCode()
+    {
+        await using var factory = CreateFactory(
+            ReaderConnectionString(),
+            "SELECT t.SOTN AS EncounterNo, t.TG AS ReceivedAt FROM dbo.V_TN t JOIN dbo.V_BN b ON b.MA = t.MA "
+            + "WHERE (b.MA = @PatientCode OR b.SOCCCD = @CitizenId) AND t.TG >= @From AND t.TG < @To");
+        var source = factory.Services.GetRequiredService<IEncounterSource>();
+        var days = (From: new DateOnly(2026, 12, 1), To: new DateOnly(2026, 12, 5));
+
+        var byName = await source.FindByNameAsync("Phạm Thị Gợi Ý (giả lập)", 1988, days.From, days.To, CancellationToken.None);
+        var byCode = await source.FindAsync("BN-V-003", null, days.From, days.To, CancellationToken.None);
+
+        Assert.Equal(EncounterSourceStatus.NotSupported, byName.Status);
+        Assert.Equal(["TN-3"], byCode.Encounters.Select(e => e.EncounterNo));
     }
 
     [Fact]

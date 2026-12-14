@@ -53,7 +53,11 @@ public sealed class PatientSourceOptions
     /// <summary>Câu SELECT một người bệnh, tham số <c>@PatientCode</c>/<c>@CitizenId</c> (như <c>PatientInfo__Query</c>).</summary>
     public string? Query { get; set; }
 
-    /// <summary>Tùy chọn: lượt tiếp nhận, tham số <c>@PatientCode</c>/<c>@CitizenId</c>, <c>@From</c>, <c>@To</c>.</summary>
+    /// <summary>
+    /// Tùy chọn: lượt tiếp nhận, tham số <c>@PatientCode</c>/<c>@CitizenId</c>, <c>@From</c>, <c>@To</c>; dùng thêm
+    /// <c>@FullName</c>, <c>@BirthYear</c> (kèm cột PatientCode, FullName, BirthYear hoặc DateOfBirth) thì gợi ý được lượt theo
+    /// họ tên (quyết định 126), như <c>PatientInfo__EncounterQuery</c>.
+    /// </summary>
     public string? EncounterQuery { get; set; }
 
     /// <summary>Tùy chọn: số liệu trong ngày cho bảng tổng hợp điều dưỡng, tham số <c>@From</c>, <c>@To</c>.</summary>
@@ -95,7 +99,12 @@ public sealed class PatientSourceOptions
         || (IsSingleSelect(EncounterQuery, out var query)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase)
-            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase)));
+            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase))
+            && (!query.Contains("@FullName", StringComparison.OrdinalIgnoreCase) || query.Contains("@BirthYear", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Câu truy vấn lượt tiếp nhận có tra theo họ tên kèm năm sinh (quyết định 126).</summary>
+    public bool SupportsNameSearch =>
+        HasEncounterQuery && EncounterQuery!.Contains("@FullName", StringComparison.OrdinalIgnoreCase);
 
     public bool HasDailyStatisticsQuery => !string.IsNullOrWhiteSpace(DailyStatisticsQuery);
 

@@ -303,7 +303,7 @@ public sealed class ConsentSigningService(
     private async Task<Result<bool>> CompleteCoreAsync(
         ConsentForm form,
         StaffSignature signaturePng,
-        Func<CancellationToken, Task<Result<ConsentEncounter?>>> resolveEncounter,
+        Func<CancellationToken, Task<Result<ResolvedEncounter?>>> resolveEncounter,
         CancellationToken cancellationToken)
     {
         if (!form.CanComplete)
@@ -336,11 +336,13 @@ public sealed class ConsentSigningService(
             return SameConfirmer;
         }
 
-        var encounter = await resolveEncounter(cancellationToken).ConfigureAwait(false);
-        if (encounter.IsFailure)
+        var resolved = await resolveEncounter(cancellationToken).ConfigureAwait(false);
+        if (resolved.IsFailure)
         {
-            return encounter.Error!;
+            return resolved.Error!;
         }
+
+        var encounter = resolved.Value?.Encounter;
 
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản người xác nhận.");
@@ -348,16 +350,19 @@ public sealed class ConsentSigningService(
         var confirmation = new ConsentPdfConfirmation(
             user.FullName, user.Title, now.ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png);
         var document = await formService.BuildPdfDocumentAsync(form, confirmation, cancellationToken).ConfigureAwait(false);
-        var pdf = pdfRenderer.Render(document with { Encounter = encounter.Value ?? document.Encounter });
+        var pdf = pdfRenderer.Render(document with { Encounter = encounter ?? document.Encounter });
         var sha256 = ConsentFormService.Sha256(pdf);
         // Lưu file trước; nếu lưu CSDL thất bại thì chỉ còn một file thừa (không ảnh hưởng dữ liệu).
         var key = await documents.SaveAsync($"{form.FormNo}.pdf", pdf, cancellationToken).ConfigureAwait(false);
 
-        form.Complete(userId, user.FullName, user.Title, signaturePng.Png, key, sha256, pdf.LongLength, now, stepKeys, encounter.Value);
+        form.Complete(userId, user.FullName, user.Title, signaturePng.Png, key, sha256, pdf.LongLength, now, stepKeys, encounter);
+        // Lượt chọn từ danh sách gợi ý theo họ tên, năm sinh (quyết định 126) được đánh dấu trong nhật ký để tra soát về sau.
         formService.AddAudit(
             AuditActions.ConsentFormCompleted,
             form.Id,
-            JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter.Value?.Number }));
+            resolved.Value is { SuggestedByName: true }
+                ? JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number, encounterSuggestedByName = true })
+                : JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -570,7 +575,7 @@ public sealed class ConsentSigningService(
             }
         }
 
-        Result<ConsentEncounter?> encounter = (ConsentEncounter?)null;
+        Result<ResolvedEncounter?> encounter = (ResolvedEncounter?)null;
         if (plan.Exists(p => p.Complete))
         {
             encounter = await encounters.ResolveAsync(bundle[0].PatientId, request.EncounterNo, request.EncounterDate, cancellationToken)

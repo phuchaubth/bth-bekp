@@ -151,12 +151,26 @@ public sealed record EncounterFormDto(Guid Id, string FormNo, string TemplateNam
 /// <summary>Dòng đọc từ CSDL: phiếu đã gắn vào lượt tiếp nhận <paramref name="EncounterNo"/>.</summary>
 public sealed record EncounterFormRecord(string EncounterNo, Guid Id, string FormNo, string TemplateName, ConsentFormStatus Status);
 
+/// <summary>Mã người bệnh, họ tên và năm sinh trên HIS của một lượt gợi ý theo họ tên (quyết định 126), để đối chiếu.</summary>
+public sealed record EncounterHisPatientDto(string? PatientCode, string FullName, int BirthYear);
+
 /// <summary>Một lượt tiếp nhận để chọn khi ký hoàn tất, kèm các phiếu đã gắn vào lượt đó.</summary>
+/// <param name="HisPatient">Chỉ có khi danh sách là gợi ý theo họ tên (<see cref="EncounterListDto.SuggestedByName"/>).</param>
 public sealed record EncounterOptionDto(
-    string EncounterNo, DateTimeOffset ReceivedAt, string? Place, string? ReceivedBy, IReadOnlyList<EncounterFormDto> Forms);
+    string EncounterNo,
+    DateTimeOffset ReceivedAt,
+    string? Place,
+    string? ReceivedBy,
+    IReadOnlyList<EncounterFormDto> Forms,
+    EncounterHisPatientDto? HisPatient = null);
 
 /// <summary>Danh sách lượt tiếp nhận của người bệnh trong khoảng ngày, mới nhất trước.</summary>
-public sealed record EncounterListDto(DateOnly From, DateOnly To, IReadOnlyList<EncounterOptionDto> Items);
+/// <param name="SuggestedByName">
+/// Tra theo mã người bệnh và số CCCD không thấy lượt nào; các lượt là gợi ý theo họ tên kèm năm sinh trong hồ sơ (quyết định
+/// 126), nhân viên phải đối chiếu trước khi chọn.
+/// </param>
+public sealed record EncounterListDto(
+    DateOnly From, DateOnly To, IReadOnlyList<EncounterOptionDto> Items, bool SuggestedByName = false);
 
 /// <summary>Tham chiếu tới một phiếu khác (phiếu bị thay thế / phiếu thay thế).</summary>
 public sealed record ConsentFormRef(Guid Id, string FormNo);

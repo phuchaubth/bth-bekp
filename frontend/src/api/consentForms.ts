@@ -84,6 +84,15 @@ export interface ConsentFormEncounter {
 /** Một lượt tiếp nhận để chọn, kèm các phiếu đã gắn vào lượt đó. */
 export interface EncounterOption extends ConsentFormEncounter {
   forms: { id: string; formNo: string; templateName: string; status: ConsentFormStatus }[]
+  /** Mã, họ tên, năm sinh trên HIS: chỉ có khi danh sách là gợi ý theo họ tên (quyết định 126), để đối chiếu. */
+  hisPatient?: EncounterHisPatient | null
+}
+
+/** Người bệnh trên HIS của một lượt gợi ý theo họ tên và năm sinh. */
+export interface EncounterHisPatient {
+  patientCode: string | null
+  fullName: string
+  birthYear: number
 }
 
 /** Danh sách lượt tiếp nhận của người bệnh từ ngày đến ngày (yyyy-MM-dd), mới nhất trước. */
@@ -91,6 +100,11 @@ export interface EncounterList {
   from: string
   to: string
   items: EncounterOption[]
+  /**
+   * Theo mã người bệnh và số CCCD trong hồ sơ không thấy lượt nào: các lượt là gợi ý theo họ tên kèm năm sinh (quyết định
+   * 126), nhân viên phải đối chiếu trước khi chọn.
+   */
+  suggestedByName?: boolean
 }
 
 /** Khoảng ngày tra lượt tiếp nhận; bỏ trống là hôm nay (theo máy chủ). */
