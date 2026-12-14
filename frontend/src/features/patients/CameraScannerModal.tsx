@@ -1,5 +1,7 @@
-import { Alert, Modal, Typography } from 'antd'
+import { SwapOutlined } from '@ant-design/icons'
+import { Alert, Button, Modal, Typography } from 'antd'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { switchLabel, useCameraChoice } from './cameraChoice'
 import { cameraErrorName, canUseCamera } from './cameraSupport'
 import CameraTools from './CameraTools'
 import QrCameraView from './QrCameraView'
@@ -54,7 +56,10 @@ function cameraErrorMessage(error: unknown): string {
   return `Không mở được camera${name ? ` (${name})` : ''}. Hãy dùng máy quét 2D hoặc nhập tay.`
 }
 
-/** Quét mã QR trên CCCD bằng camera (ưu tiên camera sau trên máy tính bảng/điện thoại). Được tải khi cần. */
+/**
+ * Quét mã QR trên CCCD bằng camera (ưu tiên camera sau trên máy tính bảng/điện thoại). Máy có từ hai camera thì có nút đổi
+ * camera; camera đã chọn được nhớ trên máy cho mọi màn hình quét của nhân viên (quyết định 123). Được tải khi cần.
+ */
 export default function CameraScannerModal({
   onDetected,
   onClose,
@@ -66,6 +71,7 @@ export default function CameraScannerModal({
   const [error, setError] = useState<string | null>(() => (canUseCamera() ? null : INSECURE_CONNECTION))
   const [started, setStarted] = useState(false)
   const [track, setTrack] = useState<MediaStreamTrack | null>(null)
+  const camera = useCameraChoice('staff')
   // Camera đọc liên tục; mặc định chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó), quét liên tục thì chuyển mỗi mã một lần.
   const detected = useRef(false)
   const seen = useRef(new Set<string>())
@@ -79,11 +85,18 @@ export default function CameraScannerModal({
           <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 8, aspectRatio: '4 / 3', background: '#000' }}>
             <QrCameraView
               style={{ height: '100%' }}
+              deviceId={camera.deviceId}
               onStarted={(cameraTrack) => {
                 setStarted(true)
                 setTrack(cameraTrack)
+                camera.started(cameraTrack)
               }}
-              onError={(failure) => setError(cameraErrorMessage(failure))}
+              onError={(failure) => {
+                // Camera đã chọn không mở được: mở camera mặc định, không báo lỗi.
+                if (!camera.fallBack(failure)) {
+                  setError(cameraErrorMessage(failure))
+                }
+              }}
               onDetected={(text) => {
                 if (continuous) {
                   if (!seen.current.has(text)) {
@@ -101,7 +114,26 @@ export default function CameraScannerModal({
           <Typography.Paragraph type="secondary" role="status" style={{ marginTop: 12, marginBottom: 0 }}>
             {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
-          {track && <CameraTools track={track} />}
+          {track && (
+            <CameraTools
+              track={track}
+              extra={
+                camera.next && (
+                  <Button
+                    icon={<SwapOutlined />}
+                    onClick={() => {
+                      // Tắt camera đang chạy rồi mở camera đã chọn; đèn, phóng to tính lại theo camera mới.
+                      setStarted(false)
+                      setTrack(null)
+                      camera.switchCamera()
+                    }}
+                  >
+                    {switchLabel(camera.next)}
+                  </Button>
+                )
+              }
+            />
+          )}
           {footer}
         </>
       )}

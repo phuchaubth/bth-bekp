@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import { trackFacing } from './cameraChoice'
 import { focusContinuously, videoTrack } from './cameraTrack'
 import { CccdQrReader } from './cccdQrReader'
 import { nativeQrDetector } from './nativeQrDetector'
@@ -7,9 +8,12 @@ import { startNativeScan } from './nativeQrScanner'
 /** Mã còn trong khung hình thì camera đọc lại liên tục: chỉ báo lại cùng mã khi mã đã rời khung hình quá khoảng này. */
 const REPEAT_AFTER_MS = 2000
 
-/** Camera đang phát lên `video` là camera sau (máy tính bảng, điện thoại). Trình duyệt chỉ ghi `environment` cho camera sau. */
+/**
+ * Camera đang phát lên `video` là camera sau (máy tính bảng, điện thoại). Trình duyệt chỉ ghi `environment` cho camera sau;
+ * có máy không cho trình duyệt biết mặt camera thì đoán theo tên camera ("Microsoft Camera Rear").
+ */
 function isRearCamera(video: HTMLVideoElement): boolean {
-  return videoTrack(video)?.getSettings?.().facingMode === 'environment'
+  return trackFacing(videoTrack(video)) === 'environment'
 }
 
 export interface QrCameraViewProps {
@@ -24,6 +28,11 @@ export interface QrCameraViewProps {
   onError: (error: unknown) => void
   /** `environment`: ưu tiên camera sau (máy tính bảng, điện thoại). `user`: camera hướng về người dùng (kiosk). */
   facingMode?: 'environment' | 'user'
+  /**
+   * Camera người dùng đã chọn (mã camera của trình duyệt, quyết định 123): mở đúng camera này thay vì camera theo `facingMode`.
+   * Đổi giá trị thì tắt camera đang chạy rồi mở camera mới trên cùng khung hình.
+   */
+  deviceId?: string | null
   className?: string
   style?: CSSProperties
 }
@@ -43,6 +52,7 @@ export default function QrCameraView({
   onStarted,
   onError,
   facingMode = 'environment',
+  deviceId,
   className,
   style,
 }: QrCameraViewProps) {
@@ -73,7 +83,8 @@ export default function QrCameraView({
       }
     }
     // Xin độ phân giải cao (camera không có thì trình duyệt chọn mức gần nhất): mã QR trên thẻ có nhiều điểm ảnh hơn.
-    const constraints = { video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } } }
+    const camera = deviceId ? { deviceId: { exact: deviceId } } : { facingMode }
+    const constraints = { video: { ...camera, width: { ideal: 1920 }, height: { ideal: 1080 } } }
     // Quyết định 106: trình duyệt có bộ đọc QR riêng (Chrome Android) thì dùng bộ đó, không thì dùng thư viện.
     nativeQrDetector()
       .then((detector) =>
@@ -109,7 +120,7 @@ export default function QrCameraView({
       stopped = true
       stopCamera?.()
     }
-  }, [facingMode])
+  }, [facingMode, deviceId])
 
   return (
     <video

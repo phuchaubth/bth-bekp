@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Gender } from '../../api/patients'
 import { kioskApi, type KioskConfig, type KioskIdentity, type KioskIdentityRequest } from '../../api/kiosk'
+import { switchLabel, useCameraChoice } from '../patients/cameraChoice'
 import { cameraBlocked, cameraErrorName, canUseCamera, hasCamera } from '../patients/cameraSupport'
 import { citizenIdMismatch, isValidCitizenId } from '../patients/cccd'
 import { isUnreliableName, parseCccdQr } from '../patients/cccdQrParser'
@@ -158,6 +159,7 @@ export function StartScreen({ config, onChoose }: { config: KioskConfig; onChoos
  * Quét mã QR trên CCCD. Máy quét gắn dưới màn hình gõ nội dung như bàn phím rồi nhấn Enter vào một ô ẩn luôn giữ con trỏ.
  * Kiosk có camera thì hiện thêm khung hình camera và đọc mã từ camera; máy quét vẫn dùng được cùng lúc. Không có camera,
  * trình duyệt chặn camera, hoặc camera không mở được thì chỉ dùng máy quét. Chỉ đọc chữ trong mã QR, không lưu ảnh thẻ.
+ * Kiosk là máy tính bảng (có camera trước và sau) thì có nút đổi camera; camera đã chọn được nhớ trên máy (quyết định 123).
  */
 export function ScanScreen({
   onIdentified,
@@ -173,6 +175,7 @@ export function ScanScreen({
   const [raw, setRaw] = useState('')
   const [camera, setCamera] = useState<KioskCamera>(() => ({ state: canUseCamera() ? 'checking' : 'none' }))
   const { busy, error, setError, identify } = useIdentify(onIdentified)
+  const cameraChoice = useCameraChoice('kiosk')
   const refocus = () => window.setTimeout(() => input.current?.focus(), 0)
   const cameraShown = camera.state === 'checking' || camera.state === 'starting' || camera.state === 'on'
 
@@ -245,16 +248,36 @@ export function ScanScreen({
               <Suspense fallback={null}>
                 <QrCameraView
                   facingMode="user"
+                  deviceId={cameraChoice.deviceId}
                   onStarted={(track, video) => {
                     photo.attach(track, video)
                     setCamera({ state: 'on' })
+                    cameraChoice.started(track)
                   }}
-                  onError={(failure) => setCamera({ state: 'failed', reason: kioskCameraReason(failure) })}
+                  onError={(failure) => {
+                    // Camera đã chọn không mở được: mở camera mặc định của kiosk, không báo lỗi.
+                    if (!cameraChoice.fallBack(failure)) {
+                      setCamera({ state: 'failed', reason: kioskCameraReason(failure) })
+                    }
+                  }}
                   onDetected={(text) => submit(text, 'camera')}
                 />
               </Suspense>
             )}
             <span className="kiosk-camera-target" aria-hidden="true" />
+            {camera.state === 'on' && cameraChoice.next && (
+              <button
+                type="button"
+                className="kiosk-camera-switch"
+                disabled={busy || photo.phase !== 'idle'}
+                onClick={() => {
+                  setCamera({ state: 'starting' })
+                  cameraChoice.switchCamera()
+                }}
+              >
+                {switchLabel(cameraChoice.next)}
+              </button>
+            )}
             {typeof photo.phase === 'number' && (
               <div className="kiosk-photo-countdown" role="status" aria-live="assertive">
                 <span>{photo.phase}</span>

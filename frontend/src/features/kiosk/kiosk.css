@@ -471,6 +471,24 @@
   height: 100%;
 }
 
+/* Nút đổi camera trên khung hình (kiosk là máy tính bảng có camera trước và sau, quyết định 123); viết kèm lớp khung camera
+   để thắng quy tắc chung `.kiosk button` (chữ, màu kế thừa). */
+.kiosk-camera .kiosk-camera-switch {
+  position: absolute;
+  top: calc(var(--k) * 16);
+  right: calc(var(--k) * 16);
+  z-index: 1;
+  min-height: calc(var(--k) * 72);
+  padding: 0 calc(var(--k) * 28);
+  border: calc(var(--k) * 3) solid rgba(255, 255, 255, 0.85);
+  border-radius: calc(var(--k) * 36);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: calc(var(--k) * 24);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .kiosk-camera-target {
   position: absolute;
   top: 50%;
