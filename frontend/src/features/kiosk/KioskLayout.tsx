@@ -14,15 +14,24 @@ export function KioskHeader({
   onStaffHold?: () => void
 }) {
   const timer = useRef<number | null>(null)
-  const start = () => {
-    if (onStaffHold) {
-      timer.current = window.setTimeout(onStaffHold, STAFF_HOLD_MS)
-    }
-  }
   const cancel = () => {
     if (timer.current !== null) {
       window.clearTimeout(timer.current)
       timer.current = null
+    }
+  }
+  const start = () => {
+    // Ngón thứ hai chạm logo khi đang giữ (chạm hai ngón, bàn tay tì lên logo, chụm thu phóng) không phải nhân viên giữ: bỏ lượt
+    // giữ. Trước đây lượt giữ của ngón đầu vẫn chạy ngầm và mở hộp 3 giây sau khi mọi ngón đã nhấc.
+    if (timer.current !== null) {
+      cancel()
+      return
+    }
+    if (onStaffHold) {
+      timer.current = window.setTimeout(() => {
+        timer.current = null
+        onStaffHold()
+      }, STAFF_HOLD_MS)
     }
   }
   return (
@@ -33,6 +42,7 @@ export function KioskHeader({
         aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để chọn camera hoặc đăng xuất máy)"
         onPointerDown={start}
         onPointerUp={cancel}
+        onPointerCancel={cancel}
         onPointerLeave={cancel}
         onContextMenu={(e) => e.preventDefault()}
       >

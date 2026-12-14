@@ -241,8 +241,10 @@ export function KioskPage() {
     content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
   }
 
+  // Kiosk không dùng menu chuột phải của trình duyệt. Windows cảm ứng mở menu đó khi nhấc ngón sau lúc giữ lâu, đúng chỗ ngón nhấc:
+  // nhân viên giữ logo 3 giây thì chỗ đó đã là lớp phủ của hộp dành cho nhân viên (Quay lại, In, Kiểm tra phần tử… hiện đè kiosk).
   return (
-    <div className="kiosk" lang="vi">
+    <div className="kiosk" lang="vi" onContextMenu={(e) => e.preventDefault()}>
       <KioskHeader
         departmentName={config.data?.departmentName}
         onStaffHold={() => setStaffOpen(true)}
@@ -264,8 +266,11 @@ export function KioskPage() {
         </div>
       )}
       {staffOpen && (
+        // Chạm ra ngoài hộp không đóng hộp: iPad bấm thay khi nhấc ngón sau lúc giữ logo, cú bấm đó rơi vào lớp phủ vừa hiện ra
+        // và đóng hộp ngay. Đóng bằng nút Đóng, dấu X, phím Esc, hoặc tự đóng sau 60 giây không chạm.
         <Modal
           open
+          mask={{ closable: false }}
           title="Dành cho nhân viên"
           onCancel={() => setStaffOpen(false)}
           footer={[
