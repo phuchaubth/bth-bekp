@@ -38,10 +38,12 @@ public static class PdfFileNameRule
 
     private const string ForbiddenCharacters = "\\/:*?\"<>|";
 
+    private const string PatientCodeToken = "MaNguoiBenh";
+
     private static readonly Field[] Fields =
     [
         new("SoTiepNhan", "Số tiếp nhận (lượt tiếp nhận HIS gắn với phiếu)", "TN0001", "Phiếu chưa gắn lượt tiếp nhận.", v => v.EncounterNo),
-        new("MaNguoiBenh", "Mã y tế của người bệnh", "YT000123", "Hồ sơ người bệnh chưa có mã y tế.", v => v.PatientCode),
+        new(PatientCodeToken, "Mã y tế của người bệnh", "YT000123", "Hồ sơ người bệnh chưa có mã y tế.", v => v.PatientCode),
         new("SoPhieu", "Số phiếu", "PDT-2026-000123", "Phiếu chưa có số phiếu.", v => v.FormNo),
         new("MaMau", "Mã mẫu phiếu", "QT-KNGT-BM02", "Mẫu phiếu chưa có mã.", v => v.TemplateCode),
         new("MaKhoa", "Mã khoa", "KKB", "Khoa chưa có mã.", v => v.DepartmentCode),
@@ -117,6 +119,12 @@ public static class PdfFileNameRule
     /// </summary>
     public static string FolderName(string? templateCode) =>
         Finish(Clean(templateCode?.Trim() ?? string.Empty)) is { Length: > 0 } folder ? folder : "_";
+
+    /// <summary>
+    /// Quy tắc (không hợp lệ thì quy tắc mặc định) có dùng mã y tế của người bệnh không: có thì phiếu của hồ sơ chưa có mã không xuất
+    /// được cho tới khi điền mã (quyết định 127).
+    /// </summary>
+    public static bool UsesPatientCode(string rule) => SegmentsOrDefault(rule).Exists(s => s.Field?.Token == PatientCodeToken);
 
     /// <summary>Tên file mẫu của quy tắc (dùng giá trị mẫu của từng trường) để người cấu hình xem trước.</summary>
     public static string Example(string rule) =>

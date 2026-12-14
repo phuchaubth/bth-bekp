@@ -834,6 +834,7 @@ internal sealed class AppTestContext
     /// <summary>Xuất PDF phiếu đã ký ra thư mục theo quy tắc đặt tên (quyết định 113).</summary>
     public PdfExportService CreatePdfExportService() => new(
         CreateConsentFormService(),
+        CreateConsentEncounterService(),
         new InMemoryPdfExportRepository(Store),
         new InMemorySystemSettingRepository(Store),
         Documents,

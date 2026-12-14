@@ -6,8 +6,9 @@ using Microsoft.Extensions.Options;
 namespace PatientInfo.Api;
 
 /// <summary>
-/// Một lượt tiếp nhận người bệnh trên HIS (thời gian là giờ của bệnh viện). Tra theo họ tên (quyết định 126) thì kèm mã người
-/// bệnh, họ tên và năm sinh trên HIS để nhân viên đối chiếu; tra theo mã người bệnh hoặc số CCCD thì ba trường này để trống.
+/// Một lượt tiếp nhận người bệnh trên HIS (thời gian là giờ của bệnh viện), kèm mã người bệnh trên HIS của lượt (cột PatientCode):
+/// mọi cách tra từ quyết định 127, để BTH-DOP điền mã y tế cho hồ sơ chưa có mã. Tra theo họ tên (quyết định 126) thì kèm thêm
+/// họ tên và năm sinh trên HIS để nhân viên đối chiếu; tra theo mã người bệnh hoặc số CCCD thì hai trường này để trống.
 /// </summary>
 public sealed record EncounterDto(
     string EncounterNo,
@@ -66,7 +67,7 @@ public sealed class EncounterRepository(IOptions<PatientInfoOptions> options)
         }
 
         var kept = fullName is null
-            ? result.Select(e => e with { PatientCode = null, FullName = null, BirthYear = null })
+            ? result.Select(e => e with { FullName = null, BirthYear = null })
             : result.Where(e => e.BirthYear == birthYear && PersonName.SameName(e.FullName, fullName));
         return [.. kept.OrderByDescending(e => e.ReceivedAt).Take(PatientInfoProgram.MaxEncounters)];
     }

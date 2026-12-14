@@ -27,10 +27,11 @@ public sealed class PatientInfoOptions
     /// tham số <c>@PatientCode</c>, <c>@CitizenId</c> (tham số không dùng thì là NULL), <c>@From</c> (đầu ngày bắt đầu) và
     /// <c>@To</c> (đầu ngày <b>sau</b> ngày kết thúc: lọc <c>ThoiGian &gt;= @From AND ThoiGian &lt; @To</c>). Tên cột kết quả:
     /// EncounterNo (số tiếp nhận), ReceivedAt (thời gian tiếp nhận, giờ bệnh viện), Place (nơi tiếp nhận), ReceivedBy (người
-    /// tiếp nhận). Để trống thì API không có chức năng tra lượt tiếp nhận.
+    /// tiếp nhận), PatientCode (mã người bệnh trên HIS: trả cho mọi cách tra từ quyết định 127, để điền mã y tế cho hồ sơ chưa có
+    /// mã). Để trống thì API không có chức năng tra lượt tiếp nhận.
     /// Tùy chọn (quyết định 126): câu dùng thêm <c>@FullName</c> và <c>@BirthYear</c> (NULL khi tra theo mã hoặc CCCD) thì tra
-    /// được theo họ tên kèm năm sinh, để gợi ý lượt khi theo mã và CCCD không thấy; khi đó trả thêm cột PatientCode, FullName và
-    /// BirthYear (hoặc DateOfBirth), dòng không có họ tên, năm sinh khớp thì bị bỏ.
+    /// được theo họ tên kèm năm sinh, để gợi ý lượt khi theo mã và CCCD không thấy; khi đó trả thêm cột FullName và BirthYear
+    /// (hoặc DateOfBirth), dòng không có họ tên, năm sinh khớp thì bị bỏ.
     /// </summary>
     public string? EncounterQuery { get; set; }
 

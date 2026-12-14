@@ -46,7 +46,28 @@ export interface PdfExportItem {
   /** Nơi ghi file lần gần nhất, tính từ thư mục đã chọn: tên thư mục\mã mẫu\tên file. */
   lastExportedPath: string | null
   lastExportedByName: string | null
+  /**
+   * Phiếu đã gắn lượt tiếp nhận nhưng hồ sơ người bệnh chưa có mã y tế (quy tắc đặt tên cần mã, đã kết nối API thông tin người bệnh):
+   * trang tự gọi lấy mã người bệnh của lượt đó trên HIS rồi tải lại danh sách (quyết định 127).
+   */
+  canFillPatientCode: boolean
 }
+
+/** Lý do chưa lấy được mã y tế từ HIS cho một phiếu (quyết định 127). */
+export interface PdfPatientCodeProblem {
+  formId: string
+  problem: string
+}
+
+/** Kết quả lấy mã y tế từ HIS: số hồ sơ vừa điền mã, lý do của phiếu chưa lấy được; HIS không phản hồi thì máy chủ dừng tra. */
+export interface PdfPatientCodeFill {
+  updated: number
+  problems: PdfPatientCodeProblem[]
+  hisUnavailable: boolean
+}
+
+/** Số phiếu mỗi lần gửi lấy mã y tế từ HIS (máy chủ nhận tối đa 50). */
+export const PATIENT_CODE_FILL_BATCH = 20
 
 export interface PdfExportList {
   rule: string
@@ -107,6 +128,9 @@ export const pdfExportApi = {
       await mark()
     }
   },
+  /** Lấy mã y tế từ HIS cho hồ sơ chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127), tối đa 50 phiếu mỗi lần. */
+  fillPatientCodes: (formIds: string[]) =>
+    apiRequest<PdfPatientCodeFill>('/api/v1/exports/pdf/patient-codes', { method: 'POST', body: { formIds } }),
   rule: (signal?: AbortSignal) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { signal }),
   saveRule: (rule: string) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { method: 'PUT', body: { rule } }),
 }

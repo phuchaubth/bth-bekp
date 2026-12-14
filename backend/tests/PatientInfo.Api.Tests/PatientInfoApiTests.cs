@@ -240,10 +240,11 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
         Assert.Equal("Phòng khám 1", items[1].GetProperty("place").GetString());
         Assert.Equal("Người tiếp đón B (giả lập)", items[1].GetProperty("receivedBy").GetString());
         Assert.Equal(JsonValueKind.Null, items[0].GetProperty("receivedBy").ValueKind);
-        // Tra theo mã hoặc CCCD: không trả kèm mã, họ tên, năm sinh dù câu truy vấn có các cột này (chỉ dùng khi tra theo họ tên).
+        // Tra theo mã hoặc CCCD: trả kèm mã người bệnh trên HIS của lượt (quyết định 127), không trả họ tên, năm sinh dù câu truy vấn
+        // có các cột này (chỉ dùng khi tra theo họ tên).
         Assert.All(items, i => Assert.Equal(
-            (JsonValueKind.Null, JsonValueKind.Null, JsonValueKind.Null),
-            (i.GetProperty("patientCode").ValueKind, i.GetProperty("fullName").ValueKind, i.GetProperty("birthYear").ValueKind)));
+            ("BN-GL-001", JsonValueKind.Null, JsonValueKind.Null),
+            (i.GetProperty("patientCode").GetString(), i.GetProperty("fullName").ValueKind, i.GetProperty("birthYear").ValueKind)));
     }
 
     [Fact]
@@ -300,6 +301,11 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
 
         Assert.Equal(HttpStatusCode.OK, byIdStatus);
         Assert.Equal(["TN-GL-0005"], byId.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("encounterNo").GetString()).ToList());
+        // Tra theo CCCD: kèm mã người bệnh trên HIS của lượt (quyết định 127: BTH-DOP điền cho hồ sơ chưa có mã), không kèm họ tên.
+        var byIdItem = byId.GetProperty("items")[0];
+        Assert.Equal(
+            ("BN-GL-002", JsonValueKind.Null, JsonValueKind.Null),
+            (byIdItem.GetProperty("patientCode").GetString(), byIdItem.GetProperty("fullName").ValueKind, byIdItem.GetProperty("birthYear").ValueKind));
         Assert.Equal(HttpStatusCode.OK, rangeStatus);
         Assert.Equal(
             ["TN-GL-0004", "TN-GL-0003", "TN-GL-0002", "TN-GL-0001"],

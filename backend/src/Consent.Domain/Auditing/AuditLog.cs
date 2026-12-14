@@ -96,6 +96,12 @@ public static class AuditActions
 
     /// <summary>Tra cứu nguồn thông tin người bệnh bên ngoài (CSDL bệnh viện) theo mã người bệnh hoặc CCCD.</summary>
     public const string PatientSourceLookedUp = "Patients.SourceLookedUp";
+
+    /// <summary>
+    /// Hồ sơ chưa có mã y tế được điền mã người bệnh trên HIS của lượt tiếp nhận đã gắn vào phiếu (quyết định 127), lúc hoàn tất phiếu
+    /// hoặc lúc mở trang xuất PDF; chi tiết ghi mã, số tiếp nhận và lúc điền.
+    /// </summary>
+    public const string PatientCodeFilledFromHis = "Patients.CodeFilledFromHis";
     public const string ConsentFormViewed = "ConsentForms.Viewed";
 
     /// <summary>Phiếu mới được điền sẵn theo phiếu lần trước (quyết định 27); chi tiết ghi số phiếu nguồn.</summary>

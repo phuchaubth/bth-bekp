@@ -251,7 +251,8 @@ internal sealed partial class DatabaseEncounterSource(
                         x.At!.Value,
                         HisRow.Text(x.Row, "Place"),
                         HisRow.Text(x.Row, "ReceivedBy"),
-                        byName ? HisRow.EncounterPatient(x.Row) : null))
+                        byName ? HisRow.EncounterPatient(x.Row) : null,
+                        HisRow.Text(x.Row, "PatientCode")))
                     .Where(e => !byName || e.Patient is not null)
                     .OrderByDescending(e => e.ReceivedAt)
                     .Take(MaxEncounters),

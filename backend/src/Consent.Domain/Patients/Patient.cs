@@ -124,6 +124,29 @@ public sealed class Patient : Entity, IAuditableEntity
         HisVerifiedAtUtc = nowUtc;
     }
 
+    /// <summary>
+    /// Điền mã người bệnh trên HIS cho hồ sơ chưa có mã (quyết định 127): mã của lượt tiếp nhận đã gắn vào phiếu của người bệnh.
+    /// Hồ sơ đã có mã thì không ghi đè. Không đánh dấu đã đối chiếu HIS: chỉ có mã lấy từ lượt tiếp nhận, nhân thân chưa được
+    /// đối chiếu.
+    /// </summary>
+    public void FillPatientCodeFromHis(string patientCode, DateTimeOffset nowUtc)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(patientCode);
+        if (PatientCode is not null)
+        {
+            throw new DomainException("Hồ sơ người bệnh đã có mã y tế; không ghi đè bằng mã trên HIS.");
+        }
+
+        var code = patientCode.Trim();
+        if (code.Length > PatientCodeMaxLength)
+        {
+            throw new DomainException($"Mã y tế dài quá {PatientCodeMaxLength} ký tự.");
+        }
+
+        PatientCode = code;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public LegalRepresentative AddRepresentative(RepresentativeDetails details, DateTimeOffset nowUtc)
     {
         var representative = LegalRepresentative.Create(Id, details, nowUtc);

@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Consent.Application.Abstractions;
 using Consent.Application.Patients;
 using Consent.Application.Settings;
+using Consent.Domain.Auditing;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Patients;
 using Consent.Shared;
 using Microsoft.Extensions.Options;
 
@@ -15,6 +18,8 @@ namespace Consent.Application.ConsentForms;
 /// HIS được tra theo mã y tế; hồ sơ chưa có mã, hoặc tra theo mã không thấy lượt nào, thì tra theo số CCCD (quyết định 125).
 /// Theo mã và CCCD vẫn không thấy (hoặc hồ sơ chưa có cả hai) thì gợi ý các lượt theo họ tên kèm năm sinh trong hồ sơ (quyết
 /// định 126); danh sách gợi ý có đánh dấu và kèm mã, họ tên, năm sinh trên HIS để nhân viên đối chiếu trước khi chọn.
+/// Hồ sơ chưa có mã y tế thì được điền mã người bệnh trên HIS của lượt đã gắn (quyết định 127): lúc hoàn tất phiếu, và lúc mở
+/// trang xuất PDF cho phiếu đã gắn lượt từ trước.
 /// </summary>
 public sealed class ConsentEncounterService(
     ConsentFormService formService,
@@ -43,6 +48,9 @@ public sealed class ConsentEncounterService(
         "Hồ sơ người bệnh chưa có mã y tế hay số CCCD nên chưa tìm được lượt tiếp nhận. Hãy bổ sung hồ sơ rồi thử lại.");
 
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
+
+    /// <summary>Đã cấu hình API thông tin người bệnh: tra được HIS để lấy mã y tế của lượt đã gắn (quyết định 127).</summary>
+    internal bool CanLookUpHis => source.IsEnabled;
 
     public async Task<Result<EncounterListDto>> ListForFormAsync(Guid formId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
@@ -84,7 +92,110 @@ public sealed class ConsentEncounterService(
         return match is null
             ? Error.ValidationField("encounterNo", "Lượt tiếp nhận đã chọn không còn trên HIS hoặc không thuộc người bệnh này; hãy tải lại danh sách.")
             : new ResolvedEncounter(
-                new ConsentEncounter(match.EncounterNo, ToHospitalTime(match.ReceivedAt), match.Place, match.ReceivedBy), found.Value.ByName);
+                new ConsentEncounter(match.EncounterNo, ToHospitalTime(match.ReceivedAt), match.Place, match.ReceivedBy),
+                found.Value.ByName,
+                HisPatientCodeOf(match));
+    }
+
+    /// <summary>
+    /// Lúc hoàn tất phiếu (quyết định 127): hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn. Hồ sơ đã có mã
+    /// thì giữ nguyên; mã đã thuộc hồ sơ khác thì không điền. Chỉ đổi thực thể đang theo dõi, người gọi lưu cùng phiếu.
+    /// </summary>
+    internal async Task<PatientCodeFill> FillPatientCodeAsync(
+        Guid patientId, string hisPatientCode, string encounterNo, CancellationToken cancellationToken)
+    {
+        var patient = await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false);
+        return patient is null ? PatientCodeFill.NotFound
+            : patient.PatientCode is not null ? PatientCodeFill.AlreadyHasCode
+            : await FillAsync(patient, hisPatientCode, encounterNo, "complete", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Trang xuất PDF (quyết định 127): hồ sơ chưa có mã y tế mà phiếu đã gắn lượt tiếp nhận thì tra lại HIS để lấy mã người bệnh
+    /// của đúng các lượt đó. Lượt đã gắn tìm được theo số CCCD (quyết định 125) hoặc họ tên kèm năm sinh (quyết định 126) nên tra
+    /// lần lượt theo hai cách, mỗi ngày tiếp nhận một lần, mỗi lần có thời gian chờ riêng; chỉ nhận lượt có đúng số tiếp nhận đã
+    /// gắn trong đúng ngày đó (lượt tra theo họ tên còn phải đúng họ tên, năm sinh của hồ sơ). Các lượt mang cùng một mã thì điền mã
+    /// đó; mang mã khác nhau thì không điền. Chỉ đổi thực thể đang theo dõi, người gọi lưu.
+    /// </summary>
+    internal async Task<PatientCodeFill> FillPatientCodeFromHisAsync(
+        Guid patientId, IReadOnlyCollection<LinkedEncounter> linked, CancellationToken cancellationToken)
+    {
+        var patient = await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false);
+        if (patient is null)
+        {
+            return PatientCodeFill.NotFound;
+        }
+
+        if (patient.PatientCode is not null)
+        {
+            return PatientCodeFill.AlreadyHasCode;
+        }
+
+        var searches = new List<Func<DateOnly, CancellationToken, Task<EncounterSourceResult>>>();
+        if (patient.CitizenId is { } citizenId)
+        {
+            searches.Add((day, token) => source.FindAsync(null, citizenId, day, day, token));
+        }
+
+        var fullName = EncounterNameMatch.Normalize(patient.FullName);
+        var birthYear = patient.DateOfBirth.Year;
+        if (fullName is { Length: <= EncounterNameMatch.MaxLength })
+        {
+            // Như gợi ý theo họ tên (quyết định 126): chỉ nhận lượt mà người bệnh trên HIS đúng họ tên, năm sinh của hồ sơ.
+            searches.Add(async (day, token) =>
+            {
+                var found = await source.FindByNameAsync(fullName, birthYear, day, day, token).ConfigureAwait(false);
+                return found with { Encounters = [.. found.Encounters.Where(e => SamePerson(e, fullName, birthYear))] };
+            });
+        }
+
+        // Số tiếp nhận đã gắn (chưa tìm được mã) theo ngày tiếp nhận; mã tìm được kèm số tiếp nhận đầu tiên mang mã đó.
+        var pending = linked
+            .Select(l => (Number: l.EncounterNo.Trim(), Day: DateOnly.FromDateTime(l.ReceivedAt.ToOffset(ConsentFormService.VietnamOffset).DateTime)))
+            .Where(l => l.Number.Length > 0)
+            .Distinct()
+            .ToList();
+        var codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var search in searches)
+        {
+            foreach (var day in pending.Select(l => l.Day).Distinct().ToList())
+            {
+                var result = await SearchAsync(token => search(day, token), cancellationToken).ConfigureAwait(false);
+                if (result.Status == EncounterSourceStatus.Unavailable)
+                {
+                    return PatientCodeFill.Unavailable;
+                }
+
+                if (result.Status != EncounterSourceStatus.Found)
+                {
+                    // Chưa tra được theo cách này (ví dụ câu truy vấn chưa có @FullName): thử cách sau.
+                    break;
+                }
+
+                foreach (var encounter in result.Encounters)
+                {
+                    var index = pending.FindIndex(l => l.Day == day
+                        && string.Equals(l.Number, encounter.EncounterNo.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (index >= 0 && HisPatientCodeOf(encounter) is { } code)
+                    {
+                        codes.TryAdd(code, pending[index].Number);
+                        pending.RemoveAt(index);
+                    }
+                }
+            }
+
+            if (pending.Count == 0)
+            {
+                break;
+            }
+        }
+
+        return codes.Count switch
+        {
+            0 => PatientCodeFill.NotFound,
+            > 1 => PatientCodeFill.Conflicting,
+            _ => await FillAsync(patient, codes.Keys.Single(), codes.Values.Single(), "pdfExport", cancellationToken).ConfigureAwait(false),
+        };
     }
 
     private async Task<Result<EncounterListDto>> ListAsync(Guid patientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
@@ -172,7 +283,7 @@ public sealed class ConsentEncounterService(
 
         if (byName.Status == EncounterSourceStatus.Found
             && Attachable(byName.Encounters)
-                .Where(e => e.Patient is { } his && his.BirthYear == birthYear && EncounterNameMatch.Same(his.FullName, fullName))
+                .Where(e => SamePerson(e, fullName, birthYear))
                 .ToList() is { Count: > 0 } suggested)
         {
             return new EncounterLookup(suggested, ByName: true);
@@ -206,9 +317,41 @@ public sealed class ConsentEncounterService(
         }
     }
 
+    /// <summary>
+    /// Điền mã cho hồ sơ chưa có mã (người gọi đã kiểm tra) và ghi nhật ký. Mã rỗng hoặc quá dài coi như HIS không trả mã; mã đã
+    /// thuộc hồ sơ khác (có thể trùng hồ sơ) thì không điền.
+    /// </summary>
+    private async Task<PatientCodeFill> FillAsync(
+        Patient patient, string hisPatientCode, string encounterNo, string trigger, CancellationToken cancellationToken)
+    {
+        var code = hisPatientCode.Trim();
+        if (code.Length is 0 or > Patient.PatientCodeMaxLength)
+        {
+            return PatientCodeFill.NotFound;
+        }
+
+        if (await patients.PatientCodeExistsAsync(code, patient.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return PatientCodeFill.UsedByAnother;
+        }
+
+        patient.FillPatientCodeFromHis(code, clock.UtcNow);
+        formService.AddPatientAudit(
+            AuditActions.PatientCodeFilledFromHis, patient.Id, JsonSerializer.Serialize(new { patientCode = code, encounter = encounterNo, trigger }));
+        return PatientCodeFill.Filled;
+    }
+
+    /// <summary>Mã người bệnh trên HIS của lượt (nguồn cũ chỉ có trong <see cref="ExternalEncounter.Patient"/> khi tra theo họ tên).</summary>
+    private static string? HisPatientCodeOf(ExternalEncounter encounter) =>
+        (encounter.PatientCode ?? encounter.Patient?.PatientCode)?.Trim() is { Length: > 0 } code ? code : null;
+
     /// <summary>Số tiếp nhận quá dài (dữ liệu HIS bất thường) không gắn được vào phiếu: không đưa lên danh sách để chọn.</summary>
     private static List<ExternalEncounter> Attachable(IReadOnlyList<ExternalEncounter> encounters) =>
         [.. encounters.Where(e => e.EncounterNo.Trim() is { Length: > 0 and <= ConsentEncounter.NumberMaxLength })];
+
+    /// <summary>Người bệnh trên HIS của lượt tra theo họ tên đúng họ tên, năm sinh của hồ sơ (cùng quy tắc với API, quyết định 126).</summary>
+    private static bool SamePerson(ExternalEncounter encounter, string? fullName, int birthYear) =>
+        encounter.Patient is { } his && his.BirthYear == birthYear && EncounterNameMatch.Same(his.FullName, fullName);
 
     /// <summary>Giờ HIS là giờ bệnh viện (UTC+7, không có múi giờ trong CSDL).</summary>
     internal static DateTimeOffset ToHospitalTime(DateTime local) =>
@@ -218,5 +361,33 @@ public sealed class ConsentEncounterService(
     private sealed record EncounterLookup(IReadOnlyList<ExternalEncounter> Encounters, bool ByName);
 }
 
-/// <summary>Lượt tiếp nhận gắn khi hoàn tất, và lượt đó có được chọn từ danh sách gợi ý theo họ tên không (ghi nhật ký).</summary>
-internal sealed record ResolvedEncounter(ConsentEncounter Encounter, bool SuggestedByName);
+/// <summary>
+/// Lượt tiếp nhận gắn khi hoàn tất, lượt đó có được chọn từ danh sách gợi ý theo họ tên không (ghi nhật ký), và mã người bệnh trên
+/// HIS của lượt (quyết định 127: điền cho hồ sơ chưa có mã; null khi HIS không trả).
+/// </summary>
+internal sealed record ResolvedEncounter(ConsentEncounter Encounter, bool SuggestedByName, string? HisPatientCode = null);
+
+/// <summary>Lượt tiếp nhận đã gắn vào một phiếu: số tiếp nhận và thời gian tiếp nhận (giờ bệnh viện).</summary>
+internal sealed record LinkedEncounter(string EncounterNo, DateTimeOffset ReceivedAt);
+
+/// <summary>Kết quả điền mã y tế từ HIS cho hồ sơ người bệnh (quyết định 127).</summary>
+internal enum PatientCodeFill
+{
+    /// <summary>Đã điền (chưa lưu: người gọi lưu).</summary>
+    Filled,
+
+    /// <summary>Hồ sơ đã có mã: giữ nguyên, không tra HIS.</summary>
+    AlreadyHasCode,
+
+    /// <summary>Không thấy lượt đã gắn trên HIS, hoặc HIS không trả mã người bệnh của lượt.</summary>
+    NotFound,
+
+    /// <summary>Các lượt đã gắn mang mã người bệnh khác nhau trên HIS.</summary>
+    Conflicting,
+
+    /// <summary>Mã trên HIS đã thuộc một hồ sơ người bệnh khác.</summary>
+    UsedByAnother,
+
+    /// <summary>Không tra được HIS (lỗi, quá thời gian).</summary>
+    Unavailable,
+}

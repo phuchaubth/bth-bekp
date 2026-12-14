@@ -145,6 +145,7 @@ public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(
             ("CK-01", JsonValueKind.Null, 0),
             (item.GetProperty("folder").GetString(), item.GetProperty("lastExportedAtUtc").ValueKind, item.GetProperty("exportCount").GetInt32()));
+        Assert.False(item.GetProperty("canFillPatientCode").GetBoolean());
 
         using var file = await DownloadAsync(reporter, formId);
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
@@ -249,6 +250,30 @@ public sealed class PdfExportApiTests(SqlServerFixture sql) : IAsyncLifetime
             (2, @"PDF lần 2\CK-01\TN-XP-1-BN-XP-0001.pdf"),
             (ItemOf(all, formId).GetProperty("exportCount").GetInt32(), ItemOf(all, formId).GetProperty("lastExportedPath").GetString()));
         Assert.Equal(1, await ScalarAsync("SELECT COUNT(*) FROM ConsentFormPdfExports WHERE FormId = @id", formId));
+    }
+
+    [Fact]
+    public async Task PatientCodes_NeedTheExportPermission_OneToFiftyForms_AndAConnectedPatientInfoApi()
+    {
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var reporter = await LoginDemoAsync("baocao.demo");
+        const string Url = "/api/v1/exports/pdf/patient-codes";
+        var one = new { formIds = new[] { Guid.NewGuid() } };
+
+        var (forbidden, _) = await _client.SendJsonAsync(HttpMethod.Post, Url, receptionist, one);
+        var (none, noneBody) = await _client.SendJsonAsync(HttpMethod.Post, Url, reporter, new { formIds = Array.Empty<Guid>() });
+        var (tooMany, tooManyBody) = await _client.SendJsonAsync(
+            HttpMethod.Post, Url, reporter, new { formIds = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray() });
+        // Môi trường kiểm thử này không cấu hình API thông tin người bệnh: không tra được HIS.
+        var (disabled, disabledBody) = await _client.SendJsonAsync(HttpMethod.Post, Url, reporter, one);
+
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden);
+        Assert.Equal(HttpStatusCode.BadRequest, none);
+        Assert.True(noneBody.GetProperty("errors").TryGetProperty("formIds", out _), noneBody.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany);
+        Assert.True(tooManyBody.GetProperty("errors").TryGetProperty("formIds", out _), tooManyBody.ToString());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, disabled);
+        Assert.Equal("pdf_export.his_disabled", disabledBody.GetProperty("code").GetString());
     }
 
     [Fact]

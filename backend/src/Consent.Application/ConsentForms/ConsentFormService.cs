@@ -824,10 +824,13 @@ public sealed class ConsentFormService(
 
     private static Error InvalidStatus(string message) => Error.Conflict("consent_forms.invalid_status", message);
 
-    internal void AddAudit(string action, Guid formId, string? details = null)
-    {
-        var actor = new AuditActor(
-            currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
-        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, actor, nameof(ConsentForm), formId.ToString(), details));
-    }
+    internal void AddAudit(string action, Guid formId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(ConsentForm), formId.ToString(), details));
+
+    /// <summary>Nhật ký trên hồ sơ người bệnh do thao tác với phiếu gây ra (quyết định 127: điền mã y tế từ HIS).</summary>
+    internal void AddPatientAudit(string action, Guid patientId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(Patient), patientId.ToString(), details));
+
+    private AuditActor Actor() =>
+        new(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
 }

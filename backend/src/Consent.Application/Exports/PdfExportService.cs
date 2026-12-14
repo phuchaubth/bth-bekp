@@ -16,10 +16,12 @@ namespace Consent.Application.Exports;
 /// phiếu); trình duyệt ghi file vào thư mục người dùng chọn trên máy của họ, mỗi mẫu phiếu một thư mục con đặt tên theo mã mẫu, không
 /// ghi đè file đã có, rồi báo lại để máy chủ ghi nhận phiếu đã xuất (quyết định 114: lọc phiếu chưa xuất, cảnh báo khi xuất lại).
 /// Người dùng chỉ xuất được phiếu trong phạm vi khoa của mình như khi xem phiếu. PDF xuất ra được đóng watermark ghi người xuất và
-/// thời điểm xuất (quyết định 115); PDF đã ký lưu trên máy chủ giữ nguyên.
+/// thời điểm xuất (quyết định 115); PDF đã ký lưu trên máy chủ giữ nguyên. Phiếu đã gắn lượt tiếp nhận mà hồ sơ người bệnh chưa
+/// có mã y tế thì giao diện tự gọi lấy mã người bệnh của lượt đó trên HIS, điền vào hồ sơ để xuất được (quyết định 127).
 /// </summary>
 public sealed class PdfExportService(
     ConsentFormService formService,
+    ConsentEncounterService encounters,
     IPdfExportRepository exports,
     ISystemSettingRepository settings,
     IDocumentStore documents,
@@ -34,6 +36,9 @@ public sealed class PdfExportService(
 
     /// <summary>Khoảng ngày dài nhất.</summary>
     public const int MaxDays = 31;
+
+    /// <summary>Số phiếu tối đa mỗi lần lấy mã y tế từ HIS (giao diện gửi theo lô nhỏ hơn).</summary>
+    public const int MaxPatientCodeForms = 50;
 
     private static readonly Error NotFound = Error.NotFound("consent_forms.not_found", "Không tìm thấy phiếu.");
 
@@ -114,8 +119,61 @@ public sealed class PdfExportService(
                 currentUser.UserId,
                 MaxItems + 1),
             cancellationToken).ConfigureAwait(false);
-        var items = records.Take(MaxItems).Select(record => ToItem(record, rule)).ToList();
+        var canFill = encounters.CanLookUpHis && PdfFileNameRule.UsesPatientCode(rule);
+        var items = records.Take(MaxItems).Select(record => ToItem(record, rule, canFill)).ToList();
         return new PdfExportListDto(rule, from, to, items, records.Count > MaxItems, MaxItems);
+    }
+
+    /// <summary>
+    /// Lấy mã y tế từ HIS cho hồ sơ người bệnh chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127). Chỉ phiếu hoàn tất
+    /// trong phạm vi người dùng; phiếu khác, phiếu chưa gắn lượt, hồ sơ đã có mã thì bỏ qua. Mỗi người bệnh tra HIS theo các lượt
+    /// đã gắn của mình, điền được thì lưu ngay (người bệnh sau thấy mã đã dùng). HIS không phản hồi thì dừng, các phiếu còn lại báo
+    /// không lấy được.
+    /// </summary>
+    public async Task<Result<PdfPatientCodeFillDto>> FillPatientCodesAsync(FillPdfPatientCodesRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var formIds = request.FormIds?.Distinct().ToList() ?? [];
+        if (formIds.Count is 0 or > MaxPatientCodeForms)
+        {
+            return Error.ValidationField("formIds", $"Gửi từ 1 đến {MaxPatientCodeForms} phiếu mỗi lần.");
+        }
+
+        if (!encounters.CanLookUpHis)
+        {
+            return Error.BusinessRule(
+                "pdf_export.his_disabled", "Chưa kết nối API thông tin người bệnh nên không lấy được mã y tế từ HIS.");
+        }
+
+        var candidates = await exports.ListPatientCodeCandidatesAsync(
+            formIds,
+            currentUser.HasPermission(Permissions.ScopeAllDepartments),
+            currentUser.DepartmentIds,
+            currentUser.UserId,
+            cancellationToken).ConfigureAwait(false);
+        var updated = 0;
+        var unavailable = false;
+        var problems = new List<PdfPatientCodeProblemDto>();
+        foreach (var group in candidates.GroupBy(c => c.PatientId))
+        {
+            var outcome = unavailable
+                ? PatientCodeFill.Unavailable
+                : await encounters.FillPatientCodeFromHisAsync(
+                    group.Key, [.. group.Select(c => new LinkedEncounter(c.EncounterNo, c.EncounterReceivedAt))], cancellationToken)
+                    .ConfigureAwait(false);
+            if (outcome == PatientCodeFill.Filled)
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                updated++;
+            }
+            else if (ProblemOf(outcome) is { } problem)
+            {
+                unavailable |= outcome == PatientCodeFill.Unavailable;
+                problems.AddRange(group.Select(c => new PdfPatientCodeProblemDto(c.FormId, problem)));
+            }
+        }
+
+        return new PdfPatientCodeFillDto(updated, problems, unavailable);
     }
 
     /// <summary>
@@ -232,7 +290,21 @@ public sealed class PdfExportService(
         return Result.Success();
     }
 
-    private static PdfExportItemDto ToItem(PdfExportRecord record, string rule)
+    /// <summary>Lý do chưa lấy được mã y tế từ HIS, hiện trên dòng của phiếu; null khi không có gì để báo.</summary>
+    private static string? ProblemOf(PatientCodeFill outcome) => outcome switch
+    {
+        PatientCodeFill.NotFound =>
+            "Hồ sơ người bệnh chưa có mã y tế; HIS không trả mã người bệnh của lượt tiếp nhận đã gắn (tra theo số CCCD, họ tên và năm sinh trong hồ sơ). Hãy nhập mã y tế trong hồ sơ người bệnh.",
+        PatientCodeFill.Conflicting =>
+            "Hồ sơ người bệnh chưa có mã y tế; các lượt tiếp nhận đã gắn mang mã người bệnh khác nhau trên HIS. Hãy kiểm tra rồi nhập mã y tế trong hồ sơ người bệnh.",
+        PatientCodeFill.UsedByAnother =>
+            "Hồ sơ người bệnh chưa có mã y tế; mã người bệnh trên HIS của lượt tiếp nhận đã thuộc một hồ sơ khác (có thể trùng hồ sơ). Hãy kiểm tra hồ sơ người bệnh.",
+        PatientCodeFill.Unavailable =>
+            "Hồ sơ người bệnh chưa có mã y tế; chưa lấy được mã từ HIS (HIS không phản hồi). Bấm Tải lại sau ít phút.",
+        _ => null,
+    };
+
+    private static PdfExportItemDto ToItem(PdfExportRecord record, string rule, bool canFillPatientCode)
     {
         var name = record.SignedPdfSha256 is null
             ? new PdfFileName(null, "Phiếu chưa có PDF đã ký.")
@@ -254,7 +326,8 @@ public sealed class PdfExportService(
             record.LastExportedAtUtc,
             record.ExportCount,
             record.LastExportedPath,
-            record.LastExportedByName);
+            record.LastExportedByName,
+            canFillPatientCode && record.PatientCode is null && record.EncounterNo is not null && record.SignedPdfSha256 is not null);
     }
 
     private static PdfFileNameValues ValuesOf(PdfExportRecord record) =>

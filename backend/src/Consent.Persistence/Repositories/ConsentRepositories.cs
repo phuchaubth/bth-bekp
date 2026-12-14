@@ -43,6 +43,27 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
     public Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken) =>
         db.ConsentFormPdfExports.FirstOrDefaultAsync(x => x.FormId == formId, cancellationToken);
 
+    public async Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> formIds,
+        bool scopeAll,
+        IReadOnlyList<Guid> scopeDepartmentIds,
+        Guid? scopeUserId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(formIds);
+        var scope = new ConsentFormSearch(
+            ConsentFormStatus.Completed, null, null, null, null, null, null, 1, 1, scopeAll, scopeDepartmentIds, scopeUserId);
+        var ids = formIds.ToList();
+        return await (
+                from f in ConsentFormFilters.Apply(db, scope)
+                join p in db.Patients on f.PatientId equals p.Id
+                where ids.Contains(f.Id) && f.EncounterNo != null && f.EncounterReceivedAt != null && p.PatientCode == null
+                orderby f.CompletedAtUtc, f.FormNo
+                select new PdfPatientCodeCandidate(f.Id, f.PatientId, f.EncounterNo!, f.EncounterReceivedAt!.Value))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public void Add(ConsentFormPdfExport export) => db.ConsentFormPdfExports.Add(export);
 
     /// <summary>

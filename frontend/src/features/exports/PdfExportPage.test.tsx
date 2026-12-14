@@ -31,6 +31,7 @@ const item = async (n: number, overrides: Partial<PdfExportItem> = {}): Promise<
   exportCount: 0,
   lastExportedPath: null,
   lastExportedByName: null,
+  canFillPatientCode: false,
   ...overrides,
 })
 
@@ -358,6 +359,78 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ rule: '{Sai}' }, { rule: 'PDT_{SoPhieu}' }])
     // Tên file trong danh sách tính lại theo quy tắc mới.
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf')).toHaveLength(2))
+  })
+
+  it('phiếu đã gắn lượt tiếp nhận mà hồ sơ chưa có mã y tế: tự lấy mã trên HIS, tải lại danh sách, phiếu chưa lấy được hiện lý do (quyết định 127)', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    const before = [await item(1), await item(2, noCode), await item(3, noCode)]
+    // Sau khi lấy mã: phiếu 2 có mã y tế (đặt được tên file), phiếu 3 vẫn chưa.
+    const after = [before[0], await item(2), before[2]]
+    let filled = false
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list(before), {
+        'GET /api/v1/exports/pdf': () => json(list(filled ? after : before)),
+        'POST /api/v1/exports/pdf/patient-codes': () => {
+          filled = true
+          return json({
+            updated: 1,
+            problems: [{ formId: 'f-3', problem: 'Hồ sơ người bệnh chưa có mã y tế; các lượt tiếp nhận đã gắn mang mã người bệnh khác nhau trên HIS.' }],
+            hisUnavailable: false,
+          })
+        },
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+    const fills = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/exports/pdf/patient-codes').map((c) => c.body)
+
+    // Chỉ gửi các phiếu cần mã, một lần; xong thì báo, tải lại danh sách: phiếu 2 xuất được, phiếu 3 hiện lý do.
+    expect(await screen.findByText('Đã cập nhật mã y tế từ HIS cho 1 hồ sơ người bệnh.')).toBeInTheDocument()
+    expect(await screen.findByText('TN0002-YT0002.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Hồ sơ người bệnh chưa có mã y tế; các lượt tiếp nhận đã gắn mang mã người bệnh khác nhau trên HIS.')).toBeInTheDocument()
+    expect(screen.getByText(/2 phiếu xuất được/)).toBeInTheDocument()
+    expect(fills()).toEqual([{ formIds: ['f-2', 'f-3'] }])
+    expect(screen.queryByText(/Đang lấy mã y tế từ HIS/)).not.toBeInTheDocument()
+
+    // Danh sách tải lại không gửi lại phiếu đã thử; bấm Tải lại thì thử lại phiếu còn thiếu mã.
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf')).toHaveLength(2))
+    expect(fills()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: /Tải lại/ }))
+    await waitFor(() => expect(fills()).toEqual([{ formIds: ['f-2', 'f-3'] }, { formIds: ['f-3'] }]))
+  })
+
+  it('HIS không phản hồi: dừng gửi, các phiếu còn lại báo lý do; lỗi máy chủ thì báo, không gửi lại', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    const items = await Promise.all(Array.from({ length: 25 }, (_, i) => item(i + 1, noCode)))
+    const unavailable = 'Hồ sơ người bệnh chưa có mã y tế; chưa lấy được mã từ HIS (HIS không phản hồi). Bấm Tải lại sau ít phút.'
+    let failing = false
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list(items), {
+        'POST /api/v1/exports/pdf/patient-codes': (call: { body: unknown }) =>
+          failing
+            ? problem(500, 'Lỗi máy chủ (giả lập).')
+            : json({
+                updated: 0,
+                problems: (call.body as { formIds: string[] }).formIds.map((formId) => ({ formId, problem: unavailable })),
+                hisUnavailable: true,
+              }),
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+    const fills = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/exports/pdf/patient-codes').map((c) => c.body as { formIds: string[] })
+
+    // Lô đầu 20 phiếu; HIS không phản hồi nên không gửi 5 phiếu còn lại, mọi phiếu đều hiện lý do.
+    await waitFor(() => expect(screen.getAllByText(unavailable)).toHaveLength(25))
+    expect(fills().map((body) => body.formIds.length)).toEqual([20])
+    expect(screen.queryByText(/Đã cập nhật mã y tế/)).not.toBeInTheDocument()
+
+    // Tải lại: thử lại từ đầu; lỗi máy chủ thì báo lỗi, các phiếu giữ lý do của danh sách.
+    failing = true
+    await user.click(screen.getByRole('button', { name: /Tải lại/ }))
+    expect(await screen.findByText(/Chưa lấy được mã y tế từ HIS: Lỗi máy chủ \(giả lập\)\./)).toBeInTheDocument()
+    expect(fills().map((body) => body.formIds.length)).toEqual([20, 20])
+    await waitFor(() => expect(screen.getAllByText('Hồ sơ người bệnh chưa có mã y tế.')).toHaveLength(25))
   })
 
   it('tài khoản không có quyền xuất dữ liệu thấy trang 403', async () => {

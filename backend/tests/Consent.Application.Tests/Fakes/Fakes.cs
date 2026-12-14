@@ -442,9 +442,11 @@ internal sealed class StubEncounterSource : IEncounterSource
 
     public List<(string? PatientCode, string? CitizenId, DateOnly From, DateOnly To)> Calls { get; } = [];
 
-    public ExternalEncounter Add(string patientKey, string encounterNo, DateTime receivedAt, string? place = null, string? receivedBy = null)
+    /// <param name="hisPatientCode">Mã người bệnh trên HIS của lượt (quyết định 127); null như API bản cũ khi tra theo mã, CCCD.</param>
+    public ExternalEncounter Add(
+        string patientKey, string encounterNo, DateTime receivedAt, string? place = null, string? receivedBy = null, string? hisPatientCode = null)
     {
-        var encounter = new ExternalEncounter(encounterNo, receivedAt, place, receivedBy);
+        var encounter = new ExternalEncounter(encounterNo, receivedAt, place, receivedBy, PatientCode: hisPatientCode);
         if (!ByPatientKey.TryGetValue(patientKey, out var list))
         {
             ByPatientKey[patientKey] = list = [];
@@ -742,6 +744,26 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
         Task.FromResult(store.ConsentFormPdfExports.FirstOrDefault(x => x.FormId == formId));
 
     public void Add(ConsentFormPdfExport export) => store.ConsentFormPdfExports.Add(export);
+
+    public Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> formIds,
+        bool scopeAll,
+        IReadOnlyList<Guid> scopeDepartmentIds,
+        Guid? scopeUserId,
+        CancellationToken cancellationToken)
+    {
+        var scope = new ConsentFormSearch(
+            ConsentFormStatus.Completed, null, null, null, null, null, null, 1, 1, scopeAll, scopeDepartmentIds, scopeUserId);
+        return Task.FromResult<IReadOnlyList<PdfPatientCodeCandidate>>(
+        [
+            .. InMemoryConsentFormRepository.Filter(store, scope)
+                .Where(f => formIds.Contains(f.Id) && f.EncounterNo is not null && f.EncounterReceivedAt is not null)
+                .Where(f => store.Patients.Single(p => p.Id == f.PatientId).PatientCode is null)
+                .OrderBy(f => f.CompletedAtUtc)
+                .ThenBy(f => f.FormNo, StringComparer.Ordinal)
+                .Select(f => new PdfPatientCodeCandidate(f.Id, f.PatientId, f.EncounterNo!, f.EncounterReceivedAt!.Value)),
+        ]);
+    }
 
     private PdfExportRecord Record(ConsentForm form)
     {

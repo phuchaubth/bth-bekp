@@ -2,8 +2,18 @@ namespace Consent.Application.Abstractions;
 
 /// <summary>Một lượt tiếp nhận người bệnh trên HIS (quyết định 25). Thời gian là giờ của bệnh viện (UTC+7).</summary>
 /// <param name="Patient">Người bệnh của lượt trên HIS: chỉ có khi tra theo họ tên (quyết định 126), để nhân viên đối chiếu.</param>
+/// <param name="PatientCode">
+/// Mã người bệnh trên HIS của lượt, với mọi cách tra (quyết định 127): dùng để điền mã y tế cho hồ sơ chưa có mã khi phiếu gắn
+/// lượt này. Null khi câu truy vấn không trả cột PatientCode, hoặc API thông tin người bệnh bản trước quyết định 127 (bản đó chỉ
+/// trả mã khi tra theo họ tên).
+/// </param>
 public sealed record ExternalEncounter(
-    string EncounterNo, DateTime ReceivedAt, string? Place, string? ReceivedBy, ExternalEncounterPatient? Patient = null);
+    string EncounterNo,
+    DateTime ReceivedAt,
+    string? Place,
+    string? ReceivedBy,
+    ExternalEncounterPatient? Patient = null,
+    string? PatientCode = null);
 
 /// <summary>Mã người bệnh, họ tên và năm sinh trên HIS của một lượt tra theo họ tên (quyết định 126).</summary>
 public sealed record ExternalEncounterPatient(string? PatientCode, string FullName, int BirthYear);

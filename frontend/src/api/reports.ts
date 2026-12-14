@@ -251,6 +251,7 @@ export const auditActionLabels: Record<string, string> = {
   'Auth.PasswordChanged': 'Đổi mật khẩu',
   'Patients.Viewed': 'Xem hồ sơ người bệnh',
   'Patients.LookedUp': 'Tra cứu người bệnh theo CCCD',
+  'Patients.CodeFilledFromHis': 'Tự điền mã y tế theo lượt tiếp nhận trên HIS',
   'ConsentForms.Viewed': 'Xem phiếu',
   'ConsentForms.Inherited': 'Điền sẵn theo phiếu lần trước',
   'ConsentForms.PdfViewed': 'Tải PDF phiếu',

@@ -328,6 +328,17 @@ public interface IPdfExportRepository
     /// <summary>Bản ghi đã xuất của phiếu để cập nhật; null khi phiếu chưa xuất ra thư mục lần nào.</summary>
     Task<ConsentFormPdfExport?> GetExportAsync(Guid formId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Trong các phiếu đã cho: phiếu hoàn tất trong phạm vi người dùng, đã gắn lượt tiếp nhận, hồ sơ người bệnh chưa có mã y tế
+    /// (quyết định 127); theo thứ tự hoàn tất.
+    /// </summary>
+    Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> formIds,
+        bool scopeAll,
+        IReadOnlyList<Guid> scopeDepartmentIds,
+        Guid? scopeUserId,
+        CancellationToken cancellationToken);
+
     void Add(ConsentFormPdfExport export);
 }
 

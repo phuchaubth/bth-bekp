@@ -20,12 +20,13 @@ import {
   type TableColumnsType,
 } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
 import { useConsentTemplates } from '../../api/consentTemplates'
 import {
+  PATIENT_CODE_FILL_BATCH,
   pdfExportApi,
   pdfExportKeys,
   usePdfExportList,
@@ -63,6 +64,9 @@ const emptyTexts: Record<ExportedView, string> = {
   all: 'Không có phiếu hoàn tất trong khoảng ngày này.',
 }
 
+/** Lý do hiện trên các phiếu chưa gửi lấy mã y tế khi HIS không phản hồi (giống câu máy chủ trả cho phiếu cùng lần gửi). */
+const HisUnavailableProblem = 'Hồ sơ người bệnh chưa có mã y tế; chưa lấy được mã từ HIS (HIS không phản hồi). Bấm Tải lại sau ít phút.'
+
 /** Số phiếu tối đa liệt kê trong hộp xác nhận xuất lại. */
 const MaxListedReexports = 10
 
@@ -88,7 +92,9 @@ interface ExportRun {
  * Quyết định 113 (thay gửi PDF lên EMR của quyết định 111): xuất PDF phiếu đã ký ra một thư mục người dùng chọn, tên file theo quy
  * tắc cấu hình. Lọc phiếu hoàn tất theo ngày, mẫu, khoa; chọn thư mục rồi xuất hàng loạt. File đã có của cùng phiếu không ghi lại, tên
  * trùng với file khác thì thêm _2, _3… Quyết định 114: mỗi mẫu một thư mục con đặt tên theo mã mẫu; máy chủ ghi nhận phiếu đã xuất,
- * mặc định chỉ hiện phiếu chưa xuất; chọn cả phiếu đã xuất thì hỏi trước khi xuất lại.
+ * mặc định chỉ hiện phiếu chưa xuất; chọn cả phiếu đã xuất thì hỏi trước khi xuất lại. Quyết định 127: phiếu đã gắn lượt tiếp nhận mà hồ
+ * sơ người bệnh chưa có mã y tế thì trang tự lấy mã người bệnh của lượt đó trên HIS (mỗi phiếu một lần, bấm Tải lại để thử lại), xong
+ * thì tải lại danh sách; phiếu chưa lấy được hiện lý do.
  */
 export function PdfExportPage() {
   const { user, hasPermission } = useAuth()
@@ -107,6 +113,12 @@ export function PdfExportPage() {
   const [confirmingReexport, setConfirmingReexport] = useState(false)
   const [editingRule, setEditingRule] = useState(false)
   const stopRef = useRef(false)
+  // Quyết định 127: phiếu đã gửi lấy mã y tế (không gửi lại tới khi bấm Tải lại), các lần gửi chạy nối tiếp nhau.
+  const fillAttempted = useRef(new Set<string>())
+  const fillQueue = useRef(Promise.resolve())
+  const [fillRound, setFillRound] = useState(0)
+  const [filling, setFilling] = useState<ReadonlySet<string>>(() => new Set())
+  const [codeProblems, setCodeProblems] = useState<ReadonlyMap<string, string>>(() => new Map())
   const list = usePdfExportList(filter)
   const rule = usePdfFileNameRule()
   const supported = canPickFolder()
@@ -131,6 +143,54 @@ export function PdfExportPage() {
     }
     return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
   }, [items])
+
+  // Lấy mã y tế từ HIS theo từng lô; HIS không phản hồi thì dừng, các phiếu còn lại báo lý do. Điền được thì tải lại danh sách.
+  const fillPatientCodes = async (formIds: string[]) => {
+    setFilling((current) => new Set([...current, ...formIds]))
+    const problems = new Map<string, string>()
+    let updated = 0
+    try {
+      for (let start = 0; start < formIds.length; start += PATIENT_CODE_FILL_BATCH) {
+        const result = await pdfExportApi.fillPatientCodes(formIds.slice(start, start + PATIENT_CODE_FILL_BATCH))
+        updated += result.updated
+        for (const { formId, problem } of result.problems) {
+          problems.set(formId, problem)
+        }
+        if (result.hisUnavailable) {
+          for (const formId of formIds.slice(start + PATIENT_CODE_FILL_BATCH)) {
+            problems.set(formId, HisUnavailableProblem)
+          }
+          break
+        }
+      }
+    } catch (error) {
+      message.error(`Chưa lấy được mã y tế từ HIS: ${errorMessage(error)}`)
+    }
+    const sent = new Set(formIds)
+    setFilling((current) => new Set([...current].filter((formId) => !sent.has(formId))))
+    setCodeProblems((current) => new Map([...current, ...problems]))
+    if (updated > 0) {
+      message.success(`Đã cập nhật mã y tế từ HIS cho ${updated} hồ sơ người bệnh.`)
+      void queryClient.invalidateQueries({ queryKey: pdfExportKeys.lists() })
+    }
+  }
+
+  // Gửi lấy mã cho các phiếu cần mà chưa gửi; các lần gửi chạy nối tiếp nhau.
+  const fillPending = useEffectEvent(() => {
+    const pending = items.filter((item) => item.canFillPatientCode && !fillAttempted.current.has(item.formId)).map((item) => item.formId)
+    if (pending.length === 0) {
+      return
+    }
+    for (const formId of pending) {
+      fillAttempted.current.add(formId)
+    }
+    fillQueue.current = fillQueue.current.then(() => fillPatientCodes(pending))
+  })
+
+  // Mỗi khi có danh sách mới, hoặc bấm Tải lại (fillRound đổi).
+  useEffect(() => {
+    fillPending()
+  }, [items, fillRound])
 
   const changeFilter = (patch: Partial<PdfExportFilter>) => {
     setSelected(null)
@@ -226,11 +286,18 @@ export function PdfExportPage() {
               </Tooltip>
             )}
           </Flex>
+        ) : filling.has(item.formId) ? (
+          <Flex vertical align="start">
+            <Tag color="processing">Đang lấy mã y tế</Tag>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Đang lấy mã người bệnh của lượt tiếp nhận đã gắn trên HIS…
+            </Typography.Text>
+          </Flex>
         ) : (
           <Flex vertical align="start">
             <Tag color="warning">Không xuất được</Tag>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {item.problem}
+              {(item.canFillPatientCode && codeProblems.get(item.formId)) || item.problem}
             </Typography.Text>
           </Flex>
         ),
@@ -310,7 +377,8 @@ export function PdfExportPage() {
           Xuất PDF đã ký của các phiếu hoàn tất ra một thư mục trên máy (ví dụ thư mục để đưa vào hồ sơ bệnh án của HIS): mỗi mẫu phiếu một
           thư mục con đặt tên theo mã mẫu (tự tạo khi chưa có), tên file theo quy tắc đặt tên. Mặc định chỉ hiện phiếu chưa xuất; chọn cả
           phiếu đã xuất thì phần mềm hỏi lại trước khi xuất. Phiếu đã có trong thư mục từ lần xuất trước thì bỏ qua; tên trùng với file khác
-          thì thêm _2, _3… File cũ không bị ghi đè.
+          thì thêm _2, _3… File cũ không bị ghi đè. Phiếu đã gắn lượt tiếp nhận mà hồ sơ người bệnh chưa có mã y tế thì phần mềm tự lấy mã
+          người bệnh của lượt đó trên HIS rồi tải lại danh sách.
         </Typography.Paragraph>
         <Flex gap={8} wrap align="center" style={{ marginBottom: 16 }}>
           <Typography.Text>
@@ -379,11 +447,29 @@ export function PdfExportPage() {
               popupMatchSelectWidth={false}
             />
           )}
-          <Button icon={<ReloadOutlined />} loading={list.isFetching} onClick={() => void list.refetch()}>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={list.isFetching}
+            onClick={() => {
+              // Thử lấy mã y tế lại cho các phiếu chưa lấy được (trừ phiếu đang lấy).
+              fillAttempted.current = new Set(filling)
+              setCodeProblems(new Map())
+              setFillRound((round) => round + 1)
+              void list.refetch()
+            }}
+          >
             Tải lại
           </Button>
         </Flex>
         {list.isError && <Alert type="error" showIcon title={errorMessageWithDetails(list.error)} style={{ marginBottom: 16 }} />}
+        {filling.size > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            title={`Đang lấy mã y tế từ HIS cho ${filling.size} phiếu đã gắn lượt tiếp nhận nhưng hồ sơ người bệnh chưa có mã…`}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {data?.truncated && (
           <Alert
             type="info"

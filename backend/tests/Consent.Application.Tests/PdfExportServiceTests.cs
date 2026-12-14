@@ -153,8 +153,8 @@ public sealed class PdfExportServiceTests
             .ToList();
         var stub = new StubPdfExportRepository(records);
         var service = new PdfExportService(
-            s.Service, stub, new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents, new InMemoryUserRepository(s.Ctx.Store),
-            s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
+            s.Service, s.Ctx.CreateConsentEncounterService(), stub, new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
+            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(Exported: false), Ct)).Value;
 
@@ -419,7 +419,8 @@ public sealed class PdfExportServiceTests
                 s.Ctx.Clock.UtcNow, "TN-" + n, "ab"))
             .ToList();
         var service = new PdfExportService(
-            s.Service, new StubPdfExportRepository(records), new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
+            s.Service, s.Ctx.CreateConsentEncounterService(), new StubPdfExportRepository(records),
+            new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
             new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(), Ct)).Value;
@@ -445,6 +446,13 @@ public sealed class PdfExportServiceTests
             Task.FromResult<ConsentFormPdfExport?>(null);
 
         public void Add(ConsentFormPdfExport export) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+            IReadOnlyCollection<Guid> formIds,
+            bool scopeAll,
+            IReadOnlyList<Guid> scopeDepartmentIds,
+            Guid? scopeUserId,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
 

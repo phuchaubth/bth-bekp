@@ -79,7 +79,12 @@ internal sealed partial class ApiEncounterSource(PatientSourceHttp http, IOption
                 .. items
                     .Where(i => !string.IsNullOrWhiteSpace(i.EncounterNo) && i.ReceivedAt is not null)
                     .Select(i => new ExternalEncounter(
-                        i.EncounterNo!.Trim(), i.ReceivedAt!.Value, Clean(i.Place), Clean(i.ReceivedBy), byName ? PatientOf(i) : null))
+                        i.EncounterNo!.Trim(),
+                        i.ReceivedAt!.Value,
+                        Clean(i.Place),
+                        Clean(i.ReceivedBy),
+                        byName ? PatientOf(i) : null,
+                        Clean(i.PatientCode)))
                     .Where(e => !byName || e.Patient is not null)
                     .OrderByDescending(e => e.ReceivedAt),
             ];

@@ -343,6 +343,12 @@ public sealed class ConsentSigningService(
         }
 
         var encounter = resolved.Value?.Encounter;
+        // Hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn (quyết định 127); lưu cùng phiếu. PDF đã ký vẫn in
+        // thông tin người bệnh đóng băng lúc trình ký, không đổi nội dung người bệnh đã ký.
+        if (resolved.Value is { HisPatientCode: { } hisPatientCode, Encounter: { } attached })
+        {
+            await encounters.FillPatientCodeAsync(form.PatientId, hisPatientCode, attached.Number, cancellationToken).ConfigureAwait(false);
+        }
 
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản người xác nhận.");

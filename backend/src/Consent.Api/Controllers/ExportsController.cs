@@ -96,6 +96,16 @@ public sealed class ExportsController(ConsentFormExportService exports, PdfExpor
     public async Task<IActionResult> MarkPdfExported(Guid formId, MarkPdfExportedRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await pdfExports.MarkExportedAsync(formId, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>
+    /// Lấy mã y tế từ HIS cho hồ sơ người bệnh chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127): giao diện gửi tối
+    /// đa 50 phiếu mỗi lần (các phiếu có <c>canFillPatientCode</c> trong danh sách). Trả số hồ sơ vừa điền mã và lý do của phiếu chưa
+    /// lấy được. Thiếu hoặc quá 50 phiếu: <c>400</c>; chưa kết nối API thông tin người bệnh: <c>422</c>.
+    /// </summary>
+    [HttpPost("pdf/patient-codes")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> FillPdfPatientCodes(FillPdfPatientCodesRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await pdfExports.FillPatientCodesAsync(request, cancellationToken).ConfigureAwait(false));
+
     /// <summary>Lịch sử xuất của người dùng (người có quyền xem nhật ký thấy mọi lần xuất).</summary>
     [HttpGet]
     [HasPermission(Permissions.ExportsRun)]

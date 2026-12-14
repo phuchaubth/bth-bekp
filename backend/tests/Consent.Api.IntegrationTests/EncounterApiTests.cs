@@ -77,6 +77,13 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
         return form;
     }
 
+    /// <summary>Mã y tế hiện tại của người bệnh demo (CCCD giả lập 001085000001), đọc qua API như trên giao diện.</summary>
+    private async Task<string?> PatientCodeAsync(string token)
+    {
+        var (_, patients) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/patients?keyword=001085000001", token);
+        return patients.GetProperty("items")[0].GetProperty("patientCode").GetString();
+    }
+
     [Fact]
     public async Task Completing_RequiresPickingAnEncounterOfThePatient_ThenTheFormShowsIt()
     {
@@ -236,6 +243,8 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
         await connection.OpenAsync();
         await using var audit = new SqlCommand("SELECT Details FROM AuditLogs WHERE Action = 'ConsentForms.Completed'", connection);
         Assert.Contains("\"encounterSuggestedByName\":true", (string)(await audit.ExecuteScalarAsync())!, StringComparison.Ordinal);
+        // Hồ sơ demo chưa có mã y tế: nhận mã trên HIS của lượt vừa chọn (quyết định 127).
+        Assert.Equal("BN-GL-085", await PatientCodeAsync(receptionist));
 
         // API thông tin người bệnh bản cũ (chưa tra theo họ tên, trả 400): như trước quyết định 126, danh sách trống.
         _api.OldVersion = true;
@@ -245,6 +254,85 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.True(oldStatus == HttpStatusCode.OK, old.ToString());
         Assert.Equal(0, old.GetProperty("items").GetArrayLength());
         Assert.False(old.GetProperty("suggestedByName").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TheHisCodeOfTheChosenEncounter_FillsARecordWithoutOne_AndThePdfExportPageFillsFormsLinkedEarlier()
+    {
+        await SwitchAsync(true);
+        var receptionist = (await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword)).AccessToken!;
+        var reporter = (await _client.LoginAsync("baocao.demo", TestSettings.DemoPassword)).AccessToken!;
+        _api.HisPatientCode = "BN-GL-001";
+        var form = await PatientSignedBm02Async(receptionist);
+        var formId = form[(form.LastIndexOf('/') + 1)..];
+        var (_, list) = await _client.SendJsonAsync(HttpMethod.Get, $"{form}/encounters", receptionist);
+        var today = list.GetProperty("from").GetString()!;
+        var chosen = $"TN-{today.Replace("-", "", StringComparison.Ordinal)}-1";
+
+        var (completedStatus, completed) = await _client.SendJsonAsync(
+            HttpMethod.Post, $"{form}/complete", receptionist, new { image = Image(), encounterNo = chosen, encounterDate = today });
+
+        // Hoàn tất: hồ sơ chưa có mã nhận mã người bệnh trên HIS của lượt vừa chọn (tra theo CCCD), có ghi nhật ký.
+        Assert.True(completedStatus == HttpStatusCode.OK, completed.ToString());
+        Assert.Equal("BN-GL-001", await PatientCodeAsync(receptionist));
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        async Task<List<(string UserName, string Details)>> FilledAsync()
+        {
+            await using var command = new SqlCommand(
+                "SELECT UserName, Details FROM AuditLogs WHERE Action = 'Patients.CodeFilledFromHis' ORDER BY OccurredAtUtc", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            var rows = new List<(string, string)>();
+            while (await reader.ReadAsync())
+            {
+                rows.Add((reader.GetString(0), reader.GetString(1)));
+            }
+
+            return rows;
+        }
+
+        Assert.Equal(
+            ("tiepdon.demo", $"{{\"patientCode\":\"BN-GL-001\",\"encounter\":\"{chosen}\",\"trigger\":\"complete\"}}"),
+            Assert.Single(await FilledAsync()));
+
+        // Phiếu gắn lượt trước khi cập nhật (hồ sơ vẫn chưa có mã): danh sách xuất PDF báo chưa đặt được tên file và cho lấy mã.
+        await using (var clear = new SqlCommand("UPDATE Patients SET PatientCode = NULL WHERE PatientCode = 'BN-GL-001'", connection))
+        {
+            Assert.Equal(1, await clear.ExecuteNonQueryAsync());
+        }
+
+        var (beforeStatus, before) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/exports/pdf", reporter);
+        Assert.True(beforeStatus == HttpStatusCode.OK, before.ToString());
+        var waiting = before.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("formId").GetString() == formId);
+        Assert.Equal(
+            (JsonValueKind.Null, "Hồ sơ người bệnh chưa có mã y tế.", true),
+            (waiting.GetProperty("fileName").ValueKind, waiting.GetProperty("problem").GetString(), waiting.GetProperty("canFillPatientCode").GetBoolean()));
+
+        var requestsBefore = _api.Requests.Count;
+        var (fillStatus, fill) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/exports/pdf/patient-codes", reporter, new { formIds = new[] { formId } });
+
+        Assert.True(fillStatus == HttpStatusCode.OK, fill.ToString());
+        Assert.Equal(
+            (1, 0, false),
+            (fill.GetProperty("updated").GetInt32(), fill.GetProperty("problems").GetArrayLength(), fill.GetProperty("hisUnavailable").GetBoolean()));
+        // Một lần tra HIS theo CCCD cho ngày tiếp nhận của lượt đã gắn.
+        Assert.Equal(("001085000001", requestsBefore + 1), (_api.Requests[^1].CitizenId, _api.Requests.Count));
+        var (_, after) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/exports/pdf", reporter);
+        var ready = after.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("formId").GetString() == formId);
+        Assert.Equal(
+            ($"{chosen}-BN-GL-001.pdf", JsonValueKind.Null, false),
+            (ready.GetProperty("fileName").GetString(), ready.GetProperty("problem").ValueKind, ready.GetProperty("canFillPatientCode").GetBoolean()));
+        Assert.Equal(
+            ("baocao.demo", $"{{\"patientCode\":\"BN-GL-001\",\"encounter\":\"{chosen}\",\"trigger\":\"pdfExport\"}}"),
+            (await FilledAsync())[^1]);
+
+        // Đã có mã: gửi lại không tra HIS, không đổi gì.
+        var (againStatus, again) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/exports/pdf/patient-codes", reporter, new { formIds = new[] { formId } });
+        Assert.True(againStatus == HttpStatusCode.OK, again.ToString());
+        Assert.Equal((0, 0), (again.GetProperty("updated").GetInt32(), again.GetProperty("problems").GetArrayLength()));
+        Assert.Equal(requestsBefore + 1, _api.Requests.Count);
     }
 
     /// <summary>Ngày "hôm nay" giờ bệnh viện có thể lệch một ngày nếu test chạy đúng lúc nửa đêm.</summary>
@@ -272,6 +360,9 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
         public bool OldVersion { get; set; }
 
         public List<(string FullName, int BirthYear)> NameRequests { get; } = [];
+
+        /// <summary>Mã người bệnh trên HIS trả kèm các lượt tra theo CCCD (API thông tin người bệnh từ quyết định 127).</summary>
+        public string? HisPatientCode { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -306,8 +397,8 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
             for (var day = to; citizenId == "001085000001" && !NoneByCitizenId && day >= from && day >= to.AddDays(-30); day = day.AddDays(-1))
             {
                 var code = day.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-                items.Add(new { encounterNo = $"TN-{code}-2", receivedAt = day.ToDateTime(new TimeOnly(10, 45)), place = "Phòng khám 3", receivedBy = "Người tiếp đón B (giả lập)" });
-                items.Add(new { encounterNo = $"TN-{code}-1", receivedAt = day.ToDateTime(new TimeOnly(7, 30)), place = "Phòng khám 1", receivedBy = "Người tiếp đón A (giả lập)" });
+                items.Add(new { encounterNo = $"TN-{code}-2", receivedAt = day.ToDateTime(new TimeOnly(10, 45)), place = "Phòng khám 3", receivedBy = "Người tiếp đón B (giả lập)", patientCode = HisPatientCode });
+                items.Add(new { encounterNo = $"TN-{code}-1", receivedAt = day.ToDateTime(new TimeOnly(7, 30)), place = "Phòng khám 1", receivedBy = "Người tiếp đón A (giả lập)", patientCode = HisPatientCode });
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)

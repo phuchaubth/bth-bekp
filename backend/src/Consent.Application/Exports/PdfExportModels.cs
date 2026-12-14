@@ -52,6 +52,10 @@ public sealed record PdfExportRecord(
 /// <param name="ExportCount">Số lần đã xuất ra thư mục.</param>
 /// <param name="LastExportedPath">Nơi ghi file lần gần nhất, tính từ thư mục đã chọn (tên thư mục\mã mẫu\tên file).</param>
 /// <param name="LastExportedByName">Người xuất lần gần nhất.</param>
+/// <param name="CanFillPatientCode">
+/// Phiếu đã gắn lượt tiếp nhận nhưng hồ sơ người bệnh chưa có mã y tế mà quy tắc đặt tên cần, và đã kết nối API thông tin người
+/// bệnh: giao diện tự gọi lấy mã từ HIS (quyết định 127) rồi tải lại danh sách.
+/// </param>
 public sealed record PdfExportItemDto(
     Guid FormId,
     string FormNo,
@@ -69,7 +73,8 @@ public sealed record PdfExportItemDto(
     DateTimeOffset? LastExportedAtUtc,
     int ExportCount,
     string? LastExportedPath,
-    string? LastExportedByName);
+    string? LastExportedByName,
+    bool CanFillPatientCode = false);
 
 /// <param name="Rule">Quy tắc đặt tên đang dùng.</param>
 /// <param name="Truncated">Có nhiều hơn <paramref name="MaxItems"/> phiếu: chỉ trả các phiếu hoàn tất sớm nhất, thu hẹp khoảng ngày.</param>
@@ -100,3 +105,22 @@ public sealed record UpdatePdfFileNameRuleRequest(string? Rule);
 /// Nơi trình duyệt đã ghi file (hoặc thấy đúng file đó đã có), tính từ thư mục người dùng chọn: tên thư mục\mã mẫu\tên file.
 /// </param>
 public sealed record MarkPdfExportedRequest(string? Path);
+
+/// <summary>
+/// Lấy mã y tế từ HIS cho hồ sơ người bệnh chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127): giao diện gửi các phiếu
+/// có <see cref="PdfExportItemDto.CanFillPatientCode"/> theo lô.
+/// </summary>
+public sealed record FillPdfPatientCodesRequest(IReadOnlyList<Guid>? FormIds);
+
+/// <param name="Updated">Số hồ sơ người bệnh vừa được điền mã y tế.</param>
+/// <param name="Problems">Phiếu chưa lấy được mã, kèm lý do (hiện thay lý do không xuất được trong danh sách).</param>
+/// <param name="HisUnavailable">HIS không phản hồi: dừng tra, các phiếu còn lại báo không lấy được; giao diện không gửi lô sau.</param>
+public sealed record PdfPatientCodeFillDto(int Updated, IReadOnlyList<PdfPatientCodeProblemDto> Problems, bool HisUnavailable);
+
+public sealed record PdfPatientCodeProblemDto(Guid FormId, string Problem);
+
+/// <summary>
+/// Phiếu hoàn tất đã gắn lượt tiếp nhận, hồ sơ người bệnh chưa có mã y tế (đọc từ CSDL, trong phạm vi người dùng): số tiếp nhận và
+/// thời gian tiếp nhận để tra lại HIS (quyết định 127).
+/// </summary>
+public sealed record PdfPatientCodeCandidate(Guid FormId, Guid PatientId, string EncounterNo, DateTimeOffset EncounterReceivedAt);

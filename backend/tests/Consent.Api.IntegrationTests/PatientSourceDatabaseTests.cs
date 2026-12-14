@@ -121,6 +121,8 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             [("TN-2", new DateTime(2026, 12, 5, 9, 30, 0), "Phòng khám 2"), ("TN-1", new DateTime(2026, 12, 1, 8, 0, 0), "Phòng khám 1")],
             encounters.Encounters.Select(e => (e.EncounterNo, e.ReceivedAt, e.Place)));
         Assert.All(encounters.Encounters, e => Assert.Null(e.Patient));
+        // Quyết định 127: lượt kèm mã người bệnh trên HIS cả khi tra theo mã/CCCD (để điền cho hồ sơ chưa có mã).
+        Assert.All(encounters.Encounters, e => Assert.Equal("BN-V-001", e.PatientCode));
 
         // Gợi ý theo họ tên kèm năm sinh (quyết định 126): HIS lưu chữ in hoa; lượt kèm mã, họ tên, năm sinh trên HIS.
         var byName = await services.GetRequiredService<IEncounterSource>()
@@ -128,7 +130,12 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         Assert.Equal(EncounterSourceStatus.Found, byName.Status);
         Assert.Equal(
             new ExternalEncounter(
-                "TN-3", new DateTime(2026, 12, 3, 10, 15, 0), "Phòng khám 3", null, new ExternalEncounterPatient("BN-V-003", "PHẠM THỊ GỢI Ý (GIẢ LẬP)", 1988)),
+                "TN-3",
+                new DateTime(2026, 12, 3, 10, 15, 0),
+                "Phòng khám 3",
+                null,
+                new ExternalEncounterPatient("BN-V-003", "PHẠM THỊ GỢI Ý (GIẢ LẬP)", 1988),
+                PatientCode: "BN-V-003"),
             Assert.Single(byName.Encounters));
 
         var statistics = await services.GetRequiredService<IDailyStatisticsSource>().GetAsync(new DateOnly(2026, 12, 5), CancellationToken.None);
@@ -161,6 +168,8 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
 
         Assert.Equal(EncounterSourceStatus.NotSupported, byName.Status);
         Assert.Equal(["TN-3"], byCode.Encounters.Select(e => e.EncounterNo));
+        // Câu truy vấn không có cột PatientCode: vẫn gắn được lượt, chỉ không tự điền mã y tế (quyết định 127).
+        Assert.Null(Assert.Single(byCode.Encounters).PatientCode);
     }
 
     [Fact]
