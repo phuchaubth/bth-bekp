@@ -1,7 +1,7 @@
 import { SwapOutlined } from '@ant-design/icons'
 import { Alert, Button, Modal, Typography } from 'antd'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { switchLabel, useCameraChoice } from './cameraChoice'
+import { switchFailureMessage, switchLabel, useCameraChoice } from './cameraChoice'
 import { cameraErrorName, canUseCamera } from './cameraSupport'
 import CameraTools from './CameraTools'
 import QrCameraView from './QrCameraView'
@@ -72,6 +72,9 @@ export default function CameraScannerModal({
   const [started, setStarted] = useState(false)
   const [track, setTrack] = useState<MediaStreamTrack | null>(null)
   const camera = useCameraChoice('staff')
+  // Nút đổi camera tạm biến mất trong lúc mở camera mới: hiện lại thì trả con trỏ bàn phím về nút (người dùng bàn phím, trình đọc
+  // màn hình không bị mất chỗ).
+  const refocusSwitch = useRef(false)
   // Camera đọc liên tục; mặc định chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó), quét liên tục thì chuyển mỗi mã một lần.
   const detected = useRef(false)
   const seen = useRef(new Set<string>())
@@ -92,7 +95,7 @@ export default function CameraScannerModal({
                 camera.started(cameraTrack)
               }}
               onError={(failure) => {
-                // Camera đã chọn không mở được: mở camera mặc định, không báo lỗi.
+                // Camera đã chọn không mở được: mở camera khác thay (camera mặc định, hoặc camera đang dùng trước khi bấm đổi).
                 if (!camera.fallBack(failure)) {
                   setError(cameraErrorMessage(failure))
                 }
@@ -114,21 +117,31 @@ export default function CameraScannerModal({
           <Typography.Paragraph type="secondary" role="status" style={{ marginTop: 12, marginBottom: 0 }}>
             {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
+          {camera.failure && (
+            <Alert type="warning" showIcon style={{ marginTop: 12 }} title={switchFailureMessage(camera.failure)} />
+          )}
           {track && (
             <CameraTools
               track={track}
               extra={
                 camera.next && (
                   <Button
+                    ref={(button) => {
+                      if (button && refocusSwitch.current) {
+                        refocusSwitch.current = false
+                        button.focus()
+                      }
+                    }}
                     icon={<SwapOutlined />}
                     onClick={() => {
                       // Tắt camera đang chạy rồi mở camera đã chọn; đèn, phóng to tính lại theo camera mới.
+                      refocusSwitch.current = true
                       setStarted(false)
                       setTrack(null)
                       camera.switchCamera()
                     }}
                   >
-                    {switchLabel(camera.next)}
+                    {switchLabel(camera.next, camera.facing)}
                   </Button>
                 )
               }

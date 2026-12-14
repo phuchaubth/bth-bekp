@@ -1,5 +1,5 @@
 import './kiosk.css'
-import { Modal } from 'antd'
+import { Button, Modal, Typography } from 'antd'
 import { useCallback, useMemo, useState } from 'react'
 import type { FormLanguage } from '../../api/consentTemplates'
 import type { ConsentDecision } from '../../api/consentForms'
@@ -7,6 +7,7 @@ import { useKioskConfig, type KioskIdentity, type KioskIdentityRequest, type Kio
 import { useAuth } from '../../auth/authContext'
 import { DoneScreen, PreviousAnswersScreen, QuestionScreen, SignScreen } from './AnswerScreens'
 import { ConfirmScreen, LookupScreen, ManualScreen, ScanScreen, StartScreen, type IdentifyMethod } from './IdentifyScreens'
+import { KioskCameraSetting } from './KioskCameraSetting'
 import { KioskHeader, KioskSteps } from './KioskLayout'
 import { kioskQuestions, questionKey, type KioskAnswers, type KioskDecisions } from './kioskQuestions'
 import { kioskErrorMessage, useIdleReset } from './kioskSession'
@@ -59,7 +60,7 @@ const today = () => new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-
 /**
  * Kiosk cho người bệnh tự làm phiếu (quyết định 24), màn hình 32 inch dọc: nhận diện (quét CCCD, nhập mã y tế/CCCD kèm
  * ngày sinh, hoặc tự khai) → trả lời từng câu → ký một lần cho cả bộ → mời đến quầy. Máy dùng tài khoản vai trò Kiosk;
- * nhân viên giữ logo 3 giây để đăng xuất máy.
+ * nhân viên giữ logo 3 giây để chọn camera quét thẻ (quyết định 123) hoặc đăng xuất máy.
  */
 export function KioskPage() {
   const config = useKioskConfig()
@@ -67,6 +68,8 @@ export function KioskPage() {
   const [step, setStep] = useState<Step>('start')
   const [visit, setVisit] = useState<Visit>(EMPTY_VISIT)
   const [staffOpen, setStaffOpen] = useState(false)
+  // Nhân viên đổi camera lúc đang ở màn hình quét thẻ: mở lại màn hình quét để dùng ngay camera vừa chọn.
+  const [scanKey, setScanKey] = useState(0)
   // Ngôn ngữ hiển thị câu hỏi của mẫu có bản tiếng Anh (quyết định 104); lượt mới quay về tiếng Việt.
   const [language, setLanguage] = useState<FormLanguage>('vi')
 
@@ -152,7 +155,9 @@ export function KioskPage() {
   } else if (shown === 'start') {
     content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
   } else if (shown === 'scan') {
-    content = <ScanScreen onIdentified={identified} onBack={restart} photoAfterSeconds={config.data?.photoAfterSeconds} />
+    content = (
+      <ScanScreen key={scanKey} onIdentified={identified} onBack={restart} photoAfterSeconds={config.data?.photoAfterSeconds} />
+    )
   } else if (shown === 'lookup') {
     content = <LookupScreen onIdentified={identified} onBack={restart} />
   } else if (shown === 'manual') {
@@ -249,20 +254,33 @@ export function KioskPage() {
           Màn hình sẽ tự về trang đầu sau {secondsLeft} giây. Chạm vào màn hình để tiếp tục.
         </div>
       )}
-      <Modal
-        open={staffOpen}
-        title="Đăng xuất máy kiosk?"
-        okText="Đăng xuất"
-        cancelText="Hủy"
-        okButtonProps={{ danger: true }}
-        onOk={() => {
-          setStaffOpen(false)
-          void logout()
-        }}
-        onCancel={() => setStaffOpen(false)}
-      >
-        Dành cho nhân viên. Sau khi đăng xuất, cần đăng nhập lại tài khoản kiosk thì người bệnh mới dùng tiếp được.
-      </Modal>
+      {staffOpen && (
+        <Modal
+          open
+          title="Dành cho nhân viên"
+          onCancel={() => setStaffOpen(false)}
+          footer={[
+            <Button key="close" onClick={() => setStaffOpen(false)}>
+              Đóng
+            </Button>,
+            <Button
+              key="logout"
+              danger
+              onClick={() => {
+                setStaffOpen(false)
+                void logout()
+              }}
+            >
+              Đăng xuất máy kiosk
+            </Button>,
+          ]}
+        >
+          <KioskCameraSetting onChange={() => setScanKey((key) => key + 1)} />
+          <Typography.Paragraph>
+            Đăng xuất máy kiosk: sau khi đăng xuất, cần đăng nhập lại tài khoản kiosk thì người bệnh mới dùng tiếp được.
+          </Typography.Paragraph>
+        </Modal>
+      )}
     </div>
   )
 }

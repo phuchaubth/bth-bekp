@@ -185,6 +185,8 @@ describe('Đổi camera khi quét (màn hình nhân viên)', () => {
     expect(rear.video).toBe(camera.video)
     expect(within(dialog).getByRole('status')).toHaveTextContent('Đang mở camera…')
     expect(switchButton(dialog)).not.toBeInTheDocument()
+    // Chưa nhớ khi camera sau chưa bật được.
+    expect(savedCamera('staff')).toBeNull()
 
     await act(async () => rear.start())
     expect(rear.video.style.transform).toBe('')
@@ -202,18 +204,24 @@ describe('Đổi camera khi quét (màn hình nhân viên)', () => {
     })
   })
 
-  it('đổi camera rồi vẫn đọc mã như thường; đèn, phóng to theo camera mới', async () => {
+  it('đổi camera rồi vẫn đọc mã như thường; đèn, phóng to theo camera mới, không giữ của camera cũ', async () => {
     useDevices(TABLET)
     const { user, dialog, camera, onScan } = await openCamera()
-    await act(async () => camera.start('user'))
-    expect(within(dialog).queryByRole('button', { name: /Bật đèn/ })).not.toBeInTheDocument()
+    const abilities = { torch: true, zoom: { min: 1, max: 4 } }
+    await act(async () => camera.start('user', fakeTrack('user', abilities, { deviceId: 'cam-truoc', label: 'Front Camera' })))
+    await user.click(within(dialog).getByRole('button', { name: /Bật đèn/ }))
+    expect(await within(dialog).findByRole('button', { name: /Tắt đèn/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(dialog).getByText('2×'))
+    await waitFor(() => expect(within(dialog).getByRole('radio', { name: '2×' })).toBeChecked())
 
     await user.click(await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ }))
     await waitFor(() => expect(fakeCameras).toHaveLength(2))
-    const torch = fakeTrack('environment', { torch: true }, { deviceId: 'cam-sau', label: 'Back Camera' })
-    await act(async () => fakeCameras[1].start('environment', torch))
+    const rear = fakeTrack('environment', abilities, { deviceId: 'cam-sau', label: 'Back Camera' })
+    await act(async () => fakeCameras[1].start('environment', rear))
 
-    expect(within(dialog).getByRole('button', { name: /Bật đèn/ })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /Bật đèn/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(dialog).getByRole('radio', { name: '1×' })).toBeChecked()
+    expect(rear.applyConstraints).not.toHaveBeenCalled()
     act(() => fakeCameras[1].read(QR))
     expect(onScan).toHaveBeenCalledWith(QR)
   })
@@ -233,6 +241,110 @@ describe('Đổi camera khi quét (màn hình nhân viên)', () => {
 
     expect(fakeCameras[1].video.style.transform).toBe('')
     expect(await within(dialog).findByRole('button', { name: /Đổi sang camera trước/ })).toBeInTheDocument()
+  })
+
+  it('camera vừa chọn không mở được (đang bị ứng dụng khác dùng): mở lại camera đang dùng, báo, không nhớ, không đề nghị lại', async () => {
+    useDevices(TABLET)
+    const { user, dialog, camera } = await openCamera()
+    await act(async () => camera.start('user'))
+
+    await user.click(await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    await act(async () => fakeCameras[1].fail('NotReadableError'))
+
+    // Mở lại đúng như trước khi bấm (camera mặc định), không báo lỗi chặn cả hộp thoại.
+    await waitFor(() => expect(fakeCameras).toHaveLength(3))
+    expect(fakeCameras[2].constraints).toEqual({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Không mở được camera sau (camera đang được ứng dụng khác sử dụng). Máy dùng lại camera vừa dùng.',
+    )
+    await act(async () => fakeCameras[2].start('user'))
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Đưa mã QR ở mặt trước thẻ CCCD vào khung vuông')
+    await waitFor(() => expect(navigator.mediaDevices.enumerateDevices).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+    expect(switchButton(dialog)).not.toBeInTheDocument()
+    expect(savedCamera('staff')).toBeNull()
+
+    // Mở lại hộp thoại: vẫn camera mặc định; camera sau được đề nghị lại (có thể đã hết bận).
+    await user.click(closeButton(dialog))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Quét bằng camera/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(4))
+    expect(fakeCameras[3].constraints).toMatchObject({ video: { facingMode: 'environment' } })
+    await act(async () => fakeCameras[3].start('user'))
+    const reopened = screen.getByRole('dialog')
+    expect(await within(reopened).findByRole('button', { name: /Đổi sang camera sau/ })).toBeInTheDocument()
+    expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('camera đã chọn từ trước vẫn dùng được, camera vừa chọn không mở được: quay lại đúng camera đã chọn, vẫn nhớ camera đó', async () => {
+    useDevices(TABLET)
+    saveCamera('staff', 'cam-truoc')
+    const { user, dialog, camera } = await openCamera()
+    expect(camera.constraints).toMatchObject({ video: { deviceId: { exact: 'cam-truoc' } } })
+    await act(async () => camera.start())
+
+    await user.click(await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    await act(async () => fakeCameras[1].fail('AbortError'))
+
+    await waitFor(() => expect(fakeCameras).toHaveLength(3))
+    expect(fakeCameras[2].constraints).toMatchObject({ video: { deviceId: { exact: 'cam-truoc' } } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Không mở được camera sau (AbortError).')
+    await act(async () => fakeCameras[2].start())
+    expect(savedCamera('staff')).toBe('cam-truoc')
+  })
+
+  it('ba camera không rõ mặt, camera kế tiếp không mở được: nút chuyển sang camera còn lại', async () => {
+    useDevices([
+      { deviceId: 'cam-1', label: 'Integrated Webcam' },
+      { deviceId: 'cam-2', label: 'USB Document Camera' },
+      { deviceId: 'cam-3', label: 'USB2.0 HD UVC WebCam' },
+    ])
+    const { user, dialog, camera } = await openCamera()
+    await act(async () => camera.start())
+
+    await user.click(await within(dialog).findByRole('button', { name: /Đổi camera/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    expect(fakeCameras[1].constraints).toMatchObject({ video: { deviceId: { exact: 'cam-2' } } })
+    await act(async () => fakeCameras[1].fail('NotReadableError'))
+    await waitFor(() => expect(fakeCameras).toHaveLength(3))
+    await act(async () => fakeCameras[2].start())
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Không mở được camera vừa chọn')
+
+    await user.click(await within(dialog).findByRole('button', { name: /Đổi camera/ }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(4))
+    expect(fakeCameras[3].constraints).toMatchObject({ video: { deviceId: { exact: 'cam-3' } } })
+    // Bấm đổi camera lần nữa thì bỏ thông báo cũ.
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    await act(async () => fakeCameras[3].start())
+    expect(savedCamera('staff')).toBe('cam-3')
+  })
+
+  it('tên camera không nói mặt nào, Chrome cho biết qua getCapabilities: nút vẫn ghi Đổi sang camera sau', async () => {
+    useDevices([
+      { deviceId: 'cam-1', label: 'Integrated Camera', facingMode: 'user' },
+      { deviceId: 'cam-2', label: 'Integrated Camera 2', facingMode: 'environment' },
+    ])
+    const { dialog, camera } = await openCamera()
+    await act(async () => camera.start('user'))
+
+    expect(await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ })).toBeInTheDocument()
+  })
+
+  it('dùng bàn phím: đổi camera xong, con trỏ trở lại nút đổi camera', async () => {
+    useDevices(TABLET)
+    const { user, dialog, camera } = await openCamera()
+    await act(async () => camera.start('user'))
+    const button = await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ })
+    act(() => button.focus())
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    await act(async () => fakeCameras[1].start())
+
+    const back = await within(dialog).findByRole('button', { name: /Đổi sang camera trước/ })
+    expect(back).toHaveFocus()
   })
 
   it('máy chỉ có một camera: không có nút đổi camera', async () => {

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { KIOSK_STEPS } from './kioskSession'
 
-/** Giữ logo lâu (giây) để mở hộp đăng xuất dành cho nhân viên. */
+/** Giữ logo lâu (mili giây) để mở hộp dành cho nhân viên: chọn camera quét thẻ, đăng xuất máy. */
 const STAFF_HOLD_MS = 3000
 
 export function KioskHeader({
@@ -30,7 +30,7 @@ export function KioskHeader({
       <button
         type="button"
         className="kiosk-logo"
-        aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để đăng xuất máy)"
+        aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để chọn camera hoặc đăng xuất máy)"
         onPointerDown={start}
         onPointerUp={cancel}
         onPointerLeave={cancel}
