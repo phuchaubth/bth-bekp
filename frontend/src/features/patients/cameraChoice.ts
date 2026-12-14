@@ -3,8 +3,9 @@ import { useRef, useState } from 'react'
 /**
  * Chọn camera để quét mã QR (quyết định 123). Máy tính bảng, điện thoại có camera trước và camera sau, nhưng trình duyệt
  * không phải lúc nào cũng mở đúng camera màn hình muốn (camera sau cho nhân viên, camera trước cho kiosk): có máy không cho
- * trình duyệt biết camera nào ở mặt nào. Người dùng bấm nút "Đổi camera" để chuyển; lựa chọn được nhớ trên trình duyệt của
- * chính máy đó (không gửi lên máy chủ), riêng cho màn hình nhân viên và cho kiosk.
+ * trình duyệt biết camera nào ở mặt nào. Nhân viên bấm nút "Đổi camera" trong hộp thoại quét; kiosk thì nhân viên chọn camera
+ * trong hộp dành cho nhân viên (giữ logo 3 giây), người bệnh không đổi được. Lựa chọn được nhớ trên trình duyệt của chính máy
+ * đó (không gửi lên máy chủ), riêng cho màn hình nhân viên và cho kiosk.
  */
 
 /** `user`: camera trước (hướng về người dùng). `environment`: camera sau. */
@@ -112,40 +113,107 @@ export async function listCameras(): Promise<CameraOption[]> {
   return cameras
 }
 
+// Ống kính phụ: góc siêu rộng, tele, macro, đo chiều sâu, hồng ngoại (camera nhận diện khuôn mặt của Windows). Ống kính phụ
+// thường không lấy nét gần, không đọc được mã QR nhỏ trên thẻ ở khoảng một gang tay. Chỉ "Wide" hay "Ultra" đứng riêng là tên
+// webcam thường ("HP Wide Vision HD Camera", "4K Ultra HD Webcam"), không phải ống kính phụ.
+const AUXILIARY_LABEL = /\b(ultra[\s-]?wide|tele|telephoto|macro|depth|tof|infrared|ir)\b/i
+// Chrome trên Android đặt tên "camera2 0, facing back": số nhỏ nhất của mỗi mặt là camera chính của mặt đó.
+const ANDROID_LABEL = /\bcamera2? (\d+), facing\b/i
+
+function isAuxiliary(camera: CameraOption): boolean {
+  return AUXILIARY_LABEL.test(camera.label)
+}
+
 /**
- * Camera chuyển sang khi bấm "Đổi camera": camera đầu tiên ở mặt bên kia so với camera đang dùng (trình duyệt thường liệt kê
- * camera sau chính trước các ống kính phụ như góc rộng); không rõ mặt thì camera kế tiếp trong danh sách. Máy chỉ có một
- * camera thì không có.
+ * Camera chính trong các camera cùng mặt: không phải ống kính phụ, rồi số camera Android nhỏ nhất, rồi theo thứ tự trình duyệt
+ * liệt kê. Không dựa riêng vào thứ tự: Chrome trên Android liệt kê camera sau theo số giảm dần, camera sau chính đứng cuối.
+ */
+function preferredCamera(candidates: CameraOption[]): CameraOption {
+  const rank = (camera: CameraOption) => {
+    const android = ANDROID_LABEL.exec(camera.label)
+    return [isAuxiliary(camera) ? 1 : 0, android ? Number(android[1]) : Number.MAX_SAFE_INTEGER]
+  }
+  let best = candidates[0]
+  for (const camera of candidates.slice(1)) {
+    const [aux, index] = rank(camera)
+    const [bestAux, bestIndex] = rank(best)
+    if (aux < bestAux || (aux === bestAux && index < bestIndex)) {
+      best = camera
+    }
+  }
+  return best
+}
+
+/**
+ * Các camera người dùng chọn được (nút đổi camera lần lượt chuyển qua, hộp chọn camera của kiosk): camera chính của mặt trước,
+ * camera chính của mặt sau, rồi các camera không rõ mặt (webcam, camera USB) theo thứ tự trình duyệt liệt kê. Bỏ ống kính phụ
+ * và camera hồng ngoại.
+ */
+export function cameraChoices(cameras: CameraOption[]): CameraOption[] {
+  const cycle: CameraOption[] = []
+  for (const facing of ['user', 'environment'] as const) {
+    const side = cameras.filter((camera) => camera.facing === facing)
+    if (side.length > 0) {
+      cycle.push(preferredCamera(side))
+    }
+  }
+  return [...cycle, ...cameras.filter((camera) => !camera.facing && !isAuxiliary(camera))]
+}
+
+/**
+ * Camera chuyển sang khi bấm "Đổi camera": camera kế tiếp trong vòng camera trước chính, camera sau chính, camera không rõ mặt.
+ * Camera đang chạy không nằm trong vòng (trình duyệt tự mở ống kính phụ, hoặc không cho biết camera nào đang chạy) thì sang
+ * camera chính ở mặt bên kia, không có thì camera đầu vòng. Máy không có camera nào khác dùng được thì không có.
  */
 export function nextCamera(
   cameras: CameraOption[],
   currentId: string | undefined,
   currentFacing: CameraFacing | undefined,
 ): CameraOption | null {
-  const others = cameras.filter((camera) => camera.deviceId !== currentId)
-  if (cameras.length < 2 || others.length === 0) {
+  const cycle = cameraChoices(cameras)
+  const index = cycle.findIndex((camera) => camera.deviceId === currentId)
+  if (index >= 0) {
+    return cycle.length > 1 ? cycle[(index + 1) % cycle.length] : null
+  }
+  if (cycle.length === 0) {
     return null
   }
-  const opposite = currentFacing && others.find((camera) => camera.facing && camera.facing !== currentFacing)
-  if (opposite) {
-    return opposite
-  }
-  const index = cameras.findIndex((camera) => camera.deviceId === currentId)
-  return index < 0 ? others[0] : cameras[(index + 1) % cameras.length]
+  return cycle.find((camera) => currentFacing && camera.facing && camera.facing !== currentFacing) ?? cycle[0]
 }
 
-/** Chữ trên nút đổi camera, theo camera sẽ chuyển sang. */
-export function switchLabel(target: CameraOption): string {
-  if (target.facing === 'environment') {
-    return 'Đổi sang camera sau'
+/** Chữ trên nút đổi camera, theo camera sẽ chuyển sang (cùng mặt với camera đang dùng thì chỉ ghi "Đổi camera"). */
+export function switchLabel(target: CameraOption, currentFacing?: CameraFacing): string {
+  if (!target.facing || target.facing === currentFacing) {
+    return 'Đổi camera'
   }
-  return target.facing === 'user' ? 'Đổi sang camera trước' : 'Đổi camera'
+  return target.facing === 'environment' ? 'Đổi sang camera sau' : 'Đổi sang camera trước'
 }
 
 /** Tên lỗi trình duyệt trả khi mở camera; có trình duyệt trả `OverconstrainedError` không phải `DOMException`. */
 function errorName(error: unknown): string {
   const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined
   return typeof name === 'string' ? name : ''
+}
+
+/** Camera vừa chọn bằng nút đổi camera nhưng không mở được. */
+export interface SwitchFailure {
+  camera: CameraOption
+  error: unknown
+}
+
+/** Báo camera vừa chọn không mở được (máy đã mở lại camera đang dùng trước khi bấm). */
+export function switchFailureMessage({ camera, error }: SwitchFailure): string {
+  const name = errorName(error)
+  const which = camera.facing === 'environment' ? 'camera sau' : camera.facing === 'user' ? 'camera trước' : 'camera vừa chọn'
+  const reason =
+    name === 'NotReadableError'
+      ? ' (camera đang được ứng dụng khác sử dụng)'
+      : name === 'OverconstrainedError' || name === 'NotFoundError'
+        ? ' (camera không còn trên máy)'
+        : name
+          ? ` (${name})`
+          : ''
+  return `Không mở được ${which}${reason}. Máy dùng lại camera vừa dùng.`
 }
 
 interface FoundCameras {
@@ -156,17 +224,33 @@ interface FoundCameras {
 }
 
 /**
- * Camera dùng để quét ở một nơi (nhân viên hoặc kiosk): camera đã chọn trên máy này, camera để nút "Đổi camera" chuyển sang,
- * và cách xử lý khi camera đã chọn không mở được.
+ * Camera dùng để quét ở một nơi (nhân viên hoặc kiosk): camera đã chọn trên máy này, camera để nút "Đổi camera" chuyển sang
+ * (kiosk không có nút), và cách xử lý khi camera không mở được.
+ *
+ * Lựa chọn chỉ được nhớ khi camera đã bật được: camera vừa chọn bằng nút mà không mở được (đang bị ứng dụng khác dùng, camera
+ * hồng ngoại, camera ảo) thì máy mở lại camera đang dùng trước khi bấm, báo cho người dùng (`failure`) và không đề nghị lại
+ * camera đó trong lần mở này.
  */
 export function useCameraChoice(scope: CameraScope) {
   /** Camera đã chọn; null: camera mặc định của màn hình (camera sau cho nhân viên, camera trước cho kiosk). */
   const [deviceId, setDeviceId] = useState<string | null>(() => savedCamera(scope))
   const [found, setFound] = useState<FoundCameras | null>(null)
+  const [failure, setFailure] = useState<SwitchFailure | null>(null)
+  /** Camera đã chọn bằng nút nhưng không mở được trong lần mở này. */
+  const [failedIds, setFailedIds] = useState<string[]>([])
   // Mỗi lần camera bật lại hoặc đổi camera thì danh sách camera đang tìm cho lần trước không còn dùng.
   const round = useRef(0)
+  /** Đang đổi camera bằng nút: camera đích, và camera đã chọn trước khi bấm (để quay lại nếu camera đích không mở được). */
+  const switching = useRef<{ target: CameraOption; previous: string | null } | null>(null)
   // Trình duyệt không cho biết camera đang chạy thì đó là camera đã chọn (nếu có).
-  const next = found ? nextCamera(found.cameras, found.currentId ?? deviceId ?? undefined, found.facing) : null
+  const currentId = found ? (found.currentId ?? deviceId ?? undefined) : undefined
+  const next = found
+    ? nextCamera(
+        found.cameras.filter((camera) => camera.deviceId === currentId || !failedIds.includes(camera.deviceId)),
+        currentId,
+        found.facing,
+      )
+    : null
 
   const choose = (id: string | null) => {
     round.current++
@@ -174,37 +258,56 @@ export function useCameraChoice(scope: CameraScope) {
     setDeviceId(id)
   }
 
-  /** Camera đã bật: tìm camera để nút đổi camera chuyển sang. */
+  /** Camera đã bật: nhớ camera đã chọn (đã chắc mở được), tìm camera để nút đổi camera chuyển sang. */
   const started = (track: MediaStreamTrack | null) => {
     const current = ++round.current
     setFound(null)
+    switching.current = null
     if (!track) {
       return
     }
+    const runningId = trackSettings(track).deviceId
+    if (deviceId && (!runningId || runningId === deviceId)) {
+      saveCamera(scope, deviceId)
+    }
     void listCameras().then((cameras) => {
       if (current === round.current) {
-        const currentId = trackSettings(track).deviceId || cameras.find((c) => c.label && c.label === track.label)?.deviceId
-        setFound({ cameras, currentId, facing: trackFacing(track) })
+        const id = runningId || cameras.find((c) => c.label && c.label === track.label)?.deviceId
+        setFound({ cameras, currentId: id, facing: trackFacing(track) })
       }
     })
   }
 
-  /** Chuyển sang camera `next` và nhớ lựa chọn trên máy này. */
+  /** Chuyển sang camera `next`; lựa chọn được nhớ khi camera đó bật được. */
   const switchCamera = () => {
     if (next) {
-      saveCamera(scope, next.deviceId)
+      switching.current = { target: next, previous: deviceId }
+      setFailure(null)
       choose(next.deviceId)
     }
   }
 
   /**
-   * Camera đã chọn không mở được: lần này mở camera mặc định (trả true). Camera không còn trên máy (đã tháo, hoặc trình duyệt
-   * đổi mã camera sau khi xóa dữ liệu duyệt web) thì quên lựa chọn. Trình duyệt chặn camera thì camera nào cũng không mở
-   * được: trả false để báo lỗi như trước.
+   * Camera không mở được (trả true nếu đã mở camera khác thay, không cần báo lỗi):
+   * - camera vừa chọn bằng nút: mở lại camera đang dùng trước khi bấm, báo bằng `failure`;
+   * - camera đã chọn từ trước: lần này mở camera mặc định; camera không còn trên máy (đã tháo, hoặc trình duyệt đổi mã camera
+   *   sau khi xóa dữ liệu duyệt web) thì quên lựa chọn, camera đang bận thì vẫn nhớ.
+   * Trình duyệt chặn camera thì camera nào cũng không mở được: trả false để báo lỗi như trước.
    */
   const fallBack = (error: unknown): boolean => {
     const name = errorName(error)
-    if (!deviceId || name === 'NotAllowedError' || name === 'SecurityError') {
+    const switched = switching.current
+    switching.current = null
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      return false
+    }
+    if (switched) {
+      setFailedIds((ids) => [...ids, switched.target.deviceId])
+      setFailure({ camera: switched.target, error })
+      choose(switched.previous)
+      return true
+    }
+    if (!deviceId) {
       return false
     }
     if (name === 'OverconstrainedError' || name === 'NotFoundError') {
@@ -214,5 +317,5 @@ export function useCameraChoice(scope: CameraScope) {
     return true
   }
 
-  return { deviceId, next, started, switchCamera, fallBack }
+  return { deviceId, next, facing: found?.facing, failure, started, switchCamera, fallBack }
 }

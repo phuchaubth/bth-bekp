@@ -102,7 +102,6 @@ const KIOSK = `
     <button type="button" class="kiosk-btn small">Làm lại từ đầu</button>
   </header>
   <main class="kiosk-main">
-    <div class="kiosk-camera"><button type="button" class="kiosk-camera-switch">Đổi sang camera sau</button></div>
     <button type="button" class="kiosk-photo-link">Quét mãi chưa được? Chạm để chụp ảnh mã QR</button>
     <div class="kiosk-segmented"><button type="button" role="radio" aria-checked="false">Mã y tế</button></div>
     <div class="kiosk-choices"><button type="button" role="radio" aria-checked="false" class="kiosk-choice">Khám dịch vụ</button></div>
@@ -144,7 +143,6 @@ describe('kiosk.css: mỗi nút theo lớp riêng của nút, quy tắc chung ch
     { name: 'nút chính "Tiếp tục" (.kiosk-btn.primary)', selector: '.kiosk-btn.primary', expected: { 'font-size': k(32), 'font-weight': '700', color: '#fff', cursor: 'pointer' } },
     { name: 'nút nhỏ "Làm lại từ đầu" (.kiosk-btn.small)', selector: '.kiosk-btn.small', expected: { 'font-size': k(24), 'font-weight': '600' } },
     { name: 'nút chụp ảnh mã QR (.kiosk-photo-link)', selector: '.kiosk-photo-link', expected: { 'font-size': k(26), color: 'var(--brand-dark)', cursor: 'pointer' } },
-    { name: 'nút đổi camera (.kiosk-camera-switch)', selector: '.kiosk-camera-switch', expected: { 'font-size': k(24), 'font-weight': '600', color: '#fff', cursor: 'pointer' } },
     { name: 'lựa chọn lớn (.kiosk-choice)', selector: '.kiosk-choice', expected: { 'font-size': k(32), 'font-weight': '600', 'line-height': '1.3' } },
     { name: 'phím chữ (.kiosk-key)', selector: '.kiosk-key:not(.vn)', expected: { 'font-size': k(30) } },
     { name: 'phím chữ tiếng Việt (.kiosk-key.vn)', selector: '.kiosk-key.vn', expected: { 'font-size': k(30), 'font-weight': '700', color: 'var(--brand-dark)' } },
@@ -156,7 +154,7 @@ describe('kiosk.css: mỗi nút theo lớp riêng của nút, quy tắc chung ch
     expect(values(selector, Object.keys(expected))).toEqual(expected)
   })
 
-  it('nút đang khóa mờ đi, con trỏ "cấm" (kể cả nút đổi camera); trạng thái khóa riêng của nút chụp ảnh mã QR vẫn thắng', () => {
+  it('nút đang khóa mờ đi, con trỏ "cấm"; trạng thái khóa riêng của nút chụp ảnh mã QR vẫn thắng', () => {
     for (const button of kiosk.querySelectorAll('button')) {
       button.toggleAttribute('disabled', true)
     }
@@ -166,7 +164,6 @@ describe('kiosk.css: mỗi nút theo lớp riêng của nút, quy tắc chung ch
       cursor: 'not-allowed',
       'font-size': k(28),
     })
-    expect(values('.kiosk-camera-switch', ['opacity', 'cursor'])).toEqual({ opacity: '0.5', cursor: 'not-allowed' })
     expect(values('.kiosk-photo-link', ['opacity', 'cursor', 'color'])).toEqual({
       opacity: '0.5',
       cursor: 'default',

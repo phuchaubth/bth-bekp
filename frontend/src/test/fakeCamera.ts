@@ -65,6 +65,8 @@ export interface FakeDevice {
   deviceId: string
   label: string
   facingMode?: string
+  /** Trình duyệt không có `getCapabilities()` cho thiết bị (Firefox, Safari): chỉ biết tên camera. */
+  noCapabilities?: boolean
 }
 
 let fakeDevices: FakeDevice[] = []
@@ -164,12 +166,12 @@ export function installFakeMediaDevices(
     value: {
       getUserMedia: vi.fn(),
       enumerateDevices: vi.fn(async () =>
-        fakeDevices.map(({ kind = 'videoinput', deviceId, label, facingMode }) => ({
+        fakeDevices.map(({ kind = 'videoinput', deviceId, label, facingMode, noCapabilities }) => ({
           kind,
           deviceId,
           groupId: '',
           label,
-          getCapabilities: () => ({ facingMode: facingMode ? [facingMode] : [] }),
+          ...(noCapabilities ? {} : { getCapabilities: () => ({ facingMode: facingMode ? [facingMode] : [] }) }),
         })),
       ),
     },
