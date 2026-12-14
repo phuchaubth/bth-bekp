@@ -51,13 +51,30 @@
   margin: 0;
 }
 
-.kiosk button {
+/*
+ * Mặc định của mọi nút trong kiosk: chữ, màu theo khung kiosk. `:where(.kiosk)` không tính vào độ ưu tiên (chỉ còn bằng thẻ
+ * `button`) nên lớp riêng của từng nút (`.kiosk-btn`, `.kiosk-choice`, `.kiosk-key`, `.kiosk-photo-link`…) luôn thắng. Viết
+ * `.kiosk button` thì quy tắc này thắng mọi quy tắc một lớp, và `font: inherit` (viết tắt: đặt lại cả cỡ chữ, độ đậm, giãn
+ * dòng) xóa cỡ chữ, độ đậm đã thiết kế của các nút đó.
+ */
+:where(.kiosk) button {
   font: inherit;
   color: inherit;
   cursor: pointer;
 }
 
-.kiosk button:disabled {
+/*
+ * Nút Ant Design trong kiosk (nút "Ký lại" của khung ký dùng chung) vẫn theo chữ, màu của kiosk như trước: độ ưu tiên bằng một
+ * lớp và thẻ `button`, thắng quy tắc một lớp của Ant Design nhưng thua các trạng thái của nút (di chuột, khóa).
+ */
+:where(.kiosk) button.ant-btn {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Nút đang khóa: thắng lớp riêng của nút, nhưng thua trạng thái khóa viết riêng cho nút đó (ví dụ `.kiosk-photo-link:disabled`). */
+:where(.kiosk) button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
