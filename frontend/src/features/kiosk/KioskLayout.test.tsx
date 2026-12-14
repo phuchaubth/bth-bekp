@@ -181,6 +181,19 @@ describe('giữ logo kiosk 3 giây', () => {
     expect(onStaffHold).not.toHaveBeenCalled()
   })
 
+  it('ngón trượt chậm từng chút (trình duyệt gửi nhiều lần di chuyển nhỏ): quá 48 px tính từ chỗ chạm thì không mở; trượt dần 40 px vẫn mở', () => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, { ...finger(1), clientX: 30, clientY: 30 })
+    for (let i = 1; i <= 10; i++) fireEvent.pointerMove(logo, { ...finger(1), clientX: 30, clientY: 30 + 6 * i })
+    wait(5000)
+    expect(onStaffHold).not.toHaveBeenCalled()
+    fireEvent.pointerUp(logo, finger(1))
+    fireEvent.pointerDown(logo, { ...finger(2, true), clientX: 30, clientY: 30 })
+    for (let i = 1; i <= 5; i++) fireEvent.pointerMove(logo, { ...finger(2, true), clientX: 30, clientY: 30 + 8 * i })
+    wait(3000)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+  })
+
   it('ngưỡng trượt 48 px: nhích (33, 33) px, khoảng 46,7 px, vẫn mở; nhích (35, 35) px, khoảng 49,5 px, không mở', () => {
     const { onStaffHold, logo } = setup()
     fireEvent.pointerDown(logo, { ...finger(1), clientX: 30, clientY: 30 })
