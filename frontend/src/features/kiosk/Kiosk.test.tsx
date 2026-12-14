@@ -641,14 +641,16 @@ describe('Kiosk quét CCCD bằng camera', () => {
     { deviceId: 'cam-sau', label: 'Back Camera', facingMode: 'environment' },
   ]
 
+  /** Một ngón chạm màn hình, không còn ngón nào khác (con trỏ chính). */
+  const oneFinger = { pointerId: 1, pointerType: 'touch', isPrimary: true }
   /** Nhân viên giữ logo 3 giây: mở hộp dành cho nhân viên. */
   const holdLogo = async () => {
     const logo = screen.getByRole('button', { name: /Biểu tượng bệnh viện/ })
-    fireEvent.pointerDown(logo)
+    fireEvent.pointerDown(logo, oneFinger)
     act(() => {
       vi.advanceTimersByTime(3000)
     })
-    fireEvent.pointerUp(logo)
+    fireEvent.pointerUp(logo, oneFinger)
     return screen.findByRole('dialog', { name: 'Dành cho nhân viên' })
   }
 
@@ -668,11 +670,11 @@ describe('Kiosk quét CCCD bằng camera', () => {
 
     // Giữ logo chưa đủ 3 giây: không mở hộp.
     const logo = screen.getByRole('button', { name: /Biểu tượng bệnh viện/ })
-    fireEvent.pointerDown(logo)
+    fireEvent.pointerDown(logo, oneFinger)
     act(() => {
       vi.advanceTimersByTime(2000)
     })
-    fireEvent.pointerUp(logo)
+    fireEvent.pointerUp(logo, oneFinger)
     act(() => {
       vi.advanceTimersByTime(2000)
     })
