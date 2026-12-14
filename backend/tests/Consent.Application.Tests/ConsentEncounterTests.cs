@@ -22,6 +22,19 @@ public sealed class ConsentEncounterTests
 
     private static readonly CancellationToken Ct = CancellationToken.None;
 
+    /// <summary>Mã y tế và số CCCD (giả lập) trong hồ sơ người bệnh của kịch bản.</summary>
+    private const string PatientCode = "BN000125";
+
+    private const string PatientCitizenId = "036188000125";
+
+    /// <summary>Một lần tra HIS cho hôm nay theo mã y tế.</summary>
+    private static (string? PatientCode, string? CitizenId, DateOnly From, DateOnly To) TodayByCode(string patientCode) =>
+        (patientCode, null, Today, Today);
+
+    /// <summary>Một lần tra HIS cho hôm nay theo số CCCD.</summary>
+    private static (string? PatientCode, string? CitizenId, DateOnly From, DateOnly To) TodayByCitizenId(string citizenId) =>
+        (null, citizenId, Today, Today);
+
     private static DateTime At(DateOnly day, int hour, int minute) => day.ToDateTime(new TimeOnly(hour, minute));
 
     private static DateTimeOffset HospitalTime(DateOnly day, int hour, int minute) => new(At(day, hour, minute), TimeSpan.FromHours(7));
@@ -121,7 +134,7 @@ public sealed class ConsentEncounterTests
         // Chân trang PDF: số tiếp nhận và người tiếp nhận để đối soát.
         var printed = s.Ctx.Pdf.Last!.Encounter!;
         Assert.Equal(("TN-0002", "Phòng khám 3", "Trần Tiếp Đón (giả lập)"), (printed.Number, printed.Place, printed.ReceivedBy));
-        // Máy chủ tra lại HIS theo mã y tế của người bệnh, đúng ngày đã chọn.
+        // Máy chủ tra lại HIS theo mã y tế của người bệnh, đúng ngày đã chọn; theo mã đã thấy lượt nên không tra thêm theo CCCD.
         Assert.Equal(("BN000125", (string?)null, Today, Today), Assert.Single(s.Ctx.EncounterSource.Calls));
         Assert.Contains(s.Ctx.Store.AuditLogs, a =>
             a.Action == AuditActions.ConsentFormCompleted && a.Details!.Contains("\"encounter\":\"TN-0002\"", StringComparison.Ordinal));
@@ -335,6 +348,111 @@ public sealed class ConsentEncounterTests
         Assert.Equal(((string?)null, "036090000777", Today, Today), Assert.Single(s.Ctx.EncounterSource.Calls));
         Assert.Equal("consent_forms.encounters_no_patient_key", noKey.Error!.Code);
         Assert.Equal("consent_forms.encounters_no_patient_key", completeNoKey.Error!.Code);
+    }
+
+    [Fact]
+    public async Task List_WhenTheCodeFindsEncounters_DoesNotSearchByTheCitizenId()
+    {
+        var s = Scenario();
+        // TN-0003 chỉ ra khi tra theo CCCD. Theo mã y tế đã thấy lượt nên không tra thêm: TN-0003 không hiện, không gắn được.
+        s.Ctx.EncounterSource.Add(PatientCitizenId, "TN-0003", At(Today, 13, 20), "Phòng khám 5", null);
+        var formId = await PatientSignedCk01(s);
+
+        var list = await s.Ctx.CreateConsentEncounterService().ListForFormAsync(formId, null, null, Ct);
+        var onlyByCitizenId = await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: "TN-0003", EncounterDate: Today), Ct);
+
+        Assert.Equal(["TN-0002", "TN-0001"], list.Value.Items.Select(i => i.EncounterNo).ToList());
+        Assert.True(onlyByCitizenId.Error!.FieldErrors!.ContainsKey("encounterNo"));
+        Assert.Equal(ConsentFormStatus.PendingSignature, s.Ctx.Store.ConsentForms.Single().Status);
+        Assert.Equal([TodayByCode(PatientCode), TodayByCode(PatientCode)], s.Ctx.EncounterSource.Calls);
+    }
+
+    [Fact]
+    public async Task WhenTheCodeFindsNoEncounter_TheCitizenIdIsSearched_AndItsEncounterCanBeAttached()
+    {
+        var s = Scenario();
+        // Hồ sơ còn giữ mã y tế cũ, HIS đã cấp mã mới: lượt hôm nay chỉ ra khi tra theo CCCD. Theo mã cũ chỉ có một số tiếp nhận
+        // quá dài (không gắn được vào phiếu) nên coi như không thấy lượt nào.
+        var oldCode = Patient.Create(
+            new PatientDetails(
+                "Võ Thị Mã Cũ (giả lập)", new DateOnly(1985, 7, 8), Gender.Female, "036185000900", null, null,
+                "Số 6 Đường Thử Nghiệm", null, null, "Kinh", null, "Việt Nam", null, "BN000900"),
+            s.Ctx.Clock.UtcNow);
+        s.Ctx.Store.Patients.Add(oldCode);
+        s.Ctx.EncounterSource.Add("BN000900", new string('9', ConsentEncounter.NumberMaxLength + 1), At(Today, 8, 0));
+        s.Ctx.EncounterSource.Add("036185000900", "TN-0900", At(Today, 9, 50), "Phòng khám 6", "Lê Tiếp Đón (giả lập)");
+        s.Ctx.EncounterSource.Add("036185000900", "TN-0899", At(Today.AddDays(-3), 14, 10), "Khoa Cấp cứu", null);
+        var formId = await PatientSignedCk01(s, oldCode);
+
+        var list = await s.Ctx.CreateConsentEncounterService().ListForFormAsync(formId, null, null, Ct);
+        var completed = await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: "TN-0900", EncounterDate: Today), Ct);
+
+        Assert.Equal(["TN-0900"], list.Value.Items.Select(i => i.EncounterNo).ToList());
+        Assert.True(completed.IsSuccess, completed.Error?.Message);
+        Assert.Equal(
+            new ConsentFormEncounterDto("TN-0900", HospitalTime(Today, 9, 50), "Phòng khám 6", "Lê Tiếp Đón (giả lập)"),
+            completed.Value.Encounter);
+        Assert.Equal("TN-0900", s.Ctx.Store.ConsentForms.Single().EncounterNo);
+        // Danh sách và lần hoàn tất đều tra theo mã trước, không thấy lượt mới tra theo CCCD.
+        Assert.Equal(
+            [TodayByCode("BN000900"), TodayByCitizenId("036185000900"), TodayByCode("BN000900"), TodayByCitizenId("036185000900")],
+            s.Ctx.EncounterSource.Calls);
+    }
+
+    [Fact]
+    public async Task List_ForARecordWithOnlyACode_ThatFindsNoEncounter_IsEmpty_WithoutAnotherSearch()
+    {
+        var s = Scenario();
+        var codeOnly = Patient.Create(
+            new PatientDetails(
+                "Đặng Văn Chỉ Mã (giả lập)", new DateOnly(1979, 5, 6), Gender.Male, null, null, null,
+                "Số 5 Đường Thử Nghiệm", null, null, "Kinh", null, "Việt Nam", null, "BN000555"),
+            s.Ctx.Clock.UtcNow);
+        s.Ctx.Store.Patients.Add(codeOnly);
+        s.Ctx.EncounterSource.Add("BN000555", "TN-0555", At(Today.AddDays(-1), 9, 40), "Phòng khám 4", null);
+        var formId = await PatientSignedCk01(s, codeOnly);
+
+        var list = await s.Ctx.CreateConsentEncounterService().ListForFormAsync(formId, null, null, Ct);
+
+        Assert.True(list.IsSuccess, list.Error?.Message);
+        Assert.Empty(list.Value.Items);
+        Assert.Equal(TodayByCode("BN000555"), Assert.Single(s.Ctx.EncounterSource.Calls));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenSearchingByTheCodeFails_HisIsUnavailable_WithoutSearchingByTheCitizenId(bool throws)
+    {
+        var s = Scenario();
+        s.Ctx.EncounterSource.Add(PatientCitizenId, "TN-0003", At(Today, 13, 20), "Phòng khám 5", null);
+        var formId = await PatientSignedCk01(s);
+        (throws ? s.Ctx.EncounterSource.ThrowingKeys : s.Ctx.EncounterSource.UnavailableKeys).Add(PatientCode);
+
+        var list = await s.Ctx.CreateConsentEncounterService().ListForFormAsync(formId, null, null, Ct);
+        var completed = await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: "TN-0003", EncounterDate: Today), Ct);
+
+        // Chưa biết theo mã y tế có lượt nào không: báo không lấy được để thử lại, không hiện riêng lượt tra theo CCCD.
+        Assert.Equal("consent_forms.encounters_unavailable", list.Error!.Code);
+        Assert.Equal("consent_forms.encounters_unavailable", completed.Error!.Code);
+        Assert.Equal(ConsentFormStatus.PendingSignature, s.Ctx.Store.ConsentForms.Single().Status);
+        Assert.Equal([TodayByCode(PatientCode), TodayByCode(PatientCode)], s.Ctx.EncounterSource.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheCodeFindsNoEncounter_AndSearchingByTheCitizenIdFails_HisIsUnavailable(bool throws)
+    {
+        var s = Scenario();
+        var formId = await PatientSignedCk01(s);
+        s.Ctx.EncounterSource.ByPatientKey.Remove(PatientCode);
+        (throws ? s.Ctx.EncounterSource.ThrowingKeys : s.Ctx.EncounterSource.UnavailableKeys).Add(PatientCitizenId);
+
+        var list = await s.Ctx.CreateConsentEncounterService().ListForFormAsync(formId, null, null, Ct);
+
+        Assert.Equal("consent_forms.encounters_unavailable", list.Error!.Code);
+        Assert.Equal([TodayByCode(PatientCode), TodayByCitizenId(PatientCitizenId)], s.Ctx.EncounterSource.Calls);
     }
 
     [Fact]

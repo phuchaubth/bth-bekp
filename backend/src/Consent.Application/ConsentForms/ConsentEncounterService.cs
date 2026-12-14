@@ -12,6 +12,7 @@ namespace Consent.Application.ConsentForms;
 /// nhận, bác sĩ…) bắt buộc chọn một lượt tiếp nhận của người bệnh — mặc định các lượt trong ngày, mới nhất trước, hoặc từ
 /// ngày đến ngày — kèm các phiếu đã gắn vào từng lượt. Lượt chọn được máy chủ tra lại HIS (đúng người bệnh, đúng ngày) rồi mới
 /// gắn. Trạng thái bật/tắt được đọc lại ở mỗi yêu cầu nên tắt là có hiệu lực ngay (HIS lỗi thì tắt để hoàn tất tiếp).
+/// HIS được tra theo mã y tế; hồ sơ chưa có mã, hoặc tra theo mã không thấy lượt nào, thì tra theo số CCCD (quyết định 125).
 /// </summary>
 public sealed class ConsentEncounterService(
     ConsentFormService formService,
@@ -122,7 +123,11 @@ public sealed class ConsentEncounterService(
         return new EncounterListDto(start, end, items);
     }
 
-    /// <summary>Tra HIS theo mã y tế (ưu tiên) hoặc số CCCD trong hồ sơ người bệnh; lỗi hay quá thời gian thì báo không lấy được.</summary>
+    /// <summary>
+    /// Tra HIS theo mã y tế trong hồ sơ người bệnh. Hồ sơ chưa có mã, hoặc tra theo mã không thấy lượt nào trong khoảng ngày (ví dụ
+    /// HIS cấp mã mới cho người bệnh mà hồ sơ còn giữ mã cũ), thì tra theo số CCCD (quyết định 125). Mỗi lần tra một khóa (API thông
+    /// tin người bệnh nhận một trong hai), mỗi lần có thời gian chờ riêng; lỗi hay quá thời gian thì báo không lấy được.
+    /// </summary>
     private async Task<Result<IReadOnlyList<ExternalEncounter>>> FindAsync(
         Guid patientId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -132,36 +137,62 @@ public sealed class ConsentEncounterService(
             return NoPatientKey;
         }
 
+        List<ExternalEncounter> found = [];
+        if (patient.PatientCode is { } patientCode)
+        {
+            if (await TryFindAsync(patientCode, null, from, to, cancellationToken).ConfigureAwait(false) is not { } byCode)
+            {
+                return Unavailable;
+            }
+
+            found = byCode;
+        }
+
+        if (found.Count == 0 && patient.CitizenId is { } citizenId)
+        {
+            if (await TryFindAsync(null, citizenId, from, to, cancellationToken).ConfigureAwait(false) is not { } byCitizenId)
+            {
+                return Unavailable;
+            }
+
+            found = byCitizenId;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Một lần tra (theo mã y tế hoặc theo số CCCD), chỉ giữ lượt gắn được vào phiếu; null khi lỗi, quá thời gian hay API báo không
+    /// lấy được.
+    /// </summary>
+    private async Task<List<ExternalEncounter>?> TryFindAsync(
+        string? patientCode, string? citizenId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, timeouts.Value.TimeoutSeconds)));
         EncounterSourceResult result;
         try
         {
-            result = await source.FindAsync(
-                patient.PatientCode, patient.PatientCode is null ? patient.CitizenId : null, from, to, timeout.Token).ConfigureAwait(false);
+            result = await source.FindAsync(patientCode, citizenId, from, to, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Unavailable;
+            return null;
         }
 #pragma warning disable CA1031 // Nguồn lỗi bất kỳ chỉ báo "không lấy được", không làm hỏng màn hình xác nhận.
         catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            return Unavailable;
+            return null;
         }
 
         if (result.Status != EncounterSourceStatus.Found)
         {
-            return Unavailable;
+            return null;
         }
 
         // Số tiếp nhận quá dài (dữ liệu HIS bất thường) không gắn được vào phiếu: không đưa lên danh sách để chọn.
-        List<ExternalEncounter> usable =
-        [
-            .. result.Encounters.Where(e => e.EncounterNo.Trim() is { Length: > 0 and <= ConsentEncounter.NumberMaxLength }),
-        ];
-        return usable;
+        return [.. result.Encounters.Where(e => e.EncounterNo.Trim() is { Length: > 0 and <= ConsentEncounter.NumberMaxLength })];
     }
 
     /// <summary>Giờ HIS là giờ bệnh viện (UTC+7, không có múi giờ trong CSDL).</summary>

@@ -711,7 +711,7 @@ Phần này chỉ có khi quản trị đã bật **Gắn phiếu với lượt 
 
 Lưu ý:
 
-- Hồ sơ người bệnh cần có mã người bệnh hoặc số CCCD để tra lượt tiếp nhận.
+- Phần mềm tra lượt tiếp nhận trên HIS theo **mã người bệnh** (mã y tế) trong hồ sơ người bệnh. Hồ sơ chưa có mã người bệnh, hoặc tra theo mã không thấy lượt nào trong các ngày đang xem (ví dụ HIS đã cấp mã mới mà hồ sơ còn giữ mã cũ), thì phần mềm tự tra tiếp theo **số CCCD** trong hồ sơ (quyết định 125). Hồ sơ cần có ít nhất một trong hai.
 - Số tiếp nhận, thời gian, nơi tiếp nhận và người tiếp nhận được in ở chân mỗi trang PDF.
 - Bảng báo lỗi (không lấy được danh sách từ HIS): bấm **Thử lại**. Nếu chưa khắc phục ngay được, báo quản trị tạm tắt chức năng này. Sau khi tắt, bấm **Thử lại** là ký hoàn tất được (phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận).
 - Hôm nay chưa có lượt nào và phiếu thuộc lượt trước: bấm **Chọn ngày khác**.
@@ -734,6 +734,7 @@ Xem và in PDF:
 
 1. Bấm **Xem PDF** (phiếu chưa hoàn tất) hoặc **Xem PDF đã ký** (phiếu hoàn tất).
 2. PDF hiện trong cửa sổ. Dùng nút in hoặc tải trên thanh công cụ của PDF, hoặc bấm **Tải PDF** ở cuối cửa sổ rồi in file đã tải.
+3. Trên điện thoại, máy tính bảng Android (Chrome, Samsung Internet), trình duyệt không hiện được PDF ngay trong trang: cửa sổ báo *Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang*. Bấm **Tải PDF**, rồi mở file vừa tải (thông báo tải xuống của trình duyệt, hoặc thư mục *Tải xuống*) bằng ứng dụng xem PDF của máy để xem hoặc in (quyết định 124). Máy dùng chung thì xem xong nên xóa file đã tải.
 
 ![Cửa sổ xem PDF](huong-dan-su-dung/33-xem-pdf.png)
 

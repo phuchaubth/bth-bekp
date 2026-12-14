@@ -562,6 +562,32 @@ describe('Phiếu chờ ký', () => {
     expect(screen.queryByRole('button', { name: /Hủy phiếu/ })).not.toBeInTheDocument()
   })
 
+
+  it('điện thoại không hiện được PDF trong trang (Chrome, Samsung Internet trên Android): Xem PDF nhắc tải file thay cho khung trống, có nút Tải PDF (quyết định 124)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': pending(),
+      'GET /api/v1/consent-forms/f-1/pdf': () => new Response('%PDF-1.7', { headers: { 'Content-Type': 'application/pdf' } }),
+    })
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false, configurable: true })
+    try {
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xem PDF/ }))
+      const pdf = await screen.findByRole('dialog', { name: 'PDF phiếu PDT-2026-000001' })
+      expect(await within(pdf).findByText('Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang.')).toBeInTheDocument()
+      expect(within(pdf).getByText(/Bấm Tải PDF để tải file về máy, rồi mở bằng ứng dụng xem PDF/)).toBeInTheDocument()
+      // Không còn khung xem để trống.
+      expect(screen.queryByTitle('PDF phiếu PDT-2026-000001')).not.toBeInTheDocument()
+      const download = within(pdf).getByRole('button', { name: /Tải PDF/ }).closest('a')
+      expect(download).toHaveAttribute('download', 'PDT-2026-000001.pdf')
+      expect(download).toHaveAttribute('href', 'blob:pdf')
+      expect(calls.filter((c) => c.path === '/api/v1/consent-forms/f-1/pdf')).toHaveLength(1)
+    } finally {
+      Reflect.deleteProperty(navigator, 'pdfViewerEnabled')
+    }
+  })
   it('trả về nháp thì soạn lại được, giữ nội dung đã nhập', async () => {
     let current = pending()
     const { calls } = mockApi({

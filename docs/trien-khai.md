@@ -384,8 +384,10 @@ Khi quản trị bật (bước 5), người ký hoàn tất phiếu (tiếp nh�
    ```
 
    `(404)`: `PatientInfoApi` còn bản cũ, chưa có chức năng tra lượt tiếp nhận (thay thư mục như mục 5.4 bước 5). `(501)`: chưa đặt `PatientInfo__EncounterQuery`. `(400)`, `(503)`: như mục 5.5 bước 5. Số lượt bằng 0 dù người bệnh có lượt hôm nay: kiểm tra điều kiện ngày và cột thời gian trong câu truy vấn.
+
+   Thử thêm theo CCCD (BTH-DOP tra theo CCCD khi hồ sơ chưa có mã y tế hoặc tra theo mã không thấy lượt, quyết định 125): trong lệnh trên thay `patientCode = '…'` bằng `citizenId = '<số CCCD 12 chữ số của người bệnh đó>'` rồi chạy lại. Số lượt phải bằng hoặc nhiều hơn khi tra theo mã (nhiều hơn khi HIS có nhiều mã y tế cùng một CCCD). Bằng 0 thì kiểm tra cột CCCD trong điều kiện `@CitizenId` của câu truy vấn.
 5. **Bật**: quản trị vào *Quản trị → Cấu hình hệ thống*, thẻ **Gắn phiếu với lượt tiếp nhận (HIS)**, bật công tắc *Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu*. Có hiệu lực ngay, không cần khởi động lại; mỗi lần bật/tắt được ghi nhật ký hệ thống. Công tắc chỉ bật được khi `ConsentApi` đã cấu hình API thông tin người bệnh (mục 5.5 bước 6). Từ đó hộp **Ký xác nhận và hoàn tất** và **Xác nhận cả bộ** có bảng lượt tiếp nhận.
-   - Hồ sơ người bệnh cần có **mã y tế** (dùng trước) hoặc **số CCCD** để tra lượt tiếp nhận.
+   - BTH-DOP tra lượt tiếp nhận theo **mã y tế** trong hồ sơ người bệnh; hồ sơ chưa có mã y tế, hoặc tra theo mã không thấy lượt nào trong khoảng ngày, thì gọi API thêm một lần theo **số CCCD** (quyết định 125; mỗi lần một tham số, `@PatientCode` hoặc `@CitizenId`). Người bệnh được HIS cấp mã y tế mới mà hồ sơ còn giữ mã cũ vẫn thấy lượt. Không phải sửa câu truy vấn (bước 2 đã dùng cả hai tham số). Mỗi lần gọi chờ tối đa `His__TimeoutSeconds` giây (mặc định 5) của `ConsentApi`. Lần tra theo mã lỗi thì báo không lấy được như trước, không tra theo CCCD. Hồ sơ cần có ít nhất một trong hai.
    - **HIS hoặc API thông tin người bệnh lỗi:** nhân viên chưa hoàn tất được phiếu (phiếu vẫn chờ xác nhận, giữ chữ ký người bệnh). Quản trị **tắt công tắc** để nhân viên hoàn tất tiếp: trong hộp ký bấm *Thử lại* là ký được, không cần tải lại trang. Phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận. HIS ổn định thì bật lại.
 
 ### 5.7. Báo cáo điều dưỡng hằng ngày (quyết định 31)

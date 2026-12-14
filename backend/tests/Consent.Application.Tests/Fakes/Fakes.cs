@@ -432,6 +432,12 @@ internal sealed class StubEncounterSource : IEncounterSource
 
     public bool Throws { get; set; }
 
+    /// <summary>Mã y tế hoặc số CCCD mà lần tra theo nó báo không lấy được (lỗi một cách tra, quyết định 125).</summary>
+    public HashSet<string> UnavailableKeys { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Mã y tế hoặc số CCCD mà lần tra theo nó lỗi kết nối (ném lỗi).</summary>
+    public HashSet<string> ThrowingKeys { get; } = new(StringComparer.Ordinal);
+
     public Dictionary<string, List<ExternalEncounter>> ByPatientKey { get; } = new(StringComparer.Ordinal);
 
     public List<(string? PatientCode, string? CitizenId, DateOnly From, DateOnly To)> Calls { get; } = [];
@@ -452,19 +458,20 @@ internal sealed class StubEncounterSource : IEncounterSource
         string? patientCode, string? citizenId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         Calls.Add((patientCode, citizenId, from, to));
-        if (Throws)
+        var key = patientCode ?? citizenId ?? string.Empty;
+        if (Throws || ThrowingKeys.Contains(key))
         {
             throw new HttpRequestException("Không kết nối được (giả lập).");
         }
 
-        if (Unavailable)
+        // Như API thật: mỗi lần tra nhận đúng một trong hai (mã y tế hoặc số CCCD), sai thì trả 400 (không lấy được).
+        if (Unavailable || UnavailableKeys.Contains(key) || (patientCode is null) == (citizenId is null))
         {
             return Task.FromResult(EncounterSourceResult.Unavailable);
         }
 
         var start = from.ToDateTime(TimeOnly.MinValue);
         var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var key = patientCode ?? citizenId ?? string.Empty;
         List<ExternalEncounter> found = ByPatientKey.TryGetValue(key, out var list)
             ? [.. list.Where(e => e.ReceivedAt >= start && e.ReceivedAt < end)]
             : [];
