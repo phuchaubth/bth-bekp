@@ -35,6 +35,19 @@ describe('Chọn camera quét thẻ của kiosk', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  it('webcam có chữ "Wide" trong tên (máy HP) cùng camera USB: có đủ hai camera để chọn, camera hồng ngoại không có', async () => {
+    removeCamera = installFakeMediaDevices([
+      { deviceId: 'hp', label: 'HP Wide Vision HD Camera' },
+      { deviceId: 'hp-ir', label: 'HP IR Camera' },
+      { deviceId: 'usb', label: 'USB2.0 PC CAMERA' },
+    ])
+    render(<KioskCameraSetting onChange={vi.fn()} />)
+
+    expect(await screen.findByRole('radio', { name: 'HP Wide Vision HD Camera' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'USB2.0 PC CAMERA' })).not.toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'HP IR Camera' })).not.toBeInTheDocument()
+  })
+
   it('camera đã chọn không còn trên máy: đánh dấu camera trước (kiosk mở camera trước như mặc định), không tự đổi lựa chọn', async () => {
     saveCamera('kiosk', 'cam-cu')
     removeCamera = installFakeMediaDevices([

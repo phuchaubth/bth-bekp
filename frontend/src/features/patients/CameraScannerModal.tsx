@@ -1,6 +1,6 @@
 import { SwapOutlined } from '@ant-design/icons'
 import { Alert, Button, Modal, Typography } from 'antd'
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { switchFailureMessage, switchLabel, useCameraChoice } from './cameraChoice'
 import { cameraErrorName, canUseCamera } from './cameraSupport'
 import CameraTools from './CameraTools'
@@ -73,8 +73,14 @@ export default function CameraScannerModal({
   const [track, setTrack] = useState<MediaStreamTrack | null>(null)
   const camera = useCameraChoice('staff')
   // Nút đổi camera tạm biến mất trong lúc mở camera mới: hiện lại thì trả con trỏ bàn phím về nút (người dùng bàn phím, trình đọc
-  // màn hình không bị mất chỗ).
+  // màn hình không bị mất chỗ). Camera vừa chọn không mở được thì con trỏ về dòng báo lỗi trước; máy chỉ còn một camera dùng
+  // được thì nút không hiện lại, con trỏ ở lại dòng báo lỗi, vẫn trong hộp thoại.
   const refocusSwitch = useRef(false)
+  const focusFailure = useCallback((notice: HTMLDivElement | null) => {
+    if (notice && refocusSwitch.current) {
+      notice.focus()
+    }
+  }, [])
   // Camera đọc liên tục; mặc định chỉ chuyển mã đầu tiên (hộp thoại đóng ngay sau đó), quét liên tục thì chuyển mỗi mã một lần.
   const detected = useRef(false)
   const seen = useRef(new Set<string>())
@@ -118,7 +124,9 @@ export default function CameraScannerModal({
             {started ? hint : 'Đang mở camera… Nếu trình duyệt hỏi quyền dùng camera, hãy chọn Cho phép.'}
           </Typography.Paragraph>
           {camera.failure && (
-            <Alert type="warning" showIcon style={{ marginTop: 12 }} title={switchFailureMessage(camera.failure)} />
+            <div ref={focusFailure} tabIndex={-1} style={{ marginTop: 12 }}>
+              <Alert type="warning" showIcon title={switchFailureMessage(camera.failure)} />
+            </div>
           )}
           {track && (
             <CameraTools

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installFakeMediaDevices } from '../../test/fakeCamera'
 import {
+  cameraChoices,
   facingFromLabel,
   listCameras,
   nextCamera,
@@ -108,6 +109,29 @@ describe('Camera chuyển sang khi bấm đổi camera', () => {
     expect(switchLabel(frontCam, 'user')).toBe('Đổi camera')
     // Webcam không rõ mặt kèm camera hồng ngoại: cũng không có nút.
     expect(nextCamera([usb(1), { deviceId: 'ir', label: 'Integrated IR Webcam', facing: undefined }], 'usb-1', undefined)).toBeNull()
+  })
+
+  it('webcam có chữ "Wide", "Ultra" trong tên (HP Wide Vision, 4K Ultra HD) là camera thường, không phải ống kính phụ', () => {
+    // Tên kiểu Windows báo cho webcam của nhiều máy tính HP và webcam 4K (giả lập).
+    const hp: CameraOption = { deviceId: 'hp', label: 'HP Wide Vision HD Camera', facing: undefined }
+    const hpIr: CameraOption = { deviceId: 'hp-ir', label: 'HP IR Camera', facing: undefined }
+    const uhd: CameraOption = { deviceId: 'uhd', label: '4K Ultra HD Webcam', facing: undefined }
+
+    expect(cameraChoices([hp, usb(1)])).toEqual([hp, usb(1)])
+    expect(nextCamera([hp, usb(1)], 'usb-1', undefined)).toBe(hp)
+    expect(nextCamera([usb(1), uhd], 'usb-1', undefined)).toBe(uhd)
+    // Máy HP có camera hồng ngoại (Windows Hello): trình duyệt mở camera hồng ngoại thì sang webcam; webcam không sang camera
+    // hồng ngoại.
+    expect(nextCamera([hpIr, hp], 'hp-ir', undefined)).toBe(hp)
+    expect(nextCamera([hpIr, hp], 'hp', undefined)).toBeNull()
+    // Cả hai được báo là camera trước, camera hồng ngoại đứng đầu danh sách: camera trước chính vẫn là webcam.
+    const hpFront: CameraOption = { ...hp, facing: 'user' }
+    const hpIrFront: CameraOption = { ...hpIr, facing: 'user' }
+    expect(cameraChoices([hpIrFront, hpFront])).toEqual([hpFront])
+    expect(nextCamera([hpIrFront, hpFront], 'hp-ir', 'user')).toBe(hpFront)
+    // Ống kính góc siêu rộng vẫn là ống kính phụ, viết liền hay có gạch nối.
+    expect(cameraChoices([{ deviceId: 'uw', label: 'Back UltraWide Camera', facing: 'environment' }, back])).toEqual([back])
+    expect(cameraChoices([{ deviceId: 'uw2', label: 'Rear Ultra-Wide Camera', facing: 'environment' }, back])).toEqual([back])
   })
 
   it('camera USB cùng máy có camera trước, camera sau: nút đi qua đủ ba camera, không mất camera USB', () => {

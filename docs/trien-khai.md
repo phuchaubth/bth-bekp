@@ -1816,7 +1816,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 **Hằng ngày**
 
 1. Mỗi sáng nhân viên bật máy, đăng nhập **tài khoản kiosk** (lần đầu đổi mật khẩu). Phiên đăng nhập giữ trong ngày (12 giờ, `Auth:RefreshTokenLifetimeHours`).
-2. Đăng xuất máy: **giữ biểu tượng bệnh viện ở góc trên bên trái 3 giây** → hộp *Dành cho nhân viên* → *Đăng xuất máy kiosk* (cùng hộp có mục chọn camera quét thẻ khi kiosk là máy tính bảng). Thoát Chrome toàn màn hình: `Alt + F4` bằng bàn phím rời.
+2. Đăng xuất máy: **giữ biểu tượng bệnh viện ở góc trên bên trái 3 giây** → hộp *Dành cho nhân viên* → *Đăng xuất máy kiosk* (cùng hộp có mục chọn camera quét thẻ khi kiosk là máy tính bảng). Hộp quên đóng thì tự đóng sau 60 giây không ai chạm màn hình (kiosk về trang đầu). Thoát Chrome toàn màn hình: `Alt + F4` bằng bàn phím rời.
 3. **60 giây không chạm** thì màn hình tự xóa thông tin và về trang đầu (10 giây cuối có nhắc).
 4. Người bệnh nhập mã/CCCD sai ngày sinh **5 lần** thì máy tạm khóa tra cứu **5 phút** (quét thẻ cũng phải chờ; tự khai không kèm CCCD vẫn làm được). Mở khóa sớm: *Quản trị → Người dùng*, tài khoản kiosk có trạng thái **Tạm khóa tra cứu** → **⋯** → *Mở khóa*.
 5. Người bệnh đã làm cùng phiếu gần đây (trong số ngày đặt ở *Cấu hình hệ thống → Kế thừa phiếu lần trước*, quyết định 27): kiosk hỏi *"Thông tin có thay đổi so với lần trước không?"*; *Không thay đổi* thì không hỏi lại các câu đã trả lời (không hiện câu trả lời cũ), Đồng ý/Không đồng ý và chữ ký vẫn làm lại.

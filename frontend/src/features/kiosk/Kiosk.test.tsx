@@ -814,6 +814,88 @@ describe('Kiosk quét CCCD bằng camera', () => {
     expect(savedCamera('kiosk')).toBe('cam-sau')
   })
 
+  /** Màn hình quét của máy tính bảng, camera trước đã bật. */
+  const openTabletScan = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    removeCamera = installFakeMediaDevices(TABLET)
+    const scan = await openScan(cardIdentity, userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
+    await waitFor(() => expect(fakeCameras).toHaveLength(1))
+    await act(async () => fakeCameras[0].start('user'))
+    return scan
+  }
+  const READER = 'Mã QR trên CCCD (máy quét tự nhập)'
+
+  it('hộp nhân viên mở trên màn hình quét: ô nhận mã của máy quét không giành con trỏ, chọn camera được bằng bàn phím', async () => {
+    const { user } = await openTabletScan()
+    expect(screen.getByLabelText(READER)).toHaveFocus()
+
+    const dialog = await holdLogo()
+    const front = await within(dialog).findByRole('radio', { name: 'Camera trước' })
+    // Trình duyệt thật đưa con trỏ vào hộp đang mở (jsdom không làm): con trỏ phải ở lại trong hộp.
+    act(() => front.focus())
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+    expect(front).toHaveFocus()
+
+    await user.keyboard('{ArrowRight}')
+    expect(savedCamera('kiosk')).toBe('cam-sau')
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+    expect(within(dialog).getByRole('radio', { name: 'Camera sau' })).toHaveFocus()
+  })
+
+  it('đóng hộp nhân viên: ô nhận mã lấy lại con trỏ, máy quét đọc thẻ ngay không cần chạm màn hình', async () => {
+    const { user, identifyCalls } = await openTabletScan()
+    const dialog = await holdLogo()
+    await user.click(await within(dialog).findByText('Camera sau'))
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    // Trình duyệt thật giữ con trỏ trong hộp đang mở (jsdom không làm): đưa con trỏ vào hộp như trình duyệt.
+    act(() => within(dialog).getByRole('radio', { name: 'Camera sau' }).focus())
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+
+    await user.click(within(dialog).getByText('Đóng'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await act(async () => fakeCameras[1].start())
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+
+    expect(screen.getByLabelText(READER)).toHaveFocus()
+    await user.keyboard(`${QR}{Enter}`)
+    await waitFor(() => expect(identifyCalls()).toHaveLength(1))
+  })
+
+  it('hộp nhân viên bị bỏ quên tự đóng sau 60 giây không chạm, kể cả ở trang đầu: người bệnh sau không thấy hộp', async () => {
+    const { user } = await openTabletScan()
+
+    // Trên màn hình quét: chọn camera rồi bỏ đi, không bấm Đóng.
+    let dialog = await holdLogo()
+    await user.click(await within(dialog).findByText('Camera sau'))
+    act(() => {
+      vi.advanceTimersByTime(61_000)
+    })
+    expect(await screen.findByRole('heading', { name: /Xin chào/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(savedCamera('kiosk')).toBe('cam-sau')
+
+    // Ở trang đầu (trang đầu không tự đếm giờ khi không có hộp): mở hộp rồi bỏ đi cũng tự đóng.
+    dialog = await holdLogo()
+    expect(await within(dialog).findByRole('radio', { name: 'Camera sau' })).toBeChecked()
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(screen.getByRole('dialog', { name: 'Dành cho nhân viên' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(31_000)
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: /Xin chào/ })).toBeInTheDocument()
+  })
 
   it('camera đã chọn của kiosk không còn trên máy: mở camera trước như mặc định, quên lựa chọn, không báo lỗi', async () => {
     saveCamera('kiosk', 'cam-da-thao')

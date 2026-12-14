@@ -113,9 +113,10 @@ export async function listCameras(): Promise<CameraOption[]> {
   return cameras
 }
 
-// Ống kính phụ: góc rộng, tele, macro, đo chiều sâu, hồng ngoại (camera nhận diện khuôn mặt của Windows). Ống kính phụ thường
-// không lấy nét gần, không đọc được mã QR nhỏ trên thẻ ở khoảng một gang tay.
-const AUXILIARY_LABEL = /\b(wide|ultra|tele|telephoto|macro|depth|tof|infrared|ir)\b/i
+// Ống kính phụ: góc siêu rộng, tele, macro, đo chiều sâu, hồng ngoại (camera nhận diện khuôn mặt của Windows). Ống kính phụ
+// thường không lấy nét gần, không đọc được mã QR nhỏ trên thẻ ở khoảng một gang tay. Chỉ "Wide" hay "Ultra" đứng riêng là tên
+// webcam thường ("HP Wide Vision HD Camera", "4K Ultra HD Webcam"), không phải ống kính phụ.
+const AUXILIARY_LABEL = /\b(ultra[\s-]?wide|tele|telephoto|macro|depth|tof|infrared|ir)\b/i
 // Chrome trên Android đặt tên "camera2 0, facing back": số nhỏ nhất của mỗi mặt là camera chính của mặt đó.
 const ANDROID_LABEL = /\bcamera2? (\d+), facing\b/i
 

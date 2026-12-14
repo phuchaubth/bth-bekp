@@ -166,22 +166,40 @@ export function ScanScreen({
   onIdentified,
   onBack,
   photoAfterSeconds,
+  paused = false,
 }: {
   /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (cấu hình kiosk, quyết định 108). */
   photoAfterSeconds?: number
   onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void
   onBack: () => void
+  /**
+   * Hộp dành cho nhân viên đang mở (quyết định 123): ô nhận mã của máy quét không giành con trỏ khỏi hộp (hộp cũng giữ
+   * con trỏ bàn phím, hai bên giành nhau liên tục), đóng hộp thì ô lấy lại con trỏ để máy quét dùng ngay.
+   */
+  paused?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [raw, setRaw] = useState('')
   const [camera, setCamera] = useState<KioskCamera>(() => ({ state: canUseCamera() ? 'checking' : 'none' }))
   const { busy, error, setError, identify } = useIdentify(onIdentified)
   const cameraChoice = useCameraChoice('kiosk')
-  const refocus = () => window.setTimeout(() => input.current?.focus(), 0)
+  const pausedRef = useRef(paused)
+  const refocus = () =>
+    window.setTimeout(() => {
+      if (!pausedRef.current) {
+        input.current?.focus()
+      }
+    }, 0)
   const cameraShown = camera.state === 'checking' || camera.state === 'starting' || camera.state === 'on'
 
   useEffect(() => {
-    input.current?.focus()
+    pausedRef.current = paused
+    if (!paused) {
+      input.current?.focus()
+    }
+  }, [paused])
+
+  useEffect(() => {
     if (!canUseCamera()) {
       return undefined
     }

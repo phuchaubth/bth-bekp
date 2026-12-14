@@ -311,6 +311,8 @@ describe('Đổi camera khi quét (màn hình nhân viên)', () => {
     await waitFor(() => expect(fakeCameras).toHaveLength(3))
     await act(async () => fakeCameras[2].start())
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Không mở được camera vừa chọn')
+    // Còn camera khác để đổi: con trỏ về lại nút đổi camera.
+    expect(await within(dialog).findByRole('button', { name: /Đổi camera/ })).toHaveFocus()
 
     await user.click(await within(dialog).findByRole('button', { name: /Đổi camera/ }))
     await waitFor(() => expect(fakeCameras).toHaveLength(4))
@@ -345,6 +347,30 @@ describe('Đổi camera khi quét (màn hình nhân viên)', () => {
 
     const back = await within(dialog).findByRole('button', { name: /Đổi sang camera trước/ })
     expect(back).toHaveFocus()
+  })
+
+  it('dùng bàn phím, máy hai camera, camera vừa chọn không mở được: con trỏ ở dòng báo lỗi, vẫn trong hộp thoại', async () => {
+    useDevices(TABLET)
+    const { user, dialog, camera } = await openCamera()
+    await act(async () => camera.start('user'))
+    const button = await within(dialog).findByRole('button', { name: /Đổi sang camera sau/ })
+    act(() => button.focus())
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(fakeCameras).toHaveLength(2))
+    await act(async () => fakeCameras[1].fail('NotReadableError'))
+    await waitFor(() => expect(fakeCameras).toHaveLength(3))
+    await act(async () => fakeCameras[2].start('user'))
+    await waitFor(() => expect(navigator.mediaDevices.enumerateDevices).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+
+    // Không còn camera nào để đổi nên không có nút: con trỏ không rơi ra ngoài hộp thoại.
+    expect(switchButton(dialog)).not.toBeInTheDocument()
+    const notice = within(dialog).getByRole('alert')
+    expect(notice).toHaveTextContent('Không mở được camera sau')
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(notice)
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
   })
 
   it('máy chỉ có một camera: không có nút đổi camera', async () => {

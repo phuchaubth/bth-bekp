@@ -77,8 +77,11 @@ export function KioskPage() {
     setVisit(EMPTY_VISIT)
     setLanguage('vi')
     setStep('start')
+    setStaffOpen(false)
   }, [])
-  const secondsLeft = useIdleReset(step !== 'start' && step !== 'done', IDLE_MS, restart)
+  // Hộp dành cho nhân viên bị bỏ quên cũng tự đóng sau thời gian không chạm, kể cả ở trang đầu: người bệnh sau không
+  // đổi được camera quét thẻ hay đăng xuất máy (quyết định 123).
+  const secondsLeft = useIdleReset(staffOpen || (step !== 'start' && step !== 'done'), IDLE_MS, restart)
 
   const templates = useMemo(() => config.data?.templates ?? [], [config.data])
   const prefilled = useMemo(() => {
@@ -156,7 +159,13 @@ export function KioskPage() {
     content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
   } else if (shown === 'scan') {
     content = (
-      <ScanScreen key={scanKey} onIdentified={identified} onBack={restart} photoAfterSeconds={config.data?.photoAfterSeconds} />
+      <ScanScreen
+        key={scanKey}
+        paused={staffOpen}
+        onIdentified={identified}
+        onBack={restart}
+        photoAfterSeconds={config.data?.photoAfterSeconds}
+      />
     )
   } else if (shown === 'lookup') {
     content = <LookupScreen onIdentified={identified} onBack={restart} />
