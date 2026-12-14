@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PdfExportItem, PdfExportList, PdfFileNameRule } from '../../api/pdfExport'
 import { Permissions } from '../../auth/permissions'
 import { FakeFolder } from '../../test/fakeFolder'
 import { adminSession, baseRoutes, departments, session } from '../../test/fixtures'
-import { json, mockApi, noContent, problem } from '../../test/mockApi'
+import { type ApiCall, json, mockApi, noContent, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { sha256Hex } from './folderExport'
 
@@ -106,6 +106,26 @@ afterEach(() => {
   delete picker.showDirectoryPicker
   Reflect.deleteProperty(window, 'isSecureContext')
 })
+
+/**
+ * Máy chủ lấy mã y tế từ HIS chậm (quyết định 127): mỗi lần gửi chờ tới khi gọi release(); trang hủy yêu cầu thì yêu cầu báo hủy như
+ * fetch thật.
+ */
+const slowPatientCodes = (updated: number) => {
+  const waiting: (() => void)[] = []
+  return {
+    handler: (call: ApiCall) =>
+      new Promise<Response>((resolve, reject) => {
+        waiting.push(() => resolve(json({ updated, problems: [], hisUnavailable: false })))
+        call.signal?.addEventListener('abort', () => reject(new DOMException('Đã hủy (giả lập).', 'AbortError')))
+      }),
+    release: () => {
+      for (const respond of waiting.splice(0)) {
+        respond()
+      }
+    },
+  }
+}
 
 /** Máy chủ ghi nhận phiếu đã xuất ra thư mục (quyết định 114). */
 const marked = (...formIds: string[]) => Object.fromEntries(formIds.map((formId) => [`POST /api/v1/exports/pdf/${formId}/exported`, noContent]))
@@ -431,6 +451,90 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     expect(await screen.findByText(/Chưa lấy được mã y tế từ HIS: Lỗi máy chủ \(giả lập\)\./)).toBeInTheDocument()
     expect(fills().map((body) => body.formIds.length)).toEqual([20, 20])
     await waitFor(() => expect(screen.getAllByText('Hồ sơ người bệnh chưa có mã y tế.')).toHaveLength(25))
+  })
+
+  it('rời trang khi đang lấy mã y tế: hủy lần gửi đang chạy, không gửi lô sau, không báo; vào lại trang thì gửi lại từ đầu (quyết định 127)', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    const items = await Promise.all(Array.from({ length: 25 }, (_, i) => item(i + 1, noCode)))
+    const his = slowPatientCodes(1)
+    const { calls } = mockApi(pageRoutes(reporterSession(), list(items), { 'POST /api/v1/exports/pdf/patient-codes': his.handler }))
+    const { router } = renderApp('/xuat-pdf')
+    const fills = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/exports/pdf/patient-codes')
+    const sizes = () => fills().map((c) => (c.body as { formIds: string[] }).formIds.length)
+
+    await waitFor(() => expect(sizes()).toEqual([20]))
+    await act(() => router.navigate('/trang-khong-co'))
+    expect(screen.queryByText('PDT-2026-000001')).not.toBeInTheDocument()
+
+    // Lần gửi đang chạy bị hủy; lô 5 phiếu còn lại không gửi, không có thông báo ở trang khác.
+    expect(fills()[0].signal?.aborted).toBe(true)
+    his.release()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(sizes()).toEqual([20])
+    expect(screen.queryByText(/mã y tế từ HIS/)).not.toBeInTheDocument()
+
+    // Vào lại trang: gửi lại từ đầu, đủ hai lô, xong thì báo.
+    await act(() => router.navigate('/xuat-pdf'))
+    await waitFor(() => expect(sizes()).toEqual([20, 20]))
+    his.release()
+    await waitFor(() => expect(sizes()).toEqual([20, 20, 5]))
+    his.release()
+    expect(await screen.findByText('Đã cập nhật mã y tế từ HIS cho 2 hồ sơ người bệnh.')).toBeInTheDocument()
+    expect(fills().slice(1).every((c) => c.signal?.aborted === false)).toBe(true)
+  })
+
+  it('StrictMode (lúc phát triển): vào lại trang có danh sách sẵn trong bộ nhớ vẫn gửi lấy mã y tế, một lần (quyết định 127)', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    const his = slowPatientCodes(0)
+    const { calls } = mockApi(pageRoutes(reporterSession(), list([await item(1, noCode)]), { 'POST /api/v1/exports/pdf/patient-codes': his.handler }))
+    const { router } = renderApp('/xuat-pdf', { strictMode: true })
+    const fills = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/exports/pdf/patient-codes')
+
+    await waitFor(() => expect(fills()).toHaveLength(1))
+    his.release()
+    await waitFor(() => expect(screen.queryByText(/Đang lấy mã y tế từ HIS/)).not.toBeInTheDocument())
+    await act(() => router.navigate('/trang-khong-co'))
+    await act(() => router.navigate('/xuat-pdf'))
+
+    // Lần gắn hiệu ứng đầu bị gỡ trước khi kịp gửi; lần gắn lại gửi một lần, phiếu hiện là đang lấy tới khi có kết quả.
+    await waitFor(() => expect(fills()).toHaveLength(2))
+    expect(fills()[1].signal?.aborted).toBe(false)
+    expect(screen.getByText(/Đang lấy mã y tế từ HIS cho 1 phiếu/)).toBeInTheDocument()
+    his.release()
+    await waitFor(() => expect(screen.queryByText(/Đang lấy mã y tế từ HIS/)).not.toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(fills()).toHaveLength(2)
+  })
+
+  it('bấm Tải lại khi phiếu còn chờ lượt lấy mã y tế: không gửi lại phiếu đó (quyết định 127)', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    const notExported = [await item(1, noCode), await item(2, noCode), await item(3, noCode)]
+    const all = [...notExported, await item(4, { ...noCode, lastExportedAtUtc: '2026-12-12T03:00:00Z', exportCount: 1 })]
+    const his = slowPatientCodes(0)
+    const { calls } = mockApi(
+      pageRoutes(reporterSession(), list(notExported), {
+        'GET /api/v1/exports/pdf': (call: ApiCall) => json(list(call.search.includes('exported=false') ? notExported : all)),
+        'POST /api/v1/exports/pdf/patient-codes': his.handler,
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+    const fills = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/exports/pdf/patient-codes').map((c) => (c.body as { formIds: string[] }).formIds)
+
+    await waitFor(() => expect(fills()).toEqual([['f-1', 'f-2', 'f-3']]))
+    // Hiện cả phiếu đã xuất: phiếu 4 xếp hàng sau lần gửi đang chạy và được tính là đang lấy.
+    await user.click(screen.getByRole('radio', { name: 'Tất cả' }).closest('label')!)
+    expect(await screen.findByText('PDT-2026-000004')).toBeInTheDocument()
+    expect(await screen.findByText(/Đang lấy mã y tế từ HIS cho 4 phiếu/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Tải lại/ })).not.toHaveClass('ant-btn-loading'))
+    await user.click(screen.getByRole('button', { name: /Tải lại/ }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/v1/exports/pdf')).toHaveLength(3))
+
+    his.release()
+    await waitFor(() => expect(fills()).toEqual([['f-1', 'f-2', 'f-3'], ['f-4']]))
+    his.release()
+    await waitFor(() => expect(screen.queryByText(/Đang lấy mã y tế từ HIS/)).not.toBeInTheDocument())
+    expect(fills()).toEqual([['f-1', 'f-2', 'f-3'], ['f-4']])
   })
 
   it('tài khoản không có quyền xuất dữ liệu thấy trang 403', async () => {

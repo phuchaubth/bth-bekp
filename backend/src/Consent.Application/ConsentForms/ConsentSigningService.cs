@@ -291,16 +291,22 @@ public sealed class ConsentSigningService(
                 token => encounters.ResolveAsync(form.PatientId, request.EncounterNo, request.EncounterDate, token),
                 cancellationToken)
             .ConfigureAwait(false);
-        return completed.IsFailure
-            ? completed.Error!
-            : await formService.BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
+        if (completed.IsFailure)
+        {
+            return completed.Error!;
+        }
+
+        // Phiếu đã lưu; hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn, lưu riêng (quyết định 127).
+        await encounters.FillPatientCodeAfterCompletionAsync(form.PatientId, completed.Value, cancellationToken).ConfigureAwait(false);
+        return await formService.BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
     }
 
     /// <param name="resolveEncounter">
     /// Lượt tiếp nhận gắn vào phiếu (quyết định 25); chỉ gọi sau khi đã kiểm tra người xác nhận đúng vai trò và đủ bước, để
     /// không tra HIS khi không cần.
     /// </param>
-    private async Task<Result<bool>> CompleteCoreAsync(
+    /// <returns>Lượt tiếp nhận đã gắn (null khi bệnh viện tắt gắn lượt tiếp nhận).</returns>
+    private async Task<Result<ResolvedEncounter?>> CompleteCoreAsync(
         ConsentForm form,
         StaffSignature signaturePng,
         Func<CancellationToken, Task<Result<ResolvedEncounter?>>> resolveEncounter,
@@ -343,13 +349,6 @@ public sealed class ConsentSigningService(
         }
 
         var encounter = resolved.Value?.Encounter;
-        // Hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn (quyết định 127); lưu cùng phiếu. PDF đã ký vẫn in
-        // thông tin người bệnh đóng băng lúc trình ký, không đổi nội dung người bệnh đã ký.
-        if (resolved.Value is { HisPatientCode: { } hisPatientCode, Encounter: { } attached })
-        {
-            await encounters.FillPatientCodeAsync(form.PatientId, hisPatientCode, attached.Number, cancellationToken).ConfigureAwait(false);
-        }
-
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản người xác nhận.");
         var now = clock.UtcNow;
@@ -370,7 +369,7 @@ public sealed class ConsentSigningService(
                 ? JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number, encounterSuggestedByName = true })
                 : JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return true;
+        return resolved.Value;
     }
 
     /// <summary>
@@ -612,6 +611,12 @@ public sealed class ConsentSigningService(
         if (confirmed.Count == 0 && failed.Count == 0)
         {
             return Error.BusinessRule("consent_forms.bundle_nothing_to_confirm", "Không có phiếu nào trong bộ đang chờ bạn xác nhận.");
+        }
+
+        // Các phiếu hoàn tất đã lưu; hồ sơ chưa có mã y tế thì điền một lần theo lượt vừa gắn, lưu riêng (quyết định 127).
+        if (confirmed.Exists(c => c.Action == "completed"))
+        {
+            await encounters.FillPatientCodeAfterCompletionAsync(bundle[0].PatientId, encounter.Value, cancellationToken).ConfigureAwait(false);
         }
 
         return new ConfirmBundleResultDto(confirmed, failed);

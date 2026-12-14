@@ -59,7 +59,7 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
                 join p in db.Patients on f.PatientId equals p.Id
                 where ids.Contains(f.Id) && f.EncounterNo != null && f.EncounterReceivedAt != null && p.PatientCode == null
                 orderby f.CompletedAtUtc, f.FormNo
-                select new PdfPatientCodeCandidate(f.Id, f.PatientId, f.EncounterNo!, f.EncounterReceivedAt!.Value))
+                select new PdfPatientCodeCandidate(f.Id, f.PatientId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
@@ -158,6 +158,16 @@ internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer b
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken) =>
+        await db.ConsentForms.AsNoTracking()
+            .Where(f => f.PatientId == patientId
+                        && f.Status == ConsentFormStatus.Completed
+                        && f.EncounterNo != null
+                        && f.EncounterReceivedAt != null)
+            .Select(f => new LinkedEncounter(f.EncounterNo!, f.EncounterReceivedAt!.Value))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
     public Task<ConsentForm?> FindLatestCompletedAsync(
         Guid patientId, Guid templateId, Guid departmentId, DateTimeOffset completedSinceUtc, CancellationToken cancellationToken) =>

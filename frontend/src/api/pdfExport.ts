@@ -129,8 +129,8 @@ export const pdfExportApi = {
     }
   },
   /** Lấy mã y tế từ HIS cho hồ sơ chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127), tối đa 50 phiếu mỗi lần. */
-  fillPatientCodes: (formIds: string[]) =>
-    apiRequest<PdfPatientCodeFill>('/api/v1/exports/pdf/patient-codes', { method: 'POST', body: { formIds } }),
+  fillPatientCodes: (formIds: string[], signal?: AbortSignal) =>
+    apiRequest<PdfPatientCodeFill>('/api/v1/exports/pdf/patient-codes', { method: 'POST', body: { formIds }, signal }),
   rule: (signal?: AbortSignal) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { signal }),
   saveRule: (rule: string) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { method: 'PUT', body: { rule } }),
 }

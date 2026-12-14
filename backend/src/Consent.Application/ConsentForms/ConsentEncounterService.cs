@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Consent.Application.Abstractions;
+using Consent.Application.Common;
 using Consent.Application.Patients;
 using Consent.Application.Settings;
 using Consent.Domain.Auditing;
@@ -19,7 +20,8 @@ namespace Consent.Application.ConsentForms;
 /// Theo mã và CCCD vẫn không thấy (hoặc hồ sơ chưa có cả hai) thì gợi ý các lượt theo họ tên kèm năm sinh trong hồ sơ (quyết
 /// định 126); danh sách gợi ý có đánh dấu và kèm mã, họ tên, năm sinh trên HIS để nhân viên đối chiếu trước khi chọn.
 /// Hồ sơ chưa có mã y tế thì được điền mã người bệnh trên HIS của lượt đã gắn (quyết định 127): lúc hoàn tất phiếu, và lúc mở
-/// trang xuất PDF cho phiếu đã gắn lượt từ trước.
+/// trang xuất PDF cho phiếu đã gắn lượt từ trước. Mã phải khớp mọi lượt đã gắn vào các phiếu hoàn tất của hồ sơ; mỗi lần điền
+/// lưu riêng, lưu không được (hồ sơ vừa được cập nhật cùng lúc) thì bỏ qua lần đó.
 /// </summary>
 public sealed class ConsentEncounterService(
     ConsentFormService formService,
@@ -27,6 +29,7 @@ public sealed class ConsentEncounterService(
     IPatientRepository patients,
     IEncounterSource source,
     EncounterSettingsService encounterSettings,
+    IUnitOfWork unitOfWork,
     IClock clock,
     IOptions<HisOptions> timeouts)
 {
@@ -98,27 +101,42 @@ public sealed class ConsentEncounterService(
     }
 
     /// <summary>
-    /// Lúc hoàn tất phiếu (quyết định 127): hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn. Hồ sơ đã có mã
-    /// thì giữ nguyên; mã đã thuộc hồ sơ khác thì không điền. Chỉ đổi thực thể đang theo dõi, người gọi lưu cùng phiếu.
+    /// Sau khi phiếu đã hoàn tất và đã lưu (quyết định 127): hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa
+    /// gắn, lưu riêng. Chỉ điền khi lượt đó là lượt duy nhất đã gắn vào các phiếu hoàn tất của hồ sơ; hồ sơ còn phiếu gắn lượt khác
+    /// thì để trang xuất PDF tra lại HIS cho mọi lượt rồi mới điền. Hồ sơ đã có mã thì giữ nguyên; mã đã thuộc hồ sơ khác thì không
+    /// điền. Lưu không được (hồ sơ vừa được cập nhật cùng lúc) thì bỏ qua: phiếu vẫn hoàn tất, trang xuất PDF điền sau.
     /// </summary>
-    internal async Task<PatientCodeFill> FillPatientCodeAsync(
-        Guid patientId, string hisPatientCode, string encounterNo, CancellationToken cancellationToken)
+    internal async Task FillPatientCodeAfterCompletionAsync(Guid patientId, ResolvedEncounter? resolved, CancellationToken cancellationToken)
     {
+        if (resolved is not { HisPatientCode: { } hisPatientCode, Encounter: var attached })
+        {
+            return;
+        }
+
         var patient = await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false);
-        return patient is null ? PatientCodeFill.NotFound
-            : patient.PatientCode is not null ? PatientCodeFill.AlreadyHasCode
-            : await FillAsync(patient, hisPatientCode, encounterNo, "complete", cancellationToken).ConfigureAwait(false);
+        if (patient is null || patient.PatientCode is not null)
+        {
+            return;
+        }
+
+        var day = HospitalDay(attached.ReceivedAt);
+        var linked = await forms.ListLinkedEncountersAsync(patientId, cancellationToken).ConfigureAwait(false);
+        if (linked.All(l => HospitalDay(l.ReceivedAt) == day
+                            && string.Equals(l.EncounterNo.Trim(), attached.Number, StringComparison.OrdinalIgnoreCase)))
+        {
+            await FillAndSaveAsync(patient, hisPatientCode, attached.Number, "complete", cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
     /// Trang xuất PDF (quyết định 127): hồ sơ chưa có mã y tế mà phiếu đã gắn lượt tiếp nhận thì tra lại HIS để lấy mã người bệnh
-    /// của đúng các lượt đó. Lượt đã gắn tìm được theo số CCCD (quyết định 125) hoặc họ tên kèm năm sinh (quyết định 126) nên tra
-    /// lần lượt theo hai cách, mỗi ngày tiếp nhận một lần, mỗi lần có thời gian chờ riêng; chỉ nhận lượt có đúng số tiếp nhận đã
-    /// gắn trong đúng ngày đó (lượt tra theo họ tên còn phải đúng họ tên, năm sinh của hồ sơ). Các lượt mang cùng một mã thì điền mã
-    /// đó; mang mã khác nhau thì không điền. Chỉ đổi thực thể đang theo dõi, người gọi lưu.
+    /// của mọi lượt đã gắn vào các phiếu hoàn tất của hồ sơ (cả phiếu ngoài khoảng ngày, ngoài khoa của người xuất). Lượt đã gắn
+    /// tìm được theo số CCCD (quyết định 125) hoặc họ tên kèm năm sinh (quyết định 126) nên tra lần lượt theo hai cách, mỗi ngày
+    /// tiếp nhận một lần, mỗi lần có thời gian chờ riêng; chỉ nhận lượt có đúng số tiếp nhận đã gắn trong đúng ngày đó (lượt tra theo
+    /// họ tên còn phải đúng họ tên, năm sinh của hồ sơ). Mọi lượt đều tra được và mang cùng một mã thì điền mã đó và lưu ngay; có lượt
+    /// không tra được thì không điền; thấy hai mã khác nhau thì dừng tra, không điền.
     /// </summary>
-    internal async Task<PatientCodeFill> FillPatientCodeFromHisAsync(
-        Guid patientId, IReadOnlyCollection<LinkedEncounter> linked, CancellationToken cancellationToken)
+    internal async Task<PatientCodeFill> FillPatientCodeFromHisAsync(Guid patientId, CancellationToken cancellationToken)
     {
         var patient = await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false);
         if (patient is null)
@@ -130,6 +148,8 @@ public sealed class ConsentEncounterService(
         {
             return PatientCodeFill.AlreadyHasCode;
         }
+
+        var linked = await forms.ListLinkedEncountersAsync(patientId, cancellationToken).ConfigureAwait(false);
 
         var searches = new List<Func<DateOnly, CancellationToken, Task<EncounterSourceResult>>>();
         if (patient.CitizenId is { } citizenId)
@@ -149,11 +169,14 @@ public sealed class ConsentEncounterService(
             });
         }
 
-        // Số tiếp nhận đã gắn (chưa tìm được mã) theo ngày tiếp nhận; mã tìm được kèm số tiếp nhận đầu tiên mang mã đó.
+        // Số tiếp nhận đã gắn (chưa tìm được mã) theo ngày tiếp nhận, ngày sớm nhất tra trước; mã tìm được kèm số tiếp nhận đầu
+        // tiên mang mã đó.
         var pending = linked
-            .Select(l => (Number: l.EncounterNo.Trim(), Day: DateOnly.FromDateTime(l.ReceivedAt.ToOffset(ConsentFormService.VietnamOffset).DateTime)))
+            .Select(l => (Number: l.EncounterNo.Trim(), Day: HospitalDay(l.ReceivedAt)))
             .Where(l => l.Number.Length > 0)
-            .Distinct()
+            .OrderBy(l => l.Day)
+            .ThenBy(l => l.Number, StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(l => (l.Number.ToUpperInvariant(), l.Day))
             .ToList();
         var codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var search in searches)
@@ -182,6 +205,12 @@ public sealed class ConsentEncounterService(
                         pending.RemoveAt(index);
                     }
                 }
+
+                if (codes.Count > 1)
+                {
+                    // Đã có hai mã khác nhau: không điền, không cần tra tiếp.
+                    return PatientCodeFill.Conflicting;
+                }
             }
 
             if (pending.Count == 0)
@@ -190,12 +219,10 @@ public sealed class ConsentEncounterService(
             }
         }
 
-        return codes.Count switch
-        {
-            0 => PatientCodeFill.NotFound,
-            > 1 => PatientCodeFill.Conflicting,
-            _ => await FillAsync(patient, codes.Keys.Single(), codes.Values.Single(), "pdfExport", cancellationToken).ConfigureAwait(false),
-        };
+        // Lượt nào đã gắn mà không tra lại được mã thì không biết lượt đó của ai: không điền.
+        return pending.Count > 0 || codes.Count == 0
+            ? PatientCodeFill.NotFound
+            : await FillAndSaveAsync(patient, codes.Keys.Single(), codes.Values.Single(), "pdfExport", cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Result<EncounterListDto>> ListAsync(Guid patientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
@@ -341,6 +368,35 @@ public sealed class ConsentEncounterService(
         return PatientCodeFill.Filled;
     }
 
+    /// <summary>
+    /// Điền mã (<see cref="FillAsync"/>) rồi lưu riêng hồ sơ và nhật ký. Hồ sơ vừa được người khác cập nhật, hoặc mã vừa được điền
+    /// cho hồ sơ khác (lưu báo xung đột), thì bỏ thay đổi để việc khác trong cùng yêu cầu vẫn lưu được.
+    /// </summary>
+    private async Task<PatientCodeFill> FillAndSaveAsync(
+        Patient patient, string hisPatientCode, string encounterNo, string trigger, CancellationToken cancellationToken)
+    {
+        var outcome = await FillAsync(patient, hisPatientCode, encounterNo, trigger, cancellationToken).ConfigureAwait(false);
+        if (outcome != PatientCodeFill.Filled)
+        {
+            return outcome;
+        }
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return PatientCodeFill.Filled;
+        }
+        catch (ConflictException)
+        {
+            unitOfWork.RejectChanges();
+            return PatientCodeFill.SaveConflict;
+        }
+    }
+
+    /// <summary>Ngày tiếp nhận theo giờ bệnh viện (UTC+7).</summary>
+    private static DateOnly HospitalDay(DateTimeOffset receivedAt) =>
+        DateOnly.FromDateTime(receivedAt.ToOffset(ConsentFormService.VietnamOffset).DateTime);
+
     /// <summary>Mã người bệnh trên HIS của lượt (nguồn cũ chỉ có trong <see cref="ExternalEncounter.Patient"/> khi tra theo họ tên).</summary>
     private static string? HisPatientCodeOf(ExternalEncounter encounter) =>
         (encounter.PatientCode ?? encounter.Patient?.PatientCode)?.Trim() is { Length: > 0 } code ? code : null;
@@ -367,19 +423,16 @@ public sealed class ConsentEncounterService(
 /// </summary>
 internal sealed record ResolvedEncounter(ConsentEncounter Encounter, bool SuggestedByName, string? HisPatientCode = null);
 
-/// <summary>Lượt tiếp nhận đã gắn vào một phiếu: số tiếp nhận và thời gian tiếp nhận (giờ bệnh viện).</summary>
-internal sealed record LinkedEncounter(string EncounterNo, DateTimeOffset ReceivedAt);
-
 /// <summary>Kết quả điền mã y tế từ HIS cho hồ sơ người bệnh (quyết định 127).</summary>
 internal enum PatientCodeFill
 {
-    /// <summary>Đã điền (chưa lưu: người gọi lưu).</summary>
+    /// <summary>Đã điền và đã lưu.</summary>
     Filled,
 
     /// <summary>Hồ sơ đã có mã: giữ nguyên, không tra HIS.</summary>
     AlreadyHasCode,
 
-    /// <summary>Không thấy lượt đã gắn trên HIS, hoặc HIS không trả mã người bệnh của lượt.</summary>
+    /// <summary>Có lượt đã gắn không thấy trên HIS, hoặc HIS không trả mã người bệnh của lượt.</summary>
     NotFound,
 
     /// <summary>Các lượt đã gắn mang mã người bệnh khác nhau trên HIS.</summary>
@@ -390,4 +443,7 @@ internal enum PatientCodeFill
 
     /// <summary>Không tra được HIS (lỗi, quá thời gian).</summary>
     Unavailable,
+
+    /// <summary>Đã điền nhưng lưu không được (hồ sơ vừa được cập nhật cùng lúc): đã bỏ thay đổi, thử lại sau.</summary>
+    SaveConflict,
 }

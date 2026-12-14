@@ -126,8 +126,9 @@ public sealed class PdfExportService(
 
     /// <summary>
     /// Lấy mã y tế từ HIS cho hồ sơ người bệnh chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127). Chỉ phiếu hoàn tất
-    /// trong phạm vi người dùng; phiếu khác, phiếu chưa gắn lượt, hồ sơ đã có mã thì bỏ qua. Mỗi người bệnh tra HIS theo các lượt
-    /// đã gắn của mình, điền được thì lưu ngay (người bệnh sau thấy mã đã dùng). HIS không phản hồi thì dừng, các phiếu còn lại báo
+    /// trong phạm vi người dùng; phiếu khác, phiếu chưa gắn lượt, hồ sơ đã có mã thì bỏ qua. Mỗi người bệnh tra HIS theo mọi lượt
+    /// đã gắn vào các phiếu hoàn tất của mình (không chỉ các phiếu gửi lần này), điền được thì lưu ngay (người bệnh sau thấy mã đã
+    /// dùng); lưu không được thì báo ở phiếu của người đó, người sau vẫn làm. HIS không phản hồi thì dừng, các phiếu còn lại báo
     /// không lấy được.
     /// </summary>
     public async Task<Result<PdfPatientCodeFillDto>> FillPatientCodesAsync(FillPdfPatientCodesRequest request, CancellationToken cancellationToken)
@@ -158,12 +159,9 @@ public sealed class PdfExportService(
         {
             var outcome = unavailable
                 ? PatientCodeFill.Unavailable
-                : await encounters.FillPatientCodeFromHisAsync(
-                    group.Key, [.. group.Select(c => new LinkedEncounter(c.EncounterNo, c.EncounterReceivedAt))], cancellationToken)
-                    .ConfigureAwait(false);
+                : await encounters.FillPatientCodeFromHisAsync(group.Key, cancellationToken).ConfigureAwait(false);
             if (outcome == PatientCodeFill.Filled)
             {
-                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 updated++;
             }
             else if (ProblemOf(outcome) is { } problem)
@@ -294,13 +292,15 @@ public sealed class PdfExportService(
     private static string? ProblemOf(PatientCodeFill outcome) => outcome switch
     {
         PatientCodeFill.NotFound =>
-            "Hồ sơ người bệnh chưa có mã y tế; HIS không trả mã người bệnh của lượt tiếp nhận đã gắn (tra theo số CCCD, họ tên và năm sinh trong hồ sơ). Hãy nhập mã y tế trong hồ sơ người bệnh.",
+            "Hồ sơ người bệnh chưa có mã y tế; HIS không trả mã người bệnh của lượt tiếp nhận đã gắn (mọi lượt đã gắn với hồ sơ phải tra lại được, theo số CCCD hoặc họ tên và năm sinh trong hồ sơ). Hãy nhập mã y tế trong hồ sơ người bệnh.",
         PatientCodeFill.Conflicting =>
-            "Hồ sơ người bệnh chưa có mã y tế; các lượt tiếp nhận đã gắn mang mã người bệnh khác nhau trên HIS. Hãy kiểm tra rồi nhập mã y tế trong hồ sơ người bệnh.",
+            "Hồ sơ người bệnh chưa có mã y tế; các lượt tiếp nhận đã gắn với hồ sơ (kể cả phiếu ngày khác, khoa khác) mang mã người bệnh khác nhau trên HIS. Hãy kiểm tra rồi nhập mã y tế trong hồ sơ người bệnh.",
         PatientCodeFill.UsedByAnother =>
             "Hồ sơ người bệnh chưa có mã y tế; mã người bệnh trên HIS của lượt tiếp nhận đã thuộc một hồ sơ khác (có thể trùng hồ sơ). Hãy kiểm tra hồ sơ người bệnh.",
         PatientCodeFill.Unavailable =>
             "Hồ sơ người bệnh chưa có mã y tế; chưa lấy được mã từ HIS (HIS không phản hồi). Bấm Tải lại sau ít phút.",
+        PatientCodeFill.SaveConflict =>
+            "Hồ sơ người bệnh chưa có mã y tế; hồ sơ vừa được cập nhật cùng lúc nên chưa lưu được mã từ HIS. Bấm Tải lại để thử lại.",
         _ => null,
     };
 

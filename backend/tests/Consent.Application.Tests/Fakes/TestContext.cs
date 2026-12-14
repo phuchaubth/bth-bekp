@@ -322,6 +322,7 @@ internal sealed class AppTestContext
         new InMemoryPatientRepository(Store),
         EncounterSource,
         CreateEncounterSettingsService(),
+        Store,
         Clock,
         Microsoft.Extensions.Options.Options.Create(HisOptions));
 

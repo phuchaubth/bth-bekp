@@ -267,9 +267,30 @@ internal sealed class InMemoryStore : IUnitOfWork
 
     public int SaveCount { get; private set; }
 
+    /// <summary>
+    /// Lần lưu (đếm từ 1, theo <see cref="SaveCount"/>) báo xung đột như CSDL khi bản ghi vừa được người khác cập nhật (quyết định
+    /// 127). Kho trong bộ nhớ không theo dõi thay đổi: <see cref="RejectChanges"/> chỉ bỏ nhật ký thêm từ lần lưu được trước.
+    /// </summary>
+    public Func<int, bool>? ConflictOnSave { get; set; }
+
+    public int RejectCount { get; private set; }
+
+    private int savedAuditCount;
+
+    public void RejectChanges()
+    {
+        RejectCount++;
+        AuditLogs.RemoveRange(savedAuditCount, AuditLogs.Count - savedAuditCount);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
+        if (ConflictOnSave?.Invoke(SaveCount) == true)
+        {
+            throw new Consent.Application.Common.ConflictException("Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại và thử lại.");
+        }
+
         if (PendingQrUses.Count > 0)
         {
             var pending = PendingQrUses.ToList();
@@ -282,6 +303,7 @@ internal sealed class InMemoryStore : IUnitOfWork
             AttendanceQrUses.AddRange(pending);
         }
 
+        savedAuditCount = AuditLogs.Count;
         return Task.CompletedTask;
     }
 }
@@ -605,6 +627,17 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
                     f.EncounterNo!, f.Id, f.FormNo, store.ConsentTemplates.Single(t => t.Id == f.TemplateId).Name, f.Status)),
         ]);
 
+    public Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LinkedEncounter>>(
+        [
+            .. store.ConsentForms
+                .Where(f => f.PatientId == patientId
+                            && f.Status == ConsentFormStatus.Completed
+                            && f.EncounterNo is not null
+                            && f.EncounterReceivedAt is not null)
+                .Select(f => new LinkedEncounter(f.EncounterNo!, f.EncounterReceivedAt!.Value)),
+        ]);
+
     public Task<PagedResult<ConsentFormListItemDto>> SearchAsync(ConsentFormSearch query, CancellationToken cancellationToken)
     {
         var rows = Filter(query).OrderByDescending(f => f.CreatedAtUtc).ToList();
@@ -761,7 +794,7 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
                 .Where(f => store.Patients.Single(p => p.Id == f.PatientId).PatientCode is null)
                 .OrderBy(f => f.CompletedAtUtc)
                 .ThenBy(f => f.FormNo, StringComparer.Ordinal)
-                .Select(f => new PdfPatientCodeCandidate(f.Id, f.PatientId, f.EncounterNo!, f.EncounterReceivedAt!.Value)),
+                .Select(f => new PdfPatientCodeCandidate(f.Id, f.PatientId)),
         ]);
     }
 

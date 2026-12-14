@@ -151,6 +151,9 @@ public sealed record EncounterFormDto(Guid Id, string FormNo, string TemplateNam
 /// <summary>Dòng đọc từ CSDL: phiếu đã gắn vào lượt tiếp nhận <paramref name="EncounterNo"/>.</summary>
 public sealed record EncounterFormRecord(string EncounterNo, Guid Id, string FormNo, string TemplateName, ConsentFormStatus Status);
 
+/// <summary>Lượt tiếp nhận đã gắn vào một phiếu hoàn tất: số tiếp nhận và thời gian tiếp nhận (giờ bệnh viện).</summary>
+public sealed record LinkedEncounter(string EncounterNo, DateTimeOffset ReceivedAt);
+
 /// <summary>Mã người bệnh, họ tên và năm sinh trên HIS của một lượt gợi ý theo họ tên (quyết định 126), để đối chiếu.</summary>
 public sealed record EncounterHisPatientDto(string? PatientCode, string FullName, int BirthYear);
 

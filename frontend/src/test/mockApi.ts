@@ -6,6 +6,8 @@ export interface ApiCall {
   search: string
   body: unknown
   headers: Record<string, string>
+  /** Tín hiệu hủy của yêu cầu (để kiểm tra trang hủy yêu cầu đang chạy khi rời trang). */
+  signal?: AbortSignal
 }
 
 type Handler = (call: ApiCall) => unknown
@@ -36,6 +38,7 @@ export function mockApi(routes: Record<string, Handler | object>) {
       search: url.search,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       headers: { ...(init?.headers as Record<string, string> | undefined) },
+      signal: init?.signal ?? undefined,
     }
     calls.push(call)
 

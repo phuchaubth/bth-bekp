@@ -120,7 +120,7 @@ public sealed record PdfPatientCodeFillDto(int Updated, IReadOnlyList<PdfPatient
 public sealed record PdfPatientCodeProblemDto(Guid FormId, string Problem);
 
 /// <summary>
-/// Phiếu hoàn tất đã gắn lượt tiếp nhận, hồ sơ người bệnh chưa có mã y tế (đọc từ CSDL, trong phạm vi người dùng): số tiếp nhận và
-/// thời gian tiếp nhận để tra lại HIS (quyết định 127).
+/// Phiếu hoàn tất đã gắn lượt tiếp nhận, hồ sơ người bệnh chưa có mã y tế (đọc từ CSDL, trong phạm vi người dùng), để lấy mã y tế
+/// từ HIS cho người bệnh của phiếu (quyết định 127).
 /// </summary>
-public sealed record PdfPatientCodeCandidate(Guid FormId, Guid PatientId, string EncounterNo, DateTimeOffset EncounterReceivedAt);
+public sealed record PdfPatientCodeCandidate(Guid FormId, Guid PatientId);

@@ -5,6 +5,7 @@ using Consent.Application.Tests.Fakes;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Departments;
 using Consent.Domain.Identity;
 using Consent.Domain.Patients;
 using Consent.Shared;
@@ -50,10 +51,13 @@ public sealed class PatientCodeFromHisTests
         return patient;
     }
 
-    /// <summary>Tiếp đón lập và trình ký một phiếu CK-01 của <paramref name="patient"/>; người bệnh đã ký, chờ xác nhận cuối.</summary>
-    private static async Task<Guid> PatientSigned(ConsentScenario s, Patient patient)
+    /// <summary>
+    /// Tiếp đón của <paramref name="department"/> (mặc định Khoa Khám bệnh) lập và trình ký một phiếu CK-01 của
+    /// <paramref name="patient"/>; người bệnh đã ký, chờ xác nhận cuối.
+    /// </summary>
+    private static async Task<Guid> PatientSigned(ConsentScenario s, Patient patient, Department? department = null)
     {
-        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        s.LogInAs(department ?? s.Kkb, SystemRoles.Receptionist);
         var form = (await s.Service.CreateAsync(new(patient.Id, s.Ck01.Id, null), Ct)).Value;
         Assert.True((await s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), ConsentSignerKind.Patient, null), Ct)).IsSuccess);
         Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
@@ -66,15 +70,47 @@ public sealed class PatientCodeFromHisTests
     }
 
     /// <summary>
-    /// Phiếu CK-01 của <paramref name="patient"/> đã hoàn tất, gắn lượt <paramref name="encounterNo"/> tiếp nhận ngày
-    /// <paramref name="day"/> (mặc định hôm nay).
+    /// Phiếu CK-01 của <paramref name="patient"/> ở <paramref name="department"/> (mặc định Khoa Khám bệnh) đã hoàn tất, gắn lượt
+    /// <paramref name="encounterNo"/> tiếp nhận ngày <paramref name="day"/> (mặc định hôm nay).
     /// </summary>
-    private static async Task<Guid> Completed(ConsentScenario s, Patient patient, string encounterNo, DateOnly? day = null)
+    private static async Task<Guid> Completed(
+        ConsentScenario s, Patient patient, string encounterNo, DateOnly? day = null, Department? department = null)
     {
-        var formId = await PatientSigned(s, patient);
+        var formId = await PatientSigned(s, patient, department);
         var completed = await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: encounterNo, EncounterDate: day ?? Today), Ct);
         Assert.True(completed.IsSuccess, completed.Error?.Message);
         return formId;
+    }
+
+    /// <summary>
+    /// Bộ phiếu QT-KNGT-BM02 và phiếu tư vấn (có bước người tư vấn) của <paramref name="patient"/>, người bệnh đã ký cả bộ; tiếp đón
+    /// xác nhận thì phiếu BM02 hoàn tất, phiếu tư vấn còn chờ điều dưỡng.
+    /// </summary>
+    private static async Task<Guid> BundleSigned(ConsentScenario s, Patient patient)
+    {
+        var bm02Template = s.AddHospitalTemplate("QT-KNGT-BM02");
+        var tuvanTemplate = s.AddHospitalTemplate("TUVAN-CONGTT", ConsentScenario.WithConsultantStep);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var bundle = (await s.Service.CreateBundleAsync(new(patient.Id, [bm02Template.Id, tuvanTemplate.Id], null), Ct)).Value;
+        var bm02 = bundle.Forms.Single(f => f.TemplateId == bm02Template.Id).Id;
+        var tuvan = bundle.Forms.Single(f => f.TemplateId == tuvanTemplate.Id).Id;
+        Assert.True((await s.Service.UpdateAsync(
+            bm02,
+            new(new JsonObject { ["careScheme"] = "insurance", ["insuranceNumber"] = "GD4790000000555" }, ConsentSignerKind.Patient, null),
+            Ct)).IsSuccess);
+        Assert.True((await s.Service.UpdateAsync(tuvan, new([], ConsentSignerKind.Patient, null), Ct)).IsSuccess);
+        foreach (var form in bundle.Forms)
+        {
+            Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
+        }
+
+        Assert.True((await s.Signing.StartBundleSigningAsync(bundle.BundleId, Ct)).IsSuccess);
+        var staffLogsInAgain = s.UseSigningToken();
+        var signed = await s.Signing.SignBundleAsPatientAsync(
+            new(SignaturePng, Statement, new Dictionary<Guid, ConsentDecision> { [tuvan] = ConsentDecision.Agreed }), Ct);
+        staffLogsInAgain();
+        Assert.True(signed.IsSuccess, signed.Error?.Message);
+        return bundle.BundleId;
     }
 
     private static List<AuditLog> Filled(ConsentScenario s) => [.. s.Ctx.Store.AuditLogs.Where(a => a.Action == AuditActions.PatientCodeFilledFromHis)];
@@ -146,39 +182,83 @@ public sealed class PatientCodeFromHisTests
         var s = Scenario();
         var patient = NoCode(s, "Trịnh Văn Bộ Phiếu (giả lập)", 1991, "036091000555");
         s.Ctx.EncounterSource.Add("036091000555", "TN-0555", At(Today, 7, 45), hisPatientCode: "BN000555");
-        var bm02Template = s.AddHospitalTemplate("QT-KNGT-BM02");
-        var tuvanTemplate = s.AddHospitalTemplate("TUVAN-CONGTT", ConsentScenario.WithConsultantStep);
-        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
-        var bundle = (await s.Service.CreateBundleAsync(new(patient.Id, [bm02Template.Id, tuvanTemplate.Id], null), Ct)).Value;
-        var bm02 = bundle.Forms.Single(f => f.TemplateId == bm02Template.Id).Id;
-        var tuvan = bundle.Forms.Single(f => f.TemplateId == tuvanTemplate.Id).Id;
-        Assert.True((await s.Service.UpdateAsync(
-            bm02,
-            new(new JsonObject { ["careScheme"] = "insurance", ["insuranceNumber"] = "GD4790000000555" }, ConsentSignerKind.Patient, null),
-            Ct)).IsSuccess);
-        Assert.True((await s.Service.UpdateAsync(tuvan, new([], ConsentSignerKind.Patient, null), Ct)).IsSuccess);
-        foreach (var form in bundle.Forms)
-        {
-            Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
-        }
+        var bundleId = await BundleSigned(s, patient);
 
-        Assert.True((await s.Signing.StartBundleSigningAsync(bundle.BundleId, Ct)).IsSuccess);
-        var staffLogsInAgain = s.UseSigningToken();
-        var signed = await s.Signing.SignBundleAsPatientAsync(
-            new(SignaturePng, Statement, new Dictionary<Guid, ConsentDecision> { [tuvan] = ConsentDecision.Agreed }), Ct);
-        staffLogsInAgain();
-        Assert.True(signed.IsSuccess, signed.Error?.Message);
-
-        var receptionist = await s.Signing.ConfirmBundleAsync(bundle.BundleId, new(SignaturePng, EncounterNo: "TN-0555", EncounterDate: Today), Ct);
+        var receptionist = await s.Signing.ConfirmBundleAsync(bundleId, new(SignaturePng, EncounterNo: "TN-0555", EncounterDate: Today), Ct);
         var codeAfterFirst = patient.PatientCode;
         s.LogInAs(s.Kkb, SystemRoles.Nurse);
-        var nurse = await s.Signing.ConfirmBundleAsync(bundle.BundleId, new(SignaturePng, EncounterNo: "TN-0555", EncounterDate: Today), Ct);
+        var nurse = await s.Signing.ConfirmBundleAsync(bundleId, new(SignaturePng, EncounterNo: "TN-0555", EncounterDate: Today), Ct);
 
         Assert.True(receptionist.IsSuccess, receptionist.Error?.Message);
         Assert.True(nurse.IsSuccess, nurse.Error?.Message);
         Assert.All(s.Ctx.Store.ConsentForms.Where(f => f.PatientId == patient.Id), f => Assert.Equal(ConsentFormStatus.Completed, f.Status));
         Assert.Equal(("BN000555", "BN000555"), (codeAfterFirst, patient.PatientCode));
         Assert.Single(Filled(s));
+    }
+
+    [Fact]
+    public async Task Complete_FillsOnlyWhenTheChosenEncounterIsTheOnlyOneLinkedToTheRecord()
+    {
+        var s = Scenario();
+        var yesterday = Today.AddDays(-1);
+        // Hai hồ sơ đã có một phiếu gắn lượt khi API thông tin người bệnh còn bản cũ (chưa trả mã): hồ sơ thứ nhất gắn lượt TN-0001
+        // hôm qua (số tiếp nhận đánh lại mỗi ngày), hồ sơ thứ hai gắn đúng lượt TN-0652 sẽ chọn lại.
+        var otherEncounter = NoCode(s, "Kiều Văn Lượt Khác (giả lập)", 1966, "036066000651");
+        var sameEncounter = NoCode(s, "Kiều Văn Cùng Lượt (giả lập)", 1967, "036067000652");
+        s.Ctx.EncounterSource.Add("036066000651", "TN-0001", At(yesterday, 8, 0));
+        s.Ctx.EncounterSource.Add("036067000652", "TN-0652", At(Today, 8, 30));
+        await Completed(s, otherEncounter, "TN-0001", yesterday);
+        await Completed(s, sameEncounter, "TN-0652");
+        // Sau khi cập nhật API: tra theo CCCD trả mã của lượt.
+        s.Ctx.EncounterSource.Add("036066000651", "TN-0001", At(Today, 8, 0), hisPatientCode: "BN000651");
+        s.Ctx.EncounterSource.ByPatientKey["036067000652"] = [new("TN-0652", At(Today, 8, 30), null, null, PatientCode: "BN000652")];
+
+        await Completed(s, otherEncounter, "TN-0001");
+        await Completed(s, sameEncounter, "TN-0652");
+
+        // Lượt hôm qua chưa tra lại mã nên chưa biết có cùng người bệnh trên HIS không: để trang xuất PDF tra mọi lượt rồi mới điền.
+        Assert.Null(otherEncounter.PatientCode);
+        Assert.Equal("BN000652", sameEncounter.PatientCode);
+        Assert.Equal("{\"patientCode\":\"BN000652\",\"encounter\":\"TN-0652\",\"trigger\":\"complete\"}", Assert.Single(Filled(s)).Details);
+    }
+
+    [Fact]
+    public async Task Complete_StillCompletes_WhenSavingTheFilledCodeConflicts()
+    {
+        var s = Scenario();
+        var patient = NoCode(s, "Hà Văn Lưu Sau (giả lập)", 1974, "036074000661");
+        s.Ctx.EncounterSource.Add("036074000661", "TN-0661", At(Today, 9, 0), hisPatientCode: "BN000661");
+        var formId = await PatientSigned(s, patient);
+        // Hồ sơ vừa được người khác sửa trong lúc xác nhận: lần lưu mã (lưu riêng, sau khi phiếu đã lưu) báo xung đột.
+        s.Ctx.Store.ConflictOnSave = _ => Filled(s).Count > 0;
+
+        var completed = await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: "TN-0661", EncounterDate: Today), Ct);
+
+        Assert.True(completed.IsSuccess, completed.Error?.Message);
+        Assert.Equal((ConsentFormStatus.Completed, "TN-0661"), (completed.Value.Status, s.Ctx.Store.ConsentForms.Single(f => f.Id == formId).EncounterNo));
+        Assert.Contains(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.ConsentFormCompleted && a.EntityId == formId.ToString());
+        // Thay đổi của lần lưu mã (cả nhật ký điền mã) đã bỏ; trang xuất PDF điền sau.
+        Assert.Equal(1, s.Ctx.Store.RejectCount);
+        Assert.Empty(Filled(s));
+    }
+
+    [Fact]
+    public async Task ConfirmBundle_StillCompletesTheForms_WhenSavingTheFilledCodeConflicts()
+    {
+        var s = Scenario();
+        var patient = NoCode(s, "Trịnh Văn Lưu Sau (giả lập)", 1992, "036092000666");
+        s.Ctx.EncounterSource.Add("036092000666", "TN-0666", At(Today, 7, 50), hisPatientCode: "BN000666");
+        var bundleId = await BundleSigned(s, patient);
+        s.Ctx.Store.ConflictOnSave = _ => Filled(s).Count > 0;
+
+        var confirmed = await s.Signing.ConfirmBundleAsync(bundleId, new(SignaturePng, EncounterNo: "TN-0666", EncounterDate: Today), Ct);
+
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+        Assert.Empty(confirmed.Value.Failed);
+        var bm02 = Assert.Single(confirmed.Value.Confirmed, c => c.Action == "completed");
+        Assert.Equal(ConsentFormStatus.Completed, s.Ctx.Store.ConsentForms.Single(f => f.Id == bm02.Id).Status);
+        Assert.Equal(1, s.Ctx.Store.RejectCount);
+        Assert.Empty(Filled(s));
     }
 
     [Fact]
@@ -215,6 +295,26 @@ public sealed class PatientCodeFromHisTests
         Assert.Equal(((string?)null, "036090000127", Today, Today), Assert.Single(s.Ctx.EncounterSource.Calls));
         Assert.Empty(s.Ctx.EncounterSource.NameCalls);
         Assert.Equal("{\"patientCode\":\"BN000127\",\"encounter\":\"TN-0127\",\"trigger\":\"pdfExport\"}", Assert.Single(Filled(s)).Details);
+    }
+
+    [Fact]
+    public async Task PdfExport_TwoFormsLinkedToTheSameEncounter_AreLookedUpOnce_AndGiveItsCode()
+    {
+        var s = Scenario();
+        var patient = NoCode(s, "Lê Văn Hai Phiếu (giả lập)", 1987, "036087000671");
+        s.Ctx.EncounterSource.Add("036087000671", "TN-0671", At(Today, 10, 0));
+        var forms = new[] { await Completed(s, patient, "TN-0671"), await Completed(s, patient, "TN-0671") };
+        s.Ctx.EncounterSource.ByPatientKey["036087000671"] = [new("TN-0671", At(Today, 10, 0), null, null, PatientCode: "BN000671")];
+        s.Ctx.EncounterSource.Calls.Clear();
+        LogInAsExporter(s);
+
+        var filled = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([.. forms]), Ct)).Value;
+
+        Assert.Equal((1, 0), (filled.Updated, filled.Problems.Count));
+        Assert.Equal("BN000671", patient.PatientCode);
+        Assert.Equal(((string?)null, "036087000671", Today, Today), Assert.Single(s.Ctx.EncounterSource.Calls));
+        Assert.Empty(s.Ctx.EncounterSource.NameCalls);
+        Assert.Single(Filled(s));
     }
 
     [Fact]
@@ -420,5 +520,163 @@ public sealed class PatientCodeFromHisTests
         Assert.Equal((false, MissingCode), (notConnected.CanFillPatientCode, notConnected.Problem));
         Assert.Equal((ErrorType.BusinessRule, "pdf_export.his_disabled"), (disabled.Error!.Type, disabled.Error.Code));
         Assert.Null(patient.PatientCode);
+    }
+
+    [Fact]
+    public async Task PdfExport_ChecksEveryEncounterLinkedToTheRecord_NotOnlyTheFormsSentOrThoseOfTheExportersDepartment()
+    {
+        var s = Scenario();
+        var yesterday = Today.AddDays(-1);
+        // Hồ sơ không có giấy tờ: hai phiếu gắn hai lượt gợi ý theo họ tên khi HIS chưa trả mã, phiếu gắn lượt hôm qua ở Khoa Nội,
+        // phiếu gắn lượt hôm nay ở Khoa Khám bệnh.
+        var patient = NoCode(s, "Tạ Văn Cùng Tên (giả lập)", 1960);
+        s.Ctx.EncounterSource.AddByName("TN-0601", At(yesterday, 8, 0), null, "TA VAN CUNG TEN (GIA LAP)", 1960);
+        s.Ctx.EncounterSource.AddByName("TN-0602", At(Today, 9, 0), null, "TA VAN CUNG TEN (GIA LAP)", 1960);
+        var inNoi = await Completed(s, patient, "TN-0601", yesterday, s.Noi);
+        var inKkb = await Completed(s, patient, "TN-0602");
+        // Sau khi cập nhật API: hai lượt thuộc hai người bệnh trên HIS cùng họ tên, năm sinh.
+        s.Ctx.EncounterSource.ByName.Clear();
+        s.Ctx.EncounterSource.AddByName("TN-0601", At(yesterday, 8, 0), "BN000601", "TA VAN CUNG TEN (GIA LAP)", 1960);
+        s.Ctx.EncounterSource.AddByName("TN-0602", At(Today, 9, 0), "BN000602", "TA VAN CUNG TEN (GIA LAP)", 1960);
+        LogInAsExporter(s);
+        var service = s.Ctx.CreatePdfExportService();
+
+        // Người xuất Khoa Khám bệnh chỉ thấy và gửi phiếu của khoa mình (gửi kèm phiếu Khoa Nội thì phiếu đó bị bỏ qua).
+        var listed = Assert.Single((await service.ListAsync(new(), Ct)).Value.Items);
+        var alone = (await service.FillPatientCodesAsync(new([inKkb]), Ct)).Value;
+        var withOutOfScope = (await service.FillPatientCodesAsync(new([inNoi, inKkb]), Ct)).Value;
+        // Người xuất toàn viện: trang gửi theo lô, phiếu Khoa Nội ở lô trước, một mình.
+        s.LogIn(s.Kkb, [Permissions.ExportsRun, Permissions.ScopeAllDepartments]);
+        var firstBatch = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([inNoi]), Ct)).Value;
+
+        Assert.Equal((inKkb, true), (listed.FormId, listed.CanFillPatientCode));
+        Assert.All([alone, withOutOfScope, firstBatch], r => Assert.Equal((0, false), (r.Updated, r.HisUnavailable)));
+        Assert.Equal([inKkb], alone.Problems.Select(p => p.FormId));
+        Assert.Equal([inKkb], withOutOfScope.Problems.Select(p => p.FormId));
+        Assert.Equal([inNoi], firstBatch.Problems.Select(p => p.FormId));
+        Assert.All(
+            [.. alone.Problems, .. withOutOfScope.Problems, .. firstBatch.Problems],
+            p => Assert.Contains("(kể cả phiếu ngày khác, khoa khác) mang mã người bệnh khác nhau trên HIS", p.Problem, StringComparison.Ordinal));
+        Assert.Null(patient.PatientCode);
+        Assert.Empty(Filled(s));
+    }
+
+    [Fact]
+    public async Task PdfExport_DoesNotFill_WhenAnEncounterLinkedToTheRecordIsNoLongerFoundOnHis()
+    {
+        var s = Scenario();
+        var yesterday = Today.AddDays(-1);
+        var patient = NoCode(s, "Lưu Văn Mất Lượt (giả lập)", 1977, "036077000611");
+        s.Ctx.EncounterSource.Add("036077000611", "TN-0611", At(yesterday, 7, 30));
+        s.Ctx.EncounterSource.Add("036077000611", "TN-0612", At(Today, 7, 30));
+        await Completed(s, patient, "TN-0611", yesterday);
+        var today = await Completed(s, patient, "TN-0612");
+        // Sau khi cập nhật API: lượt hôm nay mang mã; lượt hôm qua không còn tra lại được, theo CCCD hay họ tên.
+        s.Ctx.EncounterSource.ByPatientKey["036077000611"] = [new("TN-0612", At(Today, 7, 30), null, null, PatientCode: "BN000612")];
+        s.Ctx.EncounterSource.Calls.Clear();
+        LogInAsExporter(s);
+
+        var filled = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([today]), Ct)).Value;
+
+        Assert.Equal((0, false), (filled.Updated, filled.HisUnavailable));
+        var problem = Assert.Single(filled.Problems);
+        Assert.Equal(today, problem.FormId);
+        Assert.Contains("mọi lượt đã gắn với hồ sơ phải tra lại được", problem.Problem, StringComparison.Ordinal);
+        Assert.Null(patient.PatientCode);
+        // Tra theo CCCD từng ngày tiếp nhận, rồi theo họ tên cho ngày còn chưa thấy lượt.
+        Assert.Equal(
+            [((string?)null, "036077000611", yesterday, yesterday), (null, "036077000611", Today, Today)], s.Ctx.EncounterSource.Calls);
+        Assert.Equal([("Lưu Văn Mất Lượt (giả lập)", 1977, yesterday, yesterday)], s.Ctx.EncounterSource.NameCalls);
+        Assert.Empty(Filled(s));
+    }
+
+    [Fact]
+    public async Task PdfExport_LooksUpTheEarliestDayFirst_AndStopsOnceTwoLinkedEncountersCarryDifferentCodes()
+    {
+        var s = Scenario();
+        var twoDaysAgo = Today.AddDays(-2);
+        var yesterday = Today.AddDays(-1);
+        var patient = NoCode(s, "Quách Văn Ba Lượt (giả lập)", 1968, "036068000621");
+        s.Ctx.EncounterSource.Add("036068000621", "TN-0621", At(twoDaysAgo, 8, 0));
+        s.Ctx.EncounterSource.Add("036068000621", "TN-0622", At(yesterday, 8, 0));
+        s.Ctx.EncounterSource.Add("036068000621", "TN-0623", At(Today, 8, 0));
+        // Hoàn tất theo thứ tự ngược với ngày tiếp nhận.
+        var today = await Completed(s, patient, "TN-0623");
+        await Completed(s, patient, "TN-0622", yesterday);
+        await Completed(s, patient, "TN-0621", twoDaysAgo);
+        s.Ctx.EncounterSource.ByPatientKey["036068000621"] =
+        [
+            new("TN-0621", At(twoDaysAgo, 8, 0), null, null, PatientCode: "BN000621"),
+            new("TN-0622", At(yesterday, 8, 0), null, null, PatientCode: "BN000622"),
+            new("TN-0623", At(Today, 8, 0), null, null, PatientCode: "BN000621"),
+        ];
+        s.Ctx.EncounterSource.Calls.Clear();
+        LogInAsExporter(s);
+
+        var filled = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([today]), Ct)).Value;
+
+        Assert.Equal(0, filled.Updated);
+        Assert.Contains("mang mã người bệnh khác nhau trên HIS", Assert.Single(filled.Problems).Problem, StringComparison.Ordinal);
+        // Thấy mã thứ hai ở ngày hôm qua thì dừng: không tra ngày hôm nay, không tra theo họ tên.
+        Assert.Equal(
+            [((string?)null, "036068000621", twoDaysAgo, twoDaysAgo), (null, "036068000621", yesterday, yesterday)],
+            s.Ctx.EncounterSource.Calls);
+        Assert.Empty(s.Ctx.EncounterSource.NameCalls);
+        Assert.Null(patient.PatientCode);
+    }
+
+    [Fact]
+    public async Task PdfExport_IgnoresTheEncounterOfARevokedForm()
+    {
+        var s = Scenario();
+        var yesterday = Today.AddDays(-1);
+        var patient = NoCode(s, "Tôn Văn Thu Hồi (giả lập)", 1972, "036072000631");
+        s.Ctx.EncounterSource.Add("036072000631", "TN-0631", At(yesterday, 8, 0));
+        s.Ctx.EncounterSource.Add("036072000631", "TN-0632", At(Today, 8, 0));
+        var wrong = await Completed(s, patient, "TN-0631", yesterday);
+        var right = await Completed(s, patient, "TN-0632");
+        s.Ctx.CurrentUser.Permissions.Add(Permissions.ConsentsRevoke);
+        Assert.True((await s.Signing.RevokeAsync(wrong, new("Gắn nhầm lượt tiếp nhận (giả lập)"), Ct)).IsSuccess);
+        s.Ctx.EncounterSource.ByPatientKey["036072000631"] =
+        [
+            new("TN-0631", At(yesterday, 8, 0), null, null, PatientCode: "BN000631"),
+            new("TN-0632", At(Today, 8, 0), null, null, PatientCode: "BN000632"),
+        ];
+        s.Ctx.EncounterSource.Calls.Clear();
+        LogInAsExporter(s);
+
+        var filled = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([right]), Ct)).Value;
+
+        Assert.Equal((1, 0), (filled.Updated, filled.Problems.Count));
+        Assert.Equal("BN000632", patient.PatientCode);
+        Assert.Equal(((string?)null, "036072000631", Today, Today), Assert.Single(s.Ctx.EncounterSource.Calls));
+    }
+
+    [Fact]
+    public async Task PdfExport_WhenSavingOneRecordConflicts_ReportsItsForms_AndStillFillsTheNextRecord()
+    {
+        var s = Scenario();
+        var first = NoCode(s, "Mạc Văn Cùng Lúc (giả lập)", 1981, "036081000641");
+        var second = NoCode(s, "Mạc Văn Kế Tiếp (giả lập)", 1982, "036082000642");
+        s.Ctx.EncounterSource.Add("036081000641", "TN-0641", At(Today, 7, 0));
+        s.Ctx.EncounterSource.Add("036082000642", "TN-0642", At(Today, 8, 0));
+        var forms = new[] { await Completed(s, first, "TN-0641"), await Completed(s, second, "TN-0642") };
+        s.Ctx.EncounterSource.ByPatientKey["036081000641"] = [new("TN-0641", At(Today, 7, 0), null, null, PatientCode: "BN000641")];
+        s.Ctx.EncounterSource.ByPatientKey["036082000642"] = [new("TN-0642", At(Today, 8, 0), null, null, PatientCode: "BN000642")];
+        LogInAsExporter(s);
+        // Hồ sơ thứ nhất vừa được người khác sửa: lần lưu mã của hồ sơ đó báo xung đột.
+        var saves = s.Ctx.Store.SaveCount;
+        s.Ctx.Store.ConflictOnSave = n => n == saves + 1;
+
+        var filled = (await s.Ctx.CreatePdfExportService().FillPatientCodesAsync(new([.. forms]), Ct)).Value;
+
+        Assert.Equal((1, false), (filled.Updated, filled.HisUnavailable));
+        var problem = Assert.Single(filled.Problems);
+        Assert.Equal(forms[0], problem.FormId);
+        Assert.Contains("hồ sơ vừa được cập nhật cùng lúc nên chưa lưu được mã từ HIS", problem.Problem, StringComparison.Ordinal);
+        Assert.Equal((1, saves + 2), (s.Ctx.Store.RejectCount, s.Ctx.Store.SaveCount));
+        Assert.Equal("BN000642", second.PatientCode);
+        // Nhật ký của lần lưu xung đột đã bỏ; chỉ còn nhật ký của hồ sơ lưu được.
+        Assert.Equal("{\"patientCode\":\"BN000642\",\"encounter\":\"TN-0642\",\"trigger\":\"pdfExport\"}", Assert.Single(Filled(s)).Details);
     }
 }

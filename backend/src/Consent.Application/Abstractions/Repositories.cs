@@ -153,6 +153,12 @@ public interface IConsentFormRepository
         Guid patientId, IReadOnlyCollection<string> encounterNos, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Lượt tiếp nhận đã gắn vào mọi phiếu hoàn tất của người bệnh (mọi khoa, mọi ngày; phiếu đã thu hồi không tính), để mã y tế
+    /// điền từ HIS khớp mọi lượt đã gắn (quyết định 127). Chỉ đọc số tiếp nhận và thời gian tiếp nhận.
+    /// </summary>
+    Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Phiếu đã hoàn tất gần nhất của người bệnh theo mẫu, ở khoa <paramref name="departmentId"/>, hoàn tất từ
     /// <paramref name="completedSinceUtc"/> trở đi (kế thừa phiếu lần trước, quyết định 27). Phiếu nháp, chờ ký, đã hủy hay đã
     /// thu hồi không tính.

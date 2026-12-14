@@ -94,7 +94,7 @@ interface ExportRun {
  * trùng với file khác thì thêm _2, _3… Quyết định 114: mỗi mẫu một thư mục con đặt tên theo mã mẫu; máy chủ ghi nhận phiếu đã xuất,
  * mặc định chỉ hiện phiếu chưa xuất; chọn cả phiếu đã xuất thì hỏi trước khi xuất lại. Quyết định 127: phiếu đã gắn lượt tiếp nhận mà hồ
  * sơ người bệnh chưa có mã y tế thì trang tự lấy mã người bệnh của lượt đó trên HIS (mỗi phiếu một lần, bấm Tải lại để thử lại), xong
- * thì tải lại danh sách; phiếu chưa lấy được hiện lý do.
+ * thì tải lại danh sách; phiếu chưa lấy được hiện lý do. Rời trang thì dừng lấy mã (hủy lần gửi đang chạy, không gửi tiếp, không báo).
  */
 export function PdfExportPage() {
   const { user, hasPermission } = useAuth()
@@ -113,9 +113,10 @@ export function PdfExportPage() {
   const [confirmingReexport, setConfirmingReexport] = useState(false)
   const [editingRule, setEditingRule] = useState(false)
   const stopRef = useRef(false)
-  // Quyết định 127: phiếu đã gửi lấy mã y tế (không gửi lại tới khi bấm Tải lại), các lần gửi chạy nối tiếp nhau.
+  // Quyết định 127: phiếu đã gửi lấy mã y tế (không gửi lại tới khi bấm Tải lại), các lần gửi chạy nối tiếp nhau và dừng khi rời trang.
   const fillAttempted = useRef(new Set<string>())
   const fillQueue = useRef(Promise.resolve())
+  const fillAbort = useRef<AbortController | null>(null)
   const [fillRound, setFillRound] = useState(0)
   const [filling, setFilling] = useState<ReadonlySet<string>>(() => new Set())
   const [codeProblems, setCodeProblems] = useState<ReadonlyMap<string, string>>(() => new Map())
@@ -145,13 +146,13 @@ export function PdfExportPage() {
   }, [items])
 
   // Lấy mã y tế từ HIS theo từng lô; HIS không phản hồi thì dừng, các phiếu còn lại báo lý do. Điền được thì tải lại danh sách.
-  const fillPatientCodes = async (formIds: string[]) => {
-    setFilling((current) => new Set([...current, ...formIds]))
+  // Đã rời trang (signal bị hủy) thì không gửi lô sau, không báo gì.
+  const fillPatientCodes = async (formIds: string[], signal: AbortSignal) => {
     const problems = new Map<string, string>()
     let updated = 0
     try {
-      for (let start = 0; start < formIds.length; start += PATIENT_CODE_FILL_BATCH) {
-        const result = await pdfExportApi.fillPatientCodes(formIds.slice(start, start + PATIENT_CODE_FILL_BATCH))
+      for (let start = 0; start < formIds.length && !signal.aborted; start += PATIENT_CODE_FILL_BATCH) {
+        const result = await pdfExportApi.fillPatientCodes(formIds.slice(start, start + PATIENT_CODE_FILL_BATCH), signal)
         updated += result.updated
         for (const { formId, problem } of result.problems) {
           problems.set(formId, problem)
@@ -164,7 +165,12 @@ export function PdfExportPage() {
         }
       }
     } catch (error) {
-      message.error(`Chưa lấy được mã y tế từ HIS: ${errorMessage(error)}`)
+      if (!signal.aborted) {
+        message.error(`Chưa lấy được mã y tế từ HIS: ${errorMessage(error)}`)
+      }
+    }
+    if (signal.aborted) {
+      return
     }
     const sent = new Set(formIds)
     setFilling((current) => new Set([...current].filter((formId) => !sent.has(formId))))
@@ -175,17 +181,31 @@ export function PdfExportPage() {
     }
   }
 
-  // Gửi lấy mã cho các phiếu cần mà chưa gửi; các lần gửi chạy nối tiếp nhau.
+  // Gửi lấy mã cho các phiếu cần mà chưa gửi; các lần gửi chạy nối tiếp nhau. Phiếu được đánh dấu đang lấy ngay khi xếp hàng, để
+  // bấm Tải lại lúc phiếu còn chờ lượt không gửi lại phiếu đó.
   const fillPending = useEffectEvent(() => {
+    const signal = fillAbort.current?.signal
     const pending = items.filter((item) => item.canFillPatientCode && !fillAttempted.current.has(item.formId)).map((item) => item.formId)
-    if (pending.length === 0) {
+    if (!signal || pending.length === 0) {
       return
     }
     for (const formId of pending) {
       fillAttempted.current.add(formId)
     }
-    fillQueue.current = fillQueue.current.then(() => fillPatientCodes(pending))
+    setFilling((current) => new Set([...current, ...pending]))
+    fillQueue.current = fillQueue.current.then(() => fillPatientCodes(pending, signal))
   })
+
+  // Rời trang: hủy lần lấy mã đang gửi và các lần đang chờ; vào lại trang thì gửi lại từ đầu.
+  useEffect(() => {
+    const controller = new AbortController()
+    fillAbort.current = controller
+    return () => {
+      controller.abort()
+      fillAttempted.current = new Set()
+      fillQueue.current = Promise.resolve()
+    }
+  }, [])
 
   // Mỗi khi có danh sách mới, hoặc bấm Tải lại (fillRound đổi).
   useEffect(() => {
