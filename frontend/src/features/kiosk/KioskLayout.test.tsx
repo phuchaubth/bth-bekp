@@ -7,7 +7,10 @@ import { KioskHeader } from './KioskLayout'
  * con trỏ là ngón tay. jsdom không có bộ nhận cử chỉ của trình duyệt nên các test tạo sự kiện con trỏ như trình duyệt gửi.
  */
 describe('giữ logo kiosk 3 giây', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   const setup = () => {
     vi.useFakeTimers()
@@ -20,6 +23,11 @@ describe('giữ logo kiosk 3 giây', () => {
    * ngón chạm sau khi mọi ngón trước đã nhấc cũng là con trỏ chính.
    */
   const finger = (pointerId: number, isPrimary = pointerId === 1) => ({ pointerId, pointerType: 'touch', isPrimary, button: 0 })
+  /** Chuột, bút (máy Windows cảm ứng có chuột, máy tính bảng có bút): trình duyệt tính con trỏ chính riêng cho chuột, bút, ngón. */
+  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 }
+  const pen = { pointerId: 9, pointerType: 'pen', isPrimary: true, button: 0 }
+  /** Con trỏ lướt qua, không nhấn. */
+  const hover = (p: typeof mouse, clientX: number, clientY: number) => ({ ...p, button: -1, clientX, clientY })
   const wait = (ms: number) =>
     act(() => {
       vi.advanceTimersByTime(ms)
@@ -164,9 +172,81 @@ describe('giữ logo kiosk 3 giây', () => {
     expect(onStaffHold).toHaveBeenCalledTimes(1)
   })
 
+  it('ngón đặt lên logo rồi vuốt ngang dọc thanh đầu trang, không nhấc: không mở', () => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, { ...finger(1), clientX: 30, clientY: 30 })
+    wait(300)
+    fireEvent.pointerMove(logo, { ...finger(1), clientX: 330, clientY: 30 })
+    wait(5000)
+    expect(onStaffHold).not.toHaveBeenCalled()
+  })
+
+  it('ngưỡng trượt 48 px: nhích (33, 33) px, khoảng 46,7 px, vẫn mở; nhích (35, 35) px, khoảng 49,5 px, không mở', () => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, { ...finger(1), clientX: 30, clientY: 30 })
+    fireEvent.pointerMove(logo, { ...finger(1), clientX: 63, clientY: 63 })
+    wait(3000)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+    fireEvent.pointerUp(logo, finger(1))
+    fireEvent.pointerDown(logo, { ...finger(2, true), clientX: 30, clientY: 30 })
+    fireEvent.pointerMove(logo, { ...finger(2, true), clientX: 65, clientY: 65 })
+    wait(5000)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['chuột (máy Windows có chuột)', mouse],
+    ['bút (máy tính bảng có bút)', pen],
+  ])('giữ %s 3 giây: mở', (_, p) => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, p)
+    wait(2999)
+    expect(onStaffHold).not.toHaveBeenCalled()
+    wait(1)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['chuột bấm', mouse],
+    ['bút chạm', pen],
+  ])('một ngón đang giữ logo, %s chỗ khác trên màn hình: bỏ lượt giữ, không mở', (_, p) => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, finger(2, true))
+    wait(500)
+    fireEvent.pointerDown(document.body, p)
+    wait(5000)
+    expect(onStaffHold).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['chuột (không bấm) đẩy qua logo rồi ra ngoài', mouse],
+    ['bút lướt trên logo (không chạm) rồi ra xa', pen],
+  ])('một ngón đang giữ logo, %s: vẫn mở (chỉ ngón đang giữ mới bỏ lượt giữ)', (_, p) => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(logo, { ...finger(2, true), clientX: 20, clientY: 20 })
+    wait(1000)
+    fireEvent.pointerMove(logo, hover(p, 60, 60))
+    fireEvent.pointerMove(logo, hover(p, 20, 400))
+    fireEvent.pointerLeave(logo, hover(p, 20, 400))
+    wait(1999)
+    expect(onStaffHold).not.toHaveBeenCalled()
+    wait(1)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+  })
+
+  it('một ngón đang giữ logo, con trỏ khác (chuột đã bấm từ trước ở chỗ khác) nhả hoặc bị trình duyệt huỷ trên logo: vẫn mở', () => {
+    const { onStaffHold, logo } = setup()
+    fireEvent.pointerDown(document.body, mouse)
+    fireEvent.pointerDown(logo, finger(2, true))
+    wait(1000)
+    fireEvent.pointerUp(logo, mouse)
+    fireEvent.pointerCancel(logo, mouse)
+    wait(2000)
+    expect(onStaffHold).toHaveBeenCalledTimes(1)
+  })
+
   it('chuột nhấn giữ logo rồi kéo ra ngoài logo trước 3 giây: không mở', () => {
     const { onStaffHold, logo } = setup()
-    const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 }
     fireEvent.pointerDown(logo, mouse)
     wait(1000)
     fireEvent.pointerLeave(logo, mouse)
@@ -174,11 +254,16 @@ describe('giữ logo kiosk 3 giây', () => {
     expect(onStaffHold).not.toHaveBeenCalled()
   })
 
-  it('màn hình kiosk đổi khi đang giữ (thanh đầu trang bị gỡ): không mở', () => {
+  it('rời trang kiosk khi đang giữ (đăng xuất máy, chuyển trang: thanh đầu trang bị gỡ): không mở, thôi nghe lần chạm ở window', () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
     const { onStaffHold, unmount, logo } = setup()
+    const listeners = add.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)
+    expect(listeners).toHaveLength(1)
     fireEvent.pointerDown(logo, finger(1))
     wait(1000)
     unmount()
+    expect(remove).toHaveBeenCalledWith('pointerdown', listeners[0][1], true)
     wait(5000)
     expect(onStaffHold).not.toHaveBeenCalled()
   })

@@ -16,8 +16,8 @@ export function KioskHeader({
   onStaffHold?: () => void
 }) {
   const timer = useRef<number | null>(null)
-  /** Chỗ ngón chạm logo lúc bắt đầu giữ. */
-  const origin = useRef({ x: 0, y: 0 })
+  /** Con trỏ (ngón, chuột, bút) đang giữ logo và chỗ nó chạm lúc bắt đầu giữ. */
+  const holder = useRef({ pointerId: -1, x: 0, y: 0 })
   const cancel = useCallback(() => {
     if (timer.current !== null) {
       window.clearTimeout(timer.current)
@@ -36,18 +36,25 @@ export function KioskHeader({
   const start = (e: ReactPointerEvent) => {
     // Chỉ tính giờ khi ngón chạm logo là ngón duy nhất trên màn hình (con trỏ chính). Trước đây ngón thứ ba, hoặc ngón thứ hai
     // nhấc rồi chạm lại, bắt đầu lượt giữ mới và hộp mở 3 giây sau.
+    // Chuột, bút có con trỏ chính riêng (dụng cụ của nhân viên): giữ bằng chuột, bút không xét ngón đang đặt trên màn hình.
     if (e.isPrimary && onStaffHold) {
-      origin.current = { x: e.clientX, y: e.clientY }
+      holder.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
       timer.current = window.setTimeout(() => {
         timer.current = null
         onStaffHold()
       }, STAFF_HOLD_MS)
     }
   }
+  // Chỉ con trỏ đang giữ mới bỏ lượt giữ khi nhấc, bị trình duyệt huỷ hay rời logo: chuột đẩy qua logo, bút lướt trên màn hình
+  // (không chạm) lúc ngón đang giữ thì không tính. Con trỏ khác nhấn, chạm xuống thì đã huỷ ở window (ở trên).
+  const end = (e: ReactPointerEvent) => {
+    if (e.pointerId === holder.current.pointerId) cancel()
+  }
   const move = (e: ReactPointerEvent) => {
     // Ngón đặt lên logo rồi vuốt đi (người bệnh vuốt màn hình bắt đầu từ logo) không phải nhân viên giữ. Logo không cho kéo trang
     // (touch-action: none) và trình duyệt gắn ngón với logo đến khi nhấc, nên ngón ra khỏi logo không có pointerleave: tự đo quãng trượt.
-    if (timer.current !== null && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > STAFF_HOLD_MOVE_PX) {
+    const { pointerId, x, y } = holder.current
+    if (timer.current !== null && e.pointerId === pointerId && Math.hypot(e.clientX - x, e.clientY - y) > STAFF_HOLD_MOVE_PX) {
       cancel()
     }
   }
@@ -59,9 +66,9 @@ export function KioskHeader({
         aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để chọn camera hoặc đăng xuất máy)"
         onPointerDown={start}
         onPointerMove={move}
-        onPointerUp={cancel}
-        onPointerCancel={cancel}
-        onPointerLeave={cancel}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onPointerLeave={end}
         onContextMenu={(e) => e.preventDefault()}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
