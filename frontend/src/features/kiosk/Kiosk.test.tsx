@@ -740,7 +740,8 @@ describe('Kiosk quét CCCD bằng camera', () => {
 
     const dialog = await holdLogo()
     await within(dialog).findByRole('radio', { name: 'Camera sau' })
-    expect(within(dialog).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
+    const cameras = within(dialog).getByRole('radiogroup', { name: 'Camera quét thẻ căn cước' })
+    expect(within(cameras).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
       'Camera trước',
       'Camera sau',
     ])
@@ -758,7 +759,7 @@ describe('Kiosk quét CCCD bằng camera', () => {
 
     const dialog = await holdLogo()
     expect(await within(dialog).findByText(/trình duyệt chưa cho biết máy có những camera nào/)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: /Camera/ })).not.toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Đăng xuất máy kiosk' }))
     expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
@@ -779,7 +780,7 @@ describe('Kiosk quét CCCD bằng camera', () => {
     let dialog = await holdLogo()
     await waitFor(() => expect(navigator.mediaDevices.enumerateDevices).toHaveBeenCalledTimes(2))
     await act(async () => undefined)
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: /Camera/ })).not.toBeInTheDocument()
     expect(within(dialog).queryByText(/Camera quét thẻ|chưa cho biết/)).not.toBeInTheDocument()
     expect(within(dialog).getByText(/cần đăng nhập lại tài khoản kiosk/)).toBeInTheDocument()
     await user.click(within(dialog).getByText('Đóng'))
@@ -794,7 +795,7 @@ describe('Kiosk quét CCCD bằng camera', () => {
     dialog = await holdLogo()
     await waitFor(() => expect(navigator.permissions.query).toHaveBeenCalled())
     await act(async () => undefined)
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: /Camera/ })).not.toBeInTheDocument()
     expect(within(dialog).queryByText(/Camera quét thẻ|chưa cho biết/)).not.toBeInTheDocument()
   })
 

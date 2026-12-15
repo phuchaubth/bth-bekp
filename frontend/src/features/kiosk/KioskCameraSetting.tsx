@@ -75,6 +75,7 @@ export function KioskCameraSetting({ onChange }: { onChange: () => void }) {
       </Typography.Title>
       <Radio.Group
         aria-labelledby="kiosk-camera-title"
+        name="kiosk-camera"
         optionType="button"
         buttonStyle="solid"
         size="large"

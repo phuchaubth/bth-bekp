@@ -1,6 +1,6 @@
 import './kiosk.css'
 import { Button, Modal, Typography } from 'antd'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormLanguage } from '../../api/consentTemplates'
 import type { ConsentDecision } from '../../api/consentForms'
 import { useKioskConfig, type KioskIdentity, type KioskIdentityRequest, type KioskSubmitResult } from '../../api/kiosk'
@@ -8,6 +8,16 @@ import { useAuth } from '../../auth/authContext'
 import { DoneScreen, PreviousAnswersScreen, QuestionScreen, SignScreen } from './AnswerScreens'
 import { ConfirmScreen, LookupScreen, ManualScreen, ScanScreen, StartScreen, type IdentifyMethod } from './IdentifyScreens'
 import { KioskCameraSetting } from './KioskCameraSetting'
+import {
+  closeDeviceKeyboard,
+  DeviceKeyboardProvider,
+  isPhoneOrTablet,
+  saveKeyboard,
+  savedKeyboard,
+  usesDeviceKeyboard,
+  type KioskKeyboardChoice,
+} from './kioskKeyboard'
+import { KioskKeyboardSetting } from './KioskKeyboardSetting'
 import { KioskHeader, KioskSteps } from './KioskLayout'
 import { kioskQuestions, questionKey, type KioskAnswers, type KioskDecisions } from './kioskQuestions'
 import { kioskErrorMessage, useIdleReset } from './kioskSession'
@@ -60,7 +70,8 @@ const today = () => new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-
 /**
  * Kiosk cho người bệnh tự làm phiếu (quyết định 24), màn hình 32 inch dọc: nhận diện (quét CCCD, nhập mã y tế/CCCD kèm
  * ngày sinh, hoặc tự khai) → trả lời từng câu → ký một lần cho cả bộ → mời đến quầy. Máy dùng tài khoản vai trò Kiosk;
- * nhân viên giữ logo 3 giây để chọn camera quét thẻ (quyết định 123) hoặc đăng xuất máy.
+ * nhân viên giữ logo 3 giây để chọn camera quét thẻ (quyết định 123), chọn bàn phím (quyết định 128) hoặc đăng xuất máy.
+ * Kiosk là điện thoại, máy tính bảng thì người bệnh gõ bằng bàn phím của máy (quyết định 128).
  */
 export function KioskPage() {
   const config = useKioskConfig()
@@ -72,6 +83,10 @@ export function KioskPage() {
   const [scanKey, setScanKey] = useState(0)
   // Ngôn ngữ hiển thị câu hỏi của mẫu có bản tiếng Anh (quyết định 104); lượt mới quay về tiếng Việt.
   const [language, setLanguage] = useState<FormLanguage>('vi')
+  // Bàn phím người bệnh dùng (quyết định 128): theo loại máy, hoặc theo lựa chọn của nhân viên đã nhớ trên máy này.
+  const [keyboardChoice, setKeyboardChoice] = useState<KioskKeyboardChoice>(savedKeyboard)
+  const [phoneOrTablet] = useState(() => isPhoneOrTablet())
+  const deviceKeyboard = usesDeviceKeyboard(keyboardChoice, phoneOrTablet)
 
   const restart = useCallback(() => {
     setVisit(EMPTY_VISIT)
@@ -82,6 +97,13 @@ export function KioskPage() {
   // Hộp dành cho nhân viên bị bỏ quên cũng tự đóng sau thời gian không chạm, kể cả ở trang đầu: người bệnh sau không
   // đổi được camera quét thẻ hay đăng xuất máy (quyết định 123).
   const secondsLeft = useIdleReset(staffOpen || (step !== 'start' && step !== 'done'), IDLE_MS, restart)
+  // Bàn phím của máy che nửa dưới màn hình, che cả dòng báo sắp về trang đầu: bắt đầu đếm ngược thì đóng bàn phím.
+  const countingDown = secondsLeft !== null
+  useEffect(() => {
+    if (deviceKeyboard && countingDown) {
+      closeDeviceKeyboard()
+    }
+  }, [deviceKeyboard, countingDown])
 
   const templates = useMemo(() => config.data?.templates ?? [], [config.data])
   const prefilled = useMemo(() => {
@@ -244,57 +266,67 @@ export function KioskPage() {
   // Kiosk không dùng menu chuột phải của trình duyệt. Windows cảm ứng mở menu đó khi nhấc ngón sau lúc giữ lâu, đúng chỗ ngón nhấc:
   // nhân viên giữ logo 3 giây thì chỗ đó đã là lớp phủ của hộp dành cho nhân viên (Quay lại, In, Kiểm tra phần tử… hiện đè kiosk).
   return (
-    <div className="kiosk" lang="vi" onContextMenu={(e) => e.preventDefault()}>
-      <KioskHeader
-        departmentName={config.data?.departmentName}
-        onStaffHold={() => setStaffOpen(true)}
-        right={
-          shown === 'start' || shown === 'done' ? (
-            <span className="kiosk-header-note">{today()}</span>
-          ) : (
-            <button type="button" className="kiosk-btn small" style={{ marginLeft: 'auto' }} onClick={restart}>
-              Làm lại từ đầu
-            </button>
-          )
-        }
-      />
-      {STEP_NUMBER[shown] >= 0 && <KioskSteps current={STEP_NUMBER[shown]} />}
-      {content}
-      {secondsLeft !== null && (
-        <div className="kiosk-idle" role="status">
-          Màn hình sẽ tự về trang đầu sau {secondsLeft} giây. Chạm vào màn hình để tiếp tục.
-        </div>
-      )}
-      {staffOpen && (
-        // Chạm ra ngoài hộp không đóng hộp: iPad bấm thay khi nhấc ngón sau lúc giữ logo, cú bấm đó rơi vào lớp phủ vừa hiện ra
-        // và đóng hộp ngay. Đóng bằng nút Đóng, dấu X, phím Esc, hoặc tự đóng sau 60 giây không chạm.
-        <Modal
-          open
-          mask={{ closable: false }}
-          title="Dành cho nhân viên"
-          onCancel={() => setStaffOpen(false)}
-          footer={[
-            <Button key="close" onClick={() => setStaffOpen(false)}>
-              Đóng
-            </Button>,
-            <Button
-              key="logout"
-              danger
-              onClick={() => {
-                setStaffOpen(false)
-                void logout()
+    <DeviceKeyboardProvider value={deviceKeyboard}>
+      <div className={`kiosk${deviceKeyboard ? ' device-keyboard' : ''}`} lang="vi" onContextMenu={(e) => e.preventDefault()}>
+        <KioskHeader
+          departmentName={config.data?.departmentName}
+          onStaffHold={() => setStaffOpen(true)}
+          right={
+            shown === 'start' || shown === 'done' ? (
+              <span className="kiosk-header-note">{today()}</span>
+            ) : (
+              <button type="button" className="kiosk-btn small" style={{ marginLeft: 'auto' }} onClick={restart}>
+                Làm lại từ đầu
+              </button>
+            )
+          }
+        />
+        {STEP_NUMBER[shown] >= 0 && <KioskSteps current={STEP_NUMBER[shown]} />}
+        {content}
+        {secondsLeft !== null && (
+          <div className="kiosk-idle" role="status">
+            Màn hình sẽ tự về trang đầu sau {secondsLeft} giây. Chạm vào màn hình để tiếp tục.
+          </div>
+        )}
+        {staffOpen && (
+          // Chạm ra ngoài hộp không đóng hộp: iPad bấm thay khi nhấc ngón sau lúc giữ logo, cú bấm đó rơi vào lớp phủ vừa hiện ra
+          // và đóng hộp ngay. Đóng bằng nút Đóng, dấu X, phím Esc, hoặc tự đóng sau 60 giây không chạm.
+          <Modal
+            open
+            mask={{ closable: false }}
+            title="Dành cho nhân viên"
+            onCancel={() => setStaffOpen(false)}
+            footer={[
+              <Button key="close" onClick={() => setStaffOpen(false)}>
+                Đóng
+              </Button>,
+              <Button
+                key="logout"
+                danger
+                onClick={() => {
+                  setStaffOpen(false)
+                  void logout()
+                }}
+              >
+                Đăng xuất máy kiosk
+              </Button>,
+            ]}
+          >
+            <KioskCameraSetting onChange={() => setScanKey((key) => key + 1)} />
+            <KioskKeyboardSetting
+              choice={keyboardChoice}
+              phoneOrTablet={phoneOrTablet}
+              onChange={(choice) => {
+                saveKeyboard(choice)
+                setKeyboardChoice(choice)
               }}
-            >
-              Đăng xuất máy kiosk
-            </Button>,
-          ]}
-        >
-          <KioskCameraSetting onChange={() => setScanKey((key) => key + 1)} />
-          <Typography.Paragraph>
-            Đăng xuất máy kiosk: sau khi đăng xuất, cần đăng nhập lại tài khoản kiosk thì người bệnh mới dùng tiếp được.
-          </Typography.Paragraph>
-        </Modal>
-      )}
-    </div>
+            />
+            <Typography.Paragraph>
+              Đăng xuất máy kiosk: sau khi đăng xuất, cần đăng nhập lại tài khoản kiosk thì người bệnh mới dùng tiếp được.
+            </Typography.Paragraph>
+          </Modal>
+        )}
+      </div>
+    </DeviceKeyboardProvider>
   )
 }

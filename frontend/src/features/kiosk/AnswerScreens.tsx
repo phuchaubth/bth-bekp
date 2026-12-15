@@ -1,5 +1,5 @@
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
@@ -11,12 +11,20 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
-import { fieldKeyboard } from '../consents/fieldKeyboard'
+import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
-import { dateDigitsToIso, DATE_DIGITS, formatDateDigits } from './kioskDates'
+import {
+  dateDigitsToIso,
+  DATE_DIGITS,
+  formatDateDigits,
+  formatTypedDate,
+  TYPED_DATE_PLACEHOLDER,
+} from './kioskDates'
+import { closeDeviceKeyboard, isEnterKey, PRIVATE_INPUT, useDeviceKeyboard, useTypedDate } from './kioskKeyboard'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
 import { KioskFooter } from './KioskLayout'
 import { kioskErrorMessage } from './kioskSession'
+import { tidyText } from './vietnameseInput'
 import {
   asksDecision,
   questionKey,
@@ -107,7 +115,36 @@ function FormsPanel({ templates, currentIndex }: { templates: KioskTemplate[]; c
 
 const capitalizes = (block: TemplateBlock) => /name|address|ten|diachi/i.test(block.key ?? '')
 
-/** Một câu hỏi mỗi màn hình: chọn bằng nút lớn, chữ nhập bằng bàn phím màn hình. */
+/**
+ * Bàn phím của máy (quyết định 128): câu trả lời gõ chữ được chuẩn hóa khi xong câu, không sửa theo từng phím (bộ gõ tiếng Việt
+ * của máy đang ghép chữ thì sửa giữa chừng làm lặp, mất chữ). Ô mã viết hoa, bỏ dấu cách (số thẻ BHYT hay được gõ theo nhóm;
+ * bàn phím mã của kiosk không có phím cách); ô họ tên, địa chỉ viết hoa chữ đầu mỗi từ như bàn phím của kiosk. Ô số đã lọc khi gõ.
+ */
+function finishedText(block: TemplateBlock, text: string): string {
+  const kind = fieldKeyboard(block).kind
+  if (kind === 'code') {
+    return tidyText(text).replace(/\s/g, '').toLocaleUpperCase('vi')
+  }
+  return kind === 'text' ? tidyText(text, capitalizes(block)) : text
+}
+
+/**
+ * Ô số gõ bằng bàn phím của máy: chỉ giữ chữ số và ký hiệu ô nhận ("/", ","). Bàn phím số của máy chỉ có một dấu thập phân, "."
+ * hay "," tùy vùng của máy: đổi theo dấu ô nhận. Ô số không có bộ gõ ghép chữ nên lọc ngay khi gõ được.
+ */
+function typedNumber(text: string, symbols: string[], maxLength: number): string {
+  const decimal = symbols.find((symbol) => symbol === ',' || symbol === '.')
+  const unified = decimal ? text.replace(/[.,]/g, decimal) : text
+  return Array.from(unified)
+    .filter((char) => /[0-9]/.test(char) || symbols.includes(char))
+    .join('')
+    .slice(0, maxLength)
+}
+
+/**
+ * Một câu hỏi mỗi màn hình: chọn bằng nút lớn, chữ nhập bằng bàn phím màn hình; điện thoại, máy tính bảng thì gõ bằng bàn phím
+ * của máy, phím Tiếp của máy sang câu sau (quyết định 128).
+ */
 export function QuestionScreen({
   templates,
   questions,
@@ -136,6 +173,7 @@ export function QuestionScreen({
   onNext: () => void
   onBack: () => void
 }) {
+  const device = useDeviceKeyboard()
   const question = questions[index]
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
@@ -152,17 +190,45 @@ export function QuestionScreen({
   const value = question.kind === 'field' ? values[question.block.key!] : decisions[question.template.id]
 
   const next = () => {
-    const problem =
-      question.kind === 'field'
-        ? validateAnswer(question.block, value)
-        : value
+    // Bàn phím của máy: câu gõ chữ chuẩn hóa khi xong câu (viết hoa mã, chữ đầu mỗi từ) rồi mới kiểm tra.
+    let answer = value
+    if (device && question.kind === 'field' && question.block.type === 'text' && typeof value === 'string') {
+      answer = finishedText(question.block, value)
+      if (answer !== value) {
+        set(answer)
+      }
+    }
+    // Ngày gõ chưa đủ (thiếu năm, năm 2 chữ số "01/03/85"): báo rõ, không coi như bỏ trống (câu không bắt buộc sẽ mất ngày đã gõ).
+    const partialDate =
+      question.kind === 'field' && question.block.type === 'date' && dateDraft.length > 0 && dateDraft.length < DATE_DIGITS
+    const problem = partialDate
+      ? 'Vui lòng nhập đủ ngày, tháng, năm (năm có 4 chữ số).'
+      : question.kind === 'field'
+        ? validateAnswer(question.block, answer)
+        : answer
           ? null
           : 'Vui lòng chọn một câu trả lời.'
     if (problem) {
+      // Đóng bàn phím của máy để người bệnh thấy lỗi (trước khi báo lỗi: rời ô thì ô xóa lỗi cũ).
+      if (device) {
+        closeDeviceKeyboard()
+      }
       setError(problem)
       return
     }
+    if (answer !== value) {
+      // Câu vừa chuẩn hóa có thể làm hiện câu sau (điều kiện theo câu này): sang câu sau khi danh sách câu hỏi đã tính lại.
+      setNormalized((n) => n + 1)
+      return
+    }
     onNext()
+  }
+  // Phím Tiếp của bàn phím máy: như nút Tiếp tục.
+  const enterNext = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (device && isEnterKey(event)) {
+      event.preventDefault()
+      next()
+    }
   }
 
   // Chọn xong một đáp án (một lựa chọn, ý kiến đồng ý, xác nhận) thì tự sang câu sau, không cần bấm Tiếp. Chờ một chút để người
@@ -177,6 +243,12 @@ export function QuestionScreen({
     return () => clearTimeout(timer)
   }, [autoNext])
   const advanceSoon = () => setAutoNext((n) => n + 1)
+  const [normalized, setNormalized] = useState(0)
+  useEffect(() => {
+    if (normalized > 0) {
+      advance()
+    }
+  }, [normalized])
 
   const set = (next: unknown) => {
     setError(null)
@@ -189,6 +261,13 @@ export function QuestionScreen({
       }
     }
   }
+
+  const updateDate = (digits: string) => {
+    setDateDraft(digits)
+    set(digits.length === DATE_DIGITS ? (dateDigitsToIso(digits) ?? digits) : '')
+  }
+  const dateInput = useRef<HTMLInputElement>(null)
+  const typedDate = useTypedDate(dateInput, dateDraft, updateDate)
 
   // Mẫu có bản tiếng Anh: chữ của câu hỏi theo ngôn ngữ đã chọn; kiểm tra câu trả lời theo bản tiếng Việt (cùng cấu trúc).
   const shownDefinition = inLanguage(question.template.definition, language)
@@ -287,23 +366,27 @@ export function QuestionScreen({
         </div>
       )
     } else if (block.type === 'date') {
+      // Bàn phím số của máy: ô hiện đúng phần đã gõ ("12/03/19"); bàn phím của kiosk: khung "12/03/____" chỉ đọc.
       body = (
         <input
+          ref={dateInput}
           aria-label={block.label ?? block.key}
           className="kiosk-input large active"
-          inputMode="none"
-          readOnly
-          value={formatDateDigits(dateDraft)}
+          inputMode={device ? 'numeric' : 'none'}
+          {...PRIVATE_INPUT}
+          readOnly={!device}
+          autoFocus={device}
+          enterKeyHint={device ? 'next' : undefined}
+          placeholder={device ? TYPED_DATE_PLACEHOLDER : undefined}
+          value={device ? formatTypedDate(dateDraft) : formatDateDigits(dateDraft)}
+          onChange={device ? typedDate : undefined}
+          onKeyDown={enterNext}
         />
       )
-      const update = (digits: string) => {
-        setDateDraft(digits)
-        set(digits.length === DATE_DIGITS ? (dateDigitsToIso(digits) ?? digits) : '')
-      }
-      keyboard = (
+      keyboard = device ? null : (
         <NumberPad
-          onDigit={(digit) => update((dateDraft + digit).slice(0, DATE_DIGITS))}
-          onBackspace={() => update(dateDraft.slice(0, -1))}
+          onDigit={(digit) => updateDate((dateDraft + digit).slice(0, DATE_DIGITS))}
+          onBackspace={() => updateDate(dateDraft.slice(0, -1))}
           extraKey={{ label: 'Tiếp tục', onPress: next }}
         />
       )
@@ -311,19 +394,41 @@ export function QuestionScreen({
       const text = typeof value === 'string' ? value : ''
       const keys = fieldKeyboard(block)
       const kind = keys.kind
+      const field = question.block
+      // Bàn phím của máy: bàn phím số khi ô chỉ nhận số (có dấu thập phân thì bàn phím số thập phân; ô có "/" như huyết áp dùng
+      // bàn phím chữ như màn hình nhân viên, quyết định 71), bàn phím chữ cho ô mã, ô chữ. Chuẩn hóa chữ khi rời ô.
       body = (
         <input
           aria-label={block.label ?? block.key}
-          className="kiosk-input large active"
-          inputMode="none"
-          autoComplete="off"
+          className={`kiosk-input large active${device && kind === 'code' ? ' code' : ''}`}
+          inputMode={!device ? 'none' : kind === 'number' ? fieldInputMode(block) : 'text'}
+          {...PRIVATE_INPUT}
+          autoCapitalize={
+            !device ? undefined : kind === 'code' ? 'characters' : kind === 'text' ? (capitalizes(block) ? 'words' : 'sentences') : undefined
+          }
+          autoFocus={device}
+          enterKeyHint={device ? 'next' : undefined}
           value={text}
-          maxLength={block.maxLength}
-          onChange={(e) => set(e.target.value)}
+          // Ô mã gõ bằng bàn phím của máy: không chặn độ dài lúc gõ (dấu cách theo nhóm số sẽ bỏ khi xong câu, chặn thì mất mấy
+          // số cuối); xong câu mới kiểm tra độ dài.
+          maxLength={device && kind === 'code' ? undefined : block.maxLength}
+          onBlur={
+            device
+              ? () => {
+                  const finished = finishedText(field, text)
+                  if (finished !== text) {
+                    set(finished)
+                  }
+                }
+              : undefined
+          }
+          onChange={(e) =>
+            set(device && kind === 'number' ? typedNumber(e.target.value, keys.symbols, block.maxLength ?? 20) : e.target.value)
+          }
+          onKeyDown={enterNext}
         />
       )
-      keyboard =
-        kind === 'number' ? (
+      keyboard = device ? null : kind === 'number' ? (
           <NumberPad
             symbols={keys.symbols}
             onDigit={(digit) => set((text + digit).slice(0, block.maxLength ?? 20))}
@@ -450,6 +555,7 @@ export function SignScreen({
   onBack: () => void
   onDone: (result: KioskSubmitResult) => void
 }) {
+  const device = useDeviceKeyboard()
   const statementConfig = config.statement
   const suggestions = statementConfig?.suggestions ?? []
   const [choice, setChoice] = useState<string>(suggestions[0] ?? (statementConfig ? CUSTOM_STATEMENT : ''))
@@ -459,7 +565,8 @@ export function SignScreen({
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<KioskTemplate | null>(null)
   const pad = useRef<SignaturePadHandle>(null)
-  const statement = choice === CUSTOM_STATEMENT ? custom.trim() : choice
+  // Bàn phím của máy: lời tự nhập chuẩn hóa (dựng sẵn dấu, bỏ dấu cách thừa) như bàn phím của kiosk.
+  const statement = choice === CUSTOM_STATEMENT ? (device ? tidyText(custom) : custom.trim()) : choice
   const count = config.templates.length
   const ready = hasInk && (!statementConfig?.required || statement.length > 0)
 
@@ -540,16 +647,28 @@ export function SignScreen({
             </div>
             {choice === CUSTOM_STATEMENT && (
               <>
+                {/* Bàn phím của máy: mở ngay khi người bệnh chạm "Tự nhập nội dung khác" (không tự mở khi ô hiện sẵn vì mẫu
+                    không có lời gợi ý); phím Xong của máy đóng bàn phím để thấy khung ký. */}
                 <input
                   aria-label="Lời xác nhận tự nhập"
                   className="kiosk-input active"
-                  inputMode="none"
-                  autoComplete="off"
+                  inputMode={device ? 'text' : 'none'}
+                  {...PRIVATE_INPUT}
+                  autoCapitalize={device ? 'sentences' : undefined}
+                  autoFocus={device && suggestions.length > 0}
+                  enterKeyHint={device ? 'done' : undefined}
                   maxLength={300}
                   value={custom}
+                  onBlur={device ? () => setCustom((text) => tidyText(text)) : undefined}
                   onChange={(e) => setCustom(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (device && isEnterKey(e)) {
+                      e.preventDefault()
+                      closeDeviceKeyboard()
+                    }
+                  }}
                 />
-                <TextKeyboard value={custom} onChange={setCustom} maxLength={300} />
+                {!device && <TextKeyboard value={custom} onChange={setCustom} maxLength={300} />}
               </>
             )}
           </div>

@@ -534,6 +534,36 @@
   border-color: var(--danger);
 }
 
+/*
+ * Quyết định 128: kiosk là điện thoại, máy tính bảng thì người bệnh gõ bằng bàn phím của máy. Chữ trong ô ít nhất 16px: iPhone
+ * tự phóng to trang khi chạm vào ô có chữ nhỏ hơn và không thu nhỏ lại. Safari chỉ hiểu -webkit-user-select (khung kiosk tắt
+ * chọn chữ): ô nhập phải chọn được chữ.
+ */
+.kiosk.device-keyboard .kiosk-input {
+  font-size: max(16px, calc(var(--k) * 34));
+  -webkit-user-select: text;
+}
+
+.kiosk.device-keyboard .kiosk-input.large {
+  font-size: max(16px, calc(var(--k) * 44));
+}
+
+/* Ô mã (số thẻ BHYT) hiện chữ hoa ngay khi gõ; giá trị được viết hoa khi xong câu (không sửa lúc bộ gõ đang ghép chữ). */
+.kiosk.device-keyboard .kiosk-input.code {
+  text-transform: uppercase;
+}
+
+/*
+ * Điện thoại, máy tính bảng mở kiosk trong trình duyệt: thanh địa chỉ chiếm một phần màn hình, 100vh cao hơn phần nhìn thấy nên
+ * chân trang (nút Tiếp tục) bị che. 100dvh là phần nhìn thấy; bàn phím của máy mở không làm đổi 100dvh (trình duyệt chỉ cuộn
+ * tới ô đang nhập). --k vẫn tính theo 100vh để chữ, nút không co giãn theo thanh địa chỉ hay bàn phím.
+ */
+@supports (height: 100dvh) {
+  .kiosk.device-keyboard {
+    height: 100dvh;
+  }
+}
+
 .kiosk-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

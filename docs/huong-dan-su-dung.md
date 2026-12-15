@@ -867,7 +867,7 @@ Khi người đại diện ký thay, dòng **Người ký** ghi rõ *"…, ký t
 
 ### 3.2. Tự làm phiếu tại kiosk
 
-Máy kiosk là màn hình cảm ứng 32 inch đặt dọc, có máy quét mã QR gắn bên dưới, camera, hoặc cả hai. Người bệnh làm 3 bước: **Nhận diện**, **Trả lời**, **Ký tên**. Thanh bước ở đầu màn hình cho biết đang ở bước nào.
+Máy kiosk là màn hình cảm ứng 32 inch đặt dọc, có máy quét mã QR gắn bên dưới, camera, hoặc cả hai. Kiosk cũng chạy trên máy tính bảng hoặc điện thoại; khi đó người bệnh gõ bằng bàn phím của máy (xem **Kiosk trên máy tính bảng, điện thoại** bên dưới). Người bệnh làm 3 bước: **Nhận diện**, **Trả lời**, **Ký tên**. Thanh bước ở đầu màn hình cho biết đang ở bước nào.
 
 **Bước 1: Nhận diện.** Trên màn hình đầu, chạm một trong ba cách:
 
@@ -876,8 +876,8 @@ Máy kiosk là màn hình cảm ứng 32 inch đặt dọc, có máy quét mã Q
   Quét khoảng 8 giây (quản trị đổi được ở *Cài đặt → Kiosk*, 0–60 giây) chưa được thì dưới khung camera hiện dòng chữ nhỏ **"Quét mãi chưa được? Chạm để chụp ảnh mã QR"**: chạm vào, màn hình đếm ngược 3–2–1 (giữ yên thẻ, mã QR trong khung vuông), kiosk chụp ảnh từ chính camera đó rồi đọc mã. Không mở thư mục hay ứng dụng khác của máy; ảnh chỉ đọc ngay trên máy, không lưu, không gửi đi. Chưa đọc được thì kiosk hướng dẫn chụp lại.
   Kiosk là máy tính bảng (có camera trước và camera sau): kiosk mở camera trước, hướng về người bệnh; người bệnh không đổi được camera. Muốn dùng camera sau (ví dụ máy đặt trên giá, camera sau hướng xuống chỗ đặt thẻ), nhân viên **giữ biểu tượng bệnh viện 3 giây**, trong hộp **Dành cho nhân viên** chọn **Camera sau** ở mục **Camera quét thẻ căn cước**, rồi bấm **Đóng** (Hình 3.10). Kiosk dùng ngay camera vừa chọn và nhớ cho mọi lượt sau, riêng với lựa chọn ở màn hình nhân viên. Camera đã chọn đang bận thì lượt đó kiosk mở camera trước, không báo lỗi. Kiosk chỉ có một camera (màn hình 32 inch có webcam) thì hộp không có mục chọn camera.
   Mã QR căn cước trên ứng dụng VNeID cũng quét được như mã trên thẻ. Máy quét gõ sai chữ có dấu thì kiosk tự sửa; địa chỉ không sửa được hoặc bị mất chữ có dấu thì kiosk bỏ qua, không lưu chữ hỏng vào hồ sơ và phiếu. Họ tên bị mất chữ có dấu mà bệnh viện chưa có hồ sơ thì kiosk báo *"Máy chưa đọc đúng họ tên có dấu trên thẻ…"* và mời chọn **Nhập thông tin**; đã có hồ sơ thì kiosk dùng họ tên trong hồ sơ.
-- **Nhập mã y tế hoặc số CCCD**: chọn **Mã y tế** hoặc **Số CCCD**, nhập bằng bàn phím số trên màn hình, chạm **Ô tiếp**, nhập **Ngày sinh (ngày/tháng/năm)**, chạm **Lấy thông tin**. Máy chỉ hiện thông tin khi ngày sinh khớp hồ sơ.
-- **Nhập thông tin** (khi không mang CCCD hoặc chưa có mã y tế): nhập **Họ và tên**, **Ngày sinh**, **Giới tính**, **Số điện thoại**, **Số CCCD** (nếu có), **Chỗ ở hiện nay**, rồi chạm **Tiếp tục**. Bàn phím tiếng Việt có hàng phím dấu: gõ chữ rồi chạm dấu.
+- **Nhập mã y tế hoặc số CCCD**: chọn **Mã y tế** hoặc **Số CCCD**, nhập bằng bàn phím số trên màn hình, chạm **Ô tiếp**, nhập **Ngày sinh (ngày/tháng/năm)**, chạm **Lấy thông tin**. Máy chỉ hiện thông tin khi ngày sinh khớp hồ sơ. Trên máy tính bảng, điện thoại: bàn phím số của máy tự mở; gõ mã, chạm phím Enter của bàn phím (phím **Tiếp**, **Đi** hoặc mũi tên, tùy máy) để sang ô ngày sinh; gõ ngày sinh rồi chạm phím Enter để lấy thông tin (iPhone không có phím này trên bàn phím số, xem **Kiosk trên máy tính bảng, điện thoại** bên dưới).
+- **Nhập thông tin** (khi không mang CCCD hoặc chưa có mã y tế): nhập **Họ và tên**, **Ngày sinh**, **Giới tính**, **Số điện thoại**, **Số CCCD** (nếu có), **Chỗ ở hiện nay**, rồi chạm **Tiếp tục**. Bàn phím tiếng Việt có hàng phím dấu: gõ chữ rồi chạm dấu. Trên máy tính bảng, điện thoại: gõ bằng bộ gõ tiếng Việt của máy như khi nhắn tin; phím Enter của bàn phím sang ô sau, ở ô **Chỗ ở hiện nay** thì gửi thông tin.
 
 <p>
 <img src="huong-dan-su-dung/50-kiosk-trang-dau.png" alt="Kiosk: màn hình đầu" width="250">
@@ -913,9 +913,9 @@ Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
 **Bước 2: Trả lời.** Mỗi màn hình một câu hỏi.
 
 - Phía trên có danh sách **Phiếu của ông/bà hôm nay** (đã trả lời, đang làm, chưa làm) và thứ tự câu hỏi, ví dụ **Câu 2/6**.
-- Câu có lựa chọn: chạm vào nút lớn. Câu cần gõ chữ: dùng bàn phím trên màn hình. Câu chỉ nhận số (mạch, nhiệt độ, huyết áp, chiều cao, cân nặng, số điện thoại…): máy chỉ hiện bàn phím số; ô huyết áp có thêm phím **/** (gõ 120/80), ô có số lẻ có thêm phím **,** (gõ 37,5).
+- Câu có lựa chọn: chạm vào nút lớn. Câu cần gõ chữ: dùng bàn phím trên màn hình. Câu chỉ nhận số (mạch, nhiệt độ, huyết áp, chiều cao, cân nặng, số điện thoại…): máy chỉ hiện bàn phím số; ô huyết áp có thêm phím **/** (gõ 120/80), ô có số lẻ có thêm phím **,** (gõ 37,5). Trên máy tính bảng, điện thoại: dùng bàn phím của máy; câu chỉ nhận số mở bàn phím số của máy, ô huyết áp mở bàn phím chữ để gõ được dấu **/**; số lẻ gõ dấu **.** hay **,** đều được, máy tự đổi theo ô.
 - Câu hỏi ý kiến (Đồng ý/Không đồng ý): chạm **Xem nội dung phiếu** để đọc phiếu trước khi chọn.
-- Câu chọn **một** đáp án (và câu đồng ý/không đồng ý, câu xác nhận): chạm đáp án là máy **tự sang câu sau**, không cần chạm **Tiếp tục**. Câu chọn nhiều đáp án, câu nhập chữ, số, ngày: chạm **Tiếp tục** khi xong.
+- Câu chọn **một** đáp án (và câu đồng ý/không đồng ý, câu xác nhận): chạm đáp án là máy **tự sang câu sau**, không cần chạm **Tiếp tục**. Câu chọn nhiều đáp án, câu nhập chữ, số, ngày: chạm **Tiếp tục** khi xong (trên máy tính bảng, điện thoại: chạm phím Enter của bàn phím cũng được). Câu ngày gõ đủ ngày, tháng, năm (năm 4 chữ số); gõ chưa đủ thì máy báo *"Vui lòng nhập đủ ngày, tháng, năm (năm có 4 chữ số)."*
 - Chạm **Tiếp tục** để sang câu sau, **Quay lại** để về câu trước, **Làm lại từ đầu** (góc trên bên phải) để xóa hết và bắt đầu lại.
 - Câu đã có trong hồ sơ thì máy không hỏi lại.
 
@@ -945,22 +945,34 @@ Màn hình báo **Ông/bà đã ký xong … phiếu** và mời đến **quầy
 
 Lưu ý về kiosk:
 
-- **60 giây không chạm** thì máy tự xóa thông tin và về trang đầu. 10 giây cuối có dòng nhắc *"Màn hình sẽ tự về trang đầu sau … giây"*. Chạm vào màn hình để tiếp tục.
+- **60 giây không chạm** thì máy tự xóa thông tin và về trang đầu. 10 giây cuối có dòng nhắc *"Màn hình sẽ tự về trang đầu sau … giây"* (kiosk trên máy tính bảng, điện thoại đóng bàn phím của máy để thấy dòng này). Chạm vào màn hình để tiếp tục.
 - Màn hình quét ghi *"Camera của kiosk chưa dùng được (…)"*: người bệnh dùng máy quét bên dưới màn hình; nhân viên báo bộ phận CNTT (cần cho phép trình duyệt của kiosk dùng camera, xem hướng dẫn triển khai mục 9b).
 - Kiosk là máy tính bảng mà khung hình dùng nhầm camera: nhân viên giữ biểu tượng bệnh viện 3 giây, chọn lại ở mục **Camera quét thẻ căn cước**. Hộp ghi *"trình duyệt chưa cho biết máy có những camera nào"*: chạm **Quét CCCD** để mở camera một lần (lần đầu trình duyệt hỏi quyền, chọn **Cho phép**), rồi giữ biểu tượng 3 giây để mở lại hộp.
+- **Kiosk trên máy tính bảng, điện thoại** (bàn phím của máy): kiosk tự nhận điện thoại, máy tính bảng (Android, iPhone, iPad) và không hiện bàn phím trên màn hình của phần mềm; chạm vào ô là bàn phím của máy mở ra (nếu chưa mở). Máy tính (kiosk màn hình lớn) vẫn dùng bàn phím trên màn hình như trên. Nhân viên đổi được trong hộp **Dành cho nhân viên** (bên dưới).
+  - Phím Enter của bàn phím (phím **Tiếp**, **Đi**, **Xong** hoặc mũi tên, tùy máy) sang ô hoặc câu sau, ở ô cuối thì gửi. Riêng ô số điện thoại ở màn hình **Đây có phải thông tin của ông/bà?** và ô lời xác nhận tự nhập ở bước **Ký tên**: phím Enter chỉ đóng bàn phím; người bệnh xem lại rồi chạm **Đúng, tiếp tục** (ký rồi chạm **Ký xác nhận**). Câu còn thiếu, chưa đúng thì máy đóng bàn phím để người bệnh thấy dòng báo lỗi.
+  - Bàn phím số, bàn phím điện thoại của iPhone (ô mã, ngày sinh, số điện thoại, số CCCD, câu nhập số, ngày) không có phím Enter: chạm mũi tên **∨** trên thanh phía trên bàn phím để sang ô sau, hoặc chạm **Xong** (chỉ đóng bàn phím) rồi chạm nút trên màn hình (**Lấy thông tin**, **Tiếp tục**). iPad, Android có phím Enter.
+  - Ngày gõ liền 8 số (12031985) hoặc có dấu ngăn (12/3/1985); máy hiện dần 12/03/1985. Phím xóa của bàn phím xóa từng số. Sửa giữa ô: chạm sau số cần sửa, xóa rồi gõ số đúng (lúc xóa, các số sau dồn lên; gõ số mới là về đúng chỗ), hoặc chọn cả ngày, tháng rồi gõ lại. Năm gõ đủ 4 số.
+  - Họ tên, địa chỉ, họ tên người nhà: gõ chữ thường cũng được; xong ô, máy viết hoa chữ đầu mỗi từ và bỏ dấu cách thừa. Mã (như số thẻ BHYT) tự viết hoa; gõ theo nhóm có dấu cách cũng được, xong câu máy bỏ dấu cách.
+  - Ô nhập tắt gợi ý từ, tự sửa chữ và tự điền, để người sau không thấy thông tin người trước. Bộ phận CNTT tắt thêm mục học từ, gợi ý cá nhân hóa trong cài đặt bàn phím của máy (hướng dẫn triển khai, mục 9b).
 - Nhập mã/CCCD kèm ngày sinh sai **5 lần** thì máy tạm khóa tra cứu **5 phút**. Trong lúc này, quét thẻ cũng phải chờ. Người bệnh vẫn chọn **Nhập thông tin** (không kèm số CCCD) được, hoặc đến quầy tiếp đón. Quản trị mở khóa sớm được: **Quản trị → Người dùng**, tài khoản kiosk có trạng thái **Tạm khóa tra cứu**, bấm **⋯** → **Mở khóa**.
 - Các phiếu chuyên môn khác (nếu có) do điều dưỡng làm cùng người bệnh tại phòng khám.
 
-**Dành cho nhân viên: đăng nhập, chọn camera và đăng xuất máy kiosk**
+**Dành cho nhân viên: đăng nhập, chọn camera, chọn bàn phím và đăng xuất máy kiosk**
 
 - Mỗi sáng, nhân viên bật máy và đăng nhập bằng **tài khoản kiosk** do quản trị cấp (lần đầu phải đổi mật khẩu). Phiên đăng nhập giữ trong ngày.
 - **Giữ biểu tượng bệnh viện ở góc trên bên trái 3 giây** (ô vuông màu có dấu +, cạnh chữ *Làm phiếu tự phục vụ*; đặt một ngón, giữ đến khi hộp hiện, ngón nhích nhẹ vẫn được; các ngón khác không chạm màn hình; máy có chuột hoặc bút thì nhấn giữ chuột, bút lên biểu tượng cũng được): hộp **Dành cho nhân viên** hiện ra. Chạm hai ngón, tì cả bàn tay lên góc màn hình, hoặc đặt ngón lên biểu tượng rồi vuốt đi thì hộp không mở; đang giữ mà có ngón khác chạm màn hình thì nhấc hết tay rồi giữ lại. Bấm **Đóng** nếu mở nhầm; chạm ra ngoài hộp không đóng hộp. Quên đóng thì hộp tự đóng sau 60 giây không ai chạm màn hình, kiosk về trang đầu, để người bệnh sau không thấy hộp. Đóng hộp xong máy quét đọc thẻ được ngay, không cần chạm màn hình.
 - Đăng xuất máy: trong hộp, bấm **Đăng xuất máy kiosk**.
 - Chọn camera quét thẻ (kiosk là máy tính bảng có camera trước và camera sau): trong hộp, mục **Camera quét thẻ căn cước**, chọn **Camera trước** hoặc **Camera sau**. Kiosk nhớ lựa chọn cho mọi lượt sau. Máy chỉ có một camera thì không có mục này.
+- Chọn bàn phím cho người bệnh: trong hộp, mục **Bàn phím cho người bệnh**:
+  - **Tự động** (mặc định): điện thoại, máy tính bảng dùng bàn phím của máy; máy tính dùng bàn phím trên màn hình của phần mềm. Dòng chữ dưới các nút cho biết máy này được nhận là loại nào.
+  - **Bàn phím trên màn hình**: chọn khi máy tính bảng có gắn máy quét mã QR (cổng USB hoặc Bluetooth). Nhiều máy coi máy quét là bàn phím rời nên không mở bàn phím của máy.
+  - **Bàn phím của máy**: chọn khi kiosk là máy tính bảng chạy Windows (phần mềm nhận là máy tính) mà muốn dùng bàn phím của máy. Kiosk màn hình lớn 32 inch để **Tự động**: chọn mục này thì kiosk ẩn bàn phím trên màn hình, mà Windows không tự mở bàn phím ảo khi có máy quét, người bệnh không có bàn phím để gõ.
 
-<img src="huong-dan-su-dung/61-kiosk-dang-xuat.png" alt="Kiosk: hộp dành cho nhân viên, chọn camera quét thẻ và đăng xuất máy" width="250">
+  Kiosk đổi ngay, chữ đã nhập vẫn giữ, và nhớ lựa chọn cho mọi lượt sau.
 
-*Hình 3.10. Hộp dành cho nhân viên trên kiosk máy tính bảng, mở bằng cách giữ biểu tượng bệnh viện 3 giây: chọn camera quét thẻ, đăng xuất máy.*
+<img src="huong-dan-su-dung/61-kiosk-dang-xuat.png" alt="Kiosk: hộp dành cho nhân viên, chọn camera quét thẻ, chọn bàn phím và đăng xuất máy" width="250">
+
+*Hình 3.10. Hộp dành cho nhân viên trên kiosk máy tính bảng, mở bằng cách giữ biểu tượng bệnh viện 3 giây: chọn camera quét thẻ, chọn bàn phím cho người bệnh, đăng xuất máy.*
 
 ---
 

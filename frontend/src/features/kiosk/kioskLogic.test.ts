@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { TemplateBlock, TemplateDefinition } from '../../api/consentTemplates'
 import type { KioskTemplate } from '../../api/kiosk'
-import { birthDateError, dateDigitsToIso, formatDateDigits } from './kioskDates'
+import {
+  birthDateError,
+  dateDigitsFromText,
+  dateDigitsToIso,
+  formatDateDigits,
+  formatTypedDate,
+  typedDateCaret,
+  typedDateEdit,
+} from './kioskDates'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { keyboardFor, kioskQuestions, questionKey, usesNumberPad, validateAnswer } from './kioskQuestions'
-import { appendChar, applyTone, backspace } from './vietnameseInput'
+import { appendChar, applyTone, backspace, tidyText } from './vietnameseInput'
 
 describe('applyTone (gõ dấu trên bàn phím kiosk)', () => {
   it.each([
@@ -55,6 +63,91 @@ describe('ngày sinh trên bàn phím số', () => {
     expect(birthDateError('1203', new Date('2026-11-15T00:00:00Z'))).toMatch(/đủ ngày/)
     expect(birthDateError('01012030', new Date('2026-11-15T00:00:00Z'))).toBe('Ngày sinh chưa đúng.')
     expect(birthDateError('12031985', new Date('2026-11-15T00:00:00Z'))).toBeNull()
+  })
+})
+
+describe('gõ bằng bàn phím của máy (quyết định 128)', () => {
+  it('ngày hiện đúng phần đã gõ, không có gạch dưới, không có dấu "/" ở cuối', () => {
+    expect(['', '1', '12', '120', '1203', '12031', '12031985'].map(formatTypedDate)).toEqual([
+      '',
+      '1',
+      '12',
+      '12/0',
+      '12/03',
+      '12/03/1',
+      '12/03/1985',
+    ])
+  })
+
+  it('phím xóa của máy xóa được từng chữ số (lỗi cũ: xóa trúng gạch dưới thì ô hiện lại như cũ)', () => {
+    // Xóa ký tự cuối của ô đang hiện, như phím xóa của máy.
+    const erase = (digits: string) => dateDigitsFromText(formatTypedDate(digits).slice(0, -1))
+    expect(erase('12031985')).toBe('1203198')
+    expect(erase('120')).toBe('12')
+    expect(erase('1203')).toBe('120')
+    expect(erase('1')).toBe('')
+    // Cách cũ: khung "12/03/____" mất một gạch dưới thì vẫn ra đúng các chữ số cũ.
+    expect(formatDateDigits('1203').slice(0, -1).replace(/\D/g, '')).toBe('1203')
+  })
+
+  it('ngày lấy chữ số đã gõ; ngày, tháng một chữ số có dấu ngăn thì thêm số 0', () => {
+    expect(dateDigitsFromText('12/03/1985')).toBe('12031985')
+    expect(dateDigitsFromText('12031985')).toBe('12031985')
+    expect(dateDigitsFromText('1/3/1985')).toBe('01031985')
+    expect(dateDigitsFromText('1.3.1985')).toBe('01031985')
+    expect(dateDigitsFromText('1-3-1985')).toBe('01031985')
+    expect(dateDigitsFromText('1/')).toBe('01')
+    expect(dateDigitsFromText('12/3/')).toBe('1203')
+    // Năm không thêm số 0; gõ dấu ngăn thừa ở cuối thì bỏ.
+    expect(dateDigitsFromText('12/03/1/')).toBe('12031')
+    expect(dateDigitsFromText('12/')).toBe('12')
+    expect(dateDigitsFromText('ngày 12')).toBe('12')
+    expect(dateDigitsFromText('120319851')).toBe('12031985')
+  })
+
+  it('sửa giữa ô ngày: chỉ giữ chữ số, không thêm số 0 (không thành một ngày khác hẳn); con trỏ ở đúng chỗ đang sửa', () => {
+    // Xóa số 2 của "12/03/1985" (con trỏ sau số 2): còn 7 chữ số, chưa đủ ngày; không thành 01/03/1985.
+    expect(typedDateEdit('1/03/1985', 1, '12031985')).toEqual({ digits: '1031985', caret: 1 })
+    // Ô hiện "10/31/985", gõ 5 ngay chỗ đó: 15/03/1985.
+    expect(typedDateEdit('150/31/985', 2, '1031985')).toEqual({ digits: '15031985', caret: 2 })
+    // Chọn cả tháng "03" rồi gõ 1, 1.
+    expect(typedDateEdit('12/1/1985', 4, '12031985')).toEqual({ digits: '1211985', caret: 3 })
+    expect(typedDateEdit('12/111/985', 5, '1211985')).toEqual({ digits: '12111985', caret: 4 })
+    // Chọn cả ngày "12" rồi gõ 2, 5.
+    expect(typedDateEdit('2/03/1985', 1, '12031985')).toEqual({ digits: '2031985', caret: 1 })
+    expect(typedDateEdit('250/31/985', 2, '2031985')).toEqual({ digits: '25031985', caret: 2 })
+  })
+
+  it('phím xóa ngay sau dấu "/" tự thêm: xóa chữ số trước dấu đó; phím Delete của bàn phím rời: chữ số sau', () => {
+    expect(typedDateEdit('1203/1985', 2, '12031985')).toEqual({ digits: '1031985', caret: 1 })
+    expect(typedDateEdit('12/031985', 5, '12031985')).toEqual({ digits: '1201985', caret: 3 })
+    expect(typedDateEdit('1203/1985', 2, '12031985', true)).toEqual({ digits: '1231985', caret: 2 })
+  })
+
+  it('gõ thêm vào ngày đã đủ: chữ số mới thay chữ số ngay sau; gõ dấu ngăn giữa ô thì bỏ; gõ, xóa ở cuối ô như cũ', () => {
+    expect(typedDateEdit('12/703/1985', 4, '12031985')).toEqual({ digits: '12731985', caret: 3 })
+    expect(typedDateEdit('1/2/03/1985', 2, '12031985')).toEqual({ digits: '12031985', caret: 1 })
+    expect(typedDateEdit('1/3/1985', 8, '')).toEqual({ digits: '01031985', caret: 8 })
+    expect(typedDateEdit('12/03/19855', 11, '12031985')).toEqual({ digits: '12031985', caret: 8 })
+    expect(typedDateEdit('12/03/198', 9, '12031985')).toEqual({ digits: '1203198', caret: 7 })
+    expect(typedDateEdit('', 0, '1')).toEqual({ digits: '', caret: 0 })
+  })
+
+  it('vị trí con trỏ sau số chữ số đầu, tính cả dấu "/" đứng trước chữ số thứ 3 và thứ 5', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 8].map(typedDateCaret)).toEqual([0, 1, 2, 4, 5, 7, 8, 10])
+  })
+
+  it('chữ chuẩn hóa khi xong ô: dựng sẵn dấu, bỏ dấu cách thừa, viết hoa chữ đầu mỗi từ (không đổi chữ đã viết hoa)', () => {
+    expect(tidyText('  nguyễn   văn  a ', true)).toBe('Nguyễn Văn A')
+    expect(tidyText('đinh thị ư', true)).toBe('Đinh Thị Ư')
+    expect(tidyText('123 lê lợi, p. bến nghé', true)).toBe('123 Lê Lợi, P. Bến Nghé')
+    expect(tidyText('NGUYỄN văn', true)).toBe('NGUYỄN Văn')
+    // Bàn phím ghép dấu rời (e + dấu mũ + dấu ngã) thành chữ dựng sẵn như bàn phím kiosk.
+    const decomposed = 'nguye\u0302\u0303n'
+    expect(decomposed).not.toBe('nguyễn')
+    expect(tidyText(decomposed, true)).toBe('Nguyễn')
+    expect(tidyText('  kinh  ')).toBe('kinh')
+    expect(tidyText('tôi   đồng ý')).toBe('tôi đồng ý')
   })
 })
 

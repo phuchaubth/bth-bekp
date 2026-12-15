@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { KIOSK_STEPS } from './kioskSession'
 
-/** Giữ logo lâu (mili giây) để mở hộp dành cho nhân viên: chọn camera quét thẻ, đăng xuất máy. */
+/** Giữ logo lâu (mili giây) để mở hộp dành cho nhân viên: chọn camera quét thẻ, chọn bàn phím, đăng xuất máy. */
 const STAFF_HOLD_MS = 3000
 /** Ngón giữ logo trượt xa hơn chừng này (px, khoảng 1 cm trên máy tính bảng) kể từ chỗ chạm thì bỏ lượt giữ; nhích nhẹ vẫn được. */
 const STAFF_HOLD_MOVE_PX = 48
@@ -63,7 +63,7 @@ export function KioskHeader({
       <button
         type="button"
         className="kiosk-logo"
-        aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để chọn camera hoặc đăng xuất máy)"
+        aria-label="Biểu tượng bệnh viện (nhân viên: giữ 3 giây để chọn camera, bàn phím hoặc đăng xuất máy)"
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
