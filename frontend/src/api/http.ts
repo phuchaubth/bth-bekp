@@ -49,7 +49,15 @@ export interface RequestOptions {
   token?: string
   /** Header thêm (ví dụ khóa điện thoại điểm danh); không ghi đè header của phiên đăng nhập. */
   headers?: Record<string, string>
+  /**
+   * Chờ tối đa bấy nhiêu ms cho cả lượt gọi (gửi, làm mới phiên khi token hết hạn, gửi lại, đọc trả lời). Quá hạn thì hủy yêu
+   * cầu và báo ApiError mã `request.timeout` (status 0): máy chủ có thể đã nhận và xử lý xong. Không đặt: chờ như trước.
+   */
+  timeoutMs?: number
 }
+
+/** Mã lỗi khi yêu cầu quá `timeoutMs` mà chưa có trả lời. */
+export const REQUEST_TIMEOUT_CODE = 'request.timeout'
 
 /** Được AuthProvider đăng ký: làm mới phiên và trả về access token mới (hoặc null nếu phải đăng nhập lại). */
 type RefreshHandler = () => Promise<string | null>
@@ -63,6 +71,46 @@ export function setRefreshHandler(handler: RefreshHandler | null): void {
 const baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (options.timeoutMs === undefined) {
+    return request<T>(path, options)
+  }
+  // Quyết định 129: hạn chờ tính cả lúc chờ làm mới phiên dùng chung (không nhận tín hiệu hủy), nên chạy đua với tín hiệu hủy
+  // thay vì chỉ truyền tín hiệu cho fetch.
+  const controller = new AbortController()
+  const outer = options.signal
+  const forward = () => controller.abort()
+  if (outer?.aborted) {
+    controller.abort()
+  } else {
+    outer?.addEventListener('abort', forward, { once: true })
+  }
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, options.timeoutMs)
+  const aborted = new Promise<never>((_, reject) => {
+    const fail = () => reject(new DOMException('Đã hủy yêu cầu.', 'AbortError'))
+    if (controller.signal.aborted) {
+      fail()
+    } else {
+      controller.signal.addEventListener('abort', fail, { once: true })
+    }
+  })
+  try {
+    return await Promise.race([request<T>(path, { ...options, signal: controller.signal }), aborted])
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiError('Máy chủ chưa trả lời trong thời gian chờ.', 0, { code: REQUEST_TIMEOUT_CODE })
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+    outer?.removeEventListener('abort', forward)
+  }
+}
+
+async function request<T>(path: string, options: RequestOptions): Promise<T> {
   const useAuth = options.auth !== false
   let response = await send(path, options, useAuth)
 

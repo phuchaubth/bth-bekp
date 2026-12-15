@@ -112,12 +112,32 @@ export interface KioskSubmitResult {
   signedAtUtc: string
 }
 
+/**
+ * Kiosk chờ máy chủ tối đa 40 giây khi lấy thông tin, lưu phiếu (quyết định 129). Bình thường máy chủ trả lời trong vài giây; CSDL bị
+ * khóa hay không trả lời thì máy chủ báo lỗi sau khoảng 30–35 giây, cộng thời gian tra HIS (tối đa `His__TimeoutSeconds`, mặc định 5
+ * giây, giữ dưới 10 giây); qua ARR thì ARR trả 502 sau thời gian chờ của ARR (mặc định 30 giây). Quá 40 giây chưa có trả lời là
+ * đường mạng giữa kiosk và máy chủ có vấn đề: thôi chờ, báo người bệnh. Yêu cầu bắt đầu bằng một lần chạm nút thì hết hạn trước lúc
+ * kiosk hiện đếm ngược về trang đầu (50 giây sau lần chạm cuối); quét thẻ bằng camera không tính là chạm, nên kiosk có thể về trang
+ * đầu trước.
+ */
+export const KIOSK_REQUEST_TIMEOUT_MS = 40_000
+
 export const kioskApi = {
   config: (signal?: AbortSignal) => apiRequest<KioskConfig>('/api/v1/kiosk/config', { signal }),
-  identify: (request: KioskIdentityRequest) =>
-    apiRequest<KioskIdentity>('/api/v1/kiosk/identify', { method: 'POST', body: request }),
-  submit: (request: KioskSubmitRequest) =>
-    apiRequest<KioskSubmitResult>('/api/v1/kiosk/submit', { method: 'POST', body: request }),
+  identify: (request: KioskIdentityRequest, signal?: AbortSignal) =>
+    apiRequest<KioskIdentity>('/api/v1/kiosk/identify', {
+      method: 'POST',
+      body: request,
+      signal,
+      timeoutMs: KIOSK_REQUEST_TIMEOUT_MS,
+    }),
+  submit: (request: KioskSubmitRequest, signal?: AbortSignal) =>
+    apiRequest<KioskSubmitResult>('/api/v1/kiosk/submit', {
+      method: 'POST',
+      body: request,
+      signal,
+      timeoutMs: KIOSK_REQUEST_TIMEOUT_MS,
+    }),
 }
 
 export const kioskKeys = { config: ['kiosk', 'config'] as const, settings: ['settings', 'kiosk'] as const }

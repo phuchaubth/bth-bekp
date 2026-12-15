@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
 import type { Gender } from '../../api/patients'
 import { kioskApi, type KioskConfig, type KioskIdentity, type KioskIdentityRequest } from '../../api/kiosk'
 import { useCameraChoice } from '../patients/cameraChoice'
@@ -18,7 +18,7 @@ import { closeDeviceKeyboard, isEnterKey, PRIVATE_INPUT, useDeviceKeyboard, useT
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
 import { KioskFooter } from './KioskLayout'
 import { useKioskPhoto } from './kioskPhoto'
-import { kioskErrorMessage } from './kioskSession'
+import { abortWith, kioskErrorMessage, KioskVisitContext } from './kioskSession'
 import { tidyText } from './vietnameseInput'
 
 export type IdentifyMethod = 'scan' | 'lookup' | 'manual'
@@ -69,15 +69,26 @@ function kioskCameraReason(error: unknown): string {
 function useIdentify(onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Quyết định 129: kiosk về trang đầu cho người sau (hay nhân viên đăng xuất máy) thì hủy ngay yêu cầu đang chạy (theo tín hiệu của
+  // lượt người bệnh) và bỏ kết quả của nó; màn hình đóng lại cũng hủy. Kết quả tới muộn không được hiện thông tin của người trước.
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  const visitSignal = useContext(KioskVisitContext)
   /** `refuse`: lý do không dùng được kết quả nhận diện (hiện cho người bệnh), hoặc null nếu dùng được. */
   const identify = async (request: KioskIdentityRequest, refuse?: (identity: KioskIdentity) => string | null) => {
     if (busy) {
       return
     }
+    const controller = new AbortController()
+    pending.current = controller
+    const unlink = abortWith(controller, visitSignal())
     setBusy(true)
     setError(null)
     try {
-      const identity = await kioskApi.identify(request)
+      const identity = await kioskApi.identify(request, controller.signal)
+      if (controller.signal.aborted) {
+        return
+      }
       const reason = refuse?.(identity) ?? null
       if (reason) {
         setError(reason)
@@ -86,8 +97,13 @@ function useIdentify(onIdentified: (request: KioskIdentityRequest, identity: Kio
       }
       onIdentified(request, identity)
     } catch (failure) {
+      if (controller.signal.aborted) {
+        return
+      }
       setError(kioskErrorMessage(failure))
       setBusy(false)
+    } finally {
+      unlink()
     }
   }
   return { busy, error, setError, identify }

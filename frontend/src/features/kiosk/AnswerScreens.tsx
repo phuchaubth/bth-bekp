@@ -1,5 +1,5 @@
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ConsentDecision } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import {
@@ -23,7 +23,7 @@ import {
 import { closeDeviceKeyboard, isEnterKey, PRIVATE_INPUT, useDeviceKeyboard, useTypedDate } from './kioskKeyboard'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
 import { KioskFooter } from './KioskLayout'
-import { kioskErrorMessage } from './kioskSession'
+import { abortWith, isSubmitResult, KioskVisitContext, saveErrorMessage, saveOutcomeUnknown } from './kioskSession'
 import { tidyText } from './vietnameseInput'
 import {
   asksDecision,
@@ -542,6 +542,7 @@ export function SignScreen({
   kept,
   onBack,
   onDone,
+  onBusyChange,
 }: {
   config: KioskConfig
   signerName: string
@@ -554,6 +555,8 @@ export function SignScreen({
   kept?: ReadonlyMap<string, ReadonlySet<string>>
   onBack: () => void
   onDone: (result: KioskSubmitResult) => void
+  /** Báo đang lưu hay không (quyết định 129): kiosk tắt nút "Làm lại từ đầu" trong lúc lưu. */
+  onBusyChange?: (busy: boolean) => void
 }) {
   const device = useDeviceKeyboard()
   const statementConfig = config.statement
@@ -565,6 +568,27 @@ export function SignScreen({
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<KioskTemplate | null>(null)
   const pad = useRef<SignaturePadHandle>(null)
+  // Lượt lưu đang chạy (quyết định 129). Kiosk về trang đầu cho người sau, nhân viên đăng xuất máy: hủy ngay yêu cầu (theo tín hiệu
+  // của lượt người bệnh) và bỏ kết quả của nó; màn hình ký đóng lại cũng hủy. Kết quả tới muộn không được đưa người sau sang màn
+  // hình "đã ký xong" của người trước.
+  const saving = useRef<AbortController | null>(null)
+  const visitSignal = useContext(KioskVisitContext)
+  const reportBusy = useEffectEvent((value: boolean) => onBusyChange?.(value))
+  useEffect(
+    () => () => {
+      saving.current?.abort()
+      reportBusy(false)
+    },
+    [],
+  )
+  // Thông báo nằm cuối trang: kiosk cầm ngang (máy tính bảng) có thể phải cuộn mới thấy, nên cuộn tới khi có thông báo mới.
+  const errorBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = errorBox.current
+    if (error && box && typeof box.scrollIntoView === 'function') {
+      box.scrollIntoView({ block: 'nearest' })
+    }
+  }, [error])
   // Bàn phím của máy: lời tự nhập chuẩn hóa (dựng sẵn dấu, bỏ dấu cách thừa) như bàn phím của kiosk.
   const statement = choice === CUSTOM_STATEMENT ? (device ? tidyText(custom) : custom.trim()) : choice
   const count = config.templates.length
@@ -587,25 +611,49 @@ export function SignScreen({
     if (!ready || !pad.current || busy) {
       return
     }
+    const controller = new AbortController()
+    saving.current = controller
+    const unlink = abortWith(controller, visitSignal())
     setBusy(true)
+    onBusyChange?.(true)
     setError(null)
     try {
-      const result = await kioskApi.submit({
-        identity: request,
-        phoneNumber: phone || null,
-        forms: config.templates.map((template) => ({
-          templateId: template.id,
-          data: answers[template.id] ?? {},
-          decision: asksDecision(template) ? (decisions[template.id] ?? null) : null,
-        })),
-        statement,
-        image: pad.current.toPngBase64(),
-        ...(kept ? { keepPrevious: true } : {}),
-      })
+      const result = await kioskApi.submit(
+        {
+          identity: request,
+          phoneNumber: phone || null,
+          forms: config.templates.map((template) => ({
+            templateId: template.id,
+            data: answers[template.id] ?? {},
+            decision: asksDecision(template) ? (decisions[template.id] ?? null) : null,
+          })),
+          statement,
+          image: pad.current.toPngBase64(),
+          ...(kept ? { keepPrevious: true } : {}),
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) {
+        return
+      }
+      if (!isSubmitResult(result)) {
+        // Trả lời không đúng dạng (trang HTML của thiết bị mạng, JSON rỗng): máy chủ có thể đã lưu mà kiosk không biết số phiếu.
+        throw new Error('Trả lời lưu phiếu không đúng dạng.')
+      }
       onDone(result)
     } catch (failure) {
-      setError(kioskErrorMessage(failure))
-      setBusy(false)
+      if (!controller.signal.aborted) {
+        // Chưa rõ đã lưu hay chưa: xóa chữ ký để lần chạm tiếp theo vào nút không gửi lại ngay (có thể thành hai bộ phiếu);
+        // muốn gửi lại thì phải ký lại, sau khi đã hỏi nhân viên.
+        if (saveOutcomeUnknown(failure)) {
+          pad.current?.clear()
+        }
+        setError(saveErrorMessage(failure))
+        setBusy(false)
+        onBusyChange?.(false)
+      }
+    } finally {
+      unlink()
     }
   }
 
@@ -683,7 +731,7 @@ export function SignScreen({
           Chữ ký này dùng chung cho cả {count} phiếu. Mỗi phiếu in ra đều ghi “Ký chung một lần cho {count} phiếu”.
         </p>
         {error && (
-          <div className="kiosk-error" role="alert">
+          <div ref={errorBox} className="kiosk-error" role="alert">
             {error}
           </div>
         )}

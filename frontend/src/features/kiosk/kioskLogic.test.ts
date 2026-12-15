@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TemplateBlock, TemplateDefinition } from '../../api/consentTemplates'
-import type { KioskTemplate } from '../../api/kiosk'
+import { ApiError, REQUEST_TIMEOUT_CODE } from '../../api/http'
+import { KIOSK_REQUEST_TIMEOUT_MS, type KioskTemplate } from '../../api/kiosk'
 import {
   birthDateError,
   dateDigitsFromText,
@@ -12,6 +13,14 @@ import {
 } from './kioskDates'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { keyboardFor, kioskQuestions, questionKey, usesNumberPad, validateAnswer } from './kioskQuestions'
+import {
+  abortWith,
+  isSubmitResult,
+  kioskErrorMessage,
+  SAVE_UNKNOWN_MESSAGE,
+  saveErrorMessage,
+  saveOutcomeUnknown,
+} from './kioskSession'
 import { appendChar, applyTone, backspace, tidyText } from './vietnameseInput'
 
 describe('applyTone (gõ dấu trên bàn phím kiosk)', () => {
@@ -234,5 +243,79 @@ describe('danh sách câu hỏi trên kiosk', () => {
     // Bàn phím số của nhiều máy tính bảng không có "/": ô huyết áp để bàn phím thường.
     expect(fieldInputMode(block({ key: 'ha', pattern: '^[0-9]{2,3}/[0-9]{2,3}$' }))).toBeUndefined()
     expect(fieldInputMode(block({ key: 'ten' }))).toBeUndefined()
+  })
+})
+
+// Quyết định 129: lưu phiếu không có trả lời rõ ràng thì máy chủ có thể đã lưu; không mời ký lại ngay (dễ thành phiếu trùng).
+describe('saveErrorMessage (thông báo khi lưu phiếu không thành công)', () => {
+  it('kiosk chờ máy chủ tối đa 40 giây (ít hơn 50 giây: lúc kiosk bắt đầu đếm ngược về trang đầu)', () => {
+    expect(KIOSK_REQUEST_TIMEOUT_MS).toBe(40_000)
+  })
+
+  it.each([
+    ['hết thời gian chờ', new ApiError('Máy chủ chưa trả lời trong thời gian chờ.', 0, { code: REQUEST_TIMEOUT_CODE })],
+    ['mất kết nối giữa chừng', new ApiError('Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng.', 0)],
+    ['lỗi hệ thống của máy chủ', new ApiError('Đã xảy ra lỗi hệ thống', 500)],
+    ['ARR báo 502', new ApiError('Máy chủ trả về lỗi (502).', 502)],
+    ['proxy báo 504', new ApiError('Máy chủ trả về lỗi (504).', 504)],
+    ['trả lời không đọc được', new SyntaxError('Unexpected token <')],
+  ])('%s: chưa rõ đã lưu hay chưa, mời hỏi nhân viên trước khi ký lại', (_, error) => {
+    expect(saveOutcomeUnknown(error)).toBe(true)
+    expect(saveErrorMessage(error)).toBe(SAVE_UNKNOWN_MESSAGE)
+  })
+
+  it('máy chủ từ chối (4xx) hoặc chưa nhận xử lý (503): báo như các bước khác', () => {
+    const rejected = new ApiError('Ảnh chữ ký không hợp lệ.', 400)
+    const unavailable = new ApiError('Hệ thống đang bảo trì.', 503)
+    expect(saveOutcomeUnknown(rejected)).toBe(false)
+    expect(saveOutcomeUnknown(unavailable)).toBe(false)
+    expect(saveErrorMessage(rejected)).toBe('Ảnh chữ ký không hợp lệ.')
+    expect(saveErrorMessage(unavailable)).toBe(kioskErrorMessage(unavailable))
+  })
+})
+
+describe('isSubmitResult (trả lời lưu phiếu đúng dạng)', () => {
+  it('có danh sách phiếu: đúng dạng, kể cả danh sách rỗng', () => {
+    expect(isSubmitResult({ patientName: 'Giả Lập', forms: [{ id: 'f-1', formNo: 'PDT-2026-000001' }] })).toBe(true)
+    expect(isSubmitResult({ forms: [] })).toBe(true)
+  })
+
+  it.each([
+    ['không có nội dung', undefined],
+    ['null', null],
+    ['JSON rỗng', {}],
+    ['danh sách phiếu không phải mảng', { forms: 'PDT-2026-000001' }],
+    ['chuỗi (trang HTML)', '<html>Wi-Fi</html>'],
+  ])('%s: không đúng dạng', (_, value) => {
+    expect(isSubmitResult(value)).toBe(false)
+  })
+})
+
+// Quyết định 129: yêu cầu của màn hình kiosk dừng theo tín hiệu của lượt người bệnh (kiosk về trang đầu thì hủy ngay).
+describe('abortWith (hủy yêu cầu theo tín hiệu của lượt)', () => {
+  it('lượt bị hủy: hủy luôn yêu cầu; đã hủy từ trước thì hủy ngay', () => {
+    const visit = new AbortController()
+    const request = new AbortController()
+    abortWith(request, visit.signal)
+    expect(request.signal.aborted).toBe(false)
+    visit.abort()
+    expect(request.signal.aborted).toBe(true)
+
+    const late = new AbortController()
+    abortWith(late, visit.signal)
+    expect(late.signal.aborted).toBe(true)
+  })
+
+  it('thôi theo dõi (yêu cầu đã xong) hoặc không có lượt: hủy lượt sau đó không ảnh hưởng', () => {
+    const visit = new AbortController()
+    const request = new AbortController()
+    const unlink = abortWith(request, visit.signal)
+    unlink()
+    visit.abort()
+    expect(request.signal.aborted).toBe(false)
+
+    const alone = new AbortController()
+    abortWith(alone, undefined)()
+    expect(alone.signal.aborted).toBe(false)
   })
 })

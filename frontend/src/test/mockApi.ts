@@ -30,6 +30,10 @@ export const noContent = () => new Response(null, { status: 204 })
 export function mockApi(routes: Record<string, Handler | object>) {
   const calls: ApiCall[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    // Như fetch thật: yêu cầu đã bị hủy trước khi gửi thì không gửi đi (không ghi vào `calls`), báo AbortError.
+    if (init?.signal?.aborted) {
+      throw new DOMException('The operation was aborted.', 'AbortError')
+    }
     const url = new URL(String(input), 'http://localhost')
     const method = (init?.method ?? 'GET').toUpperCase()
     const call: ApiCall = {
