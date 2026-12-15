@@ -1,3 +1,4 @@
+using Consent.Api.Infrastructure;
 using Consent.Application.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,16 +8,23 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/features")]
 [Produces("application/json")]
-public sealed class FeaturesController(IHisGateway his, IPatientSource patientSource, IDepartmentSource departmentSource) : ControllerBase
+[AllowSampleUnit]
+public sealed class FeaturesController(
+    IHisGateway his, IPatientSource patientSource, IDepartmentSource departmentSource) : ControllerBase
 {
     // Ký số SmartCA tạm hoãn (chưa tích hợp); khi tích hợp, cờ này sẽ lấy từ cấu hình như HIS.
     [HttpGet]
     public FeaturesResponse Get() =>
-        new(his.IsEnabled, SmartCa: false, PatientSource: patientSource.IsEnabled, DepartmentsFromHis: departmentSource.IsEnabled);
+        new(
+            his.IsEnabled,
+            SmartCa: false,
+            PatientSource: patientSource.IsEnabled,
+            DepartmentsFromHis: departmentSource.IsEnabled);
 }
 
 /// <param name="His">Đã kết nối HIS: tra cứu khi quét CCCD và đối chiếu khi lưu hồ sơ.</param>
 /// <param name="SmartCa">Đã tích hợp ký số VNPT SmartCA.</param>
 /// <param name="PatientSource">Đã cấu hình nguồn thông tin người bệnh (API thông tin người bệnh): lấy thông tin theo mã người bệnh hoặc CCCD.</param>
 /// <param name="DepartmentsFromHis">Danh mục khoa/phòng lấy từ HIS (quyết định 42): không thêm, sửa, xóa trong phần mềm.</param>
-public sealed record FeaturesResponse(bool His, bool SmartCa, bool PatientSource = false, bool DepartmentsFromHis = false);
+public sealed record FeaturesResponse(
+    bool His, bool SmartCa, bool PatientSource = false, bool DepartmentsFromHis = false);

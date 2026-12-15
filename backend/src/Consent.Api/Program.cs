@@ -1,9 +1,19 @@
+using Consent.Api.Background;
 using Consent.Api.Infrastructure;
 using Consent.Application;
 using Consent.Infrastructure;
 using Consent.Infrastructure.His;
+using Consent.Infrastructure.Push;
 using Consent.Persistence;
 using Consent.Persistence.Seeding;
+
+// Tạo cặp khóa VAPID cho thông báo đẩy (quyết định 98): in JSON ra màn hình rồi thoát, không khởi động dịch vụ, không đọc cấu hình.
+if (args.Contains("--tao-khoa-thong-bao", StringComparer.Ordinal))
+{
+    var (publicKey, privateKey) = WebPushCrypto.GenerateVapidKeys();
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { publicKey, privateKey }));
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +23,7 @@ builder.Services
     .AddPersistence(builder.Configuration);
 
 builder.Services.AddApiServices(builder.Configuration);
+builder.Services.AddHostedService<PushWorker>();
 
 // HIS giả lập sinh dữ liệu không có thật (mã người bệnh, đợt khám, thẻ BHYT): không bao giờ chạy ở Production.
 builder.Services.AddOptions<HisGatewayOptions>()

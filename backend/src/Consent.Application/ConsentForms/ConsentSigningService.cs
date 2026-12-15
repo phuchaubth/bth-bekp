@@ -110,7 +110,8 @@ public sealed class ConsentSigningService(
 
         // Mẫu chỉ ký xác nhận: bỏ qua quyết định gửi lên; mẫu còn lại: bắt buộc chọn Đồng ý/Từ chối.
         var (_, version) = await formService.LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
-        var signatures = ConsentTemplateService.ReadDefinition(version).Signatures;
+        var definition = ConsentTemplateService.ReadDefinition(version);
+        var signatures = definition.Signatures;
         var requiresDecision = signatures?.RequiresDecision ?? true;
         if (requiresDecision && request.Decision is null)
         {
@@ -131,6 +132,12 @@ public sealed class ConsentSigningService(
             return Error.ValidationField("statement", $"Vui lòng ghi lời xác nhận{example}.");
         }
 
+        var choices = SignerChoicesData(definition, form, request.Choices);
+        if (choices.IsFailure)
+        {
+            return choices.Error!;
+        }
+
         var normalized = NormalizeSignature(request.Image);
         if (normalized.IsFailure)
         {
@@ -146,13 +153,39 @@ public sealed class ConsentSigningService(
             requestContext.UserAgent,
             currentUser.UserId,
             clock.UtcNow,
-            statement);
+            statement,
+            choices.Value);
         formService.AddAudit(
             AuditActions.ConsentFormPatientSigned,
             form.Id,
             JsonSerializer.Serialize(new { decision = decision?.ToString(), signer = signature.Role.ToString() }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new PatientSignatureResultDto(decision, signature.SignedAtUtc);
+    }
+
+    /// <summary>
+    /// Nội dung phiếu kèm lựa chọn của người ký (câu <c>signerChoice</c> của mẫu, quyết định 105); <c>null</c> khi mẫu không có
+    /// câu nào như vậy (giữ nguyên nội dung đã trình ký). Lỗi trả về theo tên trường, kèm tên mẫu khi ký cả bộ.
+    /// </summary>
+    private static Result<string?> SignerChoicesData(
+        TemplateDefinition definition, ConsentForm form, IReadOnlyDictionary<string, string>? choices, string? templateName = null)
+    {
+        if (!definition.InputBlocks.Any(b => b.SignerChoice))
+        {
+            return (string?)null;
+        }
+
+        var evaluation = FormDataEvaluator.ApplySignerChoices(definition, FormDataEvaluator.ParseData(form.DataJson), choices);
+        var signerKeys = definition.InputBlocks.Where(b => b.SignerChoice).Select(b => b.Key!).ToHashSet(StringComparer.Ordinal);
+        var problems = evaluation.Errors.Where(e => signerKeys.Contains(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        if (problems.Count > 0)
+        {
+            var label = definition.InputBlocks.First(b => b.Key == problems.Keys.First()).Label;
+            var where = templateName is null ? string.Empty : $" (phiếu “{templateName}”)";
+            return Error.Validation("consent_forms.signer_choice_required", $"Vui lòng chọn: {label}{where}.", problems);
+        }
+
+        return evaluation.Data.ToJsonString();
     }
 
     /// <summary>
@@ -258,19 +291,25 @@ public sealed class ConsentSigningService(
                 token => encounters.ResolveAsync(form.PatientId, request.EncounterNo, request.EncounterDate, token),
                 cancellationToken)
             .ConfigureAwait(false);
-        return completed.IsFailure
-            ? completed.Error!
-            : await formService.BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
+        if (completed.IsFailure)
+        {
+            return completed.Error!;
+        }
+
+        // Phiếu đã lưu; hồ sơ chưa có mã y tế thì điền mã người bệnh trên HIS của lượt vừa gắn, lưu riêng (quyết định 127).
+        await encounters.FillPatientCodeAfterCompletionAsync(form.PatientId, completed.Value, cancellationToken).ConfigureAwait(false);
+        return await formService.BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
     }
 
     /// <param name="resolveEncounter">
     /// Lượt tiếp nhận gắn vào phiếu (quyết định 25); chỉ gọi sau khi đã kiểm tra người xác nhận đúng vai trò và đủ bước, để
     /// không tra HIS khi không cần.
     /// </param>
-    private async Task<Result<bool>> CompleteCoreAsync(
+    /// <returns>Lượt tiếp nhận đã gắn (null khi bệnh viện tắt gắn lượt tiếp nhận).</returns>
+    private async Task<Result<ResolvedEncounter?>> CompleteCoreAsync(
         ConsentForm form,
         StaffSignature signaturePng,
-        Func<CancellationToken, Task<Result<ConsentEncounter?>>> resolveEncounter,
+        Func<CancellationToken, Task<Result<ResolvedEncounter?>>> resolveEncounter,
         CancellationToken cancellationToken)
     {
         if (!form.CanComplete)
@@ -303,30 +342,34 @@ public sealed class ConsentSigningService(
             return SameConfirmer;
         }
 
-        var encounter = await resolveEncounter(cancellationToken).ConfigureAwait(false);
-        if (encounter.IsFailure)
+        var resolved = await resolveEncounter(cancellationToken).ConfigureAwait(false);
+        if (resolved.IsFailure)
         {
-            return encounter.Error!;
+            return resolved.Error!;
         }
 
+        var encounter = resolved.Value?.Encounter;
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản người xác nhận.");
         var now = clock.UtcNow;
         var confirmation = new ConsentPdfConfirmation(
             user.FullName, user.Title, now.ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png);
         var document = await formService.BuildPdfDocumentAsync(form, confirmation, cancellationToken).ConfigureAwait(false);
-        var pdf = pdfRenderer.Render(document with { Encounter = encounter.Value ?? document.Encounter });
+        var pdf = pdfRenderer.Render(document with { Encounter = encounter ?? document.Encounter });
         var sha256 = ConsentFormService.Sha256(pdf);
         // Lưu file trước; nếu lưu CSDL thất bại thì chỉ còn một file thừa (không ảnh hưởng dữ liệu).
         var key = await documents.SaveAsync($"{form.FormNo}.pdf", pdf, cancellationToken).ConfigureAwait(false);
 
-        form.Complete(userId, user.FullName, user.Title, signaturePng.Png, key, sha256, pdf.LongLength, now, stepKeys, encounter.Value);
+        form.Complete(userId, user.FullName, user.Title, signaturePng.Png, key, sha256, pdf.LongLength, now, stepKeys, encounter);
+        // Lượt chọn từ danh sách gợi ý theo họ tên, năm sinh (quyết định 126) được đánh dấu trong nhật ký để tra soát về sau.
         formService.AddAudit(
             AuditActions.ConsentFormCompleted,
             form.Id,
-            JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter.Value?.Number }));
+            resolved.Value is { SuggestedByName: true }
+                ? JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number, encounterSuggestedByName = true })
+                : JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number }));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return true;
+        return resolved.Value;
     }
 
     /// <summary>
@@ -393,6 +436,7 @@ public sealed class ConsentSigningService(
         }
 
         var loaded = new List<(ConsentForm Form, TemplateSignatures? Signatures, string TemplateName)>(formIds.Count);
+        var choiceData = new Dictionary<Guid, string?>();
         foreach (var formId in formIds)
         {
             var form = await forms.GetByIdAsync(formId, cancellationToken).ConfigureAwait(false);
@@ -412,7 +456,16 @@ public sealed class ConsentSigningService(
             }
 
             var (template, version) = await formService.LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
-            loaded.Add((form, ConsentTemplateService.ReadDefinition(version).Signatures, template.Name));
+            var definition = ConsentTemplateService.ReadDefinition(version);
+            var formChoices = request.Choices is not null && request.Choices.TryGetValue(form.Id, out var given) ? given : null;
+            var data = SignerChoicesData(definition, form, formChoices, template.Name);
+            if (data.IsFailure)
+            {
+                return data.Error!;
+            }
+
+            choiceData[form.Id] = data.Value;
+            loaded.Add((form, definition.Signatures, template.Name));
         }
 
         if (loaded.Select(x => x.Form.BundleId).Distinct().Count() > 1)
@@ -469,7 +522,8 @@ public sealed class ConsentSigningService(
                 requestContext.UserAgent,
                 currentUser.UserId,
                 now,
-                signatures?.Statement is not null ? statement : null);
+                signatures?.Statement is not null ? statement : null,
+                choiceData[form.Id]);
             formService.AddAudit(
                 AuditActions.ConsentFormPatientSigned,
                 form.Id,
@@ -526,7 +580,7 @@ public sealed class ConsentSigningService(
             }
         }
 
-        Result<ConsentEncounter?> encounter = (ConsentEncounter?)null;
+        Result<ResolvedEncounter?> encounter = (ResolvedEncounter?)null;
         if (plan.Exists(p => p.Complete))
         {
             encounter = await encounters.ResolveAsync(bundle[0].PatientId, request.EncounterNo, request.EncounterDate, cancellationToken)
@@ -557,6 +611,12 @@ public sealed class ConsentSigningService(
         if (confirmed.Count == 0 && failed.Count == 0)
         {
             return Error.BusinessRule("consent_forms.bundle_nothing_to_confirm", "Không có phiếu nào trong bộ đang chờ bạn xác nhận.");
+        }
+
+        // Các phiếu hoàn tất đã lưu; hồ sơ chưa có mã y tế thì điền một lần theo lượt vừa gắn, lưu riêng (quyết định 127).
+        if (confirmed.Exists(c => c.Action == "completed"))
+        {
+            await encounters.FillPatientCodeAfterCompletionAsync(bundle[0].PatientId, encounter.Value, cancellationToken).ConfigureAwait(false);
         }
 
         return new ConfirmBundleResultDto(confirmed, failed);

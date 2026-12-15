@@ -6,6 +6,8 @@ export interface ApiCall {
   search: string
   body: unknown
   headers: Record<string, string>
+  /** Tín hiệu hủy của yêu cầu (để kiểm tra trang hủy yêu cầu đang chạy khi rời trang). */
+  signal?: AbortSignal
 }
 
 type Handler = (call: ApiCall) => unknown
@@ -28,6 +30,10 @@ export const noContent = () => new Response(null, { status: 204 })
 export function mockApi(routes: Record<string, Handler | object>) {
   const calls: ApiCall[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    // Như fetch thật: yêu cầu đã bị hủy trước khi gửi thì không gửi đi (không ghi vào `calls`), báo AbortError.
+    if (init?.signal?.aborted) {
+      throw new DOMException('The operation was aborted.', 'AbortError')
+    }
     const url = new URL(String(input), 'http://localhost')
     const method = (init?.method ?? 'GET').toUpperCase()
     const call: ApiCall = {
@@ -36,6 +42,7 @@ export function mockApi(routes: Record<string, Handler | object>) {
       search: url.search,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       headers: { ...(init?.headers as Record<string, string> | undefined) },
+      signal: init?.signal ?? undefined,
     }
     calls.push(call)
 

@@ -2,7 +2,7 @@
 
 ## Project
 
-This repository (BEKP) hosts the hospital consent form management application ("Quản lý Phiếu đồng thuận"): patient consent/commitment forms, CCCD QR scanning, HIS (FPT eHospital) lookup, and VNPT SmartCA digital signatures.
+This repository (BEKP) hosts **BTH-DOP** (Digital Operations Platform, "Nền tảng quản trị và vận hành số bệnh viện"; formerly "Quản lý Phiếu đồng thuận", renamed in decision 121), the hospital's multi-module web application. The consent module covers patient consent/commitment forms, CCCD QR scanning, HIS (FPT eHospital) lookup, and VNPT SmartCA digital signatures. Technical names (`Consent.*` projects, `ConsentApi`/`ConsentWeb` IIS sites, `ConsentManagement` database) are unchanged.
 
 See `docs/KE_HOACH_TRIEN_KHAI.md` (approved plan), `docs/yeu-cau-nghiep-vu.md` (requirements) and `docs/kien-truc.md` (architecture).
 

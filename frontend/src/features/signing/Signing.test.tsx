@@ -197,6 +197,58 @@ describe('Màn hình ký trên điện thoại (màn hình 6)', () => {
     expect(signingSession.get()).toBeNull()
   })
 
+  it('câu người ký chọn khi ký (quyết định 105): phải chọn mới ký được, lựa chọn gửi kèm chữ ký', async () => {
+    const withChoice: TemplateDefinition = {
+      title: 'Phiếu đăng ký (giả lập)',
+      signatures: { decision: 'none' },
+      sections: [
+        {
+          blocks: [
+            {
+              type: 'choice',
+              key: 'examType',
+              label: 'Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ',
+              required: true,
+              signerChoice: true,
+              options: [
+                { value: 'insurance', label: 'Bảo hiểm y tế' },
+                { value: 'onDemand', label: 'Khám theo yêu cầu' },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    signingSession.set({
+      token: 'token-phien-ky',
+      expiresAtUtc: future(),
+      form: pending({ definition: withChoice, data: {} }),
+      staffUserName: 'tiepdon.demo',
+    })
+    const { calls } = mockApi({
+      ...baseRoutes(anonymous),
+      'POST /api/v1/consent-forms/f-1/patient-signature': { decision: null, signedAtUtc: '2026-11-11T02:10:00Z' },
+    })
+    renderApp('/ky-phieu')
+    const user = userEvent.setup()
+
+    const confirm = await screen.findByRole('button', { name: 'Xác nhận chữ ký' })
+    // Trong nội dung phiếu (chỉ đọc) câu này ghi rõ do người ký chọn.
+    expect(screen.getByText(/Người ký chọn khi ký/)).toBeInTheDocument()
+    drawStroke(screen.getByRole('img', { name: /Khung ký tên/ }))
+    expect(confirm).toBeDisabled()
+    expect(screen.getByText(/Chọn câu trả lời ở trên/)).toBeInTheDocument()
+
+    const group = screen.getByRole('radiogroup', { name: 'Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ' })
+    await user.click(within(group).getByText('Khám theo yêu cầu'))
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    expect(await screen.findByText('Đã ghi nhận chữ ký')).toBeInTheDocument()
+    const signature = calls.find((c) => c.path === '/api/v1/consent-forms/f-1/patient-signature')!
+    expect(signature.body).toEqual({ image: 'QU5IX0NIVV9LWQ==', choices: { examType: 'onDemand' } })
+  })
+
   it('"Ký lại" xóa khung ký; máy chủ từ chối chữ ký thì báo lỗi và cho ký lại', async () => {
     signingSession.set({ token: 'token-phien-ky', expiresAtUtc: future(), form: pending(), staffUserName: 'tiepdon.demo' })
     mockApi({

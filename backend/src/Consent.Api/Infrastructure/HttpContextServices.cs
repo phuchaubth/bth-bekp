@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Consent.Application.Abstractions;
+using Consent.Domain.Authorization;
 using Consent.Infrastructure.Security;
 
 namespace Consent.Api.Infrastructure;
@@ -25,6 +26,9 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentU
             : [];
 
     public bool HasPermission(string permission) => Principal?.HasClaim(AppClaimTypes.Permission, permission) == true;
+
+    public bool IsStaff =>
+        Principal is { } principal && PermissionCatalog.IsStaff(principal.FindAll(AppClaimTypes.Permission).Select(claim => claim.Value));
 
     public bool IsInRole(string roleCode) => Principal?.HasClaim(AppClaimTypes.Role, roleCode) == true;
 

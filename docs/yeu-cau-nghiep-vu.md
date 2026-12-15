@@ -1,4 +1,4 @@
-# Tài liệu yêu cầu nghiệp vụ (SRS) — Quản lý Phiếu đồng thuận
+# Tài liệu yêu cầu nghiệp vụ (SRS) — BTH-DOP
 
 > Phiên bản: 1.0 (Sprint 0) · Trạng thái: **Đã phê duyệt kế hoạch**, chi tiết sẽ cập nhật khi có mẫu phiếu, tài liệu HIS và thông tin SmartCA UAT.
 > Tài liệu liên quan: [Kế hoạch triển khai](KE_HOACH_TRIEN_KHAI.md) · [Kiến trúc](kien-truc.md) · [Tích hợp SmartCA](tich-hop-smartca.md)

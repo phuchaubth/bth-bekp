@@ -248,6 +248,30 @@ public sealed class KioskServiceTests
         Assert.DoesNotContain(k.Store.SystemSettings, s => s.Key == Domain.Settings.SettingKeys.KioskTemplateCodes);
     }
 
+    /// <summary>Quyết định 108: số giây quét chưa được thì hiện nút chụp ảnh mã QR, quản trị đổi được (0–60, mặc định 8).</summary>
+    [Fact]
+    public async Task Settings_PhotoAfterSeconds_DefaultsTo8_IsSaved_AndReachesTheKiosk()
+    {
+        var k = await NewKiosk();
+        var settings = k.S.Ctx.CreateKioskSettingsService();
+        Assert.Equal(8, (await settings.GetAsync(CancellationToken.None)).PhotoAfterSeconds);
+        Assert.Equal(8, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        var codes = (await settings.GetAsync(CancellationToken.None)).Templates.Select(t => t.Id).ToList();
+        var saved = await settings.UpdateAsync(new(codes, 3), CancellationToken.None);
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal(3, saved.Value.PhotoAfterSeconds);
+        Assert.Equal(3, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        // Bỏ trống thì giữ nguyên; ngoài 0–60 thì từ chối.
+        Assert.Equal(3, (await settings.UpdateAsync(new(codes), CancellationToken.None)).Value.PhotoAfterSeconds);
+        var tooLong = await settings.UpdateAsync(new(codes, 61), CancellationToken.None);
+        Assert.Equal(ErrorType.Validation, tooLong.Error?.Type);
+        Assert.True(tooLong.Error!.FieldErrors!.ContainsKey("photoAfterSeconds"));
+        Assert.False((await settings.UpdateAsync(new(codes, -1), CancellationToken.None)).IsSuccess);
+        Assert.Equal(0, (await settings.UpdateAsync(new(codes, 0), CancellationToken.None)).Value.PhotoAfterSeconds);
+    }
+
     [Fact]
     public async Task IdentifyByCard_NewPerson_ShowsTheCardDetails_AsksForThePhone_AndSavesNothingYet()
     {

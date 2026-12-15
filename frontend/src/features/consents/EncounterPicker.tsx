@@ -19,6 +19,23 @@ function choiceOf(option: EncounterOption): EncounterChoice {
   return { encounterNo: option.encounterNo, encounterDate: encounterDate(option.receivedAt) }
 }
 
+/** Người bệnh trên HIS của lượt gợi ý theo họ tên (quyết định 126): để đối chiếu mã, họ tên, năm sinh trước khi chọn. */
+const hisPatientColumn: TableColumnsType<EncounterOption>[number] = {
+  title: 'Người bệnh trên HIS',
+  key: 'hisPatient',
+  render: (_, item) =>
+    item.hisPatient ? (
+      <Flex vertical>
+        <Typography.Text>{item.hisPatient.fullName}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {item.hisPatient.patientCode ? `Mã: ${item.hisPatient.patientCode}` : 'Chưa có mã'} · Năm sinh {item.hisPatient.birthYear}
+        </Typography.Text>
+      </Flex>
+    ) : (
+      '—'
+    ),
+}
+
 const columns: TableColumnsType<EncounterOption> = [
   {
     title: 'Thời gian tiếp nhận',
@@ -77,7 +94,8 @@ const columns: TableColumnsType<EncounterOption> = [
 /**
  * Chọn lượt tiếp nhận trên HIS mà phiếu thuộc về khi ký hoàn tất (quyết định 25, quản trị đang bật nên bắt buộc chọn). Mặc
  * định các lượt trong ngày, mới nhất trước; "Chọn ngày khác" để tra từ ngày đến ngày. Mỗi lượt kèm các phiếu đã gắn vào, để
- * nhân viên không gắn nhầm lượt. Danh sách do hộp ký tải (<paramref name="list"/>), khoảng ngày rỗng là hôm nay.
+ * nhân viên không gắn nhầm lượt. Danh sách do hộp ký tải (<paramref name="list"/>), khoảng ngày rỗng là hôm nay. Theo mã
+ * và CCCD không thấy lượt nào thì máy chủ gợi ý theo họ tên, năm sinh (quyết định 126): có cảnh báo và cột người bệnh trên HIS.
  */
 export function EncounterPicker({
   list,
@@ -95,6 +113,7 @@ export function EncounterPicker({
   hint?: string
 }) {
   const [pickingDates, setPickingDates] = useState(false)
+  const suggestedByName = list.data?.suggestedByName === true
 
   return (
     <section aria-label="Lượt tiếp nhận" style={{ marginBottom: 16 }}>
@@ -154,27 +173,38 @@ export function EncounterPicker({
           }
         />
       ) : (
-        <Table<EncounterOption>
-          size="small"
-          rowKey="encounterNo"
-          columns={columns}
-          dataSource={list.data?.items}
-          loading={list.isFetching}
-          pagination={false}
-          scroll={{ y: 240 }}
-          rowSelection={{
-            type: 'radio',
-            selectedRowKeys: value ? [value.encounterNo] : [],
-            onChange: (_, rows) => onChange(rows[0] ? choiceOf(rows[0]) : null),
-            getCheckboxProps: (item) => ({ 'aria-label': `Chọn lượt tiếp nhận ${item.encounterNo}` }),
-          }}
-          onRow={(item) => ({ onClick: () => onChange(choiceOf(item)), style: { cursor: 'pointer' } })}
-          locale={{
-            emptyText: range
-              ? 'Không có lượt tiếp nhận nào trong khoảng ngày này.'
-              : 'Hôm nay người bệnh chưa có lượt tiếp nhận nào trên HIS. Nếu phiếu thuộc lượt trước, bấm “Chọn ngày khác”.',
-          }}
-        />
+        <>
+          {suggestedByName && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 8 }}
+              title="Gợi ý theo họ tên và năm sinh"
+              description="Theo mã người bệnh và số CCCD trong hồ sơ, HIS không có lượt tiếp nhận nào. Các lượt dưới đây chỉ trùng họ tên và năm sinh, có thể là của người khác: đối chiếu mã người bệnh trên HIS, thời gian và nơi tiếp nhận với người bệnh trước khi chọn."
+            />
+          )}
+          <Table<EncounterOption>
+            size="small"
+            rowKey="encounterNo"
+            columns={suggestedByName ? [columns[0], hisPatientColumn, ...columns.slice(1)] : columns}
+            dataSource={list.data?.items}
+            loading={list.isFetching}
+            pagination={false}
+            scroll={{ y: 240 }}
+            rowSelection={{
+              type: 'radio',
+              selectedRowKeys: value ? [value.encounterNo] : [],
+              onChange: (_, rows) => onChange(rows[0] ? choiceOf(rows[0]) : null),
+              getCheckboxProps: (item) => ({ 'aria-label': `Chọn lượt tiếp nhận ${item.encounterNo}` }),
+            }}
+            onRow={(item) => ({ onClick: () => onChange(choiceOf(item)), style: { cursor: 'pointer' } })}
+            locale={{
+              emptyText: range
+                ? 'Không có lượt tiếp nhận nào trong khoảng ngày này.'
+                : 'Hôm nay người bệnh chưa có lượt tiếp nhận nào trên HIS. Nếu phiếu thuộc lượt trước, bấm “Chọn ngày khác”.',
+            }}
+          />
+        </>
       )}
     </section>
   )

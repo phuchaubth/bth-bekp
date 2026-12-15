@@ -20,5 +20,7 @@
     <!-- Mẫu phiếu minh họa dùng chung cho các project test (không có trong ứng dụng). -->
     <EmbeddedResource Include="..\SampleTemplates\*.json" LogicalName="SampleTemplates.%(Filename)%(Extension)" />
     <Compile Include="..\SampleTemplates\SampleConsentTemplates.cs" Link="SampleTemplates\SampleConsentTemplates.cs" />
+    <!-- Dịch vụ ký số EasySign giả lập (quyết định 96), dùng chung với test tích hợp API. -->
+    <Compile Include="..\TestSupport\FakeEasySign.cs" Link="TestSupport\FakeEasySign.cs" />
   </ItemGroup>
 </Project>

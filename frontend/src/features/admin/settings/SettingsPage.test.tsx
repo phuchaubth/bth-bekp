@@ -225,6 +225,7 @@ describe('Kiosk người bệnh tự làm phiếu (quyết định 24)', () => {
           { id: 't-cu', code: 'CU-01', name: 'Mẫu cũ', problems: ['Mẫu đang ngừng sử dụng.'] },
         ],
         updatedAtUtc: '2026-11-15T02:00:00Z',
+        photoAfterSeconds: 8,
       },
       'GET /api/v1/consent-templates': [
         template('t-bm02', 'QT-KNGT-BM02', 'Giấy đồng thuận BHYT'),
@@ -240,14 +241,36 @@ describe('Kiosk người bệnh tự làm phiếu (quyết định 24)', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText('CU-01: Mẫu đang ngừng sử dụng.')).toBeInTheDocument()
-    const save = screen.getByRole('button', { name: 'Lưu mẫu kiosk' })
+    const save = screen.getByRole('button', { name: 'Lưu cấu hình kiosk' })
     expect(save).toBeDisabled()
 
     await user.click(screen.getByRole('combobox', { name: 'Mẫu dùng trên kiosk' }))
     await user.click(await screen.findByTitle('TTNB-NGOAITRU – Phiếu thông tin người bệnh'))
     await user.click(save)
 
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: ['t-bm02', 't-cu', 't-ttnb'] }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: ['t-bm02', 't-cu', 't-ttnb'], photoAfterSeconds: 8 }),
+    )
+  })
+
+  it('đổi số giây hiện nút chụp ảnh mã QR trên kiosk (quyết định 108)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/kiosk': { templates: [], updatedAtUtc: null, photoAfterSeconds: 8 },
+      'GET /api/v1/consent-templates': [],
+      'PUT /api/v1/settings/kiosk': { templates: [], updatedAtUtc: '2026-11-15T03:00:00Z', photoAfterSeconds: 5 },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const seconds = await screen.findByRole('spinbutton', { name: 'Số giây hiện nút chụp ảnh mã QR' })
+    await waitFor(() => expect(seconds).toHaveValue('8'))
+    await user.clear(seconds)
+    await user.type(seconds, '5')
+    await user.click(screen.getByRole('button', { name: 'Lưu cấu hình kiosk' }))
+
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: [], photoAfterSeconds: 5 }))
   })
 })
 

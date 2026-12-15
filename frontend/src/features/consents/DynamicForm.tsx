@@ -1,11 +1,12 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Tag, Typography, type FormInstance } from 'antd'
+import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Segmented, Tag, Typography, type FormInstance } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
-import type { TemplateBlock, TemplateDefinition, TemplateOption } from '../../api/consentTemplates'
+import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
 import { evaluate, levelIndex } from './templateLogic'
+import { fieldInputMode } from './fieldKeyboard'
 
 interface Props {
   definition: TemplateDefinition
@@ -16,14 +17,72 @@ interface Props {
   errors?: Record<string, string[]>
   /** Gọi khi người dùng sửa trường (ví dụ để bỏ lỗi máy chủ của trường vừa sửa). */
   onValuesChange?: (changed: FormData) => void
+  /** Ngôn ngữ hiển thị (mẫu có bản tiếng Anh); bỏ trống thì biểu mẫu tự giữ lựa chọn của người dùng. */
+  language?: FormLanguage
+  onLanguageChange?: (language: FormLanguage) => void
 }
+
+const languageOptions = [
+  { label: 'Tiếng Việt', value: 'vi' as const },
+  { label: 'English', value: 'en' as const },
+]
+
+/**
+ * Chọn ngôn ngữ của mẫu có bản tiếng Anh (quyết định 104). Chỉ đổi chữ hiển thị: dữ liệu phiếu dùng chung, PDF in cả bản
+ * tiếng Việt và bản tiếng Anh, trừ mẫu chọn bản in theo câu trả lời (quyết định 107).
+ */
+export function FormLanguagePicker({ value, onChange }: { value: FormLanguage; onChange: (language: FormLanguage) => void }) {
+  return (
+    <Flex align="center" gap={8} wrap style={{ marginBottom: 12 }}>
+      <Typography.Text type="secondary">Ngôn ngữ của phiếu (Form language):</Typography.Text>
+      <Segmented aria-label="Ngôn ngữ của phiếu" options={languageOptions} value={value} onChange={(v) => onChange(v as FormLanguage)} />
+    </Flex>
+  )
+}
+
+/** Nhãn câu hỏi chọn ngôn ngữ (quyết định 107), bỏ dấu (*) và dấu hai chấm cuối. */
+function languageByLabel(definition: TemplateDefinition): string {
+  const key = definition.languageBy?.key
+  const block = definition.sections.flatMap((section) => section.blocks).find((b) => b.key === key)
+  return (block?.label ?? key ?? '').replace(/\(\*\)/g, '').replace(/[\s:]+$/, '').trim()
+}
+
+/** Trường bắt buộc ghi "(*)" sau nhãn như bản giấy (quyết định 104: các trường có dấu (*) là bắt buộc nhập). */
+const requiredMark = (label: ReactNode, { required }: { required: boolean }) => (
+  <>
+    {label}
+    {required && (
+      <span aria-hidden="true" style={{ color: '#cf1322', marginInlineStart: 4 }}>
+        (*)
+      </span>
+    )}
+  </>
+)
 
 const DATE = 'YYYY-MM-DD'
 const DATE_TIME = 'YYYY-MM-DDTHH:mm'
 const levelColors = ['green', 'gold', 'red']
 
 /** Hiển thị và nhập liệu một phiếu theo định nghĩa mẫu (dùng chung cho soạn phiếu, xem phiếu và xem trước mẫu). */
-export function DynamicForm({ definition, form, initialValues, disabled = false, errors, onValuesChange }: Props) {
+export function DynamicForm({
+  definition,
+  form,
+  initialValues,
+  disabled = false,
+  errors,
+  onValuesChange,
+  language: controlledLanguage,
+  onLanguageChange,
+}: Props) {
+  // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch): mở phiếu đã có câu trả lời thì hiện theo câu trả lời.
+  const [ownLanguage, setOwnLanguage] = useState<FormLanguage>(() => languageFromAnswer(definition, initialValues) ?? 'vi')
+  const language = controlledLanguage ?? ownLanguage
+  const changeLanguage = (next: FormLanguage) => {
+    setOwnLanguage(next)
+    onLanguageChange?.(next)
+  }
+  // Bản tiếng Anh cùng cấu trúc: điều kiện hiển thị, điểm và trường tự tính tính theo bản tiếng Việt.
+  const shown = inLanguage(definition, language)
   // preserve: tính cả giá trị của trường đang ẩn (giữ lại khi lưu nháp, giống máy chủ).
   const watched = Form.useWatch((values: FormData) => values, { form, preserve: true })
   const values = watched ?? initialValues
@@ -45,10 +104,24 @@ export function DynamicForm({ definition, form, initialValues, disabled = false,
       layout="vertical"
       initialValues={initialValues}
       disabled={disabled}
-      requiredMark="optional"
-      onValuesChange={onValuesChange ? (changed: FormData) => onValuesChange(changed) : undefined}
+      requiredMark={requiredMark}
+      onValuesChange={(changed: FormData) => {
+        // Quyết định 107: trả lời câu chọn ngôn ngữ (quốc tịch) thì màn hình chuyển theo; người dùng vẫn đổi tay được để đọc.
+        const answered = languageFromAnswer(definition, changed)
+        if (answered && answered !== language) {
+          changeLanguage(answered)
+        }
+        onValuesChange?.(changed)
+      }}
     >
-      {definition.sections.map((section, s) => (
+      {definition.english && <FormLanguagePicker value={language} onChange={changeLanguage} />}
+      {definition.english && definition.languageBy && (
+        <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+          Ngôn ngữ của phiếu tự chuyển theo câu trả lời "{languageByLabel(definition)}"; bản in (PDF) chỉ in một ngôn ngữ theo câu
+          trả lời này. (The form language follows this answer; the PDF is printed in that language only.)
+        </Typography.Paragraph>
+      )}
+      {shown.sections.map((section, s) => (
         <section key={section.title ?? s} style={{ marginBottom: 8 }}>
           {section.title && (
             <Typography.Title level={5} style={{ marginTop: 8 }}>
@@ -98,7 +171,7 @@ export function DynamicForm({ definition, form, initialValues, disabled = false,
                 key={key}
                 block={block}
                 error={errors?.[block.key!]}
-                derivedFrom={derived[block.key!] && block.valueFrom ? sourceText(definition, block.valueFrom, computed, values) : undefined}
+                derivedFrom={derived[block.key!] && block.valueFrom ? sourceText(shown, block.valueFrom, computed, values) : undefined}
               />
             )
           })}
@@ -126,7 +199,7 @@ function Field({ block, error, derivedFrom }: { block: TemplateBlock; error?: st
     case 'text':
       return (
         <Form.Item {...common}>
-          <Input maxLength={block.maxLength} autoComplete="off" />
+          <Input maxLength={block.maxLength} autoComplete="off" inputMode={fieldInputMode(block)} />
         </Form.Item>
       )
     case 'date':
@@ -151,8 +224,12 @@ function Field({ block, error, derivedFrom }: { block: TemplateBlock; error?: st
       )
     case 'choice':
       return (
-        <Form.Item {...common}>
-          <Radio.Group disabled={derivedFrom ? true : undefined}>
+        <Form.Item
+          {...common}
+          // Quyết định 105: câu người ký chọn ngay trên màn hình ký, nhân viên không điền ở đây.
+          extra={block.signerChoice ? 'Người ký chọn khi ký (chosen by the signer when signing).' : common.extra}
+        >
+          <Radio.Group disabled={derivedFrom || block.signerChoice ? true : undefined}>
             <Flex vertical={!onOneLine(block)} wrap gap={onOneLine(block) ? 16 : 4}>
               {block.options?.map((option) => (
                 <Radio key={option.value} value={option.value}>

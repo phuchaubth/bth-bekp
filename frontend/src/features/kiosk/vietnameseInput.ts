@@ -105,6 +105,18 @@ export function appendChar(text: string, char: string, capitalizeWords = false):
   return text + (capitalizeWords && startsWord ? char.toLocaleUpperCase('vi') : char)
 }
 
+/**
+ * Chữ gõ bằng bàn phím của máy (quyết định 128), chuẩn hóa khi xong ô chứ không sửa theo từng phím (bộ gõ tiếng Việt của máy
+ * đang ghép chữ thì sửa giữa chừng làm lặp, mất chữ): dựng sẵn dấu (NFC), bỏ dấu cách thừa; <paramref name="capitalizeWords"/>:
+ * viết hoa chữ cái đầu mỗi từ như bàn phím của kiosk.
+ */
+export function tidyText(text: string, capitalizeWords = false): string {
+  const tidy = text.normalize('NFC').replace(/\s+/gu, ' ').trim()
+  return capitalizeWords
+    ? tidy.replace(/(^|\s)(\p{Ll})/gu, (_, space: string, letter: string) => space + letter.toLocaleUpperCase('vi'))
+    : tidy
+}
+
 /** Xóa ký tự cuối (cả chữ có dấu). */
 export function backspace(text: string): string {
   return Array.from(text.normalize('NFC')).slice(0, -1).join('')

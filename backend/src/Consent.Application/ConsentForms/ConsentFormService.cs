@@ -74,7 +74,8 @@ public sealed class ConsentFormService(
             pageSize,
             ScopeAll,
             currentUser.DepartmentIds,
-            currentUser.UserId);
+            currentUser.UserId,
+            query.Stage);
         return forms.SearchAsync(search, cancellationToken);
     }
 
@@ -388,7 +389,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true);
+        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true, signerChoicesPending: true);
         form.UpdateDraft(evaluation.Data.ToJsonString(), request.SignerKind, request.RepresentativeId, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
@@ -409,7 +410,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson));
+        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson), signerChoicesPending: true);
         if (!evaluation.IsValid)
         {
             return Error.Validation("consent_forms.incomplete", "Phiếu chưa đủ thông tin để trình ký.", evaluation.Errors);
@@ -823,10 +824,13 @@ public sealed class ConsentFormService(
 
     private static Error InvalidStatus(string message) => Error.Conflict("consent_forms.invalid_status", message);
 
-    internal void AddAudit(string action, Guid formId, string? details = null)
-    {
-        var actor = new AuditActor(
-            currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
-        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, actor, nameof(ConsentForm), formId.ToString(), details));
-    }
+    internal void AddAudit(string action, Guid formId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(ConsentForm), formId.ToString(), details));
+
+    /// <summary>Nhật ký trên hồ sơ người bệnh do thao tác với phiếu gây ra (quyết định 127: điền mã y tế từ HIS).</summary>
+    internal void AddPatientAudit(string action, Guid patientId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(Patient), patientId.ToString(), details));
+
+    private AuditActor Actor() =>
+        new(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
 }

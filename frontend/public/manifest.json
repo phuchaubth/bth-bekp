@@ -1,0 +1,18 @@
+{
+  "name": "BTH-DOP – Nền tảng quản trị và vận hành số bệnh viện",
+  "short_name": "BTH-DOP",
+  "description": "BTH-DOP (Digital Operations Platform): nền tảng quản trị và vận hành số của bệnh viện, cài lên màn hình chính của điện thoại.",
+  "lang": "vi",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0d7c74",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
