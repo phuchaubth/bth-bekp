@@ -58,7 +58,20 @@ export interface ConsentRepresentativeInfo {
 
 export type ConsentDecision = 'Agreed' | 'Refused'
 export type ConsentSignerRole = 'Patient' | 'Representative' | 'Hospital' | 'Staff'
-export type ConsentSignatureMethod = 'Handwritten' | 'AccountConfirmation'
+export type ConsentSignatureMethod = 'Handwritten' | 'AccountConfirmation' | 'Fingerprint'
+
+/** Ngón tay đã dùng khi điểm chỉ tại kiosk (quyết định 130), theo mã ISO/IEC 19794-4 từ 1 đến 10. */
+export type FingerPosition =
+  | 'RightThumb'
+  | 'RightIndex'
+  | 'RightMiddle'
+  | 'RightRing'
+  | 'RightLittle'
+  | 'LeftThumb'
+  | 'LeftIndex'
+  | 'LeftMiddle'
+  | 'LeftRing'
+  | 'LeftLittle'
 
 /** Một chữ ký trên phiếu (ảnh chữ ký tay chỉ có trong PDF). */
 /** Chữ ký của nhân viên khi xác nhận: dùng chữ ký mẫu đã lưu, hoặc ảnh vẽ trong khung ký (PNG Base64). */
@@ -131,6 +144,10 @@ export interface ConsentSignature {
   stepKey?: string | null
   /** Lời xác nhận người bệnh/người đại diện ghi khi ký, ví dụ "Tôi đã nghe, hiểu và đồng ý". */
   statement?: string | null
+  /** Ngón tay đã dùng (chỉ khi `method` là `Fingerprint`). */
+  finger?: FingerPosition | null
+  /** Phiên bản câu đồng ý lấy dấu vân tay người bệnh đã đồng ý (chỉ khi `method` là `Fingerprint`). */
+  fingerprintConsentVersion?: string | null
 }
 
 /** Một bước xác nhận trung gian theo vai trò (định nghĩa ở `signatures.steps` của mẫu). */
@@ -234,6 +251,8 @@ export interface ConsentFormBundleItem {
   templateCode: string
   templateName: string
   patientSigned: boolean
+  /** Người bệnh (người đại diện) ký tay hay điểm chỉ tại kiosk (quyết định 130); rỗng khi chưa ký. */
+  patientSignatureMethod?: ConsentSignatureMethod | null
   /** Mẫu hỏi Đồng ý/Không đồng ý khi người bệnh ký. */
   requiresDecision: boolean
   /** Bước xác nhận đang chờ sau khi người bệnh ký, ví dụ "Điều dưỡng khoa". */
@@ -447,4 +466,29 @@ export const signerRoleLabels: Record<ConsentSignerRole, string> = {
 export const signatureMethodLabels: Record<ConsentSignatureMethod, string> = {
   Handwritten: 'Ký tay trên điện thoại',
   AccountConfirmation: 'Xác nhận bằng tài khoản, ký tay',
+  Fingerprint: 'Điểm chỉ tại kiosk',
+}
+
+/** Tên ngón tay viết thường, ghép được vào câu, ví dụ "điểm chỉ tại kiosk (ngón trỏ phải)". */
+export const fingerLabels: Record<FingerPosition, string> = {
+  RightThumb: 'ngón cái phải',
+  RightIndex: 'ngón trỏ phải',
+  RightMiddle: 'ngón giữa phải',
+  RightRing: 'ngón áp út phải',
+  RightLittle: 'ngón út phải',
+  LeftThumb: 'ngón cái trái',
+  LeftIndex: 'ngón trỏ trái',
+  LeftMiddle: 'ngón giữa trái',
+  LeftRing: 'ngón áp út trái',
+  LeftLittle: 'ngón út trái',
+}
+
+/** Chữ ký của người bệnh hoặc người đại diện: ký tay, hoặc điểm chỉ tại kiosk (quyết định 130). */
+export function isPatientSignature(signature: ConsentSignature): boolean {
+  return signature.role === 'Patient' || signature.role === 'Representative'
+}
+
+/** Cách ghi dấu điểm chỉ trên trang phiếu và lịch sử phiếu, ví dụ "điểm chỉ tại kiosk (ngón trỏ phải)". */
+export function fingerprintText(signature: ConsentSignature): string {
+  return `điểm chỉ tại kiosk${signature.finger ? ` (${fingerLabels[signature.finger]})` : ''}`
 }

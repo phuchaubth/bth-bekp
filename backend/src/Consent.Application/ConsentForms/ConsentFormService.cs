@@ -52,11 +52,41 @@ public sealed class ConsentFormService(
 
     private static readonly Error BundleNotFound = Error.NotFound("consent_forms.bundle_not_found", "Không tìm thấy bộ phiếu.");
 
+    /// <summary>
+    /// Gạch nối, gạch ngang và dấu trừ khác dấu "-" (U+2010–U+2015, U+2212, U+FE63, U+FF0D). PDF in số phiếu ở dòng "Ký chung một
+    /// lần cho N phiếu: …", "Điểm chỉ chung một lần cho …" bằng gạch nối không ngắt dòng U+2011 (quyết định 130): số phiếu chép từ
+    /// đó, hay gõ bằng phần mềm tự đổi "-" thành gạch ngang, vẫn phải tìm ra phiếu.
+    /// </summary>
+    private const string OtherDashes = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE63\uFF0D";
+
     private bool ScopeAll => currentUser.HasPermission(Permissions.ScopeAllDepartments);
 
     /// <summary>Thời điểm 00:00 (giờ Việt Nam) của ngày <paramref name="date"/>; dùng cho bộ lọc theo ngày.</summary>
     public static DateTimeOffset? StartOfDayUtc(DateOnly? date) =>
         date is { } value ? new DateTimeOffset(value.ToDateTime(TimeOnly.MinValue), VietnamOffset) : null;
+
+    /// <summary>
+    /// Từ khóa tìm phiếu: bỏ khoảng trắng hai đầu, mỗi dấu trong <see cref="OtherDashes"/> đọc như "-" (số phiếu luôn viết bằng "-");
+    /// không đổi gì khác. Từ khóa rỗng là không lọc.
+    /// </summary>
+    private static string? SearchKeyword(string? keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return null;
+        }
+
+        var chars = keyword.Trim().ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (OtherDashes.Contains(chars[i], StringComparison.Ordinal))
+            {
+                chars[i] = '-';
+            }
+        }
+
+        return new string(chars);
+    }
 
     public Task<PagedResult<ConsentFormListItemDto>> SearchAsync(ConsentFormQuery query, CancellationToken cancellationToken)
     {
@@ -69,7 +99,7 @@ public sealed class ConsentFormService(
             query.DepartmentId,
             StartOfDayUtc(query.From),
             StartOfDayUtc(query.To?.AddDays(1)),
-            string.IsNullOrWhiteSpace(query.Keyword) ? null : query.Keyword.Trim(),
+            SearchKeyword(query.Keyword),
             page,
             pageSize,
             ScopeAll,
@@ -288,7 +318,8 @@ public sealed class ConsentFormService(
                 form.PatientSignature is not null,
                 definition.Signatures?.RequiresDecision ?? true,
                 nextStepLabel,
-                BuildActions(form, template, steps, hasReplacement)));
+                BuildActions(form, template, steps, hasReplacement),
+                form.PatientSignature?.Method));
         }
 
         var (patient, _) = await ResolvePeopleAsync(bundle[0], cancellationToken).ConfigureAwait(false);
@@ -531,6 +562,7 @@ public sealed class ConsentFormService(
             ? new ConsentPdfSignature(image, signature.SignedAtUtc.ToOffset(VietnamOffset), signature.Statement)
             {
                 SignedTogether = await SignedTogetherAsync(form, signature, cancellationToken).ConfigureAwait(false),
+                Finger = signature.Method == ConsentSignatureMethod.Fingerprint ? signature.Finger : null,
             }
             : null;
         var steps = definition.Signatures?.Steps is { Count: > 0 } stepDefinitions
@@ -567,7 +599,8 @@ public sealed class ConsentFormService(
 
     /// <summary>
     /// Phiếu trong bộ được người bệnh ký chung một lần (cùng thời điểm ký): in trên PDF để thấy rõ chữ ký này dùng cho những
-    /// phiếu nào, ví dụ "Ký chung một lần cho 4 phiếu: PDT-2026-000101, …". Phiếu ký riêng: không in.
+    /// phiếu nào, ví dụ "Ký chung một lần cho 4 phiếu: PDT-2026-000101, …" ("Điểm chỉ chung một lần cho …" khi người bệnh
+    /// điểm chỉ, quyết định 130). Phiếu ký riêng: không in.
     /// </summary>
     private async Task<string?> SignedTogetherAsync(ConsentForm form, ConsentSignature signature, CancellationToken cancellationToken)
     {
@@ -580,7 +613,13 @@ public sealed class ConsentFormService(
             .Where(f => f.PatientSignature?.SignedAtUtc == signature.SignedAtUtc)
             .Select(f => f.FormNo)
             .ToList();
-        return together.Count > 1 ? $"Ký chung một lần cho {together.Count} phiếu: {string.Join(", ", together)}" : null;
+        if (together.Count <= 1)
+        {
+            return null;
+        }
+
+        var verb = signature.Method == ConsentSignatureMethod.Fingerprint ? "Điểm chỉ" : "Ký";
+        return $"{verb} chung một lần cho {together.Count} phiếu: {string.Join(", ", together)}";
     }
 
     internal static string Sha256(byte[] content) =>
@@ -730,7 +769,7 @@ public sealed class ConsentFormService(
             : null;
 
     private static ConsentSignatureDto ToSignatureDto(ConsentSignature s) =>
-        new(s.Role, s.Method, s.SignerName, s.SignerTitle, s.SignedAtUtc, s.StepKey, s.Statement);
+        new(s.Role, s.Method, s.SignerName, s.SignerTitle, s.SignedAtUtc, s.StepKey, s.Statement, s.Finger, s.FingerprintConsentVersion);
 
     /// <summary>Các bước xác nhận trung gian của mẫu, kèm xác nhận đã có và bước đang chờ.</summary>
     internal async Task<IReadOnlyList<ConsentFormStepDto>> BuildStepsAsync(

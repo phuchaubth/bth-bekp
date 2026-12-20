@@ -712,8 +712,8 @@ public sealed class ConsentSigningService(
         return normalized.IsValid ? normalized.Png! : Error.ValidationField("image", normalized.Error!);
     }
 
-    /// <summary>Nhận Base64, có hoặc không có tiền tố <c>data:image/png;base64,</c>.</summary>
-    private static byte[]? DecodeImage(string image)
+    /// <summary>Nhận Base64, có hoặc không có tiền tố <c>data:image/png;base64,</c> (ảnh chữ ký và ảnh điểm chỉ).</summary>
+    internal static byte[]? DecodeImage(string image)
     {
         const string DataUrlPrefix = "data:image/png;base64,";
         var base64 = image.StartsWith(DataUrlPrefix, StringComparison.Ordinal) ? image[DataUrlPrefix.Length..] : image;

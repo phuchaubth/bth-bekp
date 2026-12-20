@@ -32,6 +32,8 @@
     <EmbeddedResource Include="..\..\..\deploy\sql\06-xoa-du-lieu-chay-thu.sql" LogicalName="Deploy.06-xoa-du-lieu-chay-thu.sql" />
     <!-- Script PowerShell của gói (deploy/iis): kiểm tra chạy được bằng Windows PowerShell 5.1 trên máy chủ bệnh viện. -->
     <EmbeddedResource Include="..\..\..\deploy\iis\*.ps1" LogicalName="Deploy.Iis.%(Filename)%(Extension)" />
+    <!-- Script cài chương trình điểm chỉ (deploy/kiosk, quyết định 130): chạy bằng Windows PowerShell 5.1 trên kiosk Windows. -->
+    <EmbeddedResource Include="..\..\..\deploy\kiosk\*.ps1" LogicalName="Deploy.Kiosk.%(Filename)%(Extension)" />
     <Compile Include="..\SampleTemplates\SampleConsentTemplates.cs" Link="SampleTemplates\SampleConsentTemplates.cs" />
   </ItemGroup>
 </Project>

@@ -425,7 +425,7 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/api/v1/consent-forms?status=&stage=&templateId=&patientId=&departmentId=&from=&to=&keyword=&page=1&pageSize=20` | `consents.read` | Tìm kiếm, phân trang ở máy chủ, mới nhất trước. `from`/`to` là ngày lập (`yyyy-MM-dd`, giờ Việt Nam, gồm cả ngày `to`). `keyword`: số phiếu, họ tên người bệnh (không phân biệt hoa thường, dấu; mỗi chữ của từ khóa phải có trong họ tên, không cần liền nhau, thứ tự nào cũng được, xét tối đa 6 chữ, quyết định 116), mã người bệnh, hoặc số CCCD đủ 12 chữ số (khớp chính xác qua chỉ mục mù, quyết định 110). `stage` (quyết định 117): `AwaitingPatient` là phiếu chờ ký mà người bệnh (người đại diện) chưa ký, `AwaitingHospital` là phiếu chờ ký mà người bệnh đã ký xong, chờ bệnh viện ký xác nhận (bước trung gian hoặc xác nhận cuối). Mỗi dòng có `awaitingHospital` (`true` với phiếu chờ bệnh viện ký xác nhận) |
+| GET | `/api/v1/consent-forms?status=&stage=&templateId=&patientId=&departmentId=&from=&to=&keyword=&page=1&pageSize=20` | `consents.read` | Tìm kiếm, phân trang ở máy chủ, mới nhất trước. `from`/`to` là ngày lập (`yyyy-MM-dd`, giờ Việt Nam, gồm cả ngày `to`). `keyword`: số phiếu, họ tên người bệnh (không phân biệt hoa thường, dấu; mỗi chữ của từ khóa phải có trong họ tên, không cần liền nhau, thứ tự nào cũng được, xét tối đa 6 chữ, quyết định 116), mã người bệnh, hoặc số CCCD đủ 12 chữ số (khớp chính xác qua chỉ mục mù, quyết định 110). Gạch nối, gạch ngang và dấu trừ khác `-` (U+2010–U+2015, U+2212, U+FE63, U+FF0D) trong `keyword` được đọc như `-`: số phiếu chép từ dòng "Ký chung một lần cho N phiếu: …" của PDF (in bằng gạch nối không ngắt dòng U+2011, quyết định 130) vẫn tìm ra phiếu. `stage` (quyết định 117): `AwaitingPatient` là phiếu chờ ký mà người bệnh (người đại diện) chưa ký, `AwaitingHospital` là phiếu chờ ký mà người bệnh đã ký xong, chờ bệnh viện ký xác nhận (bước trung gian hoặc xác nhận cuối). Mỗi dòng có `awaitingHospital` (`true` với phiếu chờ bệnh viện ký xác nhận) |
 | GET | `/api/v1/consent-forms/{id}` | `consents.read` | Chi tiết phiếu, kèm định nghĩa của **đúng phiên bản mẫu** đã dùng, dữ liệu, điểm, các mục còn thiếu (`issues`) và thao tác được phép (`actions`); ghi nhật ký `ConsentForms.Viewed` |
 | GET | `/api/v1/consent-forms/{id}/pdf` | `consents.read` | File PDF khổ A4 (`application/pdf`, tên `PDT-2026-000001.pdf`). Phiếu chưa hoàn tất: bản xem trước dựng lại mỗi lần, có dòng **"BẢN XEM TRƯỚC – CHƯA CÓ CHỮ KÝ"**. Phiếu hoàn tất/thu hồi: trả **đúng file đã lưu lúc hoàn tất**, sau khi kiểm tra SHA-256 (file mất, hỏng hoặc bị sửa → `409 consent_forms.signed_pdf_unavailable`). Ghi nhật ký `ConsentForms.PdfViewed` |
 | POST | `/api/v1/consent-forms` | `consents.create` | Lập phiếu nháp `{ patientId, templateId, departmentId?, replacesFormId? }` → `201`. Dùng **phiên bản đang phát hành** của mẫu (mẫu chưa phát hành, ngừng dùng hoặc không dùng cho khoa → `400` ở trường `templateId`); điền sẵn các trường có `prefill`. **Kế thừa phiếu lần trước** (quyết định 27, quản trị đặt số ngày): nếu người bệnh có phiếu **đã hoàn tất** cùng mẫu, **cùng khoa**, trong số ngày đó, phiếu mới điền sẵn câu trả lời của phiếu gần nhất (chuẩn hóa theo phiên bản mẫu hiện hành; trường tự điền vẫn lấy theo hồ sơ; không kế thừa ý kiến, lời xác nhận, chữ ký), `notices` của phản hồi có câu "Đã điền sẵn theo phiếu … (hoàn tất dd/MM/yyyy): kiểm tra lại trước khi trình ký" và nhật ký ghi `ConsentForms.Inherited`. `departmentId` mặc định là khoa chính của người dùng; người lập chọn được **mọi khoa đang hoạt động** (quyết định 19: khoa điều trị người bệnh, nơi nhân viên sẽ xác nhận), khoa không tồn tại hoặc ngừng dùng → `400` ở trường `departmentId`. Người lập vẫn thấy phiếu mình lập; nhân viên khoa được chọn thấy phiếu để xác nhận |
@@ -441,7 +441,7 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 | GET | `/api/v1/consent-forms/bundles/{bundleId}/encounters?from=&to=` | `consents.sign` | Như trên, cho người bệnh của bộ phiếu (dùng khi "Xác nhận cả bộ") |
 | POST | `/api/v1/consent-forms/{id}/revoke` | `consents.revoke` | Thu hồi phiếu đã hoàn tất `{ "reason": "…" }` (5–500 ký tự). Ghi nhật ký `ConsentForms.Revoked` |
 | POST | `/api/v1/consent-forms/bundle` | `consents.create` | **Lập bộ phiếu** (quyết định 23): `{ "patientId", "templateIds": [ … ], "departmentId"? }` (2–10 mẫu khác nhau) → `201` bộ phiếu (xem dưới). Tạo mọi phiếu nháp cùng `bundleId`, điền sẵn từ hồ sơ và kế thừa phiếu lần trước như lập lẻ (phiếu nào được kế thừa thì `notices` có một dòng bắt đầu bằng số phiếu đó); mẫu nào không hợp lệ thì không tạo phiếu nào (`400` ở trường `templateIds`) |
-| GET | `/api/v1/consent-forms/bundles/{bundleId}` | `consents.read` | Bộ phiếu: `{ bundleId, patientId, patientName, forms: [{ id, formNo, status, templateId, templateCode, templateName, patientSigned, requiresDecision, nextStepLabel, actions }], canStartSigning, canConfirm, notices }`. Chỉ gồm phiếu trong phạm vi người dùng; không có phiếu nào → `404 consent_forms.bundle_not_found` |
+| GET | `/api/v1/consent-forms/bundles/{bundleId}` | `consents.read` | Bộ phiếu: `{ bundleId, patientId, patientName, forms: [{ id, formNo, status, templateId, templateCode, templateName, patientSigned, requiresDecision, nextStepLabel, actions, patientSignatureMethod }], canStartSigning, canConfirm, notices }`. `patientSignatureMethod`: người bệnh (người đại diện) ký tay (`Handwritten`) hay điểm chỉ tại kiosk (`Fingerprint`, quyết định 130), `null` khi chưa ký; thanh bộ phiếu trên trang phiếu ghi "Người bệnh đã ký" hay "Người bệnh đã điểm chỉ". Chỉ gồm phiếu trong phạm vi người dùng; không có phiếu nào → `404 consent_forms.bundle_not_found` |
 | POST | `/api/v1/consent-forms/bundles/{bundleId}/signing-session` | `consents.create` | Một phiên ký cho mọi phiếu của bộ đang chờ người bệnh ký → `{ token, expiresAtUtc, formIds }`. Không có phiếu chờ ký → `409`; các phiếu khác người ký (người bệnh và người đại diện, hoặc hai người đại diện) → `422 consent_forms.bundle_mixed_signers` |
 | POST | `/api/v1/consent-forms/{id}/remote-signing` | `consents.create` | **Mã QR ký trên điện thoại riêng của người bệnh** (quyết định 32): mở phiên ký mới cho phiếu (phiên cũ, mã cũ hết hiệu lực) → `{ id, code, expiresAtUtc, formIds }`. `code` (22 ký tự, 128 bit ngẫu nhiên) chỉ trả **một lần** để dựng mã QR `https://<địa chỉ phần mềm>/ky-tu-xa#<code>`; máy chủ chỉ lưu SHA-256. Mã phải được mở trong 15 phút. Phiếu không chờ người bệnh ký → `409`. Ghi nhật ký `ConsentForms.RemoteSigningCreated` |
 | POST | `/api/v1/consent-forms/bundles/{bundleId}/remote-signing` | `consents.create` | Như trên, một mã cho mọi phiếu của bộ đang chờ người bệnh ký (ký một lần cho cả bộ); khác người ký → `422 consent_forms.bundle_mixed_signers` |
@@ -458,9 +458,9 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 - Nội dung phiếu (`data`) và thông tin đóng băng có dữ liệu cá nhân nên được **mã hóa AES-256-GCM** trong CSDL; nhật ký audit che các giá trị này (`***`).
 - Tên đơn vị in trên PDF lấy từ cấu hình `Hospital:ParentAgency`, `Hospital:Name`, `Hospital:Place` (**đang để giá trị mẫu, chờ bệnh viện cung cấp**).
 - Chi tiết phiếu có `encounter` (quyết định 25; rỗng khi chưa gắn): `{ encounterNo, receivedAt, place, receivedBy }`, `receivedAt` kèm múi giờ `+07:00`. Chân mỗi trang PDF đã ký in "Số tiếp nhận: … · HH:mm dd/MM/yyyy · nơi tiếp nhận · Người tiếp nhận: …" để đối soát.
-- Chi tiết phiếu có `bundleId` (rỗng với phiếu lập lẻ). Phiếu ký chung một lần trong bộ in dưới chữ ký người bệnh: "Ký chung một lần cho N phiếu: PDT-…, …".
+- Chi tiết phiếu có `bundleId` (rỗng với phiếu lập lẻ). Phiếu ký chung một lần trong bộ in dưới chữ ký người bệnh: "Ký chung một lần cho N phiếu: PDT-…, …" (người bệnh điểm chỉ tại kiosk: "Điểm chỉ chung một lần cho N phiếu: PDT-…, …", quyết định 130). Dòng này chỉ xuống dòng ở dấu cách, không cắt đôi một số phiếu khi ô ký hẹp: trên PDF, gạch nối trong số phiếu in bằng gạch nối không ngắt dòng (U+2011); số phiếu ở API, nhật ký và giao diện giữ nguyên.
 - Phiếu nháp lập có kế thừa phiếu lần trước luôn có lưu ý "Đã điền sẵn theo phiếu …" trong `notices` (cả khi mở lại, tải lại trang) đến khi trình ký; bộ phiếu (`GET bundles/{bundleId}`) có thêm một dòng bắt đầu bằng số phiếu cho mỗi phiếu nháp như vậy.
-- Chi tiết phiếu có thêm `decision` (`Agreed`/`Refused`; `null` khi mẫu chỉ ký xác nhận), `steps` (`key`, `label`, `roleCode`, `roleName`, `isNext`, `confirmation`), `signatures` (`role`: `Patient`/`Representative`/`Staff` (bước trung gian, kèm `stepKey`)/`Hospital`; `method`: `Handwritten`/`AccountConfirmation`; `signerName`, `signerTitle`, `signedAtUtc`; **không kèm ảnh chữ ký**), `signedPdfSha256`, `replacesForm`/`replacedBy` (`{ id, formNo }`) và `actions`: `canEdit`, `canSubmit`, `canReturnToDraft`, `canCancel`, `canStartSigning`, `canConfirmStep`, `canConfirm`, `canRevoke`, `canReplace`; `notices`: danh sách thông báo cho người lập phiếu khi phiếu còn là nháp (ví dụ: hồ sơ người bệnh còn số thẻ BHYT mã cũ 15 ký tự), rỗng khi không có hoặc phiếu đã trình ký.
+- Chi tiết phiếu có thêm `decision` (`Agreed`/`Refused`; `null` khi mẫu chỉ ký xác nhận), `steps` (`key`, `label`, `roleCode`, `roleName`, `isNext`, `confirmation`), `signatures` (`role`: `Patient`/`Representative`/`Staff` (bước trung gian, kèm `stepKey`)/`Hospital`; `method`: `Handwritten`/`AccountConfirmation`/`Fingerprint` (người bệnh điểm chỉ tại kiosk, quyết định 130, mục 6g); `signerName`, `signerTitle`, `signedAtUtc`; `finger` (tên ngón, ví dụ `RightIndex`) và `fingerprintConsentVersion` (phiên bản câu đồng ý, ví dụ `"1"`) chỉ có giá trị khi `method` là `Fingerprint`, còn lại là `null`; **không kèm ảnh chữ ký hay ảnh dấu vân tay**), `signedPdfSha256`, `replacesForm`/`replacedBy` (`{ id, formNo }`) và `actions`: `canEdit`, `canSubmit`, `canReturnToDraft`, `canCancel`, `canStartSigning`, `canConfirmStep`, `canConfirm`, `canRevoke`, `canReplace`; `notices`: danh sách thông báo cho người lập phiếu khi phiếu còn là nháp (ví dụ: hồ sơ người bệnh còn số thẻ BHYT mã cũ 15 ký tự), rỗng khi không có hoặc phiếu đã trình ký.
 
 **Ký tay trên máy tính bảng (quyết định 10, 11)**
 
@@ -590,9 +590,9 @@ Chỉ tài khoản có quyền `kiosk.use` (vai trò `KIOSK`; quản trị có t
 
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
-| GET | `/api/v1/kiosk/config` | `{ departmentName, ready, templates: [{ id, code, name, definition }], statement }`: khoa của tài khoản kiosk, các mẫu kiosk dùng được ở khoa đó (theo thứ tự cấu hình), một ô lời xác nhận gộp từ các mẫu (bắt buộc nếu có mẫu bắt buộc, gộp câu gợi ý). `ready: false` khi chưa có mẫu. Tài khoản chưa có khoa → `422 kiosk.no_department` |
+| GET | `/api/v1/kiosk/config` | `{ departmentName, ready, templates: [{ id, code, name, definition }], statement, fingerprint }`: khoa của tài khoản kiosk, các mẫu kiosk dùng được ở khoa đó (theo thứ tự cấu hình), một ô lời xác nhận gộp từ các mẫu (bắt buộc nếu có mẫu bắt buộc, gộp câu gợi ý). `ready: false` khi chưa có mẫu. `fingerprint`: `null` khi máy chủ chưa bật điểm chỉ, khi bật là `{ consentVersion, consentTitle, consentParagraphs }` (quyết định 130, mục *Điểm chỉ thay chữ ký* bên dưới). Tài khoản chưa có khoa → `422 kiosk.no_department` |
 | POST | `/api/v1/kiosk/identify` | Nhận diện (xem bảng dưới). Trả `{ method, foundRecord, fullName, dateOfBirth, gender, citizenIdMasked, patientCode, permanentAddress, hasAddressOnFile, hasPhoneNumber, missingFields, prefilledSources, inherited }`. `inherited`: mẫu kiosk có phiếu lần trước kế thừa được (quyết định 27) `[{ templateId, keys }]`, **chỉ tên các câu đã trả lời, không có câu trả lời**; kiosk hỏi một câu "giữ như lần trước". Chưa ghi gì vào hồ sơ |
-| POST | `/api/v1/kiosk/submit` | `{ identity, phoneNumber, forms: [{ templateId, data, decision }], statement, image, keepPrevious? }`: nhận diện lại; `keepPrevious: true` (người bệnh chọn không thay đổi so với lần trước) thì máy chủ tự tìm lại phiếu lần trước của hồ sơ có sẵn và lấy các câu kiosk không hỏi lại theo phiếu đó (câu vừa trả lời được ưu tiên; ý kiến Đồng ý/Không đồng ý vẫn phải chọn); tạo hoặc bổ sung hồ sơ (chỉ điền ô trống); lập phiếu cho **đúng các mẫu kiosk** (mẫu thiếu/thừa → `400 forms`), trường tự điền luôn lấy theo hồ sơ; trình ký và ghi **một chữ ký người bệnh cho cả bộ** (từ 2 phiếu thì chung `bundleId`), phiếu ở trạng thái `PendingSignature` chờ nhân viên xác nhận. Trả `{ patientName, patientCode, bundleId, forms: [{ id, formNo, templateName, decision }], signedAtUtc }`. Câu chưa trả lời → `400 kiosk.incomplete`, lỗi theo trường dạng `"<mã mẫu>.<trường>"` (ví dụ `TTNB-NGOAITRU.religion`, `TUVAN-CONGTT.decision`). Hồ sơ cần nhân viên xử lý (trùng mã/CCCD với hồ sơ khác, dữ liệu hệ thống bệnh viện sai định dạng) → `422 kiosk.needs_staff`. Máy chủ không chống gửi trùng: gửi lại (người bệnh ký lại) là thêm một bộ phiếu mới (tự khai không kèm số CCCD, mã y tế thì còn thêm một hồ sơ người bệnh mới); kiosk không tự gửi lại, lưu không có trả lời rõ ràng thì mời người bệnh nhờ nhân viên kiểm tra trước khi ký lại (quyết định 129) |
+| POST | `/api/v1/kiosk/submit` | `{ identity, phoneNumber, forms: [{ templateId, data, decision }], statement, image, keepPrevious?, fingerprint? }`: nhận diện lại; `keepPrevious: true` (người bệnh chọn không thay đổi so với lần trước) thì máy chủ tự tìm lại phiếu lần trước của hồ sơ có sẵn và lấy các câu kiosk không hỏi lại theo phiếu đó (câu vừa trả lời được ưu tiên; ý kiến Đồng ý/Không đồng ý vẫn phải chọn); tạo hoặc bổ sung hồ sơ (chỉ điền ô trống); lập phiếu cho **đúng các mẫu kiosk** (mẫu thiếu/thừa → `400 forms`), trường tự điền luôn lấy theo hồ sơ; trình ký và ghi **một chữ ký người bệnh cho cả bộ** (từ 2 phiếu thì chung `bundleId`), phiếu ở trạng thái `PendingSignature` chờ nhân viên xác nhận. Trả `{ patientName, patientCode, bundleId, forms: [{ id, formNo, templateName, decision }], signedAtUtc }`. Câu chưa trả lời → `400 kiosk.incomplete`, lỗi theo trường dạng `"<mã mẫu>.<trường>"` (ví dụ `TTNB-NGOAITRU.religion`, `TUVAN-CONGTT.decision`). Hồ sơ cần nhân viên xử lý (trùng mã/CCCD với hồ sơ khác, dữ liệu hệ thống bệnh viện sai định dạng) → `422 kiosk.needs_staff`. Máy chủ không chống gửi trùng: gửi lại (người bệnh ký lại) là thêm một bộ phiếu mới (tự khai không kèm số CCCD, mã y tế thì còn thêm một hồ sơ người bệnh mới); kiosk không tự gửi lại, lưu không có trả lời rõ ràng thì mời người bệnh nhờ nhân viên kiểm tra trước khi ký lại (quyết định 129). Người bệnh điểm chỉ thay chữ ký: gửi `fingerprint: { finger, consentVersion, image }` và bỏ `image` (quyết định 130, mục *Điểm chỉ thay chữ ký* bên dưới) |
 
 **Cách nhận diện** (`identity.method`, luôn có `dateOfBirth` dạng `yyyy-MM-dd`):
 
@@ -605,6 +605,138 @@ Chỉ tài khoản có quyền `kiosk.use` (vai trò `KIOSK`; quản trị có t
 Sai 5 lần liên tiếp (tính cả khi nộp) thì **tạm khóa tra cứu 5 phút** trên tài khoản kiosk: `422 kiosk.lookup_locked` kèm `lockedUntilUtc`; tự khai không kèm số CCCD vẫn làm được (không tra ai). Khóa tra cứu không làm máy bị đăng xuất; quản trị mở khóa sớm bằng nút Mở khóa tài khoản. Nhật ký ghi cách nhận diện và kết quả (`Kiosk.Identified`, `Kiosk.LookupFailed`, `Kiosk.LookupLocked`, `Kiosk.Submitted`), không ghi mã y tế hay số CCCD.
 
 Phiếu lập trên kiosk có `kioskIdentity` (`CitizenIdCard`/`LookupCode`/`SelfReported`) ở chi tiết phiếu và bộ phiếu (`GET /api/v1/consent-forms/{id}`, `GET /api/v1/consent-forms/bundles/{bundleId}`); khi chờ xác nhận, `notices` có lời nhắc đối chiếu CCCD (tự khai: kiểm tra kỹ giấy tờ và thông tin hành chính).
+
+**Điểm chỉ thay chữ ký (quyết định 130)**
+
+Tắt sẵn. Bật bằng biến môi trường `Kiosk__Fingerprint__Enabled=true` của API (trien-khai mục 5.56). Thiết kế, luồng dữ liệu và mô hình đe dọa: [kien-truc.md](kien-truc.md) ADR-031. Ảnh dấu vân tay do trang kiosk lấy từ chương trình điểm chỉ trên chính máy kiosk (mục 6g1); máy chủ không gọi chương trình đó.
+
+- **Cấu hình kiosk** (`GET /api/v1/kiosk/config`): `fingerprint` là `null` khi chưa bật (kiosk không hiện nút **Điểm chỉ thay chữ ký**). Khi bật là `{ consentVersion, consentTitle, consentParagraphs }`. Kiosk hiện tiêu đề và các đoạn (đánh số) trên màn hình đồng ý riêng, rồi gửi lại `consentVersion` khi lưu. Phiên bản đã phát hành không bao giờ sửa (test ghim SHA-256 từng phiên bản); đổi câu chữ thì thêm phiên bản mới.
+
+  Giá trị `fingerprint` khi bật, câu đồng ý phiên bản `1` (**bản nháp chờ pháp chế duyệt**):
+
+  ```json
+  {
+    "consentVersion": "1",
+    "consentTitle": "Đồng ý lấy dấu vân tay để điểm chỉ",
+    "consentParagraphs": [
+      "Ông/bà có thể điểm chỉ thay cho chữ ký: đặt một ngón tay lên máy đọc để máy chụp một ảnh dấu vân tay. Ảnh này được in vào ô ký của các phiếu ông/bà làm hôm nay, như điểm chỉ bằng mực trên giấy.",
+      "Ảnh dấu vân tay là dữ liệu cá nhân nhạy cảm. Bệnh viện chỉ dùng ảnh này để xác nhận các phiếu trên. Bệnh viện không dùng ảnh để nhận dạng, không so khớp với dấu vân tay khác và không cung cấp cho bên ngoài, trừ trường hợp pháp luật quy định.",
+      "Ảnh được lưu mã hóa cùng phiếu, theo thời hạn lưu hồ sơ của bệnh viện. Chỉ nhân viên được phân quyền mới xem được.",
+      "Điểm chỉ là tự nguyện. Ông/bà có thể bấm “Ký tay thay” để ký tên như thường. Việc khám, chữa bệnh không bị ảnh hưởng.",
+      "Ông/bà có quyền rút lại sự đồng ý. Khi đó bệnh viện làm lại phiếu bằng chữ ký tay; phiếu cũ vẫn được lưu theo quy định về hồ sơ.",
+      "Bấm “Tôi đồng ý” nghĩa là ông/bà đồng ý cho bệnh viện chụp, lưu và in ảnh dấu vân tay như trên."
+    ]
+  }
+  ```
+
+- **Lưu phiếu** (`POST /api/v1/kiosk/submit`): gửi `fingerprint` và **không** gửi `image` (chữ ký tay). Các phần khác của yêu cầu và kết quả như ký tay: một chữ ký người bệnh cho cả bộ, phiếu `PendingSignature` chờ nhân viên xác nhận. Ví dụ giá trị `fingerprint`:
+
+  ```json
+  { "finger": "RightIndex", "consentVersion": "1", "image": "iVBORw0KGgo…" }
+  ```
+
+  - `finger`: **chuỗi JSON** đúng từng chữ (phân biệt hoa thường) một trong mười tên `RightThumb`, `RightIndex`, `RightMiddle`, `RightRing`, `RightLittle`, `LeftThumb`, `LeftIndex`, `LeftMiddle`, `LeftRing`, `LeftLittle` (mã ngón 1–10 theo ISO/IEC 19794-4). Số (`2` hay `"2"`), chữ thường (`"rightindex"`), tên khác (`"Thumb"`), nhiều tên cách nhau dấu phẩy, `null` hay kiểu khác đều nhận lỗi ở trường `fingerprint.finger`. Kiosk mặc định `RightIndex`; người bệnh đổi được bằng nút **Dùng ngón khác**.
+  - `consentVersion`: phải đúng phiên bản đang dùng (so từng ký tự).
+  - `image`: PNG Base64 (có hoặc không có tiền tố `data:image/png;base64,`), **xám 8 bit** (một kênh, không bảng màu, không độ trong, không xen kẽ), mỗi cạnh 100–1000 điểm ảnh, file tối đa 512 KB. Máy chủ không cắt, không tô màu, chỉ ghi lại thành PNG gồm điểm ảnh (bỏ mọi phần dữ liệu khác của file). Ảnh coi là trống khi điểm tối (giá trị dưới 128) chiếm dưới 1% hoặc trên 95% ảnh.
+
+  Lỗi riêng của điểm chỉ, theo thứ tự máy chủ kiểm tra:
+
+  | Thứ tự | Trường hợp | HTTP | `code` | Trường và thông báo |
+  |---|---|---|---|---|
+  | 1 | Gửi cả `image` (chữ ký tay) lẫn `fingerprint` | `400` | `validation` | `image`: "Chỉ gửi chữ ký hoặc điểm chỉ, không gửi cả hai." |
+  | 2 | Máy chủ chưa bật điểm chỉ | `422` | `kiosk.fingerprint_disabled` | "Kiosk chưa bật điểm chỉ. Vui lòng ký tay." |
+  | 3 | `finger` không hợp lệ | `400` | `validation` | `fingerprint.finger`: "Ngón tay không hợp lệ." |
+  | 4 | `consentVersion` khác phiên bản đang dùng | `422` | `kiosk.fingerprint_consent_outdated` | "Nội dung đồng ý đã thay đổi. Vui lòng đọc lại và đồng ý." |
+  | 5 | Thiếu ảnh | `400` | `validation` | `fingerprint.image`: "Chưa có ảnh điểm chỉ. Vui lòng lấy dấu lại." |
+  | 6 | Ảnh không đúng định dạng, kích thước | `400` | `validation` | `fingerprint.image`: "Ảnh điểm chỉ không hợp lệ." |
+  | 7 | Ảnh trống hoặc gần như đen hết | `422` | `consent_forms.fingerprint_blank` | "Dấu vân tay chưa rõ. Vui lòng lấy dấu lại." |
+
+  Bước 1–4 chạy sau kiểm tra danh sách mẫu và độ dài lời xác nhận, **trước** khi tra cứu hồ sơ, nên yêu cầu sai không tính vào số lần tra cứu sai. Bước 5–7 chạy sau nhận diện, sau kiểm tra câu trả lời (`400 kiosk.incomplete`) và lời xác nhận bắt buộc, đúng chỗ kiểm tra ảnh chữ ký tay. Các lỗi trên không lưu phiếu nào. Kiosk xử lý: `kiosk.fingerprint_consent_outdated` thì tải lại cấu hình và đưa người bệnh về màn hình đồng ý; `kiosk.fingerprint_disabled` thì chuyển sang ký tay; lỗi lưu nào cũng xóa ảnh vừa lấy.
+- **Nhật ký audit** (không bao giờ có ảnh; test kiểm `AuditLogs` không chứa chuỗi PNG Base64):
+  - `ConsentForms.PatientSigned` của từng phiếu: như ký tay trên kiosk (`decision`, `signer`, `bundle`, `kiosk`, `signedTogether`), thêm `"fingerprint": { "finger": "RightIndex", "consentVersion": "1" }`.
+  - `Kiosk.Submitted`: thêm `"fingerprint": true`.
+  - Dòng tự động `Create` của chữ ký: thêm `"Finger": 2` (**số nguyên** 1–10, cùng mã ngón ở trên) và `"FingerprintConsentVersion": "1"`; ảnh ghi `"ImagePng": "***"`.
+- **Chi tiết phiếu, bộ phiếu** (mục 6c): chữ ký người bệnh có `method: "Fingerprint"`, `finger` (tên ngón, ví dụ `"RightIndex"`) và `fingerprintConsentVersion`. Không có API trả ảnh dấu vân tay. Trang chi tiết và lịch sử phiếu ghi "điểm chỉ tại kiosk (ngón trỏ phải)". Bộ phiếu trả `patientSignatureMethod: "Fingerprint"` cho từng phiếu; thanh bộ phiếu ghi "Người bệnh đã điểm chỉ · chờ …" thay cho "Người bệnh đã ký · chờ …".
+- **PDF:** ảnh xám in trong ô ký của người bệnh (không tô màu, không ghép khung, giữ độ nét của máy đọc), dưới họ tên in "Điểm chỉ (ngón trỏ phải)" (hoặc ngón đã dùng) và "Lúc HH:mm, dd/MM/yyyy" thay cho "Ký lúc …"; phiếu tiếng Anh in "Fingerprint (right index finger)" và "At HH:mm, dd/MM/yyyy". Bộ phiếu in "Điểm chỉ chung một lần cho N phiếu: PDT-…, …".
+
+## 6g1. Chương trình điểm chỉ trên kiosk (`http://127.0.0.1:18130`, giao kèo 1, quyết định 130)
+
+Chương trình `KioskFingerprint.Helper` chạy trên chính máy kiosk Windows có máy đọc vân tay (ADR-031; cài theo trien-khai mục 9b). Trang kiosk gọi bằng `fetch` từ trình duyệt; máy chủ không gọi. Không có đăng nhập, không có mã hay header bí mật nào: chương trình chỉ tin header `Host` và `Origin`. Chỉ nghe `127.0.0.1` cổng `18130`, HTTP/1.1, không có header `Server`. Đây là **giao kèo 1** (`contract: 1`); đổi giao kèo thì tăng số, trang kiosk thấy số khác (hoặc trả lời sai dạng) thì coi như chưa dùng được (*Chương trình điểm chỉ khác phiên bản*).
+
+**Kiểm tra mọi yêu cầu**, kể cả `GET /v1/status` và `OPTIONS`, trước khi chạm vào máy đọc, theo thứ tự:
+
+1. `Host` đúng từng ký tự `127.0.0.1:18130`; khác → `403 {"error":"host"}` (chặn DNS rebinding).
+2. Có đúng một header `Origin`, bằng đúng từng ký tự `Helper:AllowedOrigin`: địa chỉ trang kiosk khai lúc cài, đã chuẩn hóa như trình duyệt gửi (`https://tên-máy-chủ[:cổng]`, chữ thường, bỏ `:443`, tên miền tiếng Việt đổi sang punycode, không đường dẫn); thiếu hoặc khác → `403 {"error":"origin"}`.
+3. `OPTIONS` (preflight): `Access-Control-Request-Method` phải là `GET` hoặc `POST`, `Access-Control-Request-Headers` rỗng hoặc chỉ `Content-Type`; khác → `403 {"error":"preflight"}`.
+
+`403` không kèm header CORS, nên trình duyệt chỉ thấy lỗi mạng và trang kiosk báo *Không kết nối được chương trình điểm chỉ trên máy này*. Yêu cầu bị từ chối được đếm và ghi nhật ký tối đa một dòng mỗi phút (`BTH-DOP DiemChi: đã từ chối … yêu cầu không đúng Host 127.0.0.1:18130 hoặc không đúng địa chỉ trang kiosk; lần gần nhất: …`), để CNTT nhận ra kiosk cài sai địa chỉ trang.
+
+**Header trả về:**
+
+- Mọi phản hồi: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+- Yêu cầu đạt kiểm tra: `Access-Control-Allow-Origin: <đúng địa chỉ trang kiosk>`, `Vary: Origin`.
+- Preflight đạt: `204`, `Access-Control-Allow-Origin: <đúng địa chỉ trang kiosk>`, `Access-Control-Allow-Methods: GET, POST`, `Access-Control-Allow-Headers: Content-Type`, `Access-Control-Max-Age: 600`, `Vary: Origin`; thêm `Access-Control-Allow-Private-Network: true` chỉ khi trình duyệt hỏi bằng `Access-Control-Request-Private-Network: true` (trình duyệt cũ).
+- Không bao giờ có `Access-Control-Allow-Origin: *` hay `Access-Control-Allow-Credentials`. Trang kiosk gọi với `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `redirect: 'error'`, `cache: 'no-store'`.
+
+**`GET /v1/status`** → `200`, ví dụ với máy đọc giả lập trên máy phát triển:
+
+```json
+{
+  "contract": 1,
+  "helperVersion": "1.0.0",
+  "ready": true,
+  "busy": false,
+  "reader": { "model": "Máy đọc (giả lập)", "width": 300, "height": 400, "dpi": 500 },
+  "problem": null
+}
+```
+
+- `ready`: máy đọc dùng được ngay. `reader` chỉ có khi `ready`, ngược lại là `null`. `reader.model` là tên mẫu máy đọc; bảng tên mẫu chưa điền thì là `SecuGen`.
+- `busy: true` khi đang có lượt lấy dấu: trả ngay, không chạm máy đọc (`ready: false`, `reader: null`, `problem: null`).
+- `problem`: `reader_missing` (chưa cắm máy đọc), `sdk_missing` (không nạp được thư viện SDK), `reader_error` (máy đọc báo lỗi); `null` khi sẵn sàng hoặc đang bận.
+- `helperVersion`: phiên bản chương trình (có thể kèm `+` và mã commit, ví dụ `1.0.0+…`), chỉ để xem; trang kiosk không so.
+
+**`POST /v1/capture`**: header `Content-Type: application/json`, thân `{}` (nội dung không dùng). Lấy một ảnh, chờ ngón tay tối đa 15 giây. Thành công → `200`:
+
+```json
+{ "contract": 1, "image": "iVBORw0KGgo…", "width": 300, "height": 400, "dpi": 500, "quality": 80 }
+```
+
+- `image`: PNG xám 8 bit dạng Base64, không có tiền tố `data:`, chỉ gồm IHDR, IDAT, IEND. Trang kiosk gửi nguyên chuỗi này lên máy chủ (mục 6g).
+- `quality`: điểm chất lượng ảnh do SDK tính (0–100); ảnh dưới `SecuGen:QualityMinimum` (mặc định 50) nhận `poor_quality`.
+
+**Lỗi** (thân `{ "error": "<mã>" }`):
+
+| HTTP | `error` | Khi nào | Trang kiosk |
+|---|---|---|---|
+| `403` | `host`, `origin`, `preflight` | Sai `Host`, `Origin` hoặc preflight (xem trên) | Như không kết nối được |
+| `404` | (không có thân) | Đường dẫn khác `/v1/status`, `/v1/capture` | Như trả lời sai giao kèo |
+| `405` | (không có thân) | Phương thức khác (ví dụ `POST /v1/status`) | Như trả lời sai giao kèo |
+| `409` | `busy` | Đang có lượt lấy dấu khác (mỗi lúc một lượt) | Mời chờ vài giây rồi thử lại |
+| `413` | `too_large` | Thân yêu cầu trên 1 KB | Như trả lời sai giao kèo |
+| `415` | `content_type` | `Content-Type` không phải `application/json` | Như trả lời sai giao kèo |
+| `422` | `no_finger` | Hết 15 giây chưa thấy ngón tay | Mời đặt ngón tay rồi lấy dấu lại, hoặc ký tay |
+| `422` | `poor_quality` | Ảnh chưa đủ rõ | Mời lau khô ngón tay, đặt phẳng rồi lấy dấu lại |
+| `422` | `fake_finger` | Máy đọc báo ngón giả (khi bật `SecuGen:FakeDetectionLevel`) | Báo chung *Máy đọc chưa nhận được dấu vân tay*, không nói lý do |
+| `499` | `cancelled` | Trang kiosk hủy yêu cầu (người bệnh rời màn hình, hết thời gian chờ) | Trình duyệt không nhận được |
+| `500` | `reader_error` | Máy đọc hoặc SDK báo lỗi | Tắt điểm chỉ cho lượt này, mời ký tay |
+| `503` | `reader_missing`, `sdk_missing` | Chưa cắm máy đọc; không nạp được thư viện SDK | Tắt điểm chỉ cho lượt này, mời ký tay |
+
+**Giới hạn thời gian và tài nguyên:**
+
+| Giới hạn | Giá trị |
+|---|---|
+| Trang kiosk chờ `GET /v1/status` | 2 giây (quá thì coi như không kết nối được) |
+| Trang kiosk chờ `POST /v1/capture` | 20 giây (quá thì hủy yêu cầu, báo như chưa thấy ngón tay) |
+| Chương trình chờ ngón tay | 15 giây (`no_finger`) |
+| Mỗi lần gọi SDK chờ ngón tay | 1 giây, lặp lại tới hết 15 giây (để hủy được ngay) |
+| Máy đọc treo (canh giờ) | quá 30 giây thì chương trình tự thoát mã 4; Task Scheduler bật lại trong vòng 1 phút |
+| Header yêu cầu phải tới trong | 5 giây |
+| Số kết nối đồng thời | 16 |
+| Thân yêu cầu | 1 KB |
+| Dừng chương trình | chờ tối đa 5 giây |
+
+Ảnh không bao giờ ghi ra đĩa hay vào nhật ký; nhật ký chỉ ghi kết quả (mã lỗi, thời gian, kích thước, chất lượng ảnh). Cấu hình chỉ đọc từ `appsettings.json` cạnh `KioskFingerprint.Helper.dll` (không đọc tham số dòng lệnh hay biến môi trường); máy đọc giả lập (`Reader:Kind=Simulated`) chỉ chạy ở môi trường Development, bản phát hành luôn là Production.
 
 ## 6h. Báo cáo điều dưỡng hằng ngày (`/api/v1/nursing-reports`, quyết định 31, 35, 44, 45, 46, 47, 48)
 
@@ -1199,13 +1331,13 @@ Hành động (`action`) được ghi:
 
 | Hành động | Nguồn |
 |---|---|
-| `Create`, `Update`, `Delete` | Tự động cho mọi thay đổi trên khoa, người dùng, vai trò, gán vai trò, gán quyền, người bệnh, người đại diện, mẫu phiếu, phiên bản mẫu, phiếu đồng thuận, chữ ký, cấu hình hệ thống. `details` chứa giá trị (tạo/xóa) hoặc `{ "Trường": { "old": …, "new": … } }` (sửa); dữ liệu nhạy cảm (mật khẩu đã băm, số CCCD, số điện thoại, mã BHYT, nội dung phiếu) luôn hiển thị `***` |
+| `Create`, `Update`, `Delete` | Tự động cho mọi thay đổi trên khoa, người dùng, vai trò, gán vai trò, gán quyền, người bệnh, người đại diện, mẫu phiếu, phiên bản mẫu, phiếu đồng thuận, chữ ký, cấu hình hệ thống. `details` chứa giá trị (tạo/xóa) hoặc `{ "Trường": { "old": …, "new": … } }` (sửa); dữ liệu nhạy cảm (mật khẩu đã băm, số CCCD, số điện thoại, mã BHYT, nội dung phiếu, ảnh chữ ký và ảnh dấu vân tay) luôn hiển thị `***` |
 | `Auth.LoginSucceeded`, `Auth.LoginFailed`, `Auth.LockedOut` | Đăng nhập (`details.reason`: `unknown_user`, `invalid_password`, `locked_out`, `inactive`, `maintenance` (đúng mật khẩu nhưng đang bảo trì, quyết định 53)) |
 | `Auth.Logout`, `Auth.PasswordChanged`, `Auth.RefreshTokenReuseDetected` | Phiên đăng nhập |
 | `Patients.Viewed`, `Patients.LookedUp` | Xem hồ sơ người bệnh; tra cứu theo CCCD (không ghi số CCCD) |
 | `Patients.CodeFilledFromHis` | Quyết định 127: hồ sơ chưa có mã y tế nhận mã người bệnh trên HIS của lượt tiếp nhận đã gắn vào phiếu (`entityId` = hồ sơ; `details`: `patientCode`, `encounter` (số tiếp nhận), `trigger`: `complete` lúc ký hoàn tất, `pdfExport` ở trang Xuất PDF); kèm bản ghi `Update` của hồ sơ như mọi lần sửa |
 | `ConsentForms.Viewed`, `ConsentForms.PdfViewed` | Xem chi tiết phiếu; tải/xem PDF phiếu |
-| `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
+| `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký; điểm chỉ tại kiosk ghi thêm `fingerprint: { finger, consentVersion }`, không bao giờ ghi ảnh, quyết định 130); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
 | `Exports.ConsentForms` | Xuất dữ liệu phiếu (`details`: định dạng, số dòng, cột, kèm nội dung, dữ liệu nhạy cảm, bộ lọc, SHA-256 của file; `entityId` = mã lần xuất) |
 | `ConsentForms.PdfExported` | Tải PDF đã ký của phiếu để xuất ra thư mục (quyết định 113; `details.fileName`: tên file theo quy tắc) |
 | `SampleRegistrations.Viewed`, `SampleRegistrations.Printed`, `SampleRegistrations.Exported` | Phân hệ gửi mẫu (quyết định 118, 119): xem chi tiết, tra theo số phiếu đăng ký; in PDF (`details.numbers` khi in một phiếu; bộ lọc và số phiếu khi in nhiều phiếu); xuất Excel, danh sách PDF (`details.format`, bộ lọc, số dòng; từ khóa ghi `***`). Lập, sửa, thu hồi phiếu và thêm, sửa đơn vị gửi mẫu được ghi tự động (`Create`, `Update`; số căn cước, mã thẻ BHYT, số điện thoại hiển thị `***`) |

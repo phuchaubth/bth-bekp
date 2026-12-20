@@ -107,7 +107,9 @@ public sealed record ConsentFormActions(
     bool CanRevoke,
     bool CanReplace);
 
-/// <summary>Một chữ ký trên phiếu (không kèm ảnh: ảnh chữ ký chỉ có trong PDF).</summary>
+/// <summary>Một chữ ký trên phiếu (không kèm ảnh: ảnh chữ ký và ảnh điểm chỉ chỉ có trong PDF).</summary>
+/// <param name="Finger">Ngón tay đã điểm chỉ (quyết định 130); null với chữ ký tay và xác nhận bằng tài khoản.</param>
+/// <param name="FingerprintConsentVersion">Phiên bản câu đồng ý lấy dấu vân tay người bệnh đã đồng ý; null nếu không điểm chỉ.</param>
 public sealed record ConsentSignatureDto(
     ConsentSignerRole Role,
     ConsentSignatureMethod Method,
@@ -115,7 +117,9 @@ public sealed record ConsentSignatureDto(
     string? SignerTitle,
     DateTimeOffset SignedAtUtc,
     string? StepKey = null,
-    string? Statement = null);
+    string? Statement = null,
+    FingerPosition? Finger = null,
+    string? FingerprintConsentVersion = null);
 
 /// <summary>
 /// Một bước xác nhận trung gian theo định nghĩa mẫu và trạng thái của nó. <paramref name="IsNext"/>: bước đang chờ
@@ -250,6 +254,9 @@ public sealed record CreateConsentFormBundleRequest(Guid PatientId, IReadOnlyLis
 /// <summary>Một phiếu trong bộ phiếu, kèm thao tác người dùng hiện tại được làm với phiếu đó.</summary>
 /// <param name="RequiresDecision">Mẫu hỏi Đồng ý/Không đồng ý khi người bệnh ký.</param>
 /// <param name="NextStepLabel">Bước xác nhận đang chờ (sau khi người bệnh ký), ví dụ "Điều dưỡng khoa".</param>
+/// <param name="PatientSignatureMethod">
+/// Người bệnh/người đại diện đã ký tay hay điểm chỉ tại kiosk (quyết định 130); rỗng khi chưa ký.
+/// </param>
 public sealed record ConsentFormBundleItemDto(
     Guid Id,
     string FormNo,
@@ -260,7 +267,8 @@ public sealed record ConsentFormBundleItemDto(
     bool PatientSigned,
     bool RequiresDecision,
     string? NextStepLabel,
-    ConsentFormActions Actions);
+    ConsentFormActions Actions,
+    ConsentSignatureMethod? PatientSignatureMethod = null);
 
 /// <summary>
 /// Bộ phiếu của một người bệnh. <paramref name="CanStartSigning"/>: mở được một phiên ký cho mọi phiếu đang chờ người bệnh

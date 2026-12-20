@@ -259,6 +259,28 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FormList_KeywordIsAFormNumberCopiedFromThePdf_FindsTheForm()
+    {
+        // Quyết định 130: dòng "Ký chung một lần cho N phiếu: …" của PDF in số phiếu bằng gạch nối không ngắt dòng U+2011. Số phiếu
+        // chép từ đó (hay gõ bằng gạch ngang) vẫn ra đúng phiếu, như khi gõ bằng dấu "-".
+        var receptionist = await LoginDemoAsync("tiepdon.demo");
+        var patientId = await DemoPatientIdAsync(receptionist);
+        var (_, available) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-templates/available", receptionist);
+        var (_, created) = await _client.SendJsonAsync(
+            HttpMethod.Post, "/api/v1/consent-forms", receptionist, new { patientId, templateId = TemplateId(available, "CK-01") });
+        var formId = created.GetProperty("id").GetString();
+        var formNo = created.GetProperty("formNo").GetString()!;
+
+        foreach (var keyword in new[] { formNo, formNo.Replace('-', '\u2011'), formNo.Replace('-', '\u2013') })
+        {
+            var (status, found) = await _client.SendJsonAsync(
+                HttpMethod.Get, $"/api/v1/consent-forms?keyword={Uri.EscapeDataString(keyword)}", receptionist);
+            Assert.True(status == HttpStatusCode.OK, found.ToString());
+            Assert.Equal([formId], found.GetProperty("items").EnumerateArray().Select(f => f.GetProperty("id").GetString()));
+        }
+    }
+
+    [Fact]
     public async Task FormList_Stage_SeparatesFormsAwaitingThePatient_FromFormsAwaitingTheHospital()
     {
         // Quyết định 117: lọc phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận (xác nhận, chọn lượt tiếp nhận ngay trên

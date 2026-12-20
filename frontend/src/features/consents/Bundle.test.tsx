@@ -128,6 +128,7 @@ const bundle = (overrides: Partial<ConsentFormBundle> = {}, items: ConsentFormBu
             templateCode: detail.templateCode,
             templateName: detail.templateName,
             patientSigned: false,
+            patientSignatureMethod: null,
             requiresDecision: id === 'f-2',
             nextStepLabel: null,
             actions: actions({ canStartSigning: true }),
@@ -288,8 +289,14 @@ describe('Thanh bộ phiếu trên trang phiếu', () => {
     URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
     URL.revokeObjectURL = vi.fn()
     const signed = bundle({ canStartSigning: false, canConfirm: true }, [
-      { ...bundle().forms[0], patientSigned: true, actions: actions({ canConfirm: true }) },
-      { ...bundle().forms[1], patientSigned: true, nextStepLabel: 'Người tư vấn', actions: actions({ canConfirmStep: true }) },
+      { ...bundle().forms[0], patientSigned: true, patientSignatureMethod: 'Handwritten', actions: actions({ canConfirm: true }) },
+      {
+        ...bundle().forms[1],
+        patientSigned: true,
+        patientSignatureMethod: 'Handwritten',
+        nextStepLabel: 'Người tư vấn',
+        actions: actions({ canConfirmStep: true }),
+      },
     ])
     const { calls } = mockApi({
       ...baseRoutes(staff()),
@@ -317,6 +324,34 @@ describe('Thanh bộ phiếu trên trang phiếu', () => {
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/bundles/b-1/confirm')!.body).toEqual({
       useSpecimen: true,
     })
+  })
+
+  it.each([
+    ['điểm chỉ tại kiosk', 'Fingerprint', 'Người bệnh đã điểm chỉ', /Người bệnh đã ký/],
+    ['ký tay trên điện thoại', 'Handwritten', 'Người bệnh đã ký', /Người bệnh đã điểm chỉ/],
+  ] as const)('người bệnh %s cho cả bộ: từng phiếu chờ xác nhận ghi đúng cách người bệnh đã ký', async (_, method, text, other) => {
+    const signed = (item: ConsentFormBundle['forms'][number], nextStepLabel: string) => ({
+      ...item,
+      patientSigned: true,
+      patientSignatureMethod: method,
+      nextStepLabel,
+      actions: actions(),
+    })
+    mockApi({
+      ...baseRoutes(staff()),
+      'GET /api/v1/consent-forms/f-1': form('f-1', { actions: actions() }),
+      'GET /api/v1/consent-forms/bundles/b-1': bundle({ canStartSigning: false }, [
+        signed(bundle().forms[0], 'Nhân viên hướng dẫn'),
+        signed(bundle().forms[1], 'Người tư vấn'),
+      ]),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    const list = await screen.findByRole('list', { name: 'Các phiếu trong bộ' })
+    const [first, second] = within(list).getAllByRole('listitem')
+    expect(within(first).getByText(`${text} · chờ Nhân viên hướng dẫn`)).toBeInTheDocument()
+    expect(within(second).getByText(`${text} · chờ Người tư vấn`)).toBeInTheDocument()
+    expect(within(list).queryByText(other)).not.toBeInTheDocument()
   })
 })
 

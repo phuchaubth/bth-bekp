@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ConsentDecision, KioskIdentityMethod } from './consentForms'
+import type { ConsentDecision, FingerPosition, KioskIdentityMethod } from './consentForms'
 import type { TemplateDefinition, TemplateStatement } from './consentTemplates'
 import { apiRequest } from './http'
 import type { Gender } from './patients'
@@ -21,6 +21,15 @@ export interface KioskConfig {
   statement: TemplateStatement | null
   /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (quyết định 108); 0 là hiện ngay. */
   photoAfterSeconds?: number
+  /** Điểm chỉ thay chữ ký (quyết định 130); `null` hoặc không có khi máy chủ chưa bật. */
+  fingerprint?: KioskFingerprintConfig | null
+}
+
+/** Câu đồng ý lấy dấu vân tay người bệnh đọc trước khi điểm chỉ, có phiên bản để máy chủ biết người bệnh đã đồng ý câu nào. */
+export interface KioskFingerprintConfig {
+  consentVersion: string
+  consentTitle: string
+  consentParagraphs: string[]
 }
 
 /** Thông tin đọc từ mã QR trên CCCD (máy kiosk tách trường trước khi gửi). */
@@ -87,15 +96,27 @@ export interface KioskFormAnswers {
   decision: ConsentDecision | null
 }
 
-export interface KioskSubmitRequest {
+interface KioskSubmitBase {
   identity: KioskIdentityRequest
   phoneNumber: string | null
   forms: KioskFormAnswers[]
   statement: string
-  image: string
   /** Người bệnh chọn "không thay đổi so với lần trước": máy chủ lấy câu chưa trả lời lại theo phiếu lần trước. */
   keepPrevious?: boolean
 }
+
+/** Dấu vân tay điểm chỉ thay chữ ký (quyết định 130). */
+export interface KioskFingerprintSubmit {
+  /** Ảnh PNG xám 8 bit của máy đọc, Base64. */
+  image: string
+  finger: FingerPosition
+  /** Phiên bản câu đồng ý người bệnh vừa bấm "Tôi đồng ý". */
+  consentVersion: string
+}
+
+/** Một lần lưu gửi đúng một trong hai: ảnh chữ ký tay (`image`) hoặc dấu điểm chỉ (`fingerprint`). */
+export type KioskSubmitRequest = KioskSubmitBase &
+  ({ image: string; fingerprint?: never } | { fingerprint: KioskFingerprintSubmit; image?: never })
 
 export interface KioskSubmittedForm {
   id: string

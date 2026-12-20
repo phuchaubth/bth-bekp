@@ -307,7 +307,59 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         Guid? staffUserId,
         DateTimeOffset nowUtc,
         string? statement = null,
+        string? dataJson = null) =>
+        SignByPatientCore(
+            sessionId,
+            decision,
+            dataJson,
+            nowUtc,
+            role => ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement));
+
+    /// <summary>
+    /// Người bệnh điểm chỉ thay chữ ký tại kiosk (quyết định 130), trong phiên ký đang mở. Chỉ phiếu lập tại kiosk
+    /// (<see cref="KioskIdentity"/>) mới nhận điểm chỉ; trạng thái, phiên ký, quyết định và nội dung phiếu kiểm tra như khi
+    /// ký tay. Vai trò lấy theo người ký của phiếu: phiếu kiosk luôn do người bệnh ký, người đại diện không điểm chỉ.
+    /// </summary>
+    public ConsentSignature SignByPatient(
+        Guid sessionId,
+        ConsentDecision? decision,
+        string signerName,
+        byte[] imagePng,
+        FingerprintMark fingerprint,
+        string? device,
+        Guid? staffUserId,
+        DateTimeOffset nowUtc,
+        string? statement = null,
         string? dataJson = null)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprint);
+        // Bất biến: kiosk luôn lập phiếu kèm cách xác định người bệnh; gọi sai là lỗi lập trình, không phải lỗi người dùng.
+        Ensure(KioskIdentity is not null, "Chỉ phiếu lập tại kiosk mới nhận điểm chỉ.");
+        return SignByPatientCore(
+            sessionId,
+            decision,
+            dataJson,
+            nowUtc,
+            role => ConsentSignature.Fingerprint(
+                Id,
+                role,
+                signerName,
+                imagePng,
+                fingerprint.Finger,
+                fingerprint.ConsentVersion,
+                device,
+                staffUserId,
+                nowUtc,
+                statement));
+    }
+
+    /// <summary>Phần chung của ký tay và điểm chỉ: cùng kiểm tra trạng thái, phiên ký, quyết định và nội dung phiếu.</summary>
+    private ConsentSignature SignByPatientCore(
+        Guid sessionId,
+        ConsentDecision? decision,
+        string? dataJson,
+        DateTimeOffset nowUtc,
+        Func<ConsentSignerRole, ConsentSignature> createSignature)
     {
         Ensure(Status == ConsentFormStatus.PendingSignature, "Phiếu không ở trạng thái chờ ký.");
         Ensure(PatientSignature is null, "Người bệnh đã ký phiếu này.");
@@ -318,7 +370,7 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         }
 
         var role = SignerKind == ConsentSignerKind.Representative ? ConsentSignerRole.Representative : ConsentSignerRole.Patient;
-        var signature = ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement);
+        var signature = createSignature(role);
         _signatures.Add(signature);
         Decision = decision;
         // Quyết định 105: nội dung có thêm lựa chọn người ký chọn khi ký (tầng ứng dụng đã kiểm tra theo mẫu).

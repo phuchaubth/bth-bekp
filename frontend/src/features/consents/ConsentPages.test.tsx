@@ -839,6 +839,53 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(screen.queryByRole('button', { name: /Trả về nháp/ })).not.toBeInTheDocument()
   })
 
+  it('người bệnh điểm chỉ tại kiosk: phiếu là đã ký, ghi ngón tay đã dùng; lịch sử ghi điểm chỉ tại kiosk (quyết định 130)', async () => {
+    const fingerprint = {
+      ...patientSignature,
+      method: 'Fingerprint' as const,
+      finger: 'RightIndex' as const,
+      fingerprintConsentVersion: '1',
+      statement: 'Tôi đồng ý',
+    }
+    mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': () => ({ ...signedByPatient(true), signatures: [fingerprint] }),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    expect(await screen.findByText(/^Phạm Thị Dung đã điểm chỉ tại kiosk \(ngón trỏ phải\) lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu đang chờ ký')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Xác nhận và hoàn tất/ })).toBeInTheDocument()
+    expect(screen.getByText('Phạm Thị Dung (người bệnh) điểm chỉ tại kiosk (ngón trỏ phải) – Đồng ý')).toBeInTheDocument()
+    expect(screen.getByText('“Tôi đồng ý”')).toBeInTheDocument()
+  })
+
+  it('người đại diện ký tay thay người bệnh: phiếu là đã ký, ghi tên người đại diện (quyết định 130)', async () => {
+    const representativeSignature = { ...patientSignature, role: 'Representative' as const, signerName: 'Phạm Văn Chồng' }
+    mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': () => ({
+        ...signedByPatient(true),
+        signerKind: 'Representative' as const,
+        representative: {
+          id: 'r-1',
+          fullName: 'Phạm Văn Chồng',
+          relationship: 'Spouse' as const,
+          citizenId: '036085000777',
+          phoneNumber: null,
+        },
+        signatures: [representativeSignature],
+      }),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    // Chờ trang phiếu hiện ra (nút này có cả khi phiếu chưa ký), rồi mới xem dòng trạng thái.
+    expect(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ })).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu đang chờ ký')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Phạm Văn Chồng đã ký lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
+    expect(screen.getByText('Phạm Văn Chồng (người đại diện) ký tay trên điện thoại – Đồng ý')).toBeInTheDocument()
+  })
+
   it('mẫu có bước xác nhận theo vai trò: người đúng vai trò xác nhận bước đang chờ, sau đó mới tới xác nhận cuối', async () => {
     const steps = (confirmed: boolean) => [
       {

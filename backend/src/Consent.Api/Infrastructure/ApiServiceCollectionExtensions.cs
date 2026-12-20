@@ -5,6 +5,7 @@ using Consent.Api.Authorization;
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Kiosk;
 using Consent.Application.Patients;
 using Consent.Infrastructure.Security;
 using Consent.Persistence;
@@ -48,6 +49,12 @@ internal static class ApiServiceCollectionExtensions
         services.AddOptions<HisOptions>()
             .Bind(configuration.GetSection(HisOptions.SectionName))
             .Validate(o => o.TimeoutSeconds is > 0 and <= 60, "His:TimeoutSeconds phải trong khoảng 1–60 giây.")
+            .ValidateOnStart();
+
+        // Quyết định 130: điểm chỉ trên kiosk, mặc định tắt (Kiosk__Fingerprint__Enabled=true để bật). Chỉ nhận true hoặc false
+        // (không phân biệt hoa thường); giá trị khác (ví dụ 1) làm API dừng ngay khi khởi động, không đợi kiosk tải cấu hình.
+        services.AddOptions<KioskFingerprintOptions>()
+            .Bind(configuration.GetSection(KioskFingerprintOptions.SectionName))
             .ValidateOnStart();
 
         services.AddControllers()

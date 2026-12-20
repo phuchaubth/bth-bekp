@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Consent.Application.ConsentTemplates;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.Patients;
@@ -11,12 +12,22 @@ namespace Consent.Application.Kiosk;
 /// </summary>
 /// <param name="Ready">Có ít nhất một mẫu dùng được: chưa sẵn sàng thì kiosk mời người bệnh đến quầy.</param>
 /// <param name="PhotoAfterSeconds">Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (quyết định 108).</param>
+/// <param name="Fingerprint">
+/// Câu đồng ý lấy dấu vân tay khi máy chủ bật điểm chỉ (quyết định 130); null khi tắt, kiosk chỉ ký tay.
+/// </param>
 public sealed record KioskConfigDto(
     string DepartmentName,
     bool Ready,
     IReadOnlyList<KioskTemplateDto> Templates,
     TemplateStatement? Statement,
-    int PhotoAfterSeconds = KioskTemplates.DefaultPhotoAfterSeconds);
+    int PhotoAfterSeconds = KioskTemplates.DefaultPhotoAfterSeconds,
+    KioskFingerprintConfigDto? Fingerprint = null);
+
+/// <summary>
+/// Câu đồng ý lấy dấu vân tay hiện trên màn hình đồng ý riêng của kiosk (quyết định 130). Kiosk gửi lại
+/// <paramref name="ConsentVersion"/> khi lưu phiếu điểm chỉ.
+/// </summary>
+public sealed record KioskFingerprintConfigDto(string ConsentVersion, string ConsentTitle, IReadOnlyList<string> ConsentParagraphs);
 
 /// <summary>Một mẫu trên kiosk, kèm định nghĩa để hiện câu hỏi và nội dung phiếu.</summary>
 public sealed record KioskTemplateDto(Guid Id, string Code, string Name, TemplateDefinition Definition);
@@ -95,13 +106,31 @@ public sealed record KioskFormAnswers(Guid TemplateId, JsonObject? Data, Consent
 /// Người bệnh chọn "Không thay đổi" so với lần trước (quyết định 27): câu không trả lời lại được lấy theo phiếu đã hoàn tất gần
 /// nhất của cùng mẫu (máy chủ tự tìm lại, không nhận câu trả lời cũ từ kiosk).
 /// </param>
+/// <param name="Fingerprint">
+/// Người bệnh điểm chỉ thay chữ ký (quyết định 130). Có điểm chỉ thì không gửi <paramref name="Image"/> (chữ ký tay).
+/// </param>
 public sealed record KioskSubmitRequest(
     KioskIdentityRequest? Identity,
     string? PhoneNumber,
     IReadOnlyList<KioskFormAnswers>? Forms,
     string? Statement,
     string? Image,
-    bool KeepPrevious = false);
+    bool KeepPrevious = false,
+    KioskFingerprintRequest? Fingerprint = null);
+
+/// <summary>
+/// Điểm chỉ thay chữ ký trên kiosk (quyết định 130): ảnh PNG xám Base64 (có thể kèm tiền tố
+/// <c>data:image/png;base64,</c>), ngón tay đã dùng và phiên bản câu đồng ý người bệnh đã đọc.
+/// </summary>
+/// <param name="Finger">
+/// Tên ngón tay, là chuỗi JSON đúng từng chữ (phân biệt hoa thường) một trong mười tên của <see cref="FingerPosition"/>, ví
+/// dụ <c>RightIndex</c>. Máy chủ tự so tên (không dùng cách đọc enum chung của API, vốn nhận cả số, chữ thường và nhiều tên
+/// cách nhau dấu phẩy); giá trị khác, kể cả số hay sai kiểu, nhận lỗi của trường <c>fingerprint.finger</c>.
+/// </param>
+public sealed record KioskFingerprintRequest(
+    string? Image,
+    [property: JsonConverter(typeof(JsonValueTextConverter))] string? Finger,
+    string? ConsentVersion);
 
 public sealed record KioskSubmittedFormDto(Guid Id, string FormNo, string TemplateName, ConsentDecision? Decision);
 

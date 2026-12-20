@@ -146,13 +146,17 @@ internal sealed class ConsentSignatureConfiguration : IEntityTypeConfiguration<C
         builder.Property(s => s.Device).HasMaxLength(ConsentSignature.DeviceMaxLength);
         builder.Property(s => s.StepKey).HasMaxLength(ConsentSignature.StepKeyMaxLength).IsUnicode(false);
         builder.Property(s => s.Statement).HasMaxLength(ConsentSignature.StatementMaxLength);
+        // Quyết định 130: ngón tay và phiên bản câu đồng ý chỉ có khi người bệnh điểm chỉ (Method = Fingerprint).
+        builder.Property(s => s.Finger).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.FingerprintConsentVersion)
+            .HasMaxLength(ConsentSignature.FingerprintConsentVersionMaxLength).IsUnicode(false);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => s.FormId);
         // Mỗi bước xác nhận chỉ một lần trên một phiếu, kể cả khi hai người bấm cùng lúc.
         builder.HasIndex(s => new { s.FormId, s.StepKey }).IsUnique().HasFilter("[StepKey] IS NOT NULL");
     }
 
-    /// <summary>Ảnh chữ ký tay là dữ liệu cá nhân: lưu dạng bản mã (AES-256-GCM).</summary>
+    /// <summary>Ảnh chữ ký tay và ảnh điểm chỉ là dữ liệu cá nhân: lưu dạng bản mã (AES-256-GCM).</summary>
     public static void ConfigureEncryption(ModelBuilder modelBuilder, EncryptedBytesConverter encrypted) =>
         modelBuilder.Entity<ConsentSignature>().Property(s => s.ImagePng).HasColumnName("ImagePngEncrypted").IsUnicode(false)
             .HasConversion((ValueConverter)encrypted)

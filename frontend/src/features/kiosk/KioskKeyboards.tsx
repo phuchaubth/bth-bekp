@@ -88,6 +88,8 @@ interface TextKeyboardProps {
   /** Phím xanh cuối bàn phím, ví dụ "Ô tiếp ›" hoặc "Xong". */
   doneLabel?: string
   onDone?: () => void
+  /** Tạm khóa mọi phím (ví dụ đang lấy dấu vân tay, quyết định 130). */
+  disabled?: boolean
 }
 
 /**
@@ -102,6 +104,7 @@ export function TextKeyboard({
   maxLength,
   doneLabel,
   onDone,
+  disabled,
 }: TextKeyboardProps) {
   const [symbols, setSymbols] = useState(false)
   const set = (next: string) => onChange(maxLength ? Array.from(next).slice(0, maxLength).join('') : next)
@@ -167,6 +170,7 @@ export function TextKeyboard({
               className={`kiosk-key ${key.className ?? ''}`}
               aria-label={key.ariaLabel}
               style={key.span ? { gridColumn: `span ${key.span}` } : undefined}
+              disabled={disabled}
               onClick={key.onPress}
             >
               {key.label}

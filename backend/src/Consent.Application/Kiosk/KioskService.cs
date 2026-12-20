@@ -28,8 +28,12 @@ namespace Consent.Application.Kiosk;
 /// <item>Người bệnh trả lời câu hỏi của các mẫu kiosk (quản trị chọn), ký một lần cho cả bộ.</item>
 /// <item>Nộp: máy chủ nhận diện lại (không giữ trạng thái giữa các bước), tạo/bổ sung hồ sơ (chỉ điền ô còn trống), lập
 /// bộ phiếu, trình ký và ghi chữ ký người bệnh trong một lần lưu. Phiếu chờ nhân viên đối chiếu rồi xác nhận cả bộ.</item>
+/// <item>Điểm chỉ thay chữ ký (quyết định 130, khi <see cref="KioskFingerprintOptions.Enabled"/>): người bệnh đọc và đồng ý
+/// câu đồng ý có phiên bản (<see cref="FingerprintConsentTexts"/>), kiosk gửi ảnh xám một ngón tay thay ảnh chữ ký; cả bộ
+/// dùng chung một ảnh như chữ ký tay.</item>
 /// </list>
-/// Nhật ký ghi cách nhận diện và kết quả, không ghi mã y tế hay số CCCD.
+/// Nhật ký ghi cách nhận diện và kết quả, không ghi mã y tế hay số CCCD (điểm chỉ chỉ ghi ngón tay và phiên bản câu đồng
+/// ý, không bao giờ ghi ảnh).
 /// </summary>
 public sealed class KioskService(
     IUserRepository users,
@@ -47,7 +51,8 @@ public sealed class KioskService(
     IRequestContext requestContext,
     IOptions<HisOptions> sourceTimeouts,
     IValidator<PatientRequest> patientValidator,
-    FormInheritanceService inheritance)
+    FormInheritanceService inheritance,
+    IOptions<KioskFingerprintOptions> fingerprintOptions)
 {
     public const string PhoneNumberField = "phoneNumber";
 
@@ -66,6 +71,16 @@ public sealed class KioskService(
     private static readonly Error NeedsStaff = Error.BusinessRule(
         "kiosk.needs_staff", "Hồ sơ của ông/bà cần nhân viên kiểm tra. Mời ông/bà đến quầy tiếp đón.");
 
+    private static readonly Error FingerprintDisabled = Error.BusinessRule(
+        "kiosk.fingerprint_disabled", "Kiosk chưa bật điểm chỉ. Vui lòng ký tay.");
+
+    private static readonly Error FingerprintConsentOutdated = Error.BusinessRule(
+        "kiosk.fingerprint_consent_outdated", "Nội dung đồng ý đã thay đổi. Vui lòng đọc lại và đồng ý.");
+
+    /// <summary>Mười tên ngón tay API nhận (quyết định 130), so đúng từng chữ, phân biệt hoa thường: <c>RightThumb</c>…</summary>
+    private static readonly Dictionary<string, FingerPosition> FingerNames =
+        Enum.GetValues<FingerPosition>().ToDictionary(finger => finger.ToString(), StringComparer.Ordinal);
+
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
 
     /// <summary>Khoa của máy kiosk và các mẫu người bệnh tự làm (theo thứ tự quản trị chọn).</summary>
@@ -78,12 +93,16 @@ public sealed class KioskService(
         }
 
         var prepared = await LoadTemplatesAsync(department.Id, cancellationToken).ConfigureAwait(false);
+        var consent = FingerprintConsentTexts.Current;
         return new KioskConfigDto(
             department.Name,
             prepared.Count > 0,
             [.. prepared.Select(p => new KioskTemplateDto(p.Template.Id, p.Template.Code, p.Template.Name, p.Definition))],
             KioskTemplates.MergeStatement(prepared.Select(p => p.Definition)),
-            await KioskTemplates.ReadPhotoAfterSecondsAsync(settings, cancellationToken).ConfigureAwait(false));
+            await KioskTemplates.ReadPhotoAfterSecondsAsync(settings, cancellationToken).ConfigureAwait(false),
+            fingerprintOptions.Value.Enabled
+                ? new KioskFingerprintConfigDto(consent.Version, consent.Title, consent.Paragraphs)
+                : null);
     }
 
     /// <summary>Nhận diện người bệnh để hiện màn hình "Đây có phải thông tin của ông/bà?" (chưa ghi gì vào hồ sơ).</summary>
@@ -184,6 +203,19 @@ public sealed class KioskService(
             return Error.ValidationField("statement", $"Lời xác nhận tối đa {ConsentSignature.StatementMaxLength} ký tự.");
         }
 
+        // Điểm chỉ (quyết định 130): kiểm tra trước khi tra cứu hồ sơ, để yêu cầu sai không tính vào số lần tra cứu sai.
+        FingerprintMark? fingerprint = null;
+        if (request.Fingerprint is { } fingerprintRequest)
+        {
+            var mark = CheckFingerprint(fingerprintRequest, request.Image);
+            if (mark.IsFailure)
+            {
+                return mark.Error!;
+            }
+
+            fingerprint = mark.Value;
+        }
+
         var resolved = await ResolveAsync(request.Identity, audit: false, cancellationToken).ConfigureAwait(false);
         if (resolved.IsFailure)
         {
@@ -277,7 +309,10 @@ public sealed class KioskService(
             return Error.ValidationField("statement", $"Vui lòng chọn hoặc ghi lời xác nhận{example}.");
         }
 
-        var signaturePng = ConsentSigningService.NormalizeSignature(request.Image);
+        // Ảnh điểm chỉ giữ nguyên điểm ảnh xám (không cắt, không tô màu); ảnh chữ ký tay được cắt sát nét như trước.
+        var signaturePng = fingerprint is null
+            ? ConsentSigningService.NormalizeSignature(request.Image)
+            : FingerprintImage.Normalize(request.Fingerprint!.Image);
         if (signaturePng.IsFailure)
         {
             return signaturePng.Error!;
@@ -299,15 +334,26 @@ public sealed class KioskService(
                 bundleId: bundleId, kioskIdentity: identity.Method);
             form.Submit(dataJson, snapshot, now);
             form.StartSigning(sessionId, now);
-            form.SignByPatient(
-                sessionId,
-                decision,
-                patient.FullName,
-                signaturePng.Value,
-                requestContext.UserAgent,
-                kioskUser.Id,
-                now,
-                item.Definition.Signatures?.Statement is not null ? statement : null);
+            var formStatement = item.Definition.Signatures?.Statement is not null ? statement : null;
+            if (fingerprint is null)
+            {
+                form.SignByPatient(
+                    sessionId, decision, patient.FullName, signaturePng.Value, requestContext.UserAgent, kioskUser.Id, now, formStatement);
+            }
+            else
+            {
+                form.SignByPatient(
+                    sessionId,
+                    decision,
+                    patient.FullName,
+                    signaturePng.Value,
+                    fingerprint,
+                    requestContext.UserAgent,
+                    kioskUser.Id,
+                    now,
+                    formStatement);
+            }
+
             forms.Add(form);
             created.Add(form);
             if (inheritedFrom is not null)
@@ -319,24 +365,28 @@ public sealed class KioskService(
         List<string> formNos = [.. created.Select(f => f.FormNo)];
         foreach (var form in created)
         {
-            AddAudit(
-                AuditActions.ConsentFormPatientSigned,
-                nameof(ConsentForm),
-                form.Id.ToString(),
-                new { decision = form.Decision?.ToString(), signer = "Patient", bundle = bundleId, kiosk = identity.Method.ToString(), signedTogether = formNos });
+            var decisionText = form.Decision?.ToString();
+            var kiosk = identity.Method.ToString();
+            // Phiếu ký tay giữ nguyên nội dung nhật ký như trước; điểm chỉ ghi thêm ngón tay và phiên bản câu đồng ý (không ghi ảnh).
+            object signed = fingerprint is null
+                ? new { decision = decisionText, signer = "Patient", bundle = bundleId, kiosk, signedTogether = formNos }
+                : new
+                {
+                    decision = decisionText,
+                    signer = "Patient",
+                    bundle = bundleId,
+                    kiosk,
+                    signedTogether = formNos,
+                    fingerprint = new { finger = fingerprint.Finger.ToString(), consentVersion = fingerprint.ConsentVersion },
+                };
+            AddAudit(AuditActions.ConsentFormPatientSigned, nameof(ConsentForm), form.Id.ToString(), signed);
         }
 
-        AddAudit(
-            AuditActions.KioskSubmitted,
-            nameof(Patient),
-            patient.Id.ToString(),
-            new
-            {
-                method = identity.Method.ToString(),
-                forms = created.Count,
-                bundle = bundleId,
-                inherited = filled.Where(f => f.InheritedFrom is not null).Select(f => f.InheritedFrom).ToList(),
-            });
+        var inherited = filled.Where(f => f.InheritedFrom is not null).Select(f => f.InheritedFrom).ToList();
+        object submitted = fingerprint is null
+            ? new { method = identity.Method.ToString(), forms = created.Count, bundle = bundleId, inherited }
+            : new { method = identity.Method.ToString(), forms = created.Count, bundle = bundleId, inherited, fingerprint = true };
+        AddAudit(AuditActions.KioskSubmitted, nameof(Patient), patient.Id.ToString(), submitted);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return new KioskSubmitResultDto(
@@ -753,6 +803,34 @@ public sealed class KioskService(
                 sources.Add(source);
             }
         }
+    }
+
+    /// <summary>
+    /// Kiểm tra phần điểm chỉ không cần tra cứu (quyết định 130), theo thứ tự: không gửi kèm chữ ký tay, máy chủ đã bật điểm
+    /// chỉ, ngón tay hợp lệ, câu đồng ý đúng phiên bản đang dùng. Ảnh được kiểm tra sau, ở chỗ kiểm tra ảnh chữ ký.
+    /// </summary>
+    private Result<FingerprintMark> CheckFingerprint(KioskFingerprintRequest fingerprint, string? image)
+    {
+        if (!string.IsNullOrWhiteSpace(image))
+        {
+            return Error.ValidationField("image", "Chỉ gửi chữ ký hoặc điểm chỉ, không gửi cả hai.");
+        }
+
+        if (!fingerprintOptions.Value.Enabled)
+        {
+            return FingerprintDisabled;
+        }
+
+        // Chỉ nhận đúng một trong mười tên (không nhận số, chữ thường hay nhiều tên cách nhau dấu phẩy như cách đọc enum chung).
+        if (fingerprint.Finger is not { } name || !FingerNames.TryGetValue(name, out var finger))
+        {
+            return Error.ValidationField("fingerprint.finger", "Ngón tay không hợp lệ.");
+        }
+
+        var current = FingerprintConsentTexts.Current.Version;
+        return string.Equals(fingerprint.ConsentVersion, current, StringComparison.Ordinal)
+            ? new FingerprintMark(finger, current)
+            : FingerprintConsentOutdated;
     }
 
     private void AddAudit(string action, string entityType, string? entityId, object details)

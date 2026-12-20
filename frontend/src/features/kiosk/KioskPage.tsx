@@ -6,8 +6,10 @@ import type { ConsentDecision } from '../../api/consentForms'
 import { useKioskConfig, type KioskIdentity, type KioskIdentityRequest, type KioskSubmitResult } from '../../api/kiosk'
 import { useAuth } from '../../auth/authContext'
 import { DoneScreen, PreviousAnswersScreen, QuestionScreen, SignScreen } from './AnswerScreens'
+import { helperPermissionGranted, isWindowsDesktop } from './fingerprintHelper'
 import { ConfirmScreen, LookupScreen, ManualScreen, ScanScreen, StartScreen, type IdentifyMethod } from './IdentifyScreens'
 import { KioskCameraSetting } from './KioskCameraSetting'
+import { KioskFingerprintStatus } from './KioskFingerprintStatus'
 import {
   closeDeviceKeyboard,
   DeviceKeyboardProvider,
@@ -38,6 +40,8 @@ interface Visit {
   /** Quyết định 27: người bệnh chọn giữ câu trả lời của phiếu lần trước (null: chưa hỏi hoặc không có phiếu lần trước). */
   keepPrevious: boolean | null
   result: KioskSubmitResult | null
+  /** Quyết định 130: máy đọc vân tay lỗi hoặc máy chủ chưa bật điểm chỉ trong lượt này: không mời điểm chỉ nữa, chỉ ký tay. */
+  fingerprintOff: boolean
 }
 
 const EMPTY_VISIT: Visit = {
@@ -49,6 +53,7 @@ const EMPTY_VISIT: Visit = {
   questionIndex: 0,
   keepPrevious: null,
   result: null,
+  fingerprintOff: false,
 }
 
 const hasPrevious = (identity: KioskIdentity | null) => (identity?.inherited?.length ?? 0) > 0
@@ -70,8 +75,8 @@ const today = () => new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-
 /**
  * Kiosk cho người bệnh tự làm phiếu (quyết định 24), màn hình 32 inch dọc: nhận diện (quét CCCD, nhập mã y tế/CCCD kèm
  * ngày sinh, hoặc tự khai) → trả lời từng câu → ký một lần cho cả bộ → mời đến quầy. Máy dùng tài khoản vai trò Kiosk;
- * nhân viên giữ logo 3 giây để chọn camera quét thẻ (quyết định 123), chọn bàn phím (quyết định 128) hoặc đăng xuất máy.
- * Kiosk là điện thoại, máy tính bảng thì người bệnh gõ bằng bàn phím của máy (quyết định 128).
+ * nhân viên giữ logo 3 giây để chọn camera quét thẻ (quyết định 123), chọn bàn phím (quyết định 128), kiểm tra máy đọc vân tay
+ * (quyết định 130) hoặc đăng xuất máy. Kiosk là điện thoại, máy tính bảng thì người bệnh gõ bằng bàn phím của máy (quyết định 128).
  */
 export function KioskPage() {
   const config = useKioskConfig()
@@ -98,6 +103,16 @@ export function KioskPage() {
     visitAbort.current = null
   }, [])
   useEffect(() => endVisit, [endVisit])
+  // Trình duyệt đã cho phép trang kết nối chính máy kiosk (127.0.0.1) chưa (quyết định 130): hỏi khi bắt đầu mỗi lượt người bệnh,
+  // chỉ khi máy chủ bật điểm chỉ và máy là kiosk Windows; chỉ hỏi trạng thái quyền, không bao giờ hiện hộp hỏi quyền. Giữ câu trả
+  // lời mới nhất (null: chưa biết) để màn hình ký quyết định cỡ khung ký ngay khi mở, không chờ chương trình điểm chỉ.
+  const [loopbackGranted, setLoopbackGranted] = useState<boolean | null>(null)
+  const startVisit = (method: IdentifyMethod) => {
+    if (config.data?.fingerprint && isWindowsDesktop()) {
+      void helperPermissionGranted().then(setLoopbackGranted)
+    }
+    setStep(method)
+  }
 
   const restart = useCallback(() => {
     endVisit()
@@ -192,7 +207,7 @@ export function KioskPage() {
       </main>
     )
   } else if (shown === 'start') {
-    content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
+    content = <StartScreen config={config.data} onChoose={startVisit} />
   } else if (shown === 'scan') {
     content = (
       <ScanScreen
@@ -270,12 +285,15 @@ export function KioskPage() {
           setStep('done')
         }}
         onBusyChange={setSaving}
+        fingerprintOff={visit.fingerprintOff}
+        loopbackGranted={loopbackGranted}
+        onFingerprintOff={() => setVisit((v) => ({ ...v, fingerprintOff: true }))}
       />
     )
   } else if (shown === 'done' && visit.result) {
     content = <DoneScreen result={visit.result} onRestart={restart} />
   } else {
-    content = <StartScreen config={config.data} onChoose={(method) => setStep(method)} />
+    content = <StartScreen config={config.data} onChoose={startVisit} />
   }
 
   // Kiosk không dùng menu chuột phải của trình duyệt. Windows cảm ứng mở menu đó khi nhấc ngón sau lúc giữ lâu, đúng chỗ ngón nhấc:
@@ -338,6 +356,8 @@ export function KioskPage() {
                   setKeyboardChoice(choice)
                 }}
               />
+              {/* Chỉ hiện khi máy chủ đã bật điểm chỉ: chưa bật thì hộp nhân viên giữ nguyên như trước quyết định 130. */}
+              {config.data?.fingerprint ? <KioskFingerprintStatus enabled /> : null}
               <Typography.Paragraph>
                 Đăng xuất máy kiosk: sau khi đăng xuất, cần đăng nhập lại tài khoản kiosk thì người bệnh mới dùng tiếp được.
               </Typography.Paragraph>

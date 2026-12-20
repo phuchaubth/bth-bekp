@@ -1206,6 +1206,9 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     {
         /// <summary>Lời xác nhận người ký ghi khi ký (ví dụ "Tôi đã nghe, hiểu và đồng ý"), in ngay trên chữ ký.</summary>
         public string? Statement { get; init; }
+
+        /// <summary>Ảnh là ảnh điểm chỉ (quyết định 130): in nguyên màu xám, không tô màu, không ghép khung chữ ký.</summary>
+        public bool IsFingerprint { get; init; }
     }
 
     /// <summary>
@@ -1240,6 +1243,16 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 
     /// <summary>Ghi chú dưới tên ô ký; mẫu song ngữ thêm dòng tiếng Anh như bản giấy ("(Signature and full name)").</summary>
     private static string Hint(string vietnamese, string english, bool bilingual) => bilingual ? $"{vietnamese}\n{english}" : vietnamese;
+
+    /// <summary>Gạch nối không ngắt dòng (U+2011, có trong phông Tinos): MigraDoc xuống dòng được sau "-" nhưng không sau ký tự này.</summary>
+    private const char NonBreakingHyphen = '\u2011';
+
+    /// <summary>
+    /// Dòng "Ký chung một lần cho N phiếu: PDT-2026-000101, …" ("Điểm chỉ chung một lần cho …") chỉ xuống dòng ở dấu cách, không
+    /// cắt đôi một số phiếu ("PDT-2026-" / "000101") khi ô ký hẹp: gạch nối trong số phiếu in bằng gạch nối không ngắt dòng.
+    /// Chỉ đổi chữ in trên PDF; số phiếu ở API, nhật ký và giao diện giữ nguyên.
+    /// </summary>
+    private static string KeepFormNumbersWhole(string signedTogether) => signedTogether.Replace('-', NonBreakingHyphen);
 
     /// <param name="keepHint">
     /// Ghi chú của mẫu giữ nguyên sau khi xác nhận (<c>paperHints</c>, ví dụ "đã đối chiếu thông tin trên giấy tờ tùy thân"
@@ -1313,12 +1326,22 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                 : document.Patient.FullName;
             if (document.PatientSignature is { } signed)
             {
-                patientLines.Add(english
-                    ? $"Signed at {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}"
-                    : $"Ký lúc {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}");
+                if (signed.Finger is { } finger)
+                {
+                    // Quyết định 130: người bệnh điểm chỉ thay chữ ký: ghi ngón tay và thời điểm, không in "Ký lúc".
+                    patientLines.Add(english ? EnglishLabels.FingerprintLine(finger) : VietnameseLabels.FingerprintLine(finger));
+                    patientLines.Add(english ? EnglishLabels.FingerprintTime(signed.SignedAt) : VietnameseLabels.FingerprintTime(signed.SignedAt));
+                }
+                else
+                {
+                    patientLines.Add(english
+                        ? $"Signed at {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}"
+                        : $"Ký lúc {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}");
+                }
+
                 if (signed.SignedTogether is { Length: > 0 } together)
                 {
-                    patientLines.Add(together);
+                    patientLines.Add(KeepFormNumbersWhole(together));
                 }
             }
 
@@ -1331,6 +1354,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                     new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
                     {
                         Statement = document.PatientSignature?.Statement,
+                        IsFingerprint = document.PatientSignature?.Finger is not null,
                     },
                     document.PatientSignature?.SignedAt),
             };
@@ -1540,8 +1564,18 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             AddSignatureCell(roles.Cells[c], slot.Role, slot.Hint, slot.Statement, signing.PlainTitles, signing.PaperHints, signing.BoldTitles);
             if (slot.ImagePng is { } image)
             {
-                // Ảnh lưu là ảnh xám; in bằng màu mực xanh (cả chữ ký cũ vẽ mực đen), trong khung nếu có.
-                if (frame?.Compose(image) is { } framed)
+                // Ảnh lưu là ảnh xám; chữ ký in bằng màu mực xanh (cả chữ ký cũ vẽ mực đen), trong khung nếu có. Ảnh điểm chỉ
+                // (quyết định 130) in nguyên ảnh xám của máy đọc, vừa đúng chỗ một chữ ký chiếm (dòng ký không cao thêm):
+                // 70 × 12 mm, hoặc rộng 48 mm × cao bằng khung khi mẫu có khung chữ ký (không in khung).
+                if (slot.IsFingerprint)
+                {
+                    AddFingerprintImage(
+                        space.Cells[c],
+                        image,
+                        frame is not null ? FramedSignatureWidthMm : SignatureImageMaxWidthMm,
+                        frame is not null ? FramedSignatureWidthMm * frame.Height / frame.Width : SignatureImageMaxHeightMm);
+                }
+                else if (frame?.Compose(image) is { } framed)
                 {
                     AddFramedSignature(space.Cells[c], framed, frame);
                 }
@@ -1634,14 +1668,29 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         image.Height = Unit.FromMillimeter(FramedSignatureWidthMm * frame.Height / frame.Width);
     }
 
+    /// <summary>Chỗ in ảnh chữ ký tay khi không có khung (mm).</summary>
+    private const double SignatureImageMaxWidthMm = 70;
+
+    private const double SignatureImageMaxHeightMm = 12;
+
     /// <summary>Ảnh chữ ký tay khi không có khung, thu vừa 70 × 12 mm, giữ đúng tỉ lệ.</summary>
-    private static void AddSignatureImage(Cell cell, byte[] png)
+    private static void AddSignatureImage(Cell cell, byte[] png) =>
+        AddFittedImage(cell, png, SignatureImageMaxWidthMm, SignatureImageMaxHeightMm);
+
+    /// <summary>
+    /// Ảnh điểm chỉ (quyết định 130): nhúng nguyên ảnh xám đã kiểm tra (không tô màu, không ghép khung, không cắt), thu vừa
+    /// ô <paramref name="maxWidthMm"/> × <paramref name="maxHeightMm"/> giữ đúng tỉ lệ, đặt giữa ô. File PDF giữ đủ điểm ảnh
+    /// của máy đọc để phóng to khi xem (ảnh 300 × 400 in khoảng 9 × 12 mm).
+    /// </summary>
+    private static void AddFingerprintImage(Cell cell, byte[] png, double maxWidthMm, double maxHeightMm) =>
+        AddFittedImage(cell, png, maxWidthMm, maxHeightMm);
+
+    /// <summary>Ảnh PNG đặt giữa ô, thu vừa <paramref name="maxWidthMm"/> × <paramref name="maxHeightMm"/>, giữ đúng tỉ lệ.</summary>
+    private static void AddFittedImage(Cell cell, byte[] png, double maxWidthMm, double maxHeightMm)
     {
-        const double MaxWidthMm = 70;
-        const double MaxHeightMm = 12;
         var width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4));
         var height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4));
-        var scale = Math.Min(MaxWidthMm / width, MaxHeightMm / height);
+        var scale = Math.Min(maxWidthMm / width, maxHeightMm / height);
         var paragraph = cell.AddParagraph();
         paragraph.Format.Alignment = ParagraphAlignment.Center;
         var image = paragraph.AddImage("base64:" + Convert.ToBase64String(png));

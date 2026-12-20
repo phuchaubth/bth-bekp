@@ -190,6 +190,38 @@ public sealed class ConsentFormServiceTests
         Assert.Equal(0, filteredToKkb.TotalCount);
     }
 
+    /// <summary>
+    /// Quyết định 130: PDF in số phiếu ở dòng "Ký chung một lần cho N phiếu: …" bằng gạch nối không ngắt dòng U+2011. Số phiếu chép
+    /// từ đó vào ô tìm kiếm (hay gõ bằng gạch ngang, dấu trừ, gạch toàn khổ) vẫn ra đúng phiếu đó.
+    /// </summary>
+    [Theory]
+    [InlineData("PDT-2026-000008")]
+    [InlineData("PDT\u20102026\u2010000008")]
+    [InlineData("PDT\u20112026\u2011000008")]
+    [InlineData("PDT\u20122026\u2012000008")]
+    [InlineData("PDT\u20132026\u2013000008")]
+    [InlineData("PDT\u20142026\u2014000008")]
+    [InlineData("PDT\u20152026\u2015000008")]
+    [InlineData("PDT\u22122026\u2212000008")]
+    [InlineData("PDT\uFE632026\uFE63000008")]
+    [InlineData("PDT\uFF0D2026\uFF0D000008")]
+    [InlineData(" PDT\u20112026\u2013000008 ")]
+    public async Task Search_FormNumberWithAnyKindOfDash_FindsThatForm(string keyword)
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb);
+        var created = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            created.Add((await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).Value.Id);
+        }
+
+        var found = await s.Service.SearchAsync(new ConsentFormQuery(Keyword: keyword), CancellationToken.None);
+
+        Assert.Equal("PDT-2026-000008", s.Ctx.Store.ConsentForms.Single(f => f.Id == created[^1]).FormNo);
+        Assert.Equal([created[^1]], found.Items.Select(i => i.Id));
+    }
+
     [Fact]
     public async Task Submit_Incomplete_ReturnsFieldErrors_AndStaysDraft()
     {

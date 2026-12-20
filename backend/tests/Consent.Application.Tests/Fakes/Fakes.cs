@@ -1,4 +1,5 @@
 using Consent.Domain.Attendance;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -744,7 +745,23 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
         .Where(f => query.TemplateId is null || f.TemplateId == query.TemplateId)
         .Where(f => query.DepartmentId is null || f.DepartmentId == query.DepartmentId)
         .Where(f => query.FromUtc is null || f.CreatedAtUtc >= query.FromUtc)
-        .Where(f => query.ToUtc is null || f.CreatedAtUtc < query.ToUtc);
+        .Where(f => query.ToUtc is null || f.CreatedAtUtc < query.ToUtc)
+        .Where(f => query.Keyword is not { } keyword || MatchesKeyword(store, f, keyword));
+
+    /// <summary>
+    /// Từ khóa như bản SQL (ConsentFormFilters): một phần số phiếu, đúng mã người bệnh, đúng số CCCD, hoặc mọi chữ của từ khóa có
+    /// trong họ tên (không phân biệt hoa thường, dấu).
+    /// </summary>
+    private static bool MatchesKeyword(InMemoryStore store, ConsentForm form, string keyword)
+    {
+        var patient = store.Patients.Single(p => p.Id == form.PatientId);
+        return form.FormNo.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+            || patient.PatientCode == keyword
+            || patient.CitizenId == keyword
+            || keyword.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word =>
+                CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+                    patient.FullName, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
+    }
 }
 
 /// <summary>

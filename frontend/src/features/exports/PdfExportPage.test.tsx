@@ -290,6 +290,17 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     ])
   })
 
+  it('nhắc PDF xuất ra có thể có ảnh điểm chỉ của người bệnh, chỉ lưu vào thư mục đã phân quyền (quyết định 130)', async () => {
+    mockApi(pageRoutes(reporterSession(), list([await item(1)])))
+    renderApp('/xuat-pdf')
+
+    expect(
+      await screen.findByText(
+        'PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('đóng hộp chọn thư mục: không xuất gì', async () => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     picker.showDirectoryPicker = vi.fn(async () => {

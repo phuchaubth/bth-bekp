@@ -15,7 +15,7 @@ using Consent.Tests.Samples;
 
 namespace Consent.Infrastructure.Tests;
 
-public sealed class ConsentPdfRendererTests
+public sealed partial class ConsentPdfRendererTests
 {
     private static readonly ConsentPatientInfo Patient = new(
         Guid.NewGuid(), "Phạm Thị Dung (giả lập)", new DateOnly(1988, 4, 5), Gender.Female, "036188000125", "0900000125",

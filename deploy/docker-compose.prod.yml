@@ -31,6 +31,8 @@ services:
       # Tên máy chủ người dùng truy cập (chống Host header injection). Bắt buộc: tên miền của phần mềm, ví dụ phieudongthuan.benhvien.example (tên giả)
       AllowedHosts: ${ALLOWED_HOSTS:?Đặt ALLOWED_HOSTS bằng tên miền của phần mềm}
       Storage__DocumentsPath: /app/storage/documents
+      # Điểm chỉ thay chữ ký tại kiosk Windows (quyết định 130, docs/trien-khai.md mục 5.56): tắt sẵn; chỉ nhận true hoặc false.
+      Kiosk__Fingerprint__Enabled: ${KIOSK_FINGERPRINT_ENABLED:-false}
     volumes:
       # Thư mục PDF đã ký: SAO LƯU CÙNG CSDL. Có thể trỏ tới thư mục trên ổ đĩa/thư mục mạng của máy chủ.
       - ${DOCUMENTS_PATH:-consent-documents}:/app/storage

@@ -2,12 +2,16 @@ import { vi } from 'vitest'
 
 export interface ApiCall {
   method: string
+  /** Gốc địa chỉ được gọi: API của trang (`http://localhost`) hay chương trình điểm chỉ trên máy kiosk (quyết định 130). */
+  origin: string
   path: string
   search: string
   body: unknown
   headers: Record<string, string>
   /** Tín hiệu hủy của yêu cầu (để kiểm tra trang hủy yêu cầu đang chạy khi rời trang). */
   signal?: AbortSignal
+  /** Có gửi cookie hay không (`credentials` của fetch). */
+  credentials?: RequestCredentials
 }
 
 type Handler = (call: ApiCall) => unknown
@@ -38,11 +42,13 @@ export function mockApi(routes: Record<string, Handler | object>) {
     const method = (init?.method ?? 'GET').toUpperCase()
     const call: ApiCall = {
       method,
+      origin: url.origin,
       path: url.pathname,
       search: url.search,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       headers: { ...(init?.headers as Record<string, string> | undefined) },
       signal: init?.signal ?? undefined,
+      credentials: init?.credentials,
     }
     calls.push(call)
 

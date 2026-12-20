@@ -187,7 +187,7 @@ public sealed class PdfWatermarkTests
     }
 
     /// <summary>Bảng mã → chữ của CMap <c>ToUnicode</c> (mục <c>bfchar</c> và <c>bfrange</c>).</summary>
-    private static Dictionary<int, string> ReadCMap(string cmap)
+    internal static Dictionary<int, string> ReadCMap(string cmap)
     {
         var map = new Dictionary<int, string>();
         foreach (Match block in Regex.Matches(cmap, @"beginbfchar(.*?)endbfchar", RegexOptions.Singleline))

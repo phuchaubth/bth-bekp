@@ -21,7 +21,7 @@ Số hóa việc lập, ký và lưu trữ các phiếu đồng thuận/cam kế
 |---|---|
 | 3 loại phiếu: **Cam kết sử dụng dịch vụ khám (DV/BHYT)**, **Phiếu cung cấp thông tin**, **Phiếu khảo sát nguy cơ té ngã** | Phiếu đồng thuận chuyên môn: phẫu thuật, thủ thuật, gây mê, truyền máu… |
 | Quét QR CCCD, tra cứu HIS FPT eHospital (chỉ đọc) | Ghi ngược phiếu/PDF vào HIS/EMR |
-| Ký số VNPT SmartCA cho người bệnh, người ký thay, người chứng kiến và nhân viên bệnh viện; ký tay là phương án dự phòng | Ký không cần xác nhận trên app (SmartCA TH), chữ ký sinh trắc học |
+| Ký số VNPT SmartCA cho người bệnh, người ký thay, người chứng kiến và nhân viên bệnh viện; ký tay là phương án dự phòng. **Điểm chỉ thay chữ ký tại kiosk Windows** (quyết định 130, tắt sẵn): chỉ lưu một ảnh dấu vân tay để in vào ô ký, không trích mẫu, không đối chiếu, không nhận dạng ([ADR-031](kien-truc.md#adr-031-điểm-chỉ-tại-kiosk-windows-qua-chương-trình-cục-bộ-127001)) | Ký không cần xác nhận trên app (SmartCA TH), chữ ký sinh trắc học (dữ liệu nét ký, mẫu vân tay, đối chiếu vân tay để xác thực người ký) |
 | Tài khoản nội bộ, phân quyền theo vai trò và khoa | Đăng nhập một lần (SSO/AD) |
 | Xuất Excel/CSV, báo cáo, nhật ký audit | Ứng dụng di động riêng |
 

@@ -7,6 +7,7 @@ import {
   consentFormsApi,
   decisionLabels,
   encountersSwitchedOff,
+  fingerprintText,
   signerRoleLabels,
   useEncounterList,
   type ConsentFormDetail,
@@ -357,13 +358,13 @@ export function FormHistory({ form }: { form: ConsentFormDetail }) {
   }
   for (const signature of form.signatures) {
     events.push(
-      signature.method === 'Handwritten'
+      signature.method === 'Handwritten' || signature.method === 'Fingerprint'
         ? {
             at: signature.signedAtUtc,
             color: 'blue',
-            text: `${signature.signerName} (${signerRoleLabels[signature.role].toLowerCase()}) ký tay trên điện thoại${
-              form.decision ? ` – ${decisionLabels[form.decision]}` : ''
-            }`,
+            text: `${signature.signerName} (${signerRoleLabels[signature.role].toLowerCase()}) ${
+              signature.method === 'Fingerprint' ? fingerprintText(signature) : 'ký tay trên điện thoại'
+            }${form.decision ? ` – ${decisionLabels[form.decision]}` : ''}`,
             statement: signature.statement,
           }
         : {

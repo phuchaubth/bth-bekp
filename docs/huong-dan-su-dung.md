@@ -936,6 +936,14 @@ Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
 3. Ký vào khung.
 4. Chạm **Ký xác nhận cho cả … phiếu** (một phiếu thì nút là **Ký xác nhận**).
 
+**Điểm chỉ thay chữ ký** (quyết định 130): kiosk Windows đã cài máy đọc vân tay có thêm nút **Điểm chỉ thay chữ ký** dưới khung ký (nút chỉ hiện khi kiosk kiểm tra thấy máy đọc sẵn sàng; không có nút thì người bệnh ký tay như trên). Kiosk màn hình ngang đã cài điểm chỉ thì khung ký thấp hơn để thấy nút mà không cuộn; người bệnh đang tự nhập lời xác nhận bằng bàn phím của kiosk thì phải cuộn xuống mới thấy khung ký và nút, chọn một lời gợi ý là bàn phím đóng lại. Người bệnh không ký được, hoặc quen điểm chỉ, chạm nút này (nét đã ký trong khung bị bỏ):
+
+1. Màn hình **Đồng ý lấy dấu vân tay để điểm chỉ**: đọc các điều ghi trên màn hình (ảnh dấu vân tay chỉ để in vào ô ký các phiếu hôm nay, lưu mã hóa, không dùng để nhận dạng; điểm chỉ là tự nguyện) rồi chạm **Tôi đồng ý**. Không muốn điểm chỉ thì chạm **Ký tay thay** để quay lại khung ký. Nội dung đồng ý hiện là bản nháp chờ pháp chế duyệt.
+2. Màn hình **Điểm chỉ cho các phiếu**: chọn lời xác nhận như khi ký tay. Đặt ngón tay ghi trên màn hình (mặc định **ngón trỏ phải**) lên mặt kính của máy đọc rồi chạm **Lấy dấu**; máy chờ ngón tay tối đa 15 giây (*Đang chờ ngón tay…*). Dấu vân tay hiện trên màn hình để xem lại; chưa rõ thì chạm **Lấy lại**. Muốn dùng ngón khác: chạm **Dùng ngón khác**, chọn ngón ở **Tay phải** hoặc **Tay trái** (cái, trỏ, giữa, áp út, út); đổi ngón thì dấu vừa lấy bị bỏ, lấy dấu lại.
+3. Chạm **Xác nhận bằng điểm chỉ cho cả … phiếu** (một phiếu thì nút là **Xác nhận bằng điểm chỉ**). Trước khi xác nhận, lúc nào cũng chạm được **Ký tay thay** để quay về ký tên.
+
+Phiếu in ra có ảnh dấu vân tay (màu xám) trong ô ký; dưới họ tên ghi *Điểm chỉ (ngón trỏ phải)* (hoặc ngón đã dùng) và giờ; bộ nhiều phiếu ghi *Điểm chỉ chung một lần cho … phiếu*. Trang chi tiết phiếu ghi *điểm chỉ tại kiosk (ngón trỏ phải)*. Dấu vân tay chỉ để in vào phiếu, không dùng để nhận dạng người bệnh: nhân viên vẫn đối chiếu giấy tờ khi xác nhận như phiếu ký tay.
+
 Màn hình báo **Ông/bà đã ký xong … phiếu** và mời đến **quầy tiếp đón** để nhân viên kiểm tra và xác nhận. Màn hình hiện tên người bệnh, mã y tế (nếu có) và số phiếu. Sau 15 giây, máy tự về trang đầu và xóa thông tin khỏi màn hình. Muốn thay đổi nội dung, người bệnh báo nhân viên tại quầy.
 
 <p>
@@ -958,6 +966,16 @@ Lưu ý về kiosk:
   - Họ tên, địa chỉ, họ tên người nhà: gõ chữ thường cũng được; xong ô, máy viết hoa chữ đầu mỗi từ và bỏ dấu cách thừa. Mã (như số thẻ BHYT) tự viết hoa; gõ theo nhóm có dấu cách cũng được, xong câu máy bỏ dấu cách.
   - Ô nhập tắt gợi ý từ, tự sửa chữ và tự điền, để người sau không thấy thông tin người trước. Bộ phận CNTT tắt thêm mục học từ, gợi ý cá nhân hóa trong cài đặt bàn phím của máy (hướng dẫn triển khai, mục 9b).
 - Nhập mã/CCCD kèm ngày sinh sai **5 lần** thì máy tạm khóa tra cứu **5 phút**. Trong lúc này, quét thẻ cũng phải chờ. Người bệnh vẫn chọn **Nhập thông tin** (không kèm số CCCD) được, hoặc đến quầy tiếp đón. Quản trị mở khóa sớm được: **Quản trị → Người dùng**, tài khoản kiosk có trạng thái **Tạm khóa tra cứu**, bấm **⋯** → **Mở khóa**.
+- **Điểm chỉ** (quyết định 130): chỉ có trên kiosk Windows đã cài máy đọc vân tay; máy tính bảng, điện thoại và kiosk chưa cài thì người bệnh ký tay như trên. Kiosk báo khi lấy dấu:
+  - *"Chưa thấy ngón tay trên máy đọc…"*: đặt ngón tay lên mặt kính rồi chạm **Lấy dấu** lại, hoặc chạm **Ký tay thay**.
+  - *"Dấu vân tay chưa rõ…"*: lau khô ngón tay, đặt phẳng rồi chạm **Lấy dấu** lại.
+  - *"Máy đọc chưa nhận được dấu vân tay…"*: thử lại hoặc ký tay.
+  - *"Máy đọc đang bận…"*: chờ vài giây rồi thử lại.
+  - *"Máy đọc vân tay chưa sẵn sàng. Vui lòng ký tay."*: máy đọc hoặc chương trình điểm chỉ có lỗi; kiosk tự quay về khung ký tay và không mời điểm chỉ nữa trong lượt đó. Nhân viên kiểm tra máy đọc (hộp **Dành cho nhân viên** bên dưới).
+  - *"Nội dung đồng ý đã thay đổi…"*: kiosk mở lại màn hình đồng ý để người bệnh đọc lại và chạm **Tôi đồng ý**, rồi lấy dấu lại. Kiosk chưa tải được nội dung đồng ý mới (mạng chập chờn) thì báo *"Chưa tải được nội dung đồng ý mới. Vui lòng ký tay."*, về khung ký tay và không mời điểm chỉ nữa trong lượt đó.
+  - *"Kiosk chưa bật điểm chỉ. Vui lòng ký tay."*: máy chủ vừa tắt điểm chỉ; kiosk về khung ký tay, người bệnh ký tên như thường.
+  - Lưu không được vì lý do nào khác thì dấu vừa lấy bị xóa: người bệnh lấy dấu lại trước khi chạm xác nhận lần nữa (không rõ phiếu đã lưu chưa thì hỏi nhân viên như phần **Lưu phiếu** ở trên).
+  - Nhân viên lau mặt kính máy đọc giữa hai người bệnh theo quy định của khoa kiểm soát nhiễm khuẩn.
 - Các phiếu chuyên môn khác (nếu có) do điều dưỡng làm cùng người bệnh tại phòng khám.
 
 **Dành cho nhân viên: đăng nhập, chọn camera, chọn bàn phím và đăng xuất máy kiosk**
@@ -972,6 +990,12 @@ Lưu ý về kiosk:
   - **Bàn phím của máy**: chọn khi kiosk là máy tính bảng chạy Windows (phần mềm nhận là máy tính) mà muốn dùng bàn phím của máy. Kiosk màn hình lớn 32 inch để **Tự động**: chọn mục này thì kiosk ẩn bàn phím trên màn hình, mà Windows không tự mở bàn phím ảo khi có máy quét, người bệnh không có bàn phím để gõ.
 
   Kiosk đổi ngay, chữ đã nhập vẫn giữ, và nhớ lựa chọn cho mọi lượt sau.
+- Kiểm tra máy đọc vân tay (kiosk Windows, quyết định 130): mục **Máy đọc vân tay** chỉ có trong hộp khi bộ phận CNTT đã bật điểm chỉ trên máy chủ (chưa bật thì hộp như hình dưới). Trong mục, bấm **Kiểm tra** để biết kiosk này điểm chỉ được chưa (kiểm tra không lấy dấu vân tay). **Sẵn sàng (…)** là người bệnh thấy nút **Điểm chỉ thay chữ ký**. Các câu báo khác:
+  - *Trình duyệt chưa được phép kết nối máy đọc (cần chính sách trình duyệt)*, *Trang web chưa cho phép kết nối máy đọc (CSP trên máy chủ)*, *Không kết nối được chương trình điểm chỉ trên máy này*, *Chương trình điểm chỉ khác phiên bản*, *Chưa cài thư viện SecuGen*: báo bộ phận CNTT (hướng dẫn triển khai, mục 5.56, 9b và 11).
+  - *Chỉ dùng trên kiosk Windows*: máy tính bảng, điện thoại không điểm chỉ được.
+  - *Chưa cắm máy đọc*: cắm lại dây máy đọc vào cổng USB rồi bấm **Kiểm tra** lại.
+  - *Máy đọc đang bận (đang lấy dấu)…*: chờ vài giây rồi bấm **Kiểm tra** lại.
+  - *Máy đọc báo lỗi*: rút ra cắm lại máy đọc, bấm **Kiểm tra** lại; vẫn báo thì báo bộ phận CNTT.
 
 <img src="huong-dan-su-dung/61-kiosk-dang-xuat.png" alt="Kiosk: hộp dành cho nhân viên, chọn camera quét thẻ, chọn bàn phím và đăng xuất máy" width="250">
 
@@ -1218,6 +1242,7 @@ Lưu ý:
 - Mỗi file xuất (cả tải riêng) là PDF đã ký của phiếu **có đóng watermark** (quyết định 115): trên mọi trang có dòng chữ mờ, nghiêng, lặp khắp trang **Họ tên · tên đăng nhập** của người xuất và **Xuất PDF ngày giờ** (giờ Việt Nam). Nội dung, chữ ký trên phiếu vẫn đọc rõ. PDF đã ký lưu trên máy chủ không đổi; xem, tải phiếu ở trang chi tiết phiếu không có watermark xuất.
 - Trước khi ghi, phần mềm kiểm tra file tải về đúng là PDF đã ký của phiếu (so mã băm SHA-256 của PDF đã ký lưu trên máy chủ, ghi kèm trong file). Nhờ vậy file đã xuất trước đây, dù có watermark của người khác, lúc khác, hay xuất bằng bản phần mềm trước quyết định 115 (chưa có watermark), vẫn được nhận là **Đã có trong thư mục** và không ghi thêm bản mới. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
+- Khung xanh đầu trang nhắc *"PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB."* (quyết định 130): phiếu người bệnh điểm chỉ tại kiosk có ảnh vân tay trong ô ký, và file xuất ra không mã hóa, như phiếu ký tay.
 
 **Quy tắc đặt tên file.** Dòng **Quy tắc đặt tên** ở đầu trang cho biết quy tắc đang dùng và tên file ví dụ. Người có quyền cấu hình hệ thống (mặc định là quản trị hệ thống) bấm **Sửa quy tắc**:
 
@@ -1430,7 +1455,7 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 *Hình 8.7. **Tên đơn vị in trên phiếu** (đang là giá trị mẫu) và **Logo bệnh viện** (chưa có logo).*
 
-**Khung chữ ký.** Ảnh thiết kế của bệnh viện (logo, viền màu) làm nền khung ký trên điện thoại, kiosk, máy tính và khung chữ ký mẫu. Trên PDF, mỗi chỗ ký in khung này: đã ký thì chữ ký nằm giữa khung, chưa ký thì khung trống. Ảnh phải là **PNG**, tối đa 1 MB, nên ngang tỉ lệ 4:3, rộng từ 1200 điểm ảnh. Bấm **Tải khung lên** (hoặc **Thay khung**, **Bỏ khung**). Có hiệu lực ở màn hình ký mở sau khi lưu và PDF tạo sau khi lưu.
+**Khung chữ ký.** Ảnh thiết kế của bệnh viện (logo, viền màu) làm nền khung ký trên điện thoại, kiosk, máy tính và khung chữ ký mẫu. Trên PDF, mỗi chỗ ký in khung này: đã ký thì chữ ký nằm giữa khung, chưa ký thì khung trống. Ảnh phải là **PNG**, tối đa 1 MB, nên ngang tỉ lệ 4:3, rộng từ 1200 điểm ảnh. Kiosk Windows màn hình ngang đã cài điểm chỉ (trình duyệt được phép kết nối chương trình điểm chỉ) thì khung ký thấp hơn và hẹp lại theo tỉ lệ ảnh, kể cả lúc máy đọc chưa sẵn sàng nên chưa có nút **Điểm chỉ thay chữ ký**; bệnh viện dùng điểm chỉ ở kiosk như vậy thì ảnh ngang hơn (khoảng 2,5:1) vừa khung hơn. Bấm **Tải khung lên** (hoặc **Thay khung**, **Bỏ khung**). Có hiệu lực ở màn hình ký mở sau khi lưu và PDF tạo sau khi lưu.
 
 **Kiosk người bệnh tự làm phiếu.** Chọn các mẫu người bệnh tự làm trên kiosk, **theo thứ tự làm**, rồi bấm **Lưu mẫu kiosk**. Chỉ chọn được mẫu đã phát hành. Chỉ dùng mẫu người bệnh tự trả lời được (không có bảng nhiều dòng hay ngày giờ). Phiếu nhiều mục chuyên môn (ví dụ BM10) để điều dưỡng làm. Mẫu nào không dùng được trên kiosk thì có khung cảnh báo.
 

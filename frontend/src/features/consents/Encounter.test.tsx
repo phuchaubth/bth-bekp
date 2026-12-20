@@ -456,6 +456,7 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
       templateCode: 'QT-KNGT-BM02',
       templateName: form(id).templateName,
       patientSigned: true,
+      patientSignatureMethod: 'Handwritten',
       requiresDecision: false,
       nextStepLabel: itemActions.canConfirmStep ? 'Người tư vấn' : null,
       actions: itemActions,

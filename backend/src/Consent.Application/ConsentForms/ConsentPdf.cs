@@ -52,11 +52,19 @@ public sealed record ConsentPdfDocument(
     public Settings.LogoImage? SignatureFrame { get; init; }
 }
 
-/// <summary>Chữ ký tay của người bệnh/người đại diện: ảnh PNG đã chuẩn hóa, thời điểm ký (giờ Việt Nam).</summary>
+/// <summary>
+/// Chữ ký tay (hoặc ảnh điểm chỉ) của người bệnh/người đại diện: ảnh PNG đã chuẩn hóa, thời điểm ký (giờ Việt Nam).
+/// </summary>
 public sealed record ConsentPdfSignature(byte[] ImagePng, DateTimeOffset SignedAt, string? Statement = null)
 {
     /// <summary>Ký chung một lần cho cả bộ phiếu: dòng ghi số phiếu được ký cùng (in dưới chữ ký).</summary>
     public string? SignedTogether { get; init; }
+
+    /// <summary>
+    /// Ngón tay khi người bệnh điểm chỉ thay chữ ký (quyết định 130): ảnh in nguyên màu xám, không tô màu, không ghép khung
+    /// chữ ký; dưới tên in "Điểm chỉ (ngón …)" và "Lúc …" thay cho "Ký lúc …". Null với chữ ký tay.
+    /// </summary>
+    public FingerPosition? Finger { get; init; }
 }
 
 /// <summary>
@@ -77,6 +85,28 @@ public interface IConsentPdfRenderer
 public static class EnglishLabels
 {
     public static string Gender(Gender gender) => gender == Domain.Patients.Gender.Male ? "Male" : "Female";
+
+    /// <summary>Tên ngón tay điểm chỉ (quyết định 130), ví dụ "right index finger".</summary>
+    public static string Finger(FingerPosition finger) => finger switch
+    {
+        FingerPosition.RightThumb => "right thumb",
+        FingerPosition.RightIndex => "right index finger",
+        FingerPosition.RightMiddle => "right middle finger",
+        FingerPosition.RightRing => "right ring finger",
+        FingerPosition.RightLittle => "right little finger",
+        FingerPosition.LeftThumb => "left thumb",
+        FingerPosition.LeftIndex => "left index finger",
+        FingerPosition.LeftMiddle => "left middle finger",
+        FingerPosition.LeftRing => "left ring finger",
+        FingerPosition.LeftLittle => "left little finger",
+        _ => finger.ToString(),
+    };
+
+    /// <summary>Dòng dưới tên người bệnh khi điểm chỉ, ví dụ "Fingerprint (right index finger)".</summary>
+    public static string FingerprintLine(FingerPosition finger) => $"Fingerprint ({Finger(finger)})";
+
+    /// <summary>Thời điểm điểm chỉ (giờ Việt Nam), ví dụ "At 08:30, 16/12/2026".</summary>
+    public static string FingerprintTime(DateTimeOffset at) => $"At {at:HH:mm}, {at:dd/MM/yyyy}";
 
     public static string Relationship(RepresentativeRelationship relationship) => relationship switch
     {
@@ -109,6 +139,28 @@ public static class VietnameseLabels
     public static string Decision(ConsentDecision decision) => decision == ConsentDecision.Agreed ? "Đồng ý" : "Từ chối";
 
     public static string SignerKind(ConsentSignerKind kind) => kind == ConsentSignerKind.Patient ? "Người bệnh" : "Người đại diện";
+
+    /// <summary>Tên ngón tay điểm chỉ (quyết định 130), ví dụ "ngón trỏ phải".</summary>
+    public static string Finger(FingerPosition finger) => finger switch
+    {
+        FingerPosition.RightThumb => "ngón cái phải",
+        FingerPosition.RightIndex => "ngón trỏ phải",
+        FingerPosition.RightMiddle => "ngón giữa phải",
+        FingerPosition.RightRing => "ngón áp út phải",
+        FingerPosition.RightLittle => "ngón út phải",
+        FingerPosition.LeftThumb => "ngón cái trái",
+        FingerPosition.LeftIndex => "ngón trỏ trái",
+        FingerPosition.LeftMiddle => "ngón giữa trái",
+        FingerPosition.LeftRing => "ngón áp út trái",
+        FingerPosition.LeftLittle => "ngón út trái",
+        _ => finger.ToString(),
+    };
+
+    /// <summary>Dòng dưới tên người bệnh khi điểm chỉ, ví dụ "Điểm chỉ (ngón trỏ phải)".</summary>
+    public static string FingerprintLine(FingerPosition finger) => $"Điểm chỉ ({Finger(finger)})";
+
+    /// <summary>Thời điểm điểm chỉ (giờ Việt Nam), ví dụ "Lúc 08:30, 16/12/2026".</summary>
+    public static string FingerprintTime(DateTimeOffset at) => $"Lúc {at:HH:mm}, {at:dd/MM/yyyy}";
 
     public static string Relationship(RepresentativeRelationship relationship) => relationship switch
     {

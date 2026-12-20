@@ -1,9 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useContext, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { ConsentDecision } from '../../api/consentForms'
+import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import type { ConsentDecision, FingerPosition } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
+import { ApiError } from '../../api/http'
 import {
   kioskApi,
+  kioskKeys,
   type KioskConfig,
   type KioskIdentityRequest,
   type KioskSubmitResult,
@@ -13,6 +16,8 @@ import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
+import { captureFailure, captureFingerprint, checkFingerprintGate, HelperError, isWindowsDesktop } from './fingerprintHelper'
+import { FingerprintCaptureStep, FingerprintConsentStep } from './FingerprintSteps'
 import {
   dateDigitsToIso,
   DATE_DIGITS,
@@ -530,7 +535,74 @@ export function PreviousAnswersScreen({ onKeep, onChange, onBack }: { onKeep: ()
   )
 }
 
-/** Ký một lần cho cả bộ: xem lại phiếu, chọn lời xác nhận (chữ đỏ đậm), ký vào khung. */
+/** Đang ở bước nào của màn hình ký: ký tay (mặc định), đồng ý lấy dấu vân tay, lấy dấu (quyết định 130). */
+type SignMode = 'sign' | 'consent' | 'capture'
+
+/** Như câu máy chủ báo khi chưa bật điểm chỉ (`kiosk.fingerprint_disabled`). */
+const FINGERPRINT_OFF_MESSAGE = 'Kiosk chưa bật điểm chỉ. Vui lòng ký tay.'
+
+/** Câu đồng ý đã đổi phiên bản mà kiosk chưa tải được câu mới: không cho đồng ý lại với câu cũ, mời ký tay. */
+export const CONSENT_RELOAD_FAILED_MESSAGE = 'Chưa tải được nội dung đồng ý mới. Vui lòng ký tay.'
+
+/** Các trường máy chủ báo khi từ chối dấu điểm chỉ bằng lỗi 400 (ảnh, ngón tay, gửi kèm chữ ký tay), theo thứ tự ưu tiên. */
+const FINGERPRINT_FIELDS = ['fingerprint.image', 'fingerprint.finger', 'image'] as const
+
+/**
+ * Câu máy chủ báo cho trường của dấu điểm chỉ khi trả 400 (ví dụ “Ảnh điểm chỉ không hợp lệ.”): lỗi 400 chỉ có tiêu đề chung
+ * “Dữ liệu không hợp lệ.”, câu báo người bệnh nằm ở trường. Không có thì null.
+ */
+function fingerprintFieldError(failure: unknown): string | null {
+  if (!(failure instanceof ApiError) || failure.status !== 400) {
+    return null
+  }
+  for (const field of FINGERPRINT_FIELDS) {
+    const messages: unknown = failure.fieldErrors?.[field]
+    const message: unknown = Array.isArray(messages) ? messages[0] : undefined
+    if (typeof message === 'string' && message) {
+      return message
+    }
+  }
+  return null
+}
+
+/** Màn hình ngang: rộng hơn cao. */
+const LANDSCAPE = '(orientation: landscape)'
+
+function subscribeLandscape(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') {
+    return () => {}
+  }
+  const query = window.matchMedia(LANDSCAPE)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+const isLandscape = () => typeof window.matchMedia === 'function' && window.matchMedia(LANDSCAPE).matches
+
+/** Màn hình đang ngang; đổi theo khi xoay màn hình hay đổi cỡ cửa sổ. */
+function useLandscape() {
+  return useSyncExternalStore(subscribeLandscape, isLandscape, () => false)
+}
+
+/**
+ * Chiều cao tối đa của khung ký trên kiosk màn hình ngang có thể có nút "Điểm chỉ thay chữ ký" (quyết định 130). Khung ký 5:2 cao
+ * theo bề ngang (519px ở 1366×768) nên đẩy "Ký lại" và nút điểm chỉ xuống dưới chân trang; ở đây khung ký chỉ cao bằng phần màn
+ * hình còn lại, để thấy hết mà không cuộn, và không thấp hơn 160px để còn chỗ ký. Màn hình ngang thì --k tỉ lệ với chiều cao màn
+ * hình, nên phần còn lại tính theo điểm thiết kế: đầu trang, các bước, chân trang, lề và khoảng cách của thân trang, tiêu đề, lời
+ * xác nhận có lời gợi ý, phần còn lại của khối ký, nút điểm chỉ và dòng nhắc chiếm 1192 điểm cộng 10px (viền, khoảng cách khung ký
+ * với "Ký lại"); mỗi phiếu trong danh sách thêm 118 điểm và 2px viền. Nhiều phiếu thì khung ký thấp dần; tới 160px mà vẫn chưa đủ
+ * chỗ thì phải cuộn mới thấy nút. Bàn phím của kiosk đang mở trên màn hình ký (người bệnh tự nhập lời xác nhận) thì màn hình cuộn
+ * như trước quyết định 130; đóng bàn phím (chọn một lời gợi ý) thì lại vừa màn hình. Có ảnh khung chữ ký của bệnh viện thì khung
+ * giữ tỉ lệ ảnh, hẹp lại theo chiều cao này. Ảnh chữ ký gửi đi theo cỡ khung; máy chủ cắt theo nét ký nên nhận như trước.
+ */
+function landscapePadHeight(forms: number) {
+  return `max(160px, calc(100dvh - var(--k) * ${1192 + 118 * forms} - ${10 + 2 * forms}px))`
+}
+
+/**
+ * Ký một lần cho cả bộ: xem lại phiếu, chọn lời xác nhận (chữ đỏ đậm), ký vào khung. Kiosk Windows có máy đọc vân tay sẵn sàng thì
+ * có thêm nút "Điểm chỉ thay chữ ký" (quyết định 130): đồng ý lấy dấu vân tay, lấy dấu, rồi xác nhận như ký tay.
+ */
 export function SignScreen({
   config,
   signerName,
@@ -543,6 +615,9 @@ export function SignScreen({
   onBack,
   onDone,
   onBusyChange,
+  fingerprintOff = false,
+  loopbackGranted = null,
+  onFingerprintOff,
 }: {
   config: KioskConfig
   signerName: string
@@ -557,8 +632,16 @@ export function SignScreen({
   onDone: (result: KioskSubmitResult) => void
   /** Báo đang lưu hay không (quyết định 129): kiosk tắt nút "Làm lại từ đầu" trong lúc lưu. */
   onBusyChange?: (busy: boolean) => void
+  /** Lượt này đã thôi điểm chỉ (máy đọc lỗi, máy chủ chưa bật): không mời điểm chỉ nữa (quyết định 130). */
+  fingerprintOff?: boolean
+  /** Trình duyệt đã cho phép trang kết nối máy kiosk chưa, kiosk hỏi trước khi mở màn hình ký (quyết định 130); null: chưa biết. */
+  loopbackGranted?: boolean | null
+  /** Báo kiosk thôi điểm chỉ cho tới hết lượt người bệnh này. */
+  onFingerprintOff?: () => void
 }) {
   const device = useDeviceKeyboard()
+  const landscape = useLandscape()
+  const queryClient = useQueryClient()
   const statementConfig = config.statement
   const suggestions = statementConfig?.suggestions ?? []
   const [choice, setChoice] = useState<string>(suggestions[0] ?? (statementConfig ? CUSTOM_STATEMENT : ''))
@@ -574,13 +657,94 @@ export function SignScreen({
   const saving = useRef<AbortController | null>(null)
   const visitSignal = useContext(KioskVisitContext)
   const reportBusy = useEffectEvent((value: boolean) => onBusyChange?.(value))
+
+  // Điểm chỉ (quyết định 130). Ảnh vân tay chỉ nằm trong bộ nhớ của màn hình này (không lưu vào máy, không ghi nhật ký); lấy lại,
+  // đổi ngón, ký tay thay, lưu không thành công hay rời màn hình là xóa.
+  const [mode, setMode] = useState<SignMode>('sign')
+  const [stepped, setStepped] = useState(false)
+  const [helperReady, setHelperReady] = useState(false)
+  const [offHere, setOffHere] = useState(false)
+  const [consentVersion, setConsentVersion] = useState<string | null>(null)
+  const [reloading, setReloading] = useState(false)
+  const [finger, setFinger] = useState<FingerPosition>('RightIndex')
+  const [picking, setPicking] = useState(false)
+  const [mark, setMark] = useState<string | null>(null)
+  const [capturing, setCapturing] = useState(false)
+  const capture = useRef<AbortController | null>(null)
+  /** Lần tải lại câu đồng ý đang chờ (câu đồng ý đã đổi phiên bản); null: không chờ, hoặc người bệnh đã rời bước đồng ý. */
+  const consentReload = useRef<object | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const fingerprint = config.fingerprint ?? null
+  const fingerprintUsable = fingerprint !== null && !fingerprintOff && !offHere
+  const step: SignMode = fingerprint ? mode : 'sign'
+  // Chiều cao tối đa của khung ký ở màn hình ngang (quyết định 130), quyết định một lần khi mở màn hình ký, trước khi người bệnh
+  // ký được: máy chủ bật điểm chỉ, kiosk Windows, lượt này chưa thôi điểm chỉ và trình duyệt đã cho phép kết nối máy kiosk (biết từ
+  // trước; chưa biết thì khung như cũ). Không chờ chương trình điểm chỉ: nút hiện hay ẩn sau đó (máy đọc trả lời hay quá 2 giây,
+  // "Ký tay thay", máy đọc lỗi, cấu hình tải lại) thì khung vẫn giữ cỡ, vì nét ký lưu theo tỉ lệ khung, khung đổi cỡ thì nét đã ký
+  // bị méo; chỗ của nút cũng giữ từ đầu (kể cả màn hình dọc) để khung không dịch chỗ. Mở lại màn hình ký (quay lại câu hỏi, lượt
+  // sau) thì quyết định lại.
+  const [padCap] = useState(() =>
+    fingerprint !== null && !fingerprintOff && loopbackGranted === true && isWindowsDesktop()
+      ? landscapePadHeight(config.templates.length)
+      : undefined,
+  )
+  // Máy chủ tắt điểm chỉ khi đang ở bước điểm chỉ (cấu hình vừa tải lại không còn điểm chỉ): bỏ ảnh, về ký tay; việc lấy dấu đang
+  // chạy dừng ở hiệu ứng bên dưới.
+  if (!fingerprint && mode !== 'sign') {
+    setMode('sign')
+    setMark(null)
+    setPicking(false)
+    setConsentVersion(null)
+    setReloading(false)
+    setError(FINGERPRINT_OFF_MESSAGE)
+  }
+  // Thôi điểm chỉ (máy chủ tắt, máy đọc lỗi): bỏ kết quả kiểm tra cũ; bật lại thì phải kiểm tra lại mới có nút.
+  if (!fingerprintUsable && helperReady) {
+    setHelperReady(false)
+  }
+
   useEffect(
     () => () => {
       saving.current?.abort()
+      capture.current?.abort()
+      capture.current = null
       reportBusy(false)
     },
     [],
   )
+  // Kiểm tra một lần khi mở màn hình ký, không chặn khung ký tay. Chưa đạt điều nào (máy chủ chưa bật, không phải kiosk Windows,
+  // trình duyệt chưa được phép, chương trình điểm chỉ không trả lời trong 2 giây, máy đọc chưa sẵn sàng) thì màn hình giữ như cũ.
+  useEffect(() => {
+    if (!fingerprintUsable) {
+      return
+    }
+    const controller = new AbortController()
+    const unlink = abortWith(controller, visitSignal())
+    checkFingerprintGate(true, controller.signal).then(
+      (gate) => {
+        if (!controller.signal.aborted && gate.ok) {
+          setHelperReady(true)
+        }
+      },
+      () => {},
+    )
+    return () => {
+      controller.abort()
+      unlink()
+    }
+  }, [fingerprintUsable, visitSignal])
+  // Cấu hình mới không còn điểm chỉ: dừng lấy dấu đang chạy.
+  useEffect(() => {
+    if (!fingerprint) {
+      capture.current?.abort()
+    }
+  }, [fingerprint])
+  // Sang bước khác thì đưa con trỏ (trình đọc màn hình) về tiêu đề của bước.
+  useEffect(() => {
+    if (stepped) {
+      heading.current?.focus()
+    }
+  }, [step, stepped])
   // Thông báo nằm cuối trang: kiosk cầm ngang (máy tính bảng) có thể phải cuộn mới thấy, nên cuộn tới khi có thông báo mới.
   const errorBox = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -592,7 +756,10 @@ export function SignScreen({
   // Bàn phím của máy: lời tự nhập chuẩn hóa (dựng sẵn dấu, bỏ dấu cách thừa) như bàn phím của kiosk.
   const statement = choice === CUSTOM_STATEMENT ? (device ? tidyText(custom) : custom.trim()) : choice
   const count = config.templates.length
-  const ready = hasInk && (!statementConfig?.required || statement.length > 0)
+  const statementReady = !statementConfig?.required || statement.length > 0
+  const ready = (step === 'capture' ? mark !== null : hasInk) && statementReady
+  /** Có nút "Điểm chỉ thay chữ ký": máy đọc sẵn sàng, lượt này chưa thôi điểm chỉ. */
+  const fingerprintOffered = helperReady && fingerprintUsable
 
   const summary = (template: KioskTemplate) => {
     if (asksDecision(template)) {
@@ -607,8 +774,142 @@ export function SignScreen({
     return answered > 0 ? `✓ Đã trả lời ${answered} câu` : '✓ Thông tin lấy từ hồ sơ'
   }
 
+  const goTo = (next: SignMode) => {
+    setStepped(true)
+    setMode(next)
+  }
+
+  const stopCapture = () => {
+    capture.current?.abort()
+    capture.current = null
+    setCapturing(false)
+  }
+
+  /** Thôi điểm chỉ cho tới hết lượt người bệnh này. */
+  const turnFingerprintOff = () => {
+    setOffHere(true)
+    onFingerprintOff?.()
+  }
+
+  /** Về khung ký tay: dừng lấy dấu, xóa ảnh vân tay, bỏ kết quả tải lại câu đồng ý đang chờ. */
+  const handwrite = (message: string | null = null) => {
+    consentReload.current = null
+    stopCapture()
+    setMark(null)
+    setPicking(false)
+    setConsentVersion(null)
+    setReloading(false)
+    setHasInk(false)
+    setError(message)
+    goTo('sign')
+  }
+
+  const startFingerprint = () => {
+    // Khung ký tay đóng lại (nét đã ký bị bỏ).
+    setHasInk(false)
+    setError(null)
+    goTo('consent')
+  }
+
+  const agree = () => {
+    if (!fingerprint || reloading) {
+      return
+    }
+    setConsentVersion(fingerprint.consentVersion)
+    setError(null)
+    goTo('capture')
+  }
+
+  /** Đổi ngón: bỏ ảnh vừa lấy. `close`: chọn xong thì đóng bảng chọn (phím mũi tên đổi ngón mà bảng chọn còn mở). */
+  const chooseFinger = (next: FingerPosition, close: boolean) => {
+    setFinger(next)
+    setMark(null)
+    if (close) {
+      setPicking(false)
+    }
+    setError(null)
+  }
+
+  const takeFingerprint = async () => {
+    if (capture.current || busy) {
+      return
+    }
+    const controller = new AbortController()
+    capture.current = controller
+    const unlink = abortWith(controller, visitSignal())
+    setMark(null)
+    setPicking(false)
+    setError(null)
+    setCapturing(true)
+    try {
+      const { image } = await captureFingerprint(controller.signal)
+      if (!controller.signal.aborted) {
+        setMark(image)
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        const { message, fatal } = captureFailure(failure instanceof HelperError ? failure.code : 'network')
+        if (fatal) {
+          // Máy đọc hay chương trình điểm chỉ không dùng được: quay về ký tay, không mời điểm chỉ nữa trong lượt này.
+          turnFingerprintOff()
+          handwrite(message)
+        } else {
+          setError(message)
+        }
+      }
+    } finally {
+      unlink()
+      if (capture.current === controller) {
+        capture.current = null
+        setCapturing(false)
+      }
+    }
+  }
+
+  /** Máy chủ từ chối dấu điểm chỉ: lấy lại dấu, đọc lại câu đồng ý mới, hoặc quay về ký tay. */
+  const fingerprintRejected = (failure: unknown): boolean => {
+    if (!(failure instanceof ApiError)) {
+      return false
+    }
+    if (failure.code === 'kiosk.fingerprint_consent_outdated') {
+      // Câu đồng ý đã đổi phiên bản: tải lại cấu hình rồi mời đọc lại và đồng ý. Tải lại xong mà cấu hình vẫn là phiên bản vừa bị
+      // từ chối (tải lại lỗi) thì không cho đồng ý lại với câu cũ: thôi điểm chỉ trong lượt này, về ký tay. Người bệnh đã bấm
+      // "Ký tay thay" hay lượt người bệnh đã kết thúc trong lúc tải lại thì bỏ kết quả tải lại.
+      const rejected = consentVersion
+      const visit = visitSignal()
+      const waiting = {}
+      consentReload.current = waiting
+      setConsentVersion(null)
+      setReloading(true)
+      const reloaded = () => {
+        if (consentReload.current !== waiting || visit?.aborted) {
+          return
+        }
+        consentReload.current = null
+        setReloading(false)
+        const latest = queryClient.getQueryData<KioskConfig>(kioskKeys.config)?.fingerprint
+        if (latest && latest.consentVersion === rejected) {
+          turnFingerprintOff()
+          handwrite(CONSENT_RELOAD_FAILED_MESSAGE)
+        }
+      }
+      void queryClient.invalidateQueries({ queryKey: kioskKeys.config }).then(reloaded, reloaded)
+      setError(failure.message)
+      goTo('consent')
+      return true
+    }
+    if (failure.code === 'kiosk.fingerprint_disabled') {
+      turnFingerprintOff()
+      void queryClient.invalidateQueries({ queryKey: kioskKeys.config })
+      handwrite(failure.message)
+      return true
+    }
+    return false
+  }
+
   const submit = async () => {
-    if (!ready || !pad.current || busy) {
+    const fingerprintMark = step === 'capture' && mark && consentVersion ? { image: mark, finger, consentVersion } : null
+    if (!ready || busy || (step === 'capture' ? !fingerprintMark : !pad.current)) {
       return
     }
     const controller = new AbortController()
@@ -618,17 +919,20 @@ export function SignScreen({
     onBusyChange?.(true)
     setError(null)
     try {
+      const forms = config.templates.map((template) => ({
+        templateId: template.id,
+        data: answers[template.id] ?? {},
+        decision: asksDecision(template) ? (decisions[template.id] ?? null) : null,
+      }))
+      // Gửi đúng một trong hai: dấu điểm chỉ, hoặc ảnh chữ ký tay.
+      const signature = fingerprintMark ? { fingerprint: fingerprintMark } : { image: pad.current?.toPngBase64() ?? '' }
       const result = await kioskApi.submit(
         {
           identity: request,
           phoneNumber: phone || null,
-          forms: config.templates.map((template) => ({
-            templateId: template.id,
-            data: answers[template.id] ?? {},
-            decision: asksDecision(template) ? (decisions[template.id] ?? null) : null,
-          })),
+          forms,
           statement,
-          image: pad.current.toPngBase64(),
+          ...signature,
           ...(kept ? { keepPrevious: true } : {}),
         },
         controller.signal,
@@ -643,12 +947,21 @@ export function SignScreen({
       onDone(result)
     } catch (failure) {
       if (!controller.signal.aborted) {
-        // Chưa rõ đã lưu hay chưa: xóa chữ ký để lần chạm tiếp theo vào nút không gửi lại ngay (có thể thành hai bộ phiếu);
-        // muốn gửi lại thì phải ký lại, sau khi đã hỏi nhân viên.
-        if (saveOutcomeUnknown(failure)) {
-          pad.current?.clear()
+        if (fingerprintMark) {
+          // Lưu không thành công: bỏ ảnh vân tay; muốn gửi lại phải lấy dấu lại (chưa rõ đã lưu hay chưa thì hỏi nhân viên trước).
+          setMark(null)
+          if (!fingerprintRejected(failure)) {
+            // Lỗi 400 về ảnh, ngón tay: báo đúng câu của trường thay cho tiêu đề chung “Dữ liệu không hợp lệ.”.
+            setError(fingerprintFieldError(failure) ?? saveErrorMessage(failure))
+          }
+        } else {
+          // Chưa rõ đã lưu hay chưa: xóa chữ ký để lần chạm tiếp theo vào nút không gửi lại ngay (có thể thành hai bộ phiếu);
+          // muốn gửi lại thì phải ký lại, sau khi đã hỏi nhân viên.
+          if (saveOutcomeUnknown(failure)) {
+            pad.current?.clear()
+          }
+          setError(saveErrorMessage(failure))
         }
-        setError(saveErrorMessage(failure))
         setBusy(false)
         onBusyChange?.(false)
       }
@@ -657,11 +970,99 @@ export function SignScreen({
     }
   }
 
+  /** Ô chọn lời xác nhận. `locked` (bước lấy dấu, đang chờ ngón tay hay đang lưu): tạm khóa lời gợi ý, ô tự nhập và bàn phím. */
+  const statementBlock = (locked: boolean) =>
+    statementConfig && (
+      <div className="kiosk-field">
+        <span className="label" id="kiosk-statement-label">
+          Lời xác nhận của ông/bà {statementConfig.required && <span className="kiosk-required">*</span>}
+        </span>
+        <div className="kiosk-statement-chips" role="group" aria-labelledby="kiosk-statement-label">
+          {[...suggestions, CUSTOM_STATEMENT].map((item) => (
+            <button key={item} type="button" aria-pressed={choice === item} disabled={locked} onClick={() => setChoice(item)}>
+              {choice === item ? '✓ ' : ''}
+              {item === CUSTOM_STATEMENT ? 'Tự nhập nội dung khác' : item}
+            </button>
+          ))}
+        </div>
+        {choice === CUSTOM_STATEMENT && (
+          <>
+            {/* Bàn phím của máy: mở ngay khi người bệnh chạm "Tự nhập nội dung khác" (không tự mở khi ô hiện sẵn vì mẫu
+                không có lời gợi ý); phím Xong của máy đóng bàn phím để thấy khung ký. */}
+            <input
+              aria-label="Lời xác nhận tự nhập"
+              className="kiosk-input active"
+              inputMode={device ? 'text' : 'none'}
+              {...PRIVATE_INPUT}
+              autoCapitalize={device ? 'sentences' : undefined}
+              autoFocus={device && suggestions.length > 0}
+              enterKeyHint={device ? 'done' : undefined}
+              maxLength={300}
+              disabled={locked}
+              value={custom}
+              onBlur={device ? () => setCustom((text) => tidyText(text)) : undefined}
+              onChange={(e) => setCustom(e.target.value)}
+              onKeyDown={(e) => {
+                if (device && isEnterKey(e)) {
+                  e.preventDefault()
+                  closeDeviceKeyboard()
+                }
+              }}
+            />
+            {!device && <TextKeyboard value={custom} onChange={setCustom} maxLength={300} disabled={locked} />}
+          </>
+        )}
+      </div>
+    )
+
+  if (step === 'consent' && fingerprint) {
+    return (
+      <FingerprintConsentStep
+        consent={fingerprint}
+        headingRef={heading}
+        error={error}
+        errorRef={errorBox}
+        reloading={reloading}
+        onAgree={agree}
+        onHandwrite={() => handwrite()}
+      />
+    )
+  }
+
+  if (step === 'capture') {
+    return (
+      <FingerprintCaptureStep
+        count={count}
+        signerName={signerName}
+        finger={finger}
+        image={mark}
+        statement={statement}
+        // Đang chờ ngón tay hay đang lưu: khóa cả lời xác nhận (lúc chờ ngón tay chỉ còn “Ký tay thay” bấm được).
+        statementBlock={statementBlock(capturing || busy)}
+        missingStatement={mark !== null && !statementReady}
+        capturing={capturing}
+        saving={busy}
+        ready={ready}
+        picking={picking}
+        error={error}
+        headingRef={heading}
+        errorRef={errorBox}
+        onCapture={() => void takeFingerprint()}
+        onTogglePicker={() => setPicking((open) => !open)}
+        onFinger={chooseFinger}
+        onHandwrite={() => handwrite()}
+        onSubmit={() => void submit()}
+      />
+    )
+  }
+
   return (
     <>
       <main className="kiosk-main">
         <div>
-          <h1>Ký tên cho các phiếu</h1>
+          <h1 ref={heading} tabIndex={stepped ? -1 : undefined}>
+            Ký tên cho các phiếu
+          </h1>
           <p className="kiosk-lead">
             Ông/bà chỉ cần ký <strong>một lần</strong> cho cả {count} phiếu dưới đây.
           </p>
@@ -680,53 +1081,37 @@ export function SignScreen({
           ))}
         </ul>
 
-        {statementConfig && (
-          <div className="kiosk-field">
-            <span className="label" id="kiosk-statement-label">
-              Lời xác nhận của ông/bà {statementConfig.required && <span className="kiosk-required">*</span>}
-            </span>
-            <div className="kiosk-statement-chips" role="group" aria-labelledby="kiosk-statement-label">
-              {[...suggestions, CUSTOM_STATEMENT].map((item) => (
-                <button key={item} type="button" aria-pressed={choice === item} onClick={() => setChoice(item)}>
-                  {choice === item ? '✓ ' : ''}
-                  {item === CUSTOM_STATEMENT ? 'Tự nhập nội dung khác' : item}
-                </button>
-              ))}
-            </div>
-            {choice === CUSTOM_STATEMENT && (
-              <>
-                {/* Bàn phím của máy: mở ngay khi người bệnh chạm "Tự nhập nội dung khác" (không tự mở khi ô hiện sẵn vì mẫu
-                    không có lời gợi ý); phím Xong của máy đóng bàn phím để thấy khung ký. */}
-                <input
-                  aria-label="Lời xác nhận tự nhập"
-                  className="kiosk-input active"
-                  inputMode={device ? 'text' : 'none'}
-                  {...PRIVATE_INPUT}
-                  autoCapitalize={device ? 'sentences' : undefined}
-                  autoFocus={device && suggestions.length > 0}
-                  enterKeyHint={device ? 'done' : undefined}
-                  maxLength={300}
-                  value={custom}
-                  onBlur={device ? () => setCustom((text) => tidyText(text)) : undefined}
-                  onChange={(e) => setCustom(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (device && isEnterKey(e)) {
-                      e.preventDefault()
-                      closeDeviceKeyboard()
-                    }
-                  }}
-                />
-                {!device && <TextKeyboard value={custom} onChange={setCustom} maxLength={300} />}
-              </>
-            )}
-          </div>
-        )}
+        {statementBlock(false)}
 
         <div className="kiosk-signature kiosk-bottom">
           {statement && <div className="kiosk-statement">{statement}</div>}
-          <SignaturePad ref={pad} onInkChange={setHasInk} aspectRatio="5 / 2" disabled={busy} />
+          <SignaturePad
+            ref={pad}
+            onInkChange={setHasInk}
+            aspectRatio="5 / 2"
+            // Màn hình ngang có thể có nút điểm chỉ: khung ký thấp lại để thấy cả "Ký lại" và nút điểm chỉ mà không cuộn. Xoay màn
+            // hình thì theo màn hình.
+            maxFrameHeight={landscape ? padCap : undefined}
+            disabled={busy}
+          />
           <div className="kiosk-signer">{signerName}</div>
         </div>
+        {/* Màn hình ký đã chọn khung thấp cho nút điểm chỉ (padCap): giữ chỗ của nút từ lúc mở, nút chưa có thì ẩn mà vẫn chiếm
+            chỗ. Khối ký nằm sát dưới (kiosk-bottom), nên nút hiện ra sau (máy đọc trả lời) hay ẩn đi (máy đọc lỗi, máy chủ tắt) mà
+            không giữ chỗ thì khối ký dịch lên xuống, nét đang ký lúc đó bị gãy. */}
+        {(fingerprintOffered || padCap !== undefined) && (
+          <button
+            type="button"
+            className="kiosk-btn block"
+            disabled={busy || !fingerprintOffered}
+            onClick={startFingerprint}
+            aria-hidden={fingerprintOffered ? undefined : true}
+            tabIndex={fingerprintOffered ? undefined : -1}
+            style={fingerprintOffered ? undefined : { visibility: 'hidden' }}
+          >
+            Điểm chỉ thay chữ ký
+          </button>
+        )}
         <p className="kiosk-hint">
           Chữ ký này dùng chung cho cả {count} phiếu. Mỗi phiếu in ra đều ghi “Ký chung một lần cho {count} phiếu”.
         </p>

@@ -71,6 +71,9 @@ internal sealed class AppTestContext
 
     public HisOptions HisOptions { get; } = new() { TimeoutSeconds = 1 };
 
+    /// <summary>Công tắc điểm chỉ trên kiosk (quyết định 130): mặc định tắt như máy chủ thật.</summary>
+    public KioskFingerprintOptions KioskFingerprint { get; } = new();
+
     /// <summary>Danh mục khoa/phòng của HIS (quyết định 42): mặc định chưa kết nối, khoa/phòng thêm, sửa trong phần mềm.</summary>
     public StubDepartmentSource DepartmentSource { get; } = new();
 
@@ -814,7 +817,8 @@ internal sealed class AppTestContext
         new FakeRequestContext(),
         Microsoft.Extensions.Options.Options.Create(HisOptions),
         new PatientRequestValidator(Clock),
-        CreateFormInheritanceService());
+        CreateFormInheritanceService(),
+        Microsoft.Extensions.Options.Options.Create(KioskFingerprint));
 
     public KioskSettingsService CreateKioskSettingsService() => new(
         new InMemorySystemSettingRepository(Store),

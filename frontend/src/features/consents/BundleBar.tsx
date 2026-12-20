@@ -101,7 +101,9 @@ export function BundleBar({ form, bundle }: { form: ConsentFormDetail; bundle: C
                 <FormStatusTag status={item.status} />
                 {item.patientSigned && item.status === 'PendingSignature' && (
                   <Typography.Text type="success">
-                    <CheckCircleFilled /> Người bệnh đã ký{item.nextStepLabel ? ` · chờ ${item.nextStepLabel}` : ''}
+                    <CheckCircleFilled />{' '}
+                    {item.patientSignatureMethod === 'Fingerprint' ? 'Người bệnh đã điểm chỉ' : 'Người bệnh đã ký'}
+                    {item.nextStepLabel ? ` · chờ ${item.nextStepLabel}` : ''}
                   </Typography.Text>
                 )}
               </Flex>

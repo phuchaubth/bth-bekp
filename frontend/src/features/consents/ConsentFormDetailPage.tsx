@@ -17,6 +17,8 @@ import {
   consentFormKeys,
   consentFormsApi,
   decisionLabels,
+  fingerprintText,
+  isPatientSignature,
   useConsentForm,
   useConsentFormBundle,
   type ConsentFormBundle,
@@ -379,7 +381,8 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
 
 /** Bước tiếp theo của phiếu đang chờ ký / trạng thái cuối. */
 function StatusNotice({ form }: { form: ConsentFormDetail }) {
-  const patientSignature = form.signatures.find((s) => s.method === 'Handwritten')
+  // Người bệnh (hoặc người đại diện) ký tay hay điểm chỉ tại kiosk (quyết định 130) đều là đã ký.
+  const patientSignature = form.signatures.find(isPatientSignature)
   const pendingStep = form.steps.find((step) => step.isNext)
   if (form.status === 'PendingSignature' && !patientSignature) {
     return (
@@ -398,9 +401,9 @@ function StatusNotice({ form }: { form: ConsentFormDetail }) {
         type="success"
         showIcon
         style={{ marginTop: 12 }}
-        title={`${patientSignature.signerName} đã ký lúc ${formatDateTime(patientSignature.signedAtUtc)}${
-          form.decision ? ` (${decisionLabels[form.decision]})` : ''
-        }`}
+        title={`${patientSignature.signerName} ${
+          patientSignature.method === 'Fingerprint' ? `đã ${fingerprintText(patientSignature)}` : 'đã ký'
+        } lúc ${formatDateTime(patientSignature.signedAtUtc)}${form.decision ? ` (${decisionLabels[form.decision]})` : ''}`}
         description={
           <>
             <SignatureProgress form={form} />

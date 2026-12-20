@@ -887,6 +887,79 @@
   text-transform: uppercase;
 }
 
+/* Điểm chỉ thay chữ ký (quyết định 130): câu đồng ý (đánh số như Phụ lục A), ảnh dấu vân tay, chọn ngón tay */
+.kiosk-consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 20);
+  margin: 0;
+  padding-left: calc(var(--k) * 40);
+  font-size: calc(var(--k) * 28);
+  line-height: 1.45;
+}
+
+.kiosk-fingerprint-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--k) * 10);
+  margin: 0;
+}
+
+.kiosk-fingerprint-preview img {
+  height: calc(var(--k) * 320);
+  width: auto;
+  border: 1px solid var(--line-soft);
+  background: #fff;
+}
+
+.kiosk-fingerprint-preview figcaption {
+  font-size: calc(var(--k) * 24);
+  color: var(--ink-2);
+}
+
+.kiosk-fingerprint-empty {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--k) * 320);
+  padding: 0 calc(var(--k) * 24);
+  color: var(--muted);
+  font-size: calc(var(--k) * 26);
+  text-align: center;
+}
+
+.kiosk-fingerprint-actions {
+  display: flex;
+  gap: calc(var(--k) * 20);
+}
+
+.kiosk-fingerprint-actions .kiosk-btn {
+  flex: 1;
+}
+
+.kiosk-finger-picker {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 16);
+}
+
+.kiosk-finger-row {
+  display: grid;
+  grid-template-columns: calc(var(--k) * 130) repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: calc(var(--k) * 12);
+}
+
+.kiosk-finger-hand {
+  font-size: calc(var(--k) * 26);
+  font-weight: 700;
+}
+
+.kiosk-finger-row .kiosk-choice {
+  padding: calc(var(--k) * 8);
+  font-size: calc(var(--k) * 26);
+}
+
 /* Hoàn tất */
 .kiosk-done {
   align-items: center;

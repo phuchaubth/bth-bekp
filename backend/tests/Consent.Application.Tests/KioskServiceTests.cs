@@ -17,7 +17,7 @@ namespace Consent.Application.Tests;
 /// Kiosk người bệnh tự làm phiếu (quyết định 24): nhận diện an toàn (ngày sinh phải khớp, sai 5 lần khóa 5 phút), nộp và ký
 /// một lần cho cả bộ, tài khoản kiosk quyền tối thiểu, nhân viên được nhắc đối chiếu.
 /// </summary>
-public sealed class KioskServiceTests
+public sealed partial class KioskServiceTests
 {
     private const string Statement = "Tôi đã nghe, hiểu và đồng ý";
 
@@ -89,11 +89,15 @@ public sealed class KioskServiceTests
             new(identity, phone, Answers(), Statement, SignaturePng);
     }
 
-    private static async Task<Kiosk> NewKiosk(bool configure = true)
+    /// <summary>
+    /// Kiosk của Khoa Khám bệnh với ba mẫu BM02, TTNB, TUVAN; <paramref name="adjustTtnb"/> chỉnh định nghĩa mẫu TTNB cho kịch
+    /// bản test (ví dụ bỏ ô lời xác nhận).
+    /// </summary>
+    private static async Task<Kiosk> NewKiosk(bool configure = true, Action<JsonObject>? adjustTtnb = null)
     {
         var s = ConsentScenario.Create();
         var bm02 = s.AddHospitalTemplate("QT-KNGT-BM02");
-        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU");
+        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU", adjustTtnb);
         var tuvan = s.AddHospitalTemplate("TUVAN-CONGTT");
         if (configure)
         {
