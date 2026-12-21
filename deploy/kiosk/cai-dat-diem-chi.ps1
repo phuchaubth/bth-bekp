@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Cài, cập nhật hoặc gỡ chương trình điểm chỉ trên kiosk Windows 11 (quyết định 130) hoặc trên máy tính Windows 11 của nhân viên
+  Cài, cập nhật hoặc gỡ chương trình điểm chỉ trên kiosk Windows (quyết định 130) hoặc trên máy tính Windows của nhân viên
   (-MayNhanVien, quyết định 132) có máy đọc vân tay SecuGen.
 
 .DESCRIPTION
@@ -17,7 +17,9 @@
 
   Cài (chạy lại nhiều lần được, kể cả khi cập nhật gói):
     1. Kiểm tra, sai một điều thì dừng (mã thoát 1), chưa đổi gì: -DiaChiKiosk đúng dạng; có -ThuMucSecuGen; Windows 11 x64
-       (bản máy trạm, bản dựng 22000 trở lên), Windows PowerShell bản 64-bit; quyền quản trị; "%ProgramFiles%\dotnet\dotnet.exe
+       (bản máy trạm, bản dựng 22000 trở lên) hoặc Windows 10 bản 22H2 x64 (bản dựng 19045, quyết định 133: cài được, script in
+       một cảnh báo vì Windows 10 đã hết bản vá bảo mật thường kỳ và không nằm trong danh sách hệ điều hành Microsoft hỗ trợ cho
+       .NET 10), Windows PowerShell bản 64-bit; quyền quản trị; "%ProgramFiles%\dotnet\dotnet.exe
        --list-runtimes" có Microsoft.NETCore.App 10.* và Microsoft.AspNetCore.App 10.*; có sgfplib.dll trong -ThuMucSecuGen (ổ đĩa
        trong của kiosk); chỉ quản trị sửa được sgfplib.dll, các DLL khác cùng thư mục, thư mục đó và mọi thư mục chứa nó tới gốc ổ
        đĩa; gói có đủ file; chỉ quản trị sửa được thư mục KioskFingerprintHelper\ của gói (mọi file, thư mục con) và mọi thư mục
@@ -71,7 +73,7 @@ param(
     [string]$ThuMucGoi,
     # Gỡ chương trình điểm chỉ khỏi kiosk (hoặc máy nhân viên).
     [switch]$GoCaiDat,
-    # Máy đang cài là máy tính Windows 11 của nhân viên, không phải kiosk (quyết định 132): người bệnh điểm chỉ ở chế độ ký của
+    # Máy đang cài là máy tính Windows của nhân viên, không phải kiosk (quyết định 132): người bệnh điểm chỉ ở chế độ ký của
     # trang phiếu. Kiểm tra và cài như trên kiosk; chỉ khác lời script in (mô tả tác vụ, tóm tắt, việc còn lại sau khi cài).
     [switch]$MayNhanVien
 )
@@ -296,15 +298,19 @@ function Get-ThongTinHeDieuHanh {
     }
 }
 
-# Lỗi về hệ điều hành: phải là Windows 11 (bản máy trạm, bản dựng 22000 trở lên) x64, PowerShell chạy bản 64-bit (registry và
-# %ProgramFiles% của bản x86 trỏ sang chỗ khác).
+# Bản dựng thấp nhất được cài: Windows 10 bản 22H2 (19045, quyết định 133); Windows 11 bắt đầu từ bản dựng 22000.
+$BanDungThapNhat = 19045
+$BanDungWindows11 = 22000
+
+# Lỗi về hệ điều hành: phải là Windows bản máy trạm x64, Windows 11 (bản dựng 22000 trở lên) hoặc Windows 10 bản 22H2 (bản dựng
+# 19045, quyết định 133); PowerShell chạy bản 64-bit (registry và %ProgramFiles% của bản x86 trỏ sang chỗ khác).
 function Get-LoiHeDieuHanh($may) {
     $loi = New-Object System.Collections.Generic.List[string]
     if ([int]$may.LoaiMay -ne 1) {
-        $loi.Add("Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 x64.")
+        $loi.Add("Máy này chạy Windows bản máy chủ: chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 hoặc Windows 10 bản 22H2, x64.")
     }
-    elseif ([int]$may.BanDung -lt 22000) {
-        $loi.Add("Máy này chạy Windows bản dựng $($may.BanDung), không phải Windows 11: chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 x64 (bản dựng 22000 trở lên).")
+    elseif ([int]$may.BanDung -lt $BanDungThapNhat) {
+        $loi.Add("Máy này chạy Windows bản dựng $($may.BanDung): chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 (bản dựng $BanDungWindows11 trở lên) hoặc Windows 10 bản 22H2 (bản dựng $BanDungThapNhat), x64.")
     }
     if (-not $may.HeDieuHanh64 -or [string]$may.KienTruc -ne 'AMD64') {
         $loi.Add("Windows của máy này không phải bản x64 ($($may.KienTruc)): chương trình điểm chỉ và thư viện SecuGen dùng bản x64.")
@@ -313,6 +319,15 @@ function Get-LoiHeDieuHanh($may) {
         $loi.Add('Đang chạy Windows PowerShell (x86): mở "Windows PowerShell" bản 64-bit (không phải bản x86) bằng "Run as administrator" rồi chạy lại.')
     }
     return $loi.ToArray()
+}
+
+# Cảnh báo khi máy chạy Windows 10 bản 22H2 (quyết định 133): cài được, nhưng Windows 10 đã hết bản vá bảo mật thường kỳ và không
+# nằm trong danh sách hệ điều hành Microsoft hỗ trợ cho .NET 10. Windows 11 thì không cảnh báo.
+function Get-CanhBaoHeDieuHanh($may) {
+    if ([int]$may.LoaiMay -eq 1 -and [int]$may.BanDung -ge $BanDungThapNhat -and [int]$may.BanDung -lt $BanDungWindows11) {
+        return @("Máy này chạy Windows 10 (bản dựng $($may.BanDung)). Windows 10 đã hết bản vá bảo mật thường kỳ và không nằm trong danh sách hệ điều hành Microsoft hỗ trợ cho .NET 10: chương trình điểm chỉ vẫn được cài theo quyết định 133, bệnh viện đã chấp nhận rủi ro này. Nên nâng máy lên Windows 11.")
+    }
+    return @()
 }
 
 # Quyền (FileSystemRights hoặc số) thành số không âm 32 bit kiểu int64: GENERIC_READ (0x80000000) là bit dấu của số int, đổi thẳng
@@ -1319,8 +1334,10 @@ function Invoke-CaiDat {
     }
 
     Write-Buoc "1. Kiểm tra $(Get-TenMay) (sai một điều thì dừng, chưa đổi gì)"
-    $loi = @(Get-LoiHeDieuHanh (Get-ThongTinHeDieuHanh))
+    $may = Get-ThongTinHeDieuHanh
+    $loi = @(Get-LoiHeDieuHanh $may)
     if ($loi.Count -gt 0) { throw ($loi -join ' ') }
+    foreach ($canhBao in @(Get-CanhBaoHeDieuHanh $may)) { Write-CanhBao $canhBao }
     if (-not (Test-QuanTri)) { throw 'Mở Windows PowerShell bằng "Run as administrator" rồi chạy lại.' }
     $dotnet = Get-DuongDanDotnet
     Assert-DotnetRuntime $dotnet

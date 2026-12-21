@@ -546,7 +546,7 @@ sequenceDiagram
 | `His:Provider` | `His__Provider` | `None` (mặc định: chưa kết nối HIS) hoặc `Fake` (HIS giả lập, chỉ dev/test; bị từ chối ở Production). Giá trị khác → API không khởi động |
 | `His:TimeoutSeconds` | `His__TimeoutSeconds` | Mặc định 5 (1–60) |
 | `Kiosk:Fingerprint:Enabled` | `Kiosk__Fingerprint__Enabled` | Điểm chỉ tại kiosk Windows (quyết định 130, ADR-031). Mặc định `false` (tắt). Chỉ nhận `true`/`false` (không phân biệt hoa thường); giá trị khác (ví dụ `1`, `yes`) → API không khởi động, log ghi tên khóa. Không phải bí mật |
-| `SigningMode:Fingerprint:Enabled` | `SigningMode__Fingerprint__Enabled` | Điểm chỉ ở chế độ ký trên máy tính Windows 11 của nhân viên (quyết định 132, ADR-031). Công tắc riêng, không phụ thuộc `Kiosk:Fingerprint:Enabled`. Mặc định `false` (tắt). Chỉ nhận `true`/`false`; giá trị khác → API không khởi động, log ghi tên khóa. Không phải bí mật |
+| `SigningMode:Fingerprint:Enabled` | `SigningMode__Fingerprint__Enabled` | Điểm chỉ ở chế độ ký trên máy tính Windows của nhân viên (quyết định 132, ADR-031). Công tắc riêng, không phụ thuộc `Kiosk:Fingerprint:Enabled`. Mặc định `false` (tắt). Chỉ nhận `true`/`false`; giá trị khác → API không khởi động, log ghi tên khóa. Không phải bí mật |
 | `Hospital:ParentAgency`, `Hospital:Name`, `Hospital:Place` | `Hospital__…` | Giá trị mặc định của tên đơn vị in ở đầu PDF; **từ Sprint 6 quản trị nhập tại màn hình Cấu hình hệ thống** (bảng `SystemSettings`), cấu hình này chỉ dùng khi chưa nhập |
 | `AllowedHosts` | `AllowedHosts` | Tên máy chủ người dùng truy cập (chống giả mạo Host). Mặc định `*`; đặt tên thật ở môi trường chính thức |
 | `Storage:DocumentsPath` | `Storage__DocumentsPath` | Thư mục lưu PDF đã ký (ổ đĩa hoặc thư mục mạng). Bắt buộc; mặc định `App_Data/documents`, Docker dùng volume `documents`. **Phải sao lưu cùng CSDL**; file được mã hóa bằng khóa dẫn xuất từ `FIELD_ENCRYPTION_KEY` nên mất khóa là mất cả PDF |
@@ -687,9 +687,9 @@ sequenceDiagram
 - Phần gọi SecuGen (`SecuGenFingerprintReader`) giữ trong kho mã, viết theo tài liệu lập trình công khai của SecuGen, hiện chỉ được biên dịch và kiểm bằng máy đọc giả lập; phải đối chiếu với SDK đã cài khi chạy thử. Kho mã và gói cài không có file nào của SecuGen; CI chặn việc này.
 - Giấy phép của SDK có hai điểm (c) không được phân phối SDK cho bên thứ ba và (d) không được cho bên thứ ba dùng API có chức năng tương tự SDK. Chương trình điểm chỉ mở một API HTTP cục bộ quanh SDK, chỉ phục vụ trang kiosk của chính bệnh viện trên chính máy đó.
 - **Cho tới khi SecuGen trả lời bằng văn bản cho phép hai điểm (c) và (d), bệnh viện không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nào (kiosk, máy nhân viên theo quyết định 132), kể cả máy chạy thử và máy PROD.**
-- Bật ở PROD khi đủ: pháp chế đã duyệt câu đồng ý và các điểm pháp lý; đã có hồ sơ đánh giá tác động; đã có thư trả lời của SecuGen; chạy thử đạt trên đúng kiosk Windows 11 với máy đọc thật; đã có quy định lau máy đọc của khoa kiểm soát nhiễm khuẩn.
+- Bật ở PROD khi đủ: pháp chế đã duyệt câu đồng ý và các điểm pháp lý; đã có hồ sơ đánh giá tác động; đã có thư trả lời của SecuGen; chạy thử đạt trên đúng kiosk (Windows 11, hoặc Windows 10 bản 22H2 theo quyết định 133) với máy đọc thật; đã có quy định lau máy đọc của khoa kiểm soát nhiễm khuẩn.
 
-**Bổ sung (quyết định 132): điểm chỉ ở chế độ ký trên máy tính Windows 11 của nhân viên**
+**Bổ sung (quyết định 132): điểm chỉ ở chế độ ký trên máy tính Windows của nhân viên**
 
 Trạng thái: đã làm mã, **tắt sẵn** (`SigningMode:Fingerprint:Enabled = false`, công tắc riêng). Cách cài và bật: [trien-khai.md](trien-khai.md) mục 5.57 và 9c; giao kèo: [api.md](api.md) mục 6c.
 
@@ -704,7 +704,8 @@ Trạng thái: đã làm mã, **tắt sẵn** (`SigningMode:Fingerprint:Enabled 
 **Hệ quả và giới hạn**
 
 - Mỗi kiosk gắn với một địa chỉ trang (UAT hoặc PROD). Mở trang kiosk bằng địa chỉ khác (ví dụ địa chỉ IP) thì không có nút điểm chỉ.
-- Cần Windows 11 x64, Chrome hoặc Edge từ bản 146, .NET Runtime 10 và ASP.NET Core Runtime 10 bản x64 trên kiosk.
+- Cần Windows 11 x64 (hoặc Windows 10 bản 22H2 x64, quyết định 133), Chrome hoặc Edge từ bản 146, .NET Runtime 10 và ASP.NET Core Runtime 10 bản x64 trên kiosk.
+- Quyết định 133 (bệnh viện yêu cầu mở cho Windows 10 bản 22H2, giữ Windows 11): script cài nhận bản dựng 19045 trở lên của Windows bản máy trạm, in một cảnh báo trên Windows 10; mã nguồn máy chủ, giao diện và chương trình điểm chỉ không đổi. Hệ quả bệnh viện chấp nhận: Windows 10 đã hết bản vá bảo mật thường kỳ nên kiosk, máy nhân viên Windows 10 là điểm yếu hơn trong mô hình đe dọa (phần mềm lạ chiếm được máy thì gọi được máy đọc); Windows 10 Pro 22H2 không nằm trong danh sách hệ điều hành Microsoft hỗ trợ cho .NET 10; chưa chạy thử trên máy Windows 10 thật, chưa kiểm chứng SDK của SecuGen trên Windows 10. Bật ở PROD cho máy Windows 10 cần Phòng CNTT và pháp chế đồng ý (trien-khai mục 9b bước 1).
 - CSP phải có `connect-src 'self' http://127.0.0.1:18130`. Máy chủ đang chạy giữ `web.config` cũ của ConsentWeb khi cập nhật, nên CNTT sửa tay một lần ([trien-khai.md](trien-khai.md) mục 5.56); chưa sửa thì kiosk chỉ ký tay.
 - Tên máy đọc trên nút **Kiểm tra** hiện *SecuGen* cho tới khi bảng mã mẫu máy đọc được điền sau chạy thử.
 - Mọi lỗi của chương trình hay máy đọc (chưa cắm, chưa cài SDK, treo, sai phiên bản) chỉ làm mất nút điểm chỉ; ký tay luôn dùng được.

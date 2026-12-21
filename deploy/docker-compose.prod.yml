@@ -33,7 +33,7 @@ services:
       Storage__DocumentsPath: /app/storage/documents
       # Điểm chỉ thay chữ ký tại kiosk Windows (quyết định 130, docs/trien-khai.md mục 5.56): tắt sẵn; chỉ nhận true hoặc false.
       Kiosk__Fingerprint__Enabled: ${KIOSK_FINGERPRINT_ENABLED:-false}
-      # Điểm chỉ ở chế độ ký trên máy Windows 11 của nhân viên (quyết định 132, docs/trien-khai.md mục 5.57): công tắc riêng, tắt sẵn.
+      # Điểm chỉ ở chế độ ký trên máy Windows của nhân viên (quyết định 132, docs/trien-khai.md mục 5.57): công tắc riêng, tắt sẵn.
       SigningMode__Fingerprint__Enabled: ${SIGNING_MODE_FINGERPRINT_ENABLED:-false}
     volumes:
       # Thư mục PDF đã ký: SAO LƯU CÙNG CSDL. Có thể trỏ tới thư mục trên ổ đĩa/thư mục mạng của máy chủ.

@@ -45,6 +45,9 @@ public sealed class KioskInstallScriptTests
     private const long AppendData = 0x4;
 
     private const string ModifyOnFile = "có quyền ghi, thêm file, nối, thêm thư mục con, xóa (0x1301BF)";
+    private const string Windows10Warning =
+        "Máy này chạy Windows 10 (bản dựng 19045). Windows 10 đã hết bản vá bảo mật thường kỳ và không nằm trong danh sách hệ điều hành Microsoft hỗ trợ cho .NET 10: chương trình điểm chỉ vẫn được cài theo quyết định 133, bệnh viện đã chấp nhận rủi ro này. Nên nâng máy lên Windows 11.";
+
     private const string KioskAddress = "https://phieudongthuan.benhvien.example";
     private const string Sdk = @"C:\Program Files\SecuGen\SDK";
     private const string SdkDll = @"C:\Program Files\SecuGen\SDK\sgfplib.dll";
@@ -1224,7 +1227,13 @@ public sealed class KioskInstallScriptTests
             }
             $kq['osDung'] = @(Get-LoiHeDieuHanh (New-May 22631 1 $true $true 'AMD64'))
             $kq['osMayChu'] = @(Get-LoiHeDieuHanh (New-May 26100 3 $true $true 'AMD64'))
+            $kq['osMayChuGiua'] = @(Get-LoiHeDieuHanh (New-May 20348 3 $true $true 'AMD64'))
             $kq['osWin10'] = @(Get-LoiHeDieuHanh (New-May 19045 1 $true $true 'AMD64'))
+            $kq['osWin10Cu'] = @(Get-LoiHeDieuHanh (New-May 19044 1 $true $true 'AMD64'))
+            $kq['cbWin11'] = @(Get-CanhBaoHeDieuHanh (New-May 22000 1 $true $true 'AMD64'))
+            $kq['cbWin10'] = @(Get-CanhBaoHeDieuHanh (New-May 19045 1 $true $true 'AMD64'))
+            $kq['cbWin10Cu'] = @(Get-CanhBaoHeDieuHanh (New-May 19044 1 $true $true 'AMD64'))
+            $kq['cbMayChu'] = @(Get-CanhBaoHeDieuHanh (New-May 20348 3 $true $true 'AMD64'))
             $kq['osArm'] = @(Get-LoiHeDieuHanh (New-May 26100 1 $true $true 'ARM64'))
             $kq['osX86'] = @(Get-LoiHeDieuHanh (New-May 22631 1 $true $false 'AMD64'))
             $kq['os32'] = @(Get-LoiHeDieuHanh (New-May 22000 1 $false $false 'x86'))
@@ -1269,12 +1278,16 @@ public sealed class KioskInstallScriptTests
         Assert.Equal(["Microsoft.NETCore.App", "Microsoft.AspNetCore.App"], Strings(result["rtRong"]));
 
         Assert.Empty(Strings(result["osDung"]));
-        Assert.Equal(
-            ["Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64."],
-            Strings(result["osMayChu"]));
-        Assert.Equal(
-            ["Máy này chạy Windows bản dựng 19045, không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64 (bản dựng 22000 trở lên)."],
-            Strings(result["osWin10"]));
+        Assert.Equal(["Máy này chạy Windows bản máy chủ: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 hoặc Windows 10 bản 22H2, x64."], Strings(result["osMayChu"]));
+        // Windows Server 2022 (bản dựng 20348) nằm giữa Windows 10 và Windows 11 nhưng là bản máy chủ: vẫn từ chối.
+        Assert.Equal(["Máy này chạy Windows bản máy chủ: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 hoặc Windows 10 bản 22H2, x64."], Strings(result["osMayChuGiua"]));
+        // Quyết định 133: Windows 10 bản 22H2 (bản dựng 19045) cài được, kèm một cảnh báo; bản Windows 10 cũ hơn thì không.
+        Assert.Empty(Strings(result["osWin10"]));
+        Assert.Equal(["Máy này chạy Windows bản dựng 19044: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 (bản dựng 22000 trở lên) hoặc Windows 10 bản 22H2 (bản dựng 19045), x64."], Strings(result["osWin10Cu"]));
+        Assert.Empty(Strings(result["cbWin11"]));
+        Assert.Equal([Windows10Warning], Strings(result["cbWin10"]));
+        Assert.Empty(Strings(result["cbWin10Cu"]));
+        Assert.Empty(Strings(result["cbMayChu"]));
         Assert.Equal(
             ["Windows của máy này không phải bản x64 (ARM64): chương trình điểm chỉ và thư viện SecuGen dùng bản x64."],
             Strings(result["osArm"]));
@@ -1421,6 +1434,58 @@ public sealed class KioskInstallScriptTests
     }
 
     /// <summary>
+    /// Quyết định 133: trên Windows 10 bản 22H2 script vẫn cài đủ các bước, chỉ in thêm một cảnh báo ngay ở bước kiểm tra (trước khi đổi
+    /// gì); Windows 11 không có cảnh báo đó; Windows 10 cũ hơn và Windows bản máy chủ thì dừng, chưa đổi gì.
+    /// </summary>
+    [Fact]
+    public async Task Install_OnWindows10_22H2_WarnsOnceAndStillInstalls_OlderWindows10AndServerStopBeforeAnyChange()
+    {
+        var run = await RunAsync(FlowFakes + """
+            function Set-MayGiaLap([int]$banDung, [int]$loaiMay) {
+                $global:KetQuaGia['Get-ThongTinHeDieuHanh'] = [pscustomobject]@{ BanDung = $banDung; LoaiMay = $loaiMay; HeDieuHanh64 = $true; TienTrinh64 = $true; KienTruc = 'AMD64' }
+            }
+            $kq['win11'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            Set-MayGiaLap 19045 1
+            $kq['win10'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            Set-MayGiaLap 19044 1
+            $kq['win10Cu'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            Set-MayGiaLap 20348 3
+            $kq['mayChu'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            """);
+        if (run is null)
+        {
+            return;
+        }
+
+        const string warningLine = "Cảnh báo: " + Windows10Warning;
+        var installedLine = $"Đã cài chương trình điểm chỉ cho trang {KioskAddress}.";
+        var windows11 = Flow(run.Result, "win11");
+        Assert.Null(windows11.Error);
+        Assert.DoesNotContain(windows11.Lines, line => line.Contains("Windows 10", StringComparison.Ordinal));
+
+        var windows10 = Flow(run.Result, "win10");
+        Assert.Null(windows10.Error);
+        Assert.Single(windows10.Lines, line => line == warningLine);
+        Assert.Contains(installedLine, windows10.Lines);
+        Assert.Equal("Running", windows10.TaskState);
+        Assert.Equal(windows11.Calls, windows10.Calls);
+        // Cảnh báo in ở bước kiểm tra, trước mọi thay đổi trên máy.
+        Assert.True(Array.IndexOf(windows10.Lines, warningLine) < Array.IndexOf(windows10.Lines, installedLine));
+
+        foreach (var name in new[] { "win10Cu", "mayChu" })
+        {
+            var stopped = Flow(run.Result, name);
+            Assert.NotNull(stopped.Error);
+            Assert.False(stopped.Changed, name);
+            Assert.Equal(["Get-ThongTinHeDieuHanh"], stopped.Calls);
+            Assert.DoesNotContain(warningLine, stopped.Lines);
+        }
+
+        Assert.StartsWith("Máy này chạy Windows bản dựng 19044:", Flow(run.Result, "win10Cu").Error, StringComparison.Ordinal);
+        Assert.StartsWith("Máy này chạy Windows bản máy chủ:", Flow(run.Result, "mayChu").Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Tác vụ đăng ký đúng như hướng dẫn cài (rà soát 2, R2-1): hành động chạy dotnet.exe với DLL trong ngoặc kép, thư mục làm việc là
     /// thư mục cài; hai lịch (khởi động máy, từ lúc cài) đều lặp lại mỗi phút không hạn; tài khoản là tên LOCAL SERVICE theo ngôn ngữ
     /// của Windows (Get-TenLocalService), kiểu tài khoản dịch vụ, quyền thường; thiết lập bỏ qua lần chạy mới, không giới hạn thời gian
@@ -1483,11 +1548,11 @@ public sealed class KioskInstallScriptTests
     }
 
     /// <summary>
-    /// Quyết định 132: -MayNhanVien (máy tính Windows 11 của nhân viên) không nới điều kiện nào của kiosk, vẫn chỉ Windows 11 x64; chỉ
-    /// đổi cách gọi máy trong câu báo. -DiaChiTrang là tên khác của -DiaChiKiosk; lệnh cài kiosk cũ (không có hai tham số mới) như cũ.
+    /// Quyết định 132: -MayNhanVien (máy tính Windows của nhân viên) không nới điều kiện nào của kiosk, vẫn chỉ Windows 11 hoặc
+    /// Windows 10 bản 22H2 (quyết định 133), x64; chỉ đổi cách gọi máy trong câu báo. -DiaChiTrang là tên khác của -DiaChiKiosk; lệnh cài kiosk cũ (không có hai tham số mới) như cũ.
     /// </summary>
     [Fact]
-    public async Task StaffPcSwitch_KeepsTheWindows11Gate_AndDiaChiTrangIsAnotherNameForDiaChiKiosk()
+    public async Task StaffPcSwitch_KeepsTheWindowsGate_AndDiaChiTrangIsAnotherNameForDiaChiKiosk()
     {
         var run = await RunAsync("""
             function New-MayGiaLap([int]$banDung, [int]$loaiMay) {
@@ -1495,11 +1560,13 @@ public sealed class KioskInstallScriptTests
             }
             $kq['macDinh'] = [bool]$MayNhanVien
             $kq['tenKiosk'] = Get-TenMay
-            $kq['kioskWin10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19045 1))
+            $kq['kioskWin10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19044 1))
             $MayNhanVien = $true
             $kq['tenMay'] = Get-TenMay
             $kq['win11'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 22631 1))
-            $kq['win10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19045 1))
+            $kq['win10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19044 1))
+            $kq['win10Moi'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19045 1))
+            $kq['canhBaoWin10'] = @(Get-CanhBaoHeDieuHanh (New-MayGiaLap 19045 1))
             $kq['mayChu'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 26100 3))
             & {
                 . $duongDanScript -MayNhanVien -DiaChiTrang 'https://PhieuDongThuan.BenhVien.example/' -ThuMucSecuGen 'C:\Program Files\SecuGen\SDK'
@@ -1523,18 +1590,14 @@ public sealed class KioskInstallScriptTests
         var result = run.Result;
         Assert.False(result["macDinh"]!.GetValue<bool>());
         Assert.Equal("kiosk", Text(result["tenKiosk"]));
-        Assert.Equal(
-            ["Máy này chạy Windows bản dựng 19045, không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64 (bản dựng 22000 trở lên)."],
-            Strings(result["kioskWin10"]));
+        Assert.Equal(["Máy này chạy Windows bản dựng 19044: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 (bản dựng 22000 trở lên) hoặc Windows 10 bản 22H2 (bản dựng 19045), x64."], Strings(result["kioskWin10"]));
 
         Assert.Equal("máy nhân viên", Text(result["tenMay"]));
         Assert.Empty(Strings(result["win11"]));
-        Assert.Equal(
-            ["Máy này chạy Windows bản dựng 19045, không phải Windows 11: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 x64 (bản dựng 22000 trở lên)."],
-            Strings(result["win10"]));
-        Assert.Equal(
-            ["Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 x64."],
-            Strings(result["mayChu"]));
+        Assert.Equal(["Máy này chạy Windows bản dựng 19044: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 (bản dựng 22000 trở lên) hoặc Windows 10 bản 22H2 (bản dựng 19045), x64."], Strings(result["win10"]));
+        Assert.Empty(Strings(result["win10Moi"]));
+        Assert.Equal([Windows10Warning], Strings(result["canhBaoWin10"]));
+        Assert.Equal(["Máy này chạy Windows bản máy chủ: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 hoặc Windows 10 bản 22H2, x64."], Strings(result["mayChu"]));
 
         Assert.Equal("https://PhieuDongThuan.BenhVien.example/", Text(result["tenMoi"]));
         Assert.True(result["congTac"]!.GetValue<bool>());
