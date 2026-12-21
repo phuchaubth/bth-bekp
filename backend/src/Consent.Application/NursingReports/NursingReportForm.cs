@@ -6,9 +6,16 @@ namespace Consent.Application.NursingReports;
 /// Một dòng số liệu của báo cáo khoa. <paramref name="CarryOver"/>: báo cáo mới điền sẵn theo báo cáo đã gửi gần nhất của
 /// khoa (số ít thay đổi như nhân sự, chỉ tiêu), vẫn sửa được. <paramref name="Since"/>: phiên bản mẫu thêm dòng này
 /// (<see cref="NursingReportForm.FormVersion"/>); báo cáo lưu bằng mẫu cũ hơn để trống dòng này trên bảng tổng hợp, không ghi 0.
-/// <paramref name="Formula"/>: dòng khoa không nhập, máy chủ tính khi lưu (quyết định 46).
+/// <paramref name="Formula"/>: dòng khoa không nhập, máy chủ tính khi lưu (quyết định 46). <paramref name="SumOf"/>: dòng tổng
+/// của các dòng con này (quyết định 131): để trống thì máy chủ cộng các dòng con khi lưu, khoa nhập số thì giữ số khoa nhập.
 /// </summary>
-public sealed record NursingReportItem(string Key, string Label, bool CarryOver = false, int Since = 1, NursingReportFormula? Formula = null);
+public sealed record NursingReportItem(
+    string Key,
+    string Label,
+    bool CarryOver = false,
+    int Since = 1,
+    NursingReportFormula? Formula = null,
+    IReadOnlyList<string>? SumOf = null);
 
 /// <summary>
 /// Công thức của một dòng tính tự động (quyết định 46): <paramref name="Base"/> cộng các dòng <paramref name="Add"/>, trừ các
@@ -28,10 +35,21 @@ public sealed record NursingReportFormula(string Base, IReadOnlyList<string> Add
 }
 
 /// <summary>
-/// Một mục (I–VI) của phần số liệu. <paramref name="ValueKey"/>: dòng tiêu đề mục cũng là ô nhập số (mục IV. ADR, bản giấy
-/// không có dòng con).
+/// Một bảng số liệu theo khoa của mẫu Khám bệnh (quyết định 131): mỗi khoa Phòng Điều dưỡng chọn là một dòng, khoa Khám bệnh
+/// nhập một số cho từng khoa. <paramref name="Key"/>: <see cref="NursingReportForms.WaitingWardTable"/> hoặc
+/// <see cref="NursingReportForms.NoBedWardTable"/>.
 /// </summary>
-public sealed record NursingReportSection(string Title, IReadOnlyList<NursingReportItem> Items, string? ValueKey = null);
+public sealed record NursingReportWardTable(string Key, string Title);
+
+/// <summary>
+/// Một mục (I–VI) của phần số liệu. <paramref name="ValueKey"/>: dòng tiêu đề mục cũng là ô nhập số (mục IV. ADR, bản giấy
+/// không có dòng con). <paramref name="WardTables"/>: các bảng số liệu theo khoa in sau các dòng của mục (mẫu Khám bệnh).
+/// </summary>
+public sealed record NursingReportSection(
+    string Title,
+    IReadOnlyList<NursingReportItem> Items,
+    string? ValueKey = null,
+    IReadOnlyList<NursingReportWardTable>? WardTables = null);
 
 /// <summary>Một dòng của phần tick. <paramref name="InSummary"/>: in ở mục E của bảng tổng hợp.</summary>
 public sealed record NursingReportCheck(string Key, string Label, bool InSummary = true);
@@ -42,7 +60,10 @@ public sealed record NursingSummaryColumn(string Key, string Header);
 /// <summary>Một dòng "nội dung – số liệu" của mục B, C, D trên bảng tổng hợp.</summary>
 public sealed record NursingSummaryLine(string Key, string Label);
 
-/// <summary>Toàn bộ mẫu báo cáo khoa, trả cho giao diện để dựng màn hình nhập.</summary>
+/// <summary>
+/// Toàn bộ mẫu báo cáo khoa, trả cho giao diện để dựng màn hình nhập. <paramref name="Kind"/>: mẫu của khoa nào (quyết định
+/// 131).
+/// </summary>
 public sealed record NursingReportFormDto(
     string Title,
     string Category,
@@ -52,12 +73,14 @@ public sealed record NursingReportFormDto(
     string OkLabel,
     string NotesLabel,
     int MaxValue,
-    int NotesMaxLength);
+    int NotesMaxLength,
+    NursingReportFormKind Kind = NursingReportFormKind.Clinical);
 
 /// <summary>
 /// Mẫu "Báo cáo công tác điều dưỡng" của khoa lâm sàng và bảng "Tổng kết báo cáo Phòng Điều dưỡng hằng ngày", theo bản giấy
 /// bệnh viện gửi ngày 16/11/2026 (quyết định 31). Khóa (key) là tên trong JSON lưu, không đổi khi sửa nhãn; thêm dòng mới thì
-/// thêm khóa mới, báo cáo cũ để trống dòng đó.
+/// thêm khóa mới, báo cáo cũ để trống dòng đó. Khoa Khám bệnh và khoa Điều trị ban ngày có mẫu riêng
+/// (<see cref="NursingReportForms"/>, quyết định 131); lớp này vẫn là mẫu Lâm sàng và bảng tổng hợp.
 /// </summary>
 public static class NursingReportForm
 {

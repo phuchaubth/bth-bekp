@@ -4,7 +4,7 @@ using Consent.Domain.ConsentForms;
 
 namespace Consent.Domain.Tests;
 
-/// <summary>Quyết định 130: người bệnh điểm chỉ tại kiosk thay chữ ký.</summary>
+/// <summary>Quyết định 130, 132: người bệnh điểm chỉ thay chữ ký, tại kiosk hoặc trong phiên ký trên máy của nhân viên.</summary>
 public sealed class ConsentSignatureFingerprintTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 8, 0, 0, TimeSpan.Zero);
@@ -74,16 +74,34 @@ public sealed class ConsentSignatureFingerprintTests
         }
     }
 
+    /// <summary>
+    /// Quyết định 132: phiếu nhân viên lập (không qua kiosk) cũng nhận điểm chỉ của người bệnh; nơi nào được điểm chỉ do tầng
+    /// ứng dụng quyết định. Phiếu do người đại diện ký vẫn bị từ chối, dù lập ở đâu.
+    /// </summary>
     [Fact]
-    public void Fingerprint_OnlyOnKioskForms()
+    public void Fingerprint_IsAcceptedOnAStaffCreatedForm_ButNeverFromARepresentative()
     {
         var form = FormAwaitingPatient(kioskIdentity: null);
 
-        var error = Assert.Throws<DomainException>(() => Fingerprints(form));
+        var signature = Fingerprints(form);
 
-        Assert.Equal("Chỉ phiếu lập tại kiosk mới nhận điểm chỉ.", error.Message);
-        Assert.Empty(form.Signatures);
-        Assert.Equal(Session, form.SigningSessionId);
+        Assert.Null(form.KioskIdentity);
+        Assert.Same(signature, form.PatientSignature);
+        Assert.Equal(ConsentSignatureMethod.Fingerprint, signature.Method);
+        Assert.Equal(ConsentSignerRole.Patient, signature.Role);
+        Assert.Null(form.SigningSessionId);
+
+        var byRepresentative = ConsentForm.Create(
+            "PDT-2026-000132", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "{}", Guid.NewGuid(), Now);
+        byRepresentative.UpdateDraft("{}", ConsentSignerKind.Representative, Guid.NewGuid(), Now);
+        byRepresentative.Submit("{}", "{\"patient\":{}}", Now);
+        byRepresentative.StartSigning(Session, Now);
+
+        var error = Assert.Throws<DomainException>(() => Fingerprints(byRepresentative));
+
+        Assert.Equal("Chỉ người bệnh được điểm chỉ thay chữ ký.", error.Message);
+        Assert.Empty(byRepresentative.Signatures);
+        Assert.Equal(Session, byRepresentative.SigningSessionId);
     }
 
     [Fact]

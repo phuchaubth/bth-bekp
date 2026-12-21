@@ -19,7 +19,12 @@ public sealed record AccessToken(string Value, DateTimeOffset ExpiresAtUtc);
 /// Thông tin đưa vào token phiên ký: chỉ dùng để người bệnh ký đúng các phiếu đã mở phiên trên điện thoại (một phiếu,
 /// hoặc các phiếu chờ ký của một bộ phiếu), không dùng được cho API khác (đối tượng nhận token riêng).
 /// </summary>
-public sealed record SigningTokenClaims(Guid StaffUserId, string StaffUserName, IReadOnlyList<Guid> FormIds, Guid SessionId);
+/// <param name="OnDevice">
+/// Phiên ký nhân viên mở ngay trên máy của mình ("Ký trên điện thoại", quyết định 132): chỉ phiên này mới điểm chỉ được.
+/// Phiên ký người bệnh tự mở trên điện thoại riêng bằng mã QR để <c>false</c>.
+/// </param>
+public sealed record SigningTokenClaims(
+    Guid StaffUserId, string StaffUserName, IReadOnlyList<Guid> FormIds, Guid SessionId, bool OnDevice = false);
 
 public interface ITokenService
 {

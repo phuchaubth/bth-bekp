@@ -36,6 +36,8 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentU
 
     public Guid? SigningSessionId => Guid.TryParse(Principal?.FindFirstValue(AppClaimTypes.SigningSession), out var id) ? id : null;
 
+    public bool IsSigningOnDevice => Principal?.HasClaim(AppClaimTypes.SigningOnDevice, "true") == true;
+
     private List<Guid> ParseIds(string claimType) =>
         Principal?.FindAll(claimType)
             .Select(c => Guid.TryParse(c.Value, out var id) ? id : Guid.Empty)

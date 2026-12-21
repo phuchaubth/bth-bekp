@@ -316,9 +316,10 @@ public sealed class ConsentForm : Entity, IAuditableEntity
             role => ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement));
 
     /// <summary>
-    /// Người bệnh điểm chỉ thay chữ ký tại kiosk (quyết định 130), trong phiên ký đang mở. Chỉ phiếu lập tại kiosk
-    /// (<see cref="KioskIdentity"/>) mới nhận điểm chỉ; trạng thái, phiên ký, quyết định và nội dung phiếu kiểm tra như khi
-    /// ký tay. Vai trò lấy theo người ký của phiếu: phiếu kiosk luôn do người bệnh ký, người đại diện không điểm chỉ.
+    /// Người bệnh điểm chỉ thay chữ ký trong phiên ký đang mở: tại kiosk (quyết định 130) hoặc trên máy của nhân viên (quyết
+    /// định 132). Trạng thái, phiên ký, quyết định và nội dung phiếu kiểm tra như khi ký tay. Vai trò lấy theo người ký của
+    /// phiếu: chỉ người bệnh điểm chỉ, phiếu do người đại diện ký bị từ chối. Nơi nào được điểm chỉ (công tắc của máy chủ,
+    /// loại phiên ký) là quy tắc của tầng ứng dụng.
     /// </summary>
     public ConsentSignature SignByPatient(
         Guid sessionId,
@@ -333,8 +334,6 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         string? dataJson = null)
     {
         ArgumentNullException.ThrowIfNull(fingerprint);
-        // Bất biến: kiosk luôn lập phiếu kèm cách xác định người bệnh; gọi sai là lỗi lập trình, không phải lỗi người dùng.
-        Ensure(KioskIdentity is not null, "Chỉ phiếu lập tại kiosk mới nhận điểm chỉ.");
         return SignByPatientCore(
             sessionId,
             decision,

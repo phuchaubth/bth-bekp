@@ -54,19 +54,8 @@ export function useIdleReset(active: boolean, timeoutMs: number, onTimeout: () =
  */
 export const KioskVisitContext = createContext<() => AbortSignal | undefined>(() => undefined)
 
-/** Hủy `controller` khi `signal` bị hủy (hoặc đã hủy từ trước); trả về hàm thôi theo dõi. */
-export function abortWith(controller: AbortController, signal: AbortSignal | undefined): () => void {
-  if (!signal) {
-    return () => {}
-  }
-  if (signal.aborted) {
-    controller.abort()
-    return () => {}
-  }
-  const stop = () => controller.abort()
-  signal.addEventListener('abort', stop, { once: true })
-  return () => signal.removeEventListener('abort', stop)
-}
+// Hủy yêu cầu theo tín hiệu của lượt: dùng chung với phần điểm chỉ ngoài kiosk (quyết định 132), nên nằm ở utils/abort.
+export { abortWith } from '../../utils/abort'
 
 /**
  * Lưu phiếu không có trả lời rõ ràng (quyết định 129): hết thời gian chờ, mất kết nối giữa chừng, lỗi máy chủ hay cổng trung gian

@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Kiosk;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.Patients;
 using FluentValidation;
@@ -233,15 +235,57 @@ public sealed record CancelConsentFormRequest(string? Reason);
 public sealed record RevokeConsentFormRequest(string? Reason);
 
 /// <summary>Phiên ký vừa mở: token chỉ dùng để người bệnh ký đúng phiếu này, hết hạn sau ít phút.</summary>
-public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc);
+/// <param name="Fingerprint">
+/// Câu đồng ý lấy dấu vân tay (quyết định 132): chỉ có khi máy chủ đã bật điểm chỉ cho chế độ ký và phiếu do chính người bệnh
+/// ký; rỗng thì màn hình ký chỉ có ký tay.
+/// </param>
+public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc, FingerprintConsentDto? Fingerprint = null);
+
+/// <summary>
+/// Câu đồng ý lấy dấu vân tay gửi kèm phiên ký mở trên máy của nhân viên (quyết định 132), cùng dạng và cùng nội dung với khối
+/// điểm chỉ trong cấu hình kiosk (<see cref="FingerprintConsentTexts"/>). Màn hình ký hiện câu này trên bước đồng ý riêng và gửi
+/// lại <paramref name="ConsentVersion"/> khi người bệnh điểm chỉ.
+/// </summary>
+public sealed record FingerprintConsentDto(string ConsentVersion, string ConsentTitle, IReadOnlyList<string> ConsentParagraphs)
+{
+    /// <summary>Câu đồng ý đang dùng.</summary>
+    public static FingerprintConsentDto Current
+    {
+        get
+        {
+            var consent = FingerprintConsentTexts.Current;
+            return new FingerprintConsentDto(consent.Version, consent.Title, consent.Paragraphs);
+        }
+    }
+}
+
+/// <summary>
+/// Điểm chỉ thay chữ ký trong phiên ký mở trên máy của nhân viên (quyết định 132), cùng dạng với kiosk: ảnh PNG xám Base64 (có
+/// thể kèm tiền tố <c>data:image/png;base64,</c>), ngón tay đã dùng và phiên bản câu đồng ý người bệnh đã đọc.
+/// </summary>
+/// <param name="Finger">
+/// Tên ngón tay, là chuỗi JSON đúng từng chữ (phân biệt hoa thường) một trong mười tên của <see cref="FingerPosition"/>, ví dụ
+/// <c>RightIndex</c>; giá trị khác, kể cả số hay sai kiểu, nhận lỗi của trường <c>fingerprint.finger</c>.
+/// </param>
+public sealed record FingerprintSignatureRequest(
+    string? Image,
+    [property: JsonConverter(typeof(JsonValueTextConverter))] string? Finger,
+    string? ConsentVersion);
 
 /// <summary>
 /// Chữ ký tay của người bệnh/người đại diện: quyết định (bắt buộc, trừ mẫu chỉ ký xác nhận) và ảnh PNG của khung ký (Base64).
 /// </summary>
 /// <param name="Statement">Lời xác nhận của người ký (khi mẫu có ô này), ví dụ "Tôi đã nghe, hiểu và đồng ý".</param>
 /// <param name="Choices">Lựa chọn của người ký cho các câu "người ký chọn khi ký" của mẫu (khóa là tên trường; quyết định 105).</param>
+/// <param name="Fingerprint">
+/// Người bệnh điểm chỉ thay chữ ký (quyết định 132). Có điểm chỉ thì không gửi <paramref name="Image"/> (chữ ký tay).
+/// </param>
 public sealed record PatientSignatureRequest(
-    ConsentDecision? Decision, string? Image, string? Statement = null, IReadOnlyDictionary<string, string>? Choices = null);
+    ConsentDecision? Decision,
+    string? Image,
+    string? Statement = null,
+    IReadOnlyDictionary<string, string>? Choices = null,
+    FingerprintSignatureRequest? Fingerprint = null);
 
 /// <summary>Kết quả ký: <paramref name="Decision"/> rỗng khi mẫu không hỏi Đồng ý/Từ chối.</summary>
 public sealed record PatientSignatureResultDto(ConsentDecision? Decision, DateTimeOffset SignedAtUtc);
@@ -255,7 +299,7 @@ public sealed record CreateConsentFormBundleRequest(Guid PatientId, IReadOnlyLis
 /// <param name="RequiresDecision">Mẫu hỏi Đồng ý/Không đồng ý khi người bệnh ký.</param>
 /// <param name="NextStepLabel">Bước xác nhận đang chờ (sau khi người bệnh ký), ví dụ "Điều dưỡng khoa".</param>
 /// <param name="PatientSignatureMethod">
-/// Người bệnh/người đại diện đã ký tay hay điểm chỉ tại kiosk (quyết định 130); rỗng khi chưa ký.
+/// Người bệnh/người đại diện đã ký tay hay điểm chỉ (quyết định 130, 132); rỗng khi chưa ký.
 /// </param>
 public sealed record ConsentFormBundleItemDto(
     Guid Id,
@@ -286,18 +330,27 @@ public sealed record ConsentFormBundleDto(
     KioskIdentityMethod? KioskIdentity = null);
 
 /// <summary>Phiên ký cho cả bộ: một token cho mọi phiếu đang chờ người bệnh ký trong bộ.</summary>
-public sealed record BundleSigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc, IReadOnlyList<Guid> FormIds);
+/// <param name="Fingerprint">
+/// Câu đồng ý lấy dấu vân tay (quyết định 132): chỉ có khi máy chủ đã bật điểm chỉ cho chế độ ký và mọi phiếu của phiên do
+/// chính người bệnh ký.
+/// </param>
+public sealed record BundleSigningSessionDto(
+    string Token, DateTimeOffset ExpiresAtUtc, IReadOnlyList<Guid> FormIds, FingerprintConsentDto? Fingerprint = null);
 
 /// <summary>
 /// Người bệnh ký một lần cho cả bộ (phương án b): một ảnh chữ ký và một lời xác nhận dùng cho mọi phiếu trong phiên ký;
 /// quyết định Đồng ý/Không đồng ý riêng cho từng phiếu có hỏi (khóa là mã phiếu).
 /// </summary>
 /// <param name="Choices">Lựa chọn của người ký theo từng phiếu (khóa là mã phiếu, rồi tên trường; quyết định 105).</param>
+/// <param name="Fingerprint">
+/// Người bệnh điểm chỉ một lần cho cả bộ thay chữ ký (quyết định 132). Có điểm chỉ thì không gửi <paramref name="Image"/>.
+/// </param>
 public sealed record BundlePatientSignatureRequest(
     string? Image,
     string? Statement,
     IReadOnlyDictionary<Guid, ConsentDecision>? Decisions,
-    IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>>? Choices = null);
+    IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>>? Choices = null,
+    FingerprintSignatureRequest? Fingerprint = null);
 
 public sealed record BundleSignedFormDto(Guid Id, string FormNo, ConsentDecision? Decision);
 
@@ -365,9 +418,14 @@ public sealed class PatientSignatureRequestValidator : AbstractValidator<Patient
             .IsInEnum().WithMessage("Quyết định không hợp lệ.");
         RuleFor(x => x.Statement)
             .MaximumLength(ConsentSignature.StatementMaxLength).WithMessage($"Lời xác nhận tối đa {ConsentSignature.StatementMaxLength} ký tự.");
+        // Ký tay thì phải có ảnh chữ ký; điểm chỉ (quyết định 132) thì không gửi kèm ảnh chữ ký (ảnh điểm chỉ kiểm tra riêng).
         RuleFor(x => x.Image)
             .NotEmpty().WithMessage("Chưa có chữ ký.")
-            .MaximumLength(MaxImageLength).WithMessage($"Ảnh chữ ký quá lớn (tối đa {SignatureImage.MaxBytes / 1024} KB).");
+            .MaximumLength(MaxImageLength).WithMessage($"Ảnh chữ ký quá lớn (tối đa {SignatureImage.MaxBytes / 1024} KB).")
+            .When(x => x.Fingerprint is null);
+        RuleFor(x => x.Image)
+            .Empty().WithMessage(FingerprintSigning.BothSentMessage)
+            .When(x => x.Fingerprint is not null);
     }
 }
 

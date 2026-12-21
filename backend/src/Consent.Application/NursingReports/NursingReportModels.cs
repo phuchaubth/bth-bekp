@@ -1,3 +1,5 @@
+using Consent.Domain.NursingReports;
+
 namespace Consent.Application.NursingReports;
 
 /// <summary>Trạng thái báo cáo khoa trên màn hình: <see cref="New"/> là chưa lưu lần nào (đang hiện mẫu trống/điền sẵn).</summary>
@@ -16,7 +18,8 @@ public enum NursingReportState
 /// gửi, gửi theo ủy quyền thì ghi kèm người ủy quyền (quyết định 48). <paramref name="ReportVisible"/> <c>false</c>: người xem
 /// chỉ được ủy quyền nhập số liệu HIS của khoa, không xem báo cáo (các ô báo cáo để trống). <paramref name="CarriedOverFrom"/>:
 /// ngày của báo cáo đã gửi dùng để điền sẵn (có khi <paramref name="CarriedOverKeys"/> không trống); trước ngày hôm trước khi
-/// khoa chưa gửi báo cáo ngày hôm trước (quyết định 69).
+/// khoa chưa gửi báo cáo ngày hôm trước (quyết định 69). <see cref="FormKind"/>: mẫu của báo cáo (quyết định 131), giao diện
+/// lấy mẫu này để dựng màn hình. <see cref="Wards"/>: các dòng của hai bảng theo khoa (mẫu Khám bệnh; mẫu khác thì rỗng).
 /// </summary>
 public sealed record NursingReportDto(
     Guid? Id,
@@ -40,7 +43,30 @@ public sealed record NursingReportDto(
     bool IsReportingDepartment,
     NursingHisEntryDto? HisEntry,
     bool ReportVisible = true,
-    DateOnly? CarriedOverFrom = null);
+    DateOnly? CarriedOverFrom = null)
+{
+    public NursingReportFormKind FormKind { get; init; } = NursingReportFormKind.Clinical;
+
+    public IReadOnlyList<NursingReportWardDto> Wards { get; init; } = [];
+}
+
+/// <summary>
+/// Một dòng (khoa) của hai bảng theo khoa trên báo cáo mẫu Khám bệnh (quyết định 131): tên viết tắt của khoa và số của bảng
+/// "BN chờ nhập viện", "NB chưa có giường"; ô để trống là <c>null</c>.
+/// </summary>
+public sealed record NursingReportWardDto(Guid DepartmentId, string Name, int? Waiting, int? NoBed)
+{
+    /// <summary>Số của khoa ở bảng <paramref name="tableKey"/> (<see cref="NursingReportWardTable.Key"/>).</summary>
+    public int? Value(string tableKey) => tableKey switch
+    {
+        NursingReportForms.WaitingWardTable => Waiting,
+        NursingReportForms.NoBedWardTable => NoBed,
+        _ => null,
+    };
+}
+
+/// <summary>Số khoa Khám bệnh nhập cho một khoa ở hai bảng theo khoa; ô để trống gửi <c>null</c>.</summary>
+public sealed record SaveNursingReportWard(Guid DepartmentId, int? Waiting, int? NoBed);
 
 /// <summary>
 /// Một dòng số liệu HIS khoa nhập. <paramref name="Value"/>: số khoa đã nhập. <paramref name="HisValue"/>: số lấy từ HIS của
@@ -70,6 +96,9 @@ public sealed record SaveNursingHisEntryRequest(Guid? DepartmentId, DateOnly Rep
 /// <summary>
 /// Lưu báo cáo của khoa trong ngày (tạo mới nếu chưa có). <paramref name="DepartmentId"/> bỏ trống là khoa của người dùng.
 /// Ô để trống gửi <c>null</c> hoặc bỏ khỏi <paramref name="Values"/>. <paramref name="Submit"/>: lưu rồi gửi luôn (khóa lại).
+/// <paramref name="FormKind"/>: mẫu màn hình đang hiện (quyết định 131); khác mẫu của báo cáo thì từ chối (409) để người dùng
+/// tải lại trang, bỏ trống thì không kiểm tra. <paramref name="Wards"/>: số của hai bảng theo khoa (chỉ mẫu Khám bệnh); khoa
+/// không gửi lên là để trống.
 /// </summary>
 public sealed record SaveNursingReportRequest(
     Guid? DepartmentId,
@@ -77,7 +106,9 @@ public sealed record SaveNursingReportRequest(
     IReadOnlyDictionary<string, int?>? Values,
     IReadOnlyDictionary<string, string?>? Checks,
     string? Notes,
-    bool Submit);
+    bool Submit,
+    NursingReportFormKind? FormKind = null,
+    IReadOnlyList<SaveNursingReportWard>? Wards = null);
 
 public sealed record ReopenNursingReportRequest(string? Reason);
 
@@ -121,7 +152,7 @@ public sealed record NursingSummaryReportersDto(string? Outpatient, string? Proc
 public sealed record NursingStatisticsInfoDto(
     bool HisAvailable,
     bool HasValues,
-    Consent.Domain.NursingReports.NursingStatisticsSource? Source,
+    NursingStatisticsSource? Source,
     DateTimeOffset? UpdatedAtUtc,
     string? UpdatedBy,
     IReadOnlyList<NursingHisEntryStatusDto> Entries,
@@ -175,7 +206,9 @@ public sealed record NursingSummaryDto(
 /// HIS lỗi (quyết định 35). <paramref name="IsActive"/> <c>false</c>: khoa đã ngừng sử dụng (ví dụ không còn trong danh mục khoa lấy
 /// từ HIS, quyết định 42) nhưng còn trong danh sách báo cáo hoặc còn được giao chỉ số; lưu lại thì phải bỏ khoa này.
 /// <paramref name="ShortName"/>: tên viết tắt in trên bảng tổng hợp (<c>null</c> là dùng mã khoa, quyết định 45). Danh sách trả về
-/// theo thứ tự: khoa phải báo cáo theo thứ tự trên bảng tổng hợp, rồi các khoa khác theo tên.
+/// theo thứ tự: khoa phải báo cáo theo thứ tự trên bảng tổng hợp, rồi các khoa khác theo tên. <paramref name="FormKind"/>: mẫu
+/// báo cáo của khoa; <paramref name="ListedInOutpatientTables"/>: khoa là một dòng của hai bảng theo khoa trên mẫu Khám bệnh
+/// (quyết định 131); khoa không phải báo cáo thì là mẫu Lâm sàng, không có trong bảng.
 /// </summary>
 public sealed record NursingReportDepartmentDto(
     Guid DepartmentId,
@@ -185,9 +218,19 @@ public sealed record NursingReportDepartmentDto(
     bool IsActive,
     bool IsReporting,
     int? BedCount,
-    IReadOnlyList<string> HisIndicators);
+    IReadOnlyList<string> HisIndicators,
+    NursingReportFormKind FormKind = NursingReportFormKind.Clinical,
+    bool ListedInOutpatientTables = false);
 
-public sealed record NursingReportDepartmentItem(Guid DepartmentId, int BedCount);
+/// <summary>
+/// Một khoa phải báo cáo. <paramref name="FormKind"/>, <paramref name="ListedInOutpatientTables"/> (quyết định 131): bỏ trống
+/// thì khoa đang có trong danh sách giữ nguyên, khoa mới thêm dùng mẫu Lâm sàng và không có trong bảng của mẫu Khám bệnh.
+/// </summary>
+public sealed record NursingReportDepartmentItem(
+    Guid DepartmentId,
+    int BedCount,
+    NursingReportFormKind? FormKind = null,
+    bool? ListedInOutpatientTables = null);
 
 /// <summary>
 /// Đặt danh sách khoa phải báo cáo (khoa không có trong danh sách thì bỏ ra) và số giường từng khoa; thứ tự trong

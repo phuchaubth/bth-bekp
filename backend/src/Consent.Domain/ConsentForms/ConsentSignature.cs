@@ -25,8 +25,8 @@ public enum ConsentSignerRole
 /// <summary>
 /// Cách ký: <see cref="Handwritten"/> (người bệnh/người đại diện ký tay trong phiên ký),
 /// <see cref="AccountConfirmation"/> (nhân viên đăng nhập bằng tài khoản và ký tay khi xác nhận; phiếu hoàn tất trước
-/// quyết định 17 có thể không kèm ảnh), hoặc <see cref="Fingerprint"/> (người bệnh điểm chỉ tại kiosk thay chữ ký,
-/// quyết định 130).
+/// quyết định 17 có thể không kèm ảnh), hoặc <see cref="Fingerprint"/> (người bệnh điểm chỉ thay chữ ký, tại kiosk theo
+/// quyết định 130 hoặc trên máy của nhân viên theo quyết định 132).
 /// </summary>
 public enum ConsentSignatureMethod
 {
@@ -34,7 +34,7 @@ public enum ConsentSignatureMethod
     AccountConfirmation,
 
     /// <summary>
-    /// Người bệnh điểm chỉ tại kiosk: ảnh xám một ngón tay thay ảnh chữ ký, kèm <see cref="ConsentSignature.Finger"/> và
+    /// Người bệnh điểm chỉ: ảnh xám một ngón tay thay ảnh chữ ký, kèm <see cref="ConsentSignature.Finger"/> và
     /// <see cref="ConsentSignature.FingerprintConsentVersion"/>.
     /// </summary>
     Fingerprint,
@@ -43,8 +43,8 @@ public enum ConsentSignatureMethod
 /// <summary>
 /// Một chữ ký trên phiếu. Chữ ký tay chỉ lưu ảnh PNG đã chuẩn hóa (không lưu nét ký, thời gian từng nét), ảnh được mã
 /// hóa khi lưu và luôn bị che trong nhật ký audit. Nhân viên phía bệnh viện xác nhận bằng tài khoản đăng nhập kèm chữ ký
-/// tay (quyết định 17). Người bệnh có thể điểm chỉ tại kiosk thay chữ ký (quyết định 130): ảnh dấu vân tay lưu, mã hóa và
-/// che như ảnh chữ ký; không lưu mẫu vân tay, không đối chiếu.
+/// tay (quyết định 17). Người bệnh có thể điểm chỉ thay chữ ký (quyết định 130, 132): ảnh dấu vân tay lưu, mã hóa và che
+/// như ảnh chữ ký; không lưu mẫu vân tay, không đối chiếu.
 /// </summary>
 public sealed class ConsentSignature : Entity, IAuditableEntity
 {

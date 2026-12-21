@@ -546,6 +546,7 @@ sequenceDiagram
 | `His:Provider` | `His__Provider` | `None` (mặc định: chưa kết nối HIS) hoặc `Fake` (HIS giả lập, chỉ dev/test; bị từ chối ở Production). Giá trị khác → API không khởi động |
 | `His:TimeoutSeconds` | `His__TimeoutSeconds` | Mặc định 5 (1–60) |
 | `Kiosk:Fingerprint:Enabled` | `Kiosk__Fingerprint__Enabled` | Điểm chỉ tại kiosk Windows (quyết định 130, ADR-031). Mặc định `false` (tắt). Chỉ nhận `true`/`false` (không phân biệt hoa thường); giá trị khác (ví dụ `1`, `yes`) → API không khởi động, log ghi tên khóa. Không phải bí mật |
+| `SigningMode:Fingerprint:Enabled` | `SigningMode__Fingerprint__Enabled` | Điểm chỉ ở chế độ ký trên máy tính Windows 11 của nhân viên (quyết định 132, ADR-031). Công tắc riêng, không phụ thuộc `Kiosk:Fingerprint:Enabled`. Mặc định `false` (tắt). Chỉ nhận `true`/`false`; giá trị khác → API không khởi động, log ghi tên khóa. Không phải bí mật |
 | `Hospital:ParentAgency`, `Hospital:Name`, `Hospital:Place` | `Hospital__…` | Giá trị mặc định của tên đơn vị in ở đầu PDF; **từ Sprint 6 quản trị nhập tại màn hình Cấu hình hệ thống** (bảng `SystemSettings`), cấu hình này chỉ dùng khi chưa nhập |
 | `AllowedHosts` | `AllowedHosts` | Tên máy chủ người dùng truy cập (chống giả mạo Host). Mặc định `*`; đặt tên thật ở môi trường chính thức |
 | `Storage:DocumentsPath` | `Storage__DocumentsPath` | Thư mục lưu PDF đã ký (ổ đĩa hoặc thư mục mạng). Bắt buộc; mặc định `App_Data/documents`, Docker dùng volume `documents`. **Phải sao lưu cùng CSDL**; file được mã hóa bằng khóa dẫn xuất từ `FIELD_ENCRYPTION_KEY` nên mất khóa là mất cả PDF |
@@ -685,8 +686,20 @@ sequenceDiagram
 
 - Phần gọi SecuGen (`SecuGenFingerprintReader`) giữ trong kho mã, viết theo tài liệu lập trình công khai của SecuGen, hiện chỉ được biên dịch và kiểm bằng máy đọc giả lập; phải đối chiếu với SDK đã cài khi chạy thử. Kho mã và gói cài không có file nào của SecuGen; CI chặn việc này.
 - Giấy phép của SDK có hai điểm (c) không được phân phối SDK cho bên thứ ba và (d) không được cho bên thứ ba dùng API có chức năng tương tự SDK. Chương trình điểm chỉ mở một API HTTP cục bộ quanh SDK, chỉ phục vụ trang kiosk của chính bệnh viện trên chính máy đó.
-- **Cho tới khi SecuGen trả lời bằng văn bản về hai điểm (c) và (d), bệnh viện không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ kiosk nào, kể cả kiosk chạy thử và kiosk PROD.**
+- **Cho tới khi SecuGen trả lời bằng văn bản cho phép hai điểm (c) và (d), bệnh viện không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nào (kiosk, máy nhân viên theo quyết định 132), kể cả máy chạy thử và máy PROD.**
 - Bật ở PROD khi đủ: pháp chế đã duyệt câu đồng ý và các điểm pháp lý; đã có hồ sơ đánh giá tác động; đã có thư trả lời của SecuGen; chạy thử đạt trên đúng kiosk Windows 11 với máy đọc thật; đã có quy định lau máy đọc của khoa kiểm soát nhiễm khuẩn.
+
+**Bổ sung (quyết định 132): điểm chỉ ở chế độ ký trên máy tính Windows 11 của nhân viên**
+
+Trạng thái: đã làm mã, **tắt sẵn** (`SigningMode:Fingerprint:Enabled = false`, công tắc riêng). Cách cài và bật: [trien-khai.md](trien-khai.md) mục 5.57 và 9c; giao kèo: [api.md](api.md) mục 6c.
+
+- **Dùng lại nguyên chương trình điểm chỉ, giao kèo 1, câu đồng ý, quy tắc ảnh, cách lưu và in** của kiosk. Chương trình không biết trang gọi là trang kiosk hay màn hình ký: chỉ so `Origin` với địa chỉ đã cài. Script cài thêm `-MayNhanVien` (chỉ đổi lời in và mô tả tác vụ).
+- **Kênh nào điểm chỉ được do máy chủ quyết định:** token phiên ký nhân viên mở trên máy của mình có claim `sign_device`; phiên ký người bệnh tự mở bằng mã QR không có. Máy chủ từ chối dấu điểm chỉ khi công tắc tắt hoặc token không có claim, và khi phiếu do người đại diện ký (chỉ người bệnh tự ký, như kiosk). Đây là chính sách của ứng dụng; lớp miền chỉ giữ quy tắc "điểm chỉ là của người bệnh".
+- **Câu đồng ý đi cùng phiên ký:** máy chủ gửi câu đồng ý (có phiên bản) khi mở phiên ký và kiểm lại phiên bản khi ký. Phiên bản đã đổi thì từ chối, màn hình ký về ký tay (không tải lại câu được như kiosk vì phiên đăng nhập của nhân viên đã đóng).
+- **Màn hình ký giữ nguyên khi không đủ điều kiện:** không gọi `127.0.0.1` nếu máy chủ không gửi câu đồng ý, máy không phải máy tính Windows, hoặc trình duyệt chưa có chính sách cho phép; người bệnh không bao giờ gặp hộp hỏi quyền.
+- **Khác biệt về đe dọa so với kiosk:** máy nhân viên không khóa như kiosk (nhiều phần mềm, người dùng đăng nhập hằng ngày, có thể thuộc miền). Phần mềm chạy bằng tài khoản người dùng trên máy đó gọi được `127.0.0.1:18130` nếu giả được `Origin` (trình duyệt không cho trang web giả, nhưng chương trình cài trên máy thì giả được) và lấy được ảnh khi có ngón tay đặt trên máy đọc trong lúc nó gọi. Giảm thiểu: chỉ cài trên máy do CNTT quản lý, người dùng không có quyền quản trị, có phần mềm diệt virus; máy đọc chỉ lấy ảnh khi có lệnh lấy dấu (chờ ngón tay tối đa 15 giây), chương trình mỗi lúc chỉ phục vụ một lệnh và ghi nhật ký mọi lần lấy dấu, lần bị từ chối; ảnh không lưu trên máy. Rủi ro còn lại được chấp nhận ở mức này và phải nêu trong hồ sơ đánh giá tác động trước khi bật ở PROD.
+- **Group Policy:** máy thuộc miền mà GPO đã đặt `LoopbackNetworkAllowedForUrls` thì giá trị script ghi bị thay; CNTT thêm địa chỉ trang vào GPO.
+- **Cổng cấp phép** ở trên áp dụng cho mọi máy nhân viên, kể cả máy chạy thử.
 
 **Hệ quả và giới hạn**
 

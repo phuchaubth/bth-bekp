@@ -2,7 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import dayjs from 'dayjs'
 import { describe, expect, it, vi } from 'vitest'
-import type { NursingDashboard, NursingReport, NursingReportFormDefinition, NursingSummary } from '../../api/nursingReports'
+import type {
+  NursingDashboard,
+  NursingDashboardDepartment,
+  NursingReport,
+  NursingReportFormDefinition,
+  NursingSummary,
+} from '../../api/nursingReports'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, doctorPermissions, session } from '../../test/fixtures'
 import { mockApi, problem, type ApiCall } from '../../test/mockApi'
@@ -474,6 +480,65 @@ describe('Dashboard điều dưỡng', () => {
     expect(tile('Số NB hiện tại')).toHaveTextContent('—Chưa khoa nào gửi báo cáo')
     expect(tile('Công suất giường')).toHaveTextContent('—Chưa khoa nào gửi báo cáo')
     expect(screen.queryByRole('button', { name: /^Xem bảng/ })).not.toBeInTheDocument()
+  })
+
+  // Quyết định 131: báo cáo theo mẫu Khám bệnh không có các số nội trú (Số NB hiện tại, nhập khoa, xuất viện…); máy chủ trả null.
+  it('khoa dùng mẫu Khám bệnh không có số nội trú: ô chỉ số và bảng theo khoa để "—", không ghi 0, không coi là chưa gửi', { timeout: 20_000 }, async () => {
+    const user = userEvent.setup()
+    const outpatient: NursingDashboardDepartment = {
+      departmentId: 'd-kham',
+      code: 'KKG',
+      name: 'Khoa khám (giả lập)',
+      isReporting: true,
+      // Phòng Điều dưỡng có cài số giường cho khoa này: công suất giường vẫn không tính được vì báo cáo không có Số NB hiện tại.
+      bedCount: 6,
+      submittedDays: 1,
+      submitted: true,
+      values: values(),
+      issues: [],
+      hasIncident: false,
+    }
+    mockApi({
+      ...officeRoutes(),
+      'GET /api/v1/nursing-reports/dashboard': {
+        ...dashboard,
+        from: TODAY,
+        reportingCount: 2,
+        // Ngày cuối kỳ chỉ có khoa dùng mẫu Khám bệnh gửi báo cáo: mọi số nội trú của ngày là null.
+        days: [{ date: TODAY, submitted: 1, values: values(), patientChange: null, beds: null, bedPatients: null, issueDepartments: 0, incidents: 0 }],
+        departments: [outpatient, { ...dashboard.departments[2], bedCount: 10 }],
+        checks: dashboard.checks.map((c) => ({ ...c, issueCount: 0, lastDayDepartments: [] })),
+      },
+    })
+
+    renderApp('/dieu-duong/dashboard')
+
+    expect(within(await screen.findByRole('group', { name: 'Khoa đã gửi báo cáo' })).getByText('1/2')).toBeInTheDocument()
+    expect(tile('Khoa đã gửi báo cáo')).toHaveTextContent('Chưa gửi: HSTC')
+    expect(tile('Số NB hiện tại')).toHaveTextContent(/^Số NB hiện tại—$/)
+    expect(tile('Công suất giường')).toHaveTextContent(/^Công suất giường—Chưa có khoa đã gửi nào được cài số giường$/)
+    expect(tile('NB chăm sóc cấp 1')).toHaveTextContent(/^NB chăm sóc cấp 1—Thở máy — · Monitor — · Thở oxy —$/)
+    expect(tile('Nhập khoa (hôm trước)')).toHaveTextContent(/^Nhập khoa \(hôm trước\)—Từ PK — · Do CK —$/)
+    expect(tile('Xuất viện (hôm trước)')).toHaveTextContent(/^Xuất viện \(hôm trước\)—$/)
+    expect(tile('Chuyển khoa (hôm trước)')).toHaveTextContent(/^Chuyển khoa \(hôm trước\)—$/)
+    // Số khoa báo "Không ổn" là số đếm thật của ngày (khoa đã gửi, không dòng nào "Không ổn"), ADR của mẫu này không có.
+    expect(tile('Khoa báo "Không ổn"')).toHaveTextContent(/^Khoa báo "Không ổn"0ADR — · 0 báo cáo có nội dung bất thường$/)
+
+    await openTrends(user)
+    // Bảng số từng ngày của biểu đồ: ngày chỉ có khoa này gửi để "—".
+    await user.click(await screen.findByRole('button', { name: 'Xem bảng: Số NB hiện tại' }))
+    const chart = screen.getByRole('button', { name: 'Xem biểu đồ: Số NB hiện tại' }).closest('.ant-card') as HTMLElement
+    expect(within(chart).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      [dayjs().format('DD/MM/YYYY'), '—', '1/2 khoa đã gửi'],
+    ])
+    // Công suất giường theo khoa: khoa đã gửi nhưng không có Số NB hiện tại để "—" (không ghi "Chưa gửi", không ghi 0%).
+    const occupancy = screen.getByText(/^Công suất giường theo khoa/).closest('.ant-card') as HTMLElement
+    expect(within(occupancy).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['KKG—', 'HSTCChưa gửi'])
+    // Bảng theo khoa: các cột số nội trú để "—", cột công suất để trống; phần tick vẫn có ("Ổn").
+    const table = screen.getByText(/^Theo khoa – ngày/).closest('.ant-card') as HTMLElement
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(within(rows[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['KKG', '6', '—', '', '—', '—', '—', '—', '—', 'Ổn', '1/1'])
+    expect(within(rows[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['HSTCChưa gửi', '10', '', '', '', '', '', '', '', '', '0/1'])
   })
 
   it('đủ các khoa và vượt số giường thì ghi rõ bằng chữ kèm biểu tượng; lỗi máy chủ thì báo lỗi', async () => {

@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 export interface ApiCall {
   method: string
-  /** Gốc địa chỉ được gọi: API của trang (`http://localhost`) hay chương trình điểm chỉ trên máy kiosk (quyết định 130). */
+  /** Gốc địa chỉ được gọi: API của trang (`http://localhost`) hay chương trình điểm chỉ trên chính máy đó (quyết định 130, 132). */
   origin: string
   path: string
   search: string

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { PagedResult } from './admin'
 import type { TemplateDefinition } from './consentTemplates'
 import { ApiError, apiBlob, apiRequest } from './http'
+import type { KioskFingerprintConfig, KioskFingerprintSubmit } from './kiosk'
 import type { Gender, Relationship } from './patients'
 
 export type ConsentFormStatus = 'Draft' | 'PendingSignature' | 'Completed' | 'Cancelled' | 'Revoked'
@@ -60,7 +61,7 @@ export type ConsentDecision = 'Agreed' | 'Refused'
 export type ConsentSignerRole = 'Patient' | 'Representative' | 'Hospital' | 'Staff'
 export type ConsentSignatureMethod = 'Handwritten' | 'AccountConfirmation' | 'Fingerprint'
 
-/** Ngón tay đã dùng khi điểm chỉ tại kiosk (quyết định 130), theo mã ISO/IEC 19794-4 từ 1 đến 10. */
+/** Ngón tay đã dùng khi điểm chỉ (quyết định 130, 132), theo mã ISO/IEC 19794-4 từ 1 đến 10. */
 export type FingerPosition =
   | 'RightThumb'
   | 'RightIndex'
@@ -183,7 +184,18 @@ export interface ConsentFormActions {
 export interface SigningSessionToken {
   token: string
   expiresAtUtc: string
+  /**
+   * Câu đồng ý lấy dấu vân tay (quyết định 132): chỉ có khi máy chủ bật điểm chỉ ở chế độ ký trên máy của bệnh viện và người ký là
+   * chính người bệnh. `null` hoặc không có: phiên ký này chỉ ký tay.
+   */
+  fingerprint?: KioskFingerprintConfig | null
 }
+
+/**
+ * Người bệnh ký ở chế độ ký gửi đúng một trong hai: ảnh chữ ký tay (`image`, PNG Base64) hoặc dấu điểm chỉ (`fingerprint`, quyết
+ * định 132: ảnh của máy đọc, ngón tay, phiên bản câu đồng ý đã bấm "Tôi đồng ý").
+ */
+export type PatientSignatureMark = { image: string; fingerprint?: never } | { fingerprint: KioskFingerprintSubmit; image?: never }
 
 /** Cách người bệnh tự nhận diện trên kiosk (quyết định 24). */
 export type KioskIdentityMethod = 'CitizenIdCard' | 'LookupCode' | 'SelfReported'
@@ -251,7 +263,7 @@ export interface ConsentFormBundleItem {
   templateCode: string
   templateName: string
   patientSigned: boolean
-  /** Người bệnh (người đại diện) ký tay hay điểm chỉ tại kiosk (quyết định 130); rỗng khi chưa ký. */
+  /** Người bệnh (người đại diện) ký tay hay điểm chỉ (quyết định 130, 132); rỗng khi chưa ký. */
   patientSignatureMethod?: ConsentSignatureMethod | null
   /** Mẫu hỏi Đồng ý/Không đồng ý khi người bệnh ký. */
   requiresDecision: boolean
@@ -278,6 +290,8 @@ export interface BundleSigningSession {
   token: string
   expiresAtUtc: string
   formIds: string[]
+  /** Câu đồng ý lấy dấu vân tay (quyết định 132), như ở `SigningSessionToken`: chỉ có khi mọi phiếu do chính người bệnh ký. */
+  fingerprint?: KioskFingerprintConfig | null
 }
 
 export interface BundleConfirmResult {
@@ -330,10 +344,11 @@ export const consentFormsApi = {
   startSigning: (id: string) => apiRequest<SigningSessionToken>(`${base}/${id}/signing-session`, { method: 'POST' }),
   /** Gửi chữ ký của người bệnh bằng token phiên ký (không dùng phiên đăng nhập của nhân viên). */
   /** `decision` bỏ trống khi mẫu không hỏi Đồng ý/Từ chối (`signatures.decision = 'none'`). */
+  /** Gửi đúng một trong hai: ảnh chữ ký tay (`image`) hoặc dấu điểm chỉ (`fingerprint`, quyết định 132). */
   signAsPatient: (
     id: string,
     signingToken: string,
-    input: { decision?: ConsentDecision; image: string; statement?: string; choices?: Record<string, string> },
+    input: { decision?: ConsentDecision; statement?: string; choices?: Record<string, string> } & PatientSignatureMark,
   ) =>
     apiRequest<{ decision: ConsentDecision | null; signedAtUtc: string }>(`${base}/${id}/patient-signature`, {
       method: 'POST',
@@ -363,16 +378,18 @@ export const consentFormsApi = {
   /** Một phiên ký cho mọi phiếu của bộ đang chờ người bệnh ký. */
   startBundleSigning: (bundleId: string) =>
     apiRequest<BundleSigningSession>(`${base}/bundles/${bundleId}/signing-session`, { method: 'POST' }),
-  /** Người bệnh ký một lần cho cả bộ: một chữ ký, một lời xác nhận; quyết định riêng cho phiếu có hỏi (khóa: mã phiếu). */
+  /**
+   * Người bệnh ký một lần cho cả bộ: một chữ ký (hoặc một dấu điểm chỉ, quyết định 132), một lời xác nhận; quyết định riêng cho
+   * phiếu có hỏi (khóa: mã phiếu).
+   */
   signBundleAsPatient: (
     signingToken: string,
     input: {
-      image: string
       statement?: string
       decisions: Record<string, ConsentDecision>
       /** Lựa chọn của người ký theo từng phiếu (khóa: mã phiếu, rồi tên trường; quyết định 105). */
       choices?: Record<string, Record<string, string>>
-    },
+    } & PatientSignatureMark,
   ) =>
     apiRequest<{ signedAtUtc: string; forms: { id: string; formNo: string; decision: ConsentDecision | null }[] }>(
       `${base}/signing-bundle/patient-signature`,
@@ -466,10 +483,10 @@ export const signerRoleLabels: Record<ConsentSignerRole, string> = {
 export const signatureMethodLabels: Record<ConsentSignatureMethod, string> = {
   Handwritten: 'Ký tay trên điện thoại',
   AccountConfirmation: 'Xác nhận bằng tài khoản, ký tay',
-  Fingerprint: 'Điểm chỉ tại kiosk',
+  Fingerprint: 'Điểm chỉ',
 }
 
-/** Tên ngón tay viết thường, ghép được vào câu, ví dụ "điểm chỉ tại kiosk (ngón trỏ phải)". */
+/** Tên ngón tay viết thường, ghép được vào câu, ví dụ "điểm chỉ (ngón trỏ phải)". */
 export const fingerLabels: Record<FingerPosition, string> = {
   RightThumb: 'ngón cái phải',
   RightIndex: 'ngón trỏ phải',
@@ -483,12 +500,15 @@ export const fingerLabels: Record<FingerPosition, string> = {
   LeftLittle: 'ngón út trái',
 }
 
-/** Chữ ký của người bệnh hoặc người đại diện: ký tay, hoặc điểm chỉ tại kiosk (quyết định 130). */
+/** Chữ ký của người bệnh hoặc người đại diện: ký tay, hoặc điểm chỉ (tại kiosk, quyết định 130; ở chế độ ký, quyết định 132). */
 export function isPatientSignature(signature: ConsentSignature): boolean {
   return signature.role === 'Patient' || signature.role === 'Representative'
 }
 
-/** Cách ghi dấu điểm chỉ trên trang phiếu và lịch sử phiếu, ví dụ "điểm chỉ tại kiosk (ngón trỏ phải)". */
+/**
+ * Cách ghi dấu điểm chỉ trên trang phiếu và lịch sử phiếu, ví dụ "điểm chỉ (ngón trỏ phải)". Không ghi nơi điểm chỉ: người bệnh
+ * điểm chỉ tại kiosk (quyết định 130) hay trên máy tính của nhân viên ở chế độ ký (quyết định 132) đều ghi như nhau.
+ */
 export function fingerprintText(signature: ConsentSignature): string {
-  return `điểm chỉ tại kiosk${signature.finger ? ` (${fingerLabels[signature.finger]})` : ''}`
+  return `điểm chỉ${signature.finger ? ` (${fingerLabels[signature.finger]})` : ''}`
 }

@@ -6,6 +6,7 @@ using Consent.Domain.Auditing;
 using Consent.Domain.ConsentForms;
 using Consent.Shared;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Consent.Application.ConsentForms;
 
@@ -21,6 +22,11 @@ namespace Consent.Application.ConsentForms;
 /// SHA-256.</item>
 /// </list>
 /// Phiếu hoàn tất chỉ có thể thu hồi (bắt buộc lý do), rồi lập phiếu thay thế.
+/// <para>
+/// Điểm chỉ thay chữ ký (quyết định 132, khi <see cref="SigningModeFingerprintOptions.Enabled"/>): trong phiên ký nhân viên mở
+/// ngay trên máy của mình, người bệnh tự ký có thể đọc và đồng ý câu đồng ý có phiên bản rồi gửi ảnh xám một ngón tay thay
+/// ảnh chữ ký (cả bộ chỉ lấy dấu một lần). Người đại diện, và phiên ký mở bằng mã QR trên điện thoại của người bệnh, chỉ ký tay.
+/// </para>
 /// </summary>
 public sealed class ConsentSigningService(
     ConsentFormService formService,
@@ -36,11 +42,27 @@ public sealed class ConsentSigningService(
     IRequestContext requestContext,
     IValidator<PatientSignatureRequest> signatureValidator,
     IValidator<RevokeConsentFormRequest> revokeValidator,
-    ConsentEncounterService encounters)
+    ConsentEncounterService encounters,
+    IOptions<SigningModeFingerprintOptions> fingerprintOptions)
 {
     private static readonly Error NotFound = Error.NotFound("consent_forms.not_found", "Không tìm thấy phiếu.");
 
     private static readonly Error BundleNotFound = Error.NotFound("consent_forms.bundle_not_found", "Không tìm thấy bộ phiếu.");
+
+    private static readonly Error FingerprintUnavailable = Error.BusinessRule(
+        "consent_forms.fingerprint_disabled", "Phiên ký này không dùng được điểm chỉ. Vui lòng ký tay.");
+
+    private static readonly Error FingerprintPatientOnly = Error.BusinessRule(
+        "consent_forms.fingerprint_patient_only", "Chỉ người bệnh tự ký mới điểm chỉ được. Người đại diện vui lòng ký tay.");
+
+    private static readonly Error FingerprintConsentOutdated = Error.BusinessRule(
+        "consent_forms.fingerprint_consent_outdated", "Nội dung đồng ý đã thay đổi. Vui lòng ký tay.");
+
+    /// <summary>
+    /// Yêu cầu đang xử lý được điểm chỉ (quyết định 132): máy chủ đã bật điểm chỉ cho chế độ ký và token là token phiên ký nhân
+    /// viên mở trên máy của mình (không phải phiên mở bằng mã QR trên điện thoại của người bệnh).
+    /// </summary>
+    private bool FingerprintAllowed => fingerprintOptions.Value.Enabled && currentUser.IsSigningOnDevice;
 
     /// <summary>Mở phiên ký cho người bệnh trên điện thoại (phiên mới thay phiên cũ).</summary>
     public async Task<Result<SigningSessionDto>> StartSigningAsync(Guid id, CancellationToken cancellationToken)
@@ -61,11 +83,31 @@ public sealed class ConsentSigningService(
         var userId = currentUser.UserId ?? throw new InvalidOperationException("Chưa xác định người dùng.");
         var sessionId = Guid.NewGuid();
         form.StartSigning(sessionId, clock.UtcNow);
-        var token = tokens.CreateSigningToken(new SigningTokenClaims(userId, currentUser.UserName ?? string.Empty, [form.Id], sessionId));
+        var token = tokens.CreateSigningToken(
+            new SigningTokenClaims(userId, currentUser.UserName ?? string.Empty, [form.Id], sessionId, OnDevice: true));
         formService.AddAudit(AuditActions.ConsentFormSigningStarted, form.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new SigningSessionDto(token.Value, token.ExpiresAtUtc);
+        return new SigningSessionDto(token.Value, token.ExpiresAtUtc, FingerprintConsent([form]));
     }
+
+    /// <summary>
+    /// Câu đồng ý lấy dấu vân tay gửi kèm phiên ký vừa mở trên máy của nhân viên (quyết định 132): chỉ khi máy chủ đã bật điểm
+    /// chỉ cho chế độ ký và mọi phiếu của phiên do chính người bệnh ký; còn lại rỗng (màn hình ký chỉ có ký tay).
+    /// </summary>
+    private FingerprintConsentDto? FingerprintConsent(IReadOnlyList<ConsentForm> signable) =>
+        fingerprintOptions.Value.Enabled && signable.All(f => f.SignerKind == ConsentSignerKind.Patient)
+            ? FingerprintConsentDto.Current
+            : null;
+
+    /// <summary>
+    /// Kiểm tra điểm chỉ gửi lên (quyết định 132) khi đã biết yêu cầu được điểm chỉ (<see cref="FingerprintAllowed"/>), theo thứ
+    /// tự: mọi phiếu được ký do chính người bệnh ký, ngón tay hợp lệ, câu đồng ý đúng phiên bản đang dùng. Ảnh được kiểm tra sau,
+    /// ở chỗ kiểm tra ảnh chữ ký.
+    /// </summary>
+    private static Result<FingerprintMark> CheckFingerprint(FingerprintSignatureRequest fingerprint, IEnumerable<ConsentForm> signing) =>
+        signing.Any(f => f.SignerKind != ConsentSignerKind.Patient)
+            ? FingerprintPatientOnly
+            : FingerprintSigning.Mark(fingerprint.Finger, fingerprint.ConsentVersion, FingerprintConsentOutdated);
 
     /// <summary>
     /// Người bệnh (hoặc người đại diện đã chọn khi soạn phiếu) ký trong phiên ký đang mở. Chỉ chấp nhận token phiên ký
@@ -87,6 +129,12 @@ public sealed class ConsentSigningService(
             return invalid;
         }
 
+        // Điểm chỉ (quyết định 132): máy chủ chưa bật, hoặc phiên ký mở bằng mã QR trên điện thoại của người bệnh, thì từ chối.
+        if (request.Fingerprint is not null && !FingerprintAllowed)
+        {
+            return FingerprintUnavailable;
+        }
+
         var form = await forms.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
         if (form is null)
         {
@@ -106,6 +154,18 @@ public sealed class ConsentSigningService(
         if (form.SigningSessionId != sessionId)
         {
             return InvalidStatus("Phiên ký đã kết thúc hoặc đã được thay bằng phiên khác.");
+        }
+
+        FingerprintMark? fingerprint = null;
+        if (request.Fingerprint is { } fingerprintRequest)
+        {
+            var mark = CheckFingerprint(fingerprintRequest, [form]);
+            if (mark.IsFailure)
+            {
+                return mark.Error!;
+            }
+
+            fingerprint = mark.Value;
         }
 
         // Mẫu chỉ ký xác nhận: bỏ qua quyết định gửi lên; mẫu còn lại: bắt buộc chọn Đồng ý/Từ chối.
@@ -138,27 +198,42 @@ public sealed class ConsentSigningService(
             return choices.Error!;
         }
 
-        var normalized = NormalizeSignature(request.Image);
+        // Ảnh điểm chỉ giữ nguyên điểm ảnh xám (không cắt, không tô màu); ảnh chữ ký tay được cắt sát nét như trước.
+        var normalized = fingerprint is null
+            ? NormalizeSignature(request.Image)
+            : FingerprintImage.Normalize(request.Fingerprint!.Image);
         if (normalized.IsFailure)
         {
             return normalized.Error!;
         }
 
         var (patient, representative) = await formService.ResolvePeopleAsync(form, cancellationToken).ConfigureAwait(false);
-        var signature = form.SignByPatient(
-            sessionId,
-            decision,
-            representative?.FullName ?? patient.FullName,
-            normalized.Value,
-            requestContext.UserAgent,
-            currentUser.UserId,
-            clock.UtcNow,
-            statement,
-            choices.Value);
-        formService.AddAudit(
-            AuditActions.ConsentFormPatientSigned,
-            form.Id,
-            JsonSerializer.Serialize(new { decision = decision?.ToString(), signer = signature.Role.ToString() }));
+        var signerName = representative?.FullName ?? patient.FullName;
+        var now = clock.UtcNow;
+        var signature = fingerprint is null
+            ? form.SignByPatient(
+                sessionId, decision, signerName, normalized.Value, requestContext.UserAgent, currentUser.UserId, now, statement, choices.Value)
+            : form.SignByPatient(
+                sessionId,
+                decision,
+                signerName,
+                normalized.Value,
+                fingerprint,
+                requestContext.UserAgent,
+                currentUser.UserId,
+                now,
+                statement,
+                choices.Value);
+        // Phiếu ký tay giữ nguyên nội dung nhật ký như trước; điểm chỉ ghi thêm ngón tay và phiên bản câu đồng ý (không ghi ảnh).
+        object signed = fingerprint is null
+            ? new { decision = decision?.ToString(), signer = signature.Role.ToString() }
+            : new
+            {
+                decision = decision?.ToString(),
+                signer = signature.Role.ToString(),
+                fingerprint = new { finger = fingerprint.Finger.ToString(), consentVersion = fingerprint.ConsentVersion },
+            };
+        formService.AddAudit(AuditActions.ConsentFormPatientSigned, form.Id, JsonSerializer.Serialize(signed));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new PatientSignatureResultDto(decision, signature.SignedAtUtc);
     }
@@ -406,9 +481,10 @@ public sealed class ConsentSigningService(
         }
 
         List<Guid> formIds = [.. signable.Select(f => f.Id)];
-        var token = tokens.CreateSigningToken(new SigningTokenClaims(userId, currentUser.UserName ?? string.Empty, formIds, sessionId));
+        var token = tokens.CreateSigningToken(
+            new SigningTokenClaims(userId, currentUser.UserName ?? string.Empty, formIds, sessionId, OnDevice: true));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new BundleSigningSessionDto(token.Value, token.ExpiresAtUtc, formIds);
+        return new BundleSigningSessionDto(token.Value, token.ExpiresAtUtc, formIds, FingerprintConsent(signable));
     }
 
     /// <summary>
@@ -433,6 +509,21 @@ public sealed class ConsentSigningService(
         if (request.Decisions?.Values.Any(d => !Enum.IsDefined(d)) == true)
         {
             return Error.ValidationField("decisions", "Quyết định không hợp lệ.");
+        }
+
+        // Điểm chỉ một lần cho cả bộ (quyết định 132): không gửi kèm chữ ký tay; máy chủ chưa bật, hoặc phiên ký mở bằng mã QR
+        // trên điện thoại của người bệnh, thì từ chối.
+        if (request.Fingerprint is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(request.Image))
+            {
+                return FingerprintSigning.BothSent;
+            }
+
+            if (!FingerprintAllowed)
+            {
+                return FingerprintUnavailable;
+            }
         }
 
         var loaded = new List<(ConsentForm Form, TemplateSignatures? Signatures, string TemplateName)>(formIds.Count);
@@ -473,6 +564,18 @@ public sealed class ConsentSigningService(
             return Error.Forbidden("consent_forms.signing_session_mismatch", "Phiên ký không dùng cho bộ phiếu này.");
         }
 
+        FingerprintMark? fingerprint = null;
+        if (request.Fingerprint is { } fingerprintRequest)
+        {
+            var mark = CheckFingerprint(fingerprintRequest, loaded.Select(x => x.Form));
+            if (mark.IsFailure)
+            {
+                return mark.Error!;
+            }
+
+            fingerprint = mark.Value;
+        }
+
         var decisions = new Dictionary<Guid, ConsentDecision?>();
         foreach (var (form, signatures, templateName) in loaded)
         {
@@ -501,7 +604,10 @@ public sealed class ConsentSigningService(
             return Error.ValidationField("statement", $"Vui lòng ghi lời xác nhận{example}.");
         }
 
-        var normalized = NormalizeSignature(request.Image);
+        // Một ảnh cho cả bộ: ảnh điểm chỉ giữ nguyên điểm ảnh xám; ảnh chữ ký tay được cắt sát nét như trước.
+        var normalized = fingerprint is null
+            ? NormalizeSignature(request.Image)
+            : FingerprintImage.Normalize(request.Fingerprint!.Image);
         if (normalized.IsFailure)
         {
             return normalized.Error!;
@@ -514,26 +620,42 @@ public sealed class ConsentSigningService(
         {
             var (patient, representative) = await formService.ResolvePeopleAsync(form, cancellationToken).ConfigureAwait(false);
             var decision = decisions[form.Id];
-            var signature = form.SignByPatient(
-                sessionId,
-                decision,
-                representative?.FullName ?? patient.FullName,
-                normalized.Value,
-                requestContext.UserAgent,
-                currentUser.UserId,
-                now,
-                signatures?.Statement is not null ? statement : null,
-                choiceData[form.Id]);
-            formService.AddAudit(
-                AuditActions.ConsentFormPatientSigned,
-                form.Id,
-                JsonSerializer.Serialize(new
+            var signerName = representative?.FullName ?? patient.FullName;
+            var formStatement = signatures?.Statement is not null ? statement : null;
+            var signature = fingerprint is null
+                ? form.SignByPatient(
+                    sessionId,
+                    decision,
+                    signerName,
+                    normalized.Value,
+                    requestContext.UserAgent,
+                    currentUser.UserId,
+                    now,
+                    formStatement,
+                    choiceData[form.Id])
+                : form.SignByPatient(
+                    sessionId,
+                    decision,
+                    signerName,
+                    normalized.Value,
+                    fingerprint,
+                    requestContext.UserAgent,
+                    currentUser.UserId,
+                    now,
+                    formStatement,
+                    choiceData[form.Id]);
+            // Phiếu ký tay giữ nguyên nội dung nhật ký như trước; điểm chỉ ghi thêm ngón tay và phiên bản câu đồng ý (không ghi ảnh).
+            object details = fingerprint is null
+                ? new { decision = decision?.ToString(), signer = signature.Role.ToString(), bundle = form.BundleId, signedTogether = formNos }
+                : new
                 {
                     decision = decision?.ToString(),
                     signer = signature.Role.ToString(),
                     bundle = form.BundleId,
                     signedTogether = formNos,
-                }));
+                    fingerprint = new { finger = fingerprint.Finger.ToString(), consentVersion = fingerprint.ConsentVersion },
+                };
+            formService.AddAudit(AuditActions.ConsentFormPatientSigned, form.Id, JsonSerializer.Serialize(details));
             signed.Add(new BundleSignedFormDto(form.Id, form.FormNo, decision));
         }
 

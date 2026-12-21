@@ -111,6 +111,48 @@ public sealed class NursingReportTests
         Assert.Equal((2, Now), (department.SortOrder, department.UpdatedAtUtc));
     }
 
+    /// <summary>Quyết định 131: mỗi khoa có mẫu báo cáo riêng; khoa cài từ trước là mẫu Lâm sàng, không có trong bảng của mẫu Khám bệnh.</summary>
+    [Fact]
+    public void ReportingDepartment_UsesTheClinicalForm_UnlessTheOfficeChoosesAnother()
+    {
+        var department = NursingReportDepartment.Create(Department, 48, Now);
+        Assert.Equal((NursingReportFormKind.Clinical, false), (department.FormKind, department.ListedInOutpatientTables));
+
+        // Không đổi gì thì không đổi thời điểm cập nhật.
+        department.SetFormKind(NursingReportFormKind.Clinical, Now.AddHours(1));
+        department.SetListedInOutpatientTables(false, Now.AddHours(1));
+        Assert.Equal(Now, department.UpdatedAtUtc);
+
+        department.SetListedInOutpatientTables(true, Now.AddHours(2));
+        Assert.Equal((true, Now.AddHours(2)), (department.ListedInOutpatientTables, department.UpdatedAtUtc));
+        department.SetFormKind(NursingReportFormKind.DayTreatment, Now.AddHours(3));
+        Assert.Equal(
+            (NursingReportFormKind.DayTreatment, true, Now.AddHours(3)),
+            (department.FormKind, department.ListedInOutpatientTables, department.UpdatedAtUtc));
+
+        var created = NursingReportDepartment.Create(Department, 0, Now, 2, NursingReportFormKind.DayTreatment, listedInOutpatientTables: true);
+        Assert.Equal((NursingReportFormKind.DayTreatment, true, 2), (created.FormKind, created.ListedInOutpatientTables, created.SortOrder));
+    }
+
+    [Fact]
+    public void OutpatientDepartment_IsNeverARowOfItsOwnTables_AndAnUnknownFormIsRefused()
+    {
+        var department = NursingReportDepartment.Create(Department, 48, Now, listedInOutpatientTables: true);
+
+        // Chuyển sang mẫu Khám bệnh: khoa tự ra khỏi bảng, không đặt lại vào bảng được.
+        department.SetFormKind(NursingReportFormKind.Outpatient, Now.AddHours(1));
+        Assert.Equal((NursingReportFormKind.Outpatient, false), (department.FormKind, department.ListedInOutpatientTables));
+        Assert.Throws<DomainException>(() => department.SetListedInOutpatientTables(true, Now.AddHours(2)));
+        department.SetListedInOutpatientTables(false, Now.AddHours(2));
+        Assert.Equal((false, Now.AddHours(1)), (department.ListedInOutpatientTables, department.UpdatedAtUtc));
+        Assert.Throws<DomainException>(
+            () => NursingReportDepartment.Create(Department, 0, Now, 0, NursingReportFormKind.Outpatient, listedInOutpatientTables: true));
+
+        Assert.Throws<DomainException>(() => department.SetFormKind((NursingReportFormKind)9, Now.AddHours(3)));
+        Assert.Throws<DomainException>(() => NursingReportDepartment.Create(Department, 0, Now, 0, (NursingReportFormKind)9));
+        Assert.Equal((NursingReportFormKind.Outpatient, Now.AddHours(1)), (department.FormKind, department.UpdatedAtUtc));
+    }
+
     [Fact]
     public void Statistics_KeepTheirSourceAndWhoUpdatedThem()
     {

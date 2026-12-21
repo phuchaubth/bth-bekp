@@ -381,7 +381,7 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
 
 /** Bước tiếp theo của phiếu đang chờ ký / trạng thái cuối. */
 function StatusNotice({ form }: { form: ConsentFormDetail }) {
-  // Người bệnh (hoặc người đại diện) ký tay hay điểm chỉ tại kiosk (quyết định 130) đều là đã ký.
+  // Người bệnh (hoặc người đại diện) ký tay, hay người bệnh điểm chỉ (quyết định 130, 132), đều là đã ký.
   const patientSignature = form.signatures.find(isPatientSignature)
   const pendingStep = form.steps.find((step) => step.isNext)
   if (form.status === 'PendingSignature' && !patientSignature) {

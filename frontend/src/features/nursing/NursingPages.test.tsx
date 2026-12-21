@@ -8,6 +8,7 @@ import type {
   NursingReport,
   NursingReportDepartment,
   NursingReportFormDefinition,
+  NursingReportWard,
   NursingSummary,
 } from '../../api/nursingReports'
 import { Permissions } from '../../auth/permissions'
@@ -186,6 +187,9 @@ const hisEntry = (overrides: Partial<NonNullable<NursingReport['hisEntry']>> = {
 
 const lastCall = (calls: ApiCall[], method: string, path: string) =>
   calls.filter((c) => c.method === method && c.path === path).at(-1)
+
+/** Khoa chưa chọn mẫu riêng (quyết định 131): hộp cài khoa báo cáo gửi mẫu Lâm sàng, không có trong bảng của mẫu Khám bệnh. */
+const clinical = { formKind: 'Clinical', listedInOutpatientTables: false }
 
 /** Dashboard tối thiểu (giả lập) của ngày `to`: một ngày, một khoa đã gửi. */
 const dashboardOf = (to: string): NursingDashboard => ({
@@ -793,10 +797,10 @@ describe('Tổng hợp báo cáo điều dưỡng', () => {
 
     await waitFor(() =>
       expect(lastCall(calls, 'PUT', '/api/v1/nursing-reports/departments')?.body).toEqual({
-        // Khoa mới chọn xếp sau các khoa đang báo cáo (quyết định 45).
+        // Khoa mới chọn xếp sau các khoa đang báo cáo (quyết định 45). Mỗi khoa gửi kèm mẫu báo cáo (quyết định 131): mặc định Lâm sàng.
         items: [
-          { departmentId: 'd-noi', bedCount: 40 },
-          { departmentId: 'd-kkb', bedCount: 10 },
+          { departmentId: 'd-noi', bedCount: 40, ...clinical },
+          { departmentId: 'd-kkb', bedCount: 10, ...clinical },
         ],
         hisEntry: { outpatientVisits: 'd-kkb', xray: 'd-noi' },
         shortNames: {},
@@ -857,9 +861,9 @@ describe('Tổng hợp báo cáo điều dưỡng', () => {
     await waitFor(() =>
       expect(lastCall(calls, 'PUT', '/api/v1/nursing-reports/departments')?.body).toEqual({
         items: [
-          { departmentId: 'd-ngoai', bedCount: 25 },
-          { departmentId: 'd-noi', bedCount: 40 },
-          { departmentId: 'd-hhtccd', bedCount: 22 },
+          { departmentId: 'd-ngoai', bedCount: 25, ...clinical },
+          { departmentId: 'd-noi', bedCount: 40, ...clinical },
+          { departmentId: 'd-hhtccd', bedCount: 22, ...clinical },
         ],
         hisEntry: { outpatientVisits: null, xray: null },
         shortNames: {},
@@ -890,7 +894,8 @@ describe('Tổng hợp báo cáo điều dưỡng', () => {
     await user.click(await screen.findByRole('button', { name: /Khoa báo cáo và số giường/ }))
     const modal = await screen.findByRole('dialog', { name: 'Khoa báo cáo và số giường thực kê' })
     await within(modal).findByRole('checkbox', { name: 'Khoa Khám bệnh phải báo cáo' })
-    const order = () => within(modal).getAllByRole('row').slice(1).map((row) => row.textContent)
+    // Chỉ đọc ô khoa/phòng: dòng của khoa phải báo cáo còn có ô chọn mẫu báo cáo (quyết định 131).
+    const order = () => within(modal).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[2].textContent)
     const position = (name: string) => within(modal).queryByRole('textbox', { name: `Thứ tự ${name}` })
     const moveTo = async (name: string, typed: string) => {
       await user.clear(position(name)!)
@@ -959,9 +964,9 @@ describe('Tổng hợp báo cáo điều dưỡng', () => {
     await waitFor(() =>
       expect(lastCall(calls, 'PUT', '/api/v1/nursing-reports/departments')?.body).toEqual({
         items: [
-          { departmentId: 'd-ngoai', bedCount: 25 },
-          { departmentId: 'd-kkb', bedCount: 12 },
-          { departmentId: 'd-noi', bedCount: 40 },
+          { departmentId: 'd-ngoai', bedCount: 25, ...clinical },
+          { departmentId: 'd-kkb', bedCount: 12, ...clinical },
+          { departmentId: 'd-noi', bedCount: 40, ...clinical },
         ],
         hisEntry: { outpatientVisits: 'd-kkb', xray: null },
         shortNames: { 'd-kkb': 'KB', 'd-noi': null },
@@ -1146,4 +1151,600 @@ describe('Tổng hợp báo cáo điều dưỡng', () => {
     expect(screen.queryByRole('button', { name: /Lấy số liệu HIS/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Khoa báo cáo và số giường/ })).not.toBeInTheDocument()
   })
+})
+
+// Quyết định 131: Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu báo cáo riêng, các khoa khác giữ mẫu Lâm sàng. Khoa và số liệu
+// dưới đây đều là giả lập.
+
+/** Mẫu Khám bệnh thu gọn như máy chủ trả: mục I, III (kèm 2 bảng theo khoa), V; không có mục IV (ADR), mục VI và dòng tự tính. */
+const outpatientDefinition: NursingReportFormDefinition = {
+  ...definition,
+  kind: 'Outpatient',
+  category: 'Khoa Khám bệnh',
+  sections: [
+    {
+      title: 'I. NHÂN SỰ',
+      valueKey: null,
+      wardTables: null,
+      items: [{ key: 'nurses', label: 'Điều dưỡng', carryOver: true, formula: null, sumOf: null }],
+    },
+    {
+      title: 'III. TÌNH HÌNH NGƯỜI BỆNH',
+      valueKey: null,
+      items: [
+        { key: 'visits', label: 'TSNB đến khám', carryOver: false, formula: null, sumOf: null },
+        { key: 'after1530', label: 'NB còn sau 15h30', carryOver: false, formula: null, sumOf: null },
+      ],
+      wardTables: [
+        { key: 'waiting', title: 'Số lượng BN chờ nhập viện:' },
+        { key: 'noBed', title: 'Số lượng người bệnh chưa có giường' },
+      ],
+    },
+    {
+      title: 'V. SỐ CA ĐI NGOẠI VIỆN',
+      valueKey: null,
+      wardTables: null,
+      items: [{ key: 'transfers', label: 'Chuyển viện', carryOver: false, formula: null, sumOf: null }],
+    },
+  ],
+}
+
+const SUB_ROWS = ['after16hTt', 'after16hTm', 'after16hHtl', 'after16hPhlebotomy']
+
+/** Mẫu Điều trị ban ngày thu gọn: như mẫu Lâm sàng, thêm mục III có dòng "NB còn sau 16h00:" tự cộng 4 dòng con, sửa được. */
+const dayTreatmentDefinition: NursingReportFormDefinition = {
+  ...definition,
+  kind: 'DayTreatment',
+  sections: [
+    definition.sections[0],
+    {
+      title: 'III. TÌNH HÌNH NGƯỜI BỆNH',
+      valueKey: null,
+      wardTables: null,
+      items: [
+        { key: 'after16h', label: 'NB còn sau 16h00:', carryOver: false, formula: null, sumOf: SUB_ROWS },
+        { key: 'after16hTt', label: '1/ NB còn sau 16h00 (TT)', carryOver: false, formula: null, sumOf: null },
+        { key: 'after16hTm', label: '2/ NB còn sau 16h00 (TM)', carryOver: false, formula: null, sumOf: null },
+        { key: 'after16hHtl', label: '3/ NB còn sau 16h00 (HTL)', carryOver: false, formula: null, sumOf: null },
+        { key: 'after16hPhlebotomy', label: '4/ NB còn sau 16h00 (Rút máu)', carryOver: false, formula: null, sumOf: null },
+        { key: 'chemicalInfusion', label: 'NB tiêm truyền hóa chất', carryOver: false, formula: null, sumOf: null },
+      ],
+    },
+    ...definition.sections.slice(1),
+  ],
+}
+
+/** Như máy chủ: trả mẫu theo `?kind=`; không có `kind` là mẫu Lâm sàng. */
+const formOfKind = (call: ApiCall) => {
+  const kind = new URLSearchParams(call.search).get('kind')
+  return kind === 'Outpatient' ? outpatientDefinition : kind === 'DayTreatment' ? dayTreatmentDefinition : definition
+}
+
+/** Các mẫu trang đã tải (phần `?kind=` của từng lần gọi). */
+const formCalls = (calls: ApiCall[]) => calls.filter((c) => c.path === '/api/v1/nursing-reports/form').map((c) => c.search)
+
+/** Khoa dùng mẫu Khám bệnh và khoa dùng mẫu Điều trị ban ngày (giả lập). */
+const kham: Partial<NursingReport> = { departmentId: 'd-kham', departmentName: 'Khoa khám (giả lập)', formKind: 'Outpatient' }
+const ngay: Partial<NursingReport> = { departmentId: 'd-ngay', departmentName: 'Khoa ngày (giả lập)', formKind: 'DayTreatment', wards: [] }
+
+/** Các khoa Phòng Điều dưỡng đã chọn cho 2 bảng theo khoa của mẫu Khám bệnh (tên in là tên viết tắt hoặc mã khoa). */
+const wards: NursingReportWard[] = [
+  { departmentId: 'd-a', name: 'KA (giả lập)', waiting: null, noBed: null },
+  { departmentId: 'd-c', name: 'KC (giả lập)', waiting: null, noBed: null },
+]
+
+/** Danh sách khoa (giả lập) như máy chủ trả sau quyết định 131: mỗi khoa có mẫu báo cáo và có trong 2 bảng của mẫu Khám bệnh hay không. */
+const formDepartments: NursingReportDepartment[] = [
+  { departmentId: 'd-a', code: 'KA', name: 'Khoa A (giả lập)', shortName: null, isActive: true, isReporting: true, bedCount: 30, hisIndicators: [], formKind: 'Clinical', listedInOutpatientTables: true },
+  { departmentId: 'd-c', code: 'KC', name: 'Khoa C (giả lập)', shortName: null, isActive: true, isReporting: true, bedCount: 20, hisIndicators: [], formKind: 'Clinical', listedInOutpatientTables: false },
+  { departmentId: 'd-kham', code: 'KKG', name: 'Khoa khám (giả lập)', shortName: null, isActive: true, isReporting: true, bedCount: 0, hisIndicators: [], formKind: 'Outpatient', listedInOutpatientTables: false },
+  { departmentId: 'd-ngay', code: 'KNG', name: 'Khoa ngày (giả lập)', shortName: null, isActive: true, isReporting: true, bedCount: 10, hisIndicators: [], formKind: 'DayTreatment', listedInOutpatientTables: false },
+  { departmentId: 'd-e', code: 'KE', name: 'Khoa E (giả lập)', shortName: null, isActive: true, isReporting: false, bedCount: null, hisIndicators: [], formKind: 'Clinical', listedInOutpatientTables: false },
+]
+
+interface SaveBody {
+  departmentId: string
+  reportDate: string
+  values: Record<string, number | null>
+  checks: Record<string, string | null>
+  notes: string | null
+  submit: boolean
+  formKind?: string
+  wards?: { departmentId: string; waiting: number | null; noBed: number | null }[]
+}
+
+const lastSave = (calls: ApiCall[]) => lastCall(calls, 'PUT', '/api/v1/nursing-reports/daily')?.body as SaveBody | undefined
+
+/** Như máy chủ khi lưu: báo cáo trả về giữ các ô có số; gửi thì khóa lại. */
+const savedFrom = (base: Partial<NursingReport>, body: SaveBody): NursingReport =>
+  report({
+    ...base,
+    id: 'r-131',
+    status: body.submit ? 'Submitted' : 'Draft',
+    values: Object.fromEntries(Object.entries(body.values).filter(([, v]) => v !== null)) as Record<string, number>,
+    checks: Object.fromEntries(Object.entries(body.checks).filter(([, v]) => v !== null)) as NursingReport['checks'],
+    notes: body.notes,
+    canEdit: !body.submit,
+    carriedOverKeys: [],
+    updatedAtUtc: '2026-12-21T00:40:00Z',
+    updatedBy: 'Điều dưỡng Demo',
+    submittedAtUtc: body.submit ? '2026-12-21T00:45:00Z' : null,
+    submittedBy: body.submit ? 'Điều dưỡng Demo' : null,
+  })
+
+const spin = (name: string) => screen.getByRole('spinbutton', { name })
+
+describe('Mẫu báo cáo riêng của khoa (quyết định 131)', () => {
+  it(
+    'mẫu Khám bệnh: mục I, III, V và 2 bảng theo khoa; lưu kèm mẫu và số của từng khoa; gửi không cần số NB ngày hôm trước',
+    { timeout: 30_000 },
+    async () => {
+      const user = userEvent.setup()
+      const saved: NursingReport[] = []
+      let attempts = 0
+      const { calls } = mockApi({
+        ...baseRoutes(nurseSession()),
+        'GET /api/v1/nursing-reports/form': formOfKind,
+        'GET /api/v1/nursing-reports/daily': () => saved.at(-1) ?? report({ ...kham, wards }),
+        'PUT /api/v1/nursing-reports/daily': (call: ApiCall) => {
+          const body = call.body as SaveBody
+          // Lần đầu máy chủ từ chối số của một khoa trong bảng (lỗi theo dòng `wards[i]`).
+          if (++attempts === 1) {
+            return problem(400, 'Dữ liệu không hợp lệ.', { errors: { 'wards[0].waiting': ['Số phải từ 0 đến 99999.'] } })
+          }
+          // Như máy chủ: báo cáo trả về kèm số vừa lưu của từng khoa, giữ tên khoa.
+          const next = savedFrom({ ...kham, wards: wards.map((w) => ({ ...w, ...body.wards?.find((sent) => sent.departmentId === w.departmentId) })) }, body)
+          saved.push(next)
+          return next
+        },
+      })
+      renderApp('/dieu-duong/bao-cao-khoa')
+
+      expect(await screen.findByText(`${definition.title} – Khoa khám (giả lập)`)).toBeInTheDocument()
+      // Trang tải mẫu của chính báo cáo.
+      expect(formCalls(calls)).toContain('?kind=Outpatient')
+      // Mẫu Khám bệnh không có dòng chỉ tiêu: chỉ nhắc nhân sự được điền sẵn.
+      expect(screen.getByText('Đã điền sẵn nhân sự theo báo cáo đã gửi gần nhất của khoa. Kiểm tra lại trước khi gửi.')).toBeInTheDocument()
+      // Mục I, III, V như bản giấy: không có mục IV (ADR), mục VI, dòng tự tính.
+      expect(screen.getByText('I. NHÂN SỰ')).toBeInTheDocument()
+      expect(screen.getByText('V. SỐ CA ĐI NGOẠI VIỆN')).toBeInTheDocument()
+      expect(screen.queryByText(/ADR/)).not.toBeInTheDocument()
+      expect(screen.queryByText('VI. SỐ LƯỢNG NB')).not.toBeInTheDocument()
+      expect(screen.queryByRole('spinbutton', { name: 'Số NB hiện tại' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Tự tính/)).not.toBeInTheDocument()
+      // Mục III: các dòng của mục, rồi 2 bảng theo khoa (dòng tiêu đề bảng, mỗi khoa một ô số).
+      const section = screen.getByText('III. TÌNH HÌNH NGƯỜI BỆNH').closest('.ant-card') as HTMLElement
+      expect(within(section).getByText('Số lượng BN chờ nhập viện:')).toBeInTheDocument()
+      expect(within(section).getByText('Số lượng người bệnh chưa có giường')).toBeInTheDocument()
+      expect(within(section).getAllByRole('spinbutton').map((input) => input.getAttribute('aria-label'))).toEqual([
+        'TSNB đến khám',
+        'NB còn sau 15h30',
+        'Số lượng BN chờ nhập viện – KA (giả lập)',
+        'Số lượng BN chờ nhập viện – KC (giả lập)',
+        'Số lượng người bệnh chưa có giường – KA (giả lập)',
+        'Số lượng người bệnh chưa có giường – KC (giả lập)',
+      ])
+      expect(screen.queryByText(/Phòng Điều dưỡng chưa chọn khoa cho bảng này/)).not.toBeInTheDocument()
+
+      await user.type(spin('TSNB đến khám'), '120')
+      await user.type(spin('Số lượng BN chờ nhập viện – KA (giả lập)'), '3')
+      await user.type(spin('Số lượng người bệnh chưa có giường – KC (giả lập)'), '1')
+      await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+      // Máy chủ từ chối: thông báo ghi rõ lỗi của dòng, số đã nhập còn nguyên để sửa rồi lưu lại.
+      expect(await screen.findByText('Dữ liệu không hợp lệ. Số phải từ 0 đến 99999.')).toBeInTheDocument()
+      expect(saved).toHaveLength(0)
+      expect(spin('Số lượng BN chờ nhập viện – KA (giả lập)')).toHaveValue('3')
+      await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+      await waitFor(() => expect(saved).toHaveLength(1))
+      // Gửi các dòng của mẫu, mẫu trang đang hiện và mỗi khoa trong bảng một phần tử (ô trống là null).
+      expect(lastSave(calls)).toEqual({
+        departmentId: 'd-kham',
+        reportDate: TODAY,
+        values: { nurses: 18, visits: 120, after1530: null, transfers: null },
+        checks: { professional: null, security: null },
+        notes: null,
+        submit: false,
+        formKind: 'Outpatient',
+        wards: [
+          { departmentId: 'd-a', waiting: 3, noBed: null },
+          { departmentId: 'd-c', waiting: null, noBed: 1 },
+        ],
+      })
+      expect(await screen.findByText('Đã lưu nháp.')).toBeInTheDocument()
+
+      // Nháp vừa lưu hiện lại số của từng khoa. Gửi: phải đủ phần tick, không đòi số NB ngày hôm trước (mẫu không có dòng tự tính).
+      await waitFor(() => expect(spin('Số lượng BN chờ nhập viện – KA (giả lập)')).toHaveValue('3'))
+      expect(spin('Số lượng người bệnh chưa có giường – KC (giả lập)')).toHaveValue('1')
+      await user.type(spin('Số lượng người bệnh chưa có giường – KA (giả lập)'), '2')
+      await user.click(screen.getByRole('button', { name: /Gửi báo cáo/ }))
+      await user.click(await screen.findByRole('button', { name: 'Gửi' }))
+      expect(await screen.findByText(/cho mọi dòng của phần tick trước khi gửi/)).toBeInTheDocument()
+      expect(saved).toHaveLength(1)
+      for (const label of ['Vấn đề chuyên môn', 'An ninh trật tự']) {
+        await user.click(within(screen.getByRole('radiogroup', { name: label })).getByRole('radio', { name: 'Không có sự cố/ Ổn' }))
+      }
+      await user.click(screen.getByRole('button', { name: /Gửi báo cáo/ }))
+      await user.click(await screen.findByRole('button', { name: 'Gửi' }))
+
+      await waitFor(() => expect(saved).toHaveLength(2))
+      expect(lastSave(calls)).toMatchObject({
+        checks: { professional: 'ok', security: 'ok' },
+        submit: true,
+        formKind: 'Outpatient',
+        wards: [
+          { departmentId: 'd-a', waiting: 3, noBed: 2 },
+          { departmentId: 'd-c', waiting: null, noBed: 1 },
+        ],
+      })
+      expect(await screen.findByText('Báo cáo đã gửi Phòng Điều dưỡng.')).toBeInTheDocument()
+      // Báo cáo đã gửi: ô của bảng theo khoa khóa lại, hiện số đã lưu.
+      expect(spin('Số lượng người bệnh chưa có giường – KA (giả lập)')).toBeDisabled()
+      expect(spin('Số lượng người bệnh chưa có giường – KA (giả lập)')).toHaveValue('2')
+      expect(spin('Số lượng BN chờ nhập viện – KC (giả lập)')).toHaveValue('')
+    },
+  )
+
+  it('mẫu Khám bệnh chưa có khoa nào trong 2 bảng: nhắc Phòng Điều dưỡng chọn khoa, vẫn lưu được', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/nursing-reports/form': formOfKind,
+      'GET /api/v1/nursing-reports/daily': report({ ...kham, wards: [] }),
+      'PUT /api/v1/nursing-reports/daily': (call: ApiCall) => savedFrom({ ...kham, wards: [] }, call.body as SaveBody),
+    })
+    renderApp('/dieu-duong/bao-cao-khoa')
+
+    const section = (await screen.findByText('III. TÌNH HÌNH NGƯỜI BỆNH')).closest('.ant-card') as HTMLElement
+    // Dưới tiêu đề mỗi bảng có dòng nhắc; mục chỉ còn ô số của các dòng thường.
+    expect(within(section).getByText('Số lượng BN chờ nhập viện:')).toBeInTheDocument()
+    expect(within(section).getByText('Số lượng người bệnh chưa có giường')).toBeInTheDocument()
+    expect(within(section).getAllByText('Phòng Điều dưỡng chưa chọn khoa cho bảng này (Khoa báo cáo và số giường).')).toHaveLength(2)
+    expect(within(section).getAllByRole('spinbutton').map((input) => input.getAttribute('aria-label'))).toEqual(['TSNB đến khám', 'NB còn sau 15h30'])
+
+    await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+    await waitFor(() => expect(lastSave(calls)).toMatchObject({ formKind: 'Outpatient', wards: [] }))
+    expect(await screen.findByText('Đã lưu nháp.')).toBeInTheDocument()
+  })
+
+  it(
+    'mẫu Điều trị ban ngày: "NB còn sau 16h00:" tự cộng 4 dòng con; gõ số thì giữ số đã gõ, xóa trống thì tự cộng lại',
+    { timeout: 30_000 },
+    async () => {
+      const user = userEvent.setup()
+      const saved: NursingReport[] = []
+      const { calls } = mockApi({
+        ...baseRoutes(nurseSession()),
+        'GET /api/v1/nursing-reports/form': formOfKind,
+        'GET /api/v1/nursing-reports/daily': () =>
+          saved.at(-1) ?? report({ ...ngay, values: { nurses: 18, previousDayPatients: 12 }, carriedOverKeys: ['nurses', 'previousDayPatients'] }),
+        'PUT /api/v1/nursing-reports/daily': (call: ApiCall) => {
+          const next = savedFrom(ngay, call.body as SaveBody)
+          saved.push(next)
+          return next
+        },
+      })
+      renderApp('/dieu-duong/bao-cao-khoa')
+
+      const hint = 'Tự cộng 4 dòng 1/–4/; sửa được nếu cần'
+      expect(await screen.findByText(`${definition.title} – Khoa ngày (giả lập)`)).toBeInTheDocument()
+      expect(formCalls(calls)).toContain('?kind=DayTreatment')
+      // Như mẫu Lâm sàng: điền sẵn nhân sự và chỉ tiêu, có dòng tự tính Số NB hiện tại; không có bảng theo khoa.
+      expect(screen.getByText(/^Đã điền sẵn nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa; số NB ngày hôm trước/)).toBeInTheDocument()
+      expect(spin('Số NB hiện tại')).toBeDisabled()
+      expect(screen.queryByText(/Phòng Điều dưỡng chưa chọn khoa cho bảng này/)).not.toBeInTheDocument()
+      // Chưa dòng con nào có số: ô tổng để trống, nhập được.
+      expect(spin('NB còn sau 16h00:')).toBeEnabled()
+      expect(spin('NB còn sau 16h00:')).toHaveValue('')
+      expect(screen.getByText(hint)).toBeInTheDocument()
+
+      // Đang tự cộng: ô tổng đổi theo các dòng con (dòng để trống không tính).
+      await user.type(spin('1/ NB còn sau 16h00 (TT)'), '5')
+      expect(spin('NB còn sau 16h00:')).toHaveValue('5')
+      await user.type(spin('2/ NB còn sau 16h00 (TM)'), '3')
+      await user.type(spin('4/ NB còn sau 16h00 (Rút máu)'), '2')
+      expect(spin('NB còn sau 16h00:')).toHaveValue('10')
+      expect(screen.getByText(hint)).toBeInTheDocument()
+
+      // Gõ số khác vào ô tổng: giữ số đã gõ kể cả khi dòng con đổi, ghi kèm tổng 4 dòng để đối chiếu.
+      await user.clear(spin('NB còn sau 16h00:'))
+      await user.type(spin('NB còn sau 16h00:'), '12')
+      expect(screen.getByText(`${hint} (tổng 4 dòng: 10)`)).toBeInTheDocument()
+      await user.type(spin('3/ NB còn sau 16h00 (HTL)'), '1')
+      expect(spin('NB còn sau 16h00:')).toHaveValue('12')
+      expect(screen.getByText(`${hint} (tổng 4 dòng: 11)`)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+      await waitFor(() => expect(saved).toHaveLength(1))
+      // Gửi số đang hiện ở ô tổng và mẫu trang đang hiện; mẫu không có bảng theo khoa nên không gửi `wards`; không gửi dòng tự tính.
+      const draft = lastSave(calls)!
+      expect(draft).toMatchObject({
+        formKind: 'DayTreatment',
+        values: { after16h: 12, after16hTt: 5, after16hTm: 3, after16hHtl: 1, after16hPhlebotomy: 2, chemicalInfusion: null },
+      })
+      expect(draft).not.toHaveProperty('wards')
+      expect(draft.values).not.toHaveProperty('currentPatients')
+      expect(await screen.findByText('Đã lưu nháp.')).toBeInTheDocument()
+
+      // Nháp vừa lưu: số tổng khác tổng 4 dòng con nên vẫn là số đã sửa.
+      await waitFor(() => expect(spin('NB còn sau 16h00:')).toHaveValue('12'))
+      expect(screen.getByText(`${hint} (tổng 4 dòng: 11)`)).toBeInTheDocument()
+      // Xóa trống ô tổng là tự cộng lại: đang gõ thì ô để trống, rời ô thì hiện tổng và lại đổi theo các dòng con.
+      await user.clear(spin('NB còn sau 16h00:'))
+      expect(spin('NB còn sau 16h00:')).toHaveValue('')
+      await user.tab()
+      expect(spin('NB còn sau 16h00:')).toHaveValue('11')
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      await user.clear(spin('1/ NB còn sau 16h00 (TT)'))
+      await user.type(spin('1/ NB còn sau 16h00 (TT)'), '7')
+      expect(spin('NB còn sau 16h00:')).toHaveValue('13')
+      await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+      await waitFor(() => expect(saved).toHaveLength(2))
+      expect(lastSave(calls)).toMatchObject({ values: { after16h: 13, after16hTt: 7 } })
+    },
+  )
+
+  it('mở nháp Điều trị ban ngày có số tổng bằng tổng 4 dòng con: ô tổng tự cộng tiếp theo các dòng con', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/nursing-reports/form': formOfKind,
+      'GET /api/v1/nursing-reports/daily': report({
+        ...ngay,
+        id: 'r-ngay',
+        status: 'Draft',
+        carriedOverKeys: [],
+        values: { after16h: 7, after16hTt: 4, after16hTm: 3 },
+        updatedAtUtc: '2026-12-21T00:40:00Z',
+      }),
+    })
+    renderApp('/dieu-duong/bao-cao-khoa')
+
+    await waitFor(() => expect(spin('NB còn sau 16h00:')).toHaveValue('7'))
+    expect(screen.getByText('Tự cộng 4 dòng 1/–4/; sửa được nếu cần')).toBeInTheDocument()
+    await user.type(spin('3/ NB còn sau 16h00 (HTL)'), '2')
+    expect(spin('NB còn sau 16h00:')).toHaveValue('9')
+    expect(screen.getByText('Tự cộng 4 dòng 1/–4/; sửa được nếu cần')).toBeInTheDocument()
+  })
+
+  it('mẫu của khoa vừa được đổi (máy chủ trả 409, mã form_changed): giữ thông báo trên trang, bấm Tải lại thì hiện báo cáo theo mẫu mới', { timeout: 20_000 }, async () => {
+    const user = userEvent.setup()
+    const changedMessage = 'Mẫu báo cáo của khoa vừa được đổi. Vui lòng tải lại trang rồi nhập lại.'
+    const otherMessage = 'Báo cáo vừa được người khác lưu (giả lập).'
+    let saves = 0
+    let changed = false
+    const { calls } = mockApi({
+      ...baseRoutes(nurseSession()),
+      'GET /api/v1/nursing-reports/form': formOfKind,
+      // Phòng Điều dưỡng đổi mẫu của khoa sang Điều trị ban ngày khi khoa đang nhập báo cáo mới theo mẫu Lâm sàng.
+      'GET /api/v1/nursing-reports/daily': () => report({ formKind: changed ? 'DayTreatment' : 'Clinical', wards: [] }),
+      'PUT /api/v1/nursing-reports/daily': () => {
+        if (++saves === 1) {
+          return problem(409, otherMessage, { code: 'conflict' })
+        }
+        changed = true
+        return problem(409, changedMessage, { code: 'nursing_reports.form_changed' })
+      },
+    })
+    renderApp('/dieu-duong/bao-cao-khoa')
+
+    await user.type(await screen.findByRole('spinbutton', { name: 'HL - YC' }), '4')
+    expect(formCalls(calls)).toEqual(['?kind=Clinical'])
+    await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+    // Lỗi 409 khác: vẫn là thông báo ngắn như trước, không có nút tải lại.
+    expect((await screen.findByText(otherMessage)).closest('.ant-alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Lưu nháp/ }))
+
+    // Mẫu vừa đổi: thông báo của máy chủ nằm lại trên trang (không chỉ hiện vài giây), kèm nút tải lại.
+    const alert = (await screen.findByText(changedMessage)).closest('.ant-alert') as HTMLElement
+    expect(alert).toHaveClass('ant-alert-error')
+    // Yêu cầu lưu ghi mẫu trang đang hiện để máy chủ nhận ra mẫu đã đổi; mẫu Lâm sàng không gửi bảng theo khoa.
+    expect(lastSave(calls)).toMatchObject({ formKind: 'Clinical', values: { orderlies: 4 } })
+    expect(lastSave(calls)).not.toHaveProperty('wards')
+    expect(screen.queryByRole('spinbutton', { name: 'NB còn sau 16h00:' })).not.toBeInTheDocument()
+
+    await user.click(within(alert).getByRole('button', { name: 'Tải lại' }))
+
+    // Tải lại báo cáo và mẫu: trang dựng lại theo mẫu mới (số nhập theo mẫu cũ phải nhập lại), hết thông báo.
+    expect(await screen.findByRole('spinbutton', { name: 'NB còn sau 16h00:' })).toBeInTheDocument()
+    expect(formCalls(calls)).toContain('?kind=DayTreatment')
+    expect(screen.queryByText(changedMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'HL - YC' })).toHaveValue('')
+  })
+
+  it(
+    'Phòng Điều dưỡng chọn mẫu báo cáo của từng khoa và khoa có trong 2 bảng của mẫu Khám bệnh; lưu gửi cả hai cho mọi khoa',
+    { timeout: 30_000 },
+    async () => {
+      const user = userEvent.setup()
+      let saves = 0
+      const { calls } = mockApi({
+        ...officeRoutes(),
+        'GET /api/v1/nursing-reports/summary': summary,
+        'GET /api/v1/nursing-reports/departments': formDepartments,
+        'PUT /api/v1/nursing-reports/departments': () =>
+          ++saves === 1
+            ? problem(400, 'Dữ liệu không hợp lệ.', { errors: { 'items[0].formKind': ['Mẫu báo cáo không hợp lệ.'] } })
+            : json(formDepartments),
+      })
+      renderApp('/dieu-duong/dashboard')
+
+      await user.click(await screen.findByRole('button', { name: /Khoa báo cáo và số giường/ }))
+      const modal = await screen.findByRole('dialog', { name: 'Khoa báo cáo và số giường thực kê' })
+      await within(modal).findByRole('checkbox', { name: 'Khoa A (giả lập) phải báo cáo' })
+      const kind = (name: string) => within(modal).getByRole('combobox', { name: `Mẫu báo cáo ${name}` })
+      const shownKind = (name: string) => kind(name).closest('.ant-select')
+      const listed = (name: string) => within(modal).getByRole('checkbox', { name: `${name} có trong bảng của mẫu Khám bệnh` })
+      /** Chọn mẫu ở ô của khoa. Danh sách lựa chọn đã đóng vẫn còn trong trang (không bấm được): chọn trong danh sách đang mở. */
+      const chooseKind = async (name: string, label: string) => {
+        await user.click(kind(name))
+        const options = await waitFor(() => {
+          const open = [...document.querySelectorAll<HTMLElement>('.ant-select-dropdown')].filter((list) => list.style.pointerEvents !== 'none')
+          expect(open).toHaveLength(1)
+          return open[0]
+        })
+        await user.click(within(options).getByTitle(label))
+        await waitFor(() => expect(shownKind(name)).toHaveTextContent(label))
+      }
+
+      // Hai cột mới; cột "Bảng của KB" có giải thích trong hộp và khi rê chuột vào tiêu đề cột.
+      expect(within(modal).getByRole('columnheader', { name: 'Mẫu báo cáo' })).toBeInTheDocument()
+      const listedHeader = within(modal).getByRole('columnheader', { name: 'Bảng của KB' })
+      expect(within(modal).getByText(/Bảng của KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh\./)).toBeInTheDocument()
+      await user.hover(within(listedHeader).getByText('Bảng của KB'))
+      await waitFor(() =>
+        expect(screen.getAllByRole('tooltip').map((t) => t.textContent)).toContain('Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh'),
+      )
+
+      // Mẫu và ô chọn của từng khoa phải báo cáo theo máy chủ.
+      expect(shownKind('Khoa A (giả lập)')).toHaveTextContent('Lâm sàng')
+      expect(listed('Khoa A (giả lập)')).toBeChecked()
+      expect(listed('Khoa C (giả lập)')).not.toBeChecked()
+      expect(shownKind('Khoa khám (giả lập)')).toHaveTextContent('Khám bệnh')
+      expect(shownKind('Khoa ngày (giả lập)')).toHaveTextContent('Điều trị ban ngày')
+      // Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này: ô bỏ chọn, không bấm được.
+      expect(listed('Khoa khám (giả lập)')).toBeDisabled()
+      expect(listed('Khoa khám (giả lập)')).not.toBeChecked()
+      // Khoa không phải báo cáo: chưa có mẫu, chưa có ô chọn.
+      expect(within(modal).queryByRole('combobox', { name: 'Mẫu báo cáo Khoa E (giả lập)' })).not.toBeInTheDocument()
+      expect(within(modal).queryByRole('checkbox', { name: 'Khoa E (giả lập) có trong bảng của mẫu Khám bệnh' })).not.toBeInTheDocument()
+
+      // Đổi Khoa A sang mẫu Khám bệnh: ô "Bảng của KB" bỏ chọn, khóa lại; đổi sang mẫu khác thì ô bấm được, vẫn chọn như trước.
+      await chooseKind('Khoa A (giả lập)', 'Khám bệnh')
+      expect(listed('Khoa A (giả lập)')).toBeDisabled()
+      expect(listed('Khoa A (giả lập)')).not.toBeChecked()
+      await chooseKind('Khoa A (giả lập)', 'Điều trị ban ngày')
+      expect(listed('Khoa A (giả lập)')).toBeEnabled()
+      expect(listed('Khoa A (giả lập)')).toBeChecked()
+      // Khoa khám đổi sang mẫu Lâm sàng rồi đổi lại Khám bệnh: ô vừa chọn lại bị bỏ.
+      await chooseKind('Khoa khám (giả lập)', 'Lâm sàng')
+      expect(listed('Khoa khám (giả lập)')).toBeEnabled()
+      await user.click(listed('Khoa khám (giả lập)'))
+      expect(listed('Khoa khám (giả lập)')).toBeChecked()
+      await chooseKind('Khoa khám (giả lập)', 'Khám bệnh')
+      expect(listed('Khoa khám (giả lập)')).not.toBeChecked()
+      // Thêm Khoa C vào 2 bảng của mẫu Khám bệnh, bỏ Khoa ngày ra rồi chọn lại.
+      await user.click(listed('Khoa C (giả lập)'))
+      await user.click(listed('Khoa ngày (giả lập)'))
+      await user.click(listed('Khoa ngày (giả lập)'))
+      // Khoa mới chọn phải báo cáo: mặc định mẫu Lâm sàng, chưa có trong bảng.
+      await user.click(within(modal).getByRole('checkbox', { name: 'Khoa E (giả lập) phải báo cáo' }))
+      expect(shownKind('Khoa E (giả lập)')).toHaveTextContent('Lâm sàng')
+      expect(listed('Khoa E (giả lập)')).not.toBeChecked()
+      await user.type(within(modal).getByRole('spinbutton', { name: 'Số giường Khoa E (giả lập)' }), '5')
+      await user.click(within(modal).getByRole('button', { name: 'Lưu' }))
+
+      // Mỗi khoa phải báo cáo gửi kèm mẫu và có trong bảng hay không (khoa dùng mẫu Khám bệnh luôn là không).
+      await waitFor(() =>
+        expect(lastCall(calls, 'PUT', '/api/v1/nursing-reports/departments')?.body).toEqual({
+          items: [
+            { departmentId: 'd-a', bedCount: 30, formKind: 'DayTreatment', listedInOutpatientTables: true },
+            { departmentId: 'd-c', bedCount: 20, formKind: 'Clinical', listedInOutpatientTables: true },
+            { departmentId: 'd-kham', bedCount: 0, formKind: 'Outpatient', listedInOutpatientTables: false },
+            { departmentId: 'd-ngay', bedCount: 10, formKind: 'DayTreatment', listedInOutpatientTables: false },
+            { departmentId: 'd-e', bedCount: 5, formKind: 'Clinical', listedInOutpatientTables: false },
+          ],
+          hisEntry: { outpatientVisits: null, xray: null },
+          shortNames: {},
+        }),
+      )
+      // Máy chủ từ chối: thông báo ghi rõ lỗi của dòng, sửa rồi lưu lại được.
+      expect(await screen.findByText('Dữ liệu không hợp lệ. Mẫu báo cáo không hợp lệ.')).toBeInTheDocument()
+      await user.click(within(modal).getByRole('button', { name: 'Lưu' }))
+      expect(await screen.findByText('Đã lưu danh sách khoa báo cáo.')).toBeInTheDocument()
+    },
+  )
+
+  it(
+    'bảng tổng hợp: dòng của khoa dùng mẫu Khám bệnh để trống cột nội trú, không ghi 0; xem báo cáo của khoa theo đúng mẫu của báo cáo',
+    { timeout: 30_000 },
+    async () => {
+      const user = userEvent.setup()
+      const row = (departmentId: string, departmentCode: string, departmentName: string, cells: Record<string, number | null>) => ({
+        departmentId,
+        departmentCode,
+        departmentName,
+        isReporting: true,
+        reportId: `r-${departmentCode}`,
+        status: 'Submitted' as const,
+        submittedBy: 'Điều dưỡng (giả lập)',
+        submittedAtUtc: '2026-12-21T00:50:00Z',
+        cells,
+      })
+      const submitted = (overrides: Partial<NursingReport>) =>
+        report({ status: 'Submitted', canEdit: false, carriedOverKeys: [], submittedBy: 'Điều dưỡng (giả lập)', submittedAtUtc: '2026-12-21T00:50:00Z', ...overrides })
+      const { calls } = mockApi({
+        ...officeRoutes(),
+        'GET /api/v1/nursing-reports/form': formOfKind,
+        'GET /api/v1/nursing-reports/summary': {
+          ...summary,
+          rows: [
+            ...summary.rows,
+            // Mẫu Khám bệnh không có Số NB hiện tại: máy chủ trả null (không phải 0); số giường và NB PK chờ nhập viện như các khoa khác.
+            row('d-kham', 'KKG', 'Khoa khám (giả lập)', { beds: 0, currentPatients: null, waitingAdmission: 4 }),
+            row('d-ngay', 'KNG', 'Khoa ngày (giả lập)', { beds: 10, currentPatients: 8, waitingAdmission: null }),
+          ],
+          totals: { beds: 75, currentPatients: 55, waitingAdmission: 7 },
+          submittedCount: 3,
+          reportingCount: 4,
+        },
+        'GET /api/v1/nursing-reports/daily': (call: ApiCall) =>
+          call.search.includes('departmentId=d-kham')
+            ? submitted({
+                ...kham,
+                id: 'r-KKG',
+                values: { nurses: 9, visits: 120 },
+                checks: { professional: 'ok', security: 'ok' },
+                // Báo cáo đã gửi giữ danh sách khoa và tên khoa lúc gửi, kể cả khoa nay không còn trong bảng.
+                wards: [
+                  { departmentId: 'd-a', name: 'KA (giả lập)', waiting: 3, noBed: null },
+                  { departmentId: 'd-x', name: 'KX cũ (giả lập)', waiting: null, noBed: 1 },
+                ],
+              })
+            : submitted({ ...ngay, id: 'r-KNG', values: { after16h: 9, after16hTt: 4, after16hTm: 3, currentPatients: 8 } }),
+      })
+      renderApp('/dieu-duong/dashboard')
+
+      expect(await screen.findByText('A. Số liệu người bệnh nội trú')).toBeInTheDocument()
+      const table = screen.getAllByRole('table')[0]
+      const cellsOf = (name: string) =>
+        within(within(table).getByRole('button', { name }).closest('tr')!)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent)
+      expect(cellsOf('KKG – Khoa khám (giả lập)')).toEqual(['KKGĐã gửi', '0', '', '4', 'Điều dưỡng (giả lập)'])
+      expect(cellsOf('KNG – Khoa ngày (giả lập)')).toEqual(['KNGĐã gửi', '10', '8', '', 'Điều dưỡng (giả lập)'])
+      const date = dayjs(TODAY).format('DD/MM/YYYY')
+      const drawerTitled = async (title: string) => (await screen.findByText(title)).closest<HTMLElement>('[role="dialog"]')!
+
+      // Báo cáo mẫu Khám bệnh: 2 bảng theo khoa với tên khoa đã lưu, chỉ đọc; không có các mục của mẫu Lâm sàng.
+      await user.click(within(table).getByRole('button', { name: 'KKG – Khoa khám (giả lập)' }))
+      let drawer = await drawerTitled(`Khoa khám (giả lập) – ngày ${date}`)
+      expect(await within(drawer).findByRole('spinbutton', { name: 'Số lượng BN chờ nhập viện – KA (giả lập)' })).toHaveValue('3')
+      expect(formCalls(calls)).toContain('?kind=Outpatient')
+      expect(within(drawer).getByRole('spinbutton', { name: 'Số lượng BN chờ nhập viện – KA (giả lập)' })).toBeDisabled()
+      expect(within(drawer).getByRole('spinbutton', { name: 'Số lượng người bệnh chưa có giường – KX cũ (giả lập)' })).toHaveValue('1')
+      expect(within(drawer).getByRole('spinbutton', { name: 'Số lượng người bệnh chưa có giường – KA (giả lập)' })).toHaveValue('')
+      expect(within(drawer).getByRole('spinbutton', { name: 'TSNB đến khám' })).toHaveValue('120')
+      expect(within(drawer).queryByRole('spinbutton', { name: 'Số NB hiện tại' })).not.toBeInTheDocument()
+      expect(within(drawer).queryByText(/ADR/)).not.toBeInTheDocument()
+      await user.click(within(drawer).getByRole('button', { name: 'Đóng' }))
+      await waitFor(() => expect(screen.queryByText(`Khoa khám (giả lập) – ngày ${date}`)).not.toBeInTheDocument())
+
+      // Báo cáo mẫu Điều trị ban ngày: ô tổng hiện số đã lưu; số khoa đã sửa khác tổng 4 dòng con thì ghi kèm tổng để đối chiếu.
+      await user.click(within(table).getByRole('button', { name: 'KNG – Khoa ngày (giả lập)' }))
+      drawer = await drawerTitled(`Khoa ngày (giả lập) – ngày ${date}`)
+      const total = await within(drawer).findByRole('spinbutton', { name: 'NB còn sau 16h00:' })
+      expect(formCalls(calls)).toContain('?kind=DayTreatment')
+      expect(total).toBeDisabled()
+      expect(total).toHaveValue('9')
+      expect(within(drawer).getByText('Tự cộng 4 dòng 1/–4/ (tổng 4 dòng: 7)')).toBeInTheDocument()
+      expect(within(drawer).queryByText(/sửa được nếu cần/)).not.toBeInTheDocument()
+      expect(within(drawer).getByRole('spinbutton', { name: 'Số NB hiện tại' })).toHaveValue('8')
+    },
+  )
 })

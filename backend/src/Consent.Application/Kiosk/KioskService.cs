@@ -77,10 +77,6 @@ public sealed class KioskService(
     private static readonly Error FingerprintConsentOutdated = Error.BusinessRule(
         "kiosk.fingerprint_consent_outdated", "Nội dung đồng ý đã thay đổi. Vui lòng đọc lại và đồng ý.");
 
-    /// <summary>Mười tên ngón tay API nhận (quyết định 130), so đúng từng chữ, phân biệt hoa thường: <c>RightThumb</c>…</summary>
-    private static readonly Dictionary<string, FingerPosition> FingerNames =
-        Enum.GetValues<FingerPosition>().ToDictionary(finger => finger.ToString(), StringComparer.Ordinal);
-
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
 
     /// <summary>Khoa của máy kiosk và các mẫu người bệnh tự làm (theo thứ tự quản trị chọn).</summary>
@@ -813,7 +809,7 @@ public sealed class KioskService(
     {
         if (!string.IsNullOrWhiteSpace(image))
         {
-            return Error.ValidationField("image", "Chỉ gửi chữ ký hoặc điểm chỉ, không gửi cả hai.");
+            return FingerprintSigning.BothSent;
         }
 
         if (!fingerprintOptions.Value.Enabled)
@@ -821,16 +817,7 @@ public sealed class KioskService(
             return FingerprintDisabled;
         }
 
-        // Chỉ nhận đúng một trong mười tên (không nhận số, chữ thường hay nhiều tên cách nhau dấu phẩy như cách đọc enum chung).
-        if (fingerprint.Finger is not { } name || !FingerNames.TryGetValue(name, out var finger))
-        {
-            return Error.ValidationField("fingerprint.finger", "Ngón tay không hợp lệ.");
-        }
-
-        var current = FingerprintConsentTexts.Current.Version;
-        return string.Equals(fingerprint.ConsentVersion, current, StringComparison.Ordinal)
-            ? new FingerprintMark(finger, current)
-            : FingerprintConsentOutdated;
+        return FingerprintSigning.Mark(fingerprint.Finger, fingerprint.ConsentVersion, FingerprintConsentOutdated);
     }
 
     private void AddAudit(string action, string entityType, string? entityId, object details)

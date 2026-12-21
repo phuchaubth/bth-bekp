@@ -140,6 +140,140 @@ public sealed class NursingReportDocumentTests
         Assert.StartsWith("Đã gửi lúc 07:45 16/11/2026 bởi Điều dưỡng Demo\tTrang ", footer, StringComparison.Ordinal);
     }
 
+    /// <summary>Quyết định 131: báo cáo khoa Khám bệnh in theo mẫu riêng, có hai bảng theo khoa trong mục III.</summary>
+    [Fact]
+    public void OutpatientReport_FollowsItsOwnPaperForm_WithTheTwoWardTables()
+    {
+        var form = NursingReportForms.Outpatient;
+        var wardA = Guid.NewGuid();
+        var wardB = Guid.NewGuid();
+        var document = MigraDocNursingReportPdfRenderer.BuildReport(new NursingReportPdfDocument(
+            Hospital,
+            "Khoa Khám bệnh (giả lập)",
+            Day,
+            new NursingReportFigures(
+                new Dictionary<string, int> { ["nurses"] = 12, ["visits"] = 320, ["after1530"] = 4, ["transfers"] = 1 },
+                form.Checks.ToDictionary(
+                    c => c.Key, c => c.Key == "security" ? NursingReportForm.CheckIssue : NursingReportForm.CheckOk, StringComparer.Ordinal))
+            {
+                Kind = NursingReportFormKind.Outpatient,
+            },
+            null,
+            "Bản nháp, chưa gửi Phòng Điều dưỡng (in lúc 08:00 16/11/2026)",
+            form.Dto,
+            [new(wardB, "B (giả lập)", 3, null), new(wardA, "KA", 0, 7)]));
+        var tables = Body(document).OfType<Mdom.Tables.Table>().ToList();
+
+        Assert.Equal(["BỆNH VIỆN GIẢ LẬP\nKhoa Khám bệnh (giả lập)", "Khoa Khám bệnh"], Rows(tables[0])[0]);
+        Assert.Equal(
+            ["BÁO CÁO CÔNG TÁC ĐIỀU DƯỠNG", "Ngày 16 tháng 11 năm 2026", "PHẦN SỐ LIỆU"],
+            Paragraphs(document).Take(3));
+
+        var figures = Rows(tables[1]);
+        Assert.Equal(
+            [
+                "I. NHÂN SỰ", "Điều dưỡng", "KTV", "TK YK", "HL - YC",
+                "II. NHÂN VIÊN TRONG NGÀY", "Hành chánh", "Nghỉ phép, bù", "Ốm", "Hậu sản", "Đi học", "Công tác",
+                "III. TÌNH HÌNH NGƯỜI BỆNH", "NB truyền CP máu (Trong ngày)", "Số CP máu (Trong ngày)", "TSNB đến khám",
+                "Rút máu đa hồng cầu", "Số NB tiêm thuốc", "NB còn sau 15h30", "NB truyền hóa chất",
+                "Số lượng BN chờ nhập viện:", "B (giả lập)", "KA",
+                "Số lượng người bệnh chưa có giường", "B (giả lập)", "KA",
+                "V. SỐ CA ĐI NGOẠI VIỆN", "Khám ngoại viện (CT, MRI, KCK, ...)", "Hội chẩn", "Khám chuyên khoa", "Chuyển viện",
+            ],
+            figures.Select(r => r[0]));
+        Assert.Contains(["Điều dưỡng", "12"], figures);
+        Assert.Contains(["TSNB đến khám", "320"], figures);
+        Assert.Contains(["NB còn sau 15h30", "4"], figures);
+        Assert.Contains(["Chuyển viện", "1"], figures);
+        // Hai bảng theo khoa: dòng tên bảng in đậm gộp hai cột, mỗi khoa một dòng với số của bảng đó.
+        var waiting = figures.FindIndex(r => r[0] == "Số lượng BN chờ nhập viện:");
+        Assert.Equal(1, tables[1].Rows[waiting].Cells[0].MergeRight);
+        Assert.Equal([["B (giả lập)", "3"], ["KA", "0"]], figures.Skip(waiting + 1).Take(2));
+        var noBed = figures.FindIndex(r => r[0] == "Số lượng người bệnh chưa có giường");
+        Assert.Equal(1, tables[1].Rows[noBed].Cells[0].MergeRight);
+        Assert.Equal([["B (giả lập)", ""], ["KA", "7"]], figures.Skip(noBed + 1).Take(2));
+        // Không in mục IV (ADR), mục VI và các dòng chỉ mẫu Lâm sàng có.
+        Assert.DoesNotContain(figures, r => r[0].StartsWith("IV.", StringComparison.Ordinal) || r[0].StartsWith("VI.", StringComparison.Ordinal));
+        Assert.DoesNotContain(figures, r => r[0] is "Trực ca 1" or "Số NB hiện tại" or "NB chăm sóc cấp 1" or "* Chưa có giường");
+
+        var ticks = Paragraphs(document).SkipWhile(p => p != "PHẦN TICK").Skip(1).TakeWhile(p => p != "PHẦN BÁO CÁO (NHẬP THÊM)").ToList();
+        Assert.Equal(
+            [
+                "Vấn đề chuyên môn\t☐Có sự cố/ Không ổn\t☒Không có sự cố/ Ổn",
+                "Phản ánh, phê bình của NB\t☐Có sự cố/ Không ổn\t☒Không có sự cố/ Ổn",
+                "An ninh trật tự\t☒Có sự cố/ Không ổn\t☐Không có sự cố/ Ổn",
+                "Cơ sở vật chất\t☐Có sự cố/ Không ổn\t☒Không có sự cố/ Ổn",
+                "Tình hình loa\t☐Có sự cố/ Không ổn\t☒Không có sự cố/ Ổn",
+            ],
+            ticks);
+        Assert.Equal("Báo cáo các vấn đề bất thường (nếu có): ", Paragraphs(document).Last());
+
+        // Chưa chọn khoa nào: vẫn in tên hai bảng; in ra PDF được.
+        var empty = new NursingReportPdfDocument(
+            Hospital, "Khoa Khám bệnh (giả lập)", Day, NursingReportFigures.Empty with { Kind = NursingReportFormKind.Outpatient }, null, "Bản nháp", form.Dto, []);
+        var emptyRows = Rows(Body(MigraDocNursingReportPdfRenderer.BuildReport(empty)).OfType<Mdom.Tables.Table>().ElementAt(1));
+        Assert.Equal(
+            ["Số lượng BN chờ nhập viện:", "Số lượng người bệnh chưa có giường", "V. SỐ CA ĐI NGOẠI VIỆN"],
+            emptyRows.SkipWhile(r => r[0] != "Số lượng BN chờ nhập viện:").Take(3).Select(r => r[0]));
+        Assert.StartsWith("%PDF", Encoding.Latin1.GetString(new MigraDocNursingReportPdfRenderer().RenderReport(empty)), StringComparison.Ordinal);
+    }
+
+    /// <summary>Quyết định 131: báo cáo khoa Điều trị ban ngày như mẫu Lâm sàng, dòng "NB còn sau 16h00" chia bốn nhóm.</summary>
+    [Fact]
+    public void DayTreatmentReport_PrintsTheSplitAfter16hRows_AndTheRestOfTheClinicalForm()
+    {
+        var form = NursingReportForms.DayTreatment;
+        var report = Report();
+        var document = MigraDocNursingReportPdfRenderer.BuildReport(report with
+        {
+            Figures = new NursingReportFigures(
+                new Dictionary<string, int> { ["after16h"] = 6, ["after16hHtl"] = 2, ["after16hPhlebotomy"] = 4, ["chemicalInfusion"] = 1, ["adr"] = 2 },
+                report.Figures.Checks)
+            {
+                Kind = NursingReportFormKind.DayTreatment,
+            },
+            Form = form.Dto,
+        });
+        var tables = Body(document).OfType<Mdom.Tables.Table>().ToList();
+
+        // Góc phải vẫn ghi "Khoa Lâm sàng" như bản giấy của khoa.
+        Assert.Equal("Khoa Lâm sàng", Rows(tables[0])[0][1]);
+        var figures = Rows(tables[1]);
+        Assert.Equal(1 + 4 + 1 + 8 + 1 + 32 + 1 + 1 + 4 + 1 + 13, figures.Count);
+        var total = figures.FindIndex(r => r[0] == "NB còn sau 16h00:");
+        Assert.Equal(
+            [
+                ["NB còn sau 16h00:", "6"],
+                ["1/ NB còn sau 16h00 (TT)", ""],
+                ["2/ NB còn sau 16h00 (TM)", ""],
+                ["3/ NB còn sau 16h00 (HTL)", "2"],
+                ["4/ NB còn sau 16h00 (Rút máu)", "4"],
+                ["NB truyền CP máu (Qua ngày)", ""],
+            ],
+            figures.Skip(total).Take(6));
+        Assert.Contains(["NB tiêm truyền hóa chất", "1"], figures);
+        Assert.DoesNotContain(figures, r => r[0] is "NB truyền hóa chất" or "NB còn sau 16h00" or "NB còn sau 16h00 (TT)");
+        Assert.Contains(["IV. PHẢN ỨNG CÓ HẠI THUỐC (ADR)", "2"], figures);
+        Assert.Contains(["Số NB hiện tại", ""], figures);
+        Assert.Equal(8, Paragraphs(document).SkipWhile(p => p != "PHẦN TICK").Skip(1).TakeWhile(p => p != "PHẦN BÁO CÁO (NHẬP THÊM)").Count());
+    }
+
+    /// <summary>Không ghi mẫu (lời gọi cũ) thì in mẫu Lâm sàng, giống hệt khi ghi rõ mẫu Lâm sàng.</summary>
+    [Fact]
+    public void Report_WithoutAForm_PrintsTheClinicalForm()
+    {
+        static List<string[]> FiguresOf(NursingReportPdfDocument report) =>
+            Rows(Body(MigraDocNursingReportPdfRenderer.BuildReport(report)).OfType<Mdom.Tables.Table>().ElementAt(1));
+
+        var implicitForm = FiguresOf(Report());
+        var explicitForm = FiguresOf(Report() with { Form = NursingReportForms.Clinical.Dto, Wards = [] });
+
+        Assert.Equal(implicitForm, explicitForm);
+        Assert.Contains(["NB còn sau 16h00", ""], implicitForm);
+        Assert.Contains(["NB truyền hóa chất", ""], implicitForm);
+        Assert.DoesNotContain(implicitForm, r => r[0].StartsWith("3/ ", StringComparison.Ordinal) || r[0] == "TSNB đến khám");
+    }
+
     [Fact]
     public void Report_RendersAPdfWithTheEmbeddedFonts()
     {

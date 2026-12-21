@@ -64,8 +64,9 @@ public sealed record NursingDashboardCheckDto(string Key, string Label, int Issu
 
 /// <summary>
 /// Dựng dashboard điều dưỡng (quyết định 47) từ các báo cáo đã gửi. Cách tính giống bảng tổng hợp: báo cáo đã gửi mà bỏ trống ô
-/// nào thì ô đó tính 0, trừ dòng mẫu thêm sau khi khoa gửi (không tính); khoa xếp theo thứ tự Phòng Điều dưỡng đặt. Phần tick
-/// tính cả 8 dòng của báo cáo khoa (kể cả "ĐD thực hiện thuốc", bảng tổng hợp giấy không có dòng này). Số giường là số đang cài.
+/// nào thì ô đó tính 0, trừ dòng mẫu thêm sau khi khoa gửi và dòng mẫu của khoa không có (mẫu Khám bệnh, quyết định 131): không
+/// tính; khoa xếp theo thứ tự Phòng Điều dưỡng đặt. Phần tick tính cả 8 dòng của báo cáo khoa (kể cả "ĐD thực hiện thuốc", bảng
+/// tổng hợp giấy không có dòng này). Số giường là số đang cài.
 /// </summary>
 public static class NursingDashboardBuilder
 {
@@ -136,7 +137,7 @@ public static class NursingDashboardBuilder
                     submittedDays.GetValueOrDefault(d.Id),
                     true,
                     ValueKeys.ToDictionary(k => k, k => Value(k, report.Figures), StringComparer.Ordinal),
-                    [.. NursingReportForm.Checks.Where(c => report.HasIssue(c.Key)).Select(c => c.Key)],
+                    [.. NursingReportForms.AllChecks.Where(c => report.HasIssue(c.Key)).Select(c => c.Key)],
                     report.Report.HasNotes)
                 : new NursingDashboardDepartmentDto(
                     d.Id,
@@ -151,7 +152,7 @@ public static class NursingDashboardBuilder
                     false))
             .ToList();
 
-        var checks = NursingReportForm.Checks
+        var checks = NursingReportForms.AllChecks
             .Select(c => new NursingDashboardCheckDto(
                 c.Key,
                 c.Label,
@@ -179,20 +180,24 @@ public static class NursingDashboardBuilder
             NursingSummaryBuilder.Sum(reports.Select(p => Change(p.Figures))),
             withBeds.Count == 0 ? null : withBeds.Sum(x => x.Beds!.Value),
             withBeds.Count == 0 ? null : withBeds.Sum(x => x.Patients!.Value),
-            reports.Count(p => NursingReportForm.Checks.Any(c => p.HasIssue(c.Key))),
+            reports.Count(p => NursingReportForms.AllChecks.Any(c => p.HasIssue(c.Key))),
             reports.Count(p => p.Report.HasNotes));
     }
 
     /// <summary>
-    /// Số của một chỉ số trong báo cáo đã gửi, như ô của bảng tổng hợp: ô trống tính 0; dòng mẫu thêm sau khi khoa gửi và hai
-    /// dòng nhập khoa của báo cáo trước khi tách (quyết định 38) không tính (<c>null</c>).
+    /// Số của một chỉ số trong báo cáo đã gửi, như ô của bảng tổng hợp: ô trống tính 0; dòng mẫu thêm sau khi khoa gửi, hai
+    /// dòng nhập khoa của báo cáo trước khi tách (quyết định 38) và dòng mẫu của báo cáo không có (mẫu Khám bệnh, quyết định
+    /// 131) không tính (<c>null</c>).
     /// </summary>
     private static int? Value(string key, NursingReportFigures figures) =>
         key switch
         {
             AdmissionsKey when figures.HasOnlyLegacyAdmissions => figures.Value(NursingReportForm.LegacyAdmissionsKey) ?? 0,
-            AdmissionsKey => NursingReportForm.AdmissionKeys.Sum(k => figures.Value(k) ?? 0),
-            _ when figures.Version < NursingReportForm.Since(key) => null,
+            AdmissionsKey => figures.Definition.ValueKeys.Overlaps(NursingReportForm.AdmissionKeys)
+                ? NursingReportForm.AdmissionKeys.Sum(k => figures.Value(k) ?? 0)
+                : null,
+            _ when !figures.Definition.ValueKeys.Contains(key) => null,
+            _ when figures.Version < figures.Definition.Since(key) => null,
             _ when figures.HasOnlyLegacyAdmissions && NursingReportForm.AdmissionKeys.Contains(key) => null,
             _ => figures.Value(key) ?? 0,
         };

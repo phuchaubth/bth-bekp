@@ -1,10 +1,10 @@
 import { vi } from 'vitest'
-import { FINGERPRINT_HELPER_ORIGIN } from '../features/kiosk/fingerprintOrigin'
+import { FINGERPRINT_HELPER_ORIGIN } from '../features/fingerprint/fingerprintOrigin'
 import type { ApiCall } from './mockApi'
 
 /*
- * Giả lập kiosk Windows có chương trình điểm chỉ (quyết định 130): chuỗi nhận dạng trình duyệt, quyền kết nối máy kiosk, trả lời
- * của chương trình điểm chỉ. Ảnh là ảnh giả lập, không phải vân tay thật.
+ * Giả lập máy Windows có chương trình điểm chỉ (kiosk, quyết định 130; máy tính của nhân viên ở chế độ ký, quyết định 132): chuỗi
+ * nhận dạng trình duyệt, quyền kết nối chính máy đó, trả lời của chương trình điểm chỉ. Ảnh là ảnh giả lập, không phải vân tay thật.
  */
 
 export const WINDOWS_KIOSK_UA =

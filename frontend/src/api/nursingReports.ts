@@ -7,6 +7,18 @@ export type NursingReportState = 'New' | 'Draft' | 'Submitted'
 export type NursingCheckValue = 'ok' | 'issue'
 
 /**
+ * Mẫu báo cáo của khoa (quyết định 131): "Lâm sàng" là mẫu chung; Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu riêng. Phòng
+ * Điều dưỡng chọn mẫu cho từng khoa ở hộp "Khoa báo cáo và số giường".
+ */
+export type NursingReportFormKind = 'Clinical' | 'Outpatient' | 'DayTreatment'
+
+export const NURSING_FORM_KIND_LABELS: Record<NursingReportFormKind, string> = {
+  Clinical: 'Lâm sàng',
+  Outpatient: 'Khám bệnh',
+  DayTreatment: 'Điều trị ban ngày',
+}
+
+/**
  * Dòng tính tự động (quyết định 46): `base` cộng các dòng `add`, trừ các dòng `subtract`; ô trống tính 0, riêng `base` trống thì
  * chưa tính được.
  */
@@ -22,6 +34,20 @@ export interface NursingReportItem {
   carryOver: boolean
   /** Có công thức: khoa không nhập, máy chủ tính khi lưu (Số NB hiện tại, quyết định 46). */
   formula?: NursingReportFormula | null
+  /**
+   * Dòng tự cộng, sửa được (quyết định 131, "NB còn sau 16h00:" của mẫu Điều trị ban ngày): để trống thì bằng tổng các dòng
+   * này (máy chủ cũng tự cộng khi lưu), người báo cáo gõ số khác thì giữ số đã gõ.
+   */
+  sumOf?: string[] | null
+}
+
+/** Khóa bảng theo khoa của mẫu Khám bệnh, cũng là tên ô số của từng khoa trong `wards`. */
+export type NursingWardTableKey = 'waiting' | 'noBed'
+
+/** Một bảng theo khoa (quyết định 131): mỗi khoa trong `wards` của báo cáo một ô số. */
+export interface NursingReportWardTable {
+  key: string
+  title: string
 }
 
 /** Một mục (I–VI) của phần số liệu; `valueKey`: dòng tiêu đề mục là ô nhập (mục IV. ADR). */
@@ -29,6 +55,8 @@ export interface NursingReportSection {
   title: string
   items: NursingReportItem[]
   valueKey: string | null
+  /** Bảng theo khoa, hiện sau các dòng của mục (mục III của mẫu Khám bệnh: chờ nhập viện, chưa có giường). */
+  wardTables?: NursingReportWardTable[] | null
 }
 
 export interface NursingReportCheck {
@@ -37,8 +65,9 @@ export interface NursingReportCheck {
   inSummary: boolean
 }
 
-/** Mẫu báo cáo khoa theo bản giấy, do máy chủ trả về. */
+/** Mẫu báo cáo khoa theo bản giấy, do máy chủ trả về. `kind`: mẫu nào (máy chủ cũ không trả là Lâm sàng). */
 export interface NursingReportFormDefinition {
+  kind?: NursingReportFormKind
   title: string
   category: string
   sections: NursingReportSection[]
@@ -83,6 +112,23 @@ export interface NursingReport {
    * `false`: người xem chỉ được ủy quyền nhập số liệu HIS của khoa (quyết định 48), không xem báo cáo (các ô báo cáo để trống).
    */
   reportVisible: boolean
+  /**
+   * Mẫu của báo cáo này (quyết định 131): báo cáo đã lưu giữ mẫu lúc lập, báo cáo mới theo mẫu đang cài cho khoa. Máy chủ cũ
+   * không trả thì coi là Lâm sàng.
+   */
+  formKind?: NursingReportFormKind
+  /**
+   * Các khoa của 2 bảng theo khoa trên mẫu Khám bệnh, theo thứ tự hiện; mẫu khác thì rỗng. Báo cáo đã gửi giữ tên khoa lúc gửi.
+   */
+  wards?: NursingReportWard[]
+}
+
+/** Một khoa của bảng theo khoa (mẫu Khám bệnh): số BN chờ nhập viện, số người bệnh chưa có giường; `null` là để trống. */
+export interface NursingReportWard {
+  departmentId: string
+  name: string
+  waiting: number | null
+  noBed: number | null
 }
 
 /** Một dòng số liệu HIS khoa nhập. `hisValue`: số lấy từ HIS của ngày (nếu có, bảng tổng hợp dùng số này). */
@@ -118,6 +164,16 @@ export interface SaveNursingReportInput {
   notes: string | null
   /** Lưu rồi gửi luôn (khóa lại). */
   submit: boolean
+  /** Mẫu trang đang hiện (quyết định 131): khác mẫu của báo cáo trên máy chủ thì máy chủ từ chối (409), tải lại rồi nhập lại. */
+  formKind?: NursingReportFormKind
+  /** Chỉ mẫu Khám bệnh: mỗi khoa đang hiện trong bảng theo khoa một phần tử, ô trống gửi null. */
+  wards?: SaveNursingReportWard[]
+}
+
+export interface SaveNursingReportWard {
+  departmentId: string
+  waiting: number | null
+  noBed: number | null
 }
 
 export interface NursingSummaryColumn {
@@ -292,6 +348,18 @@ export interface NursingReportDepartment {
   bedCount: number | null
   /** Chỉ số toàn viện (mục B, D) khoa nhập tay khi HIS lỗi. */
   hisIndicators: string[]
+  /** Mẫu báo cáo của khoa (quyết định 131); máy chủ cũ không trả thì coi là Lâm sàng. */
+  formKind?: NursingReportFormKind
+  /** Khoa là một dòng của 2 bảng theo khoa ("BN chờ nhập viện", "NB chưa có giường") trên mẫu Khám bệnh. */
+  listedInOutpatientTables?: boolean
+}
+
+/** Một khoa phải báo cáo khi lưu danh sách: số giường, mẫu báo cáo, có trong 2 bảng theo khoa của mẫu Khám bệnh hay không. */
+export interface NursingReportDepartmentItem {
+  departmentId: string
+  bedCount: number
+  formKind: NursingReportFormKind
+  listedInOutpatientTables: boolean
 }
 
 export interface NursingStatisticsRefresh {
@@ -361,7 +429,9 @@ export const WAITING_ADMISSION = 'waitingAdmission'
 const base = '/api/v1/nursing-reports'
 
 export const nursingReportsApi = {
-  form: (signal?: AbortSignal) => apiRequest<NursingReportFormDefinition>(`${base}/form`, { signal }),
+  /** Mẫu báo cáo theo loại (quyết định 131); mẫu không chứa danh sách khoa. */
+  form: (kind: NursingReportFormKind, signal?: AbortSignal) =>
+    apiRequest<NursingReportFormDefinition>(`${base}/form?kind=${encodeURIComponent(kind)}`, { signal }),
   daily: (date: string, departmentId?: string, signal?: AbortSignal) =>
     apiRequest<NursingReport>(
       `${base}/daily?date=${date}${departmentId ? `&departmentId=${encodeURIComponent(departmentId)}` : ''}`,
@@ -389,11 +459,12 @@ export const nursingReportsApi = {
   /** Khoa phải báo cáo đứng trước theo thứ tự trên bảng tổng hợp, rồi các khoa khác theo tên. */
   departments: (signal?: AbortSignal) => apiRequest<NursingReportDepartment[]>(`${base}/departments`, { signal }),
   /**
-   * `items`: khoa phải báo cáo theo thứ tự in trên bảng tổng hợp (quyết định 45). `hisEntry`: khoa nhập tay từng chỉ số toàn
-   * viện khi HIS lỗi (đủ cả bảng; null là chưa giao). `shortNames`: chỉ các tên viết tắt đổi (null là bỏ, in lại mã khoa).
+   * `items`: khoa phải báo cáo theo thứ tự in trên bảng tổng hợp (quyết định 45), kèm mẫu báo cáo của khoa (quyết định 131).
+   * `hisEntry`: khoa nhập tay từng chỉ số toàn viện khi HIS lỗi (đủ cả bảng; null là chưa giao). `shortNames`: chỉ các tên viết
+   * tắt đổi (null là bỏ, in lại mã khoa).
    */
   updateDepartments: (
-    items: { departmentId: string; bedCount: number }[],
+    items: NursingReportDepartmentItem[],
     hisEntry: Record<string, string | null>,
     shortNames: Record<string, string | null> = {},
   ) => apiRequest<NursingReportDepartment[]>(`${base}/departments`, { method: 'PUT', body: { items, hisEntry, shortNames } }),
@@ -401,7 +472,7 @@ export const nursingReportsApi = {
 
 export const nursingKeys = {
   all: ['nursing-reports'] as const,
-  form: ['nursing-reports', 'form'] as const,
+  form: (kind: NursingReportFormKind) => ['nursing-reports', 'form', kind] as const,
   daily: (date: string, departmentId?: string) => ['nursing-reports', 'daily', date, departmentId ?? 'mine'] as const,
   summary: (date: string) => ['nursing-reports', 'summary', date] as const,
   departments: ['nursing-reports', 'departments'] as const,
@@ -412,10 +483,11 @@ export const nursingKeys = {
   delegationCandidates: ['nursing-reports', 'delegation-candidates'] as const,
 }
 
-export function useNursingReportForm() {
+/** Mẫu báo cáo theo loại (quyết định 131): mỗi loại tải một lần rồi giữ. */
+export function useNursingReportForm(kind: NursingReportFormKind) {
   return useQuery({
-    queryKey: nursingKeys.form,
-    queryFn: ({ signal }) => nursingReportsApi.form(signal),
+    queryKey: nursingKeys.form(kind),
+    queryFn: ({ signal }) => nursingReportsApi.form(kind, signal),
     staleTime: Infinity,
   })
 }

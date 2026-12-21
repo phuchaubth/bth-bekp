@@ -3,7 +3,7 @@ using Consent.Shared;
 namespace Consent.Application.ConsentForms;
 
 /// <summary>
-/// Kiểm tra ảnh điểm chỉ gửi từ kiosk (quyết định 130): PNG xám 8 bit (kiểu màu 0), không xen kẽ, đúng mã kiểm tra, mỗi
+/// Kiểm tra ảnh điểm chỉ gửi từ kiosk (quyết định 130) hoặc từ màn hình ký trên máy của nhân viên (quyết định 132): PNG xám 8 bit (kiểu màu 0), không xen kẽ, đúng mã kiểm tra, mỗi
 /// cạnh <see cref="MinSide"/>–<see cref="MaxSide"/> điểm ảnh, tối đa <see cref="MaxBytes"/> byte. Khác ảnh chữ ký: không cắt,
 /// không tô màu, không đổi điểm ảnh nào; chỉ mã hóa lại để file lưu chỉ còn IHDR, IDAT, IEND (bỏ mọi dữ liệu kèm theo).
 /// Ảnh gần như trắng hoặc gần như đen (máy đọc chưa lấy được dấu) bị từ chối để người bệnh lấy dấu lại.
@@ -11,7 +11,7 @@ namespace Consent.Application.ConsentForms;
 /// </summary>
 public static class FingerprintImage
 {
-    /// <summary>Tên trường trong lỗi 400 của API nộp phiếu kiosk.</summary>
+    /// <summary>Tên trường trong lỗi 400 của API nộp phiếu kiosk và API ký trong phiên ký.</summary>
     public const string Field = "fingerprint.image";
 
     public const int MinSide = 100;

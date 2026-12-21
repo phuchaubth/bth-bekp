@@ -5,6 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { accountDepartments } from '../../api/auth'
+import { ApiError } from '../../api/http'
 import {
   nursingKeys,
   nursingReportsApi,
@@ -20,7 +21,14 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorMessage, errorMessageWithDetails } from '../../utils/formErrors'
 import { HisEntryCard } from './HisEntryCard'
 import { NursingReportFields, PdfModal, ReportStatus } from './NursingReportFields'
-import { delegationContents, delegationPeriod, formulaItems, toSaveInput, type NursingReportFormValues } from './nursingReportUtils'
+import {
+  delegationContents,
+  delegationPeriod,
+  formKindOf,
+  formulaItems,
+  toSaveInput,
+  type NursingReportFormValues,
+} from './nursingReportUtils'
 
 const DATE = 'YYYY-MM-DD'
 
@@ -29,7 +37,8 @@ const DATE = 'YYYY-MM-DD'
  * gửi Phòng Điều dưỡng. Gửi xong thì khóa; cần sửa thì đề nghị Phòng Điều dưỡng trả lại khoa. Khi HIS lỗi, khoa nhập số liệu HIS
  * thuộc nhiệm vụ của khoa ở thẻ riêng (quyết định 35); khoa không phải báo cáo nhưng được giao chỉ số thì chỉ thấy thẻ này.
  * Tài khoản thuộc nhiều khoa (quyết định 41) chọn khoa; mặc định là khoa chính. Người được ủy quyền (quyết định 48) chọn được
- * khoa được ủy quyền (hoặc mở từ trang Ủy quyền, `?khoa=`), chỉ với các ngày trong thời gian ủy quyền.
+ * khoa được ủy quyền (hoặc mở từ trang Ủy quyền, `?khoa=`), chỉ với các ngày trong thời gian ủy quyền. Mỗi báo cáo hiện theo mẫu
+ * của nó (quyết định 131: Lâm sàng, Khám bệnh, Điều trị ban ngày).
  */
 export function NursingReportPage() {
   const { user } = useAuth()
@@ -39,8 +48,10 @@ export function NursingReportPage() {
   // Chưa chọn: khoa chính (máy chủ tự lấy theo tài khoản).
   const [departmentId, setDepartmentId] = useState<string | undefined>(() => searchParams.get('khoa') ?? undefined)
   const reportDate = date.format(DATE)
-  const definition = useNursingReportForm()
   const report = useNursingReport(reportDate, departmentId)
+  // Mẫu theo báo cáo (quyết định 131). Trong lúc chờ báo cáo thì tải sẵn mẫu Lâm sàng (đa số khoa dùng) song song như trước.
+  const formKind = formKindOf(report.data)
+  const definition = useNursingReportForm(formKind)
   const delegations = useNursingDelegations(false)
   // Ủy quyền đang hiệu lực mà mình là người được ủy quyền.
   const delegated = (delegations.data ?? []).filter((d) => d.delegateUserId === user?.id && d.status === 'Active')
@@ -138,7 +149,8 @@ export function NursingReportPage() {
       ) : (
         <>
           <ReportEditor
-            key={`${report.data.departmentId}-${reportDate}-${report.data.id ?? 'new'}`}
+            // Mẫu của báo cáo đổi (Phòng Điều dưỡng vừa đổi mẫu của khoa khi báo cáo chưa lưu): dựng lại form theo mẫu mới.
+            key={`${report.data.departmentId}-${reportDate}-${report.data.id ?? 'new'}-${formKind}`}
             definition={definition.data}
             report={report.data}
             queryDepartmentId={departmentId}
@@ -183,24 +195,37 @@ function ReportEditor({
 }) {
   const [form] = Form.useForm<NursingReportFormValues>()
   const [pdfOpen, setPdfOpen] = useState(false)
+  // Máy chủ từ chối lưu vì mẫu báo cáo của khoa vừa được đổi (quyết định 131): giữ thông báo của máy chủ trên trang kèm nút tải
+  // lại, không chỉ hiện vài giây.
+  const [formChanged, setFormChanged] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const save = useMutation({
     mutationFn: (submit: boolean) =>
       nursingReportsApi.save({
-        ...toSaveInput(definition, form.getFieldsValue(true), report.reportDate, submit),
+        ...toSaveInput(definition, form.getFieldsValue(true), report, submit),
         departmentId: report.departmentId,
       }),
     onSuccess: (saved, submit) => {
+      setFormChanged(null)
       queryClient.setQueryData(nursingKeys.daily(report.reportDate, queryDepartmentId), saved)
       void queryClient.invalidateQueries({ queryKey: nursingKeys.all })
       message.success(submit ? 'Đã gửi báo cáo cho Phòng Điều dưỡng.' : 'Đã lưu nháp.')
     },
     // Không trả về kết quả của message.error: React Query sẽ chờ thông báo đóng (3 giây) rồi mới hết trạng thái đang lưu.
     onError: (e) => {
+      if (e instanceof ApiError && e.code === 'nursing_reports.form_changed') {
+        setFormChanged(e.message)
+        return
+      }
       message.error(errorMessageWithDetails(e))
     },
   })
+  // Tải lại báo cáo và mẫu. Mẫu đã đổi thì trang dựng lại form theo mẫu mới (số vừa nhập theo mẫu cũ phải nhập lại).
+  const reload = () => {
+    setFormChanged(null)
+    void queryClient.invalidateQueries({ queryKey: nursingKeys.all })
+  }
   const labels = Object.fromEntries(definition.sections.flatMap((s) => s.items.map((i) => [i.key, i.label] as const)))
 
   const submit = () => {
@@ -231,8 +256,10 @@ function ReportEditor({
   const baseSource = olderSource
     ? `theo báo cáo đã gửi ngày ${dayjs(report.carriedOverFrom).format('DD/MM/YYYY')} do báo cáo ngày ${dayBefore.format('DD/MM/YYYY')} chưa gửi`
     : 'theo báo cáo đã gửi hôm trước'
+  // Mẫu Khám bệnh (quyết định 131) không có dòng chỉ tiêu: chỉ điền sẵn nhân sự.
+  const carried = formKindOf(report) === 'Outpatient' ? 'nhân sự' : 'nhân sự và chỉ tiêu'
   const prefilled = [
-    ...(report.carriedOverKeys.some((k) => !bases.has(k)) ? ['nhân sự và chỉ tiêu theo báo cáo đã gửi gần nhất của khoa'] : []),
+    ...(report.carriedOverKeys.some((k) => !bases.has(k)) ? [`${carried} theo báo cáo đã gửi gần nhất của khoa`] : []),
     ...baseKeys.map((k) => `${(labels[k] ?? k).toLowerCase().replace(/^số nb/, 'số NB')} ${baseSource}`),
   ]
 
@@ -294,6 +321,19 @@ function ReportEditor({
 
       <NursingReportFields definition={definition} report={report} form={form} editable={report.canEdit} />
 
+      {formChanged && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={formChanged}
+          action={
+            <Button size="small" onClick={reload}>
+              Tải lại
+            </Button>
+          }
+        />
+      )}
       {report.canEdit && (
         <Flex gap={8} wrap justify="end">
           <Button icon={<SaveOutlined />} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>

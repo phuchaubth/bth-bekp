@@ -9,10 +9,21 @@ export interface Features {
   patientSource: boolean
   /** Danh mục khoa/phòng lấy từ HIS (quyết định 42): không thêm, sửa, xóa khoa/phòng trong phần mềm. */
   departmentsFromHis: boolean
+  /**
+   * Máy chủ bật điểm chỉ thay chữ ký ở chế độ ký trên máy tính Windows của nhân viên (quyết định 132; công tắc riêng, mặc định tắt).
+   * Máy chủ bản cũ không gửi trường này: coi như chưa bật.
+   */
+  signingFingerprint?: boolean
 }
 
 // Trong lúc chờ (hoặc lỗi) coi như chưa kết nối: không hiển thị thông tin HIS.
-const notConnected: Features = { his: false, smartCa: false, patientSource: false, departmentsFromHis: false }
+const notConnected: Features = {
+  his: false,
+  smartCa: false,
+  patientSource: false,
+  departmentsFromHis: false,
+  signingFingerprint: false,
+}
 
 export const featuresApi = {
   get: (signal?: AbortSignal) => apiRequest<Features>('/api/v1/features', { signal }),

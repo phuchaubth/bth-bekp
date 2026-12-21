@@ -30,9 +30,9 @@ import {
 import { baseRoutes, session } from '../../test/fixtures'
 import { json, mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
+import { helperPermissionGranted } from '../fingerprint/fingerprintHelper'
+import { FINGERPRINT_HELPER_ORIGIN } from '../fingerprint/fingerprintOrigin'
 import { SignScreen } from './AnswerScreens'
-import { helperPermissionGranted } from './fingerprintHelper'
-import { FINGERPRINT_HELPER_ORIGIN } from './fingerprintOrigin'
 import { KioskFingerprintStatus } from './KioskFingerprintStatus'
 import { SAVE_UNKNOWN_MESSAGE } from './kioskSession'
 

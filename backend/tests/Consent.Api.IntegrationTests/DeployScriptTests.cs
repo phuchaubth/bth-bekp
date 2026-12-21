@@ -93,7 +93,10 @@ public sealed class DeployScriptTests
         var parameters = Regex.Matches(ParamBlockCode(Text(KioskScript)), @"\[(?<type>\w+)\]\s*\$(?<name>\w+)")
             .Select(m => $"{m.Groups["type"].Value} {m.Groups["name"].Value}");
 
-        Assert.Equal(["string DiaChiKiosk", "string ThuMucSecuGen", "string ThuMucGoi", "switch GoCaiDat"], parameters);
+        // -MayNhanVien (quyết định 132): cài trên máy tính của nhân viên; -DiaChiTrang chỉ là tên khác của -DiaChiKiosk.
+        Assert.Equal(
+            ["string DiaChiKiosk", "string ThuMucSecuGen", "string ThuMucGoi", "switch GoCaiDat", "switch MayNhanVien"], parameters);
+        Assert.Contains("[Alias('DiaChiTrang')]", ParamBlockCode(Text(KioskScript)), StringComparison.Ordinal);
     }
 
     [Fact]

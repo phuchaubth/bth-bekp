@@ -63,12 +63,14 @@ internal sealed class ConsentScenario
         var permissions = Ctx.CurrentUser.Permissions.ToList();
         Ctx.CurrentUser.SigningFormIds = claims.FormIds;
         Ctx.CurrentUser.SigningSessionId = claims.SessionId;
+        Ctx.CurrentUser.IsSigningOnDevice = claims.OnDevice;
         Ctx.CurrentUser.Roles.Clear();
         Ctx.CurrentUser.Permissions.Clear();
         return () =>
         {
             Ctx.CurrentUser.SigningFormIds = [];
             Ctx.CurrentUser.SigningSessionId = null;
+            Ctx.CurrentUser.IsSigningOnDevice = false;
             Ctx.CurrentUser.Roles.UnionWith(roles);
             Ctx.CurrentUser.Permissions.UnionWith(permissions);
         };

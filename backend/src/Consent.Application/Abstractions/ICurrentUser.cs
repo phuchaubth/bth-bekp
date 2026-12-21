@@ -37,4 +37,10 @@ public interface ICurrentUser
 
     /// <summary>Mã phiên ký trong token phiên ký.</summary>
     Guid? SigningSessionId { get; }
+
+    /// <summary>
+    /// Token phiên ký của phiên nhân viên mở ngay trên máy của mình (quyết định 132): chỉ phiên này mới điểm chỉ được. Phiên ký
+    /// mở bằng mã QR trên điện thoại của người bệnh, token thường và token phiên ký cấp trước quyết định này là <c>false</c>.
+    /// </summary>
+    bool IsSigningOnDevice { get; }
 }

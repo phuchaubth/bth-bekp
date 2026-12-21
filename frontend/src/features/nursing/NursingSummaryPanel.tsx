@@ -30,12 +30,14 @@ import {
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
 import {
+  NURSING_FORM_KIND_LABELS,
   WAITING_ADMISSION,
   nursingKeys,
   nursingReportsApi,
   useNursingReportDepartments,
   useNursingSummary,
   type NursingHisEntryStatus,
+  type NursingReportFormKind,
   type NursingSummary,
   type NursingSummaryDelegation,
   type NursingSummaryLine,
@@ -383,13 +385,26 @@ interface DepartmentRow {
   isActive: boolean
   isReporting: boolean
   bedCount: number | null
+  formKind: NursingReportFormKind
+  listedInOutpatientTables: boolean
 }
 
-/** Phần đang sửa của một khoa: số giường, tên viết tắt (chữ đang gõ). */
+/** Phần đang sửa của một khoa: số giường, tên viết tắt (chữ đang gõ), mẫu báo cáo, có trong 2 bảng của mẫu Khám bệnh. */
 interface DepartmentEdit {
   bedCount?: number | null
   shortName?: string
+  formKind?: NursingReportFormKind
+  listedInOutpatientTables?: boolean
 }
+
+const FORM_KIND_OPTIONS = (Object.keys(NURSING_FORM_KIND_LABELS) as NursingReportFormKind[]).map((value) => ({
+  value,
+  label: NURSING_FORM_KIND_LABELS[value],
+}))
+
+/** Khoa có trong 2 bảng theo khoa của mẫu Khám bệnh; khoa dùng chính mẫu Khám bệnh thì không (máy chủ cũng không nhận). */
+const isListed = (row: Pick<DepartmentRow, 'formKind' | 'listedInOutpatientTables'>) =>
+  row.formKind !== 'Outpatient' && row.listedInOutpatientTables
 
 /**
  * Khoa ghi trên bảng tổng hợp bằng tên viết tắt (bỏ khoảng trắng hai đầu), để trống thì bằng mã khoa (quyết định 45). Dạng so
@@ -403,7 +418,8 @@ const departmentLabelKey = (row: Pick<DepartmentRow, 'code' | 'shortName'>) =>
  * từng chỉ số mục B, D khi HIS lỗi (quyết định 35). Khoa được chọn đứng đầu danh sách theo thứ tự in ở mục A của bảng tổng hợp,
  * Phòng Điều dưỡng đổi chỗ được; mỗi khoa có tên viết tắt in thay mã khoa (quyết định 45). Khoa đã ngừng sử dụng (ví dụ khoa nhập
  * tay trước đây không còn trong danh mục khoa lấy từ HIS) có nhãn "Ngừng sử dụng", không chọn được và được bỏ khi lưu, kể cả phần
- * giao chỉ số; nếu không máy chủ từ chối cả lần lưu ("Dữ liệu không hợp lệ").
+ * giao chỉ số; nếu không máy chủ từ chối cả lần lưu ("Dữ liệu không hợp lệ"). Quyết định 131: mỗi khoa phải báo cáo có mẫu báo cáo
+ * (Lâm sàng, Khám bệnh, Điều trị ban ngày) và ô chọn khoa có trong 2 bảng theo khoa của mẫu Khám bệnh hay không.
  */
 function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onClose: () => void }) {
   const departments = useNursingReportDepartments(true)
@@ -423,6 +439,9 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
     const all = (saved ?? []).map(
       (d): DepartmentRow => ({
         ...d,
+        // Khoa mới chọn, hoặc máy chủ cũ không trả: mẫu Lâm sàng, không có trong bảng của mẫu Khám bệnh.
+        formKind: d.formKind ?? 'Clinical',
+        listedInOutpatientTables: d.listedInOutpatientTables ?? false,
         ...edits[d.departmentId],
         isReporting: d.isActive ? reporting.includes(d.departmentId) : d.isReporting,
       }),
@@ -465,7 +484,14 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
   const save = useMutation({
     mutationFn: () =>
       nursingReportsApi.updateDepartments(
-        rows.filter((r) => r.isActive && r.isReporting).map((r) => ({ departmentId: r.departmentId, bedCount: r.bedCount ?? 0 })),
+        rows
+          .filter((r) => r.isActive && r.isReporting)
+          .map((r) => ({
+            departmentId: r.departmentId,
+            bedCount: r.bedCount ?? 0,
+            formKind: r.formKind,
+            listedInOutpatientTables: isListed(r),
+          })),
         assignments,
         // Chỉ gửi tên viết tắt đã đổi; để trống là bỏ tên viết tắt, in lại mã khoa.
         Object.fromEntries(
@@ -520,6 +546,10 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
         để đổi chỗ; khoa mới chọn xếp cuối. Tên viết tắt in ở cột khoa phòng của bảng tổng hợp thay cho mã khoa (để trống thì in mã
         khoa), không trùng nhau.
       </Typography.Paragraph>
+      <Typography.Paragraph type="secondary">
+        Mẫu báo cáo: mẫu khoa dùng khi lập báo cáo; đổi mẫu chỉ áp dụng cho báo cáo lập sau đó, báo cáo đã lưu giữ mẫu cũ. Bảng của
+        KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh.
+      </Typography.Paragraph>
       {stopped.length > 0 && (
         <Alert
           type="warning"
@@ -538,7 +568,8 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
           pagination={false}
           loading={departments.isLoading}
           dataSource={rows}
-          scroll={{ y: 420 }}
+          // Màn hình hẹp hơn hộp thoại (máy tính bảng, điện thoại): cuộn ngang trong bảng, cột khoa/phòng không bị ép mất.
+          scroll={{ x: 900, y: 420 }}
           columns={[
             {
               title: 'Báo cáo',
@@ -598,7 +629,7 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
             },
             {
               title: 'Tên viết tắt',
-              width: 170,
+              width: 150,
               render: (_, row) => {
                 const other = duplicates[row.departmentId]
                 return (
@@ -623,18 +654,51 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
             },
             {
               title: 'Số giường',
-              width: 130,
+              width: 100,
               render: (_, row) => (
                 <InputNumber
                   aria-label={`Số giường ${row.name}`}
                   min={0}
                   max={10000}
                   precision={0}
+                  style={{ width: '100%' }}
                   disabled={!row.isActive || !row.isReporting}
                   value={row.bedCount}
                   onChange={(value) => update(row, { bedCount: value })}
                 />
               ),
+            },
+            {
+              title: 'Mẫu báo cáo',
+              width: 180,
+              // Chỉ khoa phải báo cáo mới có mẫu (khoa bỏ chọn thì máy chủ không giữ mẫu).
+              render: (_, row) =>
+                row.isActive &&
+                row.isReporting && (
+                  <Select
+                    aria-label={`Mẫu báo cáo ${row.name}`}
+                    style={{ width: '100%' }}
+                    popupMatchSelectWidth={false}
+                    options={FORM_KIND_OPTIONS}
+                    value={row.formKind}
+                    onChange={(value: NursingReportFormKind) => update(row, { formKind: value })}
+                  />
+                ),
+            },
+            {
+              title: <Tooltip title={'Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh'}>Bảng của KB</Tooltip>,
+              width: 110,
+              // Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này: ô bỏ chọn, không bấm được.
+              render: (_, row) =>
+                row.isActive &&
+                row.isReporting && (
+                  <Checkbox
+                    aria-label={`${row.name} có trong bảng của mẫu Khám bệnh`}
+                    checked={isListed(row)}
+                    disabled={row.formKind === 'Outpatient'}
+                    onChange={(e) => update(row, { listedInOutpatientTables: e.target.checked })}
+                  />
+                ),
             },
           ]}
         />

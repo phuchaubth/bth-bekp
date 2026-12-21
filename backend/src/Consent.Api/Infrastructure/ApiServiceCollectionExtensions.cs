@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using Consent.Api.Authorization;
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
+using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.Kiosk;
 using Consent.Application.Patients;
@@ -55,6 +56,12 @@ internal static class ApiServiceCollectionExtensions
         // (không phân biệt hoa thường); giá trị khác (ví dụ 1) làm API dừng ngay khi khởi động, không đợi kiosk tải cấu hình.
         services.AddOptions<KioskFingerprintOptions>()
             .Bind(configuration.GetSection(KioskFingerprintOptions.SectionName))
+            .ValidateOnStart();
+
+        // Quyết định 132: điểm chỉ ở chế độ ký trên máy của nhân viên, công tắc riêng và cũng mặc định tắt
+        // (SigningMode__Fingerprint__Enabled=true để bật); giá trị được đọc và kiểm tra khi khởi động như công tắc của kiosk.
+        services.AddOptions<SigningModeFingerprintOptions>()
+            .Bind(configuration.GetSection(SigningModeFingerprintOptions.SectionName))
             .ValidateOnStart();
 
         services.AddControllers()

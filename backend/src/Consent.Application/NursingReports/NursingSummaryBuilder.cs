@@ -33,7 +33,8 @@ public sealed record NursingSummaryDepartment(Guid Id, string Code, string Name,
 /// <summary>
 /// Dựng bảng "Tổng kết báo cáo Phòng Điều dưỡng hằng ngày" từ báo cáo các khoa và số liệu HIS của ngày (quyết định 31).
 /// Chỉ báo cáo <b>đã gửi</b> được tính; khoa chưa gửi để trống các ô do khoa báo cáo (như bản giấy), còn số giường và số liệu
-/// HIS vẫn hiện. Khoa đã gửi mà bỏ trống ô nào thì ô đó tính là 0, trừ dòng mẫu thêm sau khi khoa gửi (để trống).
+/// HIS vẫn hiện. Khoa đã gửi mà bỏ trống ô nào thì ô đó tính là 0, trừ dòng mẫu thêm sau khi khoa gửi và dòng mẫu của khoa không
+/// có (mẫu Khám bệnh không có số liệu nội trú, quyết định 131): để trống.
 /// <c>hospitalEnteredBy</c>: chỉ số mục B, D lấy từ số khoa nhập tay khi HIS lỗi, kèm khoa đã nhập (quyết định 35).
 /// Khoa ghi bằng mã khoa (tên viết tắt), mỗi mục có người báo cáo (quyết định 44).
 /// </summary>
@@ -121,7 +122,7 @@ public static class NursingSummaryBuilder
                 submittedFigures.Count == 0 ? null : submittedFigures.Sum(r => r.Figures.Value(l.Key) ?? 0)))
             .ToList();
 
-        var situation = NursingReportForm.Checks
+        var situation = NursingReportForms.AllChecks
             .Where(c => c.InSummary)
             .Select(c =>
             {
@@ -163,7 +164,7 @@ public static class NursingSummaryBuilder
                 .Select(r => r.Report)),
             HospitalReporters(NursingReportForm.ImagingLines, statistics, statisticsInfo, hospitalEnteredBy, Code),
             FromReports(submittedFigures
-                .Where(r => NursingReportForm.Checks.Any(c => c.InSummary && r.Figures.Check(c.Key) == NursingReportForm.CheckIssue))
+                .Where(r => NursingReportForms.AllChecks.Any(c => c.InSummary && r.Figures.Check(c.Key) == NursingReportForm.CheckIssue))
                 .Select(r => r.Report)),
             FromReports(withNotes.Select(r => r.Report)));
 
@@ -230,11 +231,16 @@ public static class NursingSummaryBuilder
             NursingReportForm.BedsColumn => department.BedCount,
             NursingHisIndicators.WaitingAdmission => statistics.Waiting(department.Id),
             _ when figures is null => null,
+            // Tổng các dòng mục V; mẫu của báo cáo không có dòng nào của mục V thì để trống.
+            NursingReportForm.OutsideVisitsColumn => figures.Definition.ValueKeys.Overlaps(NursingReportForm.OutsideVisitKeys)
+                ? NursingReportForm.OutsideVisitKeys.Sum(k => figures.Value(k) ?? 0)
+                : null,
+            // Mẫu của báo cáo không có dòng này (mẫu Khám bệnh không có số liệu nội trú, quyết định 131): để trống, không ghi 0.
+            _ when !figures.Definition.ValueKeys.Contains(column) => null,
             // Dòng mẫu thêm sau khi khoa gửi báo cáo (quyết định 44): khoa chưa có để nhập, để trống thay vì ghi 0.
-            _ when figures.Version < NursingReportForm.Since(column) => null,
+            _ when figures.Version < figures.Definition.Since(column) => null,
             // Báo cáo gửi trước khi tách cột chỉ có số tổng: để trống hai cột mới, không ghi 0 (quyết định 38).
             _ when figures.HasOnlyLegacyAdmissions && NursingReportForm.AdmissionKeys.Contains(column) => null,
-            NursingReportForm.OutsideVisitsColumn => NursingReportForm.OutsideVisitKeys.Sum(k => figures.Value(k) ?? 0),
             _ => figures.Value(column) ?? 0,
         };
 

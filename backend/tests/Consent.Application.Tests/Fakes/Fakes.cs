@@ -107,6 +107,8 @@ internal sealed class FakeCurrentUser : ICurrentUser
 
     public Guid? SigningSessionId { get; set; }
 
+    public bool IsSigningOnDevice { get; set; }
+
     public bool HasPermission(string permission) => Permissions.Contains(permission);
 
     public bool IsStaff => Consent.Domain.Authorization.PermissionCatalog.IsStaff(Permissions);

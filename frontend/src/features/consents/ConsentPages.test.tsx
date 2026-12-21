@@ -839,7 +839,7 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(screen.queryByRole('button', { name: /Trả về nháp/ })).not.toBeInTheDocument()
   })
 
-  it('người bệnh điểm chỉ tại kiosk: phiếu là đã ký, ghi ngón tay đã dùng; lịch sử ghi điểm chỉ tại kiosk (quyết định 130)', async () => {
+  it('người bệnh điểm chỉ: phiếu là đã ký, ghi ngón tay đã dùng; lịch sử ghi điểm chỉ, không ghi nơi điểm chỉ (quyết định 130, 132)', async () => {
     const fingerprint = {
       ...patientSignature,
       method: 'Fingerprint' as const,
@@ -853,10 +853,10 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     })
     renderApp('/phieu-dong-thuan/f-1')
 
-    expect(await screen.findByText(/^Phạm Thị Dung đã điểm chỉ tại kiosk \(ngón trỏ phải\) lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Phạm Thị Dung đã điểm chỉ \(ngón trỏ phải\) lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
     expect(screen.queryByText('Phiếu đang chờ ký')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Xác nhận và hoàn tất/ })).toBeInTheDocument()
-    expect(screen.getByText('Phạm Thị Dung (người bệnh) điểm chỉ tại kiosk (ngón trỏ phải) – Đồng ý')).toBeInTheDocument()
+    expect(screen.getByText('Phạm Thị Dung (người bệnh) điểm chỉ (ngón trỏ phải) – Đồng ý')).toBeInTheDocument()
     expect(screen.getByText('“Tôi đồng ý”')).toBeInTheDocument()
   })
 

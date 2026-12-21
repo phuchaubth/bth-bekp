@@ -66,6 +66,23 @@ public sealed partial class KioskServiceTests
         Assert.Equal(6, on.Fingerprint.ConsentParagraphs.Count);
     }
 
+    /// <summary>
+    /// Quyết định 132: công tắc điểm chỉ của chế độ ký trên máy nhân viên là công tắc riêng, không bật điểm chỉ cho kiosk.
+    /// </summary>
+    [Fact]
+    public async Task SigningModeSwitch_DoesNotTurnOnKioskFingerprints()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.SigningFingerprint.Enabled = true;
+
+        var config = (await k.Service.GetConfigAsync(CancellationToken.None)).Value;
+        var submitted = await k.Service.SubmitAsync(Fingerprinted(k, NewCard), CancellationToken.None);
+
+        Assert.Null(config.Fingerprint);
+        Assert.Equal("kiosk.fingerprint_disabled", submitted.Error?.Code);
+        Assert.Empty(k.Store.ConsentForms);
+    }
+
     [Fact]
     public async Task FingerprintSubmit_SignsEveryFormOfTheBundle_WithTheSameGrayImage_FingerAndConsentVersion()
     {

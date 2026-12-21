@@ -1,12 +1,19 @@
 ﻿<#
 .SYNOPSIS
-  Cài, cập nhật hoặc gỡ chương trình điểm chỉ (quyết định 130) trên kiosk Windows 11 có máy đọc vân tay SecuGen.
+  Cài, cập nhật hoặc gỡ chương trình điểm chỉ trên kiosk Windows 11 (quyết định 130) hoặc trên máy tính Windows 11 của nhân viên
+  (-MayNhanVien, quyết định 132) có máy đọc vân tay SecuGen.
 
 .DESCRIPTION
   Chương trình điểm chỉ (thư mục KioskFingerprintHelper\ của gói) chạy bằng tài khoản LOCAL SERVICE, chỉ nghe tại
   http://127.0.0.1:18130 và chỉ trả lời trang kiosk có địa chỉ (Origin) đúng bằng -DiaChiKiosk. Script không có tham số bí mật nào.
-  Cổng cấp phép (quyết định 130): chưa có thư trả lời bằng văn bản của SecuGen về hai điểm (c), (d) của giấy phép SDK thì không
-  cài chương trình với máy đọc thật trên bất kỳ kiosk nào, kể cả kiosk chạy thử (docs/trien-khai.md, mục 9b).
+  Cổng cấp phép (quyết định 130, 132): chưa có thư trả lời bằng văn bản của SecuGen cho phép hai điểm (c), (d) của giấy phép SDK
+  thì không cài chương trình với máy đọc thật trên bất kỳ máy nào (kiosk, máy nhân viên), kể cả máy chạy thử (docs/trien-khai.md,
+  mục 9b, 9c).
+  Máy tính của nhân viên (-MayNhanVien, quyết định 132): để người bệnh điểm chỉ ở chế độ ký của trang phiếu mở trên máy đó. Cài y
+  như trên kiosk (cùng các bước kiểm tra, chương trình, tác vụ, chính sách trình duyệt); -DiaChiTrang (tên khác của -DiaChiKiosk)
+  là địa chỉ trang phiếu mà trình duyệt của máy mở, mỗi máy một địa chỉ (UAT hoặc Prod). Chỉ khác lời script in: mô tả tác vụ,
+  phần tóm tắt, các việc còn lại sau khi cài (kèm lưu ý về Group Policy của máy thuộc miền); trong các câu báo khác, "kiosk" là
+  máy đang cài. Script không biến máy thành kiosk: không khóa máy, không đổi tài khoản Windows.
 
   Cài (chạy lại nhiều lần được, kể cả khi cập nhật gói):
     1. Kiểm tra, sai một điều thì dừng (mã thoát 1), chưa đổi gì: -DiaChiKiosk đúng dạng; có -ThuMucSecuGen; Windows 11 x64
@@ -36,14 +43,17 @@
        <địa chỉ trang kiosk>/kiosk có http://127.0.0.1:18130 (chưa có thì sửa web.config của ConsentWeb một lần, mục 5.56).
   Gỡ (-GoCaiDat): tắt, dừng rồi xóa tác vụ; dừng chương trình; xóa khỏi LoopbackNetworkAllowedForUrls của Chrome và Edge chỉ các
   giá trị bằng địa chỉ trang kiosk (-DiaChiKiosk, không có thì lấy từ appsettings.json đã cài); xóa %ProgramFiles%\BTH-DOP\DiemChi.
-  Chạy trong Windows PowerShell 5.1 (bản 64-bit) mở bằng "Run as administrator" trên kiosk. Mã thoát: 0 đã cài hoặc đã gỡ (kể cả
+  Chạy trong Windows PowerShell 5.1 (bản 64-bit) mở bằng "Run as administrator" trên máy cần cài. Mã thoát: 0 đã cài hoặc đã gỡ (kể cả
   khi bước kiểm tra sau cài báo chưa sẵn sàng: đọc các dòng script in), 1 dừng vì lỗi.
   Giải nén gói vào thư mục chỉ quản trị sửa được (ví dụ C:\Program Files\BTH-DOP\Goi\<mã gói>) bằng Expand-Archive trong PowerShell
   "Run as administrator" rồi chạy script từ đó: script không tự bảo vệ được nếu chính nó bị sửa trước khi chạy.
-  Hướng dẫn đầy đủ: docs/trien-khai.md, mục 9b (kiosk), 5.56 (máy chủ), 11 (xử lý sự cố).
+  Hướng dẫn đầy đủ: docs/trien-khai.md, mục 9b (kiosk), 9c (máy nhân viên), 5.56, 5.57 (máy chủ), 11 (xử lý sự cố).
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\BTH-DOP\Goi\1a2b3c4\cai-dat-diem-chi.ps1' -DiaChiKiosk 'https://phieudongthuan.benhvien.example' -ThuMucSecuGen 'C:\Program Files\SecuGen\SDK'
+
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\BTH-DOP\Goi\1a2b3c4\cai-dat-diem-chi.ps1' -MayNhanVien -DiaChiTrang 'https://phieudongthuan.benhvien.example' -ThuMucSecuGen 'C:\Program Files\SecuGen\SDK'
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\BTH-DOP\Goi\1a2b3c4\cai-dat-diem-chi.ps1' -GoCaiDat
@@ -51,14 +61,19 @@
 [CmdletBinding()]
 param(
     # Địa chỉ trang kiosk mà trình duyệt mở (UAT hoặc Prod): https://tên-máy-chủ hoặc https://tên-máy-chủ:cổng, không có đường
-    # dẫn. Bắt buộc khi cài; khi gỡ thì tùy chọn (không có thì lấy từ appsettings.json đã cài).
+    # dẫn. Bắt buộc khi cài; khi gỡ thì tùy chọn (không có thì lấy từ appsettings.json đã cài). Tên khác: -DiaChiTrang (trên máy
+    # nhân viên là địa chỉ trang phiếu mà trình duyệt của máy mở).
+    [Alias('DiaChiTrang')]
     [string]$DiaChiKiosk,
     # Thư mục chứa sgfplib.dll bản x64 của FDx SDK Pro trên kiosk, ví dụ C:\Program Files\SecuGen\SDK. Bắt buộc khi cài.
     [string]$ThuMucSecuGen,
     # Thư mục gói có KioskFingerprintHelper\; bỏ trống thì dùng thư mục chứa script này.
     [string]$ThuMucGoi,
-    # Gỡ chương trình điểm chỉ khỏi kiosk.
-    [switch]$GoCaiDat
+    # Gỡ chương trình điểm chỉ khỏi kiosk (hoặc máy nhân viên).
+    [switch]$GoCaiDat,
+    # Máy đang cài là máy tính Windows 11 của nhân viên, không phải kiosk (quyết định 132): người bệnh điểm chỉ ở chế độ ký của
+    # trang phiếu. Kiểm tra và cài như trên kiosk; chỉ khác lời script in (mô tả tác vụ, tóm tắt, việc còn lại sau khi cài).
+    [switch]$MayNhanVien
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,6 +154,12 @@ function Write-Buoc([string]$noiDung) {
 
 function Write-CanhBao([string]$noiDung) {
     Write-Host "Cảnh báo: $noiDung" -ForegroundColor Yellow
+}
+
+# Cách gọi máy đang cài trong lời script in: kiosk (mặc định, quyết định 130) hoặc máy nhân viên (-MayNhanVien, quyết định 132).
+function Get-TenMay {
+    if ($MayNhanVien) { return 'máy nhân viên' }
+    return 'kiosk'
 }
 
 function Test-QuanTri {
@@ -280,10 +301,10 @@ function Get-ThongTinHeDieuHanh {
 function Get-LoiHeDieuHanh($may) {
     $loi = New-Object System.Collections.Generic.List[string]
     if ([int]$may.LoaiMay -ne 1) {
-        $loi.Add('Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64.')
+        $loi.Add("Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 x64.")
     }
     elseif ([int]$may.BanDung -lt 22000) {
-        $loi.Add("Máy này chạy Windows bản dựng $($may.BanDung), không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64 (bản dựng 22000 trở lên).")
+        $loi.Add("Máy này chạy Windows bản dựng $($may.BanDung), không phải Windows 11: chương trình điểm chỉ chỉ cài trên $(Get-TenMay) Windows 11 x64 (bản dựng 22000 trở lên).")
     }
     if (-not $may.HeDieuHanh64 -or [string]$may.KienTruc -ne 'AMD64') {
         $loi.Add("Windows của máy này không phải bản x64 ($($may.KienTruc)): chương trình điểm chỉ và thư viện SecuGen dùng bản x64.")
@@ -1113,8 +1134,12 @@ function Register-TacVuDiemChi([string]$thuMucCai, [string]$dotnet) {
     $chuThe = New-ScheduledTaskPrincipal -UserId $taiKhoan -LogonType ServiceAccount -RunLevel Limited -ErrorAction Stop
     $caiDat = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Seconds 0) `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ErrorAction Stop
+    $moTa = 'BTH-DOP: chương trình điểm chỉ trên kiosk (quyết định 130), nghe tại http://127.0.0.1:18130. Cài bằng cai-dat-diem-chi.ps1.'
+    if ($MayNhanVien) {
+        $moTa = 'BTH-DOP: chương trình điểm chỉ trên máy nhân viên (quyết định 132), nghe tại http://127.0.0.1:18130. Cài bằng cai-dat-diem-chi.ps1 -MayNhanVien.'
+    }
     $tacVu = New-ScheduledTask -Action $hanhDong -Trigger @($khoiDong, $tuLucCai) -Principal $chuThe -Settings $caiDat `
-        -Description 'BTH-DOP: chương trình điểm chỉ trên kiosk (quyết định 130), nghe tại http://127.0.0.1:18130. Cài bằng cai-dat-diem-chi.ps1.' -ErrorAction Stop
+        -Description $moTa -ErrorAction Stop
     Register-ScheduledTask -TaskPath $ThuMucTacVu -TaskName $TenTacVu -InputObject $tacVu -Force -ErrorAction Stop | Out-Null
 
     $daDangKy = Get-TacVuDiemChi
@@ -1265,7 +1290,7 @@ function Show-CspTrangKiosk([string]$diaChi) {
         $phanHoi = Invoke-WebRequest -Uri $trang -UseBasicParsing -TimeoutSec 15
     }
     catch {
-        Write-CanhBao "Không mở được $trang từ kiosk ($($_.Exception.Message)): chưa kiểm tra được CSP. Kiểm tra lại theo docs/trien-khai.md, mục 5.56."
+        Write-CanhBao "Không mở được $trang từ $(Get-TenMay) ($($_.Exception.Message)): chưa kiểm tra được CSP. Kiểm tra lại theo docs/trien-khai.md, mục 5.56."
         return
     }
     $csp = @(@($phanHoi.Headers.Keys) | Where-Object { [string]$_ -eq 'Content-Security-Policy' } | ForEach-Object { @($phanHoi.Headers[$_]) -join ',' }) -join ','
@@ -1277,18 +1302,23 @@ function Show-CspTrangKiosk([string]$diaChi) {
             Write-CanhBao "$trang không gửi header Content-Security-Policy: kiểm tra web.config của site ConsentWeb trên máy chủ (docs/trien-khai.md, mục 5.56)."
         }
         default {
-            Write-Host "CSP của $trang chưa có $DiaChiDiemChi trong connect-src: web.config của site ConsentWeb trên máy chủ cần sửa một lần theo docs/trien-khai.md, mục 5.56 (chưa sửa thì kiosk không có nút điểm chỉ, người bệnh ký tay như cũ)." -ForegroundColor Yellow
+            $noiKy = 'kiosk'
+            if ($MayNhanVien) { $noiKy = 'màn hình ký' }
+            Write-Host "CSP của $trang chưa có $DiaChiDiemChi trong connect-src: web.config của site ConsentWeb trên máy chủ cần sửa một lần theo docs/trien-khai.md, mục 5.56 (chưa sửa thì $noiKy không có nút điểm chỉ, người bệnh ký tay như cũ)." -ForegroundColor Yellow
         }
     }
 }
 
 function Invoke-CaiDat {
+    if ($MayNhanVien) {
+        Write-Host 'Cài trên máy nhân viên (-MayNhanVien): trong các câu báo bên dưới, "kiosk" là máy này, "trang kiosk" là trang phiếu mà trình duyệt của máy này mở, -DiaChiKiosk là -DiaChiTrang.'
+    }
     $diaChi = ConvertTo-DiaChiKiosk $DiaChiKiosk
     if (-not $ThuMucSecuGen) {
         throw "Thiếu -ThuMucSecuGen: thư mục chứa sgfplib.dll bản x64 của FDx SDK Pro trên kiosk, ví dụ -ThuMucSecuGen '$env:ProgramFiles\SecuGen\SDK'."
     }
 
-    Write-Buoc '1. Kiểm tra kiosk (sai một điều thì dừng, chưa đổi gì)'
+    Write-Buoc "1. Kiểm tra $(Get-TenMay) (sai một điều thì dừng, chưa đổi gì)"
     $loi = @(Get-LoiHeDieuHanh (Get-ThongTinHeDieuHanh))
     if ($loi.Count -gt 0) { throw ($loi -join ' ') }
     if (-not (Test-QuanTri)) { throw 'Mở Windows PowerShell bằng "Run as administrator" rồi chạy lại.' }
@@ -1308,7 +1338,7 @@ function Invoke-CaiDat {
     $goiCu = Get-SoGoi $thuMucCai
     Write-Host ''
     Write-Host "Máy             : $env:COMPUTERNAME"
-    Write-Host "Trang kiosk     : $diaChi"
+    if ($MayNhanVien) { Write-Host "Trang phiếu     : $diaChi" } else { Write-Host "Trang kiosk     : $diaChi" }
     Write-Host "Thư viện SecuGen: $thuVien"
     Write-Host "Gói             : $nguon$(if ($goiMoi) { " (gói $goiMoi)" })"
     Write-Host "Thư mục cài     : $thuMucCai$(if ($goiCu) { " (đang cài gói $goiCu)" })"
@@ -1350,13 +1380,18 @@ function Invoke-CaiDat {
 
     Write-Host ''
     Write-Host "Đã cài chương trình điểm chỉ cho trang $diaChi." -ForegroundColor Green
-    Write-Host 'Việc còn lại trên kiosk:'
+    if ($MayNhanVien) { Write-Host 'Việc còn lại trên máy này:' } else { Write-Host 'Việc còn lại trên kiosk:' }
     Write-Host '  1. Khởi động lại Chrome, Edge (hoặc mở chrome://policy, edge://policy → Reload policies): LoopbackNetworkAllowedForUrls có địa chỉ trên, trạng thái OK.'
+    if ($MayNhanVien) {
+        Write-Host '  2. Mở trang phiếu bằng Chrome hoặc Edge, đăng nhập, mở một phiếu đang chờ người bệnh ký → "Ký trên điện thoại" → trong hộp "Chuyển sang chế độ ký", dòng "Máy đọc vân tay" → "Kiểm tra": phải báo "Sẵn sàng (…)". Không có dòng "Máy đọc vân tay" là máy chủ chưa bật điểm chỉ ở chế độ ký (SigningMode__Fingerprint__Enabled=true, docs/trien-khai.md mục 5.57) hoặc trang chưa tải lại.'
+        Write-Host '  3. Máy thuộc miền (domain) mà Group Policy đã đặt chính sách LoopbackNetworkAllowedForUrls của Chrome, Edge: giá trị script vừa ghi sẽ bị xóa ở lần làm mới chính sách, CNTT thêm địa chỉ trên vào chính sách đó trong GPO.'
+        return
+    }
     Write-Host '  2. Mở trang kiosk → giữ biểu tượng bệnh viện 3 giây → "Dành cho nhân viên" → "Máy đọc vân tay" → "Kiểm tra": phải báo "Sẵn sàng (…)". Không có mục "Máy đọc vân tay" là máy chủ chưa bật điểm chỉ (Kiosk__Fingerprint__Enabled=true, docs/trien-khai.md mục 5.56) hoặc kiosk chưa tải lại trang.'
 }
 
 function Invoke-GoCaiDat {
-    Write-Buoc 'Gỡ chương trình điểm chỉ trên kiosk'
+    Write-Buoc "Gỡ chương trình điểm chỉ trên $(Get-TenMay)"
     if (-not (Test-QuanTri)) { throw 'Mở Windows PowerShell bằng "Run as administrator" rồi chạy lại.' }
     if (-not [Environment]::Is64BitProcess) {
         throw 'Đang chạy Windows PowerShell (x86): mở "Windows PowerShell" bản 64-bit (không phải bản x86) bằng "Run as administrator" rồi chạy lại.'
@@ -1397,7 +1432,9 @@ function Invoke-GoCaiDat {
     }
 
     Write-Host ''
-    Write-Host 'Đã gỡ chương trình điểm chỉ: kiosk chỉ ký tay. Không gỡ .NET, driver hay SDK của SecuGen. Khởi động lại Chrome, Edge để trình duyệt đọc lại chính sách.' -ForegroundColor Green
+    $may = 'kiosk'
+    if ($MayNhanVien) { $may = 'máy này' }
+    Write-Host "Đã gỡ chương trình điểm chỉ: $may chỉ ký tay. Không gỡ .NET, driver hay SDK của SecuGen. Khởi động lại Chrome, Edge để trình duyệt đọc lại chính sách." -ForegroundColor Green
 }
 
 # Chạy khi gọi script; khi nạp bằng dot-source (kiểm thử các hàm) thì không chạy.
@@ -1412,7 +1449,7 @@ if ($MyInvocation.InvocationName -ne '.') {
             Write-Host 'Script dừng giữa chừng: sửa lỗi trên rồi chạy lại script (chạy lại nhiều lần được).' -ForegroundColor Yellow
         }
         else {
-            Write-Host 'Chưa thay đổi gì trên kiosk.' -ForegroundColor Yellow
+            Write-Host "Chưa thay đổi gì trên $(Get-TenMay)." -ForegroundColor Yellow
         }
         exit 1
     }

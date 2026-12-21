@@ -123,5 +123,7 @@ public sealed class PushRecipient(User user, IReadOnlySet<string> permissions, I
 
     public Guid? SigningSessionId => null;
 
+    public bool IsSigningOnDevice => false;
+
     public Guid Id => user.Id;
 }

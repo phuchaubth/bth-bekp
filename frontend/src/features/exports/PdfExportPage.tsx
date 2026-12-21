@@ -417,7 +417,7 @@ export function PdfExportPage() {
             </Button>
           )}
         </Flex>
-        {/* Quyết định 130: phiếu người bệnh điểm chỉ tại kiosk có ảnh vân tay trong PDF; file xuất ra không mã hóa. */}
+        {/* Quyết định 130, 132: phiếu người bệnh điểm chỉ có ảnh vân tay trong PDF; file xuất ra không mã hóa. */}
         <Alert
           type="info"
           showIcon

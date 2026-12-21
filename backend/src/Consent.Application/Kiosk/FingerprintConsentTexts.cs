@@ -4,9 +4,10 @@ namespace Consent.Application.Kiosk;
 public sealed record FingerprintConsentText(string Version, string Title, IReadOnlyList<string> Paragraphs);
 
 /// <summary>
-/// Các phiên bản câu đồng ý lấy dấu vân tay để điểm chỉ (quyết định 130), theo thứ tự phát hành. Kiosk hiện
-/// <see cref="Current"/> trên màn hình đồng ý riêng trước khi lấy dấu và gửi lại số phiên bản khi lưu; máy chủ từ chối số
-/// phiên bản cũ, rồi lưu số phiên bản cùng chữ ký để tra lại đúng nội dung người bệnh đã đọc.
+/// Các phiên bản câu đồng ý lấy dấu vân tay để điểm chỉ (quyết định 130), theo thứ tự phát hành. Kiosk, và màn hình ký
+/// trên máy của nhân viên (quyết định 132), hiện <see cref="Current"/> trên màn hình đồng ý riêng trước khi lấy dấu và gửi
+/// lại số phiên bản khi lưu; máy chủ từ chối số phiên bản cũ, rồi lưu số phiên bản cùng chữ ký để tra lại đúng nội dung
+/// người bệnh đã đọc.
 /// Phiên bản đã phát hành không bao giờ sửa (test ghim mã băm SHA-256 từng phiên bản): đổi câu chữ thì thêm phiên bản mới
 /// ở cuối <see cref="All"/>. Số phiên bản tối đa 20 ký tự ASCII (cột varchar(20)).
 /// </summary>
@@ -31,6 +32,6 @@ public static class FingerprintConsentTexts
     /// <summary>Mọi phiên bản đã phát hành, cũ trước mới sau.</summary>
     public static IReadOnlyList<FingerprintConsentText> All { get; } = [Version1];
 
-    /// <summary>Phiên bản kiosk đang hiện: phiên bản phát hành sau cùng.</summary>
+    /// <summary>Phiên bản đang hiện (kiosk và màn hình ký): phiên bản phát hành sau cùng.</summary>
     public static FingerprintConsentText Current => All[^1];
 }

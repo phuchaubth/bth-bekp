@@ -516,6 +516,234 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/daily", nurse)).Status);
     }
 
+    /// <summary>
+    /// Quyết định 131: Khoa Khám bệnh và Khoa Điều trị ban ngày báo cáo trên mẫu riêng. Tài khoản điều dưỡng mẫu thuộc khoa NOI nên
+    /// ca kiểm thử cho NOI dùng lần lượt hai mẫu đó; KKB và HSH là dòng của hai bảng theo khoa trên mẫu Khám bệnh.
+    /// </summary>
+    [Fact]
+    public async Task OutpatientAndDayTreatmentDepartments_ReportOnTheirOwnForms()
+    {
+        var (nurse, office, _) = await LoginAsync();
+        var (_, listed) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/departments", office);
+        var ids = listed.EnumerateArray().ToDictionary(d => d.GetProperty("code").GetString()!, d => d.GetProperty("departmentId").GetString()!);
+        // Chưa cài gì thì mọi khoa dùng mẫu Lâm sàng và không khoa nào nằm trong bảng của mẫu Khám bệnh.
+        Assert.All(listed.EnumerateArray(), d =>
+        {
+            Assert.Equal("Clinical", d.GetProperty("formKind").GetString());
+            Assert.False(d.GetProperty("listedInOutpatientTables").GetBoolean());
+        });
+
+        // Mẫu theo loại khoa; không ghi loại là mẫu Lâm sàng như trước; loại lạ thì từ chối.
+        static JsonElement Item(JsonElement form, string key) => form.GetProperty("sections").EnumerateArray()
+            .SelectMany(s => s.GetProperty("items").EnumerateArray()).Single(i => i.GetProperty("key").GetString() == key);
+        var (outpatientStatus, outpatientForm) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/form?kind=Outpatient", nurse);
+        Assert.Equal(HttpStatusCode.OK, outpatientStatus);
+        Assert.Equal("Outpatient", outpatientForm.GetProperty("kind").GetString());
+        Assert.Equal("Khoa Khám bệnh", outpatientForm.GetProperty("category").GetString());
+        Assert.Equal(4, outpatientForm.GetProperty("sections").GetArrayLength());
+        Assert.Equal(5, outpatientForm.GetProperty("checks").GetArrayLength());
+        Assert.Equal(
+            ["waiting", "noBed"],
+            outpatientForm.GetProperty("sections")[2].GetProperty("wardTables").EnumerateArray().Select(t => t.GetProperty("key").GetString()));
+        var (_, dayForm) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/form?kind=DayTreatment", nurse);
+        Assert.Equal("DayTreatment", dayForm.GetProperty("kind").GetString());
+        Assert.Equal(
+            ["after16hTt", "after16hTm", "after16hHtl", "after16hPhlebotomy"],
+            Item(dayForm, "after16h").GetProperty("sumOf").EnumerateArray().Select(k => k.GetString()));
+        Assert.Equal("NB tiêm truyền hóa chất", Item(dayForm, "chemicalInfusion").GetProperty("label").GetString());
+        var (_, clinicalForm) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/form", nurse);
+        Assert.Equal("Clinical", clinicalForm.GetProperty("kind").GetString());
+        Assert.Equal("NB truyền hóa chất", Item(clinicalForm, "chemicalInfusion").GetProperty("label").GetString());
+        Assert.Equal(JsonValueKind.Null, Item(clinicalForm, "after16h").GetProperty("sumOf").ValueKind);
+        foreach (var unknownKind in new[] { "7", "Surgery" })
+        {
+            var (unknownStatus, unknown) = await _client.SendJsonAsync(
+                HttpMethod.Get, $"/api/v1/nursing-reports/form?kind={unknownKind}", nurse);
+            Assert.Equal(HttpStatusCode.BadRequest, unknownStatus);
+            Assert.True(unknown.GetProperty("errors").TryGetProperty("kind", out _), unknown.ToString());
+        }
+
+        async Task<(HttpStatusCode Status, JsonElement Body)> ConfigureAsync(params object[] items) => await _client.SendJsonAsync(
+            HttpMethod.Put,
+            "/api/v1/nursing-reports/departments",
+            office,
+            new { items, shortNames = new Dictionary<string, string?> { [ids["KKB"]] = "KB (giả lập)" } });
+        static (string? FormKind, bool Listed) Setting(JsonElement departments, string id)
+        {
+            var department = departments.EnumerateArray().Single(d => d.GetProperty("departmentId").GetString() == id);
+            return (department.GetProperty("formKind").GetString(), department.GetProperty("listedInOutpatientTables").GetBoolean());
+        }
+
+        // Khoa dùng mẫu Khám bệnh không là dòng trong bảng của chính mẫu đó: từ chối, không lưu gì.
+        var (selfListed, selfListedBody) = await ConfigureAsync(
+            new { departmentId = ids["NOI"], bedCount = 40, formKind = "Outpatient", listedInOutpatientTables = true });
+        Assert.Equal(HttpStatusCode.BadRequest, selfListed);
+        Assert.Equal(
+            "Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này.",
+            selfListedBody.GetProperty("errors").GetProperty("items[0].listedInOutpatientTables")[0].GetString());
+
+        // Phòng Điều dưỡng chọn mẫu cho từng khoa và tick khoa vào hai bảng; thứ tự gửi lên là thứ tự dòng.
+        var (configuredStatus, configured) = await ConfigureAsync(
+            new { departmentId = ids["NOI"], bedCount = 40, formKind = "Outpatient", listedInOutpatientTables = false },
+            new { departmentId = ids["HSH"], bedCount = 20, formKind = "DayTreatment", listedInOutpatientTables = true },
+            new { departmentId = ids["KKB"], bedCount = 0, formKind = "Clinical", listedInOutpatientTables = true });
+        Assert.True(configuredStatus == HttpStatusCode.OK, configured.ToString());
+        Assert.Equal(("Outpatient", false), Setting(configured, ids["NOI"]));
+        Assert.Equal(("DayTreatment", true), Setting(configured, ids["HSH"]));
+        Assert.Equal(("Clinical", true), Setting(configured, ids["KKB"]));
+        Assert.Equal(("Clinical", false), Setting(configured, ids["PDD"]));
+
+        // Bản giao diện cũ không gửi hai trường mới: giữ nguyên mẫu và lựa chọn đã cài.
+        var (legacyStatus, legacy) = await _client.SendJsonAsync(
+            HttpMethod.Put,
+            "/api/v1/nursing-reports/departments",
+            office,
+            new
+            {
+                items = new[] { "NOI", "HSH", "KKB" }.Select(code => new { departmentId = ids[code], bedCount = 30 }),
+                shortNames = new Dictionary<string, string?> { [ids["KKB"]] = "KB (giả lập)" },
+            });
+        Assert.True(legacyStatus == HttpStatusCode.OK, legacy.ToString());
+        Assert.Equal(("Outpatient", false), Setting(legacy, ids["NOI"]));
+        Assert.Equal(("DayTreatment", true), Setting(legacy, ids["HSH"]));
+        Assert.Equal(("Clinical", true), Setting(legacy, ids["KKB"]));
+
+        // Khoa dùng mẫu Khám bệnh: báo cáo trống đi kèm loại mẫu và các dòng của hai bảng (tên viết tắt, chưa có thì mã khoa).
+        var (blankStatus, blank) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/daily?date={Today}", nurse);
+        Assert.Equal(HttpStatusCode.OK, blankStatus);
+        Assert.Equal("Outpatient", blank.GetProperty("formKind").GetString());
+        Assert.Equal(
+            [(ids["HSH"], "HSH"), (ids["KKB"], "KB (giả lập)")],
+            blank.GetProperty("wards").EnumerateArray().Select(w => (w.GetProperty("departmentId").GetString()!, w.GetProperty("name").GetString()!)));
+        Assert.All(blank.GetProperty("wards").EnumerateArray(), w =>
+        {
+            Assert.Equal(JsonValueKind.Null, w.GetProperty("waiting").ValueKind);
+            Assert.Equal(JsonValueKind.Null, w.GetProperty("noBed").ValueKind);
+        });
+
+        // Màn hình còn hiện mẫu cũ (Phòng Điều dưỡng vừa đổi mẫu của khoa): 409, không lưu; dòng của mẫu khác và khoa ngoài bảng: 400.
+        var values = new Dictionary<string, int?> { ["nurses"] = 12, ["visits"] = 640, ["after1530"] = 7, ["outsideExams"] = 1 };
+        var wards = new object[]
+        {
+            new { departmentId = ids["KKB"], waiting = (int?)3, noBed = (int?)null },
+            new { departmentId = ids["HSH"], waiting = (int?)null, noBed = (int?)2 },
+        };
+        var (staleStatus, stale) = await _client.SendJsonAsync(
+            HttpMethod.Put, "/api/v1/nursing-reports/daily", nurse, new { reportDate = Today, formKind = "Clinical", values });
+        Assert.Equal(HttpStatusCode.Conflict, staleStatus);
+        Assert.Equal("nursing_reports.form_changed", stale.GetProperty("code").GetString());
+        var (foreignStatus, foreign) = await _client.SendJsonAsync(
+            HttpMethod.Put,
+            "/api/v1/nursing-reports/daily",
+            nurse,
+            new
+            {
+                reportDate = Today,
+                formKind = "Outpatient",
+                values = new Dictionary<string, int?> { ["currentPatients"] = 5 },
+                wards = new[] { new { departmentId = ids["PDD"], waiting = 1 } },
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, foreignStatus);
+        Assert.True(foreign.GetProperty("errors").TryGetProperty("values.currentPatients", out _), foreign.ToString());
+        Assert.Equal(
+            "Khoa không có trong bảng của mẫu Khám bệnh.",
+            foreign.GetProperty("errors").GetProperty("wards[0].departmentId")[0].GetString());
+
+        // Lập và gửi báo cáo mẫu Khám bệnh: 5 dòng tick, số theo khoa của hai bảng.
+        var checks = new Dictionary<string, string>
+        {
+            ["professional"] = "ok", ["patientFeedback"] = "ok", ["security"] = "issue", ["facilities"] = "ok", ["speakers"] = "ok",
+        };
+        var (sentStatus, sent) = await _client.SendJsonAsync(
+            HttpMethod.Put,
+            "/api/v1/nursing-reports/daily",
+            nurse,
+            new { reportDate = Today, formKind = "Outpatient", values, wards, checks, notes = Notes, submit = true });
+        Assert.True(sentStatus == HttpStatusCode.OK, sent.ToString());
+        Assert.Equal("Submitted", sent.GetProperty("status").GetString());
+        Assert.Equal("Outpatient", sent.GetProperty("formKind").GetString());
+        Assert.Equal(640, sent.GetProperty("values").GetProperty("visits").GetInt32());
+        Assert.Equal(
+            [("HSH", (int?)null, (int?)2), ("KB (giả lập)", 3, null)],
+            sent.GetProperty("wards").EnumerateArray().Select(w => (
+                w.GetProperty("name").GetString()!,
+                w.GetProperty("waiting").ValueKind == JsonValueKind.Null ? (int?)null : w.GetProperty("waiting").GetInt32(),
+                w.GetProperty("noBed").ValueKind == JsonValueKind.Null ? (int?)null : w.GetProperty("noBed").GetInt32())));
+        var id = sent.GetProperty("id").GetString()!;
+
+        // Số liệu lưu kèm loại mẫu và các dòng theo khoa (tên lúc gửi).
+        await using (var connection = new SqlConnection(_factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT FiguresJson FROM NursingDailyReports WHERE Id = @id";
+            command.Parameters.AddWithValue("@id", Guid.Parse(id));
+            using var json = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
+            Assert.Equal("Outpatient", json.RootElement.GetProperty("kind").GetString());
+            Assert.Equal(2, json.RootElement.GetProperty("wards").GetArrayLength());
+            Assert.Equal("KB (giả lập)", json.RootElement.GetProperty("wards")[1].GetProperty("name").GetString());
+        }
+
+        // Bản in theo mẫu của khoa.
+        using (var reportPdf = await _client.SendAsync(Authorized(HttpMethod.Get, $"/api/v1/nursing-reports/{id}/pdf", nurse)))
+        {
+            Assert.Equal(HttpStatusCode.OK, reportPdf.StatusCode);
+            Assert.Equal("application/pdf", reportPdf.Content.Headers.ContentType?.MediaType);
+        }
+
+        // Bảng tổng hợp giữ nguồn số cũ: khoa dùng mẫu Khám bệnh để trống các cột nội trú, số của hai bảng theo khoa không sang đây.
+        var (summaryStatus, summary) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/summary?date={Today}", office);
+        Assert.Equal(HttpStatusCode.OK, summaryStatus);
+        var row = summary.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("departmentId").GetString() == ids["NOI"]);
+        Assert.Equal("Submitted", row.GetProperty("status").GetString());
+        Assert.Equal(1, row.GetProperty("cells").GetProperty("outsideVisits").GetInt32());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("currentPatients").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("noBed").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("waitingAdmission").ValueKind);
+
+        // Phòng Điều dưỡng đổi khoa sang mẫu Điều trị ban ngày: báo cáo đã lập giữ mẫu lúc lập, báo cáo của ngày khác dùng mẫu mới.
+        var (switchedStatus, switched) = await ConfigureAsync(
+            new { departmentId = ids["NOI"], bedCount = 40, formKind = "DayTreatment" },
+            new { departmentId = ids["HSH"], bedCount = 20 },
+            new { departmentId = ids["KKB"], bedCount = 0 });
+        Assert.True(switchedStatus == HttpStatusCode.OK, switched.ToString());
+        Assert.Equal(("DayTreatment", false), Setting(switched, ids["NOI"]));
+        var (_, kept) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/daily?date={Today}", nurse);
+        Assert.Equal("Outpatient", kept.GetProperty("formKind").GetString());
+        Assert.Equal(2, kept.GetProperty("wards").GetArrayLength());
+
+        var yesterday = DateOnly.ParseExact(Today, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var (dayBlankStatus, dayBlank) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/daily?date={yesterday}", nurse);
+        Assert.Equal(HttpStatusCode.OK, dayBlankStatus);
+        Assert.Equal("DayTreatment", dayBlank.GetProperty("formKind").GetString());
+        Assert.Equal(0, dayBlank.GetProperty("wards").GetArrayLength());
+
+        // Mẫu Điều trị ban ngày: dòng tổng "NB còn sau 16h00" để trống thì máy chủ cộng 4 dòng con; đã ghi số thì giữ số người báo cáo.
+        var dayValues = new Dictionary<string, int?>
+        {
+            ["nurses"] = 9, ["after16hTt"] = 2, ["after16hTm"] = 1, ["after16hHtl"] = 4, ["after16hPhlebotomy"] = 3,
+        };
+        var (summedStatus, summed) = await _client.SendJsonAsync(
+            HttpMethod.Put, "/api/v1/nursing-reports/daily", nurse, new { reportDate = yesterday, formKind = "DayTreatment", values = dayValues });
+        Assert.True(summedStatus == HttpStatusCode.OK, summed.ToString());
+        Assert.Equal(10, summed.GetProperty("values").GetProperty("after16h").GetInt32());
+        dayValues["after16h"] = 8;
+        var (adjustedStatus, adjusted) = await _client.SendJsonAsync(
+            HttpMethod.Put, "/api/v1/nursing-reports/daily", nurse, new { reportDate = yesterday, formKind = "DayTreatment", values = dayValues });
+        Assert.True(adjustedStatus == HttpStatusCode.OK, adjusted.ToString());
+        Assert.Equal(8, adjusted.GetProperty("values").GetProperty("after16h").GetInt32());
+        Assert.Equal(4, adjusted.GetProperty("values").GetProperty("after16hHtl").GetInt32());
+
+        // Mẫu này không có bảng theo khoa.
+        var (noTables, noTablesBody) = await _client.SendJsonAsync(
+            HttpMethod.Put,
+            "/api/v1/nursing-reports/daily",
+            nurse,
+            new { reportDate = yesterday, values = dayValues, wards = new[] { new { departmentId = ids["KKB"], waiting = 1 } } });
+        Assert.Equal(HttpStatusCode.BadRequest, noTables);
+        Assert.Equal("Mẫu báo cáo này không có bảng theo khoa.", noTablesBody.GetProperty("errors").GetProperty("wards")[0].GetString());
+    }
+
     private static HttpRequestMessage Authorized(HttpMethod method, string url, string token)
     {
         var request = new HttpRequestMessage(method, url);

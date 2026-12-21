@@ -1,9 +1,19 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsentFormDetail } from '../../api/consentForms'
 import type { TemplateDefinition } from '../../api/consentTemplates'
 import { Permissions } from '../../auth/permissions'
+import {
+  asUserAgent,
+  helperCalls,
+  helperCapture,
+  helperReady,
+  installLoopbackPermission,
+  loopbackQueries,
+  removePermissions,
+  WINDOWS_KIOSK_UA,
+} from '../../test/fakeFingerprint'
 import { anonymous, baseRoutes, session } from '../../test/fixtures'
 import { mockApi, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -263,5 +273,59 @@ describe('Trang ký trên điện thoại riêng của người bệnh', () => {
     renderApp('/ky-tu-xa')
 
     expect(await screen.findByText(/quét lại mã QR/)).toBeInTheDocument()
+  })
+
+  // Quyết định 132: điểm chỉ chỉ có ở chế độ ký trên máy tính Windows của bệnh viện; ký bằng mã QR thì không, mở mã trên máy nào cũng vậy.
+  describe('không có điểm chỉ', () => {
+    afterEach(() => removePermissions())
+
+    it('mở mã QR trên máy tính Windows có sẵn chương trình điểm chỉ: không có nút điểm chỉ, không hỏi quyền, không gọi chương trình điểm chỉ, ký tay như cũ', async () => {
+      asUserAgent(WINDOWS_KIOSK_UA)
+      const permission = installLoopbackPermission('granted')
+      window.history.replaceState(null, '', `/ky-tu-xa#${CODE}`)
+      const { calls } = mockApi({
+        ...baseRoutes(anonymous),
+        'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, signingFingerprint: true },
+        // Máy chủ không gửi câu đồng ý lấy dấu vân tay cho phiên ký mở bằng mã QR; có lỡ gửi (giả lập) thì trang ký cũng bỏ qua.
+        'POST /api/v1/remote-signing/claim': {
+          ...opened(),
+          fingerprint: {
+            consentVersion: '1',
+            consentTitle: 'Đồng ý lấy dấu vân tay để điểm chỉ (giả lập)',
+            consentParagraphs: ['Ông/bà có thể điểm chỉ thay cho chữ ký (câu đồng ý giả lập).'],
+          },
+        },
+        'POST /api/v1/consent-forms/f-1/patient-signature': { decision: 'Agreed', signedAtUtc: '2026-11-16T02:10:00Z' },
+        'GET /v1/status': helperReady,
+        'POST /v1/capture': helperCapture(),
+      })
+      renderApp('/ky-tu-xa')
+      const user = userEvent.setup()
+
+      await user.type(await screen.findByLabelText('Ngày sinh (ngày/tháng/năm)'), '05041988')
+      await user.click(screen.getByRole('button', { name: /Mở phiếu/ }))
+      expect(await screen.findByText('Nội dung phiếu (chỉ đọc)')).toBeInTheDocument()
+      const pad = await screen.findByRole('img', { name: /Khung ký tên/ })
+      // Chờ các lời hứa đang chạy xong hết: nếu trang có hỏi quyền hay gọi chương trình điểm chỉ thì đã gọi rồi.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+
+      // Không có nút, cũng không giữ chỗ cho nút.
+      expect(screen.queryByText('Điểm chỉ thay chữ ký')).not.toBeInTheDocument()
+      expect(document.body.textContent).not.toMatch(/điểm chỉ|vân tay/i)
+      expect(loopbackQueries(permission)).toHaveLength(0)
+      expect(helperCalls(calls)).toHaveLength(0)
+
+      await user.click(screen.getByText('Đồng ý'))
+      drawStroke(pad)
+      await user.click(screen.getByRole('button', { name: 'Xác nhận chữ ký' }))
+
+      expect(await screen.findByText('Đã ghi nhận chữ ký')).toBeInTheDocument()
+      const signature = calls.find((c) => c.path === '/api/v1/consent-forms/f-1/patient-signature')!
+      expect(signature.body).toEqual({ decision: 'Agreed', image: 'QU5IX0NIVV9LWQ==' })
+      expect(loopbackQueries(permission)).toHaveLength(0)
+      expect(helperCalls(calls)).toHaveLength(0)
+    })
   })
 })

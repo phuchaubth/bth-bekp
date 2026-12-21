@@ -215,12 +215,16 @@ public sealed class NursingSummaryService(
                 d.IsActive,
                 configured.ContainsKey(d.Id),
                 configured.TryGetValue(d.Id, out var c) ? c.BedCount : null,
-                [.. NursingHisEntry.HospitalLines.Where(l => assignments.TryGetValue(l.Key, out var assigned) && assigned == d.Id).Select(l => l.Key)]))];
+                [.. NursingHisEntry.HospitalLines.Where(l => assignments.TryGetValue(l.Key, out var assigned) && assigned == d.Id).Select(l => l.Key)],
+                configured.TryGetValue(d.Id, out var f) ? f.FormKind : NursingReportFormKind.Clinical,
+                configured.TryGetValue(d.Id, out var t) && t.ListedInOutpatientTables))];
     }
 
     /// <summary>
     /// Đặt danh sách khoa phải báo cáo và số giường (khoa bỏ ra khỏi danh sách thì không phải báo cáo nữa), và khoa nhập tay
-    /// từng chỉ số toàn viện khi HIS lỗi (khi có <see cref="UpdateNursingReportDepartmentsRequest.HisEntry"/>).
+    /// từng chỉ số toàn viện khi HIS lỗi (khi có <see cref="UpdateNursingReportDepartmentsRequest.HisEntry"/>). Mỗi khoa có mẫu
+    /// báo cáo riêng và có thể là một dòng của hai bảng theo khoa trên mẫu Khám bệnh (quyết định 131); đổi mẫu chỉ áp dụng cho báo
+    /// cáo lập sau đó.
     /// </summary>
     public async Task<Result<IReadOnlyList<NursingReportDepartmentDto>>> UpdateDepartmentsAsync(
         UpdateNursingReportDepartmentsRequest request, CancellationToken cancellationToken)
@@ -236,6 +240,8 @@ public sealed class NursingSummaryService(
             : department.IsActive ? null
             : $"{department.Name} ({department.Code}) đã ngừng sử dụng (không còn trong danh mục khoa/phòng), {fix}.";
 
+        var existing = await reports.ListDepartmentsAsync(cancellationToken).ConfigureAwait(false);
+        var current = existing.ToDictionary(d => d.DepartmentId);
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         for (var i = 0; i < items.Count; i++)
         {
@@ -251,6 +257,19 @@ public sealed class NursingSummaryService(
             if (items[i].BedCount is < 0 or > NursingReportDepartment.MaxBedCount)
             {
                 errors[$"items[{i}].bedCount"] = [$"Số giường phải từ 0 đến {NursingReportDepartment.MaxBedCount}."];
+            }
+
+            // Mẫu báo cáo và bảng của mẫu Khám bệnh (quyết định 131): bỏ trống là giữ nguyên (khoa mới: mẫu Lâm sàng, không có
+            // trong bảng). Khoa dùng mẫu Khám bệnh không là dòng trong bảng của chính mẫu này.
+            if (items[i].FormKind is { } kind && !Enum.IsDefined(kind))
+            {
+                errors[$"items[{i}].formKind"] = ["Mẫu báo cáo không hợp lệ."];
+            }
+            else if (items[i].ListedInOutpatientTables == true
+                && (items[i].FormKind ?? (current.TryGetValue(items[i].DepartmentId, out var row) ? row.FormKind : NursingReportFormKind.Clinical))
+                    == NursingReportFormKind.Outpatient)
+            {
+                errors[$"items[{i}].listedInOutpatientTables"] = ["Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này."];
             }
         }
 
@@ -325,14 +344,23 @@ public sealed class NursingSummaryService(
 
         // Thứ tự trên bảng tổng hợp là thứ tự trong danh sách gửi lên, đánh số từ 1 (quyết định 45).
         var now = clock.UtcNow;
-        var existing = await reports.ListDepartmentsAsync(cancellationToken).ConfigureAwait(false);
-        var wanted = items.Select((item, index) => (item, index)).ToDictionary(p => p.item.DepartmentId, p => (p.item.BedCount, Order: p.index + 1));
+        var wanted = items.Select((item, index) => (item, index)).ToDictionary(p => p.item.DepartmentId, p => (Item: p.item, Order: p.index + 1));
         foreach (var department in existing)
         {
             if (wanted.TryGetValue(department.DepartmentId, out var want))
             {
-                department.SetBedCount(want.BedCount, now);
+                department.SetBedCount(want.Item.BedCount, now);
                 department.SetSortOrder(want.Order, now);
+                // Đổi mẫu trước (khoa chuyển sang mẫu Khám bệnh tự ra khỏi bảng), rồi mới đặt có trong bảng hay không.
+                if (want.Item.FormKind is { } formKind)
+                {
+                    department.SetFormKind(formKind, now);
+                }
+
+                if (want.Item.ListedInOutpatientTables is { } listed)
+                {
+                    department.SetListedInOutpatientTables(listed, now);
+                }
             }
             else
             {
@@ -340,9 +368,15 @@ public sealed class NursingSummaryService(
             }
         }
 
-        foreach (var item in items.Where(i => existing.All(e => e.DepartmentId != i.DepartmentId)))
+        foreach (var item in items.Where(i => !current.ContainsKey(i.DepartmentId)))
         {
-            reports.AddDepartment(NursingReportDepartment.Create(item.DepartmentId, item.BedCount, now, wanted[item.DepartmentId].Order));
+            reports.AddDepartment(NursingReportDepartment.Create(
+                item.DepartmentId,
+                item.BedCount,
+                now,
+                wanted[item.DepartmentId].Order,
+                item.FormKind ?? NursingReportFormKind.Clinical,
+                item.ListedInOutpatientTables ?? false));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

@@ -8,6 +8,7 @@ import { LOGIN_PATH } from '../../auth/paths'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { DynamicForm } from '../consents/DynamicForm'
+import { FingerprintCaptureStep, FingerprintConsentStep } from '../fingerprint/FingerprintSteps'
 import { relationshipLabels } from '../patients/labels'
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad'
 import { signingSession, type SigningSession } from './signingSession'
@@ -17,14 +18,17 @@ import { SignerChoices } from './SignerChoices'
 import { missingSignerChoices } from './signerChoiceBlocks'
 import { languageFromAnswer, type FormLanguage } from '../../api/consentTemplates'
 import { BundleKiosk } from './BundleKiosk'
+import { FingerprintOffer } from './FingerprintOffer'
 import { endedHint, readyHint, signedHint } from './kioskText'
 import { StaffUnlock } from './StaffUnlock'
+import { useSigningFingerprint } from './useSigningFingerprint'
 
 type Stage = 'signing' | 'signed' | 'ended'
 
 /**
  * Màn hình 6 – chế độ ký trên điện thoại (hoặc máy tính bảng). Phiên đăng nhập của nhân viên đã đóng; trang chỉ có token phiên ký để gửi
- * chữ ký cho đúng phiếu này. Muốn thoát phải đăng nhập lại bằng tài khoản nhân viên.
+ * chữ ký cho đúng phiếu này. Muốn thoát phải đăng nhập lại bằng tài khoản nhân viên. Trên máy tính Windows của bệnh viện có máy đọc
+ * vân tay, người bệnh tự ký có thêm nút "Điểm chỉ thay chữ ký" (quyết định 132).
  */
 export function SigningKioskPage({ session: provided }: { session?: SigningSession } = {}) {
   // Trang ký trên điện thoại riêng của người bệnh truyền phiên ký vào; chế độ ký trên máy bệnh viện lấy phiên đang mở.
@@ -71,7 +75,20 @@ function Kiosk({ session }: { session: SigningSession }) {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [signedAt, setSignedAt] = useState<string | null>(null)
+  const [signedByFingerprint, setSignedByFingerprint] = useState(false)
   const [unlockOpen, setUnlockOpen] = useState(false)
+  // Điểm chỉ thay chữ ký (quyết định 132): chỉ mời trên máy tính Windows của bệnh viện có máy đọc sẵn sàng, khi chính người bệnh ký.
+  // Các ref (tiêu đề của bước, thông báo lỗi) tách riêng khỏi phần trạng thái đọc lúc dựng màn hình.
+  const { headingRef, errorRef, errorAlertRef, ...fingerprint } = useSigningFingerprint({
+    session,
+    forms: [form],
+    active: stage === 'signing',
+    busy: submitting,
+    error,
+    setError,
+    onPadReset: () => setHasInk(false),
+  })
+  const byFingerprint = fingerprint.step === 'capture'
   // Điện thoại: giảm lề để phần nội dung và khung ký rộng hơn.
   const narrow = Grid.useBreakpoint().sm === false
   const cardSize = narrow ? 'small' : 'medium'
@@ -87,11 +104,16 @@ function Kiosk({ session }: { session: SigningSession }) {
   const statementConfig = labels?.statement
   const needsStatement = !!statementConfig?.required
   const missingChoices = missingSignerChoices(form.definition, choices)
+  // Ở bước lấy dấu, dấu vân tay vừa lấy thay cho nét ký; ý kiến, câu người ký chọn và lời xác nhận vẫn như khi ký tay.
+  const marked = byFingerprint ? fingerprint.image !== null : hasInk
   const ready =
-    (!asksDecision || !!decision) && missingChoices === 0 && hasInk && (!needsStatement || statement.trim().length > 0)
+    (!asksDecision || !!decision) && missingChoices === 0 && marked && (!needsStatement || statement.trim().length > 0)
+  const signatureTitle = asksDecision ? `Ý kiến và chữ ký của ${signerLabel}` : `Chữ ký xác nhận của ${signerLabel}`
 
   const submit = async () => {
-    if (!ready || !pad.current) {
+    // Gửi đúng một trong hai: dấu điểm chỉ (đang ở bước lấy dấu), hoặc ảnh chữ ký tay.
+    const mark = fingerprint.payload()
+    if (!ready || (!mark && !pad.current)) {
       return
     }
     setSubmitting(true)
@@ -99,18 +121,27 @@ function Kiosk({ session }: { session: SigningSession }) {
     try {
       const result = await consentFormsApi.signAsPatient(form.id, session.token, {
         decision: asksDecision ? decision : undefined,
-        image: pad.current.toPngBase64(),
+        ...(mark ? { fingerprint: mark } : { image: pad.current?.toPngBase64() ?? '' }),
         statement: statementConfig && statement.trim() ? statement.trim() : undefined,
         choices: Object.keys(choices).length > 0 ? choices : undefined,
       })
       setSignedAt(result.signedAtUtc)
+      setSignedByFingerprint(mark !== null)
       setStage('signed')
+      fingerprint.clear()
       session.onSigned?.()
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 409)) {
+      const ended = e instanceof ApiError && (e.status === 401 || e.status === 409)
+      if (ended) {
         setStage('ended')
+        fingerprint.clear()
       }
-      setError(errorMessage(e))
+      if (mark && !ended) {
+        // Máy chủ không nhận dấu điểm chỉ: lấy dấu lại, hoặc thôi điểm chỉ và về ký tay.
+        fingerprint.submitFailed(e)
+      } else {
+        setError(errorMessage(e))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -141,8 +172,8 @@ function Kiosk({ session }: { session: SigningSession }) {
           <Card>
             <Result
               status="success"
-              title="Đã ghi nhận chữ ký"
-              subTitle={`Ký lúc ${formatDateTime(signedAt)}${
+              title={signedByFingerprint ? 'Đã ghi nhận điểm chỉ' : 'Đã ghi nhận chữ ký'}
+              subTitle={`${signedByFingerprint ? 'Điểm chỉ' : 'Ký'} lúc ${formatDateTime(signedAt)}${
                 asksDecision && decision ? ` · ${decision === 'Agreed' ? agreeLabel : refuseLabel}` : ''
               }. ${signedHint(remote)}`}
             />
@@ -154,6 +185,19 @@ function Kiosk({ session }: { session: SigningSession }) {
             title="Phiên ký đã kết thúc"
             description={error ?? endedHint(remote)}
           />
+        ) : fingerprint.step === 'consent' && fingerprint.consent ? (
+          // Đồng ý lấy dấu vân tay trên một màn hình riêng, như kiosk: tạm đóng nội dung phiếu và khối ký.
+          <Card size={cardSize}>
+            <FingerprintConsentStep
+              look="signing"
+              consent={fingerprint.consent}
+              headingRef={headingRef}
+              error={error}
+              errorRef={errorRef}
+              onAgree={fingerprint.agree}
+              onHandwrite={() => fingerprint.handwrite()}
+            />
+          </Card>
         ) : (
           <>
             <Card title="Nội dung phiếu (chỉ đọc)" size={cardSize}>
@@ -171,7 +215,16 @@ function Kiosk({ session }: { session: SigningSession }) {
             </Card>
 
             <Card
-              title={asksDecision ? `Ý kiến và chữ ký của ${signerLabel}` : `Chữ ký xác nhận của ${signerLabel}`}
+              title={
+                // Quay về khung ký tay sau một bước điểm chỉ: con trỏ (trình đọc màn hình) về tiêu đề của khối ký.
+                fingerprint.stepped && !byFingerprint ? (
+                  <span ref={headingRef} tabIndex={-1}>
+                    {signatureTitle}
+                  </span>
+                ) : (
+                  signatureTitle
+                )
+              }
               size={cardSize}
             >
               <Flex vertical gap={16}>
@@ -212,18 +265,44 @@ function Kiosk({ session }: { session: SigningSession }) {
                 {statementConfig && (
                   <StatementBox config={statementConfig} value={statement} onChange={setStatement} disabled={submitting} />
                 )}
-                <SignaturePad ref={pad} onInkChange={setHasInk} disabled={submitting} />
-                {error && <Alert type="error" showIcon title={error} />}
-                <Button
-                  type="primary"
-                  size="large"
-                  block
-                  loading={submitting}
-                  disabled={!ready}
-                  onClick={() => void submit()}
-                >
-                  Xác nhận chữ ký
-                </Button>
+                {byFingerprint ? (
+                  <FingerprintCaptureStep
+                    look="signing"
+                    count={1}
+                    finger={fingerprint.finger}
+                    image={fingerprint.image}
+                    capturing={fingerprint.capturing}
+                    saving={submitting}
+                    ready={ready}
+                    picking={fingerprint.picking}
+                    error={error}
+                    headingRef={headingRef}
+                    errorRef={errorRef}
+                    onCapture={() => void fingerprint.take()}
+                    onTogglePicker={fingerprint.togglePicker}
+                    onFinger={fingerprint.chooseFinger}
+                    onHandwrite={() => fingerprint.handwrite()}
+                    onSubmit={() => void submit()}
+                  />
+                ) : (
+                  <>
+                    <SignaturePad ref={pad} onInkChange={setHasInk} disabled={submitting} />
+                    {fingerprint.slot !== 'none' && (
+                      <FingerprintOffer offered={fingerprint.slot === 'offered'} disabled={submitting} onStart={fingerprint.start} />
+                    )}
+                    {error && <Alert ref={errorAlertRef} type="error" showIcon title={error} />}
+                    <Button
+                      type="primary"
+                      size="large"
+                      block
+                      loading={submitting}
+                      disabled={!ready}
+                      onClick={() => void submit()}
+                    >
+                      Xác nhận chữ ký
+                    </Button>
+                  </>
+                )}
                 {!ready && (
                   <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
                     {readyHint(
@@ -231,6 +310,7 @@ function Kiosk({ session }: { session: SigningSession }) {
                         .filter(Boolean)
                         .join(', ') || null,
                       needsStatement,
+                      byFingerprint,
                     )}
                   </Typography.Text>
                 )}

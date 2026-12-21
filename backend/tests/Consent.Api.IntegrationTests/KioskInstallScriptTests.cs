@@ -6,8 +6,9 @@ using System.Text.Json.Nodes;
 namespace Consent.Api.IntegrationTests;
 
 /// <summary>
-/// Hành vi của script cài trên kiosk (deploy/kiosk/cai-dat-diem-chi.ps1, quyết định 130) chạy bằng PowerShell 7 trên máy build: test
-/// nạp các hàm của script (dot-source, phần cài không chạy), gọi hàm với dữ liệu giả lập, ghi kết quả ra JSON và so ở đây.
+/// Hành vi của script cài chương trình điểm chỉ trên kiosk và máy nhân viên (deploy/kiosk/cai-dat-diem-chi.ps1, quyết định 130, 132)
+/// chạy bằng PowerShell 7 trên máy build: test nạp các hàm của script (dot-source, phần cài không chạy), gọi hàm với dữ liệu giả lập,
+/// ghi kết quả ra JSON và so ở đây.
 /// <list type="bullet">
 /// <item>Kiểm tra quyền (thư viện SecuGen, thư mục gói, thư mục cài): phần đọc quyền NTFS chỉ chạy trên Windows nên được thay bằng hệ
 /// thống file giả (chủ sở hữu, quy tắc truy cập theo SID như Get-Acl trả về); phần quyết định và phần duyệt file là mã thật.</item>
@@ -1479,6 +1480,168 @@ public sealed class KioskInstallScriptTests
         Assert.True(settings["AllowStartIfOnBatteries"]!.GetValue<bool>());
         Assert.True(settings["DontStopIfGoingOnBatteries"]!.GetValue<bool>());
         Assert.True(settings["StartWhenAvailable"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// Quyết định 132: -MayNhanVien (máy tính Windows 11 của nhân viên) không nới điều kiện nào của kiosk, vẫn chỉ Windows 11 x64; chỉ
+    /// đổi cách gọi máy trong câu báo. -DiaChiTrang là tên khác của -DiaChiKiosk; lệnh cài kiosk cũ (không có hai tham số mới) như cũ.
+    /// </summary>
+    [Fact]
+    public async Task StaffPcSwitch_KeepsTheWindows11Gate_AndDiaChiTrangIsAnotherNameForDiaChiKiosk()
+    {
+        var run = await RunAsync("""
+            function New-MayGiaLap([int]$banDung, [int]$loaiMay) {
+                return [pscustomobject]@{ BanDung = $banDung; LoaiMay = $loaiMay; HeDieuHanh64 = $true; TienTrinh64 = $true; KienTruc = 'AMD64' }
+            }
+            $kq['macDinh'] = [bool]$MayNhanVien
+            $kq['tenKiosk'] = Get-TenMay
+            $kq['kioskWin10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19045 1))
+            $MayNhanVien = $true
+            $kq['tenMay'] = Get-TenMay
+            $kq['win11'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 22631 1))
+            $kq['win10'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 19045 1))
+            $kq['mayChu'] = @(Get-LoiHeDieuHanh (New-MayGiaLap 26100 3))
+            & {
+                . $duongDanScript -MayNhanVien -DiaChiTrang 'https://PhieuDongThuan.BenhVien.example/' -ThuMucSecuGen 'C:\Program Files\SecuGen\SDK'
+                $kq['tenMoi'] = [string]$DiaChiKiosk
+                $kq['congTac'] = [bool]$MayNhanVien
+                $kq['diaChi'] = ConvertTo-DiaChiKiosk $DiaChiKiosk
+            }
+            & {
+                . $duongDanScript -DiaChiKiosk 'https://phieudongthuan.benhvien.example' -ThuMucSecuGen 'C:\Program Files\SecuGen\SDK'
+                $kq['tenCu'] = [string]$DiaChiKiosk
+                $kq['congTacCu'] = [bool]$MayNhanVien
+            }
+            """);
+        if (run is null)
+        {
+            return;
+        }
+
+        // Nạp script kèm tham số (dot-source) cũng không chạy phần cài.
+        Assert.True(string.IsNullOrWhiteSpace(run.Output), run.Output);
+        var result = run.Result;
+        Assert.False(result["macDinh"]!.GetValue<bool>());
+        Assert.Equal("kiosk", Text(result["tenKiosk"]));
+        Assert.Equal(
+            ["Máy này chạy Windows bản dựng 19045, không phải Windows 11: chương trình điểm chỉ chỉ cài trên kiosk Windows 11 x64 (bản dựng 22000 trở lên)."],
+            Strings(result["kioskWin10"]));
+
+        Assert.Equal("máy nhân viên", Text(result["tenMay"]));
+        Assert.Empty(Strings(result["win11"]));
+        Assert.Equal(
+            ["Máy này chạy Windows bản dựng 19045, không phải Windows 11: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 x64 (bản dựng 22000 trở lên)."],
+            Strings(result["win10"]));
+        Assert.Equal(
+            ["Máy này chạy Windows bản máy chủ, không phải Windows 11: chương trình điểm chỉ chỉ cài trên máy nhân viên Windows 11 x64."],
+            Strings(result["mayChu"]));
+
+        Assert.Equal("https://PhieuDongThuan.BenhVien.example/", Text(result["tenMoi"]));
+        Assert.True(result["congTac"]!.GetValue<bool>());
+        Assert.Equal(KioskAddress, Text(result["diaChi"]));
+        Assert.Equal(KioskAddress, Text(result["tenCu"]));
+        Assert.False(result["congTacCu"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// Quyết định 132: cài, gỡ trên máy nhân viên (-MayNhanVien) chạy đúng các bước của kiosk, theo đúng thứ tự; chỉ khác lời script in
+    /// (dòng báo đầu, tên bước 1, dòng "Trang phiếu", câu về CSP, các việc còn lại kèm lưu ý Group Policy, câu gỡ xong) và mô tả tác
+    /// vụ. Không có -MayNhanVien thì mọi lời in của kiosk như cũ.
+    /// </summary>
+    [Fact]
+    public async Task StaffPcInstall_RunsTheKioskStepsInTheSameOrder_WithItsOwnWordingAndTaskDescription()
+    {
+        var run = await RunAsync("$giuThat = @('Show-CspTrangKiosk')\n" + FlowFakes + """
+            function Invoke-WebRequest {
+                [CmdletBinding()] param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+                $global:TrangDaMo = $Uri
+                return [pscustomobject]@{ Headers = @{ 'Content-Security-Policy' = "default-src 'self'; connect-src 'self'" } }
+            }
+            $kq['kiosk'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            $kq['moTaKiosk'] = [string]$global:DaDangKy.InputObject.Description
+            $kq['goKiosk'] = Invoke-KichBan 'Invoke-GoCaiDat' @() (New-TacVuGiaLap 'Ready') $null
+            $MayNhanVien = $true
+            $kq['may'] = Invoke-KichBan 'Invoke-CaiDat' @() $null (New-TacVuGiaLap 'Ready')
+            $kq['moTaMay'] = [string]$global:DaDangKy.InputObject.Description
+            $kq['trangDaMo'] = [string]$global:TrangDaMo
+            $kq['goMay'] = Invoke-KichBan 'Invoke-GoCaiDat' @() (New-TacVuGiaLap 'Ready') $null
+            """);
+        if (run is null)
+        {
+            return;
+        }
+
+        const string StepOne =
+            "  1. Khởi động lại Chrome, Edge (hoặc mở chrome://policy, edge://policy → Reload policies): LoopbackNetworkAllowedForUrls có địa " +
+            "chỉ trên, trạng thái OK.";
+        const string CspStart =
+            $"CSP của {KioskAddress}/kiosk chưa có http://127.0.0.1:18130 trong connect-src: web.config của site ConsentWeb trên máy chủ " +
+            "cần sửa một lần theo docs/trien-khai.md, mục 5.56 (chưa sửa thì ";
+        const string CspEnd = " không có nút điểm chỉ, người bệnh ký tay như cũ).";
+
+        var kiosk = Flow(run.Result, "kiosk");
+        Assert.True(kiosk.Error is null, kiosk.Error);
+        Assert.Contains("== 1. Kiểm tra kiosk (sai một điều thì dừng, chưa đổi gì)", kiosk.Lines);
+        Assert.Contains($"Trang kiosk     : {KioskAddress}", kiosk.Lines);
+        Assert.Contains(CspStart + "kiosk" + CspEnd, kiosk.Lines);
+        Assert.Equal(["Việc còn lại trên kiosk:", StepOne, FinalStepTwo], kiosk.Lines[^3..]);
+        Assert.DoesNotContain(kiosk.Lines, l => l.Contains("nhân viên (", StringComparison.Ordinal) || l.Contains("MayNhanVien", StringComparison.Ordinal));
+        Assert.Equal(
+            "BTH-DOP: chương trình điểm chỉ trên kiosk (quyết định 130), nghe tại http://127.0.0.1:18130. Cài bằng cai-dat-diem-chi.ps1.",
+            Text(run.Result["moTaKiosk"]));
+
+        var staff = Flow(run.Result, "may");
+        Assert.True(staff.Error is null, staff.Error);
+        Assert.Equal(
+            "Cài trên máy nhân viên (-MayNhanVien): trong các câu báo bên dưới, \"kiosk\" là máy này, \"trang kiosk\" là trang phiếu mà trình " +
+            "duyệt của máy này mở, -DiaChiKiosk là -DiaChiTrang.",
+            staff.Lines[0]);
+        Assert.Contains("== 1. Kiểm tra máy nhân viên (sai một điều thì dừng, chưa đổi gì)", staff.Lines);
+        Assert.Contains($"Trang phiếu     : {KioskAddress}", staff.Lines);
+        Assert.DoesNotContain(staff.Lines, l => l.StartsWith("Trang kiosk", StringComparison.Ordinal));
+        Assert.Contains(CspStart + "màn hình ký" + CspEnd, staff.Lines);
+        Assert.Contains($"Đã cài chương trình điểm chỉ cho trang {KioskAddress}.", staff.Lines);
+        Assert.Equal(
+            [
+                "Việc còn lại trên máy này:",
+                StepOne,
+                "  2. Mở trang phiếu bằng Chrome hoặc Edge, đăng nhập, mở một phiếu đang chờ người bệnh ký → \"Ký trên điện thoại\" → trong hộp " +
+                "\"Chuyển sang chế độ ký\", dòng \"Máy đọc vân tay\" → \"Kiểm tra\": phải báo \"Sẵn sàng (…)\". Không có dòng \"Máy đọc vân tay\" là " +
+                "máy chủ chưa bật điểm chỉ ở chế độ ký (SigningMode__Fingerprint__Enabled=true, docs/trien-khai.md mục 5.57) hoặc trang chưa " +
+                "tải lại.",
+                "  3. Máy thuộc miền (domain) mà Group Policy đã đặt chính sách LoopbackNetworkAllowedForUrls của Chrome, Edge: giá trị script " +
+                "vừa ghi sẽ bị xóa ở lần làm mới chính sách, CNTT thêm địa chỉ trên vào chính sách đó trong GPO.",
+            ],
+            staff.Lines[^4..]);
+        Assert.Equal(
+            "BTH-DOP: chương trình điểm chỉ trên máy nhân viên (quyết định 132), nghe tại http://127.0.0.1:18130. Cài bằng " +
+            "cai-dat-diem-chi.ps1 -MayNhanVien.",
+            Text(run.Result["moTaMay"]));
+        // Trang hỏi CSP như kiosk: CSP đặt chung cho cả site.
+        Assert.Equal(KioskAddress + "/kiosk", Text(run.Result["trangDaMo"]));
+
+        // Cùng các bước, cùng thứ tự, cùng -ErrorAction: máy nhân viên không bỏ bước kiểm tra nào của kiosk.
+        Assert.Equal(kiosk.Calls, staff.Calls);
+        AssertModuleCallsStateErrorAction(staff.Calls);
+        AssertInOrder(
+            staff.Calls,
+            "Get-ThongTinHeDieuHanh", "Test-QuanTri", "Get-DuongDanDotnet", "Assert-DotnetRuntime", "Get-ThuVienSecuGen", "Assert-QuyenThuVien",
+            "Get-ThuMucChuongTrinhTrongGoi", "Assert-QuyenThuMucGoi", "Assert-TrinhDuyet", "Write-CanhBaoThietBi", "Assert-CongTrong",
+            "Copy-ChuongTrinh", "Assert-QuyenThuMucCai", "Set-CauHinhDiemChi", "Register-ScheduledTask EA=Stop", "Add-ChinhSachTrinhDuyet",
+            "Start-ScheduledTask EA=Stop", "Show-TrangThaiDiemChi");
+
+        var removedKiosk = Flow(run.Result, "goKiosk");
+        var removedStaff = Flow(run.Result, "goMay");
+        Assert.True(removedKiosk.Error is null, removedKiosk.Error);
+        Assert.True(removedStaff.Error is null, removedStaff.Error);
+        const string RemovedEnd = " chỉ ký tay. Không gỡ .NET, driver hay SDK của SecuGen. Khởi động lại Chrome, Edge để trình duyệt đọc lại chính sách.";
+        Assert.Contains("== Gỡ chương trình điểm chỉ trên kiosk", removedKiosk.Lines);
+        Assert.Equal("Đã gỡ chương trình điểm chỉ: kiosk" + RemovedEnd, removedKiosk.Lines[^1]);
+        Assert.Contains("== Gỡ chương trình điểm chỉ trên máy nhân viên", removedStaff.Lines);
+        Assert.Equal("Đã gỡ chương trình điểm chỉ: máy này" + RemovedEnd, removedStaff.Lines[^1]);
+        Assert.Equal(removedKiosk.Calls, removedStaff.Calls);
+        Assert.Contains("Unregister-ScheduledTask EA=Stop", removedStaff.Calls);
+        Assert.Contains("Remove-ChinhSachTrinhDuyet", removedStaff.Calls);
     }
 
     [Fact]

@@ -1,11 +1,35 @@
 import { FilePdfOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Col, ConfigProvider, Form, Input, InputNumber, Modal, Radio, Row, Spin, Typography, type FormInstance } from 'antd'
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  ConfigProvider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Radio,
+  Row,
+  Spin,
+  Typography,
+  type FormInstance,
+  type InputNumberProps,
+} from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, type ReactNode } from 'react'
-import type { NursingReport, NursingReportFormDefinition, NursingReportFormula, NursingReportItem } from '../../api/nursingReports'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type {
+  NursingReport,
+  NursingReportFormDefinition,
+  NursingReportFormula,
+  NursingReportItem,
+  NursingReportWard,
+  NursingReportWardTable,
+  NursingWardTableKey,
+} from '../../api/nursingReports'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
-import { evaluateFormula, statusTag, toFormValues, type NursingReportFormValues } from './nursingReportUtils'
+import { evaluateFormula, statusTag, sumOfValues, toFormValues, wardTablesOf, type NursingReportFormValues } from './nursingReportUtils'
 
 /** Dòng trạng thái: ai gửi lúc nào, ai lưu nháp lúc nào. */
 export function ReportStatus({ report }: { report: NursingReport }) {
@@ -29,9 +53,44 @@ export function ReportStatus({ report }: { report: NursingReport }) {
 }
 
 /**
+ * Ô của dòng tự cộng, sửa được (quyết định 131). Form chỉ giữ số người báo cáo tự gõ; chưa gõ thì ô hiện `auto` (tổng các dòng
+ * con, đổi theo khi các dòng con đổi). Gõ số là giữ số đó; xóa trống là tự cộng lại: đang gõ thì ô để trống cho dễ gõ số khác,
+ * rời ô mới hiện lại tổng.
+ */
+function SumInput({
+  value,
+  onChange,
+  auto,
+  ...props
+}: Omit<InputNumberProps<number>, 'value' | 'onChange'> & {
+  value?: number | null
+  onChange?: (value: number | null) => void
+  auto: number | null
+}) {
+  const [cleared, setCleared] = useState(false)
+  const shown = typeof value === 'number' ? value : cleared ? null : auto
+  return (
+    <InputNumber<number>
+      {...props}
+      value={shown}
+      onChange={(next) => {
+        setCleared(next === null)
+        onChange?.(next)
+      }}
+      onBlur={(event) => {
+        setCleared(false)
+        props.onBlur?.(event)
+      }}
+    />
+  )
+}
+
+/**
  * Các ô nhập của báo cáo khoa theo bản giấy: phần số liệu (mục I–VI), phần tick, phần báo cáo nhập thêm. Khóa cả form khi
  * không sửa được (đã gửi, không phải khoa mình), chữ vẫn đậm để dễ đọc. Dòng có công thức (Số NB hiện tại, quyết định 46) không
- * nhập được: đang sửa thì tính ngay theo các ô khác như máy chủ sẽ tính khi lưu; xem báo cáo đã lưu thì hiện số đã lưu.
+ * nhập được: đang sửa thì tính ngay theo các ô khác như máy chủ sẽ tính khi lưu; xem báo cáo đã lưu thì hiện số đã lưu. Mẫu
+ * riêng của khoa (quyết định 131) theo `definition`: dòng tự cộng sửa được (`sumOf`) và bảng theo khoa (`wardTables`, mỗi khoa
+ * trong `report.wards` một ô).
  */
 export function NursingReportFields({
   definition,
@@ -44,7 +103,7 @@ export function NursingReportFields({
   form: FormInstance<NursingReportFormValues>
   editable: boolean
 }) {
-  const initialValues = useMemo(() => toFormValues(report), [report])
+  const initialValues = useMemo(() => toFormValues(report, definition), [report, definition])
   useEffect(() => {
     form.resetFields()
     form.setFieldsValue(initialValues)
@@ -101,6 +160,86 @@ export function NursingReportFields({
       </>
     )
   }
+  // Dòng tự cộng, sửa được (quyết định 131): đang sửa thì ô hiện tổng các dòng con cho tới khi người báo cáo gõ số khác; xem báo
+  // cáo đã lưu thì hiện số đã lưu. Số khác tổng các dòng con thì ghi kèm tổng để người xem biết số đã được sửa.
+  const summed = (item: NursingReportItem & { sumOf: string[] }) => (
+    <Form.Item noStyle shouldUpdate>
+      {() => {
+        const values = editable ? (form.getFieldValue('values') as NursingReportFormValues['values'] | undefined) : report.values
+        const sum = sumOfValues(item.sumOf, values)
+        const own = values?.[item.key]
+        const count = item.sumOf.length
+        const edited = typeof own === 'number' && own !== (sum ?? 0)
+        return (
+          <>
+            <Form.Item
+              name={['values', item.key]}
+              label={item.label}
+              labelCol={{ flex: 'auto' }}
+              wrapperCol={{ flex: '120px' }}
+              labelAlign="start"
+              colon={false}
+              style={{ marginBottom: 2 }}
+            >
+              <SumInput
+                aria-label={item.label}
+                min={0}
+                max={definition.maxValue}
+                precision={0}
+                style={{ width: '100%' }}
+                auto={editable ? sum : (report.values[item.key] ?? null)}
+              />
+            </Form.Item>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+              {`Tự cộng ${count} dòng 1/–${count}/${editable ? '; sửa được nếu cần' : ''}${edited ? ` (tổng ${count} dòng: ${sum ?? 0})` : ''}`}
+            </Typography.Paragraph>
+          </>
+        )
+      }}
+    </Form.Item>
+  )
+  // Bảng theo khoa của mẫu Khám bệnh (quyết định 131): dòng tiêu đề bảng rồi mỗi khoa một ô số; tên khoa do máy chủ trả (báo cáo
+  // đã gửi giữ tên lúc gửi).
+  const wards = report.wards ?? []
+  const wardNumber = (table: NursingReportWardTable & { key: NursingWardTableKey }, ward: NursingReportWard) => (
+    <Form.Item
+      name={['wards', ward.departmentId, table.key]}
+      label={ward.name}
+      labelCol={{ flex: 'auto' }}
+      wrapperCol={{ flex: '120px' }}
+      labelAlign="start"
+      colon={false}
+      style={{ marginBottom: 8 }}
+    >
+      <InputNumber
+        min={0}
+        max={definition.maxValue}
+        precision={0}
+        style={{ width: '100%' }}
+        aria-label={`${table.title.replace(/\s*:\s*$/, '')} – ${ward.name}`}
+      />
+    </Form.Item>
+  )
+  const wardTable = (table: NursingReportWardTable & { key: NursingWardTableKey }) => (
+    <div key={table.key}>
+      <Typography.Paragraph strong style={{ marginTop: 4, marginBottom: 8 }}>
+        {table.title}
+      </Typography.Paragraph>
+      {wards.length === 0 ? (
+        <Typography.Paragraph type="secondary">
+          Phòng Điều dưỡng chưa chọn khoa cho bảng này (Khoa báo cáo và số giường).
+        </Typography.Paragraph>
+      ) : (
+        <Row gutter={24}>
+          {wards.map((ward) => (
+            <Col key={ward.departmentId} xs={24} sm={12} lg={8}>
+              {wardNumber(table, ward)}
+            </Col>
+          ))}
+        </Row>
+      )}
+    </div>
+  )
 
   return (
     <ConfigProvider theme={{ token: { colorTextDisabled: 'rgba(0, 0, 0, 0.82)' } }}>
@@ -112,10 +251,15 @@ export function NursingReportFields({
             <Row gutter={24}>
               {section.items.map((item) => (
                 <Col key={item.key} xs={24} md={12}>
-                  {item.formula ? computed({ ...item, formula: item.formula }) : number(item.key, item.label)}
+                  {item.formula
+                    ? computed({ ...item, formula: item.formula })
+                    : item.sumOf?.length
+                      ? summed({ ...item, sumOf: item.sumOf })
+                      : number(item.key, item.label)}
                 </Col>
               ))}
             </Row>
+            {wardTablesOf(section).map(wardTable)}
           </Card>
         ))}
 

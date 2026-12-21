@@ -77,6 +77,7 @@ Tất cả bí mật đặt bằng **biến môi trường** (IIS: biến môi t
 | `His__Provider` | `None` (chưa kết nối HIS) | — |
 | `PatientSource__Provider`, `PatientSource__BaseUrl`, `PatientSource__ApiKey` | Tùy chọn: lấy thông tin người bệnh qua API thông tin người bệnh (mục 5.5), hoặc `Database` để đọc thẳng view trên CSDL chung (mục 5.50, cùng các biến `PatientSource__ConnectionString`, `PatientSource__Query`…). Mặc định `None` (tắt) | Khóa API giống khóa đặt ở `PatientInfo__ApiKeys__0` |
 | `Kiosk__Fingerprint__Enabled` | Tùy chọn (quyết định 130): `true` cho người bệnh điểm chỉ thay chữ ký tại kiosk Windows đã cài chương trình điểm chỉ (mục 5.56, 9b). Không đặt là `false` (tắt). Chỉ nhận `true` hoặc `false`, không phân biệt hoa thường; giá trị khác (ví dụ `1`, `0`, `yes`, để trống) thì **API không khởi động** và nhật ký ghi `Failed to convert configuration value … at 'Kiosk:Fingerprint:Enabled' to type 'System.Boolean'` (mục 11). Không phải bí mật | — |
+| `SigningMode__Fingerprint__Enabled` | Tùy chọn (quyết định 132): `true` cho người bệnh điểm chỉ thay chữ ký ở chế độ ký trên máy tính Windows 11 của nhân viên đã cài chương trình điểm chỉ (mục 5.57, 9c). Công tắc riêng, không phụ thuộc `Kiosk__Fingerprint__Enabled`. Không đặt là `false` (tắt). Chỉ nhận `true` hoặc `false` như dòng trên; giá trị khác thì **API không khởi động**, nhật ký ghi `Failed to convert configuration value … at 'SigningMode:Fingerprint:Enabled' to type 'System.Boolean'` (mục 11). Không phải bí mật | — |
 
 **Lưu khóa:** in hoặc ghi 3 khóa (`Jwt__SigningKey`, hai khóa `DataProtection__*`) vào kho mật khẩu của phòng CNTT và một bản niêm phong, **tách khỏi bản sao lưu CSDL**. Không có khóa thì bản sao lưu CSDL và thư mục PDF không đọc được.
 
@@ -1710,7 +1711,7 @@ Người bệnh tự làm phiếu tại kiosk Windows 11 có máy đọc vân ta
 
 **Điều kiện trước khi bật**
 
-- **Cổng cấp phép:** chưa có thư trả lời bằng văn bản của SecuGen về hai điểm (c), (d) của giấy phép FDx SDK Pro thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ kiosk nào**, kể cả kiosk chạy thử ở UAT và kiosk Prod. Bật biến trên máy chủ mà kiosk chưa cài chương trình thì kiosk vẫn chỉ ký tay.
+- **Cổng cấp phép:** chưa có thư trả lời bằng văn bản của SecuGen **cho phép** hai điểm (c), (d) của giấy phép FDx SDK Pro thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nào** (kiosk, máy nhân viên theo mục 5.57), kể cả máy chạy thử ở UAT và máy Prod. Bật biến trên máy chủ mà kiosk chưa cài chương trình thì kiosk vẫn chỉ ký tay.
 - **UAT (chạy thử):** đã có thư của SecuGen; chỉ dùng hồ sơ người bệnh giả lập; người tình nguyện là nhân viên và ký giấy đồng ý.
 - **Prod:** đủ cả năm điều: pháp chế đã duyệt câu đồng ý và các điểm pháp lý trong kế hoạch 130; đã có hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (phần kỹ thuật: ADR-031); đã có thư trả lời của SecuGen; chạy thử ở UAT đạt; đã có quy định lau máy đọc của khoa kiểm soát nhiễm khuẩn.
 
@@ -1781,6 +1782,69 @@ Restart-WebAppPool ConsentApi
 Không cần bỏ `http://127.0.0.1:18130` khỏi CSP khi tắt: CSP chỉ cho mã của chính site (`script-src 'self'`) gọi tới địa chỉ đó, và trang kiosk không gọi khi điểm chỉ tắt.
 
 **Hình thức B (Docker, mục 6):** CSP nằm trong `frontend/nginx.conf` của image giao diện, đã có sẵn `http://127.0.0.1:18130`, không phải sửa tay. `deploy/docker-compose.prod.yml` đặt `Kiosk__Fingerprint__Enabled` của API theo biến `KIOSK_FINGERPRINT_ENABLED` trong file env (mục 6 bước 2); không có biến đó thì là `false` (tắt). Bật: thêm dòng `KIOSK_FINGERPRINT_ENABLED=true` vào file env rồi chạy lại `docker compose -f deploy/docker-compose.prod.yml --env-file … up -d`. Tắt: xóa dòng đó (hoặc đặt `false`) rồi chạy lại lệnh trên. Giá trị chỉ là `true` hoặc `false`; giá trị khác thì API không khởi động, như bước 2.
+
+### 5.57. Điểm chỉ ở chế độ ký trên máy tính Windows 11 của nhân viên: bật, tắt (quyết định 132)
+
+Nhân viên mở phiếu trên máy tính của mình, bấm **Ký trên điện thoại** → **Bắt đầu ký** rồi quay màn hình cho người bệnh ký. Từ quyết định 132, máy tính đó chạy **Windows 11**, có máy đọc vân tay và đã cài chương trình điểm chỉ (mục 9c) thì màn hình ký có thêm nút **Điểm chỉ thay chữ ký**, như ở kiosk. Cùng chương trình điểm chỉ, cùng loại máy đọc, cùng câu đồng ý (phiên bản `1`, **bản nháp chờ pháp chế duyệt**), cùng cách lưu và in ảnh như điểm chỉ tại kiosk (mục 5.56): không trích mẫu vân tay, không đối chiếu, không nhận dạng. Giao kèo: [api.md](api.md) mục 6c, 6g1; thiết kế và mô hình đe dọa: [kien-truc.md](kien-truc.md) ADR-031.
+
+**Gói cài để tính năng này tắt sẵn:** cài gói lên UAT và Prod như thường lệ, người dùng không thấy gì thay đổi.
+
+- **Công tắc riêng:** biến `SigningMode__Fingerprint__Enabled` của API, không phụ thuộc `Kiosk__Fingerprint__Enabled` (mục 5.56). Bật cái này không bật cái kia: bệnh viện dùng điểm chỉ chỉ ở kiosk, chỉ ở máy nhân viên, hoặc cả hai.
+- **Quyết định 132 không có migration, quyền hay khóa bí mật mới** (migration của gói này là của quyết định 131, mục 5.58).
+- **Chỉ người bệnh tự ký mới điểm chỉ được.** Phiếu do người đại diện ký thì ký tay. Người bệnh ký trên điện thoại của mình qua mã QR (mục 9a1) không điểm chỉ được, dù máy chủ đã bật: máy chủ chỉ nhận điểm chỉ ở phiên ký nhân viên mở trên máy của mình.
+- **Chỉ máy tính Windows 11** (x64, bản dựng 22000 trở lên) cài được chương trình điểm chỉ. Điện thoại, máy tính bảng, máy Windows 10 và máy chưa cài chương trình vẫn chỉ ký tay, màn hình ký như trước.
+
+**Điều kiện trước khi bật:** như mục 5.56, tính cả máy nhân viên.
+
+- **Cổng cấp phép:** chưa có thư trả lời bằng văn bản của SecuGen **cho phép** hai điểm (c), (d) của giấy phép FDx SDK Pro thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nào**: kiosk hay máy nhân viên, chạy thử hay chạy thật. Bật biến trên máy chủ mà máy chưa cài chương trình thì máy đó vẫn chỉ ký tay.
+- **UAT (chạy thử):** đã có thư của SecuGen; chỉ dùng hồ sơ người bệnh giả lập; người tình nguyện là nhân viên và ký giấy đồng ý.
+- **Prod:** đủ năm điều của mục 5.56. Hồ sơ gửi pháp chế và hồ sơ đánh giá tác động phải ghi cả cách dùng trên máy nhân viên: máy nào được cài, đặt ở đâu, ai giữ; quy định lau máy đọc áp dụng cho các máy đó.
+
+**Bước 1. Sửa CSP** (bỏ qua nếu đã sửa cho kiosk): làm đúng mục 5.56 bước 1. Mỗi site một lần; cùng một dòng `http://127.0.0.1:18130` trong `connect-src` dùng cho cả kiosk và máy nhân viên.
+
+**Bước 2. Bật trên UAT** (khi đã có thư của SecuGen): đặt biến môi trường của Application Pool API rồi khởi động lại; UAT chung máy với Prod là `ConsentApi-UAT`, UAT ở máy riêng là `ConsentApi`:
+
+```powershell
+Import-Module WebAdministration
+function Set-PoolEnv([string]$Pool, [string]$Name, [string]$Value) {
+  $f = "system.applicationHost/applicationPools/add[@name='$Pool']/environmentVariables"
+  try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name=$Name} -ErrorAction Stop } catch { }
+  Add-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -Value @{name=$Name; value=$Value}
+}
+Set-PoolEnv ConsentApi-UAT 'SigningMode__Fingerprint__Enabled' 'true'
+Restart-WebAppPool ConsentApi-UAT
+```
+
+Giá trị chỉ là `true` hoặc `false`; ghi sai thì API không khởi động (HTTP 500.30, mục 11). Sau đó cài chương trình điểm chỉ trên máy nhân viên chạy thử (mục 9c) và kiểm tra trên máy đó: đăng nhập lại (hoặc tải lại trang), mở một phiếu đang chờ người bệnh ký → **Ký trên điện thoại** → trong hộp **Chuyển sang chế độ ký**, dòng **Máy đọc vân tay** → **Kiểm tra** phải báo **Sẵn sàng (…)**. Dòng **Máy đọc vân tay** chỉ có khi máy chủ đã bật và máy đang dùng là máy tính Windows. Ghi lại số các phiếu lưu thử để xóa ảnh và PDF sau chạy thử như mục 5.56.
+
+**Bước 3. Bật trên Prod** khi đủ điều kiện: như bước 1, 2 với Application Pool `ConsentApi`; cài chương trình trên từng máy nhân viên theo mục 9c (mỗi máy gắn với một địa chỉ trang: Prod hoặc UAT).
+
+**Tắt:** xóa biến (hoặc đặt `false`) rồi khởi động lại Application Pool. Phiên ký mở sau đó không có nút điểm chỉ; phiên ký đang mở lúc tắt thì máy chủ từ chối dấu điểm chỉ (`consent_forms.fingerprint_disabled`), màn hình ký báo *Phiên ký này không dùng được điểm chỉ. Vui lòng ký tay.* và đưa người bệnh về khung ký tay. Phiếu đã điểm chỉ giữ nguyên. Không cần gỡ chương trình trên máy; thôi hẳn thì gỡ theo mục 9c.
+
+```powershell
+Import-Module WebAdministration
+$f = "system.applicationHost/applicationPools/add[@name='ConsentApi']/environmentVariables"   # UAT chung máy: ConsentApi-UAT
+try { Remove-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $f -Name '.' -AtElement @{name='SigningMode__Fingerprint__Enabled'} -ErrorAction Stop } catch { }
+Restart-WebAppPool ConsentApi
+```
+
+**Hình thức B (Docker, mục 6):** `deploy/docker-compose.prod.yml` đặt `SigningMode__Fingerprint__Enabled` theo biến `SIGNING_MODE_FINGERPRINT_ENABLED` trong file env; không có thì là `false`. Bật: thêm dòng `SIGNING_MODE_FINGERPRINT_ENABLED=true` rồi chạy lại `docker compose -f deploy/docker-compose.prod.yml --env-file … up -d`. CSP trong `frontend/nginx.conf` đã có sẵn địa chỉ trên.
+
+### 5.58. Báo cáo điều dưỡng: mẫu riêng của Khoa Khám bệnh và Khoa Điều trị ban ngày (quyết định 131)
+
+Hai khoa này báo cáo theo mẫu giấy riêng; các khoa khác giữ mẫu cũ (mẫu **Lâm sàng**). Bản này kèm migration `AddNursingReportFormKind`: thêm hai cột vào bảng `NursingReportDepartments` (`FormKind`, mặc định `Clinical`; `ListedInOutpatientTables`, mặc định `0`), không đổi dữ liệu cũ. Chạy `cap-nhat-csdl.ps1` (mục 4.2) trước khi thay thư mục `ConsentApi`; script cập nhật của mục 5.10 tự chạy. Không có quyền mới, không có cấu hình mới.
+
+**Ngay sau khi cài chưa có gì thay đổi:** mọi khoa vẫn dùng mẫu Lâm sàng cho tới khi Phòng Điều dưỡng chọn mẫu. Việc của Phòng Điều dưỡng (quyền `nursingreports.manage`), làm một lần, tại **Báo cáo điều dưỡng → Dashboard**, thẻ **Bảng tổng hợp**, nút **Khoa báo cáo và số giường** (hướng dẫn sử dụng, mục 9.4):
+
+1. Cột **Mẫu báo cáo**: chọn **Khám bệnh** cho Khoa Khám bệnh, **Điều trị ban ngày** cho Khoa Điều trị ban ngày; các khoa khác để **Lâm sàng**.
+2. Cột **Bảng của KB**: đánh dấu các khoa có dòng trong hai bảng *Số lượng BN chờ nhập viện* và *Số lượng người bệnh chưa có giường* của mẫu Khám bệnh. Dòng in **tên viết tắt** của khoa (chưa đặt thì in mã khoa), theo thứ tự của bảng tổng hợp. Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này.
+3. **Lưu**.
+
+Cần biết khi đổi mẫu:
+
+- **Mẫu của một báo cáo không đổi.** Báo cáo đã lưu (kể cả bản nháp của hôm nay) giữ mẫu lúc lập; mẫu mới dùng cho báo cáo lập sau đó. Nên đổi mẫu trước giờ khoa lập báo cáo trong ngày. Khoa đang mở trang nhập đúng lúc mẫu đổi mà chưa lưu lần nào thì khi lưu được báo *Mẫu báo cáo của khoa vừa được đổi. Vui lòng tải lại trang rồi nhập lại.*
+- **Bảng tổng hợp, dashboard** giữ các cột và nguồn số như cũ. Dòng mà mẫu của khoa không có thì ô của khoa đó để trống. Số trong hai bảng theo khoa và dòng **TSNB đến khám** của mẫu Khám bệnh chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
+- **Mẫu Điều trị ban ngày:** dòng **NB còn sau 16h00** tự cộng bốn dòng con, người báo cáo sửa được số tổng; dòng truyền hóa chất ghi **NB tiêm truyền hóa chất**.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
@@ -1931,7 +1995,7 @@ Edge dùng tương tự: `msedge.exe --kiosk "https://<địa chỉ phần mềm
 
 Kiosk **Windows 11** có máy đọc vân tay thì người bệnh chọn được **Điểm chỉ thay chữ ký** thay cho ký tay (hướng dẫn sử dụng, mục 3.2). Trang kiosk lấy ảnh dấu vân tay từ **chương trình điểm chỉ** cài trên chính kiosk, chỉ nghe tại `http://127.0.0.1:18130` (không mở ra mạng). Cần đủ: máy chủ đã sửa CSP và bật điểm chỉ (mục 5.56), kiosk đã cài theo các bước dưới. Thiếu điều nào thì kiosk chỉ ký tay như cũ. Thiết kế, mô hình đe dọa: [kien-truc.md](kien-truc.md) ADR-031.
 
-**Cổng cấp phép:** chưa có thư trả lời bằng văn bản của SecuGen về hai điểm (c), (d) của giấy phép FDx SDK Pro (không phân phối SDK cho bên thứ ba; không cho bên thứ ba dùng API có chức năng tương tự SDK) thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ kiosk nào**, kể cả kiosk chạy thử ở UAT và kiosk Prod.
+**Cổng cấp phép:** chưa có thư trả lời bằng văn bản của SecuGen **cho phép** hai điểm (c), (d) của giấy phép FDx SDK Pro (không phân phối SDK cho bên thứ ba; không cho bên thứ ba dùng API có chức năng tương tự SDK) thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nào** (kiosk, máy nhân viên theo mục 9c), kể cả máy chạy thử ở UAT và máy Prod.
 
 **Tài khoản cài:** làm các bước 3, 4, 5 và 9 bằng một tài khoản quản trị khi **UAC bật**, trong Windows PowerShell mở bằng *Run as administrator*. Không dùng tài khoản *Administrator* có sẵn của Windows (trừ khi đã bật *Admin Approval Mode* cho tài khoản này) và không tắt UAC: khi đó file, thư mục tạo ra (chép SDK, giải nén gói, thư mục cài) thuộc về chính tài khoản đó thay vì nhóm Administrators, phần kiểm tra quyền của script từ chối và báo `chủ sở hữu là <máy>\<tài khoản>` (mục 11).
 
@@ -2006,6 +2070,37 @@ Kiosk **Windows 11** có máy đọc vân tay thì người bệnh chọn đư�
 7. **Lưu phiếu, lấy thông tin** (quyết định 129): kiosk chờ máy chủ tối đa **40 giây**. Máy chủ thường tự báo lỗi trước đó: CSDL bị khóa thì chờ tối đa 30 giây, cộng thời gian tra HIS (tối đa `His__TimeoutSeconds`, mặc định 5 giây: giữ dưới 10 giây); qua ARR thì ARR thôi chờ `ConsentApi` sau thời gian chờ của ARR (mặc định 30 giây) và trả 502. Quá hạn thì kiosk thôi chờ và báo người bệnh: lấy thông tin thì *"Máy đang gặp sự cố kết nối…"* (quét thẻ bằng camera không tính là chạm màn hình: người bệnh không chạm thêm thì kiosk có thể về trang đầu, 60 giây sau lần chạm cuối, trước khi kịp báo); lưu phiếu thì *"Máy chưa nhận được kết quả lưu phiếu. Mời ông/bà đến quầy tiếp đón để nhân viên kiểm tra trước khi ký lại."* và xóa chữ ký trong khung, để chạm lại nút không gửi trùng. Lưu phiếu không có trả lời rõ ràng vì lý do khác (mất kết nối giữa chừng, lỗi 500 của máy chủ, 502, 504 của ARR, trả lời không đọc được) cũng báo như vậy; máy chủ từ chối (4xx) hoặc đang bảo trì (503) thì báo như trước, giữ chữ ký. Máy chủ có thể đã lưu: nhân viên kiểm tra như hướng dẫn sử dụng mục 2.15 trước khi cho ký lại. Kiosk về trang đầu cho người sau (hay nhân viên đăng xuất máy) thì hủy ngay yêu cầu đang chạy, kết quả về muộn bị bỏ qua: người sau không thấy thông tin của người trước. Trong lúc lưu, nút *Quay lại*, *Làm lại từ đầu* tạm khóa. Tải lại cấu hình kiosk bị lỗi giữa lượt (mạng chập chờn) thì người đang làm phiếu vẫn làm tiếp; kiosk chỉ báo *Kiosk tạm chưa dùng được* ở trang đầu.
 8. **Điểm chỉ** (quyết định 130, kiosk đã cài máy đọc): bật máy là chương trình điểm chỉ tự chạy, không phải làm gì thêm. **Lau mặt kính máy đọc giữa hai người bệnh** theo quy định của khoa kiểm soát nhiễm khuẩn. Người bệnh không thấy nút **Điểm chỉ thay chữ ký**: giữ biểu tượng bệnh viện 3 giây → **Dành cho nhân viên** → **Máy đọc vân tay** → **Kiểm tra**, xử lý theo câu báo (mục 11); hộp không có mục **Máy đọc vân tay** là máy chủ chưa bật điểm chỉ hoặc kiosk chưa tải lại cấu hình (mục 11). Máy đọc lỗi giữa lượt thì kiosk tự chuyển người bệnh sang ký tay; điểm chỉ không được (không thấy ngón tay, ảnh chưa rõ) thì người bệnh lấy dấu lại hoặc bấm **Ký tay thay**. Rút máy đọc hay tắt chương trình không làm mất phiếu nào.
 
+## 9c. Máy tính Windows 11 của nhân viên có máy đọc vân tay (quyết định 132)
+
+Máy tính của nhân viên (bàn tiếp đón, phòng khám, buồng bệnh) chạy **Windows 11** và cắm máy đọc vân tay SecuGen thì người bệnh **điểm chỉ thay chữ ký** được ở chế độ ký của máy đó (hướng dẫn sử dụng, mục 2.8, 3.1). Cần đủ: máy chủ đã sửa CSP và bật `SigningMode__Fingerprint__Enabled` (mục 5.57); máy đã cài chương trình điểm chỉ theo các bước dưới. Thiếu điều nào thì máy đó ký tay như cũ. Máy không cài gì vẫn dùng phần mềm bình thường.
+
+**Cổng cấp phép:** như mục 9b. Chưa có thư trả lời bằng văn bản của SecuGen **cho phép** hai điểm (c), (d) của giấy phép FDx SDK Pro thì **không cài chương trình điểm chỉ với máy đọc thật trên bất kỳ máy nhân viên nào**, kể cả máy chạy thử.
+
+Cài bằng đúng script và đúng các bước của kiosk (mục 9b, *Điểm chỉ thay chữ ký*, bước 1–6 và 9), thêm tham số `-MayNhanVien`. Chương trình, tác vụ `\BTH-DOP\DiemChi`, thư mục cài, các điều kiểm tra quyền và chính sách trình duyệt giống hệt kiosk. Khác kiosk ở các điểm sau:
+
+1. **Máy:** Windows 11 x64 (bản dựng 22000 trở lên), Chrome hoặc Edge từ bản 146. Script **không biến máy thành kiosk**: không khóa máy, không đổi tài khoản Windows. Nhân viên nên dùng tài khoản Windows thường (không quản trị); CNTT cài bằng tài khoản quản trị khi UAC bật (mục 9b, *Tài khoản cài*). Máy nhân viên có nhiều phần mềm hơn kiosk: chương trình chạy trên máy đó bằng tài khoản người dùng gọi được máy đọc, nên chỉ cài trên máy do CNTT quản lý, có phần mềm diệt virus, không cho người dùng tự cài phần mềm; không cài trên máy dùng chung không ai quản lý.
+2. **Lệnh cài:** `-DiaChiTrang` (tên khác của `-DiaChiKiosk`) là địa chỉ trang phiếu mà trình duyệt của máy mở. **Mỗi máy một địa chỉ**: chương trình chỉ trả lời đúng địa chỉ đã cài, nên máy cài cho Prod không điểm chỉ được trên UAT và ngược lại (cài lại với địa chỉ khác để đổi).
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\BTH-DOP\Goi\<mã gói>\cai-dat-diem-chi.ps1" -MayNhanVien -DiaChiTrang 'https://phieudongthuan.benhvien.example' -ThuMucSecuGen "$env:ProgramFiles\SecuGen\SDK"
+   ```
+
+   Script in dòng đầu `Cài trên máy nhân viên (-MayNhanVien): trong các câu báo bên dưới, "kiosk" là máy này, "trang kiosk" là trang phiếu mà trình duyệt của máy này mở, -DiaChiKiosk là -DiaChiTrang.` rồi chạy các phần `== 1.` đến `== 7.` như ở kiosk (phần đầu ghi `== 1. Kiểm tra máy nhân viên …`). Các câu báo lỗi dùng chung với kiosk (mục 11): đọc "kiosk" là máy đang cài.
+3. **Cài xong, script in:**
+
+   ```text
+   Đã cài chương trình điểm chỉ cho trang https://phieudongthuan.benhvien.example.
+   Việc còn lại trên máy này:
+     1. Khởi động lại Chrome, Edge (hoặc mở chrome://policy, edge://policy → Reload policies): LoopbackNetworkAllowedForUrls có địa chỉ trên, trạng thái OK.
+     2. Mở trang phiếu bằng Chrome hoặc Edge, đăng nhập, mở một phiếu đang chờ người bệnh ký → "Ký trên điện thoại" → trong hộp "Chuyển sang chế độ ký", dòng "Máy đọc vân tay" → "Kiểm tra": phải báo "Sẵn sàng (…)". …
+     3. Máy thuộc miền (domain) mà Group Policy đã đặt chính sách LoopbackNetworkAllowedForUrls của Chrome, Edge: giá trị script vừa ghi sẽ bị xóa ở lần làm mới chính sách, CNTT thêm địa chỉ trên vào chính sách đó trong GPO.
+   ```
+
+4. **Máy thuộc miền (domain):** nếu Group Policy của bệnh viện đã đặt `LoopbackNetworkAllowedForUrls` cho Chrome hoặc Edge thì giá trị script ghi vào registry bị xóa khi chính sách làm mới: CNTT thêm địa chỉ trang phiếu vào chính sách đó trong GPO (chỉ đúng địa chỉ này; không đặt `LocalNetworkAccessAllowedForUrls`, mục 9b bước 6). Group Policy không đặt chính sách này thì giá trị của script được giữ.
+5. **Kiểm tra trên máy** (máy chủ đã bật, mục 5.57): làm như việc 2 ở trên. Báo khác **Sẵn sàng (…)** thì xử lý theo mục 11 (các câu báo giống kiosk; máy không phải Windows báo *Chỉ dùng trên máy tính Windows*). Kiểm tra không lấy dấu vân tay; máy đọc chưa sẵn sàng vẫn bắt đầu ký được, người bệnh ký tay. Rồi làm thử trọn một phiếu với người bệnh giả lập: **Bắt đầu ký** → màn hình ký có nút **Điểm chỉ thay chữ ký** dưới khung ký tay → đồng ý, lấy dấu, xác nhận.
+6. **Hằng ngày:** bật máy là chương trình điểm chỉ tự chạy. **Lau mặt kính máy đọc giữa hai người bệnh** theo quy định của khoa kiểm soát nhiễm khuẩn. Màn hình ký không có nút **Điểm chỉ thay chữ ký** khi: phiếu do người đại diện ký, máy đọc chưa sẵn sàng lúc mở màn hình ký, hoặc máy chủ chưa bật; người bệnh ký tay như cũ, không có thông báo lỗi nào. Máy đọc lỗi giữa chừng thì màn hình ký đưa người bệnh về khung ký tay.
+7. **Gỡ cài đặt:** như mục 9b bước 9 (`-GoCaiDat`; thêm `-MayNhanVien` để lời script in nói về máy nhân viên).
+
 ## 10. Danh sách kiểm tra sau triển khai
 
 1. `https://…/health/ready` trả `Healthy`; `http://` chuyển sang `https://` (hoặc không mở).
@@ -2024,7 +2119,9 @@ Kiosk **Windows 11** có máy đọc vân tay thì người bệnh chọn đư�
 14. Lưu lại phiên bản đã triển khai (mã commit/`APP_VERSION`) vào biên bản bàn giao.
 15. Trước ngày dùng thật: xóa phiếu, báo cáo điều dưỡng chạy thử (kể cả phiếu thử ở các bước trên) bằng `xoa-du-lieu-chay-thu.ps1` (mục 5.11).
 16. Chế độ bảo trì (mục 5.12): bật thử ở **Quản trị → Bảo trì hệ thống**; một máy đăng nhập tài khoản thường và một kiosk thấy màn hình "Hệ thống đang bảo trì" kèm lý do; tài khoản quản trị vẫn mở được Cấu hình hệ thống, thấy dải vàng; tắt bảo trì: máy kia làm tiếp được, không phải đăng nhập lại.
-17. Điểm chỉ (quyết định 130, chỉ khi đã bật, mục 5.56 và 9b): header CSP của `<địa chỉ phần mềm>/kiosk` có `connect-src 'self' http://127.0.0.1:18130`; trên mỗi kiosk có máy đọc, **Dành cho nhân viên** → **Máy đọc vân tay** → **Kiểm tra** báo **Sẵn sàng (…)**; ở UAT làm trọn một bộ phiếu với người bệnh giả lập bằng **Điểm chỉ thay chữ ký** (đồng ý, lấy dấu, xem lại ảnh, xác nhận), nhân viên **Xác nhận cả bộ**: chi tiết phiếu ghi *điểm chỉ tại kiosk (ngón trỏ phải)*, PDF có ảnh dấu vân tay xám trong ô ký và dòng *Điểm chỉ (ngón trỏ phải)*; *Nhật ký hệ thống* có `ConsentForms.PatientSigned` kèm ngón tay, không có ảnh. Kiosk chưa cài chương trình (hoặc máy tính bảng): không có nút, ký tay như cũ. Ghi số các phiếu thử để xóa theo mục 5.56.
+17. Điểm chỉ (quyết định 130, chỉ khi đã bật, mục 5.56 và 9b): header CSP của `<địa chỉ phần mềm>/kiosk` có `connect-src 'self' http://127.0.0.1:18130`; trên mỗi kiosk có máy đọc, **Dành cho nhân viên** → **Máy đọc vân tay** → **Kiểm tra** báo **Sẵn sàng (…)**; ở UAT làm trọn một bộ phiếu với người bệnh giả lập bằng **Điểm chỉ thay chữ ký** (đồng ý, lấy dấu, xem lại ảnh, xác nhận), nhân viên **Xác nhận cả bộ**: chi tiết phiếu ghi *điểm chỉ (ngón trỏ phải)*, PDF có ảnh dấu vân tay xám trong ô ký và dòng *Điểm chỉ (ngón trỏ phải)*; *Nhật ký hệ thống* có `ConsentForms.PatientSigned` kèm ngón tay, không có ảnh. Kiosk chưa cài chương trình (hoặc máy tính bảng): không có nút, ký tay như cũ. Ghi số các phiếu thử để xóa theo mục 5.56.
+18. Điểm chỉ ở chế độ ký trên máy nhân viên (quyết định 132, chỉ khi đã bật, mục 5.57 và 9c): trên mỗi máy đã cài, hộp **Chuyển sang chế độ ký** → **Máy đọc vân tay** → **Kiểm tra** báo **Sẵn sàng (…)**; ở UAT ký trọn một phiếu của người bệnh giả lập bằng **Điểm chỉ thay chữ ký**, rồi một bộ phiếu: chi tiết phiếu ghi *điểm chỉ (ngón trỏ phải)*, PDF có ảnh dấu vân tay trong ô ký; *Nhật ký hệ thống* có `ConsentForms.PatientSigned` kèm ngón tay, không có ảnh. Phiếu do người đại diện ký, phiên ký qua mã QR trên điện thoại của người bệnh và máy chưa cài chương trình: không có nút, ký tay như cũ. Ghi số các phiếu thử để xóa theo mục 5.56.
+19. Báo cáo điều dưỡng theo mẫu của khoa (quyết định 131, mục 5.58): Phòng Điều dưỡng chọn mẫu **Khám bệnh**, **Điều trị ban ngày** cho hai khoa và đánh dấu các khoa ở cột **Bảng của KB**; đăng nhập tài khoản của từng khoa, lập một báo cáo thử: Khoa Khám bệnh thấy hai bảng theo khoa và dòng **TSNB đến khám**; Khoa Điều trị ban ngày thấy **NB còn sau 16h00** tự cộng bốn dòng con; một khoa khác thấy mẫu như cũ. In PDF từng báo cáo; bảng tổng hợp vẫn đủ cột như trước.
 
 ## 11. Sự cố thường gặp
 
@@ -2065,10 +2162,14 @@ Kiosk **Windows 11** có máy đọc vân tay thì người bệnh chọn đư�
 | Trang **Hỗ trợ** báo **Bản cài này chưa kèm hướng dẫn sử dụng** | Bản giao diện build không có thư mục `docs` (build tay chỉ chép thư mục `frontend`, hoặc Docker thiếu thư mục `docs`) | Cài gói từ quy trình *Gói triển khai IIS*; Docker: chép thư mục `docs` lên máy chủ rồi build lại ảnh `web` (mục 5.27) |
 | Trang **Hỗ trợ** có chữ nhưng ảnh không hiện | Thư mục `huong-dan-su-dung` chưa được chép vào thư mục giao diện | Chép lại thư mục `ConsentWeb` từ gói bằng `robocopy … /MIR` (mục 5.10), Ctrl+F5 |
 | Thẻ **Truy cập từ ngoài bệnh viện** ghi **Máy bạn đang dùng** là `127.0.0.1` hoặc `::1` | IIS (ARR) không gửi `X-Forwarded-For` tới API | Bật *Preserve client IP in the following header* (mục 5.26), mở lại trang từ máy tính khác |
-| API không khởi động (HTTP 500.30) ngay sau khi đặt `Kiosk__Fingerprint__Enabled` | Giá trị không phải `true` hoặc `false` (ví dụ `1`, `yes`, để trống). Nhật ký *.NET Runtime* ghi `Failed to convert configuration value '…' at 'Kiosk:Fingerprint:Enabled' to type 'System.Boolean'` | Đặt lại `true` hoặc `false` (không phân biệt hoa thường), hoặc xóa biến (mục 5.56), rồi `Restart-WebAppPool ConsentApi` (UAT chung máy: `ConsentApi-UAT`). Xem lỗi như dòng 500.30 ở trên |
+| API không khởi động (HTTP 500.30) ngay sau khi đặt `Kiosk__Fingerprint__Enabled` hoặc `SigningMode__Fingerprint__Enabled` (nhật ký ghi tên khóa tương ứng, `'SigningMode:Fingerprint:Enabled'`) | Giá trị không phải `true` hoặc `false` (ví dụ `1`, `yes`, để trống). Nhật ký *.NET Runtime* ghi `Failed to convert configuration value '…' at 'Kiosk:Fingerprint:Enabled' to type 'System.Boolean'` | Đặt lại `true` hoặc `false` (không phân biệt hoa thường), hoặc xóa biến (mục 5.56), rồi `Restart-WebAppPool ConsentApi` (UAT chung máy: `ConsentApi-UAT`). Xem lỗi như dòng 500.30 ở trên |
 | Kiosk Windows không có nút **Điểm chỉ thay chữ ký** | Một trong các điều kiện ở mục 9b chưa đạt; kiosk không bao giờ hỏi quyền hay báo lỗi với người bệnh | Giữ biểu tượng bệnh viện 3 giây → **Dành cho nhân viên** → **Máy đọc vân tay** → **Kiểm tra**, xử lý theo câu báo ở các dòng dưới (hộp không có mục **Máy đọc vân tay**: dòng ngay dưới). Câu báo xếp theo thứ tự kiosk kiểm tra: dừng ở điều đầu tiên chưa đạt |
 | Hộp **Dành cho nhân viên** không có mục **Máy đọc vân tay** | Máy chủ chưa bật điểm chỉ (chưa đặt `Kiosk__Fingerprint__Enabled=true`), hoặc kiosk chưa tải lại cấu hình sau khi bật: mục này chỉ có khi máy chủ đã bật | Mục 5.56 bước 2 hoặc 3; đăng xuất máy kiosk rồi đăng nhập lại (hoặc tải lại trang) |
 | **Kiểm tra** báo *Chỉ dùng trên kiosk Windows* | Máy không phải Windows (máy tính bảng, điện thoại) | Điểm chỉ chỉ có trên kiosk Windows 11 (mục 9b) |
+| Máy nhân viên: hộp **Chuyển sang chế độ ký** không có dòng **Máy đọc vân tay** (quyết định 132) | Máy chủ chưa đặt `SigningMode__Fingerprint__Enabled=true` (công tắc của kiosk không bật thay được), trang chưa tải lại sau khi bật, hoặc máy không phải máy tính Windows | Mục 5.57 bước 2 hoặc 3; tải lại trang (F5) hoặc đăng nhập lại |
+| Máy nhân viên: **Kiểm tra** báo **Sẵn sàng (…)** nhưng màn hình ký không có nút **Điểm chỉ thay chữ ký** | Phiếu (hoặc một phiếu của bộ) do người đại diện ký; phiên ký mở bằng mã QR trên điện thoại của người bệnh; hoặc máy đọc chưa trả lời trong 2 giây lúc mở màn hình ký | Đúng thiết kế: ký tay. Máy đọc chậm: nhân viên đăng nhập lại để thoát chế độ ký, bấm **Kiểm tra** rồi **Bắt đầu ký** lại |
+| Máy nhân viên: **Kiểm tra** báo các câu khác (*Trình duyệt chưa được phép…*, *Trang web chưa cho phép…*, *Không kết nối được…*, *Chương trình điểm chỉ khác phiên bản*, *Chưa cắm máy đọc*…) | Như kiosk | Các dòng của kiosk bên dưới; cài lại bằng `cai-dat-diem-chi.ps1 -MayNhanVien` (mục 9c). *Trình duyệt chưa được phép…* trên máy thuộc miền: Group Policy đã xóa giá trị script ghi, xem mục 9c điểm 4 |
+| Màn hình ký báo *Phiên ký này không dùng được điểm chỉ. Vui lòng ký tay.* | Máy chủ vừa tắt điểm chỉ ở chế độ ký trong lúc phiên ký đang mở | Người bệnh ký tay; bật lại theo mục 5.57 nếu tắt nhầm |
 | **Kiểm tra** báo *Trình duyệt chưa được phép kết nối máy đọc (cần chính sách trình duyệt)* | Chính sách `LoopbackNetworkAllowedForUrls` chưa có đúng địa chỉ trang đang mở; trình duyệt chưa đọc lại chính sách; trình duyệt dưới bản 146; hoặc trang mở bằng địa chỉ khác `-DiaChiKiosk` (ví dụ địa chỉ IP, UAT thay Prod) | Mở `chrome://policy` (hoặc `edge://policy`) → *Reload policies*, xem `LoopbackNetworkAllowedForUrls`; mở trang kiosk đúng địa chỉ đã cài, hoặc chạy lại script với `-DiaChiKiosk` đúng; cập nhật trình duyệt |
 | **Kiểm tra** báo *Trang web chưa cho phép kết nối máy đọc (CSP trên máy chủ)* | Header CSP của site giao diện chưa có `http://127.0.0.1:18130` trong `connect-src` (máy chủ cập nhật giữ `web.config` cũ) | Sửa một lần theo mục 5.56 bước 1, kiểm tra header thật |
 | **Kiểm tra** báo *Không kết nối được chương trình điểm chỉ trên máy này* | Chương trình không chạy (tác vụ chưa chạy, thoát vì cấu hình sai, cổng bị chiếm, máy đọc treo), hoặc chương trình trả `403` vì trang mở bằng địa chỉ khác địa chỉ đã cài (`Origin` khác) | Trên kiosk (PowerShell *Run as administrator*): `Get-ScheduledTaskInfo -TaskPath '\BTH-DOP\' -TaskName 'DiemChi'` xem `LastTaskResult` (dòng dưới); `Get-NetTCPConnection -LocalPort 18130 -State Listen` phải có một dòng; xem nhật ký (dòng *Nhật ký chương trình điểm chỉ*); chạy lại script cài với đúng `-DiaChiKiosk` |

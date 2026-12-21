@@ -6,8 +6,8 @@ name: Gói triển khai IIS
 # web.config mẫu, script SQL và script cài lên môi trường UAT/Prod (cap-nhat-moi-truong.ps1, quyết định 50), script xóa dữ liệu
 # chạy thử (xoa-du-lieu-chay-thu.ps1, quyết định 52), script so sánh phiên bản đang cài với gói (xem-phien-ban.ps1, quyết định 67),
 # script dựng máy chủ ứng dụng Prod mới (dung-may-chu-prod.ps1, quyết định 99), script đổi PatientInfoApi sang đọc view trên
-# CSDL chung (doi-sang-view.ps1, quyết định 102), chương trình điểm chỉ cho kiosk Windows (KioskFingerprintHelper) và script cài
-# trên kiosk (cai-dat-diem-chi.ps1, quyết định 130); gói không có thư viện, driver nào của SecuGen.
+# CSDL chung (doi-sang-view.ps1, quyết định 102), chương trình điểm chỉ cho kiosk và máy nhân viên Windows 11 (KioskFingerprintHelper)
+# và script cài nó (cai-dat-diem-chi.ps1, quyết định 130, 132); gói không có thư viện, driver nào của SecuGen.
 # Mỗi thư mục ứng dụng có version.json (số gói = số lần chạy quy trình này, mã commit, thời điểm đóng gói). Không chứa bí mật.
 # Quyết định 83: gói không có file .exe (trình duyệt chặn tải gói 123 vì có file .exe lạ). IIS chạy "dotnet <tên>.dll" theo
 # web.config nên không cần Consent.Api.exe; cập nhật CSDL bằng script SQL thay efbundle.exe.
@@ -145,7 +145,7 @@ jobs:
             echo "ConsentApi     -> C:\\Apps\\ConsentApi      (site ConsentApi, http 127.0.0.1:5080)"
             echo "ConsentWeb     -> C:\\Apps\\ConsentWeb      (site ConsentWeb, https 443, ten mien cua phan mem)"
             echo "PatientInfoApi -> C:\\Apps\\PatientInfoApi  (site PatientInfoApi, http 127.0.0.1:5081; tuy chon, muc 5.5)"
-            echo "KioskFingerprintHelper -> kiosk Windows 11: %ProgramFiles%\\BTH-DOP\\DiemChi, tac vu \\BTH-DOP\\DiemChi (tuy chon, cai bang cai-dat-diem-chi.ps1, muc 9b; khong chep len may chu)"
+            echo "KioskFingerprintHelper -> kiosk hoac may nhan vien Windows 11: %ProgramFiles%\\BTH-DOP\\DiemChi, tac vu \\BTH-DOP\\DiemChi (tuy chon, cai bang cai-dat-diem-chi.ps1, muc 9b, 9c; khong chep len may chu)"
             echo "cap-nhat-csdl.ps1: cap nhat CSDL (chay cap-nhat-csdl.sql) bang tai khoan consent_migrator truoc khi khoi dong API (muc 4.2)"
             echo "sql\\01-create-login.sql: doi 2 mat khau mau truoc khi chay (muc 4.1)"
             echo "sql\\04-patientinfo-reader.sql: tai khoan chi doc CSDL benh vien cho PatientInfoApi (muc 5.5)"
@@ -155,7 +155,7 @@ jobs:
             echo "xem-phien-ban.ps1: so sanh phien ban dang cai tren may chu voi goi nay, chi doc (muc 5.17)"
             echo "dung-may-chu-prod.ps1: dung may chu ung dung Prod moi (IIS, ARR, Application Pool, site, bien moi truong) (muc 5.47)"
             echo "doi-sang-view.ps1: doi PatientInfoApi sang doc view tren CSDL chung, chay thu truoc, -Luu moi ghi (muc 5.49)"
-            echo "cai-dat-diem-chi.ps1: cai, go chuong trinh diem chi tren kiosk (muc 9b); may chu: sua CSP, bat Kiosk__Fingerprint__Enabled (muc 5.56). Chua co thu tra loi cua SecuGen ve giay phep SDK thi khong cai voi may doc that"
+            echo "cai-dat-diem-chi.ps1: cai, go chuong trinh diem chi tren kiosk (muc 9b) hoac tren may Windows 11 cua nhan vien (-MayNhanVien, muc 9c); may chu: sua CSP, bat Kiosk__Fingerprint__Enabled (muc 5.56), SigningMode__Fingerprint__Enabled (muc 5.57). Chua co thu tra loi cua SecuGen ve giay phep SDK thi khong cai voi may doc that tren bat ky may nao"
             echo "Huong dan day du: docs/trien-khai.md, muc 5"
           } > "$OUT/PHIEN-BAN.txt"
 

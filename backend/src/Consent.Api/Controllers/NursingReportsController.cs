@@ -2,6 +2,7 @@ using Consent.Api.Authorization;
 using Consent.Api.Infrastructure;
 using Consent.Application.NursingReports;
 using Consent.Domain.Authorization;
+using Consent.Domain.NursingReports;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -18,9 +19,14 @@ namespace Consent.Api.Controllers;
 public sealed class NursingReportsController(
     NursingReportService reports, NursingSummaryService summaries, NursingDashboardService dashboard) : ControllerBase
 {
-    /// <summary>Mẫu báo cáo khoa (mục, dòng, phần tick) để dựng màn hình nhập.</summary>
+    /// <summary>
+    /// Mẫu báo cáo khoa (mục, dòng, phần tick) để dựng màn hình nhập. <paramref name="kind"/>: mẫu của loại khoa nào (quyết
+    /// định 131; bỏ trống là mẫu Lâm sàng; tên hay số không có trong <see cref="NursingReportFormKind"/> bị từ chối ngay khi đọc
+    /// tham số, mã 400). Không trả danh sách khoa.
+    /// </summary>
     [HttpGet("form")]
-    public NursingReportFormDto GetForm() => NursingReportService.Form;
+    public NursingReportFormDto GetForm([FromQuery] NursingReportFormKind? kind = null) =>
+        NursingReportService.FormFor(kind ?? NursingReportFormKind.Clinical);
 
     /// <summary>
     /// Báo cáo của khoa trong ngày (bỏ trống <paramref name="departmentId"/> là khoa của người dùng). Chưa có thì trả mẫu

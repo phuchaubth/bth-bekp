@@ -377,7 +377,8 @@ function OccupancyCard({ data }: { data: NursingDashboard }) {
                 </div>
                 <span style={{ width: 128, flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: 13 }}>
                   {percent === null ? (
-                    <Typography.Text type="secondary">Chưa gửi</Typography.Text>
+                    // Khoa đã gửi nhưng báo cáo không có Số NB hiện tại (mẫu Khám bệnh, quyết định 131): để "—", không ghi "Chưa gửi".
+                    <Typography.Text type="secondary">{department.submitted ? '—' : 'Chưa gửi'}</Typography.Text>
                   ) : (
                     <>
                       {percent > 100 && <WarningFilled style={{ color: WARNING, marginRight: 4 }} aria-label="Vượt số giường" />}

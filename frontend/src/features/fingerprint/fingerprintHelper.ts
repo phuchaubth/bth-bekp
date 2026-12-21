@@ -1,11 +1,12 @@
+import { abortWith } from '../../utils/abort'
+import { isPhoneOrTablet } from '../../utils/device'
 import { FINGERPRINT_HELPER_CONTRACT, FINGERPRINT_HELPER_ORIGIN } from './fingerprintOrigin'
-import { isPhoneOrTablet } from './kioskKeyboard'
-import { abortWith } from './kioskSession'
 
 /*
- * Gọi chương trình điểm chỉ chạy trên chính máy kiosk (quyết định 130). Chỉ dùng fetch trực tiếp tới 127.0.0.1, không dùng
- * apiRequest: không gửi cookie, token đăng nhập hay địa chỉ trang. Chương trình điểm chỉ chỉ nhận đúng Host 127.0.0.1:18130
- * và đúng địa chỉ trang kiosk (Origin); sai thì trả 403 không kèm CORS, trình duyệt thấy như lỗi mạng.
+ * Gọi chương trình điểm chỉ chạy trên chính máy đang mở trang: kiosk Windows (quyết định 130) hoặc máy tính Windows của nhân viên
+ * ở chế độ ký (quyết định 132). Chỉ dùng fetch trực tiếp tới 127.0.0.1, không dùng apiRequest: không gửi cookie, token đăng nhập
+ * hay địa chỉ trang. Chương trình điểm chỉ chỉ nhận đúng Host 127.0.0.1:18130 và đúng địa chỉ trang (Origin) đã cài cho máy đó;
+ * sai thì trả 403 không kèm CORS, trình duyệt thấy như lỗi mạng.
  */
 
 /** Chờ trạng thái máy đọc tối đa 2 giây: chậm hơn thì coi như máy này không điểm chỉ được, màn hình ký giữ như cũ. */
@@ -190,9 +191,9 @@ export async function captureFingerprint(signal?: AbortSignal): Promise<{ image:
 }
 
 /**
- * Trình duyệt đã cho trang này kết nối tới máy kiosk (127.0.0.1) chưa, mà không hỏi người dùng. Chrome, Edge từ bản 146 gọi quyền
- * này là `loopback-network`; bản cũ hơn không biết tên đó (báo lỗi) mà dùng `local-network-access`. Chỉ khi chính sách trình
- * duyệt đã cho phép (`granted`) mới gọi chương trình điểm chỉ, để người bệnh không bao giờ gặp hộp hỏi quyền.
+ * Trình duyệt đã cho trang này kết nối tới chính máy đang mở trang (127.0.0.1) chưa, mà không hỏi người dùng. Chrome, Edge từ bản
+ * 146 gọi quyền này là `loopback-network`; bản cũ hơn không biết tên đó (báo lỗi) mà dùng `local-network-access`. Chỉ khi chính
+ * sách trình duyệt đã cho phép (`granted`) mới gọi chương trình điểm chỉ, để người bệnh không bao giờ gặp hộp hỏi quyền.
  */
 export async function helperPermissionGranted(): Promise<boolean> {
   if (typeof navigator === 'undefined' || typeof navigator.permissions?.query !== 'function') {
@@ -211,7 +212,7 @@ export async function helperPermissionGranted(): Promise<boolean> {
   return status.state === 'granted'
 }
 
-/** Máy tính Windows (kiosk), không phải điện thoại hay máy tính bảng. */
+/** Máy tính Windows (kiosk, máy tính của nhân viên), không phải điện thoại hay máy tính bảng. */
 export function isWindowsDesktop(userAgent: string = navigator.userAgent): boolean {
   return /Windows NT/.test(userAgent) && !isPhoneOrTablet(userAgent)
 }
@@ -233,10 +234,10 @@ export type FingerprintGate = { ok: true; readerModel: string } | { ok: false; r
 const CSP_EVENT_WAIT_MS = 150
 
 /**
- * Máy này điểm chỉ được không (quyết định 130), kiểm tra lần lượt và dừng ở điều đầu tiên chưa đạt: máy chủ đã bật, máy là kiosk
- * Windows, trình duyệt đã được phép kết nối máy kiosk, chương trình điểm chỉ trả lời trong 2 giây đúng giao kèo và máy đọc sẵn
- * sàng. Chưa đạt điều nào thì không gọi tới chương trình điểm chỉ. `detectCsp` (nút "Kiểm tra" của nhân viên): phân biệt CSP của
- * trang chặn yêu cầu với không kết nối được.
+ * Máy này điểm chỉ được không (quyết định 130, 132), kiểm tra lần lượt và dừng ở điều đầu tiên chưa đạt: máy chủ đã bật, máy là
+ * máy tính Windows, trình duyệt đã được phép kết nối chính máy này, chương trình điểm chỉ trả lời trong 2 giây đúng giao kèo và
+ * máy đọc sẵn sàng. Chưa đạt điều nào thì không gọi tới chương trình điểm chỉ. `detectCsp` (nút "Kiểm tra" của nhân viên): phân
+ * biệt CSP của trang chặn yêu cầu với không kết nối được.
  */
 export async function checkFingerprintGate(
   enabled: boolean,
@@ -304,7 +305,7 @@ export const READER_NOT_READY_MESSAGE = 'Máy đọc vân tay chưa sẵn sàng.
 
 /**
  * Câu báo người bệnh khi lấy dấu không được. `fatal`: máy đọc hay chương trình điểm chỉ không dùng được (rút máy đọc, chưa cài
- * thư viện, mất kết nối, trả lời sai giao kèo), kiosk quay về ký tay và không mời điểm chỉ nữa trong lượt này.
+ * thư viện, mất kết nối, trả lời sai giao kèo), màn hình ký quay về ký tay và không mời điểm chỉ nữa trong lượt (phiên ký) này.
  */
 export function captureFailure(code: HelperErrorCode): { message: string; fatal: boolean } {
   switch (code) {

@@ -7,7 +7,7 @@ import { nursingKeys, nursingReportsApi, useNursingReport, useNursingReportForm 
 import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { NursingReportFields, PdfModal, ReportStatus } from './NursingReportFields'
-import type { NursingReportFormValues } from './nursingReportUtils'
+import { formKindOf, type NursingReportFormValues } from './nursingReportUtils'
 
 /**
  * Khoa đang xem báo cáo trên Dashboard (bấm mã khoa ở mục A của bảng tổng hợp hoặc ở bảng theo khoa), kèm ngày của bảng đã bấm:
@@ -41,7 +41,7 @@ export function DepartmentCodeLink({ code, name, onClick }: { code: string; name
 /**
  * Báo cáo của một khoa trong một ngày (chỉ đọc): in PDF, Phòng Điều dưỡng trả lại khoa để sửa khi cần. Mở từ bảng tổng hợp và
  * bảng theo khoa của Dashboard (quyết định 55, 58); nút "Trả lại khoa" chỉ có khi máy chủ cho phép (báo cáo đã gửi, người dùng có
- * quyền quản lý).
+ * quyền quản lý). Báo cáo hiện theo mẫu của chính nó (quyết định 131), kể cả khi mẫu của khoa đã đổi sau đó.
  */
 export function DepartmentReportDrawer({
   departmentId,
@@ -54,8 +54,9 @@ export function DepartmentReportDrawer({
   reportDate: string
   onClose: () => void
 }) {
-  const definition = useNursingReportForm()
   const report = useNursingReport(reportDate, departmentId)
+  // Trong lúc chờ báo cáo thì tải sẵn mẫu Lâm sàng (đa số khoa dùng); báo cáo dùng mẫu khác thì tải mẫu đó.
+  const definition = useNursingReportForm(formKindOf(report.data))
   const [form] = Form.useForm<NursingReportFormValues>()
   const [pdfOpen, setPdfOpen] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)

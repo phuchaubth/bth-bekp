@@ -74,6 +74,9 @@ internal sealed class AppTestContext
     /// <summary>Công tắc điểm chỉ trên kiosk (quyết định 130): mặc định tắt như máy chủ thật.</summary>
     public KioskFingerprintOptions KioskFingerprint { get; } = new();
 
+    /// <summary>Công tắc điểm chỉ ở chế độ ký trên máy của nhân viên (quyết định 132): mặc định tắt như máy chủ thật.</summary>
+    public SigningModeFingerprintOptions SigningFingerprint { get; } = new();
+
     /// <summary>Danh mục khoa/phòng của HIS (quyết định 42): mặc định chưa kết nối, khoa/phòng thêm, sửa trong phần mềm.</summary>
     public StubDepartmentSource DepartmentSource { get; } = new();
 
@@ -305,7 +308,8 @@ internal sealed class AppTestContext
         new FakeRequestContext(),
         new PatientSignatureRequestValidator(),
         new RevokeConsentFormRequestValidator(),
-        CreateConsentEncounterService());
+        CreateConsentEncounterService(),
+        Microsoft.Extensions.Options.Options.Create(SigningFingerprint));
 
     public RemoteSigningService CreateRemoteSigningService() => new(
         CreateConsentFormService(),

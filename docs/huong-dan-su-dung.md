@@ -593,6 +593,7 @@ Lưu ý:
 - Phiên ký có thời hạn (mặc định 30 phút). Nếu tải lại trang hoặc phiên hết hạn, màn hình báo *"Không có phiên ký đang mở"* hoặc *"Phiên ký đã kết thúc"*. Bấm **Đăng nhập**, mở lại phiếu và bấm **Ký trên điện thoại** (hoặc **Ký cả bộ trên điện thoại**) lần nữa.
 - Bộ phiếu chỉ ký chung được khi các phiếu chờ ký **cùng một người ký** (cùng là người bệnh tự ký, hoặc cùng một người đại diện). Nếu khác nhau, thanh bộ phiếu báo không ký chung được. Hãy trả phiếu về nháp để chọn cùng người ký, hoặc ký riêng từng phiếu bằng nút **Ký trên điện thoại**.
 - Phiếu còn nháp không có trong phiên ký của cả bộ. Thanh bộ phiếu nhắc *"Còn … phiếu nháp chưa trình ký…"*.
+- **Máy tính Windows có máy đọc vân tay** (quyết định 132; chỉ khi bộ phận CNTT đã bật và đã cài máy đọc cho máy đó): hộp **Chuyển sang chế độ ký** (và hộp **Ký cả bộ trên điện thoại**) có thêm dòng **Máy đọc vân tay**. Bấm **Kiểm tra** để biết máy đọc dùng được chưa: **Sẵn sàng (…)** là được; câu khác thì báo bộ phận CNTT. Kiểm tra không lấy dấu vân tay. Máy đọc chưa sẵn sàng vẫn bấm **Bắt đầu ký** được, người bệnh ký tay. Người bệnh điểm chỉ thế nào: mục 3.1. Lau mặt kính máy đọc giữa hai người bệnh theo quy định của khoa kiểm soát nhiễm khuẩn.
 
 #### Cách 2: người bệnh ký trên điện thoại của mình (mã QR)
 
@@ -867,6 +868,18 @@ Khi người đại diện ký thay, dòng **Người ký** ghi rõ *"…, ký t
 
 *Hình 3.4. Trái: phiếu lẻ, nội dung chỉ đọc ở trên. Phải: người đại diện ký thay cho người bệnh là trẻ em.*
 
+**Điểm chỉ thay chữ ký trên máy tính của bệnh viện** (quyết định 132)
+
+Khi nhân viên mở chế độ ký trên máy tính Windows có máy đọc vân tay, dưới khung ký có thêm nút **Điểm chỉ thay chữ ký**. Nút chỉ có khi **chính người bệnh ký** (phiếu do người đại diện ký thì ký tay) và máy đọc sẵn sàng; không có nút thì ký tay như thường. Ký trên điện thoại (của bệnh viện hoặc của người bệnh qua mã QR) không điểm chỉ được.
+
+Người bệnh không ký được, hoặc quen điểm chỉ, chạm nút này (nét đã ký trong khung bị bỏ) rồi làm như ở kiosk (mục 3.2, *Điểm chỉ thay chữ ký*):
+
+1. Đọc màn hình **Đồng ý lấy dấu vân tay để điểm chỉ**, chạm **Tôi đồng ý**. Không muốn điểm chỉ thì chạm **Ký tay thay**.
+2. Đặt ngón tay ghi trên màn hình (mặc định **ngón trỏ phải**) lên mặt kính máy đọc, chạm **Lấy dấu**. Chưa rõ thì **Lấy lại**; muốn ngón khác thì **Dùng ngón khác**.
+3. Chọn đồng ý hoặc không đồng ý, lời xác nhận (nếu phiếu có) như khi ký tay, rồi chạm **Xác nhận bằng điểm chỉ** (bộ phiếu: **Xác nhận bằng điểm chỉ cho cả … phiếu**).
+
+Màn hình báo *"Phiên ký này không dùng được điểm chỉ. Vui lòng ký tay."*, *"Chỉ người bệnh tự ký mới điểm chỉ được…"*, *"Nội dung đồng ý đã thay đổi. Vui lòng ký tay."* hoặc *"Máy đọc vân tay chưa sẵn sàng. Vui lòng ký tay."* thì màn hình tự quay về khung ký tay: người bệnh ký tên như thường. Phiếu in và trang chi tiết phiếu ghi như điểm chỉ tại kiosk.
+
 ### 3.2. Tự làm phiếu tại kiosk
 
 Máy kiosk là màn hình cảm ứng 32 inch đặt dọc, có máy quét mã QR gắn bên dưới, camera, hoặc cả hai. Kiosk cũng chạy trên máy tính bảng hoặc điện thoại; khi đó người bệnh gõ bằng bàn phím của máy (xem **Kiosk trên máy tính bảng, điện thoại** bên dưới). Người bệnh làm 3 bước: **Nhận diện**, **Trả lời**, **Ký tên**. Thanh bước ở đầu màn hình cho biết đang ở bước nào.
@@ -942,7 +955,7 @@ Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
 2. Màn hình **Điểm chỉ cho các phiếu**: chọn lời xác nhận như khi ký tay. Đặt ngón tay ghi trên màn hình (mặc định **ngón trỏ phải**) lên mặt kính của máy đọc rồi chạm **Lấy dấu**; máy chờ ngón tay tối đa 15 giây (*Đang chờ ngón tay…*). Dấu vân tay hiện trên màn hình để xem lại; chưa rõ thì chạm **Lấy lại**. Muốn dùng ngón khác: chạm **Dùng ngón khác**, chọn ngón ở **Tay phải** hoặc **Tay trái** (cái, trỏ, giữa, áp út, út); đổi ngón thì dấu vừa lấy bị bỏ, lấy dấu lại.
 3. Chạm **Xác nhận bằng điểm chỉ cho cả … phiếu** (một phiếu thì nút là **Xác nhận bằng điểm chỉ**). Trước khi xác nhận, lúc nào cũng chạm được **Ký tay thay** để quay về ký tên.
 
-Phiếu in ra có ảnh dấu vân tay (màu xám) trong ô ký; dưới họ tên ghi *Điểm chỉ (ngón trỏ phải)* (hoặc ngón đã dùng) và giờ; bộ nhiều phiếu ghi *Điểm chỉ chung một lần cho … phiếu*. Trang chi tiết phiếu ghi *điểm chỉ tại kiosk (ngón trỏ phải)*. Dấu vân tay chỉ để in vào phiếu, không dùng để nhận dạng người bệnh: nhân viên vẫn đối chiếu giấy tờ khi xác nhận như phiếu ký tay.
+Phiếu in ra có ảnh dấu vân tay (màu xám) trong ô ký; dưới họ tên ghi *Điểm chỉ (ngón trỏ phải)* (hoặc ngón đã dùng) và giờ; bộ nhiều phiếu ghi *Điểm chỉ chung một lần cho … phiếu*. Trang chi tiết phiếu ghi *điểm chỉ (ngón trỏ phải)*. Dấu vân tay chỉ để in vào phiếu, không dùng để nhận dạng người bệnh: nhân viên vẫn đối chiếu giấy tờ khi xác nhận như phiếu ký tay.
 
 Màn hình báo **Ông/bà đã ký xong … phiếu** và mời đến **quầy tiếp đón** để nhân viên kiểm tra và xác nhận. Màn hình hiện tên người bệnh, mã y tế (nếu có) và số phiếu. Sau 15 giây, máy tự về trang đầu và xóa thông tin khỏi màn hình. Muốn thay đổi nội dung, người bệnh báo nhân viên tại quầy.
 
@@ -1656,6 +1669,10 @@ Mỗi khoa lập một **Báo cáo công tác điều dưỡng** mỗi ngày the
 
 Lưu ý:
 
+- **Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu riêng** (quyết định 131), theo mẫu giấy của khoa; Phòng Điều dưỡng chọn mẫu cho khoa ở mục 9.4. Các khoa khác dùng mẫu như các bước trên.
+  - **Mẫu Điều trị ban ngày:** như mẫu chung, thêm bốn dòng con dưới **NB còn sau 16h00** (TT, TM, HTL, Rút máu). Dòng **NB còn sau 16h00** tự cộng bốn dòng con; số tổng thực tế khác thì gõ thẳng vào ô đó, phần mềm giữ số bạn gõ (xóa ô đi thì lại tự cộng). Dòng truyền hóa chất ghi **NB tiêm truyền hóa chất**.
+  - **Mẫu Khám bệnh:** gồm các mục I, II, III, V của mẫu giấy Khoa Khám bệnh (không có ca 1, ca 2; không có mục IV, VI). Mục III có **TSNB đến khám**, **NB còn sau 15h30** và hai bảng theo khoa: **Số lượng BN chờ nhập viện**, **Số lượng người bệnh chưa có giường**; mỗi khoa một dòng, khoa không có thì để trống. Danh sách khoa trong bảng do Phòng Điều dưỡng chọn (mục 9.4). Các số này chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
+  - Trang báo *"Mẫu báo cáo của khoa vừa được đổi. Vui lòng tải lại trang rồi nhập lại."*: Phòng Điều dưỡng vừa đổi mẫu của khoa; tải lại trang (F5) rồi nhập theo mẫu mới. Báo cáo đã lưu giữ mẫu lúc lập.
 - Cần sửa báo cáo đã gửi: đề nghị Phòng Điều dưỡng **trả lại khoa** (mục 9.3). Khi được trả lại, trang báo cáo hiện khung ghi ai trả lại và lý do. Sửa rồi bấm **Gửi báo cáo** lại.
 - Dưới báo cáo có thẻ **Số liệu HIS khoa nhập khi HIS lỗi**. Chỉ nhập khi HIS lỗi (mục 9.5).
 - Trang báo **Khoa chưa có trong danh sách khoa báo cáo điều dưỡng**: liên hệ Phòng Điều dưỡng để được thêm vào danh sách (mục 9.4). Trong lúc chờ, bạn chỉ xem được, không lưu được.
@@ -1734,6 +1751,9 @@ Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không cò
    *Hình 9.12. Các khoa được tick đứng đầu, theo thứ tự in ở mục A. Khoa HSTC để trống tên viết tắt nên bảng tổng hợp in mã khoa. Khoa chưa được tick thì chưa lập được báo cáo và không có dòng trên bảng tổng hợp.*
 
 5. Kéo xuống phần **Khoa nhập số liệu HIS khi HIS lỗi**. Với mỗi chỉ số mục B, D, chọn khoa có nhiệm vụ nhập. Ví dụ: **TSNB đến khám** giao Khoa Khám bệnh; **TS X-quang**, **TS CT Scan** giao Khoa Chẩn đoán hình ảnh. Để trống là chưa giao.
+   **Mẫu báo cáo của khoa** (quyết định 131), hai cột cuối của bảng khoa, chỉ có ở khoa đã tick:
+   - Cột **Mẫu báo cáo**: **Lâm sàng** (mẫu chung, mặc định), **Khám bệnh** hoặc **Điều trị ban ngày**. Đổi mẫu chỉ áp dụng cho báo cáo lập sau đó; báo cáo đã lưu (kể cả bản nháp) giữ mẫu cũ, nên đổi trước giờ khoa lập báo cáo.
+   - Cột **Bảng của KB**: tick các khoa có dòng trong hai bảng **Số lượng BN chờ nhập viện**, **Số lượng người bệnh chưa có giường** của mẫu Khám bệnh. Dòng in tên viết tắt của khoa (để trống thì in mã khoa), theo thứ tự ở bước 3. Khoa dùng mẫu Khám bệnh không tick được.
 6. Bấm **Lưu**.
 
    ![Phần giao khoa nhập số liệu HIS](huong-dan-su-dung/dd-09b-giao-khoa-nhap-his.png)

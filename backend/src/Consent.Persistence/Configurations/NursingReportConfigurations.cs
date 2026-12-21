@@ -41,6 +41,9 @@ internal sealed class NursingReportDepartmentConfiguration : IEntityTypeConfigur
         builder.Property(d => d.Id).ValueGeneratedNever();
         builder.HasOne<Department>().WithMany().HasForeignKey(d => d.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(d => d.DepartmentId).IsUnique();
+        // Mẫu báo cáo của khoa và khoa có trong bảng của mẫu Khám bệnh (quyết định 131); khoa cài từ trước là mẫu Lâm sàng.
+        builder.Property(d => d.FormKind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(NursingReportFormKind.Clinical);
+        builder.Property(d => d.ListedInOutpatientTables).HasDefaultValue(false);
         builder.HasRowVersion();
     }
 }
