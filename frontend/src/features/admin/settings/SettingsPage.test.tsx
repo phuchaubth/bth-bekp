@@ -313,6 +313,35 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
     ])
   })
 
+  it('nhập liệu bằng giọng nói (quyết định 136): mặc định tắt, có cảnh báo âm thanh; bật thì nút micro có ngay trên máy này', async () => {
+    let enabled = false
+    setMicrophone()
+    const { calls } = mockApi({
+      ...routes,
+      'GET /api/v1/settings/dictation': () => ({ enabled, updatedAtUtc: null }),
+      'GET /api/v1/features/dictation': () => ({ enabled }),
+      'PUT /api/v1/settings/dictation': (call) => {
+        enabled = (call.body as { enabled: boolean }).enabled
+        return { enabled, updatedAtUtc: '2026-12-22T03:00:00Z' }
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const toggle = await screen.findByRole('switch', { name: 'Cho nhập liệu bằng giọng nói' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/có thể đi qua dịch vụ của hãng trình duyệt/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Tên bệnh viện'))
+    expect(screen.queryByRole('button', { name: /giọng nói/ })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByText('Đã bật nhập liệu bằng giọng nói.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/dictation')?.body).toEqual({ enabled: true })
+    await user.click(screen.getByLabelText('Tên bệnh viện'))
+    expect(await screen.findByRole('button', { name: 'Nhập bằng giọng nói (tiếng Việt)' })).toBeEnabled()
+    clearMicrophone()
+  })
+
   it('chưa cấu hình API thông tin người bệnh: công tắc bị khóa, có hướng dẫn', async () => {
     mockApi({ ...routes, 'GET /api/v1/settings/encounters': { enabled: false, available: false, updatedAtUtc: null } })
     renderApp('/quan-tri/cau-hinh')
@@ -352,3 +381,22 @@ describe('Kế thừa phiếu lần trước (quyết định 27)', () => {
     expect(screen.getByText(/Đổi lần cuối/)).toBeInTheDocument()
   })
 })
+
+/** Trình duyệt giả có nhận giọng nói và có một micro (jsdom không có). */
+function setMicrophone() {
+  class Recognizer {
+    start() {}
+    stop() {}
+    abort() {}
+  }
+  Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, writable: true, value: Recognizer })
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { enumerateDevices: async () => [{ kind: 'audioinput' }], addEventListener() {}, removeEventListener() {} },
+  })
+}
+
+function clearMicrophone() {
+  Reflect.deleteProperty(window, 'webkitSpeechRecognition')
+  Reflect.deleteProperty(navigator, 'mediaDevices')
+}

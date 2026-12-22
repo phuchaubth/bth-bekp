@@ -366,6 +366,32 @@ Bệnh viện có thể giới hạn: **nhân viên chỉ dùng được phần 
 
 Sau khi quản trị duyệt: **đúng tài khoản của bạn** dùng được trên **đúng địa chỉ máy đã gửi**, tới hết thời hạn quản trị chọn (từ 8 giờ tới 30 ngày). Mạng di động (4G), Wi-Fi nhà riêng có thể đổi địa chỉ: bị chặn lại thì gửi yêu cầu mới. Phần mềm trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai; gửi sai mật khẩu ở đây không làm khóa tài khoản. Địa chỉ được duyệt không thành mạng của bệnh viện: không điểm danh được từ đó. Cần dùng từ ngoài thường xuyên thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện**.
 
+### 1.11. Nhập bằng giọng nói (tiếng Việt)
+
+Khi quản trị đã bật (mục **Cấu hình hệ thống**), bạn đọc tiếng Việt để điền vào các ô nhập chữ thay cho gõ phím (quyết định 136).
+
+1. Đặt con trỏ vào ô muốn nhập (ô ghi chú, hướng xử trí, nội dung…). Nút **micro** tròn hiện ở góc dưới bên phải màn hình.
+2. Bấm nút micro. Lần đầu trình duyệt hỏi quyền dùng micro: chọn **Cho phép**. Nút chuyển màu đỏ là đang nghe.
+3. Đọc rõ, từng câu. Hết mỗi câu, chữ được điền vào **vị trí con trỏ** của ô; phần mềm nghe tiếp câu sau.
+4. Bấm nút lần nữa để dừng. Bấm sang ô khác, hoặc im lặng một lúc, phần mềm cũng tự dừng.
+5. **Đọc lại và sửa** trước khi lưu: tên thuốc, thuật ngữ, số liệu có thể bị nhận sai.
+
+Phần mềm **tự kiểm tra máy đang dùng**. Nút micro bị khóa (màu xám, có dấu gạch) thì đưa chuột hoặc chạm vào nút để xem lý do:
+
+| Lý do | Cách xử lý |
+|---|---|
+| Không tìm thấy micro trên máy này | Cắm micro hoặc tai nghe có micro; nút tự dùng được, không phải tải lại trang |
+| Trình duyệt đang chặn micro | Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép **Micro**, rồi tải lại trang |
+| Trình duyệt này không nhận giọng nói | Dùng Chrome, Edge hoặc Safari (Firefox chưa có) |
+| Máy chủ web chưa cho phép dùng micro | Báo phòng CNTT (tài liệu triển khai, mục 5.60) |
+
+Lưu ý:
+
+- Nút micro không hiện ở ô mật khẩu, ô số, ô ngày, ô chọn trong danh sách, và không có ở kiosk người bệnh.
+- Việc nhận giọng nói do **trình duyệt** làm, thường qua dịch vụ của hãng trình duyệt (Google, Apple, Microsoft), nên máy cần Internet. Phần mềm không ghi âm, không lưu âm thanh. **Hạn chế đọc họ tên, mã người bệnh**; các thông tin đó nên gõ tay hoặc lấy từ HIS.
+- Không thấy nút micro ở ô nào cả: quản trị chưa bật, hoặc vừa bật thì tải lại trang.
+- Trên điện thoại, nút micro của **bàn phím** vẫn dùng được như trước, không phụ thuộc chức năng này.
+
 ---
 
 <a id="nhan-vien"></a>
@@ -1477,6 +1503,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 *Hình 8.8. **Khung chữ ký** (chưa có khung) và **Kiosk người bệnh tự làm phiếu** với ba mẫu theo thứ tự làm.*
 
 **Gắn phiếu với lượt tiếp nhận (HIS).** Bật công tắc **Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu**: người ký hoàn tất phải chọn lượt tiếp nhận (mục 2.11). Có hiệu lực ngay, không cần khởi động lại.
+
+**Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 
 - Công tắc chỉ bật được khi phòng CNTT đã cấu hình kết nối hệ thống thông tin người bệnh. Chưa cấu hình thì công tắc bị mờ và có khung thông báo.
 - **HIS lỗi thì tắt** để nhân viên hoàn tất phiếu tiếp (phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận). HIS ổn định thì bật lại.

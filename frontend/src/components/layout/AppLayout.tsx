@@ -16,6 +16,7 @@ import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner
 import { HELP_PATH, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
+import { DictationButton } from '../dictation/DictationButton'
 import { ScreenWatermark } from './ScreenWatermark'
 import { Sidebar } from './Sidebar'
 import { usePushMessages } from './usePushMessages'
@@ -252,6 +253,8 @@ export function AppLayout() {
       </Layout>
       {/* Quyết định 115: watermark người đang đăng nhập và giờ hiện tại trên mọi trang có menu. */}
       <ScreenWatermark />
+      {/* Quyết định 136: nút micro nhập bằng giọng nói cho ô nhập chữ đang gõ (quản trị bật mới có). */}
+      <DictationButton />
     </Layout>
   )
 }

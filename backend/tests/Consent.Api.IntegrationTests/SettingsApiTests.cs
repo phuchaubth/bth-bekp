@@ -92,6 +92,41 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DictationSwitch_IsOffByDefault_OnlyAdministratorsChangeIt_EveryoneSeesItInFeatures()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+
+        var (getStatus, current) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/dictation", admin);
+        var (_, before) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/dictation", nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", nurse, new { enabled = true });
+        var (onStatus, on) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", admin, new { enabled = true });
+        var (_, after) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+        var (offStatus, off) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", admin, new { enabled = false });
+        var (_, afterOff) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+
+        Assert.Equal(HttpStatusCode.OK, getStatus);
+        Assert.False(current.GetProperty("enabled").GetBoolean());
+        Assert.False(before.GetProperty("enabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.OK, onStatus);
+        Assert.True(on.GetProperty("enabled").GetBoolean());
+        Assert.True(after.GetProperty("enabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, offStatus);
+        Assert.False(off.GetProperty("enabled").GetBoolean());
+        Assert.False(afterOff.GetProperty("enabled").GetBoolean());
+
+        // Bật rồi tắt đều vào nhật ký.
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var audit = new SqlCommand(
+            "SELECT COUNT(*) FROM AuditLogs WHERE EntityType = 'SystemSetting' AND UserName = 'admin'", connection);
+        Assert.Equal(2, (int)(await audit.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
     public async Task Logo_IsManagedByAdministrators_ServedAsImage_AndPrintedOnPdfs()
     {
         var admin = await _client.LoginAsAdministratorAsync();

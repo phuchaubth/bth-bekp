@@ -90,6 +90,12 @@ public static class SettingKeys
     public const string EncountersEnabled = "Encounters.Enabled";
 
     /// <summary>
+    /// Nhập liệu bằng giọng nói tiếng Việt (quyết định 136): <c>true</c> hoặc <c>false</c>. Quản trị bật/tắt ở màn hình Cấu hình
+    /// hệ thống; chưa đặt là tắt.
+    /// </summary>
+    public const string DictationEnabled = "Dictation.Enabled";
+
+    /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
     /// </summary>
@@ -210,6 +216,7 @@ public static class SettingKeys
         new HashSet<string>(
             [
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
+                DictationEnabled,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

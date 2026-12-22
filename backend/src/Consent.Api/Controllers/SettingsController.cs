@@ -16,6 +16,7 @@ public sealed class SettingsController(
     SettingsService settings,
     KioskSettingsService kioskSettings,
     EncounterSettingsService encounterSettings,
+    DictationSettingsService dictationSettings,
     FormInheritanceService formInheritance,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
@@ -90,6 +91,17 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateEncounters(UpdateEncounterSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await encounterSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Nhập liệu bằng giọng nói tiếng Việt (quyết định 136): đang bật hay tắt. Mặc định tắt.</summary>
+    [HttpGet("dictation")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<DictationSettingsDto> GetDictation(CancellationToken cancellationToken) => dictationSettings.GetAsync(cancellationToken);
+
+    /// <summary>Bật/tắt nhập liệu bằng giọng nói; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang.</summary>
+    [HttpPut("dictation")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateDictation(UpdateDictationSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await dictationSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Các mẫu người bệnh tự làm trên kiosk (quyết định 24), theo thứ tự làm.</summary>
     [HttpGet("kiosk")]

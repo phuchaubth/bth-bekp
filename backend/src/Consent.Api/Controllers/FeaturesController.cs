@@ -1,6 +1,7 @@
 using Consent.Api.Infrastructure;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
+using Consent.Application.Settings;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -10,7 +11,6 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/features")]
 [Produces("application/json")]
-[AllowSampleUnit]
 public sealed class FeaturesController(
     IHisGateway his,
     IPatientSource patientSource,
@@ -19,6 +19,7 @@ public sealed class FeaturesController(
 {
     // Ký số SmartCA tạm hoãn (chưa tích hợp); khi tích hợp, cờ này sẽ lấy từ cấu hình như HIS.
     [HttpGet]
+    [AllowSampleUnit]
     public FeaturesResponse Get() =>
         new(
             his.IsEnabled,
@@ -26,7 +27,19 @@ public sealed class FeaturesController(
             PatientSource: patientSource.IsEnabled,
             DepartmentsFromHis: departmentSource.IsEnabled,
             SigningFingerprint: signingFingerprint.Value.Enabled);
+
+    /// <summary>
+    /// Quản trị đã bật nhập liệu bằng giọng nói tiếng Việt chưa (quyết định 136; mặc định tắt). Tách khỏi <see cref="Get"/> vì đọc
+    /// cấu hình trong CSDL, đổi được lúc đang chạy.
+    /// Tài khoản đơn vị gửi mẫu (bên ngoài bệnh viện) không gọi được: nhập bằng giọng nói chỉ dành cho nhân viên.
+    /// </summary>
+    [HttpGet("dictation")]
+    public async Task<DictationFeatureResponse> GetDictation(
+        [FromServices] DictationSettingsService dictation, CancellationToken cancellationToken) =>
+        new(await dictation.IsEnabledAsync(cancellationToken).ConfigureAwait(false));
 }
+
+public sealed record DictationFeatureResponse(bool Enabled);
 
 /// <param name="His">Đã kết nối HIS: tra cứu khi quét CCCD và đối chiếu khi lưu hồ sơ.</param>
 /// <param name="SmartCa">Đã tích hợp ký số VNPT SmartCA.</param>

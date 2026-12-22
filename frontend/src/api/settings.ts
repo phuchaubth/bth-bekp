@@ -57,6 +57,7 @@ export const settingsApi = {
 export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
+  dictation: ['settings', 'dictation'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
   networkAccess: ['settings', 'network-access'] as const,
   remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
@@ -99,6 +100,22 @@ export const encounterSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<EncounterSettings>('/api/v1/settings/encounters', { signal }),
   update: (enabled: boolean) =>
     apiRequest<EncounterSettings>('/api/v1/settings/encounters', { method: 'PUT', body: { enabled } }),
+}
+
+export interface DictationSettings {
+  /** Đang cho nhập liệu bằng giọng nói (quyết định 136; mặc định tắt). */
+  enabled: boolean
+  updatedAtUtc: string | null
+}
+
+export const dictationSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<DictationSettings>('/api/v1/settings/dictation', { signal }),
+  update: (enabled: boolean) =>
+    apiRequest<DictationSettings>('/api/v1/settings/dictation', { method: 'PUT', body: { enabled } }),
+}
+
+export function useDictationSettings() {
+  return useQuery({ queryKey: settingsKeys.dictation, queryFn: ({ signal }) => dictationSettingsApi.get(signal) })
 }
 
 export function useEncounterSettings() {

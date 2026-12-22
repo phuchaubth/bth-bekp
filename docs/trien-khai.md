@@ -1898,6 +1898,57 @@ Bản này kèm migration `AddCriticalResultOrders` (tự chạy khi cài): thê
 
 **Quay về bản trước:** tắt thông số ở bước 5 trước. Bản cũ chạy được trên CSDL đã có migration này (các cột mới cho phép trống); không cần gỡ migration.
 
+### 5.60. Nhập liệu bằng giọng nói tiếng Việt: cho phép micro, bật, tắt (quyết định 136)
+
+Nhân viên đọc tiếng Việt để điền vào ô nhập chữ (hướng dẫn sử dụng, mục 1.11). Dùng chức năng nhận giọng nói có sẵn của trình duyệt (Chrome, Edge, Safari): **không cài gì thêm trên máy chủ, không có migration, không có khóa bí mật**. Máy chủ chỉ giữ một công tắc trong bảng `SystemSettings` (`Dictation.Enabled`), **mặc định tắt**: cài gói xong người dùng không thấy gì thay đổi.
+
+**Trước khi bật, bệnh viện cần biết:** trình duyệt nhận dạng giọng nói bằng dịch vụ của hãng trình duyệt (Chrome: Google; Safari: Apple; Edge: Microsoft), nên **âm thanh lời đọc đi ra ngoài bệnh viện** và máy trạm phải ra được Internet. Phần mềm không ghi âm, không gửi âm thanh hay lời đọc về máy chủ. Chỉ bật khi Ban Giám đốc đã đồng ý; nên dặn nhân viên không đọc họ tên, mã người bệnh.
+
+**Bước 1. Cho phép micro trên site giao diện đang chạy (một lần).** `web.config` mẫu của `ConsentWeb` trong gói mới đã đổi header `Permissions-Policy` từ `microphone=()` thành `microphone=(self)` (chỉ trang của chính phần mềm được dùng micro; camera, vị trí giữ nguyên). Khi cập nhật, script giữ `web.config` đang có trên máy chủ (mục 5.10), nên site đang chạy phải sửa tay **một lần** (UAT và Prod, mỗi site một lần). Chưa sửa thì nút micro bị khóa với lý do *Máy chủ web chưa cho phép dùng micro*.
+
+Chạy PowerShell (Run as administrator) trên máy chủ, sửa dòng `$file` theo máy. Khối lệnh chỉ đổi đúng `microphone=()` thành `microphone=(self)` trong header `Permissions-Policy`, chép bản cũ ra file `web.config.truoc-giong-noi-<thời điểm>` trước khi ghi, chạy lại không sao:
+
+```powershell
+& {
+$file = 'C:\Apps\ConsentWeb\web.config'   # UAT chung máy với Prod: C:\Apps\UAT\ConsentWeb\web.config; cài tay theo mục 5.3: D:\Apps\ConsentWeb\web.config
+$bytes = [System.IO.File]::ReadAllBytes($file)
+$coBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+$noiDung = [System.IO.File]::ReadAllText($file)
+$pp = [regex]::Matches($noiDung, '<add\s+name="Permissions-Policy"\s+value="[^"]*"')
+if ($pp.Count -ne 1) { throw "Không thấy đúng một header Permissions-Policy trong $file. Không đổi gì." }
+if ($pp[0].Value -match 'microphone=\(self\)') { Write-Host 'Permissions-Policy đã cho phép micro. Không cần sửa.'; return }
+if ($pp[0].Value -notmatch 'microphone=\(\)') { throw 'Permissions-Policy không có microphone=(). Không đổi gì; sửa tay theo hướng dẫn.' }
+$moi = $pp[0].Value -replace 'microphone=\(\)', 'microphone=(self)'
+$banSao = "$file.truoc-giong-noi-$(Get-Date -Format yyyyMMddHHmmss)"
+Copy-Item -LiteralPath $file -Destination $banSao
+$noiDung = $noiDung.Substring(0, $pp[0].Index) + $moi + $noiDung.Substring($pp[0].Index + $pp[0].Length)
+[System.IO.File]::WriteAllText($file, $noiDung, (New-Object System.Text.UTF8Encoding($coBom)))
+Write-Host "Đã cho phép micro (microphone=(self)). Bản cũ: $banSao"
+}
+```
+
+Kiểm tra header thật (UAT thì dùng địa chỉ UAT); kết quả phải có `microphone=(self)`:
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing -Uri 'https://phieudongthuan.benhvien.example/').Headers['Permissions-Policy']
+```
+
+Triển khai bằng Docker (mục 6): `nginx.conf` trong ảnh mới đã có `microphone=(self)`, không phải làm bước này.
+
+**Bước 2. Bật.** Quản trị vào *Quản trị → Cấu hình hệ thống*, thẻ **Nhập liệu bằng giọng nói (tiếng Việt)**, bật **Cho nhập liệu bằng giọng nói**. Mọi lần bật, tắt được ghi nhật ký hệ thống.
+
+**Bước 3. Thử.** Trên một máy có micro, mở phần mềm bằng `https://` (tải lại trang), đặt con trỏ vào một ô ghi chú: nút micro hiện ở góc dưới bên phải. Bấm, cho phép micro, đọc một câu: chữ được điền vào ô. Rút micro (máy bàn): nút tự khóa với lý do *Không tìm thấy micro*.
+
+| Hiện tượng | Nguyên nhân, cách xử lý |
+|---|---|
+| Không có nút micro | Chưa bật ở bước 2, hoặc chưa tải lại trang |
+| Nút khóa: *Máy chủ web chưa cho phép dùng micro* | Chưa làm bước 1 trên site đó |
+| Nút khóa: *chỉ chạy trên địa chỉ https* | Đang mở bằng `http://` |
+| Bấm được nhưng báo *Không kết nối được dịch vụ nhận giọng nói* | Máy trạm không ra được Internet tới dịch vụ của hãng trình duyệt |
+| Nút khóa: *Trình duyệt này không nhận giọng nói* | Firefox, hoặc trình duyệt cũ |
+
+**Tắt:** tắt công tắc ở bước 2. Không cần hoàn lại bước 1.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

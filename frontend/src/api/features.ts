@@ -38,3 +38,19 @@ export function useFeatures(): Features {
   })
   return data ?? notConnected
 }
+
+export const dictationFeatureKey = ['features', 'dictation'] as const
+
+/**
+ * Quản trị đã bật nhập liệu bằng giọng nói tiếng Việt chưa (quyết định 136; mặc định tắt). Máy chủ bản cũ không có địa chỉ này
+ * (404): coi như chưa bật.
+ */
+export function useDictationEnabled(): boolean {
+  const { data } = useQuery({
+    queryKey: dictationFeatureKey,
+    queryFn: ({ signal }) => apiRequest<{ enabled: boolean }>('/api/v1/features/dictation', { signal }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  return data?.enabled ?? false
+}
