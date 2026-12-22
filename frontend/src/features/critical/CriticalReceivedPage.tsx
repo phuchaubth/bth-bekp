@@ -194,6 +194,7 @@ export function CriticalReceivedPage() {
                         </div>
                         <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 8 }}>
                           {r.acknowledgedByName} nhận lúc {timeOf(r.acknowledgedAtUtc)} · {r.sendingDepartmentName} báo lúc {timeOf(r.notifiedAtUtc)}
+                          {r.doctorReceivedAtUtc && ` · BS ${r.doctorReceivedByName} đã nhận lúc ${timeOf(r.doctorReceivedAtUtc)}, chờ y lệnh`}
                         </Typography.Paragraph>
                         {late && (
                           <Alert type="error" showIcon style={{ marginBottom: 8 }} title="Quá hạn: nhắc lại và báo trực tiếp bác sĩ." />

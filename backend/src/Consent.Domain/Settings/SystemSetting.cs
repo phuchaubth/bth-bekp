@@ -162,7 +162,7 @@ public static class SettingKeys
         "NotifyMinutes", "ActionMinutes", "WarnMinutes", "PollSeconds", "SoundEnabled", "SoundRepeatSeconds", "FlashEnabled",
         "FlashPeriodMs", "KeepHours", "LateEntryMinutes", "RequireAddress", "DisplayFullName", "TargetNotifyPercent",
         "TargetActionPercent", "TargetReadBackPercent", "TargetCompletePercent", "CodeLaboratory", "CodeClinical", "CodeMicrobiology",
-        "UpdatedBy",
+        "RequireTreatmentOrder", "UpdatedBy",
     ];
 
     /// <summary>

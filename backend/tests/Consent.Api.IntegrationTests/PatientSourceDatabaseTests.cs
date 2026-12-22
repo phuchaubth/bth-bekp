@@ -27,6 +27,11 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             CREATE TABLE dbo.G_BN (MA nvarchar(20), HOTEN nvarchar(100), NGAYSINH date, GT nvarchar(5), SOCCCD nvarchar(12), DIACHI nvarchar(200));
             CREATE TABLE dbo.G_TN (SOTN nvarchar(20), MA nvarchar(20), TG datetime2, NOI nvarchar(50));
             CREATE TABLE dbo.G_KHOA (MAKHOA nvarchar(20), TENKHOA nvarchar(100), HD bit);
+            CREATE TABLE dbo.G_YL (MAYL nvarchar(30), MA nvarchar(20), TG datetime2, ND nvarchar(600), BS nvarchar(100));
+            INSERT dbo.G_YL VALUES (N'YL-V-2', N'BN-V-001', '2026-12-05T10:20:00', N'Theo dõi điện tim (giả lập)', NULL),
+                                   (N'YL-V-1', N'BN-V-001', '2026-12-05T10:12:00', N'Calci gluconat 10% (giả lập)', N'BS Ra Y Lệnh (giả lập)'),
+                                   (N'YL-V-3', N'BN-V-001', '2026-12-06T00:00:00', N'Y lệnh hôm sau (giả lập)', NULL),
+                                   (N'YL-V-4', N'BN-V-002', '2026-12-05T10:15:00', N'Y lệnh của người bệnh khác (giả lập)', NULL);
             INSERT dbo.G_BN VALUES (N'BN-V-001', N'Trần Thị Thử (giả lập)', '1980-05-06', N'2', N'079180000777', N'Số 7 Đường Giả Lập'),
                                    (N'BN-V-002', N'Lê Văn Mẫu (giả lập)', '1975-01-02', N'1', N'001075000888', NULL),
                                    (N'BN-V-003', N'PHẠM THỊ GỢI Ý (GIẢ LẬP)', '1988-04-05', N'2', NULL, NULL);
@@ -40,8 +45,10 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
             EXEC('CREATE VIEW dbo.V_BN AS SELECT MA, HOTEN, NGAYSINH, GT, SOCCCD, DIACHI FROM dbo.G_BN');
             EXEC('CREATE VIEW dbo.V_TN AS SELECT SOTN, MA, TG, NOI FROM dbo.G_TN');
             EXEC('CREATE VIEW dbo.V_KHOA AS SELECT MAKHOA, TENKHOA FROM dbo.G_KHOA WHERE HD = 1');
+            EXEC('CREATE VIEW dbo.V_YL AS SELECT MAYL, MA, TG, ND, BS FROM dbo.G_YL');
             CREATE USER [{Login}] FOR LOGIN [{Login}];
             GRANT SELECT ON dbo.V_BN TO [{Login}]; GRANT SELECT ON dbo.V_TN TO [{Login}]; GRANT SELECT ON dbo.V_KHOA TO [{Login}];
+            GRANT SELECT ON dbo.V_YL TO [{Login}];
             """);
     }
 
@@ -86,6 +93,8 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         ["PatientSource:DailyStatisticsQuery"] =
             "SELECT 'outpatientVisits' AS Indicator, NULL AS DepartmentCode, COUNT(*) AS Value FROM dbo.V_TN WHERE TG >= @From AND TG < @To",
         ["PatientSource:DepartmentQuery"] = "SELECT MAKHOA AS Code, TENKHOA AS Name FROM dbo.V_KHOA",
+        ["PatientSource:TreatmentOrderQuery"] =
+            "SELECT MAYL AS OrderId, TG AS OrderedAt, ND AS Content, BS AS OrderedBy FROM dbo.V_YL WHERE MA = @PatientCode AND TG >= @From AND TG < @To",
     });
 
     [Fact]
@@ -123,6 +132,17 @@ public sealed class PatientSourceDatabaseTests(SqlServerFixture sql) : IAsyncLif
         Assert.All(encounters.Encounters, e => Assert.Null(e.Patient));
         // Quyết định 127: lượt kèm mã người bệnh trên HIS cả khi tra theo mã/CCCD (để điền cho hồ sơ chưa có mã).
         Assert.All(encounters.Encounters, e => Assert.Equal("BN-V-001", e.PatientCode));
+
+        // Y lệnh điều trị (quyết định 135): của đúng người bệnh, đến hết ngày cuối, không có y lệnh của ngày hôm sau.
+        var orders = await services.GetRequiredService<ITreatmentOrderSource>()
+            .FindAsync("BN-V-001", new DateOnly(2026, 12, 5), new DateOnly(2026, 12, 5), CancellationToken.None);
+        Assert.Equal(TreatmentOrderSourceStatus.Found, orders.Status);
+        Assert.Equal(
+            [
+                new ExternalTreatmentOrder("YL-V-1", new DateTime(2026, 12, 5, 10, 12, 0), "Calci gluconat 10% (giả lập)", "BS Ra Y Lệnh (giả lập)"),
+                new ExternalTreatmentOrder("YL-V-2", new DateTime(2026, 12, 5, 10, 20, 0), "Theo dõi điện tim (giả lập)", null),
+            ],
+            orders.Orders.OrderBy(o => o.OrderedAt));
 
         // Gợi ý theo họ tên kèm năm sinh (quyết định 126): HIS lưu chữ in hoa; lượt kèm mã, họ tên, năm sinh trên HIS.
         var byName = await services.GetRequiredService<IEncounterSource>()

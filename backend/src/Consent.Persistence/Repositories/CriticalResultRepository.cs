@@ -65,7 +65,7 @@ internal sealed class CriticalResultRepository(ConsentDbContext db) : ICriticalR
         query.Where(r =>
             (r.Status != CriticalResultStatus.Completed && r.Status != CriticalResultStatus.Cancelled) || r.UpdatedAtUtc >= closedSinceUtc);
 
-    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).Include(r => r.AdditionalItems).AsSplitQuery();
+    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).Include(r => r.AdditionalItems).Include(r => r.Orders).AsSplitQuery();
 }
 
 /// <summary>Số hồ sơ <c>KQNC-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>

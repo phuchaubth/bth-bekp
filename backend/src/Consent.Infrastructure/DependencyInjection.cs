@@ -140,6 +140,8 @@ public static class DependencyInjection
                 "PatientSource:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => !o.IsDatabase || o.HasValidCatalogQueries,
                 "PatientSource:DepartmentQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
+            .Validate(o => !o.IsDatabase || o.HasValidTreatmentOrderQuery,
+                "PatientSource:TreatmentOrderQuery (nếu đặt) phải là một câu SELECT dùng @PatientCode, @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => !o.IsDatabase || o.QueryTimeoutSeconds is >= 1 and <= 60, "PatientSource:QueryTimeoutSeconds phải trong khoảng 1–60 giây.")
             .Validate(o => !o.IsDatabase || o.HasUnambiguousGenderValues,
                 "Giá trị giới tính bị trùng giữa Nam và Nữ: đặt cả PatientSource__MaleValues__0… và PatientSource__FemaleValues__0….")
@@ -157,6 +159,9 @@ public static class DependencyInjection
         // Danh mục khoa/phòng (quyết định 42): đã bật nguồn thì chỉ cập nhật từ HIS, không thêm/sửa/xóa trong phần mềm.
         services.AddSingleton<IDepartmentSource>(sp => PatientSourceFor<IDepartmentSource, ApiDepartmentSource, DatabaseDepartmentSource>(
             sp, new DisabledDepartmentSource()));
+        // Y lệnh điều trị để bác sĩ chọn làm hướng xử trí kết quả nguy cấp (quyết định 135).
+        services.AddSingleton<ITreatmentOrderSource>(sp =>
+            PatientSourceFor<ITreatmentOrderSource, ApiTreatmentOrderSource, DatabaseTreatmentOrderSource>(sp, new DisabledTreatmentOrderSource()));
 
         return services;
     }

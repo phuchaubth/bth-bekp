@@ -66,6 +66,12 @@ public sealed class PatientSourceOptions
     /// <summary>Tùy chọn: danh mục khoa/phòng (cột Code, Name), không tham số.</summary>
     public string? DepartmentQuery { get; set; }
 
+    /// <summary>
+    /// Tùy chọn (quyết định 135): y lệnh điều trị của một người bệnh, tham số <c>@PatientCode</c>, <c>@From</c>, <c>@To</c>; cột
+    /// OrderId, OrderedAt, Content, OrderedBy, như <c>PatientInfo__TreatmentOrderQuery</c>.
+    /// </summary>
+    public string? TreatmentOrderQuery { get; set; }
+
     /// <summary>Thời gian chờ tối đa của câu truy vấn (giây).</summary>
     public int QueryTimeoutSeconds { get; set; } = 10;
 
@@ -111,6 +117,16 @@ public sealed class PatientSourceOptions
     public bool HasValidDailyStatisticsQuery =>
         !HasDailyStatisticsQuery
         || (IsSingleSelect(DailyStatisticsQuery, out var query)
+            && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
+            && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
+
+    public bool HasTreatmentOrderQuery => !string.IsNullOrWhiteSpace(TreatmentOrderQuery);
+
+    /// <summary>Câu truy vấn y lệnh điều trị (nếu đặt): một câu SELECT dùng @PatientCode, @From và @To.</summary>
+    public bool HasValidTreatmentOrderQuery =>
+        !HasTreatmentOrderQuery
+        || (IsSingleSelect(TreatmentOrderQuery, out var query)
+            && query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
 

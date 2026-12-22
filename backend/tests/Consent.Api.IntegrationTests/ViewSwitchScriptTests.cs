@@ -70,6 +70,9 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
             "SELECT t.ID FROM [dbo].[TN] t JOIN dbo.BN b ON b.MA = t.MA JOIN dbo.KHOA_CT c ON c.ID = t.ID "
             + "WHERE t.NGAY >= @From AND t.NGAY < @To AND (b.MA = @PatientCode OR (b.TEN = @FullName AND YEAR(b.NS) = @BirthYear))",
         ["PatientInfo__DepartmentQuery"] = $"WITH k AS (SELECT ID, TEN FROM {HisDb}.dbo.KHOA) SELECT k.ID, k.TEN FROM k",
+        // Y lệnh điều trị cho kết quả nguy cấp (quyết định 135): bảng giả lập dùng lại bảng TN.
+        ["PatientInfo__TreatmentOrderQuery"] =
+            "SELECT t.ID AS OrderId FROM dbo.TN t WHERE t.MA = @PatientCode AND t.NGAY >= @From AND t.NGAY < @To",
     };
 
     [Fact]
@@ -98,6 +101,9 @@ public sealed class ViewSwitchScriptTests(SqlServerFixture sql) : IAsyncLifetime
             result["EncounterQuery"]);
         // Tên CSDL HIS bị bỏ: view nằm trong CSDL chung. CTE "k" giữ nguyên.
         Assert.Equal("WITH k AS (SELECT ID, TEN FROM [dbo].[VW_KHOA]) SELECT k.ID, k.TEN FROM k", result["DepartmentQuery"]);
+        Assert.Equal(
+            "SELECT t.ID AS OrderId FROM [dbo].[V_TN] t WHERE t.MA = @PatientCode AND t.NGAY >= @From AND t.NGAY < @To",
+            result["TreatmentOrderQuery"]);
         Assert.False(result.ContainsKey("DailyStatisticsQuery"));
     }
 

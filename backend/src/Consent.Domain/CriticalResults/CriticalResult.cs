@@ -71,8 +71,12 @@ public sealed class CriticalResult : Entity, IAuditableEntity
     /// <summary>Số chỉ số tối đa của một hồ sơ, kể cả chỉ số đầu (quyết định 134).</summary>
     public const int MaxIndicators = 10;
 
+    /// <summary>Số y lệnh điều trị trên HIS tối đa chọn cho một hồ sơ (quyết định 135).</summary>
+    public const int MaxOrders = 10;
+
     private readonly List<CriticalNotification> _notifications = [];
     private readonly List<CriticalResultItem> _additionalItems = [];
+    private readonly List<CriticalResultOrder> _orders = [];
 
     private CriticalResult(Guid id)
         : base(id)
@@ -164,6 +168,20 @@ public sealed class CriticalResult : Entity, IAuditableEntity
     /// <summary>Giờ hệ thống lúc bác sĩ lưu hướng xử trí.</summary>
     public DateTimeOffset? ActionRecordedAtUtc { get; private set; }
 
+    /// <summary>Bác sĩ đầu tiên ghi nhận đã nhận thông tin (lưu tạm hoặc kết thúc; quyết định 135).</summary>
+    public Guid? DoctorReceivedByUserId { get; private set; }
+
+    public string? DoctorReceivedByName { get; private set; }
+
+    /// <summary>Giờ bác sĩ đã nhận thông tin (giờ hệ thống lúc bác sĩ lưu tạm lần đầu, hoặc lúc kết thúc khi không lưu tạm).</summary>
+    public DateTimeOffset? DoctorReceivedAtUtc { get; private set; }
+
+    /// <summary>Ghi chú của bác sĩ: lúc lưu tạm, và ghi chú thêm bên cạnh các y lệnh đã chọn khi kết thúc.</summary>
+    public string? ActionNote { get; private set; }
+
+    /// <summary>Lý do kết thúc mà không chọn y lệnh điều trị trên HIS (HIS lỗi, người bệnh chưa có y lệnh…).</summary>
+    public string? NoOrderReason { get; private set; }
+
     public Guid? CancelledByUserId { get; private set; }
 
     public string? CancelledByName { get; private set; }
@@ -188,6 +206,12 @@ public sealed class CriticalResult : Entity, IAuditableEntity
         new CriticalIndicator(TestId, TestName, TestAdultRange, TestChildRange, TextResult, Value, Unit),
         .. _additionalItems.OrderBy(i => i.Sequence).Select(i => i.ToIndicator()),
     ];
+
+    /// <summary>Các y lệnh điều trị trên HIS bác sĩ đã chọn khi kết thúc (quyết định 135); nhập tay hướng xử trí thì trống.</summary>
+    public IReadOnlyList<CriticalResultOrder> Orders => _orders;
+
+    /// <summary>Bác sĩ đã lưu tạm (đã nhận thông tin), chưa kết thúc bước xử trí.</summary>
+    public bool ActionDraft => Status == CriticalResultStatus.AwaitingAction && DoctorReceivedAtUtc is not null;
 
     public DateTimeOffset NotifyDueAtUtc => ResultAtUtc.AddMinutes(NotifyDeadlineMinutes);
 
@@ -218,7 +242,8 @@ public sealed class CriticalResult : Entity, IAuditableEntity
             return RecordedAtUtc - ResultAtUtc > limit
                 || (notification is not null && notification.RecordedAtUtc - notification.NotifiedAtUtc > limit)
                 || (notification?.CallRecordedAtUtc is { } callRecorded && notification.CalledAtUtc is { } called && callRecorded - called > limit)
-                || (ActionRecordedAtUtc is { } recorded && ActionAtUtc is { } at && recorded - at > limit);
+                // Giờ xử trí lấy từ y lệnh trên HIS thì không phải giờ nhập sau sự việc: không tính ghi bù.
+                || (_orders.Count == 0 && ActionRecordedAtUtc is { } recorded && ActionAtUtc is { } at && recorded - at > limit);
         }
     }
 
@@ -375,10 +400,11 @@ public sealed class CriticalResult : Entity, IAuditableEntity
     }
 
     /// <summary>
-    /// Bác sĩ xác nhận đã nhận và ghi hướng xử trí ban đầu bằng tài khoản của mình. Khoa chưa xác nhận đã nhận (bác sĩ nghe máy)
-    /// thì bác sĩ là người xác nhận đã nhận.
+    /// Bác sĩ lưu tạm (quyết định 135): ghi nhận bác sĩ đã nhận thông tin (người và giờ của lần lưu tạm đầu tiên), kèm ghi chú nếu
+    /// có; y lệnh điều trị chọn sau khi kết thúc. Khoa chưa xác nhận đã nhận thì bác sĩ là người xác nhận đã nhận. Hồ sơ vẫn chờ
+    /// bác sĩ xử trí; lưu tạm lại chỉ đổi ghi chú.
     /// </summary>
-    public void RecordAction(string? summary, DateTimeOffset? actionAtUtc, bool recordedInMedicalRecord, CriticalActor doctor, DateTimeOffset nowUtc)
+    public void SaveActionDraft(string? note, CriticalActor doctor, DateTimeOffset nowUtc)
     {
         CheckActor(doctor);
         if (Status is not (CriticalResultStatus.AwaitingAcknowledgement or CriticalResultStatus.AwaitingAction))
@@ -386,30 +412,77 @@ public sealed class CriticalResult : Entity, IAuditableEntity
             throw new DomainException(StepMessage());
         }
 
-        var text = CriticalText.Required(summary, SummaryMaxLength, "Hướng xử trí ban đầu");
-        var at = actionAtUtc ?? nowUtc;
-        if (at < NotifiedAtUtc)
+        var text = CriticalText.Optional(note, SummaryMaxLength, "Ghi chú");
+        AcknowledgeByDoctor(doctor, nowUtc);
+        ActionNote = text;
+        Status = CriticalResultStatus.AwaitingAction;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Bác sĩ xác nhận đã nhận và ghi hướng xử trí ban đầu bằng tài khoản của mình. Khoa chưa xác nhận đã nhận (bác sĩ nghe máy)
+    /// thì bác sĩ là người xác nhận đã nhận.
+    /// </summary>
+    public void RecordAction(string? summary, DateTimeOffset? actionAtUtc, bool recordedInMedicalRecord, CriticalActor doctor, DateTimeOffset nowUtc) =>
+        RecordAction(new CriticalActionDetails(summary, actionAtUtc, recordedInMedicalRecord), doctor, nowUtc);
+
+    /// <summary>
+    /// Bác sĩ kết thúc bước xử trí (quyết định 135). Chọn y lệnh điều trị trên HIS: hướng xử trí là nội dung các y lệnh (kèm ghi
+    /// chú thêm), giờ xử trí là giờ y lệnh sớm nhất, nên đúng hạn hay không tính theo giờ y lệnh trên HIS. Không chọn y lệnh: nhập
+    /// hướng xử trí và giờ xử trí; thông số bắt buộc y lệnh đang bật thì phải ghi lý do.
+    /// </summary>
+    public void RecordAction(CriticalActionDetails details, CriticalActor doctor, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        CheckActor(doctor);
+        if (Status is not (CriticalResultStatus.AwaitingAcknowledgement or CriticalResultStatus.AwaitingAction))
         {
-            throw new DomainException("Giờ xử trí phải sau giờ báo khoa nhận.");
+            throw new DomainException(StepMessage());
         }
 
-        if (at > nowUtc.AddMinutes(FutureToleranceMinutes))
+        var orders = details.Orders ?? [];
+        string text;
+        string? note = null;
+        string? reason = null;
+        DateTimeOffset at;
+        List<CriticalResultOrder> chosen = [];
+        if (orders.Count > 0)
         {
-            throw new DomainException("Giờ xử trí chưa tới.");
+            chosen = CheckOrders(orders, nowUtc);
+            note = CriticalText.Optional(details.Note, SummaryMaxLength, "Ghi chú thêm");
+            at = chosen[0].OrderedAtUtc;
+            text = OrderSummary(chosen, note);
+        }
+        else
+        {
+            reason = CriticalText.Optional(details.NoOrderReason, ReasonMaxLength, "Lý do không chọn y lệnh");
+            if (details.RequireOrder && reason is null)
+            {
+                throw new DomainException("Chọn y lệnh điều trị trên HIS; không chọn được thì ghi lý do.");
+            }
+
+            text = CriticalText.Required(details.Summary, SummaryMaxLength, "Hướng xử trí ban đầu");
+            at = details.ActionAtUtc ?? nowUtc;
+            if (at < NotifiedAtUtc)
+            {
+                throw new DomainException("Giờ xử trí phải sau giờ báo khoa nhận.");
+            }
+
+            if (at > nowUtc.AddMinutes(FutureToleranceMinutes))
+            {
+                throw new DomainException("Giờ xử trí chưa tới.");
+            }
         }
 
-        if (Status == CriticalResultStatus.AwaitingAcknowledgement)
-        {
-            AcknowledgedByUserId = doctor.UserId;
-            AcknowledgedByName = doctor.Name;
-            AcknowledgedAtUtc = nowUtc;
-        }
-
+        AcknowledgeByDoctor(doctor, nowUtc);
+        _orders.AddRange(chosen);
         ActionByUserId = doctor.UserId;
         ActionByName = doctor.Name;
         ActionAtUtc = at;
         ActionSummary = text;
-        RecordedInMedicalRecord = recordedInMedicalRecord;
+        ActionNote = note;
+        NoOrderReason = reason;
+        RecordedInMedicalRecord = details.RecordedInMedicalRecord;
         ActionRecordedAtUtc = nowUtc;
         Status = CriticalResultStatus.Completed;
         UpdatedAtUtc = nowUtc;
@@ -440,6 +513,80 @@ public sealed class CriticalResult : Entity, IAuditableEntity
         CancelledAtUtc = nowUtc;
         Status = CriticalResultStatus.Cancelled;
         UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Khoa chưa xác nhận đã nhận thì bác sĩ là người xác nhận; ghi bác sĩ và giờ đã nhận thông tin nếu chưa có.</summary>
+    private void AcknowledgeByDoctor(CriticalActor doctor, DateTimeOffset nowUtc)
+    {
+        if (Status == CriticalResultStatus.AwaitingAcknowledgement)
+        {
+            AcknowledgedByUserId = doctor.UserId;
+            AcknowledgedByName = doctor.Name;
+            AcknowledgedAtUtc = nowUtc;
+        }
+
+        if (DoctorReceivedAtUtc is null)
+        {
+            DoctorReceivedByUserId = doctor.UserId;
+            DoctorReceivedByName = doctor.Name;
+            DoctorReceivedAtUtc = nowUtc;
+        }
+    }
+
+    /// <summary>
+    /// Y lệnh chọn từ HIS: tối đa <see cref="MaxOrders"/>, không trùng mã, đủ mã và nội dung, giờ ra y lệnh từ giờ báo khoa nhận
+    /// trở đi (y lệnh có trước khi khoa nhận kết quả không phải xử trí cho kết quả này) và không ở tương lai. Xếp theo giờ.
+    /// </summary>
+    private List<CriticalResultOrder> CheckOrders(IReadOnlyList<CriticalTreatmentOrderInput> orders, DateTimeOffset nowUtc)
+    {
+        if (orders.Count > MaxOrders)
+        {
+            throw new DomainException($"Chọn tối đa {MaxOrders} y lệnh điều trị.");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var rows = new List<(string Id, DateTimeOffset At, string Content, string? By)>(orders.Count);
+        foreach (var order in orders)
+        {
+            if (order is null)
+            {
+                throw new DomainException("Y lệnh điều trị không hợp lệ.");
+            }
+
+            var id = CriticalText.Required(order.HisOrderId, CriticalResultOrder.HisOrderIdMaxLength, "Mã y lệnh");
+            if (!seen.Add(id))
+            {
+                throw new DomainException("Một y lệnh điều trị chỉ chọn một lần.");
+            }
+
+            var content = CriticalText.Required(order.Content, CriticalResultOrder.ContentMaxLength, "Nội dung y lệnh");
+            var by = CriticalText.Optional(order.OrderedBy, CriticalResultOrder.OrderedByMaxLength, "Người ra y lệnh");
+            if (order.OrderedAtUtc < NotifiedAtUtc)
+            {
+                throw new DomainException("Y lệnh có trước giờ báo khoa nhận: chọn y lệnh ra sau khi nhận kết quả nguy cấp.");
+            }
+
+            if (order.OrderedAtUtc > nowUtc.AddMinutes(FutureToleranceMinutes))
+            {
+                throw new DomainException("Giờ y lệnh chưa tới.");
+            }
+
+            rows.Add((id, order.OrderedAtUtc, content, by));
+        }
+
+        return [.. rows.OrderBy(r => r.At).Select((r, i) => CriticalResultOrder.Create(Id, i + 1, r.Id, r.At, r.Content, r.By))];
+    }
+
+    /// <summary>Hướng xử trí in vào sổ: nội dung các y lệnh nối bằng "; ", rồi ghi chú thêm; quá dài thì cắt, kết bằng "…".</summary>
+    private static string OrderSummary(IReadOnlyList<CriticalResultOrder> orders, string? note)
+    {
+        var text = string.Join("; ", orders.Select(o => o.Content));
+        if (note is not null)
+        {
+            text = $"{text}. Ghi chú: {note}";
+        }
+
+        return text.Length <= SummaryMaxLength ? text : string.Concat(text.AsSpan(0, SummaryMaxLength - 1), "…");
     }
 
     private static void CheckActor(CriticalActor actor)

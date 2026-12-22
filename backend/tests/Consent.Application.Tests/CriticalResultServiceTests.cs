@@ -684,6 +684,123 @@ public sealed class CriticalResultServiceTests
         Fails(nurse, ErrorType.Forbidden);
     }
 
+    private static ExternalTreatmentOrder HisOrder(string id, int hour, int minute, string content = "Calci gluconat 10% 10 ml tiêm tĩnh mạch chậm (giả lập)", string? by = "BS Ra Y Lệnh (giả lập)") =>
+        new(id, new DateTime(2026, 11, 27, hour, minute, 0, DateTimeKind.Unspecified), content, by);
+
+    /// <summary>
+    /// Quyết định 135: bác sĩ lưu tạm (ghi giờ đã nhận thông tin), sau đó chọn y lệnh điều trị đọc từ HIS rồi kết thúc. Máy chủ
+    /// đọc lại HIS lúc kết thúc: hướng xử trí và giờ xử trí lấy từ y lệnh, đúng hạn tính theo giờ y lệnh sớm nhất.
+    /// </summary>
+    [Fact]
+    public async Task DoctorSavesDraft_ThenChoosesHisOrders_SummaryAndTimeComeFromHis()
+    {
+        await CatalogAsync();
+        var created = await RecordAsync(Call(_wardA.Id));
+        _ctx.TreatmentOrders.Orders.AddRange(
+        [
+            HisOrder("YL-0", 10, 4),
+            HisOrder(" YL-2 ", 10, 14, new string('a', CriticalResultOrder.ContentMaxLength + 20), by: " "),
+            HisOrder("YL-1", 10, 9),
+            HisOrder("YL-1", 10, 10, "Dòng trùng mã (giả lập)"),
+            HisOrder("YL-3", 10, 30),
+            HisOrder(" ", 10, 9),
+            HisOrder("YL-4", 10, 9, " "),
+        ]);
+
+        ActAs(_nurseA);
+        var nurseLists = await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None);
+        var nurseDrafts = await Results.SaveActionDraftAsync(created.Id, new("ghi chú"), CancellationToken.None);
+        ActAs(_doctorB);
+        var otherWardLists = await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None);
+        ActAs(_doctorA);
+        _ctx.Clock.UtcNow = At(10, 8);
+        var draft = Ok(await Results.SaveActionDraftAsync(created.Id, new(" Đang khám (giả lập) "), CancellationToken.None));
+        var alert = Assert.Single(Ok(await Results.AlertsAsync(null, false, CancellationToken.None)).AwaitingAction);
+        _ctx.Clock.UtcNow = At(10, 15);
+        var listed = Ok(await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None));
+        _ctx.Clock.UtcNow = At(10, 40);
+        var unknown = await Results.ActAsync(created.Id, new(null, null, true, ["YL-1", "YL-KHONG-CO"]), CancellationToken.None);
+        var beforeTheCall = await Results.ActAsync(created.Id, new(null, null, true, ["YL-0"]), CancellationToken.None);
+        var duplicate = await Results.ActAsync(created.Id, new(null, null, true, ["YL-1", " YL-1 "]), CancellationToken.None);
+        var tooMany = await Results.ActAsync(
+            created.Id, new(null, null, true, [.. Enumerable.Range(0, CriticalResult.MaxOrders + 1).Select(i => $"YL-{i}")]), CancellationToken.None);
+        _ctx.TreatmentOrders.Status = TreatmentOrderSourceStatus.Unavailable;
+        var hisDown = await Results.ActAsync(created.Id, new(null, null, true, ["YL-1"]), CancellationToken.None);
+        var hisDownList = Ok(await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None));
+        _ctx.TreatmentOrders.Status = TreatmentOrderSourceStatus.Found;
+        var completed = Ok(await Results.ActAsync(
+            created.Id, new("bỏ qua", At(10, 39), true, ["YL-2", "YL-1"], " Báo trưởng khoa (giả lập) "), CancellationToken.None));
+        var afterwards = await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None);
+
+        Fails(nurseLists, ErrorType.Forbidden);
+        Fails(nurseDrafts, ErrorType.Forbidden);
+        Fails(otherWardLists, ErrorType.NotFound);
+        Assert.Equal(CriticalResultStatus.AwaitingAction, draft.Status);
+        Assert.Equal(("bacsi.noia Demo", At(10, 8), "Đang khám (giả lập)"), (draft.DoctorReceivedByName, draft.DoctorReceivedAtUtc, draft.ActionNote));
+        Assert.Equal(("bacsi.noia Demo", At(10, 8)), (draft.AcknowledgedByName, draft.AcknowledgedAtUtc));
+        Assert.True(draft.Can.Act);
+        Assert.Null(draft.ActionAtUtc);
+        Assert.Equal(At(10, 8), alert.DoctorReceivedAtUtc);
+
+        // Chỉ y lệnh từ giờ báo khoa nhận (10:05) đến lúc xem, đủ mã và nội dung, mã không trùng; cũ trước.
+        Assert.Equal(TreatmentOrderSourceStatus.Found, listed.Status);
+        Assert.Equal([("YL-1", At(10, 9)), ("YL-2", At(10, 14))], listed.Items.Select(o => (o.OrderId, o.OrderedAtUtc)));
+        Assert.Equal((CriticalResultOrder.ContentMaxLength, (string?)null), (listed.Items[1].Content.Length, listed.Items[1].OrderedBy));
+        Assert.All(_ctx.TreatmentOrders.Calls, c => Assert.Equal(("NB-GL-0001", new DateOnly(2026, 11, 27), new DateOnly(2026, 11, 27)), c));
+
+        Assert.Equal("critical.order_missing", Fails(unknown, ErrorType.BusinessRule).Code);
+        Assert.Equal("critical.order_missing", Fails(beforeTheCall, ErrorType.BusinessRule).Code);
+        Fails(duplicate, ErrorType.Validation);
+        Fails(tooMany, ErrorType.Validation);
+        Assert.Equal("critical.orders_unavailable", Fails(hisDown, ErrorType.BusinessRule).Code);
+        Assert.Equal((TreatmentOrderSourceStatus.Unavailable, 0), (hisDownList.Status, hisDownList.Items.Count));
+
+        Assert.Equal(CriticalResultStatus.Completed, completed.Status);
+        Assert.Equal((At(10, 9), true, At(10, 40)), (completed.ActionAtUtc, completed.ActedOnTime, completed.ActionRecordedAtUtc));
+        Assert.False(completed.LateEntry);
+        Assert.Equal(At(10, 8), completed.DoctorReceivedAtUtc);
+        Assert.Equal(["YL-1", "YL-2"], completed.Orders.Select(o => o.OrderId));
+        Assert.Equal("BS Ra Y Lệnh (giả lập)", completed.Orders[0].OrderedBy);
+        Assert.StartsWith("Calci gluconat 10% 10 ml tiêm tĩnh mạch chậm (giả lập); aaa", completed.ActionSummary, StringComparison.Ordinal);
+        Assert.EndsWith(". Ghi chú: Báo trưởng khoa (giả lập)", completed.ActionSummary, StringComparison.Ordinal);
+        Assert.Equal(("Báo trưởng khoa (giả lập)", (string?)null), (completed.ActionNote, completed.NoOrderReason));
+        Fails(afterwards, ErrorType.Forbidden);
+    }
+
+    /// <summary>
+    /// Quyết định 135: thông số "bắt buộc chọn y lệnh" bật thì kết thúc mà không chọn y lệnh phải ghi lý do (HIS lỗi, chưa có y
+    /// lệnh); sổ ST02 ghi kèm lý do. Thông số tắt (mặc định) thì nhập tay như trước.
+    /// </summary>
+    [Fact]
+    public async Task RequireTreatmentOrder_FinishingWithoutAnOrder_NeedsAReason_ShownInTheLogbook()
+    {
+        await CatalogAsync();
+        var created = await RecordAsync(Call(_wardA.Id));
+        ActAs(_quality);
+        var settings = Ok(await Settings.UpdateAsync(CriticalSettings.Default with { RequireTreatmentOrder = true }, CancellationToken.None));
+        _ctx.TreatmentOrders.Status = TreatmentOrderSourceStatus.Disabled;
+
+        ActAs(_doctorA);
+        _ctx.Clock.UtcNow = At(10, 12);
+        var listed = Ok(await Results.ListTreatmentOrdersAsync(created.Id, CancellationToken.None));
+        var noReason = await Results.ActAsync(created.Id, new("Làm lại xét nghiệm (giả lập)", null, true), CancellationToken.None);
+        var stillOpen = Ok(await Results.GetAsync(created.Id, CancellationToken.None));
+        var completed = Ok(await Results.ActAsync(
+            created.Id, new("Làm lại xét nghiệm (giả lập)", null, true, [], null, " HIS chưa kết nối (giả lập) "), CancellationToken.None));
+        ActAs(_nurseA);
+        var book = Ok(await _ctx.CreateCriticalLogbookService().GetAsync(CriticalLogbookForm.Clinical, _wardA.Id, "2026-11", CancellationToken.None));
+
+        Assert.True(settings.Values.RequireTreatmentOrder);
+        Assert.False(CriticalSettings.Default.RequireTreatmentOrder);
+        Assert.Equal(TreatmentOrderSourceStatus.Disabled, listed.Status);
+        Assert.Contains("lý do", Fails(noReason, ErrorType.BusinessRule).Message, StringComparison.Ordinal);
+        Assert.Equal(CriticalResultStatus.AwaitingAcknowledgement, stillOpen.Status);
+        Assert.Equal(CriticalResultStatus.Completed, completed.Status);
+        Assert.Equal(("Làm lại xét nghiệm (giả lập)", "HIS chưa kết nối (giả lập)", At(10, 12)), (completed.ActionSummary, completed.NoOrderReason, completed.ActionAtUtc));
+        Assert.Empty(completed.Orders);
+        Assert.Equal("Làm lại xét nghiệm (giả lập)\n(Không chọn y lệnh HIS: HIS chưa kết nối (giả lập))", Assert.Single(book.Rows).Cells[9]);
+    }
+
     [Fact]
     public async Task Settings_EveryCriticalAccountReads_OnlyManagerUpdates_ChangesAreAudited()
     {

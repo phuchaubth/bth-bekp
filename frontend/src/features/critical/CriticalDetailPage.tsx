@@ -93,15 +93,33 @@ function eventsOf(r: CriticalResult): TimelineEvent[] {
       color: 'blue',
     })
   }
+  if (r.doctorReceivedAtUtc) {
+    events.push({
+      at: r.doctorReceivedAtUtc,
+      title: r.status === 'AwaitingAction' ? 'Bác sĩ đã nhận thông tin (lưu tạm, chờ chọn y lệnh)' : 'Bác sĩ đã nhận thông tin',
+      who: r.doctorReceivedByName,
+      text: r.status === 'AwaitingAction' && r.actionNote ? `Ghi chú: ${r.actionNote}` : undefined,
+      color: 'blue',
+    })
+  }
   if (r.actionAtUtc) {
     events.push({
       at: r.actionAtUtc,
-      title: 'Bác sĩ ghi hướng xử trí ban đầu',
+      title: r.orders.length > 0 ? 'Bác sĩ ra y lệnh điều trị trên HIS' : 'Bác sĩ ghi hướng xử trí ban đầu',
       who: r.actionByName,
       text: (
         <>
-          {r.actionSummary}
-          <br />
+          {r.orders.length > 0
+            ? r.orders.map((o) => (
+                <div key={o.orderId}>
+                  {timeOf(o.orderedAtUtc)} · {o.content}
+                  {o.orderedBy ? ` · ${o.orderedBy}` : ''}
+                </div>
+              ))
+            : r.actionSummary}
+          {r.orders.length > 0 && r.actionNote && <div>Ghi chú: {r.actionNote}</div>}
+          {r.noOrderReason && <div>Không chọn y lệnh HIS: {r.noOrderReason}</div>}
+          {r.orders.length === 0 && !r.noOrderReason && <br />}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {r.recordedInMedicalRecord ? 'Đã ghi vào hồ sơ bệnh án · ' : ''}ghi lúc {dateTimeOf(r.actionRecordedAtUtc)}
           </Typography.Text>

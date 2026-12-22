@@ -29,10 +29,14 @@ public sealed class CriticalResultService(
     IClock clock,
     CriticalSettingsService settings,
     PatientSourceService patientSource,
-    PushNotifier push)
+    PushNotifier push,
+    ITreatmentOrderSource treatmentOrders)
 {
     /// <summary>Dải cảnh báo, màn hình theo dõi: tối đa bấy nhiêu hồ sơ vừa hoàn tất.</summary>
     public const int RecentLimit = 10;
+
+    /// <summary>Số y lệnh điều trị nhiều nhất hiện cho bác sĩ chọn (quyết định 135).</summary>
+    public const int MaxListedOrders = 100;
 
     private static readonly Error Forbidden = Error.Forbidden(
         "critical.forbidden", "Không có quyền với hồ sơ kết quả nguy cấp này.");
@@ -210,16 +214,154 @@ public sealed class CriticalResultService(
         }, cancellationToken);
     }
 
-    /// <summary>Bác sĩ khoa nhận xác nhận đã nhận và ghi hướng xử trí ban đầu.</summary>
-    public Task<Result<CriticalResultDto>> ActAsync(Guid id, CriticalActionRequest request, CancellationToken cancellationToken)
+    /// <summary>
+    /// Y lệnh điều trị của người bệnh trên HIS để bác sĩ khoa nhận chọn làm hướng xử trí (quyết định 135): từ giờ báo khoa nhận đến
+    /// lúc này, cũ trước. Chỉ bác sĩ của khoa nhận, khi hồ sơ còn chờ xác nhận hoặc chờ xử trí.
+    /// </summary>
+    public async Task<Result<CriticalTreatmentOrdersDto>> ListTreatmentOrdersAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await critical.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } result || !CanViewDetail(result))
+        {
+            return NotFound;
+        }
+
+        if (!CanAct(result))
+        {
+            return Forbidden;
+        }
+
+        var (status, items) = await OrdersOnHisAsync(result, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        return new CriticalTreatmentOrdersDto(status, items);
+    }
+
+    /// <summary>Bác sĩ khoa nhận lưu tạm: ghi nhận giờ bác sĩ đã nhận thông tin, chọn y lệnh điều trị sau (quyết định 135).</summary>
+    public Task<Result<CriticalResultDto>> SaveActionDraftAsync(Guid id, CriticalActionDraftRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return ChangeAsync(id, r => r.ReceivingDepartmentId is { } d && CanTreat(d), (r, actor, now, _) =>
         {
-            r.RecordAction(request.Summary, request.ActionAtUtc, request.RecordedInMedicalRecord, actor, now);
+            r.SaveActionDraft(request.Note, actor, now);
             return null;
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Bác sĩ khoa nhận xác nhận đã nhận và kết thúc bước xử trí. Chọn y lệnh điều trị (quyết định 135) thì máy chủ đọc lại HIS,
+    /// chỉ nhận mã y lệnh từ giao diện: nội dung và giờ y lệnh lấy từ HIS.
+    /// </summary>
+    public async Task<Result<CriticalResultDto>> ActAsync(Guid id, CriticalActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var orderIds = (request.OrderIds ?? []).Select(o => o?.Trim() ?? string.Empty).ToList();
+        List<CriticalTreatmentOrderInput> orders = [];
+        if (orderIds.Count > 0)
+        {
+            if (orderIds.Count > CriticalResult.MaxOrders)
+            {
+                return Error.ValidationField("orderIds", $"Chọn tối đa {CriticalResult.MaxOrders} y lệnh điều trị.");
+            }
+
+            if (orderIds.Any(o => o.Length == 0) || orderIds.Distinct(StringComparer.Ordinal).Count() != orderIds.Count)
+            {
+                return Error.ValidationField("orderIds", "Mã y lệnh điều trị không hợp lệ hoặc bị trùng.");
+            }
+
+            if (await critical.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } result || !CanViewDetail(result))
+            {
+                return NotFound;
+            }
+
+            if (!CanAct(result))
+            {
+                return result.ReceivingDepartmentId is { } d && CanTreat(d)
+                    ? Error.BusinessRule("critical.rule", "Hồ sơ không còn chờ bác sĩ xử trí.")
+                    : Forbidden;
+            }
+
+            var (status, onHis) = await OrdersOnHisAsync(result, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            if (status != TreatmentOrderSourceStatus.Found)
+            {
+                return Error.BusinessRule(
+                    "critical.orders_unavailable",
+                    "Không đọc được y lệnh điều trị từ HIS. Thử lại; HIS còn lỗi thì kết thúc kèm lý do không chọn được y lệnh.");
+            }
+
+            var byId = onHis.ToDictionary(o => o.OrderId, StringComparer.Ordinal);
+            foreach (var orderId in orderIds)
+            {
+                if (!byId.TryGetValue(orderId, out var found))
+                {
+                    return Error.BusinessRule(
+                        "critical.order_missing", "Y lệnh đã chọn không còn trên HIS. Tải lại danh sách y lệnh rồi chọn lại.");
+                }
+
+                orders.Add(new CriticalTreatmentOrderInput(found.OrderId, found.OrderedAtUtc, found.Content, found.OrderedBy));
+            }
+        }
+
+        var current = await settings.CurrentAsync(cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync(id, r => r.ReceivingDepartmentId is { } d && CanTreat(d), (r, actor, now, _) =>
+        {
+            r.RecordAction(
+                new CriticalActionDetails(
+                    request.Summary,
+                    request.ActionAtUtc,
+                    request.RecordedInMedicalRecord,
+                    orders,
+                    request.Note,
+                    request.NoOrderReason,
+                    current.RequireTreatmentOrder),
+                actor,
+                now);
+            return null;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Đọc y lệnh của người bệnh trên HIS từ ngày báo khoa nhận đến hôm nay (ngày của bệnh viện), giữ y lệnh có giờ từ giờ báo khoa
+    /// nhận đến lúc này, đủ mã và nội dung, mã không trùng; nội dung dài thì cắt cho vừa hồ sơ. Cũ trước, tối đa
+    /// <see cref="MaxListedOrders"/>.
+    /// </summary>
+    private async Task<(TreatmentOrderSourceStatus Status, IReadOnlyList<CriticalTreatmentOrderDto> Items)> OrdersOnHisAsync(
+        CriticalResult result, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (result.NotifiedAtUtc is not { } notified)
+        {
+            return (TreatmentOrderSourceStatus.Found, []);
+        }
+
+        static DateOnly Day(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(ConsentFormService.VietnamOffset).DateTime);
+        var found = await treatmentOrders.FindAsync(result.PatientCode, Day(notified), Day(now), cancellationToken).ConfigureAwait(false);
+        if (found.Status != TreatmentOrderSourceStatus.Found)
+        {
+            return (found.Status, []);
+        }
+
+        var latest = now.AddMinutes(CriticalResult.FutureToleranceMinutes);
+        List<CriticalTreatmentOrderDto> items =
+        [
+            .. found.Orders
+                .Select(o => new CriticalTreatmentOrderDto(
+                    o.OrderId.Trim(),
+                    ConsentEncounterService.ToHospitalTime(o.OrderedAt).ToUniversalTime(),
+                    Shorten(o.Content.Trim(), CriticalResultOrder.ContentMaxLength),
+                    string.IsNullOrWhiteSpace(o.OrderedBy) ? null : Shorten(o.OrderedBy.Trim(), CriticalResultOrder.OrderedByMaxLength)))
+                .Where(o => o.OrderId.Length is > 0 and <= CriticalResultOrder.HisOrderIdMaxLength && o.Content.Length > 0
+                    && o.OrderedAtUtc >= notified && o.OrderedAtUtc <= latest)
+                .DistinctBy(o => o.OrderId, StringComparer.Ordinal)
+                .OrderBy(o => o.OrderedAtUtc)
+                .Take(MaxListedOrders),
+        ];
+        return (TreatmentOrderSourceStatus.Found, items);
+    }
+
+    private static string Shorten(string text, int maxLength) =>
+        text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, maxLength - 1), "…");
+
+    /// <summary>Bác sĩ của khoa nhận, hồ sơ còn chờ xác nhận hoặc chờ xử trí.</summary>
+    private bool CanAct(CriticalResult r) =>
+        r.Status is CriticalResultStatus.AwaitingAcknowledgement or CriticalResultStatus.AwaitingAction
+        && r.ReceivingDepartmentId is { } d && CanTreat(d);
 
     /// <summary>Khoa báo hủy hồ sơ báo nhầm (bắt buộc lý do).</summary>
     public Task<Result<CriticalResultDto>> CancelAsync(Guid id, CriticalCancelRequest request, CancellationToken cancellationToken)
@@ -409,7 +551,8 @@ public sealed class CriticalResultService(
             r.ActionByName,
             r.ActionAtUtc,
             r.ActedOnTime,
-            CriticalResultItemDto.ListFrom(r));
+            CriticalResultItemDto.ListFrom(r),
+            r.DoctorReceivedAtUtc);
     }
 
     private bool InScope(Guid departmentId) => AllDepartments || currentUser.DepartmentIds.Contains(departmentId);
@@ -557,8 +700,7 @@ public sealed class CriticalResultService(
             Notify: r.Status == CriticalResultStatus.AwaitingNotification && CanRecord(r.SendingDepartmentId),
             Acknowledge: r.Status == CriticalResultStatus.AwaitingAcknowledgement && CanReceiveResult(r),
             Reject: r.Status == CriticalResultStatus.AwaitingAcknowledgement && CanReceiveResult(r),
-            Act: r.Status is CriticalResultStatus.AwaitingAcknowledgement or CriticalResultStatus.AwaitingAction
-                && receiving is { } d && CanTreat(d),
+            Act: CanAct(r),
             Cancel: r.Status != CriticalResultStatus.Cancelled && CanRecord(r.SendingDepartmentId),
             ConfirmCall: r.CallPending && CanRecord(r.SendingDepartmentId));
         return new CriticalResultDto(
@@ -630,6 +772,11 @@ public sealed class CriticalResultService(
                 n.CallRecordedAtUtc,
                 n.CallPending))],
             can,
-            CriticalResultItemDto.ListFrom(r));
+            CriticalResultItemDto.ListFrom(r),
+            r.DoctorReceivedByName,
+            r.DoctorReceivedAtUtc,
+            r.ActionNote,
+            r.NoOrderReason,
+            [.. r.Orders.OrderBy(o => o.Sequence).Select(o => new CriticalTreatmentOrderDto(o.HisOrderId, o.OrderedAtUtc, o.Content, o.OrderedBy))]);
     }
 }

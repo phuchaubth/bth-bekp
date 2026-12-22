@@ -47,6 +47,14 @@ public sealed class PatientSourceDatabaseOptionsTests
         Assert.False(new PatientSourceOptions { DepartmentQuery = "SELECT 1; SELECT 2" }.HasValidCatalogQueries);
         Assert.True(new PatientSourceOptions().HasValidCatalogQueries);
         Assert.True(new PatientSourceOptions { DepartmentQuery = "SELECT MA AS Code FROM V_KHOA" }.HasValidCatalogQueries);
+
+        // Y lệnh điều trị (quyết định 135): tùy chọn; đặt thì phải dùng @PatientCode, @From, @To.
+        Assert.Equal((false, true), (new PatientSourceOptions().HasTreatmentOrderQuery, new PatientSourceOptions().HasValidTreatmentOrderQuery));
+        Assert.True(new PatientSourceOptions { TreatmentOrderQuery = "SELECT 1 FROM V WHERE A = @PatientCode AND T >= @From AND T < @To" }.HasValidTreatmentOrderQuery);
+        Assert.False(new PatientSourceOptions { TreatmentOrderQuery = "SELECT 1 FROM V WHERE T >= @From AND T < @To" }.HasValidTreatmentOrderQuery);
+        Assert.False(new PatientSourceOptions { TreatmentOrderQuery = "SELECT 1 FROM V WHERE A = @PatientCode AND T < @To" }.HasValidTreatmentOrderQuery);
+        Assert.False(new PatientSourceOptions { TreatmentOrderQuery = "SELECT 1 FROM V WHERE A = @PatientCode AND T >= @From" }.HasValidTreatmentOrderQuery);
+        Assert.False(new PatientSourceOptions { TreatmentOrderQuery = "EXEC dbo.LayYLenh @PatientCode, @From, @To" }.HasValidTreatmentOrderQuery);
     }
 
     [Fact]

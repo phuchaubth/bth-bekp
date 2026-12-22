@@ -110,7 +110,9 @@ function AlertCard({
               ? `MỚI · báo lúc ${timeOf(item.notifiedAtUtc)}`
               : late
                 ? 'QUÁ HẠN · nhắc lại, báo trực tiếp bác sĩ'
-                : `${item.acknowledgedByName ?? ''} nhận lúc ${timeOf(item.acknowledgedAtUtc)}`}
+                : `${item.acknowledgedByName ?? ''} nhận lúc ${timeOf(item.acknowledgedAtUtc)}${
+                    item.doctorReceivedAtUtc ? ` · BS đã nhận ${timeOf(item.doctorReceivedAtUtc)}, chờ y lệnh` : ''
+                  }`}
           </div>
           {showDepartment && <div style={{ fontSize: 20, fontWeight: 700, color: '#90caf9' }}>{item.receivingDepartmentName}</div>}
           <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.2 }}>{item.patientName}</div>

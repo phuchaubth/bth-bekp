@@ -35,7 +35,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "QcMeters", "QcLots", "QcBooks", "QcRuns", "QcDayReviews",
         // Kết quả nguy cấp (quyết định 60): danh mục và hồ sơ là sổ điện tử thay sổ giấy ST01, ST02, sổ Vi sinh; chạy thử ở môi
         // trường UAT. Hồ sơ chép thông tin người bệnh lúc ghi, không tham chiếu bảng Patients.
-        "CriticalTests", "CriticalResults", "CriticalNotifications", "CriticalResultItems",
+        "CriticalTests", "CriticalResults", "CriticalNotifications", "CriticalResultItems", "CriticalResultOrders",
         // Thiết bị CNTT (quyết định 70): danh mục loại và hồ sơ tài sản là sổ tài sản của Phòng CNTT (nhập một lần, dùng tiếp khi
         // chạy thật), lý lịch thiết bị đi theo tài sản. Không tham chiếu bảng bị xóa.
         "EquipmentTypes", "EquipmentAssets", "EquipmentAssetEvents",
@@ -135,6 +135,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'CriticalResults', COUNT(*) FROM dbo.CriticalResults UNION ALL
         SELECT 'CriticalNotifications', COUNT(*) FROM dbo.CriticalNotifications UNION ALL
         SELECT 'CriticalResultItems', COUNT(*) FROM dbo.CriticalResultItems UNION ALL
+        SELECT 'CriticalResultOrders', COUNT(*) FROM dbo.CriticalResultOrders UNION ALL
         SELECT 'EquipmentTypes', COUNT(*) FROM dbo.EquipmentTypes UNION ALL
         SELECT 'EquipmentAssets', COUNT(*) FROM dbo.EquipmentAssets UNION ALL
         SELECT 'EquipmentAssetEvents', COUNT(*) FROM dbo.EquipmentAssetEvents UNION ALL

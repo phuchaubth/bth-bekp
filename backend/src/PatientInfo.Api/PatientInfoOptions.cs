@@ -53,6 +53,15 @@ public sealed class PatientInfoOptions
     public string? DepartmentQuery { get; set; }
 
     /// <summary>
+    /// Tùy chọn (quyết định 135): câu SELECT trả về <b>các y lệnh điều trị</b> của một người bệnh trong khoảng thời gian, để bác sĩ
+    /// chọn làm hướng xử trí kết quả nguy cấp. Nhận tham số <c>@PatientCode</c>, <c>@From</c> (đầu ngày bắt đầu) và <c>@To</c> (đầu
+    /// ngày <b>sau</b> ngày kết thúc: lọc <c>ThoiGian &gt;= @From AND ThoiGian &lt; @To</c>). Tên cột kết quả: OrderId (mã y lệnh
+    /// trên HIS, không trùng, tối đa 100 ký tự), OrderedAt (giờ ra y lệnh, giờ bệnh viện), Content (nội dung y lệnh), OrderedBy
+    /// (người ra y lệnh, có thể bỏ). Để trống thì API không có chức năng này.
+    /// </summary>
+    public string? TreatmentOrderQuery { get; set; }
+
+    /// <summary>
     /// Các khóa API được phép gọi (mỗi phần mềm một khóa, đổi khóa không gián đoạn bằng cách thêm khóa mới rồi bỏ khóa cũ):
     /// biến môi trường <c>PatientInfo__ApiKeys__0</c>, <c>PatientInfo__ApiKeys__1</c>…
     /// </summary>
@@ -108,6 +117,16 @@ public sealed class PatientInfoOptions
     public bool HasValidDailyStatisticsQuery =>
         !HasDailyStatisticsQuery
         || (IsSingleSelect(DailyStatisticsQuery, out var query)
+            && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
+            && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
+
+    public bool HasTreatmentOrderQuery => !string.IsNullOrWhiteSpace(TreatmentOrderQuery);
+
+    /// <summary>Câu truy vấn y lệnh điều trị (nếu đặt): một câu SELECT dùng @PatientCode, @From và @To.</summary>
+    public bool HasValidTreatmentOrderQuery =>
+        !HasTreatmentOrderQuery
+        || (IsSingleSelect(TreatmentOrderQuery, out var query)
+            && query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
 

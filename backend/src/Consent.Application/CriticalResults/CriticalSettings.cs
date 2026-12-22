@@ -23,6 +23,10 @@ namespace Consent.Application.CriticalResults;
 /// <param name="LateEntryMinutes">Bước ghi sau giờ sự việc quá bấy nhiêu phút thì gắn nhãn Ghi bù.</param>
 /// <param name="RequireAddress">Bắt buộc địa chỉ người bệnh (thông tin định danh thứ ba khi gọi điện, mục 6.2 bước 1).</param>
 /// <param name="DisplayFullName">Màn hình theo dõi tại khoa hiện họ tên đầy đủ (mặc định chỉ tên viết tắt).</param>
+/// <param name="RequireTreatmentOrder">
+/// Bác sĩ kết thúc bước xử trí phải chọn y lệnh điều trị trên HIS, không chọn được thì ghi lý do (quyết định 135). Mặc định tắt:
+/// bật sau khi đã cấu hình câu truy vấn y lệnh ở nguồn thông tin người bệnh.
+/// </param>
 public sealed record CriticalSettings(
     int NotifyMinutes,
     int ActionMinutes,
@@ -42,7 +46,8 @@ public sealed record CriticalSettings(
     int TargetCompletePercent,
     string CodeLaboratory,
     string CodeClinical,
-    string CodeMicrobiology)
+    string CodeMicrobiology,
+    bool RequireTreatmentOrder = false)
 {
     public const string KeyPrefix = SettingKeys.CriticalPrefix;
     public const int CodeMaxLength = 50;
@@ -137,7 +142,8 @@ public sealed record CriticalSettings(
             Int(nameof(TargetCompletePercent), d.TargetCompletePercent),
             Text(nameof(CodeLaboratory), d.CodeLaboratory),
             Text(nameof(CodeClinical), d.CodeClinical),
-            Text(nameof(CodeMicrobiology), d.CodeMicrobiology));
+            Text(nameof(CodeMicrobiology), d.CodeMicrobiology),
+            Bool(nameof(RequireTreatmentOrder), d.RequireTreatmentOrder));
     }
 
     /// <summary>Giá trị lưu vào cấu hình hệ thống, theo tên khóa (không có tiền tố).</summary>
@@ -162,6 +168,7 @@ public sealed record CriticalSettings(
         [nameof(CodeLaboratory)] = CodeLaboratory,
         [nameof(CodeClinical)] = CodeClinical,
         [nameof(CodeMicrobiology)] = CodeMicrobiology,
+        [nameof(RequireTreatmentOrder)] = Format(RequireTreatmentOrder),
     };
 
     private static string Format(int value) => value.ToString(CultureInfo.InvariantCulture);

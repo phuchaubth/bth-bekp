@@ -145,6 +145,14 @@ const GROUPS: { title: string; note: string; fields: Field[] }[] = [
         on: 'Bắt buộc',
         off: 'Không bắt buộc',
       },
+      {
+        key: 'requireTreatmentOrder',
+        kind: 'switch',
+        label: 'Bác sĩ kết thúc phải chọn y lệnh điều trị trên HIS',
+        help: 'Không chọn được y lệnh (HIS lỗi, chưa có y lệnh) thì bác sĩ phải ghi lý do. Chỉ bật khi phần mềm đã đọc được y lệnh từ HIS.',
+        on: 'Bắt buộc',
+        off: 'Không bắt buộc',
+      },
     ],
   },
   {

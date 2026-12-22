@@ -1826,6 +1826,10 @@ namespace Consent.Persistence.Migrations
                     b.Property<int>("ActionDeadlineMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("ActionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTimeOffset?>("ActionRecordedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -1847,6 +1851,16 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid?>("CancelledByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("DoctorReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DoctorReceivedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("DoctorReceivedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("LateEntryMinutes")
                         .HasColumnType("int");
 
@@ -1854,6 +1868,10 @@ namespace Consent.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("NoOrderReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTimeOffset?>("NotifiedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -2034,6 +2052,42 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("CriticalResultItems", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResultOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("HisOrderId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("OrderedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OrderedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("ResultId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResultId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("CriticalResultOrders", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalTest", b =>
@@ -7135,6 +7189,15 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResultOrder", b =>
+                {
+                    b.HasOne("Consent.Domain.CriticalResults.CriticalResult", null)
+                        .WithMany("Orders")
+                        .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.Documents.DocEvent", b =>
                 {
                     b.HasOne("Consent.Domain.Documents.DocRequest", null)
@@ -7922,6 +7985,8 @@ namespace Consent.Persistence.Migrations
                     b.Navigation("AdditionalItems");
 
                     b.Navigation("Notifications");
+
+                    b.Navigation("Orders");
                 });
 
             modelBuilder.Entity("Consent.Domain.Documents.DocRequest", b =>

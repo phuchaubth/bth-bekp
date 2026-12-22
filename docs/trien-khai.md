@@ -286,7 +286,7 @@ Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL c�
    | `ASPNETCORE_ENVIRONMENT` | `Production` |
    | `PatientInfo__ConnectionString` | `Server=tcp:SQLHIS,1433;Database=…;User Id=patientinfo_reader;Password=…;Encrypt=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly` |
    | `PatientInfo__Query` | Câu truy vấn ở bước 2 (một dòng) |
-   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery` | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9) |
+   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery`, `PatientInfo__TreatmentOrderQuery` | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9), y lệnh điều trị cho kết quả nguy cấp (mục 5.59) |
    | `PatientInfo__ApiKeys__0` | Khóa API ngẫu nhiên ≥ 32 ký tự, tạo như `Jwt__SigningKey` ở mục 3 (bộ sinh số ngẫu nhiên an toàn, không dùng `Get-Random`) |
    | `PatientInfo__MaleValues__0`…, `PatientInfo__FemaleValues__0`… | (Tùy chọn) khi cột giới tính không theo mặc định (`Nam/M/Male/1` là Nam, `Nữ/F/Female/0/2` là Nữ). Đặt **cả hai** danh sách, danh sách đặt thay hẳn mặc định. Ví dụ CSDL lưu 0 = Nam, 1 = Nữ: `PatientInfo__MaleValues__0 = 0`, `PatientInfo__FemaleValues__0 = 1`. Cũng có thể đổi ngay trong câu truy vấn: `CASE GioiTinh WHEN 0 THEN N'Nam' WHEN 1 THEN N'Nữ' END AS Gender` |
 
@@ -1578,7 +1578,7 @@ Khi phần mềm phiếu và `PatientInfoApi` chạy **cùng một máy** và b�
 
 - **Biến môi trường của `ConsentApi`:** cùng tên câu truy vấn và cùng quy tắc với `PatientInfo__*` (mục 5.5, 5.8, 5.9), đổi tiền tố thành `PatientSource__`:
   - `PatientSource__ConnectionString`;
-  - `PatientSource__Query`, `EncounterQuery`, `DailyStatisticsQuery`, `DepartmentQuery`;
+  - `PatientSource__Query`, `EncounterQuery`, `DailyStatisticsQuery`, `DepartmentQuery`, `TreatmentOrderQuery`;
   - `PatientSource__QueryTimeoutSeconds`, `PatientSource__MaleValues__0…`, `PatientSource__FemaleValues__0…`.
   Không cần `PatientSource__BaseUrl`, `PatientSource__ApiKey`. Thiếu chuỗi kết nối hoặc câu sai quy tắc thì `ConsentApi` không khởi động và ghi rõ lý do vào nhật ký.
 - **Bảo mật:** `ConsentApi` giữ chuỗi kết nối CSDL chung. Tài khoản đọc chỉ có `SELECT` trên các view cần dùng (mục 5.49 bước 1), không có quyền trên bảng HIS. Lỗi CSDL (sai mật khẩu, mất quyền, quá thời gian) không làm hỏng phần mềm: ô **Lấy thông tin** báo chưa kết nối được, nhân viên nhập tay như trước. Nhật ký chỉ ghi mã lỗi SQL, không ghi mã người bệnh hay CCCD.
@@ -1846,6 +1846,57 @@ Cần biết khi đổi mẫu:
 - **Mẫu của một báo cáo không đổi.** Báo cáo đã lưu (kể cả bản nháp của hôm nay) giữ mẫu lúc lập; mẫu mới dùng cho báo cáo lập sau đó. Nên đổi mẫu trước giờ khoa lập báo cáo trong ngày. Khoa đang mở trang nhập đúng lúc mẫu đổi mà chưa lưu lần nào thì khi lưu được báo *Mẫu báo cáo của khoa vừa được đổi. Vui lòng tải lại trang rồi nhập lại.*
 - **Bảng tổng hợp, dashboard** giữ các cột và nguồn số như cũ. Dòng mà mẫu của khoa không có thì ô của khoa đó để trống. Số trong hai bảng theo khoa và dòng **TSNB đến khám** của mẫu Khám bệnh chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
 - **Mẫu Điều trị ban ngày:** dòng **NB còn sau 16h00** tự cộng bốn dòng con, người báo cáo sửa được số tổng; dòng truyền hóa chất ghi **NB tiêm truyền hóa chất**.
+
+### 5.59. Kết quả nguy cấp: bác sĩ lưu tạm, chọn y lệnh điều trị từ HIS (quyết định 135)
+
+Bản này kèm migration `AddCriticalResultOrders` (tự chạy khi cài): thêm 5 cột cho phép trống vào `CriticalResults` (bác sĩ đã nhận, giờ đã nhận, ghi chú, lý do không chọn y lệnh) và bảng `CriticalResultOrders` (bản chép các y lệnh đã chọn). Hồ sơ cũ không đổi. **Cài xong chưa cấu hình gì thì phần mềm chạy như trước**, thêm nút **Lưu tạm, chọn y lệnh sau**; mục y lệnh báo chưa đọc được y lệnh.
+
+Để bác sĩ chọn được y lệnh từ HIS:
+
+1. **Câu truy vấn** (phòng CNTT viết, chạy thử trong SSMS trước): một câu `SELECT` (hoặc `WITH … SELECT`) nhận `@PatientCode`, `@From` (đầu ngày bắt đầu) và `@To` (đầu ngày **sau** ngày kết thúc), trả về các cột:
+
+   | Cột | Ý nghĩa |
+   |---|---|
+   | `OrderId` | Mã y lệnh trên HIS, không trùng, tối đa 100 ký tự. Một y lệnh có nhiều dòng chi tiết thì gộp thành một dòng hoặc dùng mã dòng chi tiết |
+   | `OrderedAt` | Giờ ra y lệnh (giờ bệnh viện). Giờ này là **giờ xử trí** của hồ sơ, dùng tính đúng hạn |
+   | `Content` | Nội dung y lệnh (phần mềm lấy 500 ký tự đầu) |
+   | `OrderedBy` | Người ra y lệnh (có thể bỏ cột này) |
+
+   Ví dụ (tên bảng, cột là giả định; thay bằng bảng hoặc view của bệnh viện):
+
+   ```sql
+   SELECT MaYLenh AS OrderId, ThoiGian AS OrderedAt, NoiDung AS Content, BacSi AS OrderedBy
+   FROM dbo.YLenh
+   WHERE MaNguoiBenh = @PatientCode AND ThoiGian >= @From AND ThoiGian < @To
+   ```
+
+   **Quyền đọc:** cấp `SELECT` cho tài khoản đọc trên bảng/view y lệnh (xem phần *y lệnh điều trị* cuối `deploy\sql\04-patientinfo-reader.sql`). Phần mềm chỉ đọc, không ghi gì vào HIS.
+2. **Đặt biến** (hàm `Set-PoolEnv` ở mục 5.5 bước 4). Đọc qua `PatientInfoApi`:
+
+   ```powershell
+   $orderQuery = @'
+   <dán câu truy vấn đã chạy thử>
+   '@
+   $orderQuery = ($orderQuery -replace '\s+', ' ').Trim()
+   Set-PoolEnv PatientInfoApi 'PatientInfo__TreatmentOrderQuery' $orderQuery
+   Restart-WebAppPool PatientInfoApi
+   ```
+
+   Phần mềm phiếu đọc thẳng view (mục 5.50): đặt `PatientSource__TreatmentOrderQuery` cho `ConsentApi` rồi khởi động lại `ConsentApi`. `deploy\iis\doi-sang-view.ps1` đã chuyển cả câu này sang view.
+3. **Kiểm tra** (chỉ in số y lệnh, không in nội dung; thay mã người bệnh thử và ngày):
+
+   ```powershell
+   $key = (Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "system.applicationHost/applicationPools/add[@name='PatientInfoApi']/environmentVariables/add[@name='PatientInfo__ApiKeys__0']").value
+   $body = @{ patientCode = '<mã người bệnh thử>'; from = '2026-12-22'; to = '2026-12-22' } | ConvertTo-Json
+   $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5081/api/v1/treatment-orders/search -Headers @{ 'X-Api-Key' = $key } -ContentType 'application/json' -Body $body
+   $r.items.Count
+   ```
+
+   `(404)`: `PatientInfoApi` còn bản cũ. `(501)`: chưa đặt `PatientInfo__TreatmentOrderQuery`. `(503)`: câu truy vấn lỗi hoặc thiếu quyền đọc. `(400)`: sai ngày hoặc khoảng quá 31 ngày.
+4. **Thử trên phần mềm** bằng một hồ sơ thử của người bệnh có y lệnh sau giờ báo: bác sĩ mở hồ sơ, mục **Y lệnh điều trị trên HIS** liệt kê y lệnh. Phần mềm chỉ đưa ra y lệnh **từ giờ báo khoa nhận**, tối đa 100 y lệnh, chọn tối đa 10.
+5. **Bật bắt buộc** (QLCL quyết định, sau khi bước 4 đạt): *Kết quả nguy cấp → Thông số → Ghi hồ sơ*, bật **Bác sĩ kết thúc phải chọn y lệnh điều trị trên HIS**. Từ đó bác sĩ không chọn được y lệnh (HIS lỗi, chưa có y lệnh) phải ghi lý do. Tắt lại lúc nào cũng được; mặc định tắt.
+
+**Quay về bản trước:** tắt thông số ở bước 5 trước. Bản cũ chạy được trên CSDL đã có migration này (các cột mới cho phép trống); không cần gỡ migration.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

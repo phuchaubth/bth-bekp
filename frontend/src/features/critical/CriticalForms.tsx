@@ -1,9 +1,17 @@
 import { CheckOutlined, CloseOutlined, PhoneOutlined } from '@ant-design/icons'
-import { useMutation } from '@tanstack/react-query'
-import { Alert, App, AutoComplete, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Radio, Select, Space, Typography } from 'antd'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Alert, App, AutoComplete, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Radio, Select, Space, Spin, Typography } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
-import { CRITICAL_CALL_METHODS, criticalApi, CRITICAL_METHOD_LABELS, type CriticalCallMethod, type CriticalResult } from '../../api/critical'
+import {
+  CRITICAL_CALL_METHODS,
+  criticalApi,
+  criticalKeys,
+  CRITICAL_METHOD_LABELS,
+  useCriticalSettings,
+  type CriticalCallMethod,
+  type CriticalResult,
+} from '../../api/critical'
 import type { Department } from '../../api/admin'
 import { useAuth } from '../../auth/authContext'
 import { errorMessageWithDetails } from '../../utils/formErrors'
@@ -369,47 +377,165 @@ interface ActionFormValues {
   summary: string
   actionAt: Dayjs
   recordedInMedicalRecord: boolean
+  noOrderReason?: string
 }
 
-/** Bác sĩ khoa nhận xác nhận đã nhận và ghi hướng xử trí ban đầu bằng tài khoản của mình (thay chữ ký cột 9 sổ ST02). */
+/**
+ * Bác sĩ khoa nhận xác nhận đã nhận và ghi hướng xử trí ban đầu bằng tài khoản của mình (thay chữ ký cột 9 sổ ST02). Quyết định
+ * 135: "Lưu tạm" ghi nhận giờ bác sĩ đã nhận thông tin, chọn y lệnh sau; chọn y lệnh điều trị đọc từ HIS thì hướng xử trí là nội
+ * dung y lệnh, giờ xử trí là giờ y lệnh sớm nhất; không chọn được y lệnh thì nhập tay, kèm lý do khi thông số bắt buộc đang bật.
+ */
 export function ActionForm({ result, onSaved }: { result: CriticalResult; onSaved?: (result: CriticalResult) => void }) {
   const [form] = Form.useForm<ActionFormValues>()
   const { user } = useAuth()
+  const { message } = App.useApp()
   const saved = useCriticalSaved()
+  const settings = useCriticalSettings()
+  const requireOrder = settings.data?.values.requireTreatmentOrder ?? false
   const [mode, setMode] = useState<'now' | 'earlier'>('now')
+  const [selected, setSelected] = useState<string[]>([])
+  const orders = useQuery({
+    queryKey: criticalKeys.treatmentOrders(result.id),
+    queryFn: ({ signal }) => criticalApi.treatmentOrders(result.id, signal),
+    retry: false,
+    staleTime: Infinity,
+  })
+  const listed = orders.data?.status === 'Found' ? orders.data.items : []
+  // Y lệnh đã chọn mà tải lại không còn trên HIS thì bỏ chọn.
+  const chosen = listed.filter((o) => selected.includes(o.orderId))
+  const byOrders = chosen.length > 0
   const mutation = useMutation({
     mutationFn: (values: ActionFormValues) =>
-      criticalApi.act(result.id, {
-        summary: values.summary.trim(),
-        actionAtUtc: mode === 'now' ? null : values.actionAt.toISOString(),
-        recordedInMedicalRecord: values.recordedInMedicalRecord,
-      }),
+      criticalApi.act(
+        result.id,
+        byOrders
+          ? {
+              summary: null,
+              actionAtUtc: null,
+              recordedInMedicalRecord: values.recordedInMedicalRecord,
+              orderIds: chosen.map((o) => o.orderId),
+              note: values.summary?.trim() || null,
+            }
+          : {
+              summary: values.summary.trim(),
+              actionAtUtc: mode === 'now' ? null : values.actionAt.toISOString(),
+              recordedInMedicalRecord: values.recordedInMedicalRecord,
+              ...(requireOrder ? { noOrderReason: values.noOrderReason?.trim() || null } : {}),
+            },
+      ),
     onSuccess: (next) => {
       saved(next)
       onSaved?.(next)
     },
   })
+  const draft = useMutation({
+    mutationFn: () => criticalApi.saveActionDraft(result.id, (form.getFieldValue('summary') as string | undefined)?.trim() || null),
+    onSuccess: (next) => {
+      saved(next)
+      void message.success(`Đã lưu tạm. Bác sĩ đã nhận thông tin lúc ${timeOf(next.doctorReceivedAtUtc)}; chọn y lệnh điều trị rồi kết thúc sau.`)
+    },
+  })
+  const busy = mutation.isPending || draft.isPending
   return (
     <Form<ActionFormValues>
       form={form}
       layout="vertical"
-      initialValues={{ summary: '', actionAt: nowToMinute(), recordedInMedicalRecord: true }}
+      initialValues={{ summary: result.actionNote ?? '', actionAt: nowToMinute(), recordedInMedicalRecord: true, noOrderReason: '' }}
       onFinish={(values) => mutation.mutate(values)}
     >
       {mutation.isError && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={errorMessageWithDetails(mutation.error)} />}
-      <Form.Item name="summary" label="Hướng xử trí ban đầu" rules={[{ required: true, whitespace: true, message: 'Nhập hướng xử trí ban đầu.' }]}>
-        <Input.TextArea rows={4} maxLength={1000} showCount placeholder="Ví dụ: ngưng thuốc, làm lại xét nghiệm, báo trưởng khoa" />
+      {draft.isError && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={errorMessageWithDetails(draft.error)} />}
+      {result.doctorReceivedAtUtc && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={`Đã lưu tạm: ${result.doctorReceivedByName} đã nhận thông tin lúc ${dateTimeOf(result.doctorReceivedAtUtc)}.`}
+          description="Chọn y lệnh điều trị rồi kết thúc. Đúng hạn hay không tính theo giờ y lệnh trên HIS."
+        />
+      )}
+      <Form.Item label="Y lệnh điều trị trên HIS" style={{ marginBottom: 12 }}>
+        {orders.isFetching ? (
+          <Space>
+            <Spin size="small" />
+            <Typography.Text type="secondary">Đang đọc y lệnh từ HIS…</Typography.Text>
+          </Space>
+        ) : orders.isError || orders.data?.status === 'Unavailable' ? (
+          <Alert type="warning" showIcon title="Không đọc được y lệnh từ HIS." description="Bấm Tải lại y lệnh để thử lại, hoặc Lưu tạm rồi chọn y lệnh sau." />
+        ) : orders.data?.status === 'Disabled' ? (
+          <Alert type="info" showIcon title="Phần mềm chưa kết nối HIS nên chưa đọc được y lệnh." />
+        ) : listed.length === 0 ? (
+          <Alert
+            type="info"
+            showIcon
+            title={`HIS chưa có y lệnh nào của người bệnh từ giờ báo khoa nhận (${timeOf(result.notifiedAtUtc)}).`}
+            description="Ra y lệnh trên HIS rồi bấm Tải lại y lệnh, hoặc Lưu tạm rồi chọn y lệnh sau."
+          />
+        ) : (
+          <Checkbox.Group
+            value={chosen.map((o) => o.orderId)}
+            onChange={(values) => setSelected(values as string[])}
+            style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+            aria-label="Y lệnh điều trị trên HIS"
+          >
+            {listed.map((o) => (
+              <Checkbox key={o.orderId} value={o.orderId}>
+                <Typography.Text strong>{dateTimeOf(o.orderedAtUtc)}</Typography.Text> · {o.content}
+                {o.orderedBy && <Typography.Text type="secondary"> · {o.orderedBy}</Typography.Text>}
+              </Checkbox>
+            ))}
+          </Checkbox.Group>
+        )}
+        <div>
+          <Button size="small" style={{ marginTop: 8 }} disabled={orders.isFetching} onClick={() => void orders.refetch()}>
+            Tải lại y lệnh
+          </Button>
+        </div>
       </Form.Item>
-      <Form.Item label="Giờ xử trí">
-        <Radio.Group value={mode} onChange={(e) => setMode(e.target.value as 'now' | 'earlier')} optionType="button">
-          <Radio.Button value="now">Bây giờ</Radio.Button>
-          <Radio.Button value="earlier">Đã xử trí lúc khác</Radio.Button>
-        </Radio.Group>
-      </Form.Item>
-      {mode === 'earlier' && (
-        <Form.Item name="actionAt" label={`Giờ xử trí (sau giờ báo ${timeOf(result.notifiedAtUtc)})`} rules={[{ required: true }]}>
-          <DatePicker showTime format={DATE_TIME} allowClear={false} style={{ width: '100%' }} />
-        </Form.Item>
+      {byOrders ? (
+        <>
+          <Typography.Paragraph>
+            Giờ xử trí: <Typography.Text strong>{dateTimeOf(chosen[0].orderedAtUtc)}</Typography.Text> (giờ y lệnh sớm nhất đã chọn trên HIS).
+          </Typography.Paragraph>
+          <Form.Item name="summary" label="Ghi chú thêm (không bắt buộc)">
+            <Input.TextArea rows={2} maxLength={1000} showCount placeholder="Ví dụ: đã báo trưởng khoa" />
+          </Form.Item>
+        </>
+      ) : (
+        <>
+          {requireOrder && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              title="Kết thúc phải chọn y lệnh điều trị trên HIS."
+              description="Không chọn được y lệnh thì nhập hướng xử trí và ghi lý do bên dưới."
+            />
+          )}
+          <Form.Item name="summary" label="Hướng xử trí ban đầu" rules={[{ required: true, whitespace: true, message: 'Nhập hướng xử trí ban đầu.' }]}>
+            <Input.TextArea rows={4} maxLength={1000} showCount placeholder="Ví dụ: ngưng thuốc, làm lại xét nghiệm, báo trưởng khoa" />
+          </Form.Item>
+          <Form.Item label="Giờ xử trí">
+            <Radio.Group value={mode} onChange={(e) => setMode(e.target.value as 'now' | 'earlier')} optionType="button">
+              <Radio.Button value="now">Bây giờ</Radio.Button>
+              <Radio.Button value="earlier">Đã xử trí lúc khác</Radio.Button>
+            </Radio.Group>
+          </Form.Item>
+          {mode === 'earlier' && (
+            <Form.Item name="actionAt" label={`Giờ xử trí (sau giờ báo ${timeOf(result.notifiedAtUtc)})`} rules={[{ required: true }]}>
+              <DatePicker showTime format={DATE_TIME} allowClear={false} style={{ width: '100%' }} />
+            </Form.Item>
+          )}
+          {requireOrder && (
+            <Form.Item
+              name="noOrderReason"
+              label="Lý do không chọn y lệnh trên HIS"
+              rules={[{ required: true, whitespace: true, message: 'Ghi lý do không chọn được y lệnh trên HIS.' }]}
+            >
+              <Input maxLength={500} placeholder="Ví dụ: HIS đang lỗi; chỉ theo dõi, chưa ra y lệnh" />
+            </Form.Item>
+          )}
+        </>
       )}
       <Form.Item name="recordedInMedicalRecord" valuePropName="checked">
         <Checkbox>Đã ghi vào hồ sơ bệnh án</Checkbox>
@@ -417,8 +543,11 @@ export function ActionForm({ result, onSaved }: { result: CriticalResult; onSave
       <Typography.Paragraph type="secondary">
         Bác sĩ: <Typography.Text strong>{user?.fullName}</Typography.Text> (tài khoản đang đăng nhập, thay chữ ký cột 9 sổ ST02)
       </Typography.Paragraph>
-      <Button type="primary" htmlType="submit" size="large" block loading={mutation.isPending}>
+      <Button type="primary" htmlType="submit" size="large" block loading={mutation.isPending} disabled={draft.isPending}>
         {result.status === 'AwaitingAcknowledgement' ? 'Xác nhận đã nhận và lưu' : 'Lưu hướng xử trí'}
+      </Button>
+      <Button size="large" block style={{ marginTop: 8 }} loading={draft.isPending} disabled={busy} onClick={() => draft.mutate()}>
+        Lưu tạm, chọn y lệnh sau
       </Button>
       {result.acknowledgedByName && (
         <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>

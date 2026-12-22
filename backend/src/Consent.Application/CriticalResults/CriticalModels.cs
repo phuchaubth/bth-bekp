@@ -142,7 +142,33 @@ public sealed record CriticalCallRequest(
 
 public sealed record CriticalReasonRequest(string? Reason);
 
-public sealed record CriticalActionRequest(string? Summary, DateTimeOffset? ActionAtUtc, bool RecordedInMedicalRecord);
+/// <summary>
+/// Bác sĩ kết thúc bước xử trí. Có <paramref name="OrderIds"/> (mã y lệnh điều trị trên HIS, quyết định 135) thì máy chủ đọc lại
+/// HIS lấy nội dung và giờ y lệnh: hướng xử trí là nội dung các y lệnh, giờ xử trí là giờ y lệnh sớm nhất, <paramref name="Note"/>
+/// là ghi chú thêm; <paramref name="Summary"/>, <paramref name="ActionAtUtc"/> không dùng. Không có y lệnh thì nhập
+/// <paramref name="Summary"/>, <paramref name="ActionAtUtc"/> như trước, và <paramref name="NoOrderReason"/> khi thông số bắt
+/// buộc chọn y lệnh đang bật.
+/// </summary>
+public sealed record CriticalActionRequest(
+    string? Summary,
+    DateTimeOffset? ActionAtUtc,
+    bool RecordedInMedicalRecord,
+    IReadOnlyList<string>? OrderIds = null,
+    string? Note = null,
+    string? NoOrderReason = null);
+
+/// <summary>Bác sĩ lưu tạm: ghi nhận đã nhận thông tin, kèm ghi chú nếu có (quyết định 135).</summary>
+public sealed record CriticalActionDraftRequest(string? Note);
+
+/// <summary>Một y lệnh điều trị: đọc từ HIS để bác sĩ chọn, hoặc đã chép vào hồ sơ.</summary>
+public sealed record CriticalTreatmentOrderDto(string OrderId, DateTimeOffset OrderedAtUtc, string Content, string? OrderedBy);
+
+/// <summary>
+/// Y lệnh điều trị của người bệnh trên HIS từ giờ báo khoa nhận đến lúc này, cũ trước. <paramref name="Status"/>:
+/// <c>Found</c> (đọc được, có thể không có y lệnh nào), <c>Unavailable</c> (HIS lỗi, chưa cấu hình câu truy vấn y lệnh),
+/// <c>Disabled</c> (chưa kết nối HIS).
+/// </summary>
+public sealed record CriticalTreatmentOrdersDto(TreatmentOrderSourceStatus Status, IReadOnlyList<CriticalTreatmentOrderDto> Items);
 
 public sealed record CriticalCancelRequest(string? Reason, bool ReceivingDepartmentInformed);
 
@@ -225,7 +251,12 @@ public sealed record CriticalResultDto(
     bool CallPending,
     IReadOnlyList<CriticalNotificationDto> Notifications,
     CriticalResultPermissionsDto Can,
-    IReadOnlyList<CriticalResultItemDto> AdditionalItems);
+    IReadOnlyList<CriticalResultItemDto> AdditionalItems,
+    string? DoctorReceivedByName,
+    DateTimeOffset? DoctorReceivedAtUtc,
+    string? ActionNote,
+    string? NoOrderReason,
+    IReadOnlyList<CriticalTreatmentOrderDto> Orders);
 
 /// <summary>Danh sách hồ sơ của bàn làm việc kèm giờ máy chủ (đồng hồ đếm ngược trên giao diện theo giờ máy chủ).</summary>
 public sealed record CriticalResultListDto(DateTimeOffset ServerTimeUtc, IReadOnlyList<CriticalResultDto> Items);
@@ -257,7 +288,8 @@ public sealed record CriticalAlertItemDto(
     string? ActionByName,
     DateTimeOffset? ActionAtUtc,
     bool? ActedOnTime,
-    IReadOnlyList<CriticalResultItemDto> AdditionalItems);
+    IReadOnlyList<CriticalResultItemDto> AdditionalItems,
+    DateTimeOffset? DoctorReceivedAtUtc);
 
 /// <summary>Thông số giao diện dùng cho cảnh báo (không cần quyền quản lý cấu hình).</summary>
 public sealed record CriticalAlertSettingsDto(

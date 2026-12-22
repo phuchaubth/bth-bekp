@@ -270,6 +270,50 @@ internal sealed partial class DatabaseEncounterSource(
     private static partial void LogFailed(ILogger logger, string error);
 }
 
+/// <summary>
+/// Y lệnh điều trị của người bệnh trên CSDL chung (quyết định 135), tối đa 500 dòng. Chưa đặt câu truy vấn thì báo
+/// <see cref="TreatmentOrderSourceStatus.Unavailable"/>.
+/// </summary>
+internal sealed partial class DatabaseTreatmentOrderSource(
+    HisDatabaseReader reader, IOptions<PatientSourceOptions> options, ILogger<DatabaseTreatmentOrderSource> logger) : ITreatmentOrderSource
+{
+    public const int MaxRows = 500;
+
+    public async Task<TreatmentOrderSourceResult> FindAsync(string patientCode, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        if (!settings.HasTreatmentOrderQuery)
+        {
+            return TreatmentOrderSourceResult.Unavailable;
+        }
+
+        try
+        {
+            var rows = await reader.ReadAsync(
+                settings.TreatmentOrderQuery!,
+                [HisDatabaseReader.PatientCode(patientCode), HisDatabaseReader.Day("@From", from), HisDatabaseReader.Day("@To", to.AddDays(1))],
+                MaxRows,
+                cancellationToken).ConfigureAwait(false);
+            List<ExternalTreatmentOrder> orders =
+            [
+                .. rows
+                    .Select(r => (Id: HisRow.Text(r, "OrderId"), At: HisRow.DateTimeValue(r, "OrderedAt"), Content: HisRow.Text(r, "Content"), Row: r))
+                    .Where(x => x.Id is not null && x.At is not null && x.Content is not null)
+                    .Select(x => new ExternalTreatmentOrder(x.Id!, x.At!.Value, x.Content!, HisRow.Text(x.Row, "OrderedBy"))),
+            ];
+            return new TreatmentOrderSourceResult(TreatmentOrderSourceStatus.Found, orders);
+        }
+        catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
+        {
+            LogFailed(logger, HisDatabaseReader.ErrorCode(ex));
+            return TreatmentOrderSourceResult.Unavailable;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Lỗi CSDL chung khi đọc y lệnh điều trị (mã lỗi {Error}).")]
+    private static partial void LogFailed(ILogger logger, string error);
+}
+
 /// <summary>Số liệu trong ngày cho bảng tổng hợp điều dưỡng trên CSDL chung (quyết định 31, 103), tối đa 1000 dòng.</summary>
 internal sealed partial class DatabaseDailyStatisticsSource(
     HisDatabaseReader reader, IOptions<PatientSourceOptions> options, ILogger<DatabaseDailyStatisticsSource> logger)

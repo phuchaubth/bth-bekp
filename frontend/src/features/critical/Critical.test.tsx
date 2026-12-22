@@ -49,6 +49,7 @@ const settings: CriticalSettings = {
     codeLaboratory: 'QT-KQNC/ST01',
     codeClinical: 'QT-KQNC/ST02',
     codeMicrobiology: 'QT-VS-21/ST02',
+    requireTreatmentOrder: false,
   },
   updatedAtUtc: null,
   updatedBy: null,
@@ -175,6 +176,11 @@ function record(overrides: Partial<CriticalResult> = {}): CriticalResult {
     callPending: false,
     notifications: [call()],
     can: none,
+    doctorReceivedByName: null,
+    doctorReceivedAtUtc: null,
+    actionNote: null,
+    noOrderReason: null,
+    orders: [],
     ...overrides,
   }
 }
@@ -203,6 +209,7 @@ const alertItem = (overrides: Partial<CriticalAlertItem> = {}): CriticalAlertIte
   actionByName: null,
   actionAtUtc: null,
   actedOnTime: null,
+  doctorReceivedAtUtc: null,
   ...overrides,
 })
 
@@ -845,6 +852,163 @@ describe('Kết quả nguy cấp: khoa điều trị và bác sĩ', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.path === `${base}/kq-1/cancel`)?.body).toEqual({ reason: 'Nhập nhầm người bệnh', receivingDepartmentInformed: true }),
     )
+  })
+})
+
+describe('Kết quả nguy cấp: bác sĩ lưu tạm, chọn y lệnh điều trị từ HIS (quyết định 135)', () => {
+  const canAct = { ...none, acknowledge: true, reject: true, act: true }
+  const hisOrders = {
+    status: 'Found',
+    items: [
+      { orderId: 'YL-1', orderedAtUtc: ago(2), content: 'Calci gluconat 10% (giả lập)', orderedBy: 'BS Ra Y Lệnh (giả lập)' },
+      { orderId: 'YL-2', orderedAtUtc: ago(1), content: 'Theo dõi điện tim (giả lập)', orderedBy: null },
+    ],
+  }
+  const completed = (overrides: Partial<CriticalResult> = {}) =>
+    record({
+      status: 'Completed',
+      acknowledgedByName: 'Bác sĩ Demo',
+      acknowledgedAtUtc: now.toISOString(),
+      actionByName: 'Bác sĩ Demo',
+      actionAtUtc: ago(2),
+      actionRecordedAtUtc: now.toISOString(),
+      actionSummary: 'Calci gluconat 10% (giả lập)',
+      actedOnTime: true,
+      doctorReceivedByName: 'Bác sĩ Demo',
+      doctorReceivedAtUtc: now.toISOString(),
+      ...overrides,
+    })
+
+  it('Lưu tạm ghi giờ bác sĩ đã nhận thông tin, hồ sơ vẫn chờ xử trí; ghi chú giữ lại để làm tiếp', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const drafted = record({
+      status: 'AwaitingAction',
+      can: { ...none, act: true },
+      acknowledgedByName: 'Bác sĩ Demo',
+      acknowledgedAtUtc: now.toISOString(),
+      doctorReceivedByName: 'Bác sĩ Demo',
+      doctorReceivedAtUtc: now.toISOString(),
+      actionNote: 'Đang khám (giả lập)',
+    })
+    let saved = false
+    const { calls } = mockApi({
+      ...common(doctorSession()),
+      [`GET ${base}/kq-1`]: () => (saved ? drafted : record({ can: canAct })),
+      [`GET ${base}/kq-1/treatment-orders`]: { status: 'Found', items: [] },
+      [`POST ${base}/kq-1/action-draft`]: () => {
+        saved = true
+        return drafted
+      },
+    })
+    renderApp('/ket-qua-nguy-cap/ho-so/kq-1')
+
+    expect(await screen.findByText(/HIS chưa có y lệnh nào của người bệnh từ giờ báo khoa nhận/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Hướng xử trí ban đầu'), 'Đang khám (giả lập)')
+    await user.click(screen.getByRole('button', { name: 'Lưu tạm, chọn y lệnh sau' }))
+
+    await waitFor(() => expect(calls.find((c) => c.path === `${base}/kq-1/action-draft`)?.body).toEqual({ note: 'Đang khám (giả lập)' }))
+    expect(await screen.findByText(/Đã lưu tạm: Bác sĩ Demo đã nhận thông tin lúc/)).toBeInTheDocument()
+    expect(screen.getByText('Bác sĩ đã nhận thông tin (lưu tạm, chờ chọn y lệnh)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Hướng xử trí ban đầu')).toHaveValue('Đang khám (giả lập)')
+    // Lưu tạm không kết thúc hồ sơ: nút kết thúc còn đó, chưa gửi hướng xử trí.
+    expect(screen.getByRole('button', { name: 'Lưu hướng xử trí' })).toBeInTheDocument()
+    expect(calls.some((c) => c.path === `${base}/kq-1/action`)).toBe(false)
+  })
+
+  it('Chọn y lệnh trên HIS rồi kết thúc: chỉ gửi mã y lệnh và ghi chú thêm, giờ xử trí là giờ y lệnh sớm nhất', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const done = completed({ orders: hisOrders.items, actionNote: 'Báo trưởng khoa (giả lập)' })
+    let saved = false
+    const { calls } = mockApi({
+      ...common(doctorSession()),
+      [`GET ${base}/kq-1`]: () => (saved ? done : record({ can: canAct })),
+      [`GET ${base}/kq-1/treatment-orders`]: hisOrders,
+      [`POST ${base}/kq-1/action`]: () => {
+        saved = true
+        return done
+      },
+    })
+    renderApp('/ket-qua-nguy-cap/ho-so/kq-1')
+
+    const first = await screen.findByRole('checkbox', { name: /Calci gluconat 10% \(giả lập\)/ })
+    await user.click(screen.getByRole('checkbox', { name: /Theo dõi điện tim \(giả lập\)/ }))
+    await user.click(first)
+    expect(screen.getByText(/giờ y lệnh sớm nhất đã chọn trên HIS/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Hướng xử trí ban đầu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Đã xử trí lúc khác' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Ghi chú thêm (không bắt buộc)'), 'Báo trưởng khoa (giả lập)')
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đã nhận và lưu' }))
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === `${base}/kq-1/action`)?.body).toEqual({
+        summary: null,
+        actionAtUtc: null,
+        recordedInMedicalRecord: true,
+        orderIds: ['YL-1', 'YL-2'],
+        note: 'Báo trưởng khoa (giả lập)',
+      }),
+    )
+    expect(await screen.findByText('Bác sĩ ra y lệnh điều trị trên HIS')).toBeInTheDocument()
+    expect(screen.getByText('Ghi chú: Báo trưởng khoa (giả lập)')).toBeInTheDocument()
+  })
+
+  it('Bắt buộc chọn y lệnh mà HIS lỗi: phải ghi lý do mới kết thúc được; tải lại y lệnh thì đọc lại HIS', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    let reads = 0
+    let saved = false
+    const done = completed({ actionSummary: 'Làm lại xét nghiệm (giả lập)', noOrderReason: 'HIS đang lỗi (giả lập)' })
+    const { calls } = mockApi({
+      ...common(doctorSession()),
+      [`GET ${base}/settings`]: { ...settings, values: { ...settings.values, requireTreatmentOrder: true } },
+      [`GET ${base}/kq-1`]: () => (saved ? done : record({ can: canAct })),
+      [`GET ${base}/kq-1/treatment-orders`]: () => {
+        reads++
+        return { status: 'Unavailable', items: [] }
+      },
+      [`POST ${base}/kq-1/action`]: () => {
+        saved = true
+        return done
+      },
+    })
+    renderApp('/ket-qua-nguy-cap/ho-so/kq-1')
+
+    expect(await screen.findByText('Không đọc được y lệnh từ HIS.')).toBeInTheDocument()
+    expect(await screen.findByText('Kết thúc phải chọn y lệnh điều trị trên HIS.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tải lại y lệnh' }))
+    await waitFor(() => expect(reads).toBe(2))
+    await user.type(screen.getByLabelText('Hướng xử trí ban đầu'), 'Làm lại xét nghiệm (giả lập)')
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đã nhận và lưu' }))
+    expect(await screen.findByText('Ghi lý do không chọn được y lệnh trên HIS.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === `${base}/kq-1/action`)).toBe(false)
+    await user.type(screen.getByLabelText('Lý do không chọn y lệnh trên HIS'), 'HIS đang lỗi (giả lập)')
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đã nhận và lưu' }))
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === `${base}/kq-1/action`)?.body).toEqual({
+        summary: 'Làm lại xét nghiệm (giả lập)',
+        actionAtUtc: null,
+        recordedInMedicalRecord: true,
+        noOrderReason: 'HIS đang lỗi (giả lập)',
+      }),
+    )
+    expect(await screen.findByText('Không chọn y lệnh HIS: HIS đang lỗi (giả lập)')).toBeInTheDocument()
+  })
+
+  it('Gửi đến khoa tôi và màn hình TV: hồ sơ bác sĩ đã lưu tạm ghi giờ bác sĩ đã nhận, chờ y lệnh', { timeout: 30_000 }, async () => {
+    const waiting = record({
+      status: 'AwaitingAction',
+      acknowledgedByName: 'Bác sĩ Demo',
+      acknowledgedAtUtc: ago(2),
+      doctorReceivedByName: 'Bác sĩ Demo',
+      doctorReceivedAtUtc: ago(2),
+    })
+    mockApi({
+      ...common(nurseSession()),
+      [`GET ${base}/received`]: { serverTimeUtc: now.toISOString(), items: [waiting] },
+    })
+    renderApp('/ket-qua-nguy-cap/khoa-nhan')
+
+    expect(await screen.findByText(/BS Bác sĩ Demo đã nhận lúc .*, chờ y lệnh/)).toBeInTheDocument()
   })
 })
 

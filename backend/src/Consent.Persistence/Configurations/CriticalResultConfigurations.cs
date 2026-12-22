@@ -64,6 +64,12 @@ internal sealed class CriticalResultConfiguration : IEntityTypeConfiguration<Cri
         builder.Navigation(r => r.Notifications).HasField("_notifications").UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(r => r.AdditionalItems).WithOne().HasForeignKey(i => i.ResultId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(r => r.AdditionalItems).HasField("_additionalItems").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(r => r.Orders).WithOne().HasForeignKey(o => o.ResultId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(r => r.Orders).HasField("_orders").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Property(r => r.DoctorReceivedByName).HasMaxLength(CriticalResult.ActorNameMaxLength);
+        builder.Property(r => r.ActionNote).HasMaxLength(CriticalResult.SummaryMaxLength);
+        builder.Property(r => r.NoOrderReason).HasMaxLength(CriticalResult.ReasonMaxLength);
+        builder.Ignore(r => r.ActionDraft);
         builder.Ignore(r => r.Indicators);
         builder.Ignore(r => r.NotifyDueAtUtc);
         builder.Ignore(r => r.ActionDueAtUtc);
@@ -92,6 +98,21 @@ internal sealed class CriticalResultItemConfiguration : IEntityTypeConfiguration
         builder.Property(i => i.Unit).HasMaxLength(CriticalTest.UnitMaxLength);
         builder.HasIndex(i => new { i.ResultId, i.Sequence }).IsUnique();
         builder.HasOne<CriticalTest>().WithMany().HasForeignKey(i => i.TestId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Y lệnh điều trị trên HIS bác sĩ chọn khi kết thúc bước xử trí (quyết định 135).</summary>
+internal sealed class CriticalResultOrderConfiguration : IEntityTypeConfiguration<CriticalResultOrder>
+{
+    public void Configure(EntityTypeBuilder<CriticalResultOrder> builder)
+    {
+        builder.ToTable("CriticalResultOrders");
+        builder.HasKey(o => o.Id);
+        builder.Property(o => o.Id).ValueGeneratedNever();
+        builder.Property(o => o.HisOrderId).HasMaxLength(CriticalResultOrder.HisOrderIdMaxLength).IsRequired();
+        builder.Property(o => o.Content).HasMaxLength(CriticalResultOrder.ContentMaxLength).IsRequired();
+        builder.Property(o => o.OrderedBy).HasMaxLength(CriticalResultOrder.OrderedByMaxLength);
+        builder.HasIndex(o => new { o.ResultId, o.Sequence }).IsUnique();
     }
 }
 

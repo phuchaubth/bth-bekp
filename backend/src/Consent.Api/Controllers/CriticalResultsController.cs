@@ -126,6 +126,18 @@ public sealed class CriticalResultsController(
     public async Task<IActionResult> Act(Guid id, CriticalActionRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await results.ActAsync(id, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Y lệnh điều trị của người bệnh trên HIS để bác sĩ chọn làm hướng xử trí (quyết định 135).</summary>
+    [HttpGet("{id:guid}/treatment-orders")]
+    [HasPermission(Permissions.CriticalTreat)]
+    public async Task<IActionResult> TreatmentOrders(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await results.ListTreatmentOrdersAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Bác sĩ lưu tạm: ghi nhận giờ đã nhận thông tin, chọn y lệnh điều trị sau (quyết định 135).</summary>
+    [HttpPost("{id:guid}/action-draft")]
+    [HasPermission(Permissions.CriticalTreat)]
+    public async Task<IActionResult> SaveActionDraft(Guid id, CriticalActionDraftRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await results.SaveActionDraftAsync(id, request, cancellationToken).ConfigureAwait(false));
+
     [HttpPost("{id:guid}/cancel")]
     [HasPermission(Permissions.CriticalRecord)]
     public async Task<IActionResult> Cancel(Guid id, CriticalCancelRequest request, CancellationToken cancellationToken) =>

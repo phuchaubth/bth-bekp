@@ -236,7 +236,7 @@ public sealed class CriticalLogbookService(
                     current is null ? string.Empty : Receiver(current),
                     r.ActionAtUtc is { } acted ? Local(acted) : string.Empty,
                     r.ActionByName is { } doctor ? $"{doctor} · xác nhận {Local(r.ActionRecordedAtUtc!.Value)}" : "Chưa xử trí",
-                    r.ActionSummary ?? string.Empty,
+                    r.NoOrderReason is { } reason ? $"{r.ActionSummary}\n(Không chọn y lệnh HIS: {reason})" : r.ActionSummary ?? string.Empty,
                 ],
                 _ =>
                 [

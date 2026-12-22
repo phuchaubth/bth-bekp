@@ -16,6 +16,9 @@ public sealed record PatientLookupRequest(string? PatientCode, string? CitizenId
 public sealed record EncounterSearchRequest(
     string? PatientCode, string? CitizenId, DateOnly? From, DateOnly? To, string? FullName = null, int? BirthYear = null);
 
+/// <summary>Tra y lệnh điều trị của một người bệnh từ ngày đến ngày (theo ngày của bệnh viện; quyết định 135).</summary>
+public sealed record TreatmentOrderSearchRequest(string? PatientCode, DateOnly? From, DateOnly? To);
+
 /// <summary>Lấy số liệu trong ngày (theo ngày của bệnh viện) cho bảng tổng hợp điều dưỡng.</summary>
 public sealed record DailyStatisticsRequest(DateOnly? Date);
 
@@ -45,6 +48,8 @@ public static partial class PatientInfoProgram
                 "PatientInfo:DailyStatisticsQuery (nếu đặt) phải là một câu SELECT dùng @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidDepartmentQuery,
                 "PatientInfo:DepartmentQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
+            .Validate(o => o.HasValidTreatmentOrderQuery,
+                "PatientInfo:TreatmentOrderQuery (nếu đặt) phải là một câu SELECT dùng @PatientCode, @From và @To, không có dấu ';' giữa câu.")
             .Validate(o => o.QueryTimeoutSeconds is >= 1 and <= 60, "PatientInfo:QueryTimeoutSeconds phải trong khoảng 1–60 giây.")
             .Validate(o => o.HasUnambiguousGenderValues,
                 "Giá trị giới tính bị trùng giữa Nam và Nữ: đặt cả PatientInfo__MaleValues__0… và PatientInfo__FemaleValues__0… (danh sách đặt thay hẳn mặc định).")
@@ -53,6 +58,7 @@ public static partial class PatientInfoProgram
         builder.Services.AddSingleton<EncounterRepository>();
         builder.Services.AddSingleton<DailyStatisticsRepository>();
         builder.Services.AddSingleton<DepartmentRepository>();
+        builder.Services.AddSingleton<TreatmentOrderRepository>();
         builder.Services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -71,6 +77,7 @@ public static partial class PatientInfoProgram
         app.MapPost("/api/v1/encounters/search", SearchEncountersAsync);
         app.MapPost("/api/v1/daily-statistics", GetDailyStatisticsAsync);
         app.MapGet("/api/v1/departments", GetDepartmentsAsync);
+        app.MapPost("/api/v1/treatment-orders/search", SearchTreatmentOrdersAsync);
         return app;
     }
 
@@ -179,6 +186,51 @@ public static partial class PatientInfoProgram
         catch (SqlException ex)
         {
             logger.LogWarning("Lỗi CSDL khi tra lượt tiếp nhận (mã lỗi SQL {Number}).", ex.Number);
+            return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>Y lệnh điều trị nhiều nhất trả về một lần, và khoảng ngày dài nhất được tra.</summary>
+    public const int MaxTreatmentOrders = 500;
+
+    public const int MaxTreatmentOrderDays = 31;
+
+    internal static async Task<IResult> SearchTreatmentOrdersAsync(
+        TreatmentOrderSearchRequest? request,
+        TreatmentOrderRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.HasTreatmentOrderQuery)
+        {
+            return Results.Problem(
+                "Chưa cấu hình truy vấn y lệnh điều trị (PatientInfo__TreatmentOrderQuery).", statusCode: StatusCodes.Status501NotImplemented);
+        }
+
+        var patientCode = string.IsNullOrWhiteSpace(request?.PatientCode) ? null : request.PatientCode.Trim();
+        if (patientCode is null or { Length: > 50 })
+        {
+            return Problem("Nhập mã người bệnh (tối đa 50 ký tự).");
+        }
+
+        if (request!.From is not { } from || request.To is not { } to || to < from || to.DayNumber - from.DayNumber >= MaxTreatmentOrderDays)
+        {
+            return Problem($"Khoảng ngày không hợp lệ (từ ngày ≤ đến ngày, tối đa {MaxTreatmentOrderDays} ngày).");
+        }
+
+        var logger = loggerFactory.CreateLogger("PatientInfo.TreatmentOrders");
+        try
+        {
+            var items = await repository.SearchAsync(patientCode, from, to, cancellationToken).ConfigureAwait(false);
+
+            // Nhật ký không ghi mã người bệnh hay nội dung y lệnh.
+            logger.LogInformation("Tra y lệnh điều trị: {Count} y lệnh", items.Count);
+            return Results.Ok(new { items });
+        }
+        catch (SqlException ex)
+        {
+            logger.LogWarning("Lỗi CSDL khi tra y lệnh điều trị (mã lỗi SQL {Number}).", ex.Number);
             return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

@@ -2334,6 +2334,17 @@ Tài khoản chỉ thuộc một khoa không có nhãn này: hồ sơ nào cũng
 4. Đánh dấu **Đã ghi vào hồ sơ bệnh án** khi đã ghi.
 5. Bấm **Lưu hướng xử trí**. Bác sĩ là tài khoản đang đăng nhập (thay chữ ký cột 9 sổ ST02). Hồ sơ chuyển **Hoàn tất**. Phần mềm báo đã lưu lúc nào, sau bao nhiêu phút kể từ giờ báo khoa nhận.
 
+Chỉ tài khoản có quyền **Ghi hướng xử trí** (vai trò Bác sĩ) thuộc khoa nhận mới thấy và dùng được phần này.
+
+**Lưu tạm, chọn y lệnh điều trị từ HIS (quyết định 135).**
+
+- **Lưu tạm, chọn y lệnh sau**: bác sĩ đã nhận thông tin nhưng chưa ra y lệnh thì bấm nút này (có thể ghi chú vài chữ). Phần mềm ghi **tên bác sĩ và giờ bác sĩ đã nhận thông tin**; hồ sơ vẫn ở **Chờ bác sĩ xử trí**, thẻ hồ sơ ở **Gửi đến khoa tôi** và màn hình theo dõi ghi *BS đã nhận lúc …, chờ y lệnh*. Mở lại hồ sơ lúc nào cũng làm tiếp được; bác sĩ khác trong khoa cũng làm tiếp được, giờ đã nhận giữ theo lần lưu tạm đầu.
+- **Y lệnh điều trị trên HIS**: khi phần mềm đã đọc được y lệnh từ HIS, mục này liệt kê các y lệnh của người bệnh **từ giờ báo khoa nhận** (giờ, nội dung, người ra y lệnh). Đánh dấu **một hoặc nhiều** y lệnh; vừa ra y lệnh trên HIS thì bấm **Tải lại y lệnh**. Khi đã chọn y lệnh:
+  - hướng xử trí của hồ sơ là **nội dung các y lệnh đã chọn** (không sửa được), kèm **Ghi chú thêm** nếu bác sĩ nhập;
+  - **giờ xử trí là giờ y lệnh sớm nhất đã chọn trên HIS**; đúng hạn hay quá hạn tính theo giờ này, không theo lúc bấm lưu.
+- **Không chọn được y lệnh** (HIS lỗi, chưa có y lệnh, chỉ theo dõi): nhập hướng xử trí và giờ xử trí như trước. Khi bệnh viện bật thông số **Bác sĩ kết thúc phải chọn y lệnh điều trị trên HIS** thì phải ghi thêm **Lý do không chọn y lệnh trên HIS**; lý do hiện ở hồ sơ và ở cột hướng xử trí của sổ ST02.
+- Phần mềm chỉ **đọc** HIS, không ghi gì vào HIS.
+
 Bác sĩ ghi được ngay cả khi người nghe máy chưa bấm **Đã nhận cuộc gọi** (**Đã nhận thông báo**): nút là **Xác nhận đã nhận và lưu**, hồ sơ tính là khoa đã nhận lúc bác sĩ lưu. Hồ sơ báo trên phần mềm cũng vậy, không cần chờ khoa báo gọi.
 
 <img src="huong-dan-su-dung/kq-04-bac-si-dien-thoai.png" alt="Bác sĩ ghi hướng xử trí trên điện thoại" width="360">
@@ -2495,6 +2506,7 @@ Bấm **Kết quả nguy cấp** → **Danh mục và cấu hình**. Sửa khi v
 | Giữ hồ sơ hoàn tất trên bàn làm việc | 24 giờ | Sau thời gian này xem hồ sơ trong sổ |
 | Màn hình theo dõi hiện họ tên đầy đủ | Tắt (tên viết tắt) | |
 | Bắt buộc địa chỉ người bệnh | Bắt buộc | Thông tin đối chiếu thứ ba khi gọi điện |
+| Bác sĩ kết thúc phải chọn y lệnh điều trị trên HIS | Không bắt buộc | Bật thì bác sĩ không chọn được y lệnh phải ghi lý do (quyết định 135). Chỉ bật khi phòng CNTT đã cấu hình đọc y lệnh từ HIS |
 | Mục tiêu dashboard | 95%, 90%, 98%, 98% | Báo đúng hạn, bác sĩ xử trí đúng hạn, đọc lại chính xác lần đầu, hồ sơ đủ các bước |
 | Mã số sổ (in trên PDF) | QT-KQNC/ST01, QT-KQNC/ST02, QT-VS-21/ST02 | Theo mã số sổ giấy bệnh viện đang dùng |
 

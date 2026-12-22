@@ -89,6 +89,8 @@ export interface CriticalSettingsValues {
   codeLaboratory: string
   codeClinical: string
   codeMicrobiology: string
+  /** Bác sĩ kết thúc phải chọn y lệnh điều trị trên HIS, không chọn được thì ghi lý do (quyết định 135; mặc định tắt). */
+  requireTreatmentOrder: boolean
 }
 
 export interface CriticalSettings {
@@ -174,10 +176,32 @@ export interface CreateCriticalResultInput {
   additionalItems?: CriticalResultItemInput[]
 }
 
+/**
+ * Bác sĩ kết thúc bước xử trí. Có `orderIds` (mã y lệnh điều trị trên HIS) thì máy chủ đọc lại HIS: hướng xử trí là nội dung các y
+ * lệnh, giờ xử trí là giờ y lệnh sớm nhất, `note` là ghi chú thêm. Không có y lệnh thì nhập `summary`, `actionAtUtc`, và
+ * `noOrderReason` khi thông số bắt buộc chọn y lệnh đang bật.
+ */
 export interface CriticalActionInput {
-  summary: string
+  summary: string | null
   actionAtUtc: string | null
   recordedInMedicalRecord: boolean
+  orderIds?: string[]
+  note?: string | null
+  noOrderReason?: string | null
+}
+
+/** Một y lệnh điều trị: đọc từ HIS để bác sĩ chọn, hoặc đã chép vào hồ sơ. */
+export interface CriticalTreatmentOrder {
+  orderId: string
+  orderedAtUtc: string
+  content: string
+  orderedBy: string | null
+}
+
+/** Found: đọc được (có thể chưa có y lệnh nào); Unavailable: HIS lỗi hoặc chưa cấu hình truy vấn y lệnh; Disabled: chưa kết nối HIS. */
+export interface CriticalTreatmentOrders {
+  status: 'Found' | 'Unavailable' | 'Disabled'
+  items: CriticalTreatmentOrder[]
 }
 
 export interface CriticalNotification {
@@ -269,6 +293,15 @@ export interface CriticalResult {
   callPending: boolean
   notifications: CriticalNotification[]
   can: CriticalPermissions
+  /** Bác sĩ đầu tiên ghi nhận đã nhận thông tin (lưu tạm hoặc kết thúc) và giờ ghi nhận (quyết định 135). */
+  doctorReceivedByName: string | null
+  doctorReceivedAtUtc: string | null
+  /** Ghi chú của bác sĩ lúc lưu tạm, hoặc ghi chú thêm bên cạnh các y lệnh đã chọn. */
+  actionNote: string | null
+  /** Lý do kết thúc mà không chọn y lệnh điều trị trên HIS. */
+  noOrderReason: string | null
+  /** Các y lệnh điều trị trên HIS đã chọn khi kết thúc, cũ trước. */
+  orders: CriticalTreatmentOrder[]
 }
 
 export interface CriticalResultList {
@@ -302,6 +335,8 @@ export interface CriticalAlertItem {
   actionByName: string | null
   actionAtUtc: string | null
   actedOnTime: boolean | null
+  /** Giờ bác sĩ đã nhận thông tin (lưu tạm), khi hồ sơ còn chờ xử trí. */
+  doctorReceivedAtUtc: string | null
 }
 
 export interface CriticalAlertSettings {
@@ -466,6 +501,11 @@ export const criticalApi = {
   acknowledge: (id: string) => apiRequest<CriticalResult>(`${base}/${id}/acknowledge`, { method: 'POST' }),
   reject: (id: string, reason: string) => apiRequest<CriticalResult>(`${base}/${id}/reject`, { method: 'POST', body: { reason } }),
   act: (id: string, input: CriticalActionInput) => apiRequest<CriticalResult>(`${base}/${id}/action`, { method: 'POST', body: input }),
+  /** Y lệnh điều trị của người bệnh trên HIS từ giờ báo khoa nhận, để bác sĩ chọn làm hướng xử trí (quyết định 135). */
+  treatmentOrders: (id: string, signal?: AbortSignal) => apiRequest<CriticalTreatmentOrders>(`${base}/${id}/treatment-orders`, { signal }),
+  /** Bác sĩ lưu tạm: ghi nhận giờ đã nhận thông tin, chọn y lệnh điều trị sau (quyết định 135). */
+  saveActionDraft: (id: string, note: string | null) =>
+    apiRequest<CriticalResult>(`${base}/${id}/action-draft`, { method: 'POST', body: { note } }),
   cancel: (id: string, reason: string, receivingDepartmentInformed: boolean) =>
     apiRequest<CriticalResult>(`${base}/${id}/cancel`, { method: 'POST', body: { reason, receivingDepartmentInformed } }),
 }
@@ -481,6 +521,8 @@ export const criticalKeys = {
   alerts: (view: CriticalAlertsView = {}) =>
     ['critical', 'records', 'alerts', view.departmentId ?? (view.allDepartments ? 'all' : 'mine')] as const,
   detail: (id: string) => ['critical', 'records', 'detail', id] as const,
+  // Không nằm dưới "records": hồ sơ đổi thì không tự đọc lại HIS, bác sĩ bấm "Tải lại y lệnh".
+  treatmentOrders: (id: string) => ['critical', 'treatment-orders', id] as const,
   dashboard: (month: string, period: string, departmentId: string | undefined) =>
     ['critical', 'records', 'dashboard', month, period, departmentId ?? 'all'] as const,
   logbook: (form: string, departmentId: string, month: string) => ['critical', 'records', 'logbook', form, departmentId, month] as const,

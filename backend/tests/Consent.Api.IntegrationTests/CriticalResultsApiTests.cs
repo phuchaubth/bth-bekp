@@ -4,7 +4,10 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Consent.Api.IntegrationTests.Infrastructure;
+using Consent.Application.Abstractions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Consent.Api.IntegrationTests;
 
@@ -547,5 +550,155 @@ public sealed class CriticalResultsApiTests(SqlServerFixture sql) : IAsyncLifeti
         await AgeAsync(id, days: 2);
         var (_, sent) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/sent", lab);
         Assert.DoesNotContain(sent.GetProperty("items").EnumerateArray(), r => r.GetProperty("id").GetString() == id);
+    }
+
+    /// <summary>Y lệnh điều trị giả lập trên HIS (quyết định 135).</summary>
+    private sealed class StubTreatmentOrders : ITreatmentOrderSource
+    {
+        public TreatmentOrderSourceStatus Status { get; set; } = TreatmentOrderSourceStatus.Found;
+
+        public List<ExternalTreatmentOrder> Orders { get; } = [];
+
+        public Task<TreatmentOrderSourceResult> FindAsync(string patientCode, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+            Task.FromResult(new TreatmentOrderSourceResult(Status, Status == TreatmentOrderSourceStatus.Found ? [.. Orders] : []));
+    }
+
+    /// <summary>
+    /// Quyết định 135 qua API với SQL Server thật: bác sĩ lưu tạm (ghi giờ đã nhận thông tin), xem y lệnh điều trị đọc từ HIS, chọn
+    /// y lệnh rồi kết thúc: hướng xử trí và giờ xử trí lấy từ HIS, y lệnh lưu ở bảng CriticalResultOrders. Bật thông số bắt buộc
+    /// chọn y lệnh thì kết thúc không có y lệnh phải kèm lý do.
+    /// </summary>
+    [Fact]
+    public async Task DoctorSavesDraft_ChoosesHisOrders_OrFinishesWithAReason_WhenOrdersAreRequired()
+    {
+        var his = new StubTreatmentOrders();
+        await using var factory = new DatabaseApiFactory(sql, testServices: services =>
+        {
+            services.RemoveAll<ITreatmentOrderSource>();
+            services.AddSingleton<ITreatmentOrderSource>(his);
+        });
+        using var client = factory.CreateHttpsClient();
+        async Task<string> Login(string userName) => (await client.LoginAsync(userName, TestSettings.DemoPassword)).AccessToken!;
+        var lab = await Login("ktv.demo");
+        var nurse = await Login("dieuduong.demo");
+        var doctor = await Login("bacsi.demo");
+        var quality = await Login("qlcl.demo");
+        async Task<Guid> DepartmentId(string code)
+        {
+            await using var connection = new SqlConnection(factory.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new SqlCommand("SELECT Id FROM Departments WHERE Code = @code", connection);
+            command.Parameters.Add("@code", System.Data.SqlDbType.NVarChar, 50).Value = code;
+            return (Guid)(await command.ExecuteScalarAsync())!;
+        }
+
+        var hsh = await DepartmentId("HSH");
+        var noi = await DepartmentId("NOI");
+        var (_, tests) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/tests", lab);
+        var potassium = tests.EnumerateArray().Single(t => t.GetProperty("name").GetString() == "Kali (K+) (giả lập)").GetProperty("id").GetString();
+        var now = DateTimeOffset.UtcNow;
+        var notifiedAt = now.AddMinutes(-6);
+        async Task<string> RecordAsync(string code)
+        {
+            var (status, created) = await client.SendJsonAsync(HttpMethod.Post, Base, lab, new
+            {
+                sendingDepartmentId = hsh,
+                testId = potassium,
+                patient = new
+                {
+                    code, fullName = "Người Bệnh Y Lệnh (giả lập)", dateOfBirth = "1970-03-04", gender = "Male", address = "Ấp Mẫu (giả lập)",
+                    source = "Manual",
+                },
+                value = "6,9",
+                unit = "mmol/L",
+                orderDate = DateOnly.FromDateTime(now.AddMinutes(-8).ToOffset(Vietnam).DateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                resultAtUtc = now.AddMinutes(-8),
+                notification = new
+                {
+                    receivingDepartmentId = noi, method = "Phone", notifiedAtUtc = notifiedAt, receiverName = "Người nghe máy (giả lập)",
+                    readBackCorrect = true, incorrectReadBacks = 0, repeatedTwice = false,
+                },
+            });
+            Assert.True(status == HttpStatusCode.OK, created.ToString());
+            return created.GetProperty("id").GetString()!;
+        }
+
+        DateTime Local(DateTimeOffset at) => at.ToOffset(Vietnam).DateTime;
+        var orderedAt = now.AddMinutes(-3);
+        his.Orders.Add(new("YL-GL-2", Local(now.AddMinutes(-1)), "Theo dõi điện tim (giả lập)", null));
+        his.Orders.Add(new("YL-GL-1", Local(orderedAt), "Calci gluconat 10% (giả lập)", "BS Ra Y Lệnh (giả lập)"));
+        his.Orders.Add(new("YL-GL-0", Local(now.AddMinutes(-30)), "Y lệnh có trước khi báo (giả lập)", null));
+        var id = await RecordAsync("NB-GL-0135");
+
+        // Điều dưỡng không xem y lệnh, không lưu tạm thay bác sĩ.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendJsonAsync(HttpMethod.Get, $"{Base}/{id}/treatment-orders", nurse)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendJsonAsync(HttpMethod.Post, $"{Base}/{id}/action-draft", nurse, new { note = "x" })).Status);
+
+        var (draftStatus, draft) = await client.SendJsonAsync(HttpMethod.Post, $"{Base}/{id}/action-draft", doctor, new { note = "Đang khám (giả lập)" });
+        Assert.True(draftStatus == HttpStatusCode.OK, draft.ToString());
+        Assert.Equal("AwaitingAction", draft.GetProperty("status").GetString());
+        Assert.Equal("Đang khám (giả lập)", draft.GetProperty("actionNote").GetString());
+        var receivedAt = draft.GetProperty("doctorReceivedAtUtc").GetDateTimeOffset();
+        Assert.InRange(receivedAt, now.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1));
+        var (_, alerts) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/alerts", nurse);
+        Assert.Equal(
+            receivedAt,
+            alerts.GetProperty("awaitingAction").EnumerateArray().Single(r => r.GetProperty("id").GetString() == id).GetProperty("doctorReceivedAtUtc").GetDateTimeOffset());
+
+        var (listStatus, listed) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/{id}/treatment-orders", doctor);
+        Assert.Equal(HttpStatusCode.OK, listStatus);
+        Assert.Equal("Found", listed.GetProperty("status").GetString());
+        Assert.Equal(["YL-GL-1", "YL-GL-2"], listed.GetProperty("items").EnumerateArray().Select(o => o.GetProperty("orderId").GetString()));
+
+        Assert.Equal(
+            HttpStatusCode.UnprocessableEntity,
+            (await client.SendJsonAsync(HttpMethod.Post, $"{Base}/{id}/action", doctor, new { recordedInMedicalRecord = true, orderIds = new[] { "YL-GL-0" } })).Status);
+        var (actStatus, acted) = await client.SendJsonAsync(
+            HttpMethod.Post, $"{Base}/{id}/action", doctor,
+            new { recordedInMedicalRecord = true, orderIds = new[] { "YL-GL-2", "YL-GL-1" }, note = "Báo trưởng khoa (giả lập)" });
+        Assert.True(actStatus == HttpStatusCode.OK, acted.ToString());
+
+        // Đọc lại từ CSDL: giờ xử trí là giờ y lệnh sớm nhất trên HIS, đúng hạn tính theo giờ đó.
+        var (_, detail) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/{id}", nurse);
+        Assert.Equal("Completed", detail.GetProperty("status").GetString());
+        Assert.Equal(
+            "Calci gluconat 10% (giả lập); Theo dõi điện tim (giả lập). Ghi chú: Báo trưởng khoa (giả lập)", detail.GetProperty("actionSummary").GetString());
+        Assert.InRange((detail.GetProperty("actionAtUtc").GetDateTimeOffset() - orderedAt).Duration(), TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.True(detail.GetProperty("actedOnTime").GetBoolean());
+        Assert.Equal(receivedAt, detail.GetProperty("doctorReceivedAtUtc").GetDateTimeOffset());
+        Assert.Equal(
+            [("YL-GL-1", "Calci gluconat 10% (giả lập)", "BS Ra Y Lệnh (giả lập)"), ("YL-GL-2", "Theo dõi điện tim (giả lập)", null)],
+            detail.GetProperty("orders").EnumerateArray().Select(o => (
+                o.GetProperty("orderId").GetString(), o.GetProperty("content").GetString(), o.GetProperty("orderedBy").GetString())));
+        await using (var connection = new SqlConnection(factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var count = new SqlCommand("SELECT COUNT(*) FROM CriticalResultOrders WHERE ResultId = @id", connection);
+            count.Parameters.Add("@id", System.Data.SqlDbType.UniqueIdentifier).Value = Guid.Parse(id);
+            Assert.Equal(2, (int)(await count.ExecuteScalarAsync())!);
+        }
+
+        // QLCL bật "bắt buộc chọn y lệnh"; HIS lỗi: không chọn được y lệnh thì phải ghi lý do.
+        var (_, settings) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/settings", quality);
+        var values = JsonNode.Parse(settings.GetProperty("values").GetRawText())!.AsObject();
+        Assert.False(values["requireTreatmentOrder"]!.GetValue<bool>());
+        values["requireTreatmentOrder"] = true;
+        Assert.Equal(HttpStatusCode.OK, (await client.SendJsonAsync(HttpMethod.Put, $"{Base}/settings", quality, values)).Status);
+        his.Status = TreatmentOrderSourceStatus.Unavailable;
+        var second = await RecordAsync("NB-GL-0136");
+        var (_, down) = await client.SendJsonAsync(HttpMethod.Get, $"{Base}/{second}/treatment-orders", doctor);
+        Assert.Equal("Unavailable", down.GetProperty("status").GetString());
+        Assert.Equal(
+            HttpStatusCode.UnprocessableEntity,
+            (await client.SendJsonAsync(HttpMethod.Post, $"{Base}/{second}/action", doctor, new { recordedInMedicalRecord = true, orderIds = new[] { "YL-GL-1" } })).Status);
+        var (noReasonStatus, noReason) = await client.SendJsonAsync(
+            HttpMethod.Post, $"{Base}/{second}/action", doctor, new { summary = "Làm lại xét nghiệm (giả lập)", recordedInMedicalRecord = true });
+        Assert.True(noReasonStatus == HttpStatusCode.UnprocessableEntity, noReason.ToString());
+        var (reasonStatus, withReason) = await client.SendJsonAsync(
+            HttpMethod.Post, $"{Base}/{second}/action", doctor,
+            new { summary = "Làm lại xét nghiệm (giả lập)", recordedInMedicalRecord = true, noOrderReason = "HIS đang lỗi (giả lập)" });
+        Assert.True(reasonStatus == HttpStatusCode.OK, withReason.ToString());
+        Assert.Equal("HIS đang lỗi (giả lập)", withReason.GetProperty("noOrderReason").GetString());
+        Assert.Equal(0, withReason.GetProperty("orders").GetArrayLength());
     }
 }

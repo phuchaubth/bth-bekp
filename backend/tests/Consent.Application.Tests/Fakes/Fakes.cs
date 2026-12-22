@@ -449,6 +449,22 @@ internal sealed class StubPatientSource : IPatientSource
 /// Nguồn lượt tiếp nhận giả (quyết định 25): lượt của từng người bệnh theo mã y tế hoặc số CCCD, lọc theo khoảng ngày như
 /// API thật (từ đầu ngày bắt đầu đến hết ngày kết thúc). Mặc định tắt, như cấu hình mặc định của bệnh viện.
 /// </summary>
+/// <summary>Y lệnh điều trị giả lập trên HIS (quyết định 135): trả mọi y lệnh đã đặt, không lọc theo ngày.</summary>
+internal sealed class StubTreatmentOrderSource : ITreatmentOrderSource
+{
+    public TreatmentOrderSourceStatus Status { get; set; } = TreatmentOrderSourceStatus.Found;
+
+    public List<ExternalTreatmentOrder> Orders { get; } = [];
+
+    public List<(string PatientCode, DateOnly From, DateOnly To)> Calls { get; } = [];
+
+    public Task<TreatmentOrderSourceResult> FindAsync(string patientCode, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        Calls.Add((patientCode, from, to));
+        return Task.FromResult(new TreatmentOrderSourceResult(Status, Status == TreatmentOrderSourceStatus.Found ? [.. Orders] : []));
+    }
+}
+
 internal sealed class StubEncounterSource : IEncounterSource
 {
     public bool IsEnabled { get; set; }

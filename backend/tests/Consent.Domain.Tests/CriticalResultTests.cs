@@ -503,4 +503,162 @@ public sealed class CriticalResultTests
         late.ConfirmCall(Confirm(at: At(10, 12)), Technician, At(10, 42, 1));
         Assert.True(late.LateEntry);
     }
+
+    private static CriticalTreatmentOrderInput Order(string id, DateTimeOffset at, string content = "Calci gluconat 10% 10 ml tiêm tĩnh mạch chậm", string? by = "BS Giả Lập C") =>
+        new(id, at, content, by);
+
+    /// <summary>Quyết định 135: bác sĩ lưu tạm thì ghi giờ đã nhận thông tin, hồ sơ vẫn chờ xử trí; lưu tạm lại chỉ đổi ghi chú.</summary>
+    [Fact]
+    public void SaveActionDraft_RecordsWhenTheDoctorReceived_KeepsWaitingForAction()
+    {
+        var result = Result();
+        Assert.Throws<DomainException>(() => result.SaveActionDraft(null, Doctor, Now));
+        result.RecordNotification(Call(), Technician, Now);
+
+        result.SaveActionDraft(" Đang khám người bệnh ", Doctor, At(10, 11));
+
+        Assert.Equal(CriticalResultStatus.AwaitingAction, result.Status);
+        Assert.True(result.ActionDraft);
+        Assert.Equal((Doctor.UserId, Doctor.Name, At(10, 11)), (result.DoctorReceivedByUserId, result.DoctorReceivedByName, result.DoctorReceivedAtUtc));
+        Assert.Equal((Doctor.UserId, At(10, 11)), (result.AcknowledgedByUserId, result.AcknowledgedAtUtc));
+        Assert.Equal("Đang khám người bệnh", result.ActionNote);
+        Assert.Null(result.ActionAtUtc);
+        Assert.Null(result.ActedOnTime);
+
+        // Bác sĩ khác lưu tạm lại: giữ người và giờ đã nhận đầu tiên, chỉ đổi ghi chú.
+        var other = new CriticalActor(Guid.NewGuid(), "BS Giả Lập D");
+        result.SaveActionDraft(null, other, At(10, 13));
+        Assert.Equal((Doctor.UserId, At(10, 11)), (result.DoctorReceivedByUserId, result.DoctorReceivedAtUtc));
+        Assert.Null(result.ActionNote);
+
+        // Khoa đã xác nhận đã nhận trước: người xác nhận giữ nguyên, bác sĩ chỉ ghi giờ mình nhận.
+        var acknowledged = Result();
+        acknowledged.RecordNotification(Call(), Technician, Now);
+        acknowledged.Acknowledge(Nurse, At(10, 6));
+        acknowledged.SaveActionDraft(null, Doctor, At(10, 9));
+        Assert.Equal((Nurse.UserId, At(10, 6), At(10, 9)), (acknowledged.AcknowledgedByUserId, acknowledged.AcknowledgedAtUtc, acknowledged.DoctorReceivedAtUtc));
+
+        acknowledged.RecordAction("Đã xử trí", null, true, Doctor, At(10, 12));
+        Assert.False(acknowledged.ActionDraft);
+        Assert.Equal(At(10, 9), acknowledged.DoctorReceivedAtUtc);
+        Assert.Throws<DomainException>(() => acknowledged.SaveActionDraft(null, Doctor, At(10, 13)));
+    }
+
+    /// <summary>
+    /// Quyết định 135: kết thúc bằng y lệnh trên HIS thì hướng xử trí là nội dung các y lệnh, giờ xử trí là giờ y lệnh sớm nhất
+    /// (đúng hạn tính theo giờ này, dù chọn muộn), không tính ghi bù.
+    /// </summary>
+    [Fact]
+    public void RecordAction_WithHisOrders_TakesSummaryAndTimeFromTheOrders()
+    {
+        var result = Result();
+        result.RecordNotification(Call(), Technician, Now);
+        result.SaveActionDraft("ghi chú tạm", Doctor, At(10, 8));
+
+        result.RecordAction(
+            new CriticalActionDetails(
+                "bỏ qua khi có y lệnh",
+                At(10, 40),
+                true,
+                [Order("YL-2", At(10, 20), "Theo dõi điện tim", by: null), Order(" YL-1 ", At(10, 12))],
+                " Báo trưởng khoa ",
+                "bỏ qua khi có y lệnh",
+                RequireOrder: true),
+            Doctor,
+            At(11, 30));
+
+        Assert.Equal(CriticalResultStatus.Completed, result.Status);
+        Assert.Equal(At(10, 12), result.ActionAtUtc);
+        Assert.True(result.ActedOnTime);
+        Assert.False(result.LateEntry);
+        Assert.Equal("Calci gluconat 10% 10 ml tiêm tĩnh mạch chậm; Theo dõi điện tim. Ghi chú: Báo trưởng khoa", result.ActionSummary);
+        Assert.Equal(("Báo trưởng khoa", (string?)null), (result.ActionNote, result.NoOrderReason));
+        Assert.Equal(At(10, 8), result.DoctorReceivedAtUtc);
+        Assert.Equal(
+            [(1, "YL-1", At(10, 12), "BS Giả Lập C"), (2, "YL-2", At(10, 20), null)],
+            result.Orders.Select(o => (o.Sequence, o.HisOrderId, o.OrderedAtUtc, o.OrderedBy)));
+
+        // Y lệnh ra sau hạn 10 phút: quá hạn, dù bác sĩ đã lưu tạm trong hạn.
+        var late = Result();
+        late.RecordNotification(Call(), Technician, Now);
+        late.SaveActionDraft(null, Doctor, At(10, 8));
+        late.RecordAction(new CriticalActionDetails(null, null, false, [Order("YL-9", At(10, 16))]), Doctor, At(10, 20));
+        Assert.False(late.ActedOnTime);
+        Assert.Equal("Calci gluconat 10% 10 ml tiêm tĩnh mạch chậm", late.ActionSummary);
+    }
+
+    [Fact]
+    public void RecordAction_HisOrders_MustBeUnique_Complete_AfterTheCall_NotInTheFuture_AndAtMostTen()
+    {
+        CriticalResult Notified()
+        {
+            var result = Result();
+            result.RecordNotification(Call(), Technician, Now);
+            return result;
+        }
+
+        void Rejected(params CriticalTreatmentOrderInput[] orders)
+        {
+            var result = Notified();
+            Assert.Throws<DomainException>(() => result.RecordAction(new CriticalActionDetails(null, null, true, orders), Doctor, At(10, 30)));
+            Assert.Equal(CriticalResultStatus.AwaitingAcknowledgement, result.Status);
+            Assert.Empty(result.Orders);
+            Assert.Null(result.DoctorReceivedAtUtc);
+        }
+
+        Rejected(Order("YL-1", At(10, 12)), Order("YL-1", At(10, 13)));
+        Rejected(Order(" ", At(10, 12)));
+        Rejected(Order("YL-1", At(10, 12), content: " "));
+        Rejected(Order(new string('1', CriticalResultOrder.HisOrderIdMaxLength + 1), At(10, 12)));
+        Rejected(Order("YL-1", At(10, 12), content: new string('a', CriticalResultOrder.ContentMaxLength + 1)));
+
+        // Y lệnh có trước giờ báo khoa nhận (10:05) không phải xử trí cho kết quả này; y lệnh ở tương lai cũng không nhận.
+        Rejected(Order("YL-1", At(10, 4, 59)));
+        Rejected(Order("YL-1", At(10, 33)));
+        Rejected([.. Enumerable.Range(0, CriticalResult.MaxOrders + 1).Select(i => Order($"YL-{i}", At(10, 12)))]);
+
+        var most = Notified();
+        most.RecordAction(
+            new CriticalActionDetails(null, null, true, [.. Enumerable.Range(0, CriticalResult.MaxOrders).Select(i => Order($"YL-{i}", At(10, 5), new string('a', CriticalResultOrder.ContentMaxLength)))]),
+            Doctor,
+            At(10, 30));
+        Assert.Equal(CriticalResult.MaxOrders, most.Orders.Count);
+        Assert.Equal(CriticalResult.SummaryMaxLength, most.ActionSummary!.Length);
+        Assert.EndsWith("…", most.ActionSummary, StringComparison.Ordinal);
+    }
+
+    /// <summary>Quyết định 135: thông số bắt buộc y lệnh đang bật mà không chọn được y lệnh thì phải ghi lý do; hướng xử trí và giờ nhập tay như cũ.</summary>
+    [Fact]
+    public void RecordAction_WithoutOrders_NeedsAReason_WhenOrdersAreRequired()
+    {
+        var result = Result();
+        result.RecordNotification(Call(), Technician, Now);
+        result.SaveActionDraft("ghi chú tạm", Doctor, At(10, 8));
+
+        var missing = Assert.Throws<DomainException>(() => result.RecordAction(
+            new CriticalActionDetails("Làm lại xét nghiệm", null, true, [], RequireOrder: true), Doctor, At(10, 12)));
+        Assert.Contains("lý do", missing.Message, StringComparison.Ordinal);
+        Assert.Throws<DomainException>(() => result.RecordAction(
+            new CriticalActionDetails("Làm lại xét nghiệm", null, true, null, NoOrderReason: " ", RequireOrder: true), Doctor, At(10, 12)));
+        Assert.Throws<DomainException>(() => result.RecordAction(
+            new CriticalActionDetails(" ", null, true, null, NoOrderReason: "HIS lỗi", RequireOrder: true), Doctor, At(10, 12)));
+        Assert.Throws<DomainException>(() => result.RecordAction(
+            new CriticalActionDetails("Làm lại", null, true, null, NoOrderReason: new string('a', CriticalResult.ReasonMaxLength + 1), RequireOrder: true), Doctor, At(10, 12)));
+        Assert.Equal(CriticalResultStatus.AwaitingAction, result.Status);
+
+        result.RecordAction(
+            new CriticalActionDetails(" Làm lại xét nghiệm ", At(10, 10), true, null, "bỏ qua", " HIS đang lỗi ", RequireOrder: true), Doctor, At(10, 12));
+
+        Assert.Equal(CriticalResultStatus.Completed, result.Status);
+        Assert.Equal(("Làm lại xét nghiệm", "HIS đang lỗi", (string?)null), (result.ActionSummary, result.NoOrderReason, result.ActionNote));
+        Assert.Equal(At(10, 10), result.ActionAtUtc);
+        Assert.Empty(result.Orders);
+
+        // Thông số tắt (mặc định): không cần lý do, như trước quyết định 135; nhập giờ sau sự việc quá ngưỡng thì vẫn là ghi bù.
+        var free = Result();
+        free.RecordNotification(Call(), Technician, Now);
+        free.RecordAction(new CriticalActionDetails("Đã xử trí", At(10, 10), true), Doctor, At(10, 41));
+        Assert.Null(free.NoOrderReason);
+        Assert.True(free.LateEntry);
+    }
 }

@@ -669,7 +669,10 @@ internal sealed class AppTestContext
         Clock,
         CreateCriticalSettingsService(),
         CreatePatientSourceService(),
-        CreatePushNotifier());
+        CreatePushNotifier(),
+        TreatmentOrders);
+
+    public StubTreatmentOrderSource TreatmentOrders { get; } = new();
 
     public CriticalDashboardService CreateCriticalDashboardService() => new(
         new InMemoryCriticalResultRepository(Store), new InMemoryDepartmentRepository(Store), CurrentUser, Clock, CreateCriticalSettingsService());
