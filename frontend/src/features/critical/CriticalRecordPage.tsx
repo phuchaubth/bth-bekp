@@ -29,6 +29,7 @@ import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
 import {
   criticalApi,
+  CRITICAL_LOGBOOK_LABELS,
   GENDER_LABELS,
   useCriticalSettings,
   useCriticalTests,
@@ -172,6 +173,8 @@ export function CriticalRecordPage() {
   const activeTests = useMemo(() => (tests.data ?? []).filter((t) => t.isActive), [tests.data])
   const test = activeTests.find((t) => t.id === testId)
   const microbiology = test?.logbook === 'Microbiology'
+  // Số mục khác trong danh mục cùng mẫu sổ với chỉ số đầu: hết thì không cho thêm ô chọn rỗng.
+  const sameBookLeft = test ? activeTests.filter((t) => t.logbook === test.logbook && t.id !== test.id).length : 0
   const notifyMinutes = settings.data?.values.notifyMinutes ?? 10
   const warnMinutes = settings.data?.values.warnMinutes ?? 3
   const requireAddress = settings.data?.values.requireAddress ?? true
@@ -563,10 +566,12 @@ export function CriticalRecordPage() {
                         extra={
                           fields.length >= MAX_ADDITIONAL_ITEMS
                             ? 'Một hồ sơ ghi tối đa 10 chỉ số.'
-                            : 'Người bệnh có nhiều chỉ số nguy cấp trong cùng lần trả kết quả: ghi chung một hồ sơ, báo một lần. Các chỉ số phải cùng mẫu sổ.'
+                            : test && sameBookLeft <= fields.length
+                              ? `Danh mục không còn mục nào khác thuộc ${CRITICAL_LOGBOOK_LABELS[test.logbook]} để ghi thêm. Chỉ số thuộc mẫu sổ khác thì ghi hồ sơ riêng.`
+                              : 'Người bệnh có nhiều chỉ số nguy cấp trong cùng lần trả kết quả: ghi chung một hồ sơ, báo một lần. Các chỉ số phải cùng mẫu sổ.'
                         }
                       >
-                        <Button icon={<PlusOutlined />} disabled={!test || fields.length >= MAX_ADDITIONAL_ITEMS} onClick={() => add({})}>
+                        <Button icon={<PlusOutlined />} disabled={!test || fields.length >= MAX_ADDITIONAL_ITEMS || sameBookLeft <= fields.length} onClick={() => add({})}>
                           Thêm chỉ số
                         </Button>
                       </Form.Item>

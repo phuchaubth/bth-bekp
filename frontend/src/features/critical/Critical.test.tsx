@@ -653,6 +653,9 @@ describe('Kết quả nguy cấp: một hồ sơ nhiều chỉ số (quyết đ�
     // Sang mẫu sổ Vi sinh: chỉ số ghi thêm (mẫu sổ xét nghiệm) không còn hợp lệ, bỏ hết.
     await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Cấy máu (giả lập) · Vi sinh')
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Chỉ số 2' })).not.toBeInTheDocument())
+    // Danh mục chỉ có một mục thuộc Sổ Vi sinh: không mở ô chọn rỗng, nút khóa kèm lý do.
+    expect(screen.getByRole('button', { name: /Thêm chỉ số/ })).toBeDisabled()
+    expect(screen.getByText(/Danh mục không còn mục nào khác thuộc Sổ Khoa Vi sinh để ghi thêm/)).toBeInTheDocument()
     await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Kali (K+) (giả lập) · Huyết học – Sinh hóa')
     await user.type(await screen.findByLabelText('Giá trị'), '6,8')
     await pick(user, document.body, 'Khoa nhận', 'Khoa Nội tổng hợp')
