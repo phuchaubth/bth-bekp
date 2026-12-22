@@ -521,7 +521,8 @@ export function CriticalRecordPage() {
                                   }}
                                 />
                               </Form.Item>
-                              <Form.Item label=" ">
+                              {/* required: chỉ để nhãn trống không hiện chữ "(Tùy chọn)", chữ đó chiếm nửa hàng trên điện thoại. */}
+                              <Form.Item label=" " required style={{ flex: 'none' }}>
                                 <Button icon={<DeleteOutlined />} aria-label={`Bỏ chỉ số ${no}`} onClick={() => remove(field.name)} />
                               </Form.Item>
                             </Flex>
