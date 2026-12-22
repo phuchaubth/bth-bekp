@@ -112,8 +112,13 @@ export function DeadlineClock({
   )
 }
 
-/** Tên xét nghiệm và giá trị kết quả (kết quả dạng chữ không có đơn vị). */
-export function ResultValue({ testName, value, unit }: { testName: string; value: string; unit: string | null }) {
+interface Indicator {
+  testName: string
+  value: string
+  unit: string | null
+}
+
+function IndicatorValue({ testName, value, unit }: Indicator) {
   return (
     <span>
       <Typography.Text strong>{testName}</Typography.Text>{' '}
@@ -121,6 +126,28 @@ export function ResultValue({ testName, value, unit }: { testName: string; value
         {value}
         {unit ? ` ${unit}` : ''}
       </Typography.Text>
+    </span>
+  )
+}
+
+/**
+ * Tên xét nghiệm và giá trị kết quả (kết quả dạng chữ không có đơn vị). Hồ sơ nhiều chỉ số (quyết định 134): mỗi chỉ số một
+ * dòng, chỉ số đầu trước.
+ */
+export function ResultValue({
+  testName,
+  value,
+  unit,
+  additionalItems,
+}: Indicator & { additionalItems?: readonly Indicator[] | null }) {
+  const extra = additionalItems ?? []
+  if (extra.length === 0) return <IndicatorValue testName={testName} value={value} unit={unit} />
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', verticalAlign: 'top' }}>
+      <IndicatorValue testName={testName} value={value} unit={unit} />
+      {extra.map((item, index) => (
+        <IndicatorValue key={index} testName={item.testName} value={item.value} unit={item.unit} />
+      ))}
     </span>
   )
 }

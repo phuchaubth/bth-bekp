@@ -67,6 +67,21 @@ const potassium: CriticalTest = {
   isActive: true,
 }
 
+/** Mục thứ hai cùng mẫu sổ xét nghiệm, và một mục kết quả bằng chữ cùng mẫu sổ (quyết định 134: một hồ sơ nhiều chỉ số). */
+const platelet: CriticalTest = { ...potassium, id: 't-plt', name: 'Tiểu cầu (PLT) (giả lập)', adultRange: 'Ví dụ: < 10 K/µL', childRange: 'Ví dụ: < 20 K/µL', unit: 'K/µL', sortOrder: 2 }
+const echo: CriticalTest = {
+  ...potassium,
+  id: 't-echo',
+  name: 'Siêu âm tim (giả lập)',
+  adultRange: 'Ví dụ: suy tim cấp',
+  unit: null,
+  section: 'Chẩn đoán hình ảnh',
+  textResult: true,
+  sortOrder: 4,
+}
+const plateletItem = { testId: platelet.id, testName: platelet.name, testAdultRange: platelet.adultRange, testChildRange: platelet.childRange, textResult: false, value: '8', unit: 'K/µL' }
+const echoItem = { testId: echo.id, testName: echo.name, testAdultRange: echo.adultRange, testChildRange: null, textResult: true, value: 'Suy tim cấp (giả lập)', unit: null }
+
 const culture: CriticalTest = {
   ...potassium,
   id: 't-c',
@@ -131,6 +146,7 @@ function record(overrides: Partial<CriticalResult> = {}): CriticalResult {
     textResult: false,
     value: '6,8',
     unit: 'mmol/L',
+    additionalItems: [],
     orderDate: now.format('YYYY-MM-DD'),
     resultAtUtc: ago(5),
     sampleId: null,
@@ -176,6 +192,7 @@ const alertItem = (overrides: Partial<CriticalAlertItem> = {}): CriticalAlertIte
   testName: potassium.name,
   value: '6,8',
   unit: 'mmol/L',
+  additionalItems: [],
   notifiedAtUtc: ago(3),
   actionDueAtUtc: ago(-7),
   receiverName: 'Điều dưỡng nghe máy (giả lập)',
@@ -226,7 +243,9 @@ const common = (who: object) => ({
 async function pick(user: ReturnType<typeof userEvent.setup>, scope: HTMLElement, label: string, option: string) {
   await user.click(await within(scope).findByRole('combobox', { name: label }))
   const options = await screen.findAllByTitle(option)
-  await user.click(options.find((o) => o.classList.contains('ant-select-item-option'))!)
+  // Cùng một mục có thể nằm trong danh sách đã đóng của ô chọn khác (form nhiều chỉ số): bấm mục của danh sách đang mở.
+  const open = options.filter((o) => o.classList.contains('ant-select-item-option') && !o.closest('.ant-select-dropdown-hidden'))
+  await user.click(open[open.length - 1])
 }
 
 /** Âm thanh trình duyệt giả (jsdom không có Web Audio): đếm số lần chuông kêu. */
@@ -541,6 +560,147 @@ describe('Kết quả nguy cấp: khoa cận lâm sàng', () => {
     expect(await screen.findByText('HIS đang lỗi: nhập tay họ tên, ngày sinh, địa chỉ.')).toBeInTheDocument()
     expect(screen.getByLabelText('Họ tên')).toHaveValue('Người Bệnh Gõ Tay')
     expect(screen.getByText('Nhập tay')).toBeInTheDocument()
+  })
+})
+
+describe('Kết quả nguy cấp: một hồ sơ nhiều chỉ số (quyết định 134)', () => {
+  const optionCount = (title: string) => screen.queryAllByTitle(title).filter((o) => o.classList.contains('ant-select-item-option')).length
+
+  it('Ghi kết quả: Thêm chỉ số cùng mẫu sổ, không chọn trùng; thiếu giá trị thì không lưu; gửi đủ các chỉ số, câu đọc có đủ', { timeout: 60_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...common(labSession()),
+      [`GET ${base}/tests`]: [potassium, platelet, culture, echo],
+      [`POST ${base}`]: record({ callPending: true, notifications: [appCall()], additionalItems: [plateletItem, echoItem] }),
+    })
+    renderApp('/ket-qua-nguy-cap/ghi')
+
+    await user.type(await screen.findByLabelText('Mã người bệnh'), 'NB-GL-0134')
+    await user.type(screen.getByLabelText('Họ tên'), 'Người Bệnh Nhiều Chỉ Số')
+    await user.type(screen.getByLabelText('Ngày sinh'), '04/03/1970{Enter}')
+    await user.type(screen.getByLabelText('Địa chỉ'), 'Ấp Mẫu (giả lập)')
+    // Chưa chọn chỉ số đầu: chưa biết mẫu sổ, chưa thêm được.
+    expect(screen.getByRole('button', { name: /Thêm chỉ số/ })).toBeDisabled()
+    await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Kali (K+) (giả lập) · Huyết học – Sinh hóa')
+    await user.type(screen.getByLabelText('Giá trị'), '6,8')
+
+    await user.click(screen.getByRole('button', { name: /Thêm chỉ số/ }))
+    const second = await screen.findByRole('group', { name: 'Chỉ số 2' })
+    await pick(user, second, 'Chỉ số 2: xét nghiệm, kỹ thuật', 'Tiểu cầu (PLT) (giả lập) · Huyết học – Sinh hóa')
+    // Ô chọn của chỉ số 2 không có chỉ số đầu (Kali) và không có mục thuộc mẫu sổ Vi sinh: mỗi mục chỉ còn ở ô chọn đầu.
+    expect(optionCount('Kali (K+) (giả lập) · Huyết học – Sinh hóa')).toBe(1)
+    expect(optionCount('Cấy máu (giả lập) · Vi sinh')).toBe(1)
+    expect(optionCount('Tiểu cầu (PLT) (giả lập) · Huyết học – Sinh hóa')).toBe(2)
+    await waitFor(() => expect(within(second).getByLabelText('Đơn vị chỉ số 2')).toHaveValue('K/µL'))
+    expect(within(second).getByText('Khoảng nguy cấp: người lớn Ví dụ: < 10 K/µL; trẻ em Ví dụ: < 20 K/µL')).toBeInTheDocument()
+
+    // Chỉ số ghi thêm chưa có giá trị: "Lưu, gọi sau" cũng không lưu.
+    await pick(user, document.body, 'Khoa nhận', 'Khoa Nội tổng hợp')
+    await user.click(screen.getByRole('button', { name: 'Lưu, gọi sau' }))
+    expect(await within(second).findByText('Nhập giá trị.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === base)).toBe(false)
+    await user.type(within(second).getByLabelText('Giá trị chỉ số 2'), ' 8 ')
+
+    // Chỉ số 3 là kết quả bằng chữ: không có ô đơn vị.
+    await user.click(screen.getByRole('button', { name: /Thêm chỉ số/ }))
+    const third = await screen.findByRole('group', { name: 'Chỉ số 3' })
+    await pick(user, third, 'Chỉ số 3: xét nghiệm, kỹ thuật', 'Siêu âm tim (giả lập) · Chẩn đoán hình ảnh')
+    await user.type(await within(third).findByLabelText('Kết quả chỉ số 3 (ghi bằng chữ)'), 'Suy tim cấp (giả lập)')
+    expect(within(third).queryByLabelText('Đơn vị chỉ số 3')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/“Kali \(K\+\) \(giả lập\): 6,8 mmol\/L; Tiểu cầu \(PLT\) \(giả lập\): 8 K\/µL; Siêu âm tim \(giả lập\): Suy tim cấp \(giả lập\), có kết quả lúc/),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Lưu, gọi sau' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === base)).toBe(true))
+    const body = calls.find((c) => c.method === 'POST' && c.path === base)!.body as Record<string, unknown>
+    expect(body).toMatchObject({ testId: 't-k', value: '6,8', unit: 'mmol/L' })
+    expect(body.additionalItems).toEqual([
+      { testId: 't-plt', value: '8', unit: 'K/µL' },
+      { testId: 't-echo', value: 'Suy tim cấp (giả lập)', unit: null },
+    ])
+    expect(await screen.findByText(/Đã lưu hồ sơ KQNC-2026-000001/)).toBeInTheDocument()
+  })
+
+  it('Ghi kết quả: bỏ được chỉ số ghi thêm; đổi chỉ số đầu sang mẫu sổ khác thì bỏ các chỉ số ghi thêm; hồ sơ một chỉ số gửi danh sách trống', { timeout: 60_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...common(labSession()),
+      [`GET ${base}/tests`]: [potassium, platelet, culture, echo],
+      [`POST ${base}`]: record({ callPending: true, notifications: [appCall()] }),
+    })
+    renderApp('/ket-qua-nguy-cap/ghi')
+
+    await user.type(await screen.findByLabelText('Mã người bệnh'), 'NB-GL-0135')
+    await user.type(screen.getByLabelText('Họ tên'), 'Người Bệnh Một Chỉ Số')
+    await user.type(screen.getByLabelText('Ngày sinh'), '04/03/1970{Enter}')
+    await user.type(screen.getByLabelText('Địa chỉ'), 'Ấp Mẫu (giả lập)')
+    await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Kali (K+) (giả lập) · Huyết học – Sinh hóa')
+    await user.click(screen.getByRole('button', { name: /Thêm chỉ số/ }))
+    await user.click(screen.getByRole('button', { name: /Thêm chỉ số/ }))
+    expect(await screen.findByRole('group', { name: 'Chỉ số 3' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bỏ chỉ số 2' }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Chỉ số 3' })).not.toBeInTheDocument())
+    expect(screen.getByRole('group', { name: 'Chỉ số 2' })).toBeInTheDocument()
+
+    // Sang mẫu sổ Vi sinh: chỉ số ghi thêm (mẫu sổ xét nghiệm) không còn hợp lệ, bỏ hết.
+    await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Cấy máu (giả lập) · Vi sinh')
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Chỉ số 2' })).not.toBeInTheDocument())
+    await pick(user, document.body, 'Xét nghiệm, kỹ thuật (danh mục kết quả nguy cấp)', 'Kali (K+) (giả lập) · Huyết học – Sinh hóa')
+    await user.type(await screen.findByLabelText('Giá trị'), '6,8')
+    await pick(user, document.body, 'Khoa nhận', 'Khoa Nội tổng hợp')
+    await user.click(screen.getByRole('button', { name: 'Lưu, gọi sau' }))
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === base)).toBe(true))
+    expect((calls.find((c) => c.method === 'POST' && c.path === base)!.body as { additionalItems: unknown[] }).additionalItems).toEqual([])
+  })
+
+  it('Khoa nhận, dải đỏ, màn hình TV, hồ sơ, Khoa tôi báo, dashboard: hiện đủ các chỉ số; tìm được theo chỉ số ghi thêm', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const many = record({ additionalItems: [plateletItem, echoItem], can: { ...none, acknowledge: true } })
+    const single = record({ id: 'kq-2', number: 'KQNC-2026-000002', patientName: 'Người Bệnh Một Chỉ Số' })
+    const item = alertItem({ additionalItems: [plateletItem, echoItem] })
+    const all = 'Kali (K+) (giả lập) 6,8 mmol/L; Tiểu cầu (PLT) (giả lập) 8 K/µL; Siêu âm tim (giả lập) Suy tim cấp (giả lập)'
+    mockApi({
+      ...common(nurseSession()),
+      [`GET ${base}/alerts`]: alerts({ awaitingAcknowledgement: [item] }),
+      [`GET ${base}/received`]: { serverTimeUtc: now.toISOString(), items: [many] },
+      [`GET ${base}/kq-1`]: many,
+    })
+    const nurse = renderApp('/ket-qua-nguy-cap/khoa-nhan')
+
+    expect(await screen.findByRole('region', { name: 'Cảnh báo kết quả nguy cấp' })).toHaveTextContent(`Người Bệnh Giả Lập · ${all} · Khoa Huyết học – Sinh hóa báo lúc`)
+    const card = (await screen.findAllByText('Tiểu cầu (PLT) (giả lập)'))[0].closest('.ant-card') as HTMLElement
+    expect(card).toHaveTextContent('Kali (K+) (giả lập) 6,8 mmol/L')
+    expect(card).toHaveTextContent('Tiểu cầu (PLT) (giả lập) 8 K/µL')
+    expect(card).toHaveTextContent('Siêu âm tim (giả lập) Suy tim cấp (giả lập)')
+    nurse.unmount()
+
+    mockApi({ ...common(nurseSession()), [`GET ${base}/kq-1`]: many })
+    const detail = renderApp('/ket-qua-nguy-cap/ho-so/kq-1')
+    expect(await screen.findByText('Tiểu cầu (PLT) (giả lập)')).toBeInTheDocument()
+    expect(screen.getByText('Suy tim cấp (giả lập)')).toBeInTheDocument()
+    // Ngưỡng của từng chỉ số, ghi kèm tên chỉ số.
+    expect(screen.getByText('Ngưỡng người lớn · Kali (K+) (giả lập)')).toBeInTheDocument()
+    expect(screen.getByText('Ngưỡng trẻ em · Tiểu cầu (PLT) (giả lập)')).toBeInTheDocument()
+    expect(screen.getByText('Ví dụ: < 20 K/µL')).toBeInTheDocument()
+    expect(screen.getByText('Ngưỡng người lớn · Siêu âm tim (giả lập)')).toBeInTheDocument()
+    detail.unmount()
+
+    mockApi({ ...common(screenSession()), [`GET ${base}/alerts`]: alerts({ awaitingAcknowledgement: [item] }) })
+    const tv = renderApp('/man-hinh-kqnc')
+    const tvCard = await screen.findByRole('article', { name: /N\.B\.G\.L|Người Bệnh Giả Lập/ })
+    expect(tvCard).toHaveTextContent('Kali (K+) (giả lập) 6,8 mmol/L')
+    expect(tvCard).toHaveTextContent('Tiểu cầu (PLT) (giả lập) 8 K/µL')
+    expect(tvCard).toHaveTextContent('Siêu âm tim (giả lập) Suy tim cấp (giả lập)')
+    tv.unmount()
+
+    mockApi({ ...common(labSession()), [`GET ${base}/sent`]: { serverTimeUtc: now.toISOString(), items: [many, single] } })
+    renderApp('/ket-qua-nguy-cap/khoa-bao')
+    expect(await screen.findByText('Người Bệnh Một Chỉ Số')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Tìm hồ sơ'), 'tiểu cầu')
+    await waitFor(() => expect(screen.queryByText('Người Bệnh Một Chỉ Số')).not.toBeInTheDocument())
+    expect(screen.getAllByText('Tiểu cầu (PLT) (giả lập)').length).toBeGreaterThan(0)
   })
 })
 
@@ -1245,6 +1405,7 @@ describe('Kết quả nguy cấp: QLCL', () => {
         testName: potassium.name,
         value: '6,8',
         unit: 'mmol/L',
+        additionalItems: [],
         sendingDepartmentName: 'Khoa Huyết học – Sinh hóa',
         receivingDepartmentName: null,
         miss: 'Chưa báo, quá hạn 20 phút',
@@ -1463,7 +1624,7 @@ describe('Kết quả nguy cấp: QLCL', () => {
         month: now.format('YYYY-MM'),
         columns: ['Ngày chỉ định', 'Thông tin NB (họ tên, ngày sinh)', 'Tên xét nghiệm'],
         rows: [
-          { cells: ['27/11/2026', 'Người Bệnh Một, 02/01/1960', 'Kali (K+) (giả lập)'], cancelled: false, note: null },
+          { cells: ['27/11/2026', 'Người Bệnh Một, 02/01/1960', 'Kali (K+) (giả lập)\nTiểu cầu (PLT) (giả lập)'], cancelled: false, note: null },
           { cells: ['27/11/2026', 'Người Bệnh Năm, 02/01/1960', 'Kali (K+) (giả lập)'], cancelled: true, note: 'Đã hủy 09:50 27/11/2026 (KTV): Nhập nhầm người bệnh' },
         ],
       },
@@ -1476,6 +1637,10 @@ describe('Kết quả nguy cấp: QLCL', () => {
     expect(struck).toHaveStyle({ textDecoration: 'line-through' })
     expect(screen.getByText('Người Bệnh Một, 02/01/1960')).not.toHaveStyle({ textDecoration: 'line-through' })
     expect(screen.getByText('Đã hủy 09:50 27/11/2026 (KTV): Nhập nhầm người bệnh')).toBeInTheDocument()
+    // Hồ sơ nhiều chỉ số (quyết định 134): mỗi chỉ số một dòng trong ô.
+    const multi = screen.getByText(/Tiểu cầu \(PLT\) \(giả lập\)/)
+    expect(multi.textContent).toBe('Kali (K+) (giả lập)\nTiểu cầu (PLT) (giả lập)')
+    expect(multi).toHaveStyle({ whiteSpace: 'pre-line' })
     expect(calls.find((c) => c.path === `${base}/logbook`)?.search).toBe(`?form=Clinical&departmentId=d-noi&month=${now.format('YYYY-MM')}`)
   })
 

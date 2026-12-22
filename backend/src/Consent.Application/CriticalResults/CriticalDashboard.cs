@@ -103,7 +103,8 @@ public static class CriticalDashboardBuilder
                 x.Result.Unit,
                 Name(x.Result.SendingDepartmentId),
                 x.Result.ReceivingDepartmentId is { } d ? Name(d) : null,
-                x.Miss!))
+                x.Miss!,
+                CriticalResultItemDto.ListFrom(x.Result)))
             .ToList();
 
         var label = quarter

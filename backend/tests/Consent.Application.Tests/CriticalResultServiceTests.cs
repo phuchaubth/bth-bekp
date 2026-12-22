@@ -396,6 +396,46 @@ public sealed class CriticalResultServiceTests
         Fails(missing, ErrorType.NotFound);
     }
 
+    /// <summary>Quyết định 134: một hồ sơ nhiều chỉ số; khoa nhận thấy đủ các chỉ số trên cảnh báo và hồ sơ.</summary>
+    [Fact]
+    public async Task Create_WithAdditionalItems_RecordsOneFileWithAllIndicators_ShownToTheWard()
+    {
+        await CatalogAsync();
+        var platelet = Ok(await Catalog.CreateAsync(
+            new("Tiểu cầu (PLT) (giả lập)", "Ví dụ: < 10", null, "K/µL", "Huyết học", CriticalLogbook.Laboratory, false, 3), CancellationToken.None));
+        ActAs(_technician);
+        Task<Result<CriticalResultDto>> Create(params CriticalResultItemRequest[] items) => Results.CreateAsync(
+            new(_lab.Id, _potassium.Id, Patient(), "6,8", "mmol/L", new DateOnly(2026, 11, 27), At(10, 1), null, false, Call(_wardA.Id), items),
+            CancellationToken.None);
+
+        var unknown = await Create(new(platelet.Id, "8", "K/µL"), new(Guid.NewGuid(), "1", "x"));
+        var otherBook = await Create(new CriticalResultItemRequest(_culture.Id, "Dương tính (giả lập)", null));
+        var twice = await Create(new CriticalResultItemRequest(_potassium.Id, "7,0", "mmol/L"));
+        var tooMany = await Create([.. Enumerable.Repeat(new CriticalResultItemRequest(platelet.Id, "8", "K/µL"), 10)]);
+
+        Assert.Equal(["additionalItems[1].testId"], Fails(unknown, ErrorType.Validation).FieldErrors!.Keys);
+        Assert.Equal("critical.rule", Fails(otherBook, ErrorType.BusinessRule).Code);
+        Assert.Equal("critical.rule", Fails(twice, ErrorType.BusinessRule).Code);
+        Assert.Equal(["additionalItems"], Fails(tooMany, ErrorType.Validation).FieldErrors!.Keys);
+        Assert.Empty(_ctx.Store.CriticalResults);
+
+        var created = Ok(await Create(new CriticalResultItemRequest(platelet.Id, "8", "K/µL")));
+
+        Assert.Equal(("Kali (K+) (giả lập)", "6,8", "mmol/L"), (created.TestName, created.Value, created.Unit));
+        var extra = Assert.Single(created.AdditionalItems);
+        Assert.Equal((platelet.Id, "Tiểu cầu (PLT) (giả lập)", "Ví dụ: < 10", "8", "K/µL", false), (extra.TestId, extra.TestName, extra.TestAdultRange, extra.Value, extra.Unit, extra.TextResult));
+        Assert.Single(_ctx.Store.CriticalResults);
+        Assert.Equal(CriticalResultStatus.AwaitingAcknowledgement, created.Status);
+
+        ActAs(_nurseA);
+        var alert = Assert.Single(Ok(await Results.AlertsAsync(null, false, CancellationToken.None)).AwaitingAcknowledgement);
+        Assert.Equal(["Tiểu cầu (PLT) (giả lập)"], alert.AdditionalItems.Select(i => i.TestName));
+        Assert.Equal(["8"], Ok(await Results.GetAsync(created.Id, CancellationToken.None)).AdditionalItems.Select(i => i.Value));
+
+        // Hồ sơ một chỉ số: danh sách chỉ số ghi thêm trống.
+        Assert.Empty((await RecordAsync()).AdditionalItems);
+    }
+
     [Fact]
     public async Task SaveCallLater_NeedsActiveReceivingDepartment_AndCanNotifyAgainAfterTheWardReturnsIt()
     {

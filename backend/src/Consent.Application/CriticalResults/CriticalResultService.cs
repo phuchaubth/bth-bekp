@@ -95,6 +95,26 @@ public sealed class CriticalResultService(
             return Error.ValidationField("testId", "Chọn xét nghiệm, kỹ thuật trong danh mục kết quả nguy cấp.");
         }
 
+        var additionalRequests = request.AdditionalItems ?? [];
+        if (additionalRequests.Count + 1 > CriticalResult.MaxIndicators)
+        {
+            return Error.ValidationField("additionalItems", $"Một hồ sơ ghi tối đa {CriticalResult.MaxIndicators} chỉ số.");
+        }
+
+        var additional = new List<CriticalIndicatorInput>(additionalRequests.Count);
+        for (var i = 0; i < additionalRequests.Count; i++)
+        {
+            var item = additionalRequests[i];
+            if (item is null || item.TestId == Guid.Empty
+                || await critical.GetTestAsync(item.TestId, cancellationToken).ConfigureAwait(false) is not { } extra)
+            {
+                return Error.ValidationField(
+                    $"additionalItems[{i}].testId", "Chọn xét nghiệm, kỹ thuật trong danh mục kết quả nguy cấp.");
+            }
+
+            additional.Add(new CriticalIndicatorInput(extra, item.Value, item.Unit));
+        }
+
         if (request.Notification is { } notification
             && (!all.TryGetValue(notification.ReceivingDepartmentId, out var receiving) || !receiving.IsActive))
         {
@@ -122,7 +142,8 @@ public sealed class CriticalResultService(
                 current.Deadlines,
                 actor,
                 now,
-                ConsentFormService.VietnamOffset);
+                ConsentFormService.VietnamOffset,
+                additional);
             if (request.Notification is { } call)
             {
                 Notify(result, call, actor, now);
@@ -387,7 +408,8 @@ public sealed class CriticalResultService(
             r.AcknowledgedAtUtc,
             r.ActionByName,
             r.ActionAtUtc,
-            r.ActedOnTime);
+            r.ActedOnTime,
+            CriticalResultItemDto.ListFrom(r));
     }
 
     private bool InScope(Guid departmentId) => AllDepartments || currentUser.DepartmentIds.Contains(departmentId);
@@ -607,6 +629,7 @@ public sealed class CriticalResultService(
                 n.CallRecordedByName,
                 n.CallRecordedAtUtc,
                 n.CallPending))],
-            can);
+            can,
+            CriticalResultItemDto.ListFrom(r));
     }
 }

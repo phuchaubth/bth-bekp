@@ -101,7 +101,23 @@ public sealed record CriticalNotificationRequest(
     int IncorrectReadBacks,
     bool RepeatedTwice);
 
-/// <summary>Ghi kết quả nguy cấp; có <see cref="Notification"/> thì ghi luôn lần báo (gọi điện xong mới ghi).</summary>
+/// <summary>Một chỉ số ghi thêm trong cùng lần ghi nhận (quyết định 134).</summary>
+public sealed record CriticalResultItemRequest(Guid TestId, string? Value, string? Unit);
+
+/// <summary>Một chỉ số ghi thêm của hồ sơ (sau chỉ số đầu), theo thứ tự ghi.</summary>
+public sealed record CriticalResultItemDto(
+    Guid TestId, string TestName, string TestAdultRange, string? TestChildRange, bool TextResult, string Value, string? Unit)
+{
+    public static IReadOnlyList<CriticalResultItemDto> ListFrom(CriticalResult result) =>
+        [.. result.Indicators.Skip(1).Select(i => new CriticalResultItemDto(
+            i.TestId, i.TestName, i.TestAdultRange, i.TestChildRange, i.TextResult, i.Value, i.Unit))];
+}
+
+/// <summary>
+/// Ghi kết quả nguy cấp; có <see cref="Notification"/> thì ghi luôn lần báo (gọi điện xong mới ghi). Một lần ghi nhận nhiều chỉ
+/// số (quyết định 134): chỉ số đầu ở <see cref="TestId"/>, <see cref="Value"/>, <see cref="Unit"/>; các chỉ số tiếp theo ở
+/// <see cref="AdditionalItems"/> (bỏ trống: hồ sơ một chỉ số như trước).
+/// </summary>
 public sealed record CreateCriticalResultRequest(
     Guid SendingDepartmentId,
     Guid TestId,
@@ -112,7 +128,8 @@ public sealed record CreateCriticalResultRequest(
     DateTimeOffset? ResultAtUtc,
     string? SampleId,
     bool Urgent,
-    CriticalNotificationRequest? Notification);
+    CriticalNotificationRequest? Notification,
+    IReadOnlyList<CriticalResultItemRequest>? AdditionalItems = null);
 
 /// <summary>Cuộc gọi xác nhận người nhận thông tin sau khi đã báo trên phần mềm (quyết định 68).</summary>
 public sealed record CriticalCallRequest(
@@ -207,7 +224,8 @@ public sealed record CriticalResultDto(
     bool LateEntry,
     bool CallPending,
     IReadOnlyList<CriticalNotificationDto> Notifications,
-    CriticalResultPermissionsDto Can);
+    CriticalResultPermissionsDto Can,
+    IReadOnlyList<CriticalResultItemDto> AdditionalItems);
 
 /// <summary>Danh sách hồ sơ của bàn làm việc kèm giờ máy chủ (đồng hồ đếm ngược trên giao diện theo giờ máy chủ).</summary>
 public sealed record CriticalResultListDto(DateTimeOffset ServerTimeUtc, IReadOnlyList<CriticalResultDto> Items);
@@ -238,7 +256,8 @@ public sealed record CriticalAlertItemDto(
     DateTimeOffset? AcknowledgedAtUtc,
     string? ActionByName,
     DateTimeOffset? ActionAtUtc,
-    bool? ActedOnTime);
+    bool? ActedOnTime,
+    IReadOnlyList<CriticalResultItemDto> AdditionalItems);
 
 /// <summary>Thông số giao diện dùng cho cảnh báo (không cần quyền quản lý cấu hình).</summary>
 public sealed record CriticalAlertSettingsDto(
@@ -297,7 +316,8 @@ public sealed record CriticalDashboardLateDto(
     string? Unit,
     string SendingDepartmentName,
     string? ReceivingDepartmentName,
-    string Miss);
+    string Miss,
+    IReadOnlyList<CriticalResultItemDto> AdditionalItems);
 
 public sealed record CriticalDashboardTargetsDto(int NotifyPercent, int ActionPercent, int ReadBackPercent, int CompletePercent, int NotifyMinutes, int ActionMinutes);
 

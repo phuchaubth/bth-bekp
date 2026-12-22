@@ -68,7 +68,11 @@ public sealed class CriticalResult : Entity, IAuditableEntity
     /// <summary>Ghi bù được kết quả có trước tối đa bấy nhiêu ngày (mất mạng, ghi sổ giấy rồi nhập lại).</summary>
     public const int MaxDaysBack = 31;
 
+    /// <summary>Số chỉ số tối đa của một hồ sơ, kể cả chỉ số đầu (quyết định 134).</summary>
+    public const int MaxIndicators = 10;
+
     private readonly List<CriticalNotification> _notifications = [];
+    private readonly List<CriticalResultItem> _additionalItems = [];
 
     private CriticalResult(Guid id)
         : base(id)
@@ -175,6 +179,16 @@ public sealed class CriticalResult : Entity, IAuditableEntity
 
     public IReadOnlyList<CriticalNotification> Notifications => _notifications;
 
+    /// <summary>Các chỉ số ghi thêm sau chỉ số đầu (quyết định 134); hồ sơ một chỉ số thì trống.</summary>
+    public IReadOnlyList<CriticalResultItem> AdditionalItems => _additionalItems;
+
+    /// <summary>Mọi chỉ số của hồ sơ theo thứ tự ghi: chỉ số đầu rồi các chỉ số ghi thêm.</summary>
+    public IReadOnlyList<CriticalIndicator> Indicators =>
+    [
+        new CriticalIndicator(TestId, TestName, TestAdultRange, TestChildRange, TextResult, Value, Unit),
+        .. _additionalItems.OrderBy(i => i.Sequence).Select(i => i.ToIndicator()),
+    ];
+
     public DateTimeOffset NotifyDueAtUtc => ResultAtUtc.AddMinutes(NotifyDeadlineMinutes);
 
     public DateTimeOffset? ActionDueAtUtc => NotifiedAtUtc?.AddMinutes(ActionDeadlineMinutes);
@@ -213,6 +227,10 @@ public sealed class CriticalResult : Entity, IAuditableEntity
     /// <see cref="NotifyByApp"/>).
     /// </summary>
     /// <param name="localOffset">Múi giờ bệnh viện, để so ngày chỉ định với ngày có kết quả.</param>
+    /// <param name="additional">
+    /// Các chỉ số ghi thêm của cùng lần ghi nhận (quyết định 134): cùng mẫu sổ với chỉ số đầu, không trùng mục danh mục, cả hồ sơ
+    /// tối đa <see cref="MaxIndicators"/> chỉ số. Ngày chỉ định, giờ có kết quả, SID và các lần báo dùng chung cho cả hồ sơ.
+    /// </param>
     public static CriticalResult Create(
         string number,
         Guid sendingDepartmentId,
@@ -222,7 +240,8 @@ public sealed class CriticalResult : Entity, IAuditableEntity
         CriticalDeadlines deadlines,
         CriticalActor recordedBy,
         DateTimeOffset nowUtc,
-        TimeSpan localOffset)
+        TimeSpan localOffset,
+        IReadOnlyList<CriticalIndicatorInput>? additional = null)
     {
         ArgumentNullException.ThrowIfNull(patient);
         ArgumentNullException.ThrowIfNull(test);
@@ -262,6 +281,7 @@ public sealed class CriticalResult : Entity, IAuditableEntity
         };
         result.SetPatient(patient, today, deadlines.RequireAddress);
         result.SetDetails(details, nowUtc, localOffset);
+        result.AddIndicators(additional ?? []);
         return result;
     }
 
@@ -535,12 +555,49 @@ public sealed class CriticalResult : Entity, IAuditableEntity
         PatientSource = patient.Source;
     }
 
+    private static (string Value, string? Unit) CheckValue(bool textResult, string? value, string? unit, string suffix)
+    {
+        var text = textResult
+            ? CriticalText.Required(value, TextValueMaxLength, "Kết quả" + suffix)
+            : CriticalText.Required(value, NumberValueMaxLength, "Giá trị kết quả" + suffix);
+        return (text, textResult ? null : CriticalText.Required(unit, CriticalTest.UnitMaxLength, "Đơn vị" + suffix));
+    }
+
+    private void AddIndicators(IReadOnlyList<CriticalIndicatorInput> additional)
+    {
+        if (additional.Count + 1 > MaxIndicators)
+        {
+            throw new DomainException($"Một hồ sơ ghi tối đa {MaxIndicators} chỉ số.");
+        }
+
+        var used = new HashSet<Guid> { TestId };
+        foreach (var input in additional)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            var test = input.Test ?? throw new DomainException("Chọn xét nghiệm, kỹ thuật trong danh mục kết quả nguy cấp.");
+            if (!test.IsActive)
+            {
+                throw new DomainException($"{test.Name} đã ngưng dùng trong danh mục kết quả nguy cấp.");
+            }
+
+            if (test.Logbook != Logbook)
+            {
+                throw new DomainException($"{test.Name} thuộc mẫu sổ khác với {TestName}: ghi thành hồ sơ riêng.");
+            }
+
+            if (!used.Add(test.Id))
+            {
+                throw new DomainException($"{test.Name} có hai lần trong hồ sơ: mỗi xét nghiệm, kỹ thuật ghi một lần.");
+            }
+
+            var (value, unit) = CheckValue(test.TextResult, input.Value, input.Unit, $" của {test.Name}");
+            _additionalItems.Add(CriticalResultItem.Create(Id, _additionalItems.Count + 2, test, value, unit));
+        }
+    }
+
     private void SetDetails(CriticalResultDetails details, DateTimeOffset nowUtc, TimeSpan localOffset)
     {
-        Value = TextResult
-            ? CriticalText.Required(details.Value, TextValueMaxLength, "Kết quả")
-            : CriticalText.Required(details.Value, NumberValueMaxLength, "Giá trị kết quả");
-        Unit = TextResult ? null : CriticalText.Required(details.Unit, CriticalTest.UnitMaxLength, "Đơn vị");
+        (Value, Unit) = CheckValue(TextResult, details.Value, details.Unit, string.Empty);
         var resultAt = details.ResultAtUtc ?? throw new DomainException("Nhập giờ có kết quả.");
         if (resultAt > nowUtc.AddMinutes(FutureToleranceMinutes))
         {

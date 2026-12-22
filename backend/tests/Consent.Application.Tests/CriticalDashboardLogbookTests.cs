@@ -434,6 +434,47 @@ public sealed class CriticalDashboardLogbookTests
         Assert.Equal([false, false, false, true, false, false, false], book.Rows.Select(r => r.Cancelled));
     }
 
+    /// <summary>Quyết định 134: hồ sơ nhiều chỉ số in một dòng sổ, mỗi chỉ số một dòng trong ô, cùng thứ tự ở các cột.</summary>
+    [Fact]
+    public async Task Logbooks_PrintEveryIndicatorOfAFile_OneLinePerIndicatorInTheCell()
+    {
+        var platelet = CriticalTest.Create(
+            new("Tiểu cầu (PLT) (giả lập)", "Ví dụ: < 10", null, "K/µL", "Huyết học", CriticalLogbook.Laboratory, false, 3), At(7, 0));
+        var echo = CriticalTest.Create(
+            new("Siêu âm tim (giả lập)", "Ví dụ: suy tim cấp", null, null, "CĐHA", CriticalLogbook.Laboratory, true, 4), At(7, 0));
+        var resultAt = At(8, 0);
+        var result = CriticalResult.Create(
+            "KQNC-2026-000900",
+            _lab.Id,
+            new CriticalPatient("NB-GL-0900", "Người Bệnh Nhiều Chỉ Số", BirthDate, Gender.Female, "Ấp Mẫu (giả lập)", CriticalPatientSource.His),
+            _potassium,
+            new CriticalResultDetails("6,8", "mmol/L", DateOnly.FromDateTime(resultAt.ToOffset(Vietnam).DateTime), resultAt, null, false),
+            Deadlines,
+            Actor(_technician),
+            resultAt,
+            Vietnam,
+            [new(platelet, "8", "K/µL"), new(echo, "Suy tim cấp (giả lập)", null)]);
+        _ctx.Store.CriticalResults.Add(result);
+        Call(result, _wardA, At(8, 5));
+        ActAs(_technician);
+
+        var lab = Ok(await Logbook.GetAsync(CriticalLogbookForm.Laboratory, _lab.Id, "2026-11", CancellationToken.None));
+
+        var row = Assert.Single(lab.Rows);
+        Assert.Equal(
+            ("Kali (K+) (giả lập)\nTiểu cầu (PLT) (giả lập)\nSiêu âm tim (giả lập)", "6,8\n8\nSuy tim cấp (giả lập)", "mmol/L\nK/µL\n"),
+            (row.Cells[2], row.Cells[3], row.Cells[4]));
+
+        ActAs(_quality);
+        var ward = Ok(await Logbook.GetAsync(CriticalLogbookForm.Clinical, _wardA.Id, "2026-11", CancellationToken.None));
+        var wardRow = Assert.Single(ward.Rows);
+        Assert.Equal(
+            ("Kali (K+) (giả lập)\nTiểu cầu (PLT) (giả lập)\nSiêu âm tim (giả lập)", "6,8 mmol/L\n8 K/µL\nSuy tim cấp (giả lập)"),
+            (wardRow.Cells[2], wardRow.Cells[3]));
+        var late = Ok(await Dashboard.GetAsync("2026-11", null, null, CancellationToken.None));
+        Assert.Equal(1, late.Kpis.Total);
+    }
+
     [Fact]
     public async Task ClinicalLogbook_HasCallsReceivedByTheDepartment_WithDoctorConfirmation()
     {

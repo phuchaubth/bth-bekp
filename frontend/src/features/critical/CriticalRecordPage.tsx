@@ -1,4 +1,4 @@
-import { CheckCircleFilled, PhoneOutlined, SearchOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, DeleteOutlined, PhoneOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import {
   Alert,
@@ -66,12 +66,23 @@ interface PatientValues {
   address?: string
 }
 
+/** Một chỉ số ghi thêm trong cùng hồ sơ (quyết định 134). */
+interface ItemValues {
+  testId?: string
+  value?: string
+  unit?: string
+}
+
+/** Một hồ sơ ghi tối đa 10 chỉ số: chỉ số đầu và 9 chỉ số ghi thêm (máy chủ kiểm lại). */
+const MAX_ADDITIONAL_ITEMS = 9
+
 interface RecordFormValues {
   sendingDepartmentId?: string
   patient: PatientValues
   testId?: string
   value?: string
   unit?: string
+  additionalItems?: ItemValues[]
   orderDate?: Dayjs
   resultAt?: Dayjs
   sampleId?: string
@@ -186,7 +197,10 @@ export function CriticalRecordPage() {
       clearCallErrors(form)
     }
     try {
-      await (withCall ? form.validateFields() : form.validateFields(RECORD_FIELDS))
+      const itemFields = ((form.getFieldValue('additionalItems') as ItemValues[] | undefined) ?? []).flatMap((_, index) =>
+        ['testId', 'value', 'unit'].map((field) => ['additionalItems', index, field]),
+      )
+      await (withCall ? form.validateFields() : form.validateFields([...RECORD_FIELDS, ...itemFields]))
     } catch {
       return
     }
@@ -206,6 +220,11 @@ export function CriticalRecordPage() {
         },
         value: (all.value ?? '').trim(),
         unit: test?.textResult ? null : all.unit?.trim() || null,
+        additionalItems: (all.additionalItems ?? []).map((item) => ({
+          testId: item.testId!,
+          value: (item.value ?? '').trim(),
+          unit: activeTests.find((t) => t.id === item.testId)?.textResult ? null : item.unit?.trim() || null,
+        })),
         orderDate: all.orderDate!.format('YYYY-MM-DD'),
         resultAtUtc: all.resultAt!.toISOString(),
         sampleId: all.sampleId?.trim() || null,
@@ -303,6 +322,16 @@ export function CriticalRecordPage() {
   const dueUtc = resultAt ? resultAt.add(notifyMinutes, 'minute').toISOString() : null
   const patient = values?.patient ?? {}
   const unitText = test?.textResult ? '' : (values?.unit ?? test?.unit ?? '')
+  const items = values?.additionalItems ?? []
+  // Câu đọc kết quả: đủ mọi chỉ số của hồ sơ, theo thứ tự ghi.
+  const readOut = [
+    `${test?.name ?? 'Xét nghiệm'}: ${values?.value || '…'}${unitText ? ` ${unitText}` : ''}`,
+    ...items.map((item) => {
+      const itemTest = activeTests.find((t) => t.id === item?.testId)
+      const itemUnit = itemTest?.textResult ? '' : (item?.unit ?? '')
+      return `${itemTest?.name ?? 'Xét nghiệm'}: ${item?.value || '…'}${itemUnit ? ` ${itemUnit}` : ''}`
+    }),
+  ].join('; ')
 
   return (
     <>
@@ -396,6 +425,9 @@ export function CriticalRecordPage() {
                     onChange={(id: string) => {
                       const next = activeTests.find((t) => t.id === id)
                       form.setFieldsValue({ unit: next?.textResult ? undefined : (next?.unit ?? undefined), value: undefined })
+                      // Chỉ số ghi thêm phải cùng mẫu sổ với chỉ số đầu: đổi sang mẫu sổ khác thì bỏ các chỉ số ghi thêm.
+                      if (next?.logbook !== test?.logbook) form.setFieldsValue({ additionalItems: [] })
+                      else if (items.length > 0) void form.validateFields(items.map((_, index) => ['additionalItems', index, 'testId'])).catch(() => undefined)
                     }}
                   />
                 </Form.Item>
@@ -436,12 +468,118 @@ export function CriticalRecordPage() {
                       </Col>
                     </>
                   )}
-                  <Col xs={12} sm={test?.textResult ? 12 : 5}>
+                </Row>
+                <Form.List name="additionalItems">
+                  {(fields, { add, remove }) => (
+                    <>
+                      {fields.map((field, index) => {
+                        const item = items[field.name]
+                        const itemTest = activeTests.find((t) => t.id === item?.testId)
+                        const taken = new Set([testId, ...items.filter((_, i) => i !== field.name).map((other) => other?.testId)])
+                        const no = index + 2
+                        return (
+                          <div key={field.key} role="group" aria-label={`Chỉ số ${no}`} style={{ borderTop: '1px dashed #d9d9d9', paddingTop: 12 }}>
+                            <Flex gap={8} align="start">
+                              <Form.Item
+                                name={[field.name, 'testId']}
+                                label={`Chỉ số ${no}: xét nghiệm, kỹ thuật`}
+                                required
+                                style={{ flex: 1, minWidth: 0 }}
+                                extra={
+                                  itemTest
+                                    ? `Khoảng nguy cấp: người lớn ${itemTest.adultRange}${itemTest.childRange ? `; trẻ em ${itemTest.childRange}` : ''}`
+                                    : undefined
+                                }
+                                rules={[
+                                  { required: true, message: 'Chọn xét nghiệm, kỹ thuật trong danh mục.' },
+                                  {
+                                    validator: (_, id: string | undefined) => {
+                                      if (!id) return Promise.resolve()
+                                      const all = form.getFieldsValue(true) as RecordFormValues
+                                      const others = (all.additionalItems ?? []).filter((_, i) => i !== field.name).map((other) => other?.testId)
+                                      return id === all.testId || others.includes(id)
+                                        ? Promise.reject(new Error('Xét nghiệm, kỹ thuật này đã có trong hồ sơ: mỗi mục ghi một lần.'))
+                                        : Promise.resolve()
+                                    },
+                                  },
+                                ]}
+                              >
+                                <Select
+                                  showSearch
+                                  optionFilterProp="label"
+                                  placeholder="Chọn trong danh mục"
+                                  options={activeTests
+                                    .filter((t) => t.logbook === test?.logbook && (t.id === item?.testId || !taken.has(t.id)))
+                                    .map((t) => ({ value: t.id, label: t.section ? `${t.name} · ${t.section}` : t.name }))}
+                                  onChange={(id: string) => {
+                                    const next = activeTests.find((t) => t.id === id)
+                                    form.setFieldValue(['additionalItems', field.name, 'unit'], next?.textResult ? undefined : (next?.unit ?? undefined))
+                                    form.setFieldValue(['additionalItems', field.name, 'value'], undefined)
+                                  }}
+                                />
+                              </Form.Item>
+                              <Form.Item label=" ">
+                                <Button icon={<DeleteOutlined />} aria-label={`Bỏ chỉ số ${no}`} onClick={() => remove(field.name)} />
+                              </Form.Item>
+                            </Flex>
+                            <Row gutter={12}>
+                              {itemTest?.textResult ? (
+                                <Col span={24}>
+                                  <Form.Item
+                                    name={[field.name, 'value']}
+                                    label={`Kết quả chỉ số ${no} (ghi bằng chữ)`}
+                                    rules={[{ required: true, whitespace: true, message: 'Nhập kết quả.' }]}
+                                  >
+                                    <Input.TextArea rows={2} maxLength={500} showCount />
+                                  </Form.Item>
+                                </Col>
+                              ) : (
+                                <>
+                                  <Col xs={14} sm={8}>
+                                    <Form.Item
+                                      name={[field.name, 'value']}
+                                      label={`Giá trị chỉ số ${no}`}
+                                      rules={[{ required: true, whitespace: true, message: 'Nhập giá trị.' }]}
+                                    >
+                                      <Input maxLength={50} />
+                                    </Form.Item>
+                                  </Col>
+                                  <Col xs={10} sm={6}>
+                                    <Form.Item
+                                      name={[field.name, 'unit']}
+                                      label={`Đơn vị chỉ số ${no}`}
+                                      rules={[{ required: true, whitespace: true, message: 'Nhập đơn vị.' }]}
+                                    >
+                                      <Input maxLength={30} />
+                                    </Form.Item>
+                                  </Col>
+                                </>
+                              )}
+                            </Row>
+                          </div>
+                        )
+                      })}
+                      <Form.Item
+                        extra={
+                          fields.length >= MAX_ADDITIONAL_ITEMS
+                            ? 'Một hồ sơ ghi tối đa 10 chỉ số.'
+                            : 'Người bệnh có nhiều chỉ số nguy cấp trong cùng lần trả kết quả: ghi chung một hồ sơ, báo một lần. Các chỉ số phải cùng mẫu sổ.'
+                        }
+                      >
+                        <Button icon={<PlusOutlined />} disabled={!test || fields.length >= MAX_ADDITIONAL_ITEMS} onClick={() => add({})}>
+                          Thêm chỉ số
+                        </Button>
+                      </Form.Item>
+                    </>
+                  )}
+                </Form.List>
+                <Row gutter={12}>
+                  <Col xs={12} sm={12}>
                     <Form.Item name="orderDate" label="Ngày chỉ định" rules={[{ required: true, message: 'Nhập ngày chỉ định.' }]}>
                       <DatePicker format={DATE} allowClear={false} style={{ width: '100%' }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
                     </Form.Item>
                   </Col>
-                  <Col xs={12} sm={test?.textResult ? 12 : 5}>
+                  <Col xs={12} sm={12}>
                     <Form.Item name="resultAt" label="Giờ có kết quả" rules={[{ required: true, message: 'Nhập giờ có kết quả.' }]}>
                       <DatePicker showTime format={DATE_TIME} allowClear={false} style={{ width: '100%' }} />
                     </Form.Item>
@@ -521,7 +659,7 @@ export function CriticalRecordPage() {
                     },
                     {
                       title: 'Đọc kết quả',
-                      content: `“${test?.name ?? 'Xét nghiệm'}: ${values?.value || '…'}${unitText ? ` ${unitText}` : ''}, có kết quả lúc ${resultAt ? resultAt.format('HH:mm') : '…'}.”`,
+                      content: `“${readOut}, có kết quả lúc ${resultAt ? resultAt.format('HH:mm') : '…'}.”`,
                     },
                     {
                       title: 'Nghe đọc lại',

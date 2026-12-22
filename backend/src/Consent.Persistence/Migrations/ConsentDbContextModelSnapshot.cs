@@ -1986,6 +1986,56 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("CriticalResults", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResultItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ResultId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TestAdultRange")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("TestChildRange")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("TestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TestName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("TextResult")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestId");
+
+                    b.HasIndex("ResultId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("CriticalResultItems", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalTest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7070,6 +7120,21 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResultItem", b =>
+                {
+                    b.HasOne("Consent.Domain.CriticalResults.CriticalResult", null)
+                        .WithMany("AdditionalItems")
+                        .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Consent.Domain.CriticalResults.CriticalTest", null)
+                        .WithMany()
+                        .HasForeignKey("TestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.Documents.DocEvent", b =>
                 {
                     b.HasOne("Consent.Domain.Documents.DocRequest", null)
@@ -7854,6 +7919,8 @@ namespace Consent.Persistence.Migrations
 
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResult", b =>
                 {
+                    b.Navigation("AdditionalItems");
+
                     b.Navigation("Notifications");
                 });
 

@@ -6,6 +6,7 @@ import {
   countdownText,
   cycleDepartments,
   formatCountdown,
+  indicatorsText,
   isDisplayOnly,
   minutesBetween,
   nextInCycle,
@@ -183,5 +184,25 @@ describe('chạy lướt từng khoa trên dashboard (quyết định 64)', () =
     expect(nextInCycle(ids, 'x')).toBe('a')
     expect(nextInCycle(['a'], 'a')).toBe('a')
     expect(nextInCycle([], 'a')).toBeUndefined()
+  })
+})
+
+describe('các chỉ số của một hồ sơ thành một dòng chữ (quyết định 134)', () => {
+  const first = { testName: 'Kali (giả lập)', value: '6,8', unit: 'mmol/L' }
+
+  it('hồ sơ một chỉ số: như trước, kết quả bằng chữ không có đơn vị', () => {
+    expect(indicatorsText(first)).toBe('Kali (giả lập) 6,8 mmol/L')
+    expect(indicatorsText(first, [])).toBe('Kali (giả lập) 6,8 mmol/L')
+    expect(indicatorsText(first, null)).toBe('Kali (giả lập) 6,8 mmol/L')
+    expect(indicatorsText({ testName: 'Cấy máu (giả lập)', value: 'Dương tính', unit: null })).toBe('Cấy máu (giả lập) Dương tính')
+  })
+
+  it('hồ sơ nhiều chỉ số: đủ các chỉ số, đúng thứ tự ghi, ngăn bằng dấu chấm phẩy', () => {
+    expect(
+      indicatorsText(first, [
+        { testName: 'Tiểu cầu (giả lập)', value: '8', unit: 'K/µL' },
+        { testName: 'Siêu âm tim (giả lập)', value: 'Suy tim cấp', unit: null },
+      ]),
+    ).toBe('Kali (giả lập) 6,8 mmol/L; Tiểu cầu (giả lập) 8 K/µL; Siêu âm tim (giả lập) Suy tim cấp')
   })
 })

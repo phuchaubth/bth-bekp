@@ -118,6 +118,70 @@ public sealed class CriticalResultTests
         Assert.Equal(("Dương tính, Gram âm", (string?)null, "VS-0001"), (culture.Value, culture.Unit, culture.SampleId));
     }
 
+    /// <summary>Quyết định 134: một lần ghi nhận nhiều chỉ số của cùng người bệnh, một lần báo cho cả hồ sơ.</summary>
+    [Fact]
+    public void Create_WithAdditionalIndicators_KeepsOrder_CopiesCatalog_AndSharesTheCall()
+    {
+        var platelet = CriticalTest.Create(new("Tiểu cầu (PLT)", "< 10 K/µL", "< 20 K/µL", "K/µL", "Xét nghiệm", CriticalLogbook.Laboratory, false, 3), Now);
+        var echo = CriticalTest.Create(new("Siêu âm tim", "Suy tim cấp", null, null, "CĐHA", CriticalLogbook.Laboratory, true, 4), Now);
+
+        var result = CriticalResult.Create(
+            "KQNC-2026-000010", Lab, Patient(), _potassium, Value(), Deadlines, Technician, Now, Vietnam,
+            [new(platelet, " 8 ", " K/µL "), new(echo, "Suy tim cấp (giả lập)", "bỏ qua")]);
+
+        Assert.Equal(("Kali (K+)", "6,8", "mmol/L"), (result.TestName, result.Value, result.Unit));
+        Assert.Equal([2, 3], result.AdditionalItems.Select(i => i.Sequence));
+        Assert.All(result.AdditionalItems, i => Assert.Equal(result.Id, i.ResultId));
+        Assert.Equal(
+            [("Kali (K+)", "6,8 mmol/L"), ("Tiểu cầu (PLT)", "8 K/µL"), ("Siêu âm tim", "Suy tim cấp (giả lập)")],
+            result.Indicators.Select(i => (i.TestName, i.ValueWithUnit)));
+        Assert.Equal((platelet.Id, "< 10 K/µL", "< 20 K/µL", false), (result.Indicators[1].TestId, result.Indicators[1].TestAdultRange, result.Indicators[1].TestChildRange, result.Indicators[1].TextResult));
+        Assert.Equal((true, (string?)null), (result.Indicators[2].TextResult, result.Indicators[2].Unit));
+
+        // Danh mục đổi sau này không đổi chỉ số đã ghi.
+        platelet.Update(new("Tiểu cầu", "< 5 K/µL", null, "G/L", "Xét nghiệm", CriticalLogbook.Laboratory, false, 3), true, Now);
+        Assert.Equal(("Tiểu cầu (PLT)", "< 10 K/µL"), (result.Indicators[1].TestName, result.Indicators[1].TestAdultRange));
+
+        // Một lần báo, một lần xác nhận, một hướng xử trí cho cả hồ sơ.
+        result.RecordNotification(Call(), Technician, Now);
+        result.RecordAction("Xử trí cả hai chỉ số (giả lập)", At(10, 8), true, Doctor, Now);
+        Assert.Equal(CriticalResultStatus.Completed, result.Status);
+        Assert.Single(result.Notifications);
+
+        // Hồ sơ một chỉ số như trước.
+        var single = Result();
+        Assert.Empty(single.AdditionalItems);
+        Assert.Equal(["Kali (K+)"], single.Indicators.Select(i => i.TestName));
+    }
+
+    [Fact]
+    public void Create_AdditionalIndicators_MustShareTheLogbook_BeActive_Unique_Complete_AndAtMostTen()
+    {
+        var platelet = CriticalTest.Create(new("Tiểu cầu (PLT)", "< 10 K/µL", null, "K/µL", "Xét nghiệm", CriticalLogbook.Laboratory, false, 3), Now);
+        var retired = CriticalTest.Create(new("Natri", "< 120", null, "mmol/L", "Xét nghiệm", CriticalLogbook.Laboratory, false, 5), Now);
+        retired.Update(new("Natri", "< 120", null, "mmol/L", "Xét nghiệm", CriticalLogbook.Laboratory, false, 5), false, Now);
+        string Fails(params CriticalIndicatorInput[] additional) => Assert.Throws<DomainException>(() => CriticalResult.Create(
+            "KQNC-2026-000011", Lab, Patient(), _potassium, Value(), Deadlines, Technician, Now, Vietnam, additional)).Message;
+
+        Assert.Equal("Cấy máu thuộc mẫu sổ khác với Kali (K+): ghi thành hồ sơ riêng.", Fails(new CriticalIndicatorInput(_culture, "Dương tính", null)));
+        Assert.Equal("Natri đã ngưng dùng trong danh mục kết quả nguy cấp.", Fails(new CriticalIndicatorInput(retired, "110", "mmol/L")));
+        Assert.Equal("Kali (K+) có hai lần trong hồ sơ: mỗi xét nghiệm, kỹ thuật ghi một lần.", Fails(new CriticalIndicatorInput(_potassium, "7,0", "mmol/L")));
+        Assert.Equal(
+            "Tiểu cầu (PLT) có hai lần trong hồ sơ: mỗi xét nghiệm, kỹ thuật ghi một lần.",
+            Fails(new CriticalIndicatorInput(platelet, "8", "K/µL"), new CriticalIndicatorInput(platelet, "9", "K/µL")));
+        Assert.Equal("Nhập giá trị kết quả của Tiểu cầu (PLT).", Fails(new CriticalIndicatorInput(platelet, " ", "K/µL")));
+        Assert.Equal("Nhập đơn vị của Tiểu cầu (PLT).", Fails(new CriticalIndicatorInput(platelet, "8", null)));
+
+        CriticalIndicatorInput[] Many(int count) =>
+        [
+            .. Enumerable.Range(0, count).Select(n => new CriticalIndicatorInput(
+                CriticalTest.Create(new($"Chỉ số {n}", "x", null, "u", null, CriticalLogbook.Laboratory, false, n), Now), "1", "u")),
+        ];
+        Assert.Equal("Một hồ sơ ghi tối đa 10 chỉ số.", Fails(Many(10)));
+        var full = CriticalResult.Create("KQNC-2026-000012", Lab, Patient(), _potassium, Value(), Deadlines, Technician, Now, Vietnam, Many(9));
+        Assert.Equal(10, full.Indicators.Count);
+    }
+
     [Fact]
     public void Notification_RequiresCorrectReadBack_AnotherWard_AndTimesInOrder()
     {

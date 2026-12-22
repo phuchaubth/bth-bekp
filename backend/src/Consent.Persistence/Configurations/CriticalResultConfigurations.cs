@@ -62,6 +62,9 @@ internal sealed class CriticalResultConfiguration : IEntityTypeConfiguration<Cri
         builder.HasOne<CriticalTest>().WithMany().HasForeignKey(r => r.TestId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(r => r.Notifications).WithOne().HasForeignKey(n => n.ResultId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(r => r.Notifications).HasField("_notifications").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(r => r.AdditionalItems).WithOne().HasForeignKey(i => i.ResultId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(r => r.AdditionalItems).HasField("_additionalItems").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Ignore(r => r.Indicators);
         builder.Ignore(r => r.NotifyDueAtUtc);
         builder.Ignore(r => r.ActionDueAtUtc);
         builder.Ignore(r => r.CurrentNotification);
@@ -71,6 +74,24 @@ internal sealed class CriticalResultConfiguration : IEntityTypeConfiguration<Cri
         builder.Ignore(r => r.ActedOnTime);
         builder.Ignore(r => r.LateEntry);
         builder.HasRowVersion();
+    }
+}
+
+/// <summary>Chỉ số ghi thêm của hồ sơ kết quả nguy cấp (quyết định 134).</summary>
+internal sealed class CriticalResultItemConfiguration : IEntityTypeConfiguration<CriticalResultItem>
+{
+    public void Configure(EntityTypeBuilder<CriticalResultItem> builder)
+    {
+        builder.ToTable("CriticalResultItems");
+        builder.HasKey(i => i.Id);
+        builder.Property(i => i.Id).ValueGeneratedNever();
+        builder.Property(i => i.TestName).HasMaxLength(CriticalTest.NameMaxLength).IsRequired();
+        builder.Property(i => i.TestAdultRange).HasMaxLength(CriticalTest.RangeMaxLength).IsRequired();
+        builder.Property(i => i.TestChildRange).HasMaxLength(CriticalTest.RangeMaxLength);
+        builder.Property(i => i.Value).HasMaxLength(CriticalResult.TextValueMaxLength).IsRequired();
+        builder.Property(i => i.Unit).HasMaxLength(CriticalTest.UnitMaxLength);
+        builder.HasIndex(i => new { i.ResultId, i.Sequence }).IsUnique();
+        builder.HasOne<CriticalTest>().WithMany().HasForeignKey(i => i.TestId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

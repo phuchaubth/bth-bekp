@@ -107,6 +107,23 @@ public sealed class CriticalLogbookPdfTests
         Assert.DoesNotContain(MigraDocQcLogPdfRenderer.StrikeMark, string.Concat(rows[5]));
     }
 
+    /// <summary>Quyết định 134: hồ sơ nhiều chỉ số in mỗi chỉ số một dòng trong cùng ô, cùng một đoạn văn; dòng đã hủy gạch từng dòng.</summary>
+    [Fact]
+    public void Rows_WithSeveralIndicators_BreakTheLineInsideTheCell()
+    {
+        const string text = "Kali (giả lập)\nTiểu cầu (giả lập)\nSiêu âm tim (giả lập)";
+        var document = Document(rows: [Row(CriticalLogbookForm.Laboratory, 1, text: text), Row(CriticalLogbookForm.Laboratory, 2, cancelled: true, text: text)]);
+
+        var table = Body(MigraDocCriticalLogbookPdfRenderer.Build(document)).OfType<Mdom.Tables.Table>().Last();
+        var rows = Rows(table);
+
+        Assert.Equal(text, rows[2][2]);
+        var paragraph = table.Rows[2].Cells[2].Elements.Cast<Mdom.Paragraph>().Single();
+        Assert.Equal(2, paragraph.Elements.Cast<Mdom.DocumentObject>().Count(e => e is Mdom.Character { SymbolName: Mdom.SymbolName.LineBreak }));
+        Assert.Equal(string.Join('\n', text.Split('\n').Select(MigraDocQcLogPdfRenderer.Struck)), rows[3][2]);
+        Assert.Equal("%PDF"u8.ToArray(), new MigraDocCriticalLogbookPdfRenderer().Render(document)[..4]);
+    }
+
     [Fact]
     public void CheckBoxes_UseTheEmbeddedBoxFont_RestOfTheCellStaysInTinos()
     {

@@ -137,7 +137,7 @@ export function CriticalReceivedPage() {
                       </Flex>
                       <PatientLine record={r} />
                       <div style={{ margin: '6px 0' }}>
-                        <ResultValue testName={r.testName} value={r.value} unit={r.unit} />
+                        <ResultValue testName={r.testName} value={r.value} unit={r.unit} additionalItems={r.additionalItems} />
                         <div>
                           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             ngưỡng {r.testAdultRange} · chỉ định {dateOf(r.orderDate)}
@@ -190,7 +190,7 @@ export function CriticalReceivedPage() {
                         )}
                         <PatientLine record={r} />
                         <div style={{ margin: '6px 0' }}>
-                          <ResultValue testName={r.testName} value={r.value} unit={r.unit} />
+                          <ResultValue testName={r.testName} value={r.value} unit={r.unit} additionalItems={r.additionalItems} />
                         </div>
                         <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 8 }}>
                           {r.acknowledgedByName} nhận lúc {timeOf(r.acknowledgedAtUtc)} · {r.sendingDepartmentName} báo lúc {timeOf(r.notifiedAtUtc)}
@@ -232,7 +232,7 @@ export function CriticalReceivedPage() {
                           <PatientDepartmentTag name={r.receivingDepartmentName} />
                         </div>
                       )}
-                      <ResultValue testName={r.testName} value={r.value} unit={r.unit} />
+                      <ResultValue testName={r.testName} value={r.value} unit={r.unit} additionalItems={r.additionalItems} />
                       <div>
                         {r.status === 'Cancelled' ? (
                           <>

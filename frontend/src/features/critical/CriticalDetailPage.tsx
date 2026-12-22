@@ -259,14 +259,20 @@ export function CriticalDetailPage() {
               </Card>
             )}
             <Card size="small" title="Kết quả nguy cấp">
-              <ResultValue testName={r.testName} value={r.value} unit={r.unit} />
+              <ResultValue testName={r.testName} value={r.value} unit={r.unit} additionalItems={r.additionalItems} />
               <Descriptions
                 size="small"
                 column={{ xs: 1, sm: 2 }}
                 style={{ marginTop: 8 }}
                 items={[
-                  { key: 'adult', label: 'Ngưỡng người lớn', children: r.testAdultRange },
-                  ...(r.testChildRange ? [{ key: 'child', label: 'Ngưỡng trẻ em', children: r.testChildRange }] : []),
+                  // Hồ sơ nhiều chỉ số (quyết định 134): ngưỡng ghi kèm tên từng chỉ số.
+                  ...[r, ...(r.additionalItems ?? [])].flatMap((i, index) => {
+                    const of = (r.additionalItems ?? []).length > 0 ? ` · ${i.testName}` : ''
+                    return [
+                      { key: `adult-${index}`, label: `Ngưỡng người lớn${of}`, children: i.testAdultRange },
+                      ...(i.testChildRange ? [{ key: `child-${index}`, label: `Ngưỡng trẻ em${of}`, children: i.testChildRange }] : []),
+                    ]
+                  }),
                   { key: 'order', label: 'Ngày chỉ định', children: dateOf(r.orderDate) },
                   { key: 'result', label: 'Giờ có kết quả', children: dateTimeOf(r.resultAtUtc) },
                   ...(r.sampleId ? [{ key: 'sid', label: 'SID', children: r.sampleId }] : []),

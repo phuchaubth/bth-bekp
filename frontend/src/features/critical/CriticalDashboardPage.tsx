@@ -19,7 +19,7 @@ import { SERIES_COLORS, formatNumber } from '../../components/chartUtils'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { CriticalSectionNav } from './CriticalParts'
-import { cycleDepartments, dateTimeOf } from './criticalUtils'
+import { cycleDepartments, dateTimeOf, indicatorsText } from './criticalUtils'
 import { CYCLE_SECONDS, useDepartmentCycle } from './departmentCycle'
 
 const MONTH = 'YYYY-MM'
@@ -125,7 +125,7 @@ const lateColumns: TableColumnsType<CriticalDashboardLate> = [
       </>
     ),
   },
-  { title: 'Kết quả', key: 'test', render: (_, l) => `${l.testName} ${l.value}${l.unit ? ` ${l.unit}` : ''}` },
+  { title: 'Kết quả', key: 'test', render: (_, l) => indicatorsText(l, l.additionalItems) },
   { title: 'Khoa báo → khoa nhận', key: 'route', render: (_, l) => `${l.sendingDepartmentName} → ${l.receivingDepartmentName ?? 'chưa báo'}` },
   { title: 'Mốc quá hạn', dataIndex: 'miss', key: 'miss' },
   { title: '', key: 'view', render: (_, l) => <Link to={`/ket-qua-nguy-cap/ho-so/${l.id}`}>Xem hồ sơ</Link> },

@@ -224,7 +224,19 @@ internal sealed class MigraDocCriticalLogbookPdfRenderer : ICriticalLogbookPdfRe
             {
                 var text = data.Cancelled ? MigraDocQcLogPdfRenderer.Struck(data.Cells[i]) : data.Cells[i];
                 var paragraph = row.Cells[i].AddParagraph();
-                AddCellText(paragraph, text);
+
+                // Hồ sơ nhiều chỉ số (quyết định 134): mỗi chỉ số một dòng trong ô.
+                var lines = text.Split('\n');
+                for (var line = 0; line < lines.Length; line++)
+                {
+                    if (line > 0)
+                    {
+                        paragraph.AddLineBreak();
+                    }
+
+                    AddCellText(paragraph, lines[line]);
+                }
+
                 if (data.Cancelled)
                 {
                     paragraph.Format.Font.Color = Cancelled;

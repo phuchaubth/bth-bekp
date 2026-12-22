@@ -22,16 +22,17 @@ import {
   countdownText,
   cycleDepartments,
   departmentList,
+  indicatorsText,
   isDisplayOnly,
   playChime,
   secondsLeft,
   seesManyDepartments,
   timeOf,
+  type ClockState,
   unlockChime,
   useAlertChime,
   useNow,
   useServerNow,
-  type ClockState,
 } from './criticalUtils'
 import { CYCLE_SECONDS, useDepartmentCycle } from './departmentCycle'
 import './critical.css'
@@ -119,13 +120,15 @@ function AlertCard({
         </div>
         <Countdown dueUtc={item.actionDueAtUtc} nowMs={nowMs} warnMinutes={warnMinutes} label="BS xử trí" />
       </div>
-      <div style={{ marginTop: 8, fontSize: 24 }}>
-        <span style={{ fontWeight: 600 }}>{item.testName}</span>{' '}
-        <span style={{ color: '#ff8a80', fontWeight: 700 }}>
-          {item.value}
-          {item.unit ? ` ${item.unit}` : ''}
-        </span>
-      </div>
+      {[item, ...(item.additionalItems ?? [])].map((indicator, index) => (
+        <div key={index} style={{ marginTop: index === 0 ? 8 : 0, fontSize: 24 }}>
+          <span style={{ fontWeight: 600 }}>{indicator.testName}</span>{' '}
+          <span style={{ color: '#ff8a80', fontWeight: 700 }}>
+            {indicator.value}
+            {indicator.unit ? ` ${indicator.unit}` : ''}
+          </span>
+        </div>
+      ))}
       <div style={{ fontSize: 15, color: DARK.muted, marginTop: 4 }}>
         {item.sendingDepartmentName} · {item.notifiedByName} {item.callPending ? 'báo trên phần mềm' : `báo → ${item.receiverName ?? ''} nghe máy`}
       </div>
@@ -401,8 +404,7 @@ export function CriticalScreenPage() {
                   </div>
                   <div style={{ color: DARK.muted, fontSize: 15 }}>
                     {many && !departmentId ? `${item.receivingDepartmentName} · ` : ''}
-                    {item.testName} {item.value}
-                    {item.unit ? ` ${item.unit}` : ''}
+                    {indicatorsText(item, item.additionalItems)}
                   </div>
                   <div style={{ fontSize: 15, color: item.actedOnTime ? DARK.ok : DARK.late }}>
                     {item.actedOnTime ? <CheckCircleFilled /> : <CloseCircleFilled />} BS {item.actedOnTime ? 'xử trí đúng hạn' : 'xử trí quá hạn'}

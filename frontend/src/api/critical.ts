@@ -141,6 +141,24 @@ export interface CriticalCallInput {
   repeatedTwice: boolean
 }
 
+/** Một chỉ số ghi thêm của hồ sơ (sau chỉ số đầu), quyết định 134. */
+export interface CriticalResultItem {
+  testId: string
+  testName: string
+  testAdultRange: string
+  testChildRange: string | null
+  textResult: boolean
+  value: string
+  unit: string | null
+}
+
+/** Một chỉ số ghi thêm khi ghi kết quả. */
+export interface CriticalResultItemInput {
+  testId: string
+  value: string
+  unit: string | null
+}
+
 export interface CreateCriticalResultInput {
   sendingDepartmentId: string
   testId: string
@@ -152,6 +170,8 @@ export interface CreateCriticalResultInput {
   sampleId: string | null
   urgent: boolean
   notification: CriticalNotificationInput | CriticalAppNotificationInput | null
+  /** Các chỉ số ghi thêm của cùng lần ghi nhận (cùng mẫu sổ với chỉ số đầu); bỏ trống: hồ sơ một chỉ số. */
+  additionalItems?: CriticalResultItemInput[]
 }
 
 export interface CriticalActionInput {
@@ -218,6 +238,8 @@ export interface CriticalResult {
   textResult: boolean
   value: string
   unit: string | null
+  /** Các chỉ số ghi thêm sau chỉ số đầu (testName, value, unit ở trên), theo thứ tự ghi. */
+  additionalItems: CriticalResultItem[]
   orderDate: string
   resultAtUtc: string
   sampleId: string | null
@@ -268,6 +290,7 @@ export interface CriticalAlertItem {
   testName: string
   value: string
   unit: string | null
+  additionalItems: CriticalResultItem[]
   notifiedAtUtc: string
   actionDueAtUtc: string
   /** null khi khoa báo đã báo trên phần mềm, chưa gọi xác nhận. */
@@ -351,6 +374,7 @@ export interface CriticalDashboardLate {
   testName: string
   value: string
   unit: string | null
+  additionalItems: CriticalResultItem[]
   sendingDepartmentName: string
   receivingDepartmentName: string | null
   miss: string

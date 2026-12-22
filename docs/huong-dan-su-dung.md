@@ -2238,6 +2238,12 @@ Bấm **Ghi kết quả nguy cấp**. Bên phải trang có:
 2. **Kết quả nguy cấp**:
    - Chọn **xét nghiệm, kỹ thuật** trong danh mục. Khung bên dưới hiện **khoảng nguy cấp theo danh mục**. Người ghi tự đối chiếu như quy trình hiện nay; phần mềm không tự đánh giá giá trị.
    - Nhập **Giá trị**, **Ngày chỉ định**, **Giờ có kết quả**. Ô **Đơn vị** điền sẵn theo danh mục. Kết quả ghi bằng chữ (ví dụ cấy máu, siêu âm) thì không có đơn vị.
+   - **Người bệnh có nhiều chỉ số nguy cấp trong cùng lần trả kết quả** (quyết định 134): bấm **Thêm chỉ số**, chọn xét nghiệm, kỹ thuật và nhập giá trị của **Chỉ số 2**, **Chỉ số 3**… Tất cả nằm trong **một hồ sơ**, gọi báo **một lần**:
+     - ô chọn chỉ có các mục **cùng mẫu sổ** với chỉ số đầu và chưa có trong hồ sơ; mỗi mục ghi một lần. Chỉ số thuộc mẫu sổ khác (ví dụ một chỉ số của sổ Khoa Vi sinh) ghi thành hồ sơ riêng;
+     - dưới ô chọn hiện khoảng nguy cấp của chỉ số đó; nút thùng rác bên phải để bỏ chỉ số ghi nhầm;
+     - một hồ sơ ghi tối đa 10 chỉ số. Đổi chỉ số đầu sang mục thuộc mẫu sổ khác thì các chỉ số ghi thêm bị bỏ, phải chọn lại;
+     - **Ngày chỉ định**, **Giờ có kết quả**, SID, lần báo, xác nhận của khoa nhận và hướng xử trí của bác sĩ là **chung cho cả hồ sơ**. Chỉ số có ngày chỉ định hoặc giờ có kết quả khác thì ghi hồ sơ riêng;
+     - kịch bản gọi điện bên phải đọc đủ các chỉ số theo thứ tự ghi. Khoa nhận thấy đủ các chỉ số ở dải đỏ, trang **Gửi đến khoa tôi**, màn hình theo dõi và hồ sơ; sổ in mỗi chỉ số một dòng trong cùng dòng sổ; ô tìm ở **Khoa tôi báo** tìm được theo tên chỉ số ghi thêm.
    - Xét nghiệm của sổ Khoa Vi sinh có thêm ô **SID** (bắt buộc) và **Mẫu khẩn**.
 3. **Đã báo cho khoa điều trị**:
    - Chọn **Cách báo**: **Gọi điện**, hoặc **Trực tiếp tại khoa** khi không liên lạc được qua điện thoại và phải cử người đến khoa.

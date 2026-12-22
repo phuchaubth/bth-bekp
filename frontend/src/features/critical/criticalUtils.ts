@@ -244,3 +244,20 @@ export function writeMuted(muted: boolean) {
 
 /** Tháng dạng yyyy-MM của hôm nay. */
 export const thisMonth = () => dayjs().format('YYYY-MM')
+
+/** Một chỉ số của hồ sơ để ghép thành chữ. */
+export interface IndicatorText {
+  testName: string
+  value: string
+  unit: string | null
+}
+
+/**
+ * Mọi chỉ số của một hồ sơ thành một dòng chữ (quyết định 134), ví dụ "Kali 6,8 mmol/L; Tiểu cầu 8 K/µL": dùng ở dải cảnh báo,
+ * màn hình theo dõi và bảng dashboard, nơi mỗi hồ sơ chỉ có một dòng.
+ */
+export function indicatorsText(first: IndicatorText, additionalItems?: readonly IndicatorText[] | null): string {
+  return [first, ...(additionalItems ?? [])]
+    .map((i) => `${i.testName} ${i.value}${i.unit ? ` ${i.unit}` : ''}`)
+    .join('; ')
+}

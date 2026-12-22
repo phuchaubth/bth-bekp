@@ -110,7 +110,13 @@ public sealed class CriticalLogbookService(
 
     private static string Date(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-    private static string WithUnit(CriticalResult r) => r.Unit is { Length: > 0 } unit ? $"{r.Value} {unit}" : r.Value;
+    /// <summary>Ô của hồ sơ nhiều chỉ số (quyết định 134): mỗi chỉ số một dòng trong ô, cùng thứ tự ở mọi cột.</summary>
+    private static string Lines(CriticalResult r, Func<CriticalIndicator, string> cell) =>
+        string.Join('\n', r.Indicators.Select(cell));
+
+    private static string Tests(CriticalResult r) => Lines(r, i => i.TestName);
+
+    private static string WithUnit(CriticalResult r) => Lines(r, i => i.ValueWithUnit);
 
     /// <summary>Ô người nhận khi khoa báo đã báo trên phần mềm, chưa gọi xác nhận (quyết định 68).</summary>
     internal const string CallPendingText = "Chưa gọi xác nhận";
@@ -206,9 +212,9 @@ public sealed class CriticalLogbookService(
                 [
                     (index + 1).ToString(CultureInfo.InvariantCulture),
                     $"{r.PatientName}, {Date(r.PatientDateOfBirth)}",
-                    r.TestName,
-                    r.Value,
-                    r.Unit ?? string.Empty,
+                    Tests(r),
+                    Lines(r, i => i.Value),
+                    Lines(r, i => i.Unit ?? string.Empty),
                     Local(r.ResultAtUtc),
                     current is null ? "Chưa báo" : Local(current.NotifiedAtUtc),
                     current?.NotifiedByName ?? string.Empty,
@@ -223,7 +229,7 @@ public sealed class CriticalLogbookService(
                 [
                     Date(r.OrderDate),
                     $"{r.PatientName}, {Date(r.PatientDateOfBirth)}",
-                    r.TestName,
+                    Tests(r),
                     WithUnit(r),
                     current is null ? string.Empty : Local(current.NotifiedAtUtc),
                     current is null ? string.Empty : $"{current.NotifiedByName} ({Name(r.SendingDepartmentId)})",
@@ -239,7 +245,7 @@ public sealed class CriticalLogbookService(
                     r.PatientName,
                     Date(r.PatientDateOfBirth),
                     r.ReceivingDepartmentId is { } receiving ? Name(receiving) : string.Empty,
-                    r.TestName,
+                    Tests(r),
                     r.Urgent ? "☒" : "☐",
                     Local(r.ResultAtUtc),
                     current is null ? "Chưa báo" : Local(current.NotifiedAtUtc),

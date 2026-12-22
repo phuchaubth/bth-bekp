@@ -19,7 +19,7 @@ const isClosed = (r: CriticalResult) => r.status === 'Completed' || r.status ===
 
 function matches(r: CriticalResult, keyword: string) {
   const k = keyword.trim().toLocaleLowerCase('vi')
-  return !k || [r.patientName, r.patientCode, r.number, r.testName].some((v) => v.toLocaleLowerCase('vi').includes(k))
+  return !k || [r.patientName, r.patientCode, r.number, r.testName, ...(r.additionalItems ?? []).map((i) => i.testName)].some((v) => v.toLocaleLowerCase('vi').includes(k))
 }
 
 function median(values: number[]): number | null {
@@ -93,7 +93,7 @@ function OpenRecord({
             {record.patientGender ? ` · ${GENDER_LABELS[record.patientGender]}` : ''}
           </Typography.Text>
           <div>
-            <ResultValue testName={record.testName} value={record.value} unit={record.unit} />
+            <ResultValue testName={record.testName} value={record.value} unit={record.unit} additionalItems={record.additionalItems} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {' '}
               · ngưỡng nguy cấp {record.testAdultRange}
@@ -183,7 +183,7 @@ export function CriticalSentPage() {
         </>
       ),
     },
-    { title: 'Kết quả', key: 'test', render: (_, r) => <ResultValue testName={r.testName} value={r.value} unit={r.unit} /> },
+    { title: 'Kết quả', key: 'test', render: (_, r) => <ResultValue testName={r.testName} value={r.value} unit={r.unit} additionalItems={r.additionalItems} /> },
     { title: 'Khoa nhận', key: 'to', render: (_, r) => r.receivingDepartmentName ?? '—' },
     {
       title: 'Trạng thái',

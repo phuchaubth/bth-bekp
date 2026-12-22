@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
 
-/// <summary>Hồ sơ và danh mục kết quả nguy cấp (quyết định 60); hồ sơ nạp kèm các lần báo.</summary>
+/// <summary>Hồ sơ và danh mục kết quả nguy cấp (quyết định 60); hồ sơ nạp kèm các lần báo và các chỉ số ghi thêm.</summary>
 internal sealed class CriticalResultRepository(ConsentDbContext db) : ICriticalResultRepository
 {
     public void Add(CriticalTest test) => db.CriticalTests.Add(test);
@@ -65,7 +65,7 @@ internal sealed class CriticalResultRepository(ConsentDbContext db) : ICriticalR
         query.Where(r =>
             (r.Status != CriticalResultStatus.Completed && r.Status != CriticalResultStatus.Cancelled) || r.UpdatedAtUtc >= closedSinceUtc);
 
-    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).AsSplitQuery();
+    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).Include(r => r.AdditionalItems).AsSplitQuery();
 }
 
 /// <summary>Số hồ sơ <c>KQNC-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>

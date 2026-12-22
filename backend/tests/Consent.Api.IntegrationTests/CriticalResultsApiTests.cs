@@ -260,6 +260,84 @@ public sealed class CriticalResultsApiTests(SqlServerFixture sql) : IAsyncLifeti
         Assert.Equal(1, counts.GetValueOrDefault(".CriticalResults.LogbookPrinted"));
     }
 
+    /// <summary>
+    /// Quyết định 134: một lần ghi nhận nhiều chỉ số. Hồ sơ lưu chỉ số đầu và các chỉ số ghi thêm (bảng CriticalResultItems), đọc lại
+    /// đủ và đúng thứ tự ở hồ sơ, bàn làm việc, cảnh báo và sổ; chỉ số khác mẫu sổ thì từ chối, không lưu gì.
+    /// </summary>
+    [Fact]
+    public async Task OneRecordWithSeveralIndicators_IsStoredAndShownEverywhere_OtherLogbookRejected()
+    {
+        var lab = await LoginAsync("ktv.demo");
+        var nurse = await LoginAsync("dieuduong.demo");
+        var hsh = await DepartmentIdAsync("HSH");
+        var noi = await DepartmentIdAsync("NOI");
+        var (_, tests) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/tests", lab);
+        string TestId(string name) => tests.EnumerateArray().Single(t => t.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+        var now = DateTimeOffset.UtcNow;
+        var resultDay = DateOnly.FromDateTime(now.AddMinutes(-6).ToOffset(Vietnam).DateTime);
+        object Record(params object[] additionalItems) => new
+        {
+            sendingDepartmentId = hsh,
+            testId = TestId("Kali (K+) (giả lập)"),
+            patient = new
+            {
+                code = "NB-GL-0134", fullName = "Người Bệnh Nhiều Chỉ Số", dateOfBirth = "1970-03-04", gender = "Male", address = "Ấp Mẫu (giả lập)",
+                source = "Manual",
+            },
+            value = "6,9",
+            unit = "mmol/L",
+            orderDate = resultDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            resultAtUtc = now.AddMinutes(-6),
+            additionalItems,
+            notification = new
+            {
+                receivingDepartmentId = noi, method = "Phone", notifiedAtUtc = now.AddMinutes(-4), receiverName = "Người nghe máy (giả lập)",
+                readBackCorrect = true, incorrectReadBacks = 0, repeatedTwice = false,
+            },
+        };
+
+        var (otherBookStatus, otherBook) = await _client.SendJsonAsync(
+            HttpMethod.Post, Base, lab, Record(new { testId = TestId("Cấy máu (giả lập)"), value = "Dương tính (giả lập)" }));
+        Assert.True(otherBookStatus == HttpStatusCode.UnprocessableEntity, otherBook.ToString());
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await _client.SendJsonAsync(HttpMethod.Post, Base, lab, Record(new { testId = Guid.NewGuid(), value = "1", unit = "x" }))).Status);
+
+        var (status, created) = await _client.SendJsonAsync(HttpMethod.Post, Base, lab, Record(
+            new { testId = TestId("Tiểu cầu (PLT) (giả lập)"), value = "8", unit = "K/µL" },
+            new { testId = TestId("Siêu âm tim (giả lập)"), value = "Suy tim cấp (giả lập)" }));
+        Assert.True(status == HttpStatusCode.OK, created.ToString());
+        var id = created.GetProperty("id").GetString();
+        static List<(string?, string?, string?)> Items(JsonElement record) =>
+            [.. record.GetProperty("additionalItems").EnumerateArray().Select(i => (
+                i.GetProperty("testName").GetString(), i.GetProperty("value").GetString(), i.GetProperty("unit").GetString()))];
+        List<(string?, string?, string?)> expected = [("Tiểu cầu (PLT) (giả lập)", "8", "K/µL"), ("Siêu âm tim (giả lập)", "Suy tim cấp (giả lập)", null)];
+        Assert.Equal(("Kali (K+) (giả lập)", "6,9"), (created.GetProperty("testName").GetString(), created.GetProperty("value").GetString()));
+        Assert.Equal(expected, Items(created));
+
+        // Đọc lại từ CSDL: khoa nhận mở hồ sơ, bàn làm việc khoa báo, cảnh báo của khoa nhận.
+        var (_, detail) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/{id}", nurse);
+        Assert.Equal(expected, Items(detail));
+        var (_, sent) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/sent", lab);
+        Assert.Equal(expected, Items(sent.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetString() == id)));
+        var (_, alerts) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/alerts", nurse);
+        Assert.Equal(
+            expected, Items(alerts.GetProperty("awaitingAcknowledgement").EnumerateArray().Single(r => r.GetProperty("id").GetString() == id)));
+
+        // Sổ ST01: một dòng, mỗi chỉ số một dòng trong ô.
+        var month = resultDay.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var (_, book) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/logbook?form=Laboratory&departmentId={hsh}&month={month}", lab);
+        var row = book.GetProperty("rows").EnumerateArray()
+            .Single(r => r.GetProperty("cells")[1].GetString()!.StartsWith("Người Bệnh Nhiều Chỉ Số", StringComparison.Ordinal));
+        Assert.Equal("Kali (K+) (giả lập)\nTiểu cầu (PLT) (giả lập)\nSiêu âm tim (giả lập)", row.GetProperty("cells")[2].GetString());
+        Assert.Equal("6,9\n8\nSuy tim cấp (giả lập)", row.GetProperty("cells")[3].GetString());
+
+        // Một lần xác nhận, một hướng xử trí cho cả hồ sơ.
+        var (_, acknowledged) = await _client.SendJsonAsync(HttpMethod.Post, $"{Base}/{id}/acknowledge", nurse);
+        Assert.Equal("AwaitingAction", acknowledged.GetProperty("status").GetString());
+        Assert.Equal(expected, Items(acknowledged));
+    }
+
     /// <summary>Khoa nhận trả lại lần báo không đúng khoa; khoa báo báo lại đúng khoa (lần báo 2).</summary>
     [Fact]
     public async Task WrongDepartmentReturnsTheCall_LabCallsAgain()
