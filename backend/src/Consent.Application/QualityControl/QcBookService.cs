@@ -443,7 +443,7 @@ public sealed class QcBookService(
         return await ToDtoAsync(book, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Kiểm tra đủ trường và tìm lô; quy tắc lô (loại, đang dùng, hạn dùng, mức) do <see cref="QcRun"/> kiểm tra.</summary>
+    /// <summary>Kiểm tra đủ trường và tìm lô; quy tắc lô (khoa, loại, đang dùng, hạn dùng, mức) do <see cref="QcBook"/>, <see cref="QcRun"/> kiểm tra.</summary>
     private async Task<Result<QcRunReading>> ReadingAsync(QcRunRequest request, string prefix, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -575,13 +575,14 @@ public sealed class QcBookService(
         if (canRecord)
         {
             var usable = (await qc.ListLotsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(l => l.IsActive && l.ExpiryDate >= book.FirstDay)
+                .Where(l => l.DepartmentId == book.DepartmentId && l.IsActive && l.ExpiryDate >= book.FirstDay)
                 .OrderBy(l => l.Kind)
                 .ThenBy(l => l.Level)
                 .ThenBy(l => l.ExpiryDate)
                 .ThenBy(l => l.LotNumber, StringComparer.Ordinal)
                 .ToList();
-            lots = [.. usable.Select(QcCatalogService.ToDto)];
+            var names = new Dictionary<Guid, string> { [book.DepartmentId] = department?.Name ?? "Không rõ" };
+            lots = [.. usable.Select(l => QcCatalogService.ToDto(l, names))];
             var ids = usable.Select(l => l.Id).ToHashSet();
             if (await qc.FindLatestRunAsync(book.MeterId, cancellationToken).ConfigureAwait(false) is { } latest)
             {

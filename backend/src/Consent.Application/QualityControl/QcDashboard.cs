@@ -69,7 +69,7 @@ public sealed record QcDashboardMonthDto(string Month, int RequiredDays, int Rec
 
 /// <summary>
 /// Lô đang dùng đã hết hạn hoặc còn ≤ <see cref="QcDashboardBuilder.ExpiryWarningDays"/> ngày (<see cref="DaysLeft"/> âm là đã
-/// hết hạn; 0 là hết hạn hôm nay, hôm nay vẫn dùng được). <see cref="UsedBy"/>: khoa có kết quả gần nhất của máy dùng lô này.
+/// hết hạn; 0 là hết hạn hôm nay, hôm nay vẫn dùng được). <see cref="DepartmentName"/> trống: lô dùng chung cũ chưa gán khoa.
 /// </summary>
 public sealed record QcDashboardLotAlertDto(
     Guid LotId,
@@ -79,7 +79,14 @@ public sealed record QcDashboardLotAlertDto(
     int? Level,
     DateOnly ExpiryDate,
     int DaysLeft,
-    IReadOnlyList<string> UsedBy);
+    string? DepartmentName);
+
+/// <summary>
+/// Khoa có máy đang dùng nhưng danh mục của khoa thiếu lô còn hạn: chưa đủ hai mức dung dịch chứng hoặc hết que thử, nên không ghi
+/// được kết quả.
+/// </summary>
+public sealed record QcDashboardLotShortageDto(
+    Guid DepartmentId, string DepartmentName, IReadOnlyList<int> ControlLevels, int StripLots);
 
 /// <summary>Máy đang dùng của một khoa.</summary>
 public sealed record QcDashboardMeterRefDto(Guid MeterId, string MeterLabel, Guid DepartmentId, string DepartmentName);
@@ -96,15 +103,14 @@ public sealed record QcDashboardPendingBookDto(
     bool CanOpen);
 
 /// <summary>
-/// Cảnh báo tính đến hôm nay (không theo tháng đang xem): lô đang dùng hết hạn, sắp hết hạn; các mức dung dịch chứng và số lô que
-/// thử đang dùng còn hạn (chưa đủ hai mức hoặc hết que thử thì khoa không ghi được kết quả); máy đang dùng chưa mở sổ tháng này
+/// Cảnh báo tính đến hôm nay (không theo tháng đang xem): lô đang dùng hết hạn, sắp hết hạn; khoa thiếu lô còn
+/// hạn để ghi kết quả; máy đang dùng chưa mở sổ tháng này
 /// (<see cref="CurrentMonth"/>); sổ của <see cref="QcDashboardBuilder.PendingMonths"/> tháng trước chưa xác nhận.
 /// </summary>
 public sealed record QcDashboardAlertsDto(
     string CurrentMonth,
     IReadOnlyList<QcDashboardLotAlertDto> Lots,
-    IReadOnlyList<int> ControlLevels,
-    int StripLots,
+    IReadOnlyList<QcDashboardLotShortageDto> LotShortages,
     IReadOnlyList<QcDashboardMeterRefDto> MetersWithoutBook,
     IReadOnlyList<QcDashboardPendingBookDto> PendingBooks);
 
@@ -133,7 +139,7 @@ public sealed record QcDashboardDto(
 /// tính đến ngày có kết quả cuối cùng của sổ. Khoa nhận máy trong tháng tính từ ngày sau kết quả cuối của khoa cũ.</item>
 /// <item>Máy đang dùng chưa mở sổ tháng đó: mọi ngày phải thực hiện là chưa ghi.</item>
 /// </list>
-/// Chỉ đọc; khoa người xem không thấy thì không có trong số liệu. Lô vật tư dùng chung toàn viện nên ai cũng thấy cảnh báo lô.
+/// Chỉ đọc; khoa người xem không thấy thì không có trong số liệu.
 /// </summary>
 public static class QcDashboardBuilder
 {
@@ -151,6 +157,7 @@ public static class QcDashboardBuilder
     /// <summary>
     /// <paramref name="month"/>: một ngày của tháng đang xem (không sau tháng này); <paramref name="books"/>: các sổ từ
     /// <see cref="TrendMonths"/> − 1 tháng trước tháng đang xem đến tháng này; <paramref name="canSee"/>: khoa người xem thấy được;
+    /// <paramref name="canSeeUnassignedLots"/>: thấy cả lô chưa gán khoa (người thấy mọi khoa);
     /// <paramref name="canOpen"/>: khoa người xem mở được sổ.
     /// </summary>
     public static QcDashboardDto Build(
@@ -161,6 +168,7 @@ public static class QcDashboardBuilder
         IReadOnlyList<QcBook> books,
         IReadOnlyDictionary<Guid, string> departmentNames,
         Func<Guid, bool> canSee,
+        bool canSeeUnassignedLots,
         Func<Guid, bool> canOpen)
     {
         ArgumentNullException.ThrowIfNull(meters);
@@ -215,7 +223,7 @@ public static class QcDashboardBuilder
             .ToList();
 
         return new QcDashboardDto(
-            MonthKey(first), today, totals, departments, trend, Alerts(today, meters, lots, books, DepartmentName, MeterLabel, canSee, canOpen));
+            MonthKey(first), today, totals, departments, trend, Alerts(today, meters, lots, books, DepartmentName, MeterLabel, canSee, canSeeUnassignedLots, canOpen));
     }
 
     private static QcDashboardAlertsDto Alerts(
@@ -226,6 +234,7 @@ public static class QcDashboardBuilder
         Func<Guid, string> departmentName,
         Func<Guid, string> meterLabel,
         Func<Guid, bool> canSee,
+        bool canSeeUnassignedLots,
         Func<Guid, bool> canOpen)
     {
         var current = new DateOnly(today.Year, today.Month, 1);
@@ -250,16 +259,10 @@ public static class QcDashboardBuilder
             .ThenBy(b => b.MeterLabel, VietnameseComparer.Instance)
             .ToList();
 
-        // Lô máy đang dùng: lô của kết quả gần nhất (từ đầu tháng trước) của mỗi máy, ở khoa người xem thấy.
-        var recentFrom = current.AddMonths(-1);
-        var inUse = books
-            .Where(b => canSee(b.DepartmentId))
-            .SelectMany(b => b.Runs.Where(r => r.IsActive && r.RunDate >= recentFrom).Select(r => (Book: b, Run: r)))
-            .GroupBy(x => x.Book.MeterId)
-            .Select(g => g.OrderByDescending(x => x.Run.RunDate).ThenByDescending(x => x.Run.RecordedAtUtc).First())
-            .ToList();
+        // Lô của khoa người xem thấy; lô dùng chung cũ chưa gán khoa thì chỉ người thấy mọi khoa.
+        var visible = lots.Where(l => l.DepartmentId is { } id ? canSee(id) : canSeeUnassignedLots).ToList();
         var warnUntil = today.AddDays(ExpiryWarningDays);
-        var lotAlerts = lots
+        var lotAlerts = visible
             .Where(l => l.IsActive && l.ExpiryDate <= warnUntil)
             .OrderBy(l => l.ExpiryDate)
             .ThenBy(l => l.Kind)
@@ -273,19 +276,26 @@ public static class QcDashboardBuilder
                 l.Level,
                 l.ExpiryDate,
                 l.ExpiryDate.DayNumber - today.DayNumber,
-                [.. inUse
-                    .Where(x => x.Run.StripLotId == l.Id || x.Run.Control1LotId == l.Id || x.Run.Control2LotId == l.Id)
-                    .Select(x => departmentName(x.Book.DepartmentId))
-                    .Distinct(StringComparer.Ordinal)
-                    .Order(VietnameseComparer.Instance)]))
+                l.DepartmentId is { } id ? departmentName(id) : null))
             .ToList();
 
-        var usable = lots.Where(l => l.IsActive && l.ExpiryDate >= today).ToList();
+        var usable = visible.Where(l => l.IsActive && l.ExpiryDate >= today).ToLookup(l => l.DepartmentId);
+        var shortages = meters
+            .Where(m => m.IsActive && canSee(m.DepartmentId))
+            .Select(m => m.DepartmentId)
+            .Distinct()
+            .Select(id => new QcDashboardLotShortageDto(
+                id,
+                departmentName(id),
+                [.. usable[id].Where(l => l.Kind == QcLotKind.ControlSolution && l.Level is not null).Select(l => l.Level!.Value).Distinct().Order()],
+                usable[id].Count(l => l.Kind == QcLotKind.TestStrip)))
+            .Where(s => s.ControlLevels.Count < 2 || s.StripLots == 0)
+            .OrderBy(s => s.DepartmentName, VietnameseComparer.Instance)
+            .ToList();
         return new QcDashboardAlertsDto(
             MonthKey(current),
             lotAlerts,
-            [.. usable.Where(l => l.Kind == QcLotKind.ControlSolution && l.Level is not null).Select(l => l.Level!.Value).Distinct().Order()],
-            usable.Count(l => l.Kind == QcLotKind.TestStrip),
+            shortages,
             withoutBook,
             pending);
     }

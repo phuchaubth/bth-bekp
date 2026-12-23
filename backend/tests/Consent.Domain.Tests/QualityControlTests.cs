@@ -14,9 +14,9 @@ public sealed class QualityControlTests
     private static readonly Guid Reviewer = Guid.NewGuid();
 
     private readonly QcMeter _meter = QcMeter.Create(Ward, " Máy đo A (giả lập) ", " GL-0001 ", Now);
-    private readonly QcLot _strip = QcLot.CreateTestStrip("Que thử A (giả lập)", "QT-01", new DateOnly(2027, 6, 30), Now);
-    private readonly QcLot _level1 = QcLot.CreateControl("Dung dịch chứng A mức 1", "DC-01", new DateOnly(2027, 6, 30), 1, 40, 70, QcUnit.MgPerDl, Now);
-    private readonly QcLot _level2 = QcLot.CreateControl("Dung dịch chứng A mức 2", "DC-02", new DateOnly(2027, 6, 30), 2, 100, 140, QcUnit.MgPerDl, Now);
+    private readonly QcLot _strip = QcLot.CreateTestStrip(Ward, "Que thử A (giả lập)", "QT-01", new DateOnly(2027, 6, 30), Now);
+    private readonly QcLot _level1 = QcLot.CreateControl(Ward, "Dung dịch chứng A mức 1", "DC-01", new DateOnly(2027, 6, 30), 1, 40, 70, QcUnit.MgPerDl, Now);
+    private readonly QcLot _level2 = QcLot.CreateControl(Ward, "Dung dịch chứng A mức 2", "DC-02", new DateOnly(2027, 6, 30), 2, 100, 140, QcUnit.MgPerDl, Now);
 
     private static DateOnly Day(int day) => new(2026, 11, day);
 
@@ -35,15 +35,15 @@ public sealed class QualityControlTests
 
         Assert.Equal((QcLotKind.TestStrip, (int?)null, (decimal?)null), (_strip.Kind, _strip.Level, _strip.RangeLow));
         Assert.Equal((2, 100m, 140m, QcUnit.MgPerDl), (_level2.Level!.Value, _level2.RangeLow!.Value, _level2.RangeHigh!.Value, _level2.Unit!.Value));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 0, 40, 70, QcUnit.MgPerDl, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 4, 40, 70, QcUnit.MgPerDl, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 1, 70, 70, QcUnit.MgPerDl, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 1, 4.25m, 7, QcUnit.MmolPerL, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 1, 0, 7, QcUnit.MmolPerL, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateControl("DC", "L", Today, 1, 4, 7, (QcUnit)9, Now));
-        Assert.Throws<DomainException>(() => QcLot.CreateTestStrip("QT", "L", default, Now));
-        Assert.Throws<DomainException>(() => _strip.Update("QT", "L", Today, 1, 40, 70, QcUnit.MgPerDl, true));
-        Assert.Equal(4.3m, QcLot.CreateControl("DC", "L", Today, 1, 4.3m, 7.4m, QcUnit.MmolPerL, Now).RangeLow);
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 0, 40, 70, QcUnit.MgPerDl, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 4, 40, 70, QcUnit.MgPerDl, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 1, 70, 70, QcUnit.MgPerDl, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 1, 4.25m, 7, QcUnit.MmolPerL, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 1, 0, 7, QcUnit.MmolPerL, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateControl(Ward, "DC", "L", Today, 1, 4, 7, (QcUnit)9, Now));
+        Assert.Throws<DomainException>(() => QcLot.CreateTestStrip(Ward, "QT", "L", default, Now));
+        Assert.Throws<DomainException>(() => _strip.Update(Ward, "QT", "L", Today, 1, 40, 70, QcUnit.MgPerDl, true));
+        Assert.Equal(4.3m, QcLot.CreateControl(Ward, "DC", "L", Today, 1, 4.3m, 7.4m, QcUnit.MmolPerL, Now).RangeLow);
         Assert.Equal(("140", "6.5", "mg/dL", "mmol/L"), (QcLot.Format(140.0m), QcLot.Format(6.5m), QcLot.UnitLabel(QcUnit.MgPerDl), QcLot.UnitLabel(QcUnit.MmolPerL)));
     }
 
@@ -64,18 +64,39 @@ public sealed class QualityControlTests
         Assert.Equal(3, book.Revision);
 
         // Sửa ngưỡng của lô sau đó không làm đổi kết quả đã ghi (kết quả giữ ngưỡng lúc ghi).
-        _level1.Update("Dung dịch chứng A mức 1", "DC-01", new DateOnly(2027, 6, 30), 1, 30, 50, QcUnit.MgPerDl, true);
+        _level1.Update(Ward, "Dung dịch chứng A mức 1", "DC-01", new DateOnly(2027, 6, 30), 1, 30, 50, QcUnit.MgPerDl, true);
         Assert.Equal((40m, 70m, true), (passed.Control1Low, passed.Control1High, passed.Passed));
+    }
+
+    [Fact]
+    public void Lots_BelongToADepartment_AndABookOnlyTakesLotsOfItsDepartment()
+    {
+        var other = Guid.NewGuid();
+        Assert.Equal(Ward, _strip.DepartmentId);
+        Assert.Throws<DomainException>(() => QcLot.CreateTestStrip(Guid.Empty, "QT", "L", Today, Now));
+
+        var book = Book();
+        var strip = QcLot.CreateTestStrip(other, "Que thử A (giả lập)", "QT-01", new DateOnly(2027, 6, 30), Now);
+        var level1 = QcLot.CreateControl(other, "DC", "DC-01", new DateOnly(2027, 6, 30), 1, 40, 70, QcUnit.MgPerDl, Now);
+        var level2 = QcLot.CreateControl(other, "DC", "DC-02", new DateOnly(2027, 6, 30), 2, 100, 140, QcUnit.MgPerDl, Now);
+        Assert.Throws<DomainException>(() => book.RecordRun(_meter, Reading(1, 55, 120, strip: strip), Nurse, Today, Now));
+        Assert.Throws<DomainException>(() => book.RecordRun(_meter, Reading(1, 55, 120, level1: level1), Nurse, Today, Now));
+        Assert.Throws<DomainException>(() => book.RecordRun(_meter, Reading(1, 55, 120, level2: level2), Nurse, Today, Now));
+
+        var run = book.RecordRun(_meter, Reading(1, 55, 120), Nurse, Today, Now);
+        Assert.Throws<DomainException>(
+            () => book.CorrectRun(run.Id, "Nhập nhầm", _meter, Reading(1, 56, 120, strip: strip), Nurse, Today, Now));
+        Assert.True(run.IsActive);
     }
 
     [Fact]
     public void RecordRun_RejectsWrongLots_ExpiredLots_FutureDates_AndASecondRunOfTheDay()
     {
         var book = Book();
-        var expired = QcLot.CreateTestStrip("Que thử B", "QT-HET", Day(9), Now);
-        var inactive = QcLot.CreateControl("Dung dịch chứng B", "DC-NGUNG", new DateOnly(2027, 1, 1), 1, 40, 70, QcUnit.MgPerDl, Now);
-        inactive.Update("Dung dịch chứng B", "DC-NGUNG", new DateOnly(2027, 1, 1), 1, 40, 70, QcUnit.MgPerDl, isActive: false);
-        var level3 = QcLot.CreateControl("Dung dịch chứng A mức 3", "DC-03", new DateOnly(2027, 6, 30), 3, 280, 380, QcUnit.MgPerDl, Now);
+        var expired = QcLot.CreateTestStrip(Ward, "Que thử B", "QT-HET", Day(9), Now);
+        var inactive = QcLot.CreateControl(Ward, "Dung dịch chứng B", "DC-NGUNG", new DateOnly(2027, 1, 1), 1, 40, 70, QcUnit.MgPerDl, Now);
+        inactive.Update(Ward, "Dung dịch chứng B", "DC-NGUNG", new DateOnly(2027, 1, 1), 1, 40, 70, QcUnit.MgPerDl, isActive: false);
+        var level3 = QcLot.CreateControl(Ward, "Dung dịch chứng A mức 3", "DC-03", new DateOnly(2027, 6, 30), 3, 280, 380, QcUnit.MgPerDl, Now);
 
         Assert.Throws<DomainException>(() => book.RecordRun(_meter, Reading(10, 50, 120, strip: expired), Nurse, Today, Now));
         Assert.Equal(Day(9), book.RecordRun(_meter, Reading(9, 50, 120, strip: expired), Nurse, Today, Now).RunDate);

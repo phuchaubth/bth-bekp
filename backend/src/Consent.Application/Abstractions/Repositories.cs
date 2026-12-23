@@ -393,7 +393,8 @@ public interface IQualityControlRepository
 
     Task<QcLot?> GetLotAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<bool> LotExistsAsync(QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken);
+    Task<bool> LotExistsAsync(
+        Guid departmentId, QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken);
 
     /// <summary>Sổ kèm mọi kết quả và lần xem xét.</summary>
     Task<QcBook?> GetBookAsync(Guid id, CancellationToken cancellationToken);

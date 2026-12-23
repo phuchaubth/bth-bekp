@@ -35,6 +35,9 @@ export interface QcMeter {
 
 export interface QcLot {
   id: string
+  /** Khoa dùng lô; trống là lô dùng chung cũ chưa gán khoa (chỉ người quản lý mọi khoa thấy). */
+  departmentId: string | null
+  departmentName: string | null
   kind: QcLotKind
   productName: string
   lotNumber: string
@@ -50,6 +53,10 @@ export interface QcLot {
 export interface QcCatalog {
   meters: QcMeter[]
   lots: QcLot[]
+  /** Khoa đang hoạt động người dùng khai báo được. */
+  departments: { id: string; name: string }[]
+  /** Quản lý danh mục mọi khoa (Khoa HSH). */
+  allDepartments: boolean
 }
 
 export interface SaveQcMeterInput {
@@ -60,6 +67,7 @@ export interface SaveQcMeterInput {
 }
 
 export interface SaveQcLotInput {
+  departmentId: string
   kind: QcLotKind
   productName: string
   lotNumber: string
@@ -290,7 +298,7 @@ export interface QcDashboardMonth {
   lateDays: number
 }
 
-/** Lô đang dùng hết hạn hoặc còn ≤ 30 ngày (`daysLeft` âm là đã hết hạn); `usedBy`: khoa đang dùng lô. */
+/** Lô đang dùng hết hạn hoặc còn ≤ 30 ngày (`daysLeft` âm là đã hết hạn); `departmentName`: khoa của lô. */
 export interface QcDashboardLotAlert {
   lotId: string
   kind: QcLotKind
@@ -299,7 +307,15 @@ export interface QcDashboardLotAlert {
   level: number | null
   expiryDate: string
   daysLeft: number
-  usedBy: string[]
+  departmentName: string | null
+}
+
+/** Khoa có máy đang dùng nhưng thiếu lô còn hạn (chưa đủ hai mức dung dịch chứng hoặc hết que thử). */
+export interface QcDashboardLotShortage {
+  departmentId: string
+  departmentName: string
+  controlLevels: number[]
+  stripLots: number
 }
 
 export interface QcDashboardMeterRef {
@@ -324,10 +340,7 @@ export interface QcDashboardPendingBook {
 export interface QcDashboardAlerts {
   currentMonth: string
   lots: QcDashboardLotAlert[]
-  /** Các mức dung dịch chứng đang dùng còn hạn. */
-  controlLevels: number[]
-  /** Số lô que thử đang dùng còn hạn. */
-  stripLots: number
+  lotShortages: QcDashboardLotShortage[]
   /** Máy đang dùng chưa mở sổ tháng này. */
   metersWithoutBook: QcDashboardMeterRef[]
   /** Sổ của 5 tháng trước chưa xác nhận. */

@@ -28,9 +28,10 @@ internal sealed class QualityControlRepository(ConsentDbContext db) : IQualityCo
     public Task<QcLot?> GetLotAsync(Guid id, CancellationToken cancellationToken) =>
         db.QcLots.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
 
-    public Task<bool> LotExistsAsync(QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken) =>
+    public Task<bool> LotExistsAsync(
+        Guid departmentId, QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken) =>
         db.QcLots.AnyAsync(
-            l => l.Kind == kind && l.LotNumber == lotNumber && l.Level == level && (excludeId == null || l.Id != excludeId),
+            l => l.DepartmentId == departmentId && l.Kind == kind && l.LotNumber == lotNumber && l.Level == level && (excludeId == null || l.Id != excludeId),
             cancellationToken);
 
     public Task<QcBook?> GetBookAsync(Guid id, CancellationToken cancellationToken) =>

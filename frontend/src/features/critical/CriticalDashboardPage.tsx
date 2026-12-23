@@ -6,6 +6,7 @@ import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
 import {
   useCriticalDashboard,
+  useCriticalSettings,
   type CriticalDashboard,
   type CriticalDashboardDepartment,
   type CriticalDashboardLate,
@@ -18,7 +19,9 @@ import type { LineChartProps } from '../../components/LineChart'
 import { SERIES_COLORS, formatNumber } from '../../components/chartUtils'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
+import { AutoRefreshBar } from './AutoRefreshBar'
 import { CriticalSectionNav } from './CriticalParts'
+import { useAutoRefresh } from './criticalHooks'
 import { cycleDepartments, dateTimeOf, indicatorsText } from './criticalUtils'
 import { CYCLE_SECONDS, useDepartmentCycle } from './departmentCycle'
 
@@ -155,8 +158,12 @@ export function CriticalDashboardPage() {
   const departments = useDepartments(true)
   // QLCL: toàn viện luôn tải, các khoa để chạy lướt là các khoa có hồ sơ trong kỳ (khoa báo, khoa nhận). Tài khoản của khoa không
   // tải toàn viện (không có quyền), chạy lướt các khoa của mình. Cả hai xếp theo tên khoa.
-  const overall = useCriticalDashboard(month, period, undefined, everyDepartment)
-  const dashboard = useCriticalDashboard(month, period, departmentId, everyDepartment || Boolean(departmentId))
+  const [auto, changeAuto] = useAutoRefresh()
+  const settings = useCriticalSettings()
+  // Số liệu tổng hợp nặng hơn danh sách: mỗi phút một lần là đủ.
+  const poll = Math.max(settings.data?.values.pollSeconds ?? 15, 60)
+  const overall = useCriticalDashboard(month, period, undefined, everyDepartment, auto && poll)
+  const dashboard = useCriticalDashboard(month, period, departmentId, everyDepartment || Boolean(departmentId), auto && poll)
   const data = dashboard.data
   const cycle = everyDepartment
     ? overall.data && !overall.isPlaceholderData
@@ -220,6 +227,7 @@ export function CriticalDashboardPage() {
           </Flex>
         }
       />
+      <AutoRefreshBar on={auto} onChange={changeAuto} seconds={poll} updatedAt={dashboard.dataUpdatedAt} onRefresh={() => dashboard.refetch()} />
       {cycleSeconds && (
         <Card size="small" role="region" aria-label="Chạy lướt từng khoa" style={{ marginBottom: 16, borderColor: '#1677ff' }}>
           <Flex justify="space-between" align="center" gap={12} wrap>

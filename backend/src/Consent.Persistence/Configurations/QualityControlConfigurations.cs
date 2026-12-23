@@ -23,7 +23,7 @@ internal sealed class QcMeterConfiguration : IEntityTypeConfiguration<QcMeter>
     }
 }
 
-/// <summary>Lô que thử, dung dịch chứng (quyết định 57).</summary>
+/// <summary>Lô que thử, dung dịch chứng của từng khoa (quyết định 57, 138).</summary>
 internal sealed class QcLotConfiguration : IEntityTypeConfiguration<QcLot>
 {
     public void Configure(EntityTypeBuilder<QcLot> builder)
@@ -38,9 +38,10 @@ internal sealed class QcLotConfiguration : IEntityTypeConfiguration<QcLot>
         builder.Property(l => l.RangeHigh).HasPrecision(5, 1);
         builder.Property(l => l.Unit).HasConversion<string>().HasMaxLength(10);
 
-        // Một số lô chỉ khai báo một lần cho mỗi loại vật tư và mức (que thử không có mức). Bỏ bộ lọc "IS NOT NULL" EF tự thêm
+        // Trong một khoa, một số lô chỉ khai báo một lần cho mỗi loại vật tư và mức (que thử không có mức). Bỏ bộ lọc "IS NOT NULL" EF tự thêm
         // cho cột cho phép NULL, để số lô que thử cũng không trùng.
-        builder.HasIndex(l => new { l.Kind, l.LotNumber, l.Level }).IsUnique().HasFilter(null);
+        builder.HasIndex(l => new { l.DepartmentId, l.Kind, l.LotNumber, l.Level }).IsUnique().HasFilter(null);
+        builder.HasOne<Department>().WithMany().HasForeignKey(l => l.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasRowVersion();
     }
 }

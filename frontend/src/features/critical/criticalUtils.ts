@@ -242,6 +242,29 @@ export function writeMuted(muted: boolean) {
   }
 }
 
+const AUTO_REFRESH_OFF_KEY = 'critical.autoRefreshOff'
+
+/** Tự cập nhật các trang kết quả nguy cấp trên máy này (quyết định 139); mặc định bật. */
+export function readAutoRefresh(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_REFRESH_OFF_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
+
+export function writeAutoRefresh(on: boolean) {
+  try {
+    if (on) {
+      window.localStorage.removeItem(AUTO_REFRESH_OFF_KEY)
+    } else {
+      window.localStorage.setItem(AUTO_REFRESH_OFF_KEY, '1')
+    }
+  } catch {
+    // Trình duyệt chặn lưu trữ: chỉ áp dụng trong lần mở trang này.
+  }
+}
+
 /** Tháng dạng yyyy-MM của hôm nay. */
 export const thisMonth = () => dayjs().format('YYYY-MM')
 

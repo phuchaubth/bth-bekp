@@ -8,8 +8,9 @@ using Consent.Shared;
 namespace Consent.Application.QualityControl;
 
 /// <summary>
-/// Danh mục nội kiểm đường huyết tại giường (quyết định 57), Khoa HSH khai báo (<see cref="Permissions.QcManage"/>): máy đo của
-/// từng khoa, lô que thử, lô dung dịch chứng kèm mức và ngưỡng chấp nhận. Không xóa: hết dùng thì ngưng sử dụng. Mọi thay đổi
+/// Danh mục nội kiểm đường huyết tại giường (quyết định 57, 138): máy đo, lô que thử, lô dung dịch chứng kèm mức và ngưỡng chấp
+/// nhận của từng khoa. Người có quyền khai báo (<see cref="Permissions.QcManage"/>) chỉ thấy và sửa danh mục của khoa mình; Khoa HSH
+/// (<see cref="Permissions.QcReview"/>) hoặc người có <see cref="Permissions.ScopeAllDepartments"/> thì mọi khoa. Không xóa: hết dùng thì ngưng sử dụng. Mọi thay đổi
 /// được ghi nhật ký hệ thống.
 /// </summary>
 public sealed class QcCatalogService(
@@ -19,9 +20,16 @@ public sealed class QcCatalogService(
     ICurrentUser currentUser,
     IClock clock)
 {
-    private static readonly Error Forbidden = Error.Forbidden("qc.forbidden", "Chỉ Khoa HSH khai báo danh mục nội kiểm.");
+    private static readonly Error Forbidden = Error.Forbidden("qc.forbidden", "Chỉ người được cấp quyền khai báo danh mục nội kiểm.");
 
     private bool CanManage => currentUser.HasPermission(Permissions.QcManage);
+
+    private bool AllDepartments =>
+        currentUser.HasPermission(Permissions.QcReview) || currentUser.HasPermission(Permissions.ScopeAllDepartments);
+
+    /// <summary>Khoa trong phạm vi khai báo; lô chưa gán khoa (trống) chỉ người quản lý mọi khoa thấy.</summary>
+    private bool InScope(Guid? departmentId) =>
+        AllDepartments || (departmentId is { } id && currentUser.DepartmentIds.Contains(id));
 
     /// <summary>Máy đo theo khoa, rồi theo loại máy và số seri; lô theo loại, mức, hạn dùng xa trước.</summary>
     public async Task<Result<QcCatalogDto>> GetAsync(CancellationToken cancellationToken)
@@ -31,22 +39,31 @@ public sealed class QcCatalogService(
             return Forbidden;
         }
 
-        var names = await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false);
+        var all = await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false);
+        var names = all.ToDictionary(d => d.Id, d => d.Name);
         var meters = (await qc.ListMetersAsync(cancellationToken).ConfigureAwait(false))
+            .Where(m => InScope(m.DepartmentId))
             .Select(m => ToDto(m, names))
             .OrderBy(m => m.DepartmentName, VietnameseComparer.Instance)
             .ThenBy(m => m.Model, VietnameseComparer.Instance)
             .ThenBy(m => m.SerialNumber, StringComparer.Ordinal)
             .ToList();
         var lots = (await qc.ListLotsAsync(cancellationToken).ConfigureAwait(false))
-            .OrderBy(l => l.Kind)
+            .Where(l => InScope(l.DepartmentId))
+            .OrderBy(l => l.DepartmentId is { } id ? names.GetValueOrDefault(id, "Không rõ") : string.Empty, VietnameseComparer.Instance)
+            .ThenBy(l => l.Kind)
             .ThenBy(l => l.Level)
             .ThenByDescending(l => l.IsActive)
             .ThenByDescending(l => l.ExpiryDate)
             .ThenBy(l => l.LotNumber, StringComparer.Ordinal)
-            .Select(ToDto)
+            .Select(l => ToDto(l, names))
             .ToList();
-        return new QcCatalogDto(meters, lots);
+        var selectable = all
+            .Where(d => d.IsActive && InScope(d.Id))
+            .OrderBy(d => d.Name, VietnameseComparer.Instance)
+            .Select(d => new QcCatalogDepartmentDto(d.Id, d.Name))
+            .ToList();
+        return new QcCatalogDto(meters, lots, selectable, AllDepartments);
     }
 
     public async Task<Result<QcMeterDto>> CreateMeterAsync(SaveQcMeterRequest request, CancellationToken cancellationToken)
@@ -77,7 +94,7 @@ public sealed class QcCatalogService(
             return Forbidden;
         }
 
-        if (await qc.GetMeterAsync(id, cancellationToken).ConfigureAwait(false) is not { } meter)
+        if (await qc.GetMeterAsync(id, cancellationToken).ConfigureAwait(false) is not { } meter || !InScope(meter.DepartmentId))
         {
             return Error.NotFound("qc.meter_not_found", "Không tìm thấy máy đo.");
         }
@@ -114,8 +131,9 @@ public sealed class QcCatalogService(
         {
             var now = clock.UtcNow;
             var lot = kind == QcLotKind.TestStrip
-                ? QcLot.CreateTestStrip(request.ProductName!, request.LotNumber!, request.ExpiryDate!.Value, now)
+                ? QcLot.CreateTestStrip(request.DepartmentId!.Value, request.ProductName!, request.LotNumber!, request.ExpiryDate!.Value, now)
                 : QcLot.CreateControl(
+                    request.DepartmentId!.Value,
                     request.ProductName!,
                     request.LotNumber!,
                     request.ExpiryDate!.Value,
@@ -126,7 +144,7 @@ public sealed class QcCatalogService(
                     now);
             qc.Add(lot);
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return ToDto(lot);
+            return ToDto(lot, await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (DomainException ex)
         {
@@ -143,7 +161,7 @@ public sealed class QcCatalogService(
             return Forbidden;
         }
 
-        if (await qc.GetLotAsync(id, cancellationToken).ConfigureAwait(false) is not { } lot)
+        if (await qc.GetLotAsync(id, cancellationToken).ConfigureAwait(false) is not { } lot || !InScope(lot.DepartmentId))
         {
             return Error.NotFound("qc.lot_not_found", "Không tìm thấy lô.");
         }
@@ -162,6 +180,7 @@ public sealed class QcCatalogService(
         {
             var control = lot.Kind == QcLotKind.ControlSolution;
             lot.Update(
+                request.DepartmentId!.Value,
                 request.ProductName!,
                 request.LotNumber!,
                 request.ExpiryDate!.Value,
@@ -171,7 +190,7 @@ public sealed class QcCatalogService(
                 control ? request.Unit : null,
                 request.IsActive ?? lot.IsActive);
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return ToDto(lot);
+            return ToDto(lot, await DepartmentNamesAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (DomainException ex)
         {
@@ -179,8 +198,8 @@ public sealed class QcCatalogService(
         }
     }
 
-    internal static QcLotDto ToDto(QcLot lot) => new(
-        lot.Id, lot.Kind, lot.ProductName, lot.LotNumber, lot.ExpiryDate, lot.Level, lot.RangeLow, lot.RangeHigh, lot.Unit, lot.IsActive,
+    internal static QcLotDto ToDto(QcLot lot, IReadOnlyDictionary<Guid, string> names) => new(
+        lot.Id, lot.DepartmentId, lot.DepartmentId is { } id ? names.GetValueOrDefault(id, "Không rõ") : null, lot.Kind, lot.ProductName, lot.LotNumber, lot.ExpiryDate, lot.Level, lot.RangeLow, lot.RangeHigh, lot.Unit, lot.IsActive,
         lot.CreatedAtUtc);
 
     private static QcMeterDto ToDto(QcMeter meter, IReadOnlyDictionary<Guid, string> names) => new(
@@ -199,15 +218,24 @@ public sealed class QcCatalogService(
         }
     }
 
-    private async Task<Error?> ValidateMeterAsync(SaveQcMeterRequest request, Guid? id, CancellationToken cancellationToken)
+    private async Task ValidateDepartmentAsync(
+        Dictionary<string, string[]> errors, Guid? departmentId, CancellationToken cancellationToken)
     {
-        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        if (request.DepartmentId is not { } departmentId
-            || await departments.GetByIdAsync(departmentId, cancellationToken).ConfigureAwait(false) is not { IsActive: true })
+        if (departmentId is not { } id
+            || await departments.GetByIdAsync(id, cancellationToken).ConfigureAwait(false) is not { IsActive: true })
         {
             errors["departmentId"] = ["Chọn khoa đang hoạt động."];
         }
+        else if (!InScope(id))
+        {
+            errors["departmentId"] = ["Chỉ khai báo được cho khoa của mình."];
+        }
+    }
 
+    private async Task<Error?> ValidateMeterAsync(SaveQcMeterRequest request, Guid? id, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        await ValidateDepartmentAsync(errors, request.DepartmentId, cancellationToken).ConfigureAwait(false);
         Length(errors, "model", request.Model, QcMeter.ModelMaxLength, "loại máy");
         Length(errors, "serialNumber", request.SerialNumber, QcMeter.SerialMaxLength, "số seri máy");
         if (!errors.ContainsKey("serialNumber")
@@ -222,6 +250,7 @@ public sealed class QcCatalogService(
     private async Task<Error?> ValidateLotAsync(QcLotKind kind, SaveQcLotRequest request, Guid? id, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        await ValidateDepartmentAsync(errors, request.DepartmentId, cancellationToken).ConfigureAwait(false);
         Length(errors, "productName", request.ProductName, QcLot.ProductMaxLength, "tên vật tư");
         Length(errors, "lotNumber", request.LotNumber, QcLot.LotNumberMaxLength, "số lô");
         if (request.ExpiryDate is null)
@@ -258,11 +287,12 @@ public sealed class QcCatalogService(
             }
         }
 
-        if (!errors.ContainsKey("lotNumber") && !errors.ContainsKey("level")
-            && await qc.LotExistsAsync(kind, request.LotNumber!.Trim(), control ? request.Level : null, id, cancellationToken)
+        if (!errors.ContainsKey("departmentId") && !errors.ContainsKey("lotNumber") && !errors.ContainsKey("level")
+            && await qc.LotExistsAsync(
+                    request.DepartmentId!.Value, kind, request.LotNumber!.Trim(), control ? request.Level : null, id, cancellationToken)
                 .ConfigureAwait(false))
         {
-            errors["lotNumber"] = [control ? "Lô dung dịch chứng mức này đã khai báo." : "Lô que thử này đã khai báo."];
+            errors["lotNumber"] = [control ? "Khoa đã khai báo lô dung dịch chứng mức này." : "Khoa đã khai báo lô que thử này."];
         }
 
         return errors.Count > 0 ? Error.Validation("validation", "Dữ liệu không hợp lệ.", errors) : null;

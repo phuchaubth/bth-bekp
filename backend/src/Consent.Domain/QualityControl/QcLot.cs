@@ -4,7 +4,7 @@ using Consent.Domain.Common;
 namespace Consent.Domain.QualityControl;
 
 /// <summary>
-/// Một lô que thử hoặc dung dịch chứng dùng chung toàn viện (quyết định 57), Khoa HSH khai báo: số lô, hạn dùng; dung dịch chứng
+/// Một lô que thử hoặc dung dịch chứng của một khoa (quyết định 57, 138), khoa hoặc Khoa HSH khai báo: số lô, hạn dùng; dung dịch chứng
 /// có thêm mức (Level 1–3), ngưỡng chấp nhận và đơn vị. Khoa chọn lô đang dùng khi ghi kết quả; mỗi kết quả chép lại số lô, hạn
 /// dùng, ngưỡng lúc ghi nên sửa lô sau này không làm đổi kết quả hay đánh giá đã ghi. Không xóa lô: hết dùng thì ngưng sử dụng.
 /// </summary>
@@ -22,6 +22,12 @@ public sealed class QcLot : Entity, IAuditableEntity
         : base(id)
     {
     }
+
+    /// <summary>
+    /// Khoa dùng lô (quyết định 138). Trống: lô khai báo dùng chung trước quyết định 138 mà chưa khoa nào ghi kết quả; chỉ người
+    /// quản lý mọi khoa thấy, phải gán khoa mới dùng được.
+    /// </summary>
+    public Guid? DepartmentId { get; private set; }
 
     public QcLotKind Kind { get; private set; }
 
@@ -46,14 +52,16 @@ public sealed class QcLot : Entity, IAuditableEntity
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    public static QcLot CreateTestStrip(string productName, string lotNumber, DateOnly expiryDate, DateTimeOffset nowUtc)
+    public static QcLot CreateTestStrip(
+        Guid departmentId, string productName, string lotNumber, DateOnly expiryDate, DateTimeOffset nowUtc)
     {
         var lot = new QcLot(Guid.CreateVersion7()) { Kind = QcLotKind.TestStrip, CreatedAtUtc = nowUtc, IsActive = true };
-        lot.Set(productName, lotNumber, expiryDate, null, null, null, null);
+        lot.Set(departmentId, productName, lotNumber, expiryDate, null, null, null, null);
         return lot;
     }
 
     public static QcLot CreateControl(
+        Guid departmentId,
         string productName,
         string lotNumber,
         DateOnly expiryDate,
@@ -64,12 +72,13 @@ public sealed class QcLot : Entity, IAuditableEntity
         DateTimeOffset nowUtc)
     {
         var lot = new QcLot(Guid.CreateVersion7()) { Kind = QcLotKind.ControlSolution, CreatedAtUtc = nowUtc, IsActive = true };
-        lot.Set(productName, lotNumber, expiryDate, level, rangeLow, rangeHigh, unit);
+        lot.Set(departmentId, productName, lotNumber, expiryDate, level, rangeLow, rangeHigh, unit);
         return lot;
     }
 
     /// <summary>Sửa lô (không đổi được loại vật tư); chỉ áp dụng cho kết quả ghi sau khi sửa.</summary>
     public void Update(
+        Guid departmentId,
         string productName,
         string lotNumber,
         DateOnly expiryDate,
@@ -79,7 +88,7 @@ public sealed class QcLot : Entity, IAuditableEntity
         QcUnit? unit,
         bool isActive)
     {
-        Set(productName, lotNumber, expiryDate, level, rangeLow, rangeHigh, unit);
+        Set(departmentId, productName, lotNumber, expiryDate, level, rangeLow, rangeHigh, unit);
         IsActive = isActive;
     }
 
@@ -96,8 +105,20 @@ public sealed class QcLot : Entity, IAuditableEntity
 
     /// <summary>Kiểm tra hết rồi mới gán, để lô không bị sửa dở khi dữ liệu không hợp lệ.</summary>
     private void Set(
-        string productName, string lotNumber, DateOnly expiryDate, int? level, decimal? rangeLow, decimal? rangeHigh, QcUnit? unit)
+        Guid departmentId,
+        string productName,
+        string lotNumber,
+        DateOnly expiryDate,
+        int? level,
+        decimal? rangeLow,
+        decimal? rangeHigh,
+        QcUnit? unit)
     {
+        if (departmentId == Guid.Empty)
+        {
+            throw new DomainException("Chọn khoa dùng lô.");
+        }
+
         var product = QcText.Required(productName, ProductMaxLength, "Tên vật tư");
         var lot = QcText.Required(lotNumber, LotNumberMaxLength, "Số lô");
         if (expiryDate == default)
@@ -135,6 +156,7 @@ public sealed class QcLot : Entity, IAuditableEntity
             }
         }
 
+        DepartmentId = departmentId;
         ProductName = product;
         LotNumber = lot;
         ExpiryDate = expiryDate;

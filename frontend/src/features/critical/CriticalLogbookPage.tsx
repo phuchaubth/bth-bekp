@@ -5,14 +5,16 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
-import { CRITICAL_FORM_LABELS, criticalApi, criticalKeys, useCriticalLogbook, type CriticalLogbookForm } from '../../api/critical'
+import { CRITICAL_FORM_LABELS, criticalApi, criticalKeys, useCriticalLogbook, useCriticalSettings, type CriticalLogbookForm } from '../../api/critical'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { Busy } from '../../components/DashboardCards'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { PdfModal } from '../nursing/NursingReportFields'
+import { AutoRefreshBar } from './AutoRefreshBar'
 import { CriticalSectionNav } from './CriticalParts'
+import { useAutoRefresh } from './criticalHooks'
 
 const MONTH = 'YYYY-MM'
 const MAX_MONTHS_BACK = 24
@@ -48,7 +50,11 @@ export function CriticalLogbookPage() {
   const departmentId = params.get('khoa') ?? own[0]?.id ?? departmentOptions[0]?.value
   const rawMonth = params.get('thang')
   const month = rawMonth && /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : dayjs().format(MONTH)
-  const book = useCriticalLogbook(form, departmentId, month)
+  const [auto, changeAuto] = useAutoRefresh()
+  const settings = useCriticalSettings()
+  // Số liệu tổng hợp nặng hơn danh sách: mỗi phút một lần là đủ.
+  const poll = Math.max(settings.data?.values.pollSeconds ?? 15, 60)
+  const book = useCriticalLogbook(form, departmentId, month, auto && poll)
   const data = book.data
   const [pdfOpen, setPdfOpen] = useState(false)
 
@@ -109,11 +115,12 @@ export function CriticalLogbookPage() {
           </Form.Item>
         </Form>
       </Card>
+      <AutoRefreshBar on={auto} onChange={changeAuto} seconds={poll} updatedAt={book.dataUpdatedAt} onRefresh={() => book.refetch()} />
       {book.isError && <Alert type="error" showIcon title={errorMessage(book.error)} style={{ marginBottom: 16 }} />}
       {!data ? (
         book.isLoading && <Spin style={{ display: 'block', padding: 48 }} />
       ) : (
-        <Busy busy={book.isFetching}>
+        <Busy busy={book.isPlaceholderData}>
           <Card size="small">
             <Flex justify="space-between" wrap gap={8}>
               <Typography.Text type="secondary">Tên đơn vị và logo lấy từ Cấu hình hệ thống khi in PDF.</Typography.Text>

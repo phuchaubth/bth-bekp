@@ -16,6 +16,8 @@ const expiry = dayjs().add(1, 'year').format('YYYY-MM-DD')
 
 const lot = (overrides: Partial<QcLot>): QcLot => ({
   id: 's-1',
+  departmentId: 'd-noi',
+  departmentName: 'Khoa Nội tổng hợp',
   kind: 'TestStrip',
   productName: 'Que thử A (giả lập)',
   lotNumber: 'QT-01',
@@ -34,6 +36,8 @@ const lots: QcLot[] = [
   lot({ id: 'c-1', kind: 'ControlSolution', productName: 'Dung dịch chứng A', lotNumber: 'DC-01', level: 1, rangeLow: 40, rangeHigh: 70, unit: 'MgPerDl' }),
   lot({ id: 'c-2', kind: 'ControlSolution', productName: 'Dung dịch chứng A', lotNumber: 'DC-02', level: 2, rangeLow: 100, rangeHigh: 140, unit: 'MgPerDl' }),
 ]
+
+const noi = [{ id: 'd-noi', name: 'Khoa Nội tổng hợp' }]
 
 const control = (level: number, value: number, low: number, high: number, repeatValue: number | null = null) => ({
   lotId: level === 1 ? 'c-1' : 'c-2',
@@ -445,11 +449,12 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     const catalog: QcCatalog = {
       meters: [{ id: 'm-1', departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp', model: 'Máy đo A (giả lập)', serialNumber: 'GL-0001', isActive: true, createdAtUtc: '2026-11-01T01:00:00Z' }],
       lots,
+      departments: noi,
+      allDepartments: true,
     }
     const { calls } = mockApi({
       ...baseRoutes(labSession()),
       'GET /api/v1/qc/catalog': catalog,
-      'GET /api/v1/departments': [{ id: 'd-noi', code: 'NOI', name: 'Khoa Nội tổng hợp', isActive: true }],
       'POST /api/v1/qc/lots': lots[2],
       'PUT /api/v1/qc/meters/m-1': catalog.meters[0],
     })
@@ -491,6 +496,7 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
     await waitFor(() =>
       expect(lastCall(calls, 'POST', '/api/v1/qc/lots')?.body).toEqual({
+        departmentId: 'd-noi',
         kind: 'ControlSolution',
         productName: 'Dung dịch chứng B (giả lập)',
         lotNumber: 'DC-B-02',
@@ -503,11 +509,55 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     )
   })
 
+  it('người phụ trách của khoa: chỉ có khoa mình để chọn, ghi rõ khoa đang khai báo', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const nurse = nurseSession()
+    nurse.user.permissions = [...nurse.user.permissions, Permissions.QcManage]
+    mockApi({
+      ...baseRoutes(nurse),
+      'GET /api/v1/qc/catalog': { meters: [], lots, departments: noi, allDepartments: false } satisfies QcCatalog,
+    })
+    renderApp('/noi-kiem/danh-muc')
+
+    expect(await screen.findByText('Máy đo, que thử, dung dịch chứng của khoa: Khoa Nội tổng hợp.')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Khoa' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Thêm máy đo/ }))
+    const dialog = await dialogTitled('Thêm máy đo')
+    expect(within(dialog).getByText('Khoa Nội tổng hợp')).toBeInTheDocument()
+  })
+
+  it('lô dùng chung cũ chưa gán khoa: Khoa HSH được nhắc, sửa lô phải chọn khoa', { timeout: 30_000 }, async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(labSession()),
+      'GET /api/v1/qc/catalog': {
+        meters: [],
+        lots: [lot({ departmentId: null, departmentName: null })],
+        departments: [...noi, { id: 'd-ngoai', name: 'Khoa Ngoại (giả lập)' }],
+        allDepartments: true,
+      } satisfies QcCatalog,
+      'PUT /api/v1/qc/lots/s-1': lots[0],
+    })
+    renderApp('/noi-kiem/danh-muc')
+
+    await user.click(await screen.findByRole('tab', { name: 'Lô que thử, dung dịch chứng' }))
+    expect(await screen.findByText(/^Có lô chưa gán khoa/)).toBeInTheDocument()
+    expect(screen.getByText('Chưa gán khoa')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sửa' }))
+    const dialog = await dialogTitled('Sửa lô que thử')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    expect(await within(dialog).findByText('Chọn khoa.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Khoa dùng lô' }))
+    await user.click(await screen.findByTitle('Khoa Ngoại (giả lập)'))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(lastCall(calls, 'PUT', '/api/v1/qc/lots/s-1')?.body).toMatchObject({ departmentId: 'd-ngoai' }))
+  })
+
   it('lô que thử không có ô ngưỡng, ghi rõ ngưỡng nhập ở lô dung dịch chứng; sửa lô dung dịch chứng hiện sẵn ngưỡng', { timeout: 30_000 }, async () => {
     const user = userEvent.setup()
     const { calls } = mockApi({
       ...baseRoutes(labSession()),
-      'GET /api/v1/qc/catalog': { meters: [], lots } satisfies QcCatalog,
+      'GET /api/v1/qc/catalog': { meters: [], lots, departments: noi, allDepartments: true } satisfies QcCatalog,
       'POST /api/v1/qc/lots': lots[0],
       'PUT /api/v1/qc/lots/c-2': lots[2],
     })
@@ -525,6 +575,7 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     await user.click(within(strip).getByRole('button', { name: 'Lưu' }))
     await waitFor(() =>
       expect(lastCall(calls, 'POST', '/api/v1/qc/lots')?.body).toEqual({
+        departmentId: 'd-noi',
         kind: 'TestStrip',
         productName: 'Que thử B (giả lập)',
         lotNumber: 'QT-B-01',
@@ -547,6 +598,7 @@ describe('Sổ nội kiểm đường huyết (Khoa HSH)', () => {
     await user.click(within(control).getByRole('button', { name: 'Lưu' }))
     await waitFor(() =>
       expect(lastCall(calls, 'PUT', '/api/v1/qc/lots/c-2')?.body).toEqual({
+        departmentId: 'd-noi',
         kind: 'ControlSolution',
         productName: 'Dung dịch chứng A',
         lotNumber: 'DC-02',

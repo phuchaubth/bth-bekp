@@ -2020,7 +2020,8 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 
 | Ai | Làm gì | Ở đâu |
 |---|---|---|
-| Khoa HSH: vai trò **Khoa HSH (nội kiểm)** | Khai báo máy đo, lô que thử, lô dung dịch chứng; xem xét từng ngày; trả lại ngày hoặc sổ; xác nhận sổ tháng; in PDF; giám sát mọi khoa | **Nội kiểm đường huyết** → **Máy đo và lô vật tư**, **Sổ nội kiểm**, **Dashboard** |
+| Người phụ trách nội kiểm của khoa (vai trò có quyền *Khai báo máy đo, lô que thử, lô dung dịch chứng của khoa mình*, mục 8.3) | Khai báo máy đo, lô que thử, lô dung dịch chứng **của khoa mình**; không thấy danh mục của khoa khác | **Nội kiểm đường huyết** → **Máy đo và lô vật tư** |
+| Khoa HSH: vai trò **Khoa HSH (nội kiểm)** | Khai báo, sửa danh mục của mọi khoa; xem xét từng ngày; trả lại ngày hoặc sổ; xác nhận sổ tháng; in PDF; giám sát mọi khoa | **Nội kiểm đường huyết** → **Máy đo và lô vật tư**, **Sổ nội kiểm**, **Dashboard** |
 | Điều dưỡng khoa (vai trò có quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng*, mục 8.3) | Mở sổ tháng, ghi kết quả từng ngày, ghi nguyên nhân và kết quả chạy lại, ghi điều chỉnh, gửi sổ tháng, in PDF; xem dashboard của khoa mình | **Nội kiểm đường huyết** → **Sổ nội kiểm**, **Dashboard** |
 | Lãnh đạo, Phòng Điều dưỡng, QLCL (vai trò có quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*, mục 8.3) | Xem dashboard của mọi khoa. Không ghi, không xem xét, không mở được sổ | **Nội kiểm đường huyết** → **Dashboard** |
 
@@ -2033,23 +2034,26 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 - Người ghi kết quả của một ngày **không tự xem xét** ngày đó; người gửi sổ **không tự xác nhận** sổ.
 - Mọi lần ghi, điều chỉnh, xem xét, trả lại, gửi, xác nhận được ghi **Nhật ký hệ thống** (mục 7.1). Không có nút xóa.
 
-### 11.1. Khai báo máy đo và lô vật tư (Khoa HSH, làm trước)
+### 11.1. Khai báo máy đo và lô vật tư (làm trước)
+
+Mỗi khoa có danh mục riêng (quyết định 138): người phụ trách của khoa chỉ thấy và sửa máy đo, que thử, dung dịch chứng của khoa mình; khi ghi kết quả cũng chỉ chọn được lô của khoa. Khoa HSH và quản trị thấy mọi khoa. Hai khoa dùng cùng một số lô thì mỗi khoa khai báo một lần.
 
 1. Bấm **Nội kiểm đường huyết** → **Máy đo và lô vật tư**.
-2. Tab **Máy đo** → **Thêm máy đo**: chọn **khoa dùng máy**, nhập **loại máy** (hãng, đời máy) và **số seri** (không trùng máy khác). Máy hỏng, thu hồi: bấm **Sửa**, tắt **Đang dùng**. Chuyển máy sang khoa khác: **Sửa**, chọn khoa mới; sổ tháng này của khoa cũ giữ nguyên, khoa mới mở sổ mới.
-3. Tab **Lô que thử, dung dịch chứng** có hai nút:
+2. Tab **Máy đo** → **Thêm máy đo**: chọn **khoa dùng máy** (tài khoản của một khoa thì đã chọn sẵn), nhập **loại máy** (hãng, đời máy) và **số seri** (không trùng máy khác). Máy hỏng, thu hồi: bấm **Sửa**, tắt **Đang dùng**. Chuyển máy sang khoa khác (Khoa HSH làm): **Sửa**, chọn khoa mới; sổ tháng này của khoa cũ giữ nguyên, khoa mới mở sổ mới.
+3. Tab **Lô que thử, dung dịch chứng** có hai nút, hộp nào cũng có ô **Khoa dùng lô**:
    - **Thêm lô que thử**: tên vật tư, số lô, hạn dùng. Que thử không có ngưỡng.
    - **Thêm lô dung dịch chứng**: tên vật tư, số lô, hạn dùng, **mức** (Level 1, 2 hoặc 3) và **ngưỡng chấp nhận**: ô **Từ** (ngưỡng dưới), ô **Đến** (ngưỡng trên) và **đơn vị** mg/dL hoặc mmol/L, lấy theo tờ hướng dẫn của lô cho đúng mức đó (có hãng in ngưỡng trên nhãn lọ que thử). Nhập số lớn hơn 0, nhiều nhất một chữ số thập phân; ngưỡng trên phải lớn hơn ngưỡng dưới. Kết quả nằm trong khoảng, **tính cả hai đầu**, là Đạt. Cùng số lô nhưng khác mức thì khai báo hai lần (mỗi mức một dòng).
 
    ![Danh mục lô que thử, dung dịch chứng](huong-dan-su-dung/nk-01-danh-muc.png)
 
-   *Hình 11.1. Danh mục lô: que thử, dung dịch chứng Level 1 và Level 2 kèm ngưỡng chấp nhận (dữ liệu giả lập). Hai nút **Thêm lô que thử**, **Thêm lô dung dịch chứng** ở đầu tab.*
+   *Hình 11.1. Danh mục lô của khoa, xem bằng tài khoản người phụ trách của khoa: que thử, dung dịch chứng Level 1 và Level 2 kèm ngưỡng chấp nhận (dữ liệu giả lập). Hai nút **Thêm lô que thử**, **Thêm lô dung dịch chứng** ở đầu tab.*
 
    ![Hộp Thêm lô dung dịch chứng: mức, hạn dùng, ngưỡng chấp nhận, đơn vị](huong-dan-su-dung/nk-02-them-lo.png)
 
-   *Hình 11.2. Bấm **Thêm lô dung dịch chứng**: hộp có sẵn ô **Mức (Level)** và **Ngưỡng chấp nhận** (từ – đến, đơn vị). Ví dụ lô Level 3, ngưỡng 280–380 mg/dL (dữ liệu giả lập).*
+   *Hình 11.2. Bấm **Thêm lô dung dịch chứng**: hộp có sẵn khoa của tài khoản, ô **Mức (Level)** và **Ngưỡng chấp nhận** (từ – đến, đơn vị). Ví dụ lô Level 3, ngưỡng 280–380 mg/dL (dữ liệu giả lập).*
 
-4. Lô hết dùng: **Sửa**, tắt **Đang dùng**; khoa không chọn được lô đó nữa. Sửa lô (ví dụ ngưỡng) chỉ áp dụng cho kết quả ghi **sau** khi sửa; kết quả đã ghi giữ ngưỡng lúc ghi. Lô **hết hạn** trước ngày thực hiện thì khoa không ghi được kết quả với lô đó.
+4. Lô ghi **Chưa gán khoa** (chỉ Khoa HSH và quản trị thấy): lô khai báo trước khi chia danh mục theo khoa mà chưa khoa nào dùng. Bấm **Sửa**, chọn khoa dùng lô, hoặc tắt **Đang dùng**.
+5. Lô hết dùng: **Sửa**, tắt **Đang dùng**; khoa không chọn được lô đó nữa. Sửa lô (ví dụ ngưỡng) chỉ áp dụng cho kết quả ghi **sau** khi sửa; kết quả đã ghi giữ ngưỡng lúc ghi. Lô **hết hạn** trước ngày thực hiện thì khoa không ghi được kết quả với lô đó.
 
 ### 11.2. Mở sổ tháng (khoa)
 
@@ -2066,7 +2070,7 @@ Phần mềm thay **"Sổ theo dõi kết quả nội kiểm đường huyết t
 2. **Lô que thử, ngày mở hộp, lô dung dịch chứng hai mức, ngày mở lọ** được điền sẵn theo lần ghi trước của máy. Mở hộp que, lọ dung dịch chứng mới thì chọn lô mới và ngày mở mới. Hai mức như hai cột kết quả của sổ giấy:
    - Ô **Mức thấp (cột đầu)**: lô mức thấp, thường là **Level 1**.
    - Ô **Mức cao**: chỉ có các lô mức cao hơn ô mức thấp (thường là **Level 2**). Đổi ô mức thấp sang mức bằng hoặc cao hơn thì ô mức cao tự bỏ chọn để chọn lại.
-   - Mỗi lựa chọn ghi **Level**, số lô, tên, ngưỡng chấp nhận và hạn dùng. Danh mục chưa có đủ hai mức dung dịch chứng đang dùng thì hộp báo ngay: nhờ Khoa HSH khai báo mức còn thiếu (mục 11.1).
+   - Mỗi lựa chọn ghi **Level**, số lô, tên, ngưỡng chấp nhận và hạn dùng. Danh mục chưa có đủ hai mức dung dịch chứng đang dùng thì hộp báo ngay: người phụ trách của khoa (hoặc Khoa HSH) khai báo mức còn thiếu (mục 11.1).
 3. Nhập **kết quả** hai mức. Đánh giá **Đạt/ Pass** hoặc **Không đạt/ Fail** hiện ngay bên cạnh.
 4. Bấm **Lưu kết quả**. Nhân viên thực hiện là người đăng nhập. Ghi sau ngày thực hiện (ghi bù) thì dòng đó có nhãn **Ghi muộn** (PDF có dấu `*`).
 
@@ -2169,8 +2173,8 @@ Trên cùng là tám ô chỉ số của tháng:
 Các phần dưới ô chỉ số:
 
 1. **Cần xử lý – tính đến hôm nay** (không theo tháng đang xem):
-   - lô que thử, dung dịch chứng **đã hết hạn** mà chưa ngưng sử dụng, hoặc **còn 30 ngày trở xuống**, kèm khoa đang dùng lô;
-   - danh mục **chưa đủ hai mức** dung dịch chứng còn hạn, hoặc không còn lô que thử còn hạn (khoa không ghi được kết quả);
+   - lô que thử, dung dịch chứng **đã hết hạn** mà chưa ngưng sử dụng, hoặc **còn 30 ngày trở xuống**, kèm khoa của lô (khoa chỉ thấy lô của khoa mình);
+   - khoa có máy đang dùng mà danh mục của khoa **chưa đủ hai mức** dung dịch chứng còn hạn, hoặc không còn lô que thử còn hạn (khoa không ghi được kết quả);
    - máy đang dùng **chưa mở sổ tháng này**;
    - sổ của 5 tháng trước **chưa được xác nhận**: khoa chưa gửi, bị trả lại, hoặc chờ Khoa HSH xác nhận (bấm **Xem sổ** để mở).
 2. Hai biểu đồ 6 tháng (tháng đang xem ở cuối):
@@ -2330,6 +2334,14 @@ Người bệnh không điều trị tại khoa, hoặc thông tin không khớp
 ![Gửi đến khoa tôi: chờ khoa xác nhận, chờ bác sĩ xử trí, vừa xong; dải đỏ trên cùng](huong-dan-su-dung/kq-03-khoa-nhan.png)
 
 *Hình 12.3. Khoa Nội tổng hợp: một hồ sơ mới chờ khoa xác nhận, một hồ sơ bác sĩ quá hạn xử trí, ba hồ sơ vừa xong (một hồ sơ đã hủy).*
+
+**Tự cập nhật danh sách (quyết định 139).** Dòng đầu các trang **Khoa tôi báo**, **Gửi đến khoa tôi**, **Sổ kết quả nguy cấp**, **Dashboard** có:
+
+- Công tắc **Tự cập nhật**: đang bật thì hồ sơ mới tự hiện, không cần tải lại trang (danh sách mỗi 15 giây theo cấu hình mục 12.10, sổ và dashboard mỗi 60 giây). Mở khóa điện thoại, quay lại trang thì tải ngay. Bấm công tắc để tắt hoặc bật; máy nhớ lựa chọn này, dùng chung cho bốn trang.
+- **Cập nhật lúc …**: giờ có số liệu mới nhất. Chữ đỏ **Chưa cập nhật được, kiểm tra mạng** là máy đang mất kết nối.
+- **Làm mới**: tải ngay một lần, dùng được cả khi đang tắt.
+
+Tắt tự cập nhật **không** tắt dải cảnh báo và chuông. Trang **Gửi đến khoa tôi** khi đang tắt vẫn báo *Có … kết quả nguy cấp mới chưa hiện trong danh sách*; bấm **Tải ngay**.
 
 **Cảnh báo trên mọi trang** cho tài khoản điều dưỡng, bác sĩ của khoa nhận (tự cập nhật mỗi 15 giây):
 
@@ -4311,7 +4323,7 @@ Thẻ chỉ có khi khoa phải gửi báo cáo, hoặc được Phòng Điều 
 Có. Đây là chức năng kế thừa phiếu lần trước (mục 2.7). Kiểm tra lại từng câu trước khi trình ký. Ý kiến Đồng ý/Không đồng ý, lời xác nhận và chữ ký không được điền sẵn.
 
 **Không thấy menu Nội kiểm đường huyết, hoặc không mở được sổ của khoa?**
-Tài khoản cần quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng* (quản trị thêm cho vai trò ở mục 8.3, ví dụ vai trò Điều dưỡng) và đúng khoa (mục 8.1); đăng xuất rồi đăng nhập lại. Khoa chưa có máy trong danh sách sổ: nhờ Khoa HSH khai báo máy đo của khoa (mục 11.1). Lãnh đạo, Phòng Điều dưỡng, QLCL chỉ cần xem số liệu: quản trị gán quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*; menu **Nội kiểm đường huyết** khi đó chỉ có **Dashboard** (mục 11.8).
+Tài khoản cần quyền *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng* (quản trị thêm cho vai trò ở mục 8.3, ví dụ vai trò Điều dưỡng) và đúng khoa (mục 8.1); đăng xuất rồi đăng nhập lại. Khoa chưa có máy trong danh sách sổ: người phụ trách danh mục của khoa hoặc Khoa HSH khai báo máy đo (mục 11.1). Lãnh đạo, Phòng Điều dưỡng, QLCL chỉ cần xem số liệu: quản trị gán quyền *Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)*; menu **Nội kiểm đường huyết** khi đó chỉ có **Dashboard** (mục 11.8).
 
 **Ghi nhầm kết quả nội kiểm mà không còn nút Ghi điều chỉnh?**
 Ngày đó Khoa HSH đã xem xét, hoặc khoa đã gửi sổ tháng. Báo Khoa HSH **trả lại ngày** (hoặc trả lại sổ), rồi ghi điều chỉnh có lý do (mục 11.4). Sổ đã được Khoa HSH xác nhận thì không thay đổi được nữa.

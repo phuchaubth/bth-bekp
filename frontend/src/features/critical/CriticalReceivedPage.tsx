@@ -1,18 +1,19 @@
 import { DesktopOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Badge, Button, Card, Col, Empty, Flex, Row, Select, Space, Spin, Tag, Typography } from 'antd'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
-import { criticalApi, GENDER_LABELS, useCriticalReceived, useCriticalSettings, type CriticalResult } from '../../api/critical'
+import { criticalApi, GENDER_LABELS, useCriticalAlerts, useCriticalReceived, useCriticalSettings, type CriticalResult } from '../../api/critical'
 import { useAuth } from '../../auth/authContext'
 import { hasAnyPermission, Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage, errorMessageWithDetails } from '../../utils/formErrors'
+import { AutoRefreshBar } from './AutoRefreshBar'
 import { CallPendingTag, CriticalSectionNav, CriticalStatusTag, DeadlineClock, OnTimeTag, PatientDepartmentTag, ResultValue } from './CriticalParts'
 import { RejectModal } from './CriticalForms'
-import { useCriticalSaved } from './criticalHooks'
+import { useAutoRefresh, useCriticalSaved } from './criticalHooks'
 import { dateOf, minutesBetween, SCREEN_PATH, SCREEN_PERMISSIONS, secondsLeft, seesManyDepartments, timeOf, useServerNow } from './criticalUtils'
 
 function PatientLine({ record }: { record: CriticalResult }) {
@@ -60,7 +61,21 @@ export function CriticalReceivedPage() {
   const departments = useDepartments(false)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   const [rejecting, setRejecting] = useState<CriticalResult | null>(null)
-  const list = useCriticalReceived(departmentId, poll)
+  const [auto, changeAuto] = useAutoRefresh()
+  const list = useCriticalReceived(departmentId, auto && poll)
+  const { refetch } = list
+  // Dải cảnh báo (cùng dữ liệu) đã có hồ sơ mà danh sách chưa có: đang tự cập nhật thì tải ngay, đang tắt thì mời bấm Làm mới.
+  const alerts = useCriticalAlerts(hasPermission(Permissions.CriticalReceive) || hasPermission(Permissions.CriticalTreat))
+  const missing =
+    list.data && !list.isPlaceholderData
+      ? [...(alerts.data?.awaitingAcknowledgement ?? []), ...(alerts.data?.awaitingAction ?? [])]
+          .filter((a) => (!departmentId || a.receivingDepartmentId === departmentId) && !list.data.items.some((r) => r.id === a.id))
+          .map((a) => a.id)
+      : []
+  const missingKey = missing.join(',')
+  useEffect(() => {
+    if (auto && missingKey) void refetch()
+  }, [auto, missingKey, refetch])
   const nowMs = useServerNow(list.data?.serverTimeUtc, list.dataUpdatedAt)
   const saved = useCriticalSaved()
   const acknowledge = useMutation({
@@ -112,6 +127,20 @@ export function CriticalReceivedPage() {
           onChange={setDepartmentId}
           style={{ minWidth: 240, marginBottom: 12 }}
           aria-label="Khoa nhận"
+        />
+      )}
+      <AutoRefreshBar on={auto} onChange={changeAuto} seconds={poll} updatedAt={list.dataUpdatedAt} onRefresh={() => list.refetch()} />
+      {!auto && missing.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Có ${missing.length} kết quả nguy cấp mới chưa hiện trong danh sách.`}
+          action={
+            <Button size="small" type="primary" onClick={() => void refetch()}>
+              Tải ngay
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
         />
       )}
       {list.isError && <Alert type="error" showIcon title={errorMessage(list.error)} style={{ marginBottom: 16 }} />}

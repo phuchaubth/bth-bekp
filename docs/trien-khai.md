@@ -774,7 +774,7 @@ Sau khi cài, quản trị làm một lần:
 
 1. **Quyền ghi kết quả cho khoa lâm sàng.** Vai trò có sẵn **không tự thêm quyền mới** (quản trị có thể đã sửa quyền). Vào *Quản trị → Vai trò và quyền*, chọn vai trò **Điều dưỡng** (và vai trò khác của người chạy nội kiểm ở khoa, nếu có), nhóm **Nội kiểm đường huyết**, đánh dấu *Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng* (`qc.record`), bấm **Lưu**. Người ghi phải được đặt **đúng khoa** ở hồ sơ người dùng (khoa chính hoặc *Khoa/phòng khác*, mục 5.8). Quyền mới có hiệu lực khi người dùng đăng nhập lại (hoặc tối đa 15 phút).
 2. **Tài khoản Khoa HSH.** *Quản trị → Người dùng*: gán vai trò **Khoa HSH (nội kiểm)** cho nhân viên Khoa Huyết học – Sinh hóa xem xét nội kiểm (nên đặt khoa là Khoa Huyết học – Sinh hóa). Vai trò này xem sổ của mọi khoa, xem xét từng ngày, trả lại ngày hoặc sổ, xác nhận sổ tháng, khai báo máy đo và lô. Muốn tách người khai báo danh mục với người xem xét thì tạo vai trò riêng (mục 8.3 hướng dẫn sử dụng) chỉ có `qc.manage` hoặc chỉ có `qc.review`.
-3. **Khai báo danh mục** (Khoa HSH, trước khi các khoa ghi): *Nội kiểm → Máy đo và lô vật tư*: máy đo của từng khoa (khoa, loại máy, số seri), lô que thử, lô dung dịch chứng (mức, hạn dùng, ngưỡng chấp nhận, đơn vị). Khoa chưa có máy đã khai báo thì chưa mở được sổ.
+3. **Khai báo danh mục** (Khoa HSH, hoặc người phụ trách của từng khoa, mục 5.62; trước khi các khoa ghi): *Nội kiểm → Máy đo và lô vật tư*: máy đo của từng khoa (khoa, loại máy, số seri), lô que thử, lô dung dịch chứng (mức, hạn dùng, ngưỡng chấp nhận, đơn vị). Khoa chưa có máy đã khai báo thì chưa mở được sổ.
 4. **Tên đơn vị, logo trên PDF** lấy ở *Cấu hình hệ thống* như phiếu đồng thuận. Mã số mẫu, lần ban hành, ngày hiệu lực (CT-ĐHTG/BM01, 03, 16-06-2026) cố định trong phần mềm: bệnh viện ban hành lại mẫu thì báo để sửa trong bản sau.
 5. **Người xem dashboard nội kiểm** (quyết định 59, không có migration).
    - Khoa HSH và các khoa có quyền ghi kết quả tự thấy *Nội kiểm → Dashboard*: Khoa HSH thấy mọi khoa, khoa thấy khoa mình.
@@ -1960,6 +1960,22 @@ Bản này kèm migration `AddOutpatientAssessments` (tự chạy khi cài): th�
 - **Nội dung phiếu** (QT-KNGT/BM10) đóng kèm phần mềm, có số phiên bản; biểu mẫu đổi lần ban hành thì cần bản phần mềm mới. Mẫu phiếu đồng thuận cùng mã `QT-KNGT-BM10` (nếu bệnh viện đã nhập từ bộ mẫu ví dụ) không còn cần cho việc này; quản trị mẫu phiếu có thể ngừng dùng mẫu đó để điều dưỡng không lập nhầm ở phần Phiếu đồng thuận.
 - **Kiểm tra sau khi cài:** đăng nhập tài khoản điều dưỡng → **Nhận định ngoại trú** → **Lập phiếu nhận định** → chọn một người bệnh đã được tiếp nhận hôm nay → thấy lượt tiếp nhận → **Lập phiếu** → nhập, **Ký hoàn tất** → **Xem PDF**. Lập phiếu thứ hai cho người bệnh đó ở lượt khác: các mục dị ứng, trở ngại chăm sóc, tình trạng sinh sống, chiều cao được điền sẵn.
 - **Quay về bản trước:** bản phần mềm cũ không đọc bảng mới nên chạy bình thường với CSDL đã có bảng này; không cần gỡ migration.
+
+### 5.62. Danh mục nội kiểm theo từng khoa (quyết định 138)
+
+Mỗi khoa tự quản lý máy đo, que thử, dung dịch chứng của mình; không thấy danh mục của khoa khác. Bản này kèm migration `ScopeQcLotsToDepartments` (tự chạy khi cài):
+
+- Thêm cột khoa cho `QcLots`. Lô dùng chung cũ về khoa đã ghi kết quả với lô đó; nhiều khoa cùng dùng thì **mỗi khoa có một bản** (cùng số lô, hạn dùng, ngưỡng), kết quả đã ghi trỏ sang bản của khoa mình. Số lô, hạn dùng, ngưỡng, đánh giá đã chép trong kết quả **không đổi**; khoa ghi tiếp ngay sau khi cài.
+- Lô chưa khoa nào dùng: ghi **Chưa gán khoa**, chỉ Khoa HSH và quản trị thấy. Mở *Nội kiểm đường huyết → Máy đo và lô vật tư*, tab lô, bấm **Sửa** để chọn khoa hoặc ngưng sử dụng.
+
+**Quản trị làm một lần: giao quyền cho người phụ trách của khoa.** Phần mềm không tự cấp quyền này cho mọi điều dưỡng, vì người khai báo sửa được **ngưỡng chấp nhận** dùng để đánh giá Đạt/Không đạt.
+
+1. *Quản trị → Vai trò và quyền*: tạo vai trò riêng (ví dụ *Phụ trách nội kiểm khoa*), nhóm **Nội kiểm đường huyết**, đánh dấu *Khai báo máy đo, lô que thử, lô dung dịch chứng của khoa mình (Khoa HSH: mọi khoa)* (`qc.manage`). **Không** đánh dấu quyền xem xét của Khoa HSH (`qc.review`) hay phạm vi toàn viện: có một trong hai quyền này thì thấy mọi khoa. Bệnh viện muốn mọi điều dưỡng đều khai báo được thì đánh dấu thẳng ở vai trò **Điều dưỡng**.
+2. *Quản trị → Người dùng*: thêm vai trò này cho người phụ trách, kiểm tra đúng **Khoa** của tài khoản. Người dùng đăng nhập lại.
+
+**Kiểm tra:** tài khoản phụ trách của một khoa mở *Máy đo và lô vật tư*: chỉ thấy máy, lô của khoa đó. Tài khoản **quản trị** và **Khoa HSH** vẫn thấy mọi khoa.
+
+**Quay về bản trước:** bản phần mềm cũ không ghi được khoa của lô; khôi phục bản sao lưu CSDL trước khi cài, hoặc hoàn tác migration (các bản cùng số lô, mức được gộp lại một lô).
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

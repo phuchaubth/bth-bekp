@@ -136,6 +136,7 @@ public sealed class QcBook : Entity, IAuditableEntity
     {
         ArgumentNullException.ThrowIfNull(reading);
         EnsureMeter(meter);
+        EnsureLots(reading);
         EnsureDepartmentCanChange(reading.RunDate, today);
         if (ActiveRun(reading.RunDate) is not null)
         {
@@ -171,6 +172,7 @@ public sealed class QcBook : Entity, IAuditableEntity
         if (replacement is not null)
         {
             EnsureMeter(meter);
+            EnsureLots(replacement);
             if (replacement.RunDate != run.RunDate)
             {
                 EnsureDepartmentCanChange(replacement.RunDate, today);
@@ -378,6 +380,17 @@ public sealed class QcBook : Entity, IAuditableEntity
         if (ReviewOf(date) is not null)
         {
             throw new DomainException($"Khoa HSH đã xem xét ngày {Day(date)}; cần Khoa HSH trả lại ngày này để ghi điều chỉnh.");
+        }
+    }
+
+    /// <summary>Kết quả của khoa chỉ dùng lô của chính khoa đó (quyết định 138).</summary>
+    private void EnsureLots(QcRunReading reading)
+    {
+        if (reading.StripLot.DepartmentId != DepartmentId
+            || reading.Control1.Lot.DepartmentId != DepartmentId
+            || reading.Control2.Lot.DepartmentId != DepartmentId)
+        {
+            throw new DomainException("Chọn lô que thử, dung dịch chứng của khoa.");
         }
     }
 

@@ -82,7 +82,10 @@ public static class Permissions
     /// <summary>Khoa HSH: xem sổ nội kiểm của mọi khoa, xem xét từng ngày, trả lại ngày hoặc sổ, xác nhận sổ tháng, in PDF.</summary>
     public const string QcReview = "qc.review";
 
-    /// <summary>Khoa HSH: khai báo máy đo đường huyết của các khoa, lô que thử, lô dung dịch chứng và ngưỡng chấp nhận.</summary>
+    /// <summary>
+    /// Khai báo máy đo đường huyết, lô que thử, lô dung dịch chứng và ngưỡng chấp nhận của khoa mình (quyết định 138); có thêm
+    /// <see cref="QcReview"/> (Khoa HSH) hoặc <see cref="ScopeAllDepartments"/> thì của mọi khoa.
+    /// </summary>
     public const string QcManage = "qc.manage";
 
     /// <summary>
@@ -328,7 +331,7 @@ public static class PermissionCatalog
         new(Permissions.TestingManage, "Phân công kiểm thử, xem và xử lý báo cáo kiểm thử", TestingGroup),
         new(Permissions.QcRecord, "Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng", QcGroup),
         new(Permissions.QcReview, "Khoa HSH: xem xét kết quả nội kiểm các khoa, xác nhận sổ tháng", QcGroup),
-        new(Permissions.QcManage, "Khoa HSH: khai báo máy đo, lô que thử, lô dung dịch chứng", QcGroup),
+        new(Permissions.QcManage, "Khai báo máy đo, lô que thử, lô dung dịch chứng của khoa mình (Khoa HSH: mọi khoa)", QcGroup),
         new(Permissions.QcMonitor, "Xem dashboard nội kiểm đường huyết mọi khoa (chỉ xem)", QcGroup),
         new(Permissions.CriticalRecord, "Khoa cận lâm sàng: ghi kết quả nguy cấp và lần báo của khoa, hủy hồ sơ báo nhầm", CriticalGroup),
         new(Permissions.CriticalReceive, "Khoa điều trị: xem kết quả nguy cấp gửi đến khoa, xác nhận đã nhận", CriticalGroup),

@@ -111,7 +111,7 @@ export function QcBooksPage() {
           loading={books.isFetching}
           pagination={false}
           scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Chưa có máy đo nào. Khoa HSH khai báo máy đo của khoa ở mục "Máy đo và lô vật tư".' }}
+          locale={{ emptyText: 'Chưa có máy đo nào. Khai báo máy đo của khoa ở mục "Máy đo và lô vật tư".' }}
         />
       </Card>
     </>

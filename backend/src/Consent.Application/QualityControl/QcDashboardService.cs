@@ -61,7 +61,7 @@ public sealed class QcDashboardService(
         var lots = await qc.ListLotsAsync(cancellationToken).ConfigureAwait(false);
         var names = (await departments.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false))
             .ToDictionary(d => d.Id, d => d.Name);
-        return QcDashboardBuilder.Build(first, today, meters, lots, books, names, CanSee, CanOpen);
+        return QcDashboardBuilder.Build(first, today, meters, lots, books, names, CanSee, CanReview || CanMonitor, CanOpen);
     }
 
     private bool CanRecord(Guid departmentId) =>

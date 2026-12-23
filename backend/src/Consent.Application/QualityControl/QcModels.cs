@@ -4,16 +4,20 @@ using Consent.Domain.QualityControl;
 
 namespace Consent.Application.QualityControl;
 
-/// <summary>Máy đo đường huyết trong danh mục của Khoa HSH.</summary>
+/// <summary>Máy đo đường huyết của một khoa trong danh mục nội kiểm.</summary>
 public sealed record QcMeterDto(
     Guid Id, Guid DepartmentId, string DepartmentName, string Model, string SerialNumber, bool IsActive, DateTimeOffset CreatedAtUtc);
 
 /// <summary>Thêm hoặc sửa máy đo; thêm mới thì bỏ qua <see cref="IsActive"/> (máy mới luôn đang dùng).</summary>
 public sealed record SaveQcMeterRequest(Guid? DepartmentId, string? Model, string? SerialNumber, bool? IsActive);
 
-/// <summary>Lô que thử hoặc dung dịch chứng; que thử không có mức, ngưỡng, đơn vị.</summary>
+/// <summary>
+/// Lô que thử hoặc dung dịch chứng của một khoa; que thử không có mức, ngưỡng, đơn vị. Khoa trống: lô dùng chung cũ chưa gán khoa.
+/// </summary>
 public sealed record QcLotDto(
     Guid Id,
+    Guid? DepartmentId,
+    string? DepartmentName,
     QcLotKind Kind,
     string ProductName,
     string LotNumber,
@@ -27,6 +31,7 @@ public sealed record QcLotDto(
 
 /// <summary>Thêm hoặc sửa lô; sửa thì không đổi được loại vật tư.</summary>
 public sealed record SaveQcLotRequest(
+    Guid? DepartmentId,
     QcLotKind? Kind,
     string? ProductName,
     string? LotNumber,
@@ -37,8 +42,18 @@ public sealed record SaveQcLotRequest(
     QcUnit? Unit,
     bool? IsActive);
 
-/// <summary>Danh mục nội kiểm: máy đo và lô (kể cả ngưng sử dụng).</summary>
-public sealed record QcCatalogDto(IReadOnlyList<QcMeterDto> Meters, IReadOnlyList<QcLotDto> Lots);
+/// <summary>Khoa người dùng khai báo được danh mục.</summary>
+public sealed record QcCatalogDepartmentDto(Guid Id, string Name);
+
+/// <summary>
+/// Danh mục nội kiểm người dùng thấy được: máy đo và lô (kể cả ngưng sử dụng). <see cref="Departments"/>: khoa đang hoạt động
+/// được chọn khi khai báo; <see cref="AllDepartments"/>: người dùng quản lý mọi khoa (Khoa HSH).
+/// </summary>
+public sealed record QcCatalogDto(
+    IReadOnlyList<QcMeterDto> Meters,
+    IReadOnlyList<QcLotDto> Lots,
+    IReadOnlyList<QcCatalogDepartmentDto> Departments,
+    bool AllDepartments);
 
 /// <summary>
 /// Một dòng của danh sách sổ tháng: sổ đã mở, hoặc máy đang dùng của khoa chưa mở sổ tháng này (<see cref="BookId"/> trống).

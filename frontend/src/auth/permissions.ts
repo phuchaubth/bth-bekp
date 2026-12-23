@@ -36,7 +36,7 @@ export const Permissions = {
   QcRecord: 'qc.record',
   /** Khoa HSH: xem xét kết quả nội kiểm các khoa, xác nhận sổ tháng. */
   QcReview: 'qc.review',
-  /** Khoa HSH: khai báo máy đo, lô que thử, lô dung dịch chứng. */
+  /** Khai báo máy đo, lô que thử, lô dung dịch chứng của khoa mình (Khoa HSH: mọi khoa). */
   QcManage: 'qc.manage',
   /** Xem dashboard nội kiểm mọi khoa, chỉ xem (lãnh đạo, Phòng Điều dưỡng, QLCL; quyết định 59). */
   QcMonitor: 'qc.monitor',

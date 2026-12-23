@@ -85,7 +85,7 @@ const dashboard = (overrides: Partial<QcDashboard> = {}): QcDashboard => ({
         level: null,
         expiryDate: dayjs().subtract(3, 'day').format('YYYY-MM-DD'),
         daysLeft: -3,
-        usedBy: [],
+        departmentName: null,
       },
       {
         lotId: 'c-9',
@@ -95,11 +95,10 @@ const dashboard = (overrides: Partial<QcDashboard> = {}): QcDashboard => ({
         level: 1,
         expiryDate: dayjs().add(9, 'day').format('YYYY-MM-DD'),
         daysLeft: 9,
-        usedBy: ['Khoa Nội tổng hợp'],
+        departmentName: 'Khoa Nội tổng hợp',
       },
     ],
-    controlLevels: [1],
-    stripLots: 2,
+    lotShortages: [{ departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp', controlLevels: [1], stripLots: 0 }],
     metersWithoutBook: [{ meterId: 'm-2', meterLabel: 'Máy đo B (giả lập) GL-0002', departmentId: 'd-noi', departmentName: 'Khoa Nội tổng hợp' }],
     pendingBooks: [
       {
@@ -167,12 +166,12 @@ describe('Dashboard nội kiểm đường huyết', () => {
     expect(within(screen.getByRole('group', { name: 'Sổ đã xác nhận' })).getByText('0/2')).toBeInTheDocument()
     expect(screen.getByText(`Tháng ${dayjs().format('MM/YYYY')}`)).toBeInTheDocument()
 
-    // Cảnh báo tính đến hôm nay: lô hết hạn, sắp hết hạn (khoa đang dùng), thiếu mức, máy chưa mở sổ, sổ tháng trước bị trả lại.
-    expect(screen.getByText(/^Lô que thử QT-C1 \(Que thử C \(giả lập\)\): đã hết hạn ngày .+ nhưng chưa ngưng sử dụng\.$/)).toBeInTheDocument()
+    // Cảnh báo tính đến hôm nay: lô hết hạn, sắp hết hạn (khoa của lô), khoa thiếu lô, máy chưa mở sổ, sổ tháng trước bị trả lại.
+    expect(screen.getByText(/^Lô que thử QT-C1 \(Que thử C \(giả lập\)\): đã hết hạn ngày .+ nhưng chưa ngưng sử dụng\. Lô chưa gán khoa\.$/)).toBeInTheDocument()
     expect(
-      screen.getByText(/^Lô dung dịch chứng DC-B1 \(Dung dịch chứng B \(giả lập\), Level 1\): hết hạn ngày .+, còn 9 ngày\. Đang dùng ở: Khoa Nội tổng hợp\.$/),
+      screen.getByText(/^Lô dung dịch chứng DC-B1 \(Dung dịch chứng B \(giả lập\), Level 1\): hết hạn ngày .+, còn 9 ngày\. Khoa: Khoa Nội tổng hợp\.$/),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Danh mục chỉ còn dung dịch chứng Level 1 còn hạn: khoa không ghi được kết quả hai mức/)).toBeInTheDocument()
+    expect(screen.getByText('Khoa Nội tổng hợp: chỉ còn dung dịch chứng Level 1; không còn lô que thử')).toBeInTheDocument()
     expect(screen.getByText('Khoa Nội tổng hợp – Máy đo B (giả lập) GL-0002')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'mở sổ ở trang Sổ nội kiểm' })).toHaveAttribute('href', `/noi-kiem/so?thang=${month}`)
     const pending = screen.getByText(/bị trả lại, khoa chưa gửi lại/).closest('li') as HTMLElement
@@ -234,7 +233,7 @@ describe('Dashboard nội kiểm đường huyết', () => {
     const empty = dashboard({
       totals: { departments: 0, meters: 0, figures: figures({ requiredDays: 0, recordedDays: 0, missingDays: 0, lateDays: 0, failedDays: 0, repeatPassedDays: 0, repeatFailedDays: 0, notRepeatedDays: 0, reviewedDays: 0, daysToReview: 0 }), books: { open: 0, returned: 0, submitted: 0, confirmed: 0, notOpened: 0 } },
       departments: [],
-      alerts: { currentMonth: month, lots: [], controlLevels: [1, 2], stripLots: 1, metersWithoutBook: [], pendingBooks: [] },
+      alerts: { currentMonth: month, lots: [], lotShortages: [], metersWithoutBook: [], pendingBooks: [] },
     })
     mockApi({ ...baseRoutes(labSession()), 'GET /api/v1/qc/dashboard': empty })
     const { unmount } = renderApp('/noi-kiem/dashboard')

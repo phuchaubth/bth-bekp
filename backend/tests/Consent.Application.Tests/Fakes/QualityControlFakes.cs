@@ -29,9 +29,10 @@ internal sealed class InMemoryQualityControlRepository(InMemoryStore store) : IQ
     public Task<QcLot?> GetLotAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(store.QcLots.Find(l => l.Id == id));
 
-    public Task<bool> LotExistsAsync(QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken) =>
+    public Task<bool> LotExistsAsync(
+        Guid departmentId, QcLotKind kind, string lotNumber, int? level, Guid? excludeId, CancellationToken cancellationToken) =>
         Task.FromResult(store.QcLots.Exists(l =>
-            l.Kind == kind && string.Equals(l.LotNumber, lotNumber, StringComparison.OrdinalIgnoreCase) && l.Level == level && l.Id != excludeId));
+            l.DepartmentId == departmentId && l.Kind == kind && string.Equals(l.LotNumber, lotNumber, StringComparison.OrdinalIgnoreCase) && l.Level == level && l.Id != excludeId));
 
     public Task<QcBook?> GetBookAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(store.QcBooks.Find(b => b.Id == id));

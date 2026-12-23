@@ -11,8 +11,10 @@ import { Permissions } from '../../auth/permissions'
 import { StatTile } from '../../components/DashboardCards'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
+import { AutoRefreshBar } from './AutoRefreshBar'
 import { CallPendingTag, CriticalSectionNav, CriticalStatusTag, DeadlineClock, OnTimeTag, ResultValue } from './CriticalParts'
 import { ConfirmCallModal, NotifyModal } from './CriticalForms'
+import { useAutoRefresh } from './criticalHooks'
 import { dateOf, minutesBetween, secondsLeft, timeOf, useServerNow } from './criticalUtils'
 
 const isClosed = (r: CriticalResult) => r.status === 'Completed' || r.status === 'Cancelled'
@@ -145,7 +147,8 @@ export function CriticalSentPage() {
   const [keyword, setKeyword] = useState('')
   const [notifying, setNotifying] = useState<CriticalResult | null>(null)
   const [calling, setCalling] = useState<CriticalResult | null>(null)
-  const list = useCriticalSent(departmentId, poll)
+  const [auto, changeAuto] = useAutoRefresh()
+  const list = useCriticalSent(departmentId, auto && poll)
   const nowMs = useServerNow(list.data?.serverTimeUtc, list.dataUpdatedAt)
 
   const items = useMemo(() => (list.data?.items ?? []).filter((r) => matches(r, keyword)), [list.data, keyword])
@@ -249,6 +252,7 @@ export function CriticalSentPage() {
         {own.map((d) => d.name).join(', ') || 'Toàn viện'} · gọi điện cho khoa điều trị, rồi ghi một lần: sổ ST01 và sổ ST02 của khoa nhận
         cùng lấy từ đây. Chưa gọi được thì Lưu, gọi sau: khoa nhận được báo ngay trên phần mềm, gọi sau để ghi người nhận.
       </Typography.Paragraph>
+      <AutoRefreshBar on={auto} onChange={changeAuto} seconds={poll} updatedAt={list.dataUpdatedAt} onRefresh={() => list.refetch()} />
       {list.isError && <Alert type="error" showIcon title={errorMessage(list.error)} style={{ marginBottom: 16 }} />}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} xl={6}>

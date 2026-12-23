@@ -22,7 +22,6 @@ import {
 } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
-import { useDepartments } from '../../api/admin'
 import { ApiError } from '../../api/http'
 import {
   QC_UNIT_LABELS,
@@ -30,6 +29,7 @@ import {
   qcApi,
   qcKeys,
   useQcCatalog,
+  type QcCatalog,
   type QcLot,
   type QcLotKind,
   type QcMeter,
@@ -50,9 +50,21 @@ interface MeterForm {
   isActive: boolean
 }
 
-function MeterModal({ meter, onClose }: { meter: QcMeter | null; onClose: () => void }) {
+type DepartmentOption = QcCatalog['departments'][number]
+
+/** Khoa của máy, của lô: chỉ các khoa người dùng khai báo được; có một khoa thì chọn sẵn. */
+function DepartmentItem({ label, departments }: { label: string; departments: DepartmentOption[] }) {
+  return (
+    <Form.Item name="departmentId" label={label} rules={[{ required: true, message: 'Chọn khoa.' }]}>
+      <Select showSearch optionFilterProp="label" options={departments.map((d) => ({ value: d.id, label: d.name }))} />
+    </Form.Item>
+  )
+}
+
+const onlyDepartment = (departments: DepartmentOption[]) => (departments.length === 1 ? departments[0].id : undefined)
+
+function MeterModal({ meter, departments, onClose }: { meter: QcMeter | null; departments: DepartmentOption[]; onClose: () => void }) {
   const [form] = Form.useForm<MeterForm>()
-  const departments = useDepartments(false)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const save = useMutation({
@@ -77,7 +89,7 @@ function MeterModal({ meter, onClose }: { meter: QcMeter | null; onClose: () => 
       {save.isError && !(save.error instanceof ApiError && save.error.fieldErrors) ? (
         <Alert type="error" showIcon title={errorMessage(save.error)} style={{ marginBottom: 16 }} />
       ) : null}
-      {meter ? (
+      {meter && departments.length > 1 ? (
         <Alert
           type="info"
           showIcon
@@ -89,17 +101,10 @@ function MeterModal({ meter, onClose }: { meter: QcMeter | null; onClose: () => 
         form={form}
         layout="vertical"
         requiredMark={false}
-        initialValues={meter ? { departmentId: meter.departmentId, model: meter.model, serialNumber: meter.serialNumber, isActive: meter.isActive } : { isActive: true }}
+        initialValues={meter ? { departmentId: meter.departmentId, model: meter.model, serialNumber: meter.serialNumber, isActive: meter.isActive } : { departmentId: onlyDepartment(departments), isActive: true }}
         onFinish={(values) => save.mutate(values)}
       >
-        <Form.Item name="departmentId" label="Khoa dùng máy" rules={[{ required: true, message: 'Chọn khoa.' }]}>
-          <Select
-            showSearch
-            optionFilterProp="label"
-            loading={departments.isPending}
-            options={(departments.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
-          />
-        </Form.Item>
+        <DepartmentItem label="Khoa dùng máy" departments={departments} />
         <Form.Item name="model" label="Loại máy (hãng, đời máy)" rules={[{ required: true, whitespace: true, message: 'Nhập loại máy.' }]}>
           <Input maxLength={100} />
         </Form.Item>
@@ -117,6 +122,7 @@ function MeterModal({ meter, onClose }: { meter: QcMeter | null; onClose: () => 
 }
 
 interface LotForm {
+  departmentId: string
   productName: string
   lotNumber: string
   expiryDate: Dayjs
@@ -139,7 +145,7 @@ const KIND_NAMES: Record<QcLotKind, string> = { TestStrip: 'lô que thử', Cont
  * Hộp thêm, sửa lô. Loại vật tư chọn bằng nút mở hộp (Thêm lô que thử, Thêm lô dung dịch chứng): hộp dung dịch chứng hiện ngay ô
  * mức và ngưỡng chấp nhận. Trước đây hộp mở sẵn "Que thử", ô ngưỡng chỉ hiện sau khi đổi loại, bệnh viện không thấy chỗ nhập ngưỡng.
  */
-function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
+function LotModal({ lot, kind, departments, onClose }: LotEdit & { departments: DepartmentOption[]; onClose: () => void }) {
   const [form] = Form.useForm<LotForm>()
   const control = kind === 'ControlSolution'
   const queryClient = useQueryClient()
@@ -147,6 +153,7 @@ function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
   const save = useMutation({
     mutationFn: (values: LotForm) => {
       const input = {
+        departmentId: values.departmentId,
         kind,
         productName: values.productName,
         lotNumber: values.lotNumber,
@@ -187,6 +194,7 @@ function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
         initialValues={
           lot
             ? {
+                departmentId: lot.departmentId ?? undefined,
                 productName: lot.productName,
                 lotNumber: lot.lotNumber,
                 expiryDate: dayjs(lot.expiryDate),
@@ -196,7 +204,7 @@ function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
                 unit: lot.unit ?? undefined,
                 isActive: lot.isActive,
               }
-            : { isActive: true, unit: 'MgPerDl' }
+            : { departmentId: onlyDepartment(departments), isActive: true, unit: 'MgPerDl' }
         }
         onFinish={(values) => save.mutate(values)}
       >
@@ -208,6 +216,7 @@ function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
             title="Que thử không có ngưỡng chấp nhận. Ngưỡng nhập ở lô dung dịch chứng (nút Thêm lô dung dịch chứng), mỗi mức một lô."
           />
         ) : null}
+        <DepartmentItem label="Khoa dùng lô" departments={departments} />
         <Form.Item name="productName" label="Tên vật tư" rules={[{ required: true, whitespace: true, message: 'Nhập tên vật tư.' }]}>
           <Input maxLength={100} />
         </Form.Item>
@@ -256,22 +265,28 @@ function LotModal({ lot, kind, onClose }: LotEdit & { onClose: () => void }) {
 }
 
 /**
- * Danh mục nội kiểm do Khoa HSH khai báo (quyết định 57): máy đo đường huyết của từng khoa; lô que thử, lô dung dịch chứng kèm
- * mức và ngưỡng chấp nhận. Không xóa: hết dùng thì ngưng sử dụng.
+ * Danh mục nội kiểm (quyết định 57, 138): máy đo đường huyết, lô que thử, lô dung dịch chứng kèm mức và ngưỡng chấp nhận của từng
+ * khoa. Người khai báo của khoa chỉ thấy danh mục khoa mình, Khoa HSH thấy mọi khoa. Không xóa: hết dùng thì ngưng sử dụng.
  */
 export function QcCatalogPage() {
   const catalog = useQcCatalog()
   const [meter, setMeter] = useState<QcMeter | null | undefined>(undefined)
   const [lot, setLot] = useState<LotEdit | null>(null)
+  const departments = catalog.data?.departments ?? []
+  const unassigned = (catalog.data?.lots ?? []).some((l) => l.departmentId === null && l.isActive)
+
+  // Tài khoản của một khoa: tên khoa đã ghi ở đầu trang, bỏ cột Khoa cho đỡ rộng trên điện thoại.
+  const showDepartment = catalog.data?.allDepartments || departments.length > 1
 
   const meterColumns: TableColumnsType<QcMeter> = [
-    { title: 'Khoa', dataIndex: 'departmentName' },
+    ...(showDepartment ? [{ title: 'Khoa', dataIndex: 'departmentName' }] : []),
     { title: 'Loại máy', dataIndex: 'model' },
     { title: 'Số seri', dataIndex: 'serialNumber' },
     { title: 'Trạng thái', render: (_, row) => <ActiveTag active={row.isActive} /> },
     { title: '', render: (_, row) => <Button size="small" onClick={() => setMeter(row)}>Sửa</Button> },
   ]
   const lotColumns: TableColumnsType<QcLot> = [
+    ...(showDepartment ? [{ title: 'Khoa', render: (_: unknown, row: QcLot) => row.departmentName ?? <Tag color="warning">Chưa gán khoa</Tag> }] : []),
     { title: 'Loại', render: (_, row) => (row.kind === 'TestStrip' ? 'Que thử' : `Dung dịch chứng Level ${row.level}`) },
     { title: 'Tên vật tư', dataIndex: 'productName' },
     { title: 'Số lô', dataIndex: 'lotNumber' },
@@ -285,6 +300,14 @@ export function QcCatalogPage() {
     <>
       <PageHeader title="Máy đo và lô vật tư nội kiểm" />
       {catalog.isError ? <Alert type="error" showIcon title={errorMessage(catalog.error)} style={{ marginBottom: 16 }} /> : null}
+      {catalog.data && departments.length === 0 ? (
+        <Alert type="warning" showIcon title="Tài khoản chưa gắn khoa nên chưa khai báo được. Liên hệ quản trị hệ thống." style={{ marginBottom: 16 }} />
+      ) : null}
+      {catalog.data && !catalog.data.allDepartments && departments.length > 0 ? (
+        <Typography.Paragraph type="secondary">
+          Máy đo, que thử, dung dịch chứng của khoa: {departments.map((d) => d.name).join(', ')}.
+        </Typography.Paragraph>
+      ) : null}
       <Card>
         <Tabs
           items={[
@@ -293,7 +316,7 @@ export function QcCatalogPage() {
               label: 'Máy đo',
               children: (
                 <>
-                  <Button type="primary" icon={<PlusOutlined />} style={{ marginBottom: 12 }} onClick={() => setMeter(null)}>
+                  <Button type="primary" icon={<PlusOutlined />} style={{ marginBottom: 12 }} disabled={departments.length === 0} onClick={() => setMeter(null)}>
                     Thêm máy đo
                   </Button>
                   <Table rowKey="id" columns={meterColumns} dataSource={catalog.data?.meters} loading={catalog.isPending} pagination={false} scroll={{ x: 'max-content' }} />
@@ -306,16 +329,24 @@ export function QcCatalogPage() {
               children: (
                 <>
                   <Flex gap={8} wrap style={{ marginBottom: 8 }}>
-                    <Button icon={<PlusOutlined />} onClick={() => setLot({ lot: null, kind: 'TestStrip' })}>
+                    <Button icon={<PlusOutlined />} disabled={departments.length === 0} onClick={() => setLot({ lot: null, kind: 'TestStrip' })}>
                       Thêm lô que thử
                     </Button>
-                    <Button icon={<PlusOutlined />} onClick={() => setLot({ lot: null, kind: 'ControlSolution' })}>
+                    <Button icon={<PlusOutlined />} disabled={departments.length === 0} onClick={() => setLot({ lot: null, kind: 'ControlSolution' })}>
                       Thêm lô dung dịch chứng
                     </Button>
                   </Flex>
                   <Typography.Paragraph type="secondary">
                     Ngưỡng chấp nhận khai báo ở lô dung dịch chứng, mỗi mức một dòng: Level 1 và Level 2 của cùng số lô là hai dòng.
                   </Typography.Paragraph>
+                  {unassigned ? (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      style={{ marginBottom: 12 }}
+                      title="Có lô chưa gán khoa: các khoa không thấy và không chọn được. Bấm Sửa để chọn khoa dùng lô, hoặc ngưng sử dụng."
+                    />
+                  ) : null}
                   <Table rowKey="id" columns={lotColumns} dataSource={catalog.data?.lots} loading={catalog.isPending} pagination={false} scroll={{ x: 'max-content' }} />
                 </>
               ),
@@ -323,8 +354,8 @@ export function QcCatalogPage() {
           ]}
         />
       </Card>
-      {meter !== undefined ? <MeterModal meter={meter} onClose={() => setMeter(undefined)} /> : null}
-      {lot ? <LotModal lot={lot.lot} kind={lot.kind} onClose={() => setLot(null)} /> : null}
+      {meter !== undefined ? <MeterModal meter={meter} departments={departments} onClose={() => setMeter(undefined)} /> : null}
+      {lot ? <LotModal lot={lot.lot} kind={lot.kind} departments={departments} onClose={() => setLot(null)} /> : null}
     </>
   )
 }

@@ -3,7 +3,7 @@ using Consent.Domain.Common;
 namespace Consent.Domain.QualityControl;
 
 /// <summary>
-/// Máy đo đường huyết tại giường của một khoa (quyết định 57), Khoa HSH khai báo. Mỗi máy có một sổ nội kiểm mỗi tháng. Không xóa
+/// Máy đo đường huyết tại giường của một khoa (quyết định 57), khoa hoặc Khoa HSH khai báo. Mỗi máy có một sổ nội kiểm mỗi tháng. Không xóa
 /// máy: máy hỏng hoặc thu hồi thì ngưng sử dụng (sổ cũ vẫn còn); chuyển máy sang khoa khác thì khoa mới mở sổ mới.
 /// </summary>
 public sealed class QcMeter : Entity, IAuditableEntity

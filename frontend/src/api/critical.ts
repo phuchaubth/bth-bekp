@@ -459,6 +459,13 @@ export interface CriticalLogbookView {
 
 const base = '/api/v1/critical-results'
 
+/**
+ * Hạn chờ của các lượt tự cập nhật (quyết định 139): một lượt bị treo (Wi-Fi chập chờn, điện thoại vừa mở khóa) thì bỏ, lượt sau
+ * hỏi lại. Không có hạn chờ thì mọi lượt sau đứng đợi theo lượt bị treo, trang không hiện hồ sơ mới.
+ */
+const LIVE_TIMEOUT_MS = 20_000
+const REPORT_TIMEOUT_MS = 60_000
+
 export const criticalApi = {
   settings: (signal?: AbortSignal) => apiRequest<CriticalSettings>(`${base}/settings`, { signal }),
   updateSettings: (values: CriticalSettingsValues) => apiRequest<CriticalSettings>(`${base}/settings`, { method: 'PUT', body: values }),
@@ -467,9 +474,12 @@ export const criticalApi = {
   updateTest: (id: string, input: SaveCriticalTestInput) => apiRequest<CriticalTest>(`${base}/tests/${id}`, { method: 'PUT', body: input }),
   lookupPatient: (code: string) => apiRequest<CriticalPatientLookup>(`${base}/patient?code=${encodeURIComponent(code)}`),
   sent: (departmentId: string | undefined, signal?: AbortSignal) =>
-    apiRequest<CriticalResultList>(`${base}/sent${departmentId ? `?departmentId=${departmentId}` : ''}`, { signal }),
+    apiRequest<CriticalResultList>(`${base}/sent${departmentId ? `?departmentId=${departmentId}` : ''}`, { signal, timeoutMs: LIVE_TIMEOUT_MS }),
   received: (departmentId: string | undefined, signal?: AbortSignal) =>
-    apiRequest<CriticalResultList>(`${base}/received${departmentId ? `?departmentId=${departmentId}` : ''}`, { signal }),
+    apiRequest<CriticalResultList>(`${base}/received${departmentId ? `?departmentId=${departmentId}` : ''}`, {
+      signal,
+      timeoutMs: LIVE_TIMEOUT_MS,
+    }),
   /**
    * Cảnh báo của tài khoản (dải đỏ, màn hình theo dõi). Màn hình theo dõi (quyết định 66): `departmentId` là một khoa,
    * `allDepartments` là mọi khoa (QLCL, tài khoản xem mọi khoa); bỏ trống là các khoa của mình.
@@ -480,19 +490,22 @@ export const criticalApi = {
       : view.allDepartments
         ? '?allDepartments=true'
         : ''
-    return apiRequest<CriticalAlerts>(`${base}/alerts${query}`, { signal })
+    return apiRequest<CriticalAlerts>(`${base}/alerts${query}`, { signal, timeoutMs: LIVE_TIMEOUT_MS })
   },
   /** departmentId: dashboard của một khoa (quyết định 64), bỏ trống là toàn viện. */
   dashboard: (month: string, period: 'month' | 'quarter', departmentId: string | undefined, signal?: AbortSignal) =>
     apiRequest<CriticalDashboard>(
       `${base}/dashboard?month=${month}&period=${period}${departmentId ? `&departmentId=${encodeURIComponent(departmentId)}` : ''}`,
-      { signal },
+      { signal, timeoutMs: REPORT_TIMEOUT_MS },
     ),
   logbook: (form: CriticalLogbookForm, departmentId: string, month: string, signal?: AbortSignal) =>
-    apiRequest<CriticalLogbookView>(`${base}/logbook?form=${form}&departmentId=${departmentId}&month=${month}`, { signal }),
+    apiRequest<CriticalLogbookView>(`${base}/logbook?form=${form}&departmentId=${departmentId}&month=${month}`, {
+      signal,
+      timeoutMs: REPORT_TIMEOUT_MS,
+    }),
   logbookPdf: (form: CriticalLogbookForm, departmentId: string, month: string) =>
     apiBlob(`${base}/logbook/pdf?form=${form}&departmentId=${departmentId}&month=${month}`),
-  get: (id: string, signal?: AbortSignal) => apiRequest<CriticalResult>(`${base}/${id}`, { signal }),
+  get: (id: string, signal?: AbortSignal) => apiRequest<CriticalResult>(`${base}/${id}`, { signal, timeoutMs: LIVE_TIMEOUT_MS }),
   create: (input: CreateCriticalResultInput) => apiRequest<CriticalResult>(base, { method: 'POST', body: input }),
   notify: (id: string, input: CriticalNotificationInput | CriticalAppNotificationInput) =>
     apiRequest<CriticalResult>(`${base}/${id}/notifications`, { method: 'POST', body: input }),
@@ -536,21 +549,36 @@ export function useCriticalTests(enabled = true) {
   return useQuery({ queryKey: criticalKeys.tests, queryFn: ({ signal }) => criticalApi.tests(signal), enabled })
 }
 
-/** Bàn làm việc tự làm mới theo chu kỳ cấu hình (mặc định 15 giây). */
-export function useCriticalSent(departmentId: string | undefined, pollSeconds: number) {
+/**
+ * Tự cập nhật (quyết định 139): số giây mỗi lần, hoặc false khi người dùng tắt trên trang. Đang bật thì mở lại màn hình (mở khóa
+ * điện thoại, quay lại thẻ trình duyệt) là tải ngay, không chờ hết chu kỳ. networkMode "always": mạng nội bộ không có Internet, có
+ * thiết bị báo "ngoại tuyến" dù vẫn tới được máy chủ.
+ */
+export type PollSeconds = number | false
+
+const liveOptions = (pollSeconds: PollSeconds) => ({
+  refetchInterval: pollSeconds === false ? (false as const) : pollSeconds * 1000,
+  refetchOnWindowFocus: pollSeconds === false ? (false as const) : ('always' as const),
+  networkMode: 'always' as const,
+})
+
+/** Bàn làm việc tự làm mới theo chu kỳ cấu hình (mặc định 15 giây); mở trang là tải số mới, không dùng lại số cũ. */
+export function useCriticalSent(departmentId: string | undefined, pollSeconds: PollSeconds) {
   return useQuery({
     queryKey: criticalKeys.sent(departmentId),
     queryFn: ({ signal }) => criticalApi.sent(departmentId, signal),
-    refetchInterval: pollSeconds * 1000,
+    ...liveOptions(pollSeconds),
+    staleTime: 0,
     placeholderData: keepPreviousData,
   })
 }
 
-export function useCriticalReceived(departmentId: string | undefined, pollSeconds: number) {
+export function useCriticalReceived(departmentId: string | undefined, pollSeconds: PollSeconds) {
   return useQuery({
     queryKey: criticalKeys.received(departmentId),
     queryFn: ({ signal }) => criticalApi.received(departmentId, signal),
-    refetchInterval: pollSeconds * 1000,
+    ...liveOptions(pollSeconds),
+    staleTime: 0,
     placeholderData: keepPreviousData,
   })
 }
@@ -574,6 +602,8 @@ export function useCriticalAlerts(enabled: boolean, view: CriticalAlertsView = {
     enabled,
     refetchInterval: (query) => (query.state.data?.settings.pollSeconds ?? 15) * 1000,
     refetchIntervalInBackground: true,
+    refetchOnWindowFocus: 'always',
+    networkMode: 'always',
     retry: false,
   })
 }
@@ -582,24 +612,26 @@ export function useCriticalResult(id: string, pollSeconds = 15) {
   return useQuery({
     queryKey: criticalKeys.detail(id),
     queryFn: ({ signal }) => criticalApi.get(id, signal),
-    refetchInterval: pollSeconds * 1000,
+    ...liveOptions(pollSeconds),
   })
 }
 
 /** Dashboard toàn viện, hoặc của một khoa khi có departmentId (quyết định 64); tài khoản của khoa không tải toàn viện (65). */
-export function useCriticalDashboard(month: string, period: 'month' | 'quarter', departmentId?: string, enabled = true) {
+export function useCriticalDashboard(month: string, period: 'month' | 'quarter', departmentId?: string, enabled = true, pollSeconds: PollSeconds = false) {
   return useQuery({
     queryKey: criticalKeys.dashboard(month, period, departmentId),
     queryFn: ({ signal }) => criticalApi.dashboard(month, period, departmentId, signal),
+    ...liveOptions(pollSeconds),
     placeholderData: keepPreviousData,
     enabled,
   })
 }
 
-export function useCriticalLogbook(form: CriticalLogbookForm, departmentId: string | undefined, month: string) {
+export function useCriticalLogbook(form: CriticalLogbookForm, departmentId: string | undefined, month: string, pollSeconds: PollSeconds = false) {
   return useQuery({
     queryKey: criticalKeys.logbook(form, departmentId ?? '', month),
     queryFn: ({ signal }) => criticalApi.logbook(form, departmentId!, month, signal),
+    ...liveOptions(pollSeconds),
     enabled: Boolean(departmentId),
     placeholderData: keepPreviousData,
   })

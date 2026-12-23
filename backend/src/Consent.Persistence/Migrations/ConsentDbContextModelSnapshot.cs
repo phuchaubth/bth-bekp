@@ -6391,6 +6391,9 @@ namespace Consent.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateOnly>("ExpiryDate")
                         .HasColumnType("date");
 
@@ -6434,7 +6437,7 @@ namespace Consent.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "LotNumber", "Level")
+                    b.HasIndex("DepartmentId", "Kind", "LotNumber", "Level")
                         .IsUnique();
 
                     b.ToTable("QcLots", (string)null);
@@ -8035,6 +8038,14 @@ namespace Consent.Persistence.Migrations
                         .HasForeignKey("BookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Consent.Domain.QualityControl.QcLot", b =>
+                {
+                    b.HasOne("Consent.Domain.Departments.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Consent.Domain.QualityControl.QcMeter", b =>

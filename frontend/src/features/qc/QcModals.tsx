@@ -201,7 +201,7 @@ export function QcRunModal({
                 showIcon
                 style={{ marginBottom: 16 }}
                 title="Danh mục chưa có đủ hai mức dung dịch chứng đang dùng (ví dụ Level 1 và Level 2)."
-                description="Khoa HSH khai báo thêm lô dung dịch chứng của mức còn thiếu ở Nội kiểm → Máy đo và lô vật tư (nút Thêm lô dung dịch chứng), rồi ghi kết quả."
+                description="Người phụ trách danh mục của khoa (hoặc Khoa HSH) khai báo thêm lô của mức còn thiếu ở Nội kiểm → Máy đo và lô vật tư (nút Thêm lô dung dịch chứng), rồi ghi kết quả."
               />
             ) : null}
             {(

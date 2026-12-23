@@ -76,20 +76,26 @@ public sealed class QualityControlDashboardTests
         Assert.Equal(type, result.Error!.Type);
     }
 
-    /// <summary>Khoa HSH khai báo (ngày <paramref name="declaredOn"/>) một máy của khoa Nội A và ba lô dùng chung.</summary>
+    /// <summary>Khoa HSH khai báo (ngày <paramref name="declaredOn"/>) một máy và ba lô của khoa Nội A.</summary>
     private async Task<QcMeterDto> CatalogAsync(DateOnly declaredOn)
     {
         At(declaredOn);
         ActAs(_labStaff);
         var meter = Ok(await Catalog.CreateMeterAsync(new SaveQcMeterRequest(_wardA.Id, "Máy đo (giả lập)", "GL-0001", null), CancellationToken.None));
-        _strip = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử A (giả lập)", "QT-01", Expiry, null, null, null, null, null), CancellationToken.None));
-        _level1 = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
-        _level2 = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
+        await LotsAsync(_wardA.Id);
         _ctx.Clock.UtcNow = Now;
         return meter;
+    }
+
+    /// <summary>Ba lô của một khoa, dùng cho các kết quả ghi sau đó (<see cref="RecordAsync"/>).</summary>
+    private async Task LotsAsync(Guid departmentId)
+    {
+        _strip = Ok(await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(departmentId, QcLotKind.TestStrip, "Que thử A (giả lập)", "QT-01", Expiry, null, null, null, null, null), CancellationToken.None));
+        _level1 = Ok(await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(departmentId, QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
+        _level2 = Ok(await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(departmentId, QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
     }
 
     private async Task<QcMeterDto> MeterAsync(Guid departmentId, string serialNumber, DateOnly declaredOn)
@@ -292,6 +298,9 @@ public sealed class QualityControlDashboardTests
         Assert.Equal((3, 3, 0), (movedRow.Figures.RequiredDays, movedRow.Figures.RecordedDays, movedRow.Figures.MissingDays));
         Assert.Equal((10, 0), (wardA.Meters.Single(m => m.MeterId == meterA.Id).Figures.RequiredDays, wardA.Meters.Single(m => m.MeterId == meterA.Id).Figures.RecordedDays));
 
+        // Khoa Ngoại B dùng lô của mình (cùng số lô với khoa Nội A).
+        await LotsAsync(_wardB.Id);
+
         // Khoa Ngoại B mở sổ, ghi từ ngày 6 cho máy nhận về; ghi bù ngày 2 cho máy mới (trước ngày khai báo, ghi muộn).
         ActAs(_nurseB);
         var movedIn = await OpenAsync(moved, "2026-11");
@@ -412,23 +421,23 @@ public sealed class QualityControlDashboardTests
     }
 
     [Fact]
-    public async Task LotAlerts_ExpiredOrWithinThirtyDays_WithTheDepartmentsUsingThem_AndUsableLevels()
+    public async Task LotAlerts_ExpiredOrWithinThirtyDays_OfTheVisibleDepartments_AndLotShortages()
     {
         var meter = await CatalogAsync(new DateOnly(2026, 10, 1));
         At(new DateOnly(2026, 10, 1));
         ActAs(_labStaff);
         var soon = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng B", "DC-B1", Nov(20), 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Dung dịch chứng B", "DC-B1", Nov(20), 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
         var expired = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng B", "DC-B3", Nov(5), 3, 200, 300, QcUnit.MgPerDl, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Dung dịch chứng B", "DC-B3", Nov(5), 3, 200, 300, QcUnit.MgPerDl, null), CancellationToken.None));
         var boundary = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử B", "QT-B1", Today.AddDays(30), null, null, null, null, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử B", "QT-B1", Today.AddDays(30), null, null, null, null, null), CancellationToken.None));
         Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử B", "QT-B2", Today.AddDays(31), null, null, null, null, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử B", "QT-B2", Today.AddDays(31), null, null, null, null, null), CancellationToken.None));
         var stopped = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử C", "QT-C1", Nov(15), null, null, null, null, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử C", "QT-C1", Nov(15), null, null, null, null, null), CancellationToken.None));
         Ok(await Catalog.UpdateLotAsync(
-            stopped.Id, new SaveQcLotRequest(null, "Que thử C", "QT-C1", Nov(15), null, null, null, null, false), CancellationToken.None));
+            stopped.Id, new SaveQcLotRequest(_wardA.Id, null, "Que thử C", "QT-C1", Nov(15), null, null, null, null, false), CancellationToken.None));
         _ctx.Clock.UtcNow = Now;
 
         // Khoa Nội A đang dùng lô DC-B1 cho mức 1.
@@ -443,18 +452,20 @@ public sealed class QualityControlDashboardTests
         Assert.Equal(
             (QcLotKind.ControlSolution, "DC-B3", (int?)3, Nov(5)),
             (alerts.Lots[0].Kind, alerts.Lots[0].LotNumber, alerts.Lots[0].Level, alerts.Lots[0].ExpiryDate));
-        Assert.Empty(alerts.Lots[0].UsedBy);
-        Assert.Equal(["Khoa Nội A (giả lập)"], alerts.Lots[1].UsedBy);
-        Assert.Empty(alerts.Lots[2].UsedBy);
+        Assert.All(alerts.Lots, l => Assert.Equal("Khoa Nội A (giả lập)", l.DepartmentName));
 
-        // Còn hạn, đang dùng: dung dịch chứng mức 1 và 2 (lô mức 3 đã hết hạn), 3 lô que thử (lô ngưng sử dụng không tính).
-        Assert.Equal([1, 2], alerts.ControlLevels);
-        Assert.Equal(3, alerts.StripLots);
+        // Khoa Nội A còn đủ hai mức và que thử còn hạn: không thiếu lô.
+        Assert.Empty(alerts.LotShortages);
 
-        // Khoa khác cũng thấy cảnh báo lô (lô dùng chung) nhưng không thấy khoa nào đang dùng ngoài khoa mình.
+        // Khoa khác không thấy lô của khoa Nội A; khoa có máy mà chưa khai báo lô nào thì được nhắc.
+        var meterB = await MeterAsync(_wardB.Id, "GL-0002", new DateOnly(2026, 10, 1));
         ActAs(_nurseB);
         var other = (await GetAsync()).Alerts;
-        Assert.Equal(3, other.Lots.Count);
-        Assert.All(other.Lots, l => Assert.Empty(l.UsedBy));
+        Assert.Empty(other.Lots);
+        var shortage = Assert.Single(other.LotShortages);
+        Assert.Equal((meterB.DepartmentId, 0, 0), (shortage.DepartmentId, shortage.ControlLevels.Count, shortage.StripLots));
+
+        ActAs(_labStaff);
+        Assert.Equal([_wardB.Id], (await GetAsync()).Alerts.LotShortages.Select(l => l.DepartmentId));
     }
 }

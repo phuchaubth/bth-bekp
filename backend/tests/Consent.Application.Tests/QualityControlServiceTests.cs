@@ -75,11 +75,11 @@ public sealed class QualityControlServiceTests
         ActAs(_labStaff);
         var meter = Ok(await Catalog.CreateMeterAsync(new SaveQcMeterRequest(_wardA.Id, "Máy đo A (giả lập)", "GL-0001", null), CancellationToken.None));
         var strip = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử A (giả lập)", "QT-01", Expiry, null, null, null, null, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử A (giả lập)", "QT-01", Expiry, null, null, null, null, null), CancellationToken.None));
         var level1 = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, null), CancellationToken.None));
         var level2 = Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
         return (meter, strip, level1, level2);
     }
 
@@ -104,25 +104,89 @@ public sealed class QualityControlServiceTests
         Assert.Equal(["departmentId", "model", "serialNumber"], missing.Error!.FieldErrors!.Keys.Order(StringComparer.Ordinal));
 
         var badControl = await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "DC", "DC-09", null, 4, 70, 40, null, null), CancellationToken.None);
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "DC", "DC-09", null, 4, 70, 40, null, null), CancellationToken.None);
         Assert.Equal(["expiryDate", "level", "rangeHigh", "unit"], badControl.Error!.FieldErrors!.Keys.Order(StringComparer.Ordinal));
         Fails(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.TestStrip, "Que thử", "qt-01", Expiry, null, null, null, null, null), CancellationToken.None), ErrorType.Validation);
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử", "qt-01", Expiry, null, null, null, null, null), CancellationToken.None), ErrorType.Validation);
         // Cùng số lô nhưng mức khác là lô khác.
         Ok(await Catalog.CreateLotAsync(
-            new SaveQcLotRequest(QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Dung dịch chứng A", "DC-01", Expiry, 2, 100, 140, QcUnit.MgPerDl, null), CancellationToken.None));
 
         Fails(await Catalog.UpdateLotAsync(
-            strip.Id, new SaveQcLotRequest(QcLotKind.ControlSolution, "Que thử", "QT-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, true), CancellationToken.None),
+            strip.Id, new SaveQcLotRequest(_wardA.Id, QcLotKind.ControlSolution, "Que thử", "QT-01", Expiry, 1, 40, 70, QcUnit.MgPerDl, true), CancellationToken.None),
             ErrorType.Validation);
         var stopped = Ok(await Catalog.UpdateLotAsync(
-            level1.Id, new SaveQcLotRequest(null, "Dung dịch chứng A", "DC-01", Expiry, 1, 45, 75, QcUnit.MgPerDl, false), CancellationToken.None));
+            level1.Id, new SaveQcLotRequest(_wardA.Id, null, "Dung dịch chứng A", "DC-01", Expiry, 1, 45, 75, QcUnit.MgPerDl, false), CancellationToken.None));
         Assert.Equal((45m, false), (stopped.RangeLow!.Value, stopped.IsActive));
 
         var catalog = Ok(await Catalog.GetAsync(CancellationToken.None));
         Assert.Single(catalog.Meters);
         Assert.Equal(4, catalog.Lots.Count);
         Assert.Equal(QcLotKind.TestStrip, catalog.Lots[0].Kind);
+    }
+
+    /// <summary>Điều dưỡng được giao thêm quyền khai báo danh mục (quyết định 138).</summary>
+    private void ActAsCatalogManager(User user)
+    {
+        ActAs(user);
+        _ctx.CurrentUser.Permissions.Add(Permissions.QcManage);
+    }
+
+    [Fact]
+    public async Task Catalog_OfAWardManager_OnlyShowsAndChangesTheOwnDepartment()
+    {
+        var (meterA, stripA, _, _) = await CatalogAsync();
+
+        ActAsCatalogManager(_nurseB);
+        var empty = Ok(await Catalog.GetAsync(CancellationToken.None));
+        Assert.Empty(empty.Meters);
+        Assert.Empty(empty.Lots);
+        Assert.False(empty.AllDepartments);
+        Assert.Equal([_wardB.Id], empty.Departments.Select(d => d.Id));
+
+        // Khoa khác khai báo được cùng số lô cho khoa mình; không khai báo hộ, không sửa được của khoa khác.
+        var stripB = Ok(await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(_wardB.Id, QcLotKind.TestStrip, "Que thử A (giả lập)", "QT-01", Expiry, null, null, null, null, null), CancellationToken.None));
+        var meterB = Ok(await Catalog.CreateMeterAsync(new SaveQcMeterRequest(_wardB.Id, "Máy đo B (giả lập)", "GL-0002", null), CancellationToken.None));
+        var foreignLot = await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(_wardA.Id, QcLotKind.TestStrip, "Que thử", "QT-09", Expiry, null, null, null, null, null), CancellationToken.None);
+        Assert.Equal(["departmentId"], foreignLot.Error!.FieldErrors!.Keys);
+        var foreignMeter = await Catalog.CreateMeterAsync(new SaveQcMeterRequest(_wardA.Id, "Máy", "GL-0009", null), CancellationToken.None);
+        Assert.Equal(["departmentId"], foreignMeter.Error!.FieldErrors!.Keys);
+        Fails(await Catalog.UpdateLotAsync(
+            stripA.Id, new SaveQcLotRequest(_wardB.Id, null, "Que thử", "QT-01", Expiry, null, null, null, null, false), CancellationToken.None), ErrorType.NotFound);
+        Fails(await Catalog.UpdateMeterAsync(
+            meterA.Id, new SaveQcMeterRequest(_wardB.Id, "Máy", "GL-0001", true), CancellationToken.None), ErrorType.NotFound);
+        var moved = await Catalog.UpdateMeterAsync(meterB.Id, new SaveQcMeterRequest(_wardA.Id, "Máy đo B", "GL-0002", true), CancellationToken.None);
+        Assert.Equal(["departmentId"], moved.Error!.FieldErrors!.Keys);
+
+        var own = Ok(await Catalog.GetAsync(CancellationToken.None));
+        Assert.Equal([meterB.Id], own.Meters.Select(m => m.Id));
+        Assert.Equal([(stripB.Id, "Khoa Ngoại B (giả lập)")], own.Lots.Select(l => (l.Id, l.DepartmentName!)));
+
+        ActAs(_labStaff);
+        var all = Ok(await Catalog.GetAsync(CancellationToken.None));
+        Assert.True(all.AllDepartments);
+        Assert.Equal((2, 4, 3), (all.Meters.Count, all.Lots.Count, all.Departments.Count));
+
+        // Quyền phạm vi toàn viện cũng thấy mọi khoa.
+        ActAsCatalogManager(_nurseB);
+        _ctx.CurrentUser.Permissions.Add(Permissions.ScopeAllDepartments);
+        Assert.Equal(4, Ok(await Catalog.GetAsync(CancellationToken.None)).Lots.Count);
+    }
+
+    [Fact]
+    public async Task RecordRun_OnlyOffersAndAcceptsLotsOfTheDepartment()
+    {
+        var (meter, strip, level1, level2) = await CatalogAsync();
+        var otherStrip = Ok(await Catalog.CreateLotAsync(
+            new SaveQcLotRequest(_wardB.Id, QcLotKind.TestStrip, "Que thử B (giả lập)", "QT-B", Expiry, null, null, null, null, null), CancellationToken.None));
+
+        ActAs(_nurseA);
+        var book = Ok(await Books.OpenAsync(new OpenQcBookRequest(meter.Id, "2026-11"), CancellationToken.None));
+        Assert.Equal([strip.Id, level1.Id, level2.Id], book.AvailableLots.Select(l => l.Id));
+        Fails(await Books.RecordRunAsync(book.Id, Run(Today, otherStrip, level1, 55, level2, 120), CancellationToken.None), ErrorType.BusinessRule, "của khoa");
+        Ok(await Books.RecordRunAsync(book.Id, Run(Today, strip, level1, 55, level2, 120), CancellationToken.None));
     }
 
     [Fact]
@@ -214,7 +278,7 @@ public sealed class QualityControlServiceTests
 
         // Lô đã ngưng sử dụng: không còn trong danh sách chọn và không gợi ý nữa.
         ActAs(_labStaff);
-        Ok(await Catalog.UpdateLotAsync(level2.Id, new SaveQcLotRequest(null, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, false), CancellationToken.None));
+        Ok(await Catalog.UpdateLotAsync(level2.Id, new SaveQcLotRequest(_wardA.Id, null, "Dung dịch chứng A", "DC-02", Expiry, 2, 100, 140, QcUnit.MgPerDl, false), CancellationToken.None));
         ActAs(_nurseA);
         var after = Ok(await Books.GetAsync(book.Id, CancellationToken.None));
         Assert.Equal(2, after.AvailableLots.Count);

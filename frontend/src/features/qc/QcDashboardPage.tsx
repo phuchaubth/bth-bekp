@@ -11,6 +11,7 @@ import {
   type QcDashboardFigures,
   type QcDashboardLotAlert,
   type QcDashboardMeter,
+  type QcDashboardLotShortage,
   type QcDashboardPendingBook,
 } from '../../api/qc'
 import { useAuth } from '../../auth/authContext'
@@ -202,7 +203,16 @@ function lotText(lot: QcDashboardLotAlert) {
         ? `hết hạn hôm nay (${date})`
         : `hết hạn ngày ${date}, còn ${lot.daysLeft} ngày`
   const name = `Lô ${KIND_NAMES[lot.kind]} ${lot.lotNumber} (${lot.productName}${lot.level === null ? '' : `, Level ${lot.level}`})`
-  return `${name}: ${expiry}.${lot.usedBy.length > 0 ? ` Đang dùng ở: ${lot.usedBy.join(', ')}.` : ''}`
+  return `${name}: ${expiry}.${lot.departmentName ? ` Khoa: ${lot.departmentName}.` : ' Lô chưa gán khoa.'}`
+}
+
+/** Khoa ghi kết quả cần một lô que thử và hai mức dung dịch chứng còn hạn. */
+function shortageText({ controlLevels, stripLots }: QcDashboardLotShortage) {
+  const missing: string[] = []
+  if (controlLevels.length === 0) missing.push('không còn lô dung dịch chứng')
+  else if (controlLevels.length < 2) missing.push(`chỉ còn dung dịch chứng Level ${controlLevels.join(', ')}`)
+  if (stripLots === 0) missing.push('không còn lô que thử')
+  return missing.join('; ')
 }
 
 function pendingText(book: QcDashboardPendingBook) {
@@ -232,18 +242,16 @@ function AlertsCard({ data, canUseBooks }: { data: QcDashboard; canUseBooks: boo
   const alerts = data.alerts
   const current = monthLabel(alerts.currentMonth)
   const items: { key: string; content: ReactNode }[] = alerts.lots.map((lot) => ({ key: lot.lotId, content: lotText(lot) }))
-  if (alerts.controlLevels.length < 2) {
+  if (alerts.lotShortages.length > 0) {
     items.push({
-      key: 'levels',
-      content: `${
-        alerts.controlLevels.length === 0
-          ? 'Danh mục không còn lô dung dịch chứng nào còn hạn'
-          : `Danh mục chỉ còn dung dịch chứng Level ${alerts.controlLevels.join(', ')} còn hạn`
-      }: khoa không ghi được kết quả hai mức. Khoa HSH thêm lô ở mục Máy đo và lô vật tư.`,
+      key: 'shortages',
+      content: (
+        <>
+          {alerts.lotShortages.length} khoa thiếu lô còn hạn, chưa ghi được kết quả (thêm lô ở mục Máy đo và lô vật tư):
+          <Listed items={alerts.lotShortages} unit="khoa" render={(s) => `${s.departmentName}: ${shortageText(s)}`} />
+        </>
+      ),
     })
-  }
-  if (alerts.stripLots === 0) {
-    items.push({ key: 'strips', content: 'Danh mục không còn lô que thử nào còn hạn: khoa không ghi được kết quả.' })
   }
   if (alerts.metersWithoutBook.length > 0) {
     items.push({
@@ -538,7 +546,7 @@ function DepartmentTable({ data }: { data: QcDashboard }) {
         columns={columns}
         expandable={{ defaultExpandAllRows: rows.length <= 3 }}
         scroll={{ x: 1240 }}
-        locale={{ emptyText: 'Tháng này chưa có máy đo nào. Khoa HSH khai báo máy đo ở mục "Máy đo và lô vật tư".' }}
+        locale={{ emptyText: 'Tháng này chưa có máy đo nào. Khai báo máy đo ở mục "Máy đo và lô vật tư".' }}
       />
     </Card>
   )

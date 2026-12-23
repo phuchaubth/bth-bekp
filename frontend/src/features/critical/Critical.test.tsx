@@ -1873,3 +1873,90 @@ describe('Kết quả nguy cấp: menu', () => {
     expect(critical([Permissions.CriticalDisplay])).toBeUndefined()
   })
 })
+
+describe('Tự cập nhật các trang kết quả nguy cấp (quyết định 139)', () => {
+  const first = () => record({ patientName: 'Người Bệnh Cũ' })
+  const second = () => record({ id: 'kq-moi', number: 'KQNC-2026-000099', patientName: 'Người Bệnh Mới' })
+  const received = (...items: CriticalResult[]) => ({ serverTimeUtc: now.toISOString(), items })
+
+  const withTimers = async (run: (user: ReturnType<typeof userEvent.setup>) => Promise<void>) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await run(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('đang bật: hồ sơ mới tự hiện sau một chu kỳ, không bấm gì', { timeout: 30_000 }, () =>
+    withTimers(async () => {
+      let items = [first()]
+      mockApi({ ...common(nurseSession()), [`GET ${base}/received`]: () => received(...items) })
+      renderApp('/ket-qua-nguy-cap/khoa-nhan')
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Cũ' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Tự cập nhật' })).toBeChecked()
+      expect(screen.getByText('Tự cập nhật mỗi 15 giây')).toBeInTheDocument()
+      items = [first(), second()]
+      await vi.advanceTimersByTimeAsync(16_000)
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Mới' })).toBeInTheDocument()
+    }))
+
+  it('một lượt tải bị treo thì bỏ sau hạn chờ, lượt sau vẫn hiện hồ sơ mới', { timeout: 30_000 }, () =>
+    withTimers(async () => {
+      let hang = false
+      let items = [first()]
+      mockApi({
+        ...common(nurseSession()),
+        [`GET ${base}/received`]: () => (hang ? new Promise<never>(() => {}) : received(...items)),
+      })
+      renderApp('/ket-qua-nguy-cap/khoa-nhan')
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Cũ' })).toBeInTheDocument()
+      hang = true
+      items = [first(), second()]
+      await vi.advanceTimersByTimeAsync(16_000)
+      hang = false
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Mới' })).toBeInTheDocument()
+    }))
+
+  it('tắt trên giao diện: không tự tải, vẫn báo có kết quả mới để bấm tải; máy nhớ lựa chọn; bật lại thì tải ngay', { timeout: 30_000 }, () =>
+    withTimers(async (user) => {
+      let items = [first()]
+      let waiting = [alertItem()]
+      const { calls } = mockApi({
+        ...common(nurseSession()),
+        [`GET ${base}/received`]: () => received(...items),
+        [`GET ${base}/alerts`]: () => alerts({ awaitingAcknowledgement: waiting }),
+      })
+      const count = () => calls.filter((c) => c.path === `${base}/received`).length
+      renderApp('/ket-qua-nguy-cap/khoa-nhan')
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Cũ' })).toBeInTheDocument()
+      await user.click(screen.getByRole('switch', { name: 'Tự cập nhật' }))
+      expect(screen.getByText('Đã tắt tự cập nhật')).toBeInTheDocument()
+      expect(window.localStorage.getItem('critical.autoRefreshOff')).toBe('1')
+
+      const before = count()
+      items = [first(), second()]
+      waiting = [alertItem(), alertItem({ id: 'kq-moi', patientName: 'Người Bệnh Mới' })]
+      await vi.advanceTimersByTimeAsync(35_000)
+      expect(count()).toBe(before)
+      expect(screen.queryByRole('article', { name: 'Người Bệnh Mới' })).not.toBeInTheDocument()
+      // Dải cảnh báo không phụ thuộc công tắc.
+      expect(screen.getByRole('region', { name: 'Cảnh báo kết quả nguy cấp' })).toHaveTextContent('2 kết quả nguy cấp chờ khoa xác nhận')
+      expect(screen.getByText('Có 1 kết quả nguy cấp mới chưa hiện trong danh sách.')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('switch', { name: 'Tự cập nhật' }))
+      expect(await screen.findByRole('article', { name: 'Người Bệnh Mới' })).toBeInTheDocument()
+      expect(window.localStorage.getItem('critical.autoRefreshOff')).toBeNull()
+    }))
+
+  it('quay lại màn hình (mở khóa điện thoại) thì tải ngay, không chờ hết chu kỳ', { timeout: 30_000 }, async () => {
+    let items = [first()]
+    mockApi({ ...common(nurseSession()), [`GET ${base}/received`]: () => received(...items) })
+    renderApp('/ket-qua-nguy-cap/khoa-nhan')
+    expect(await screen.findByRole('article', { name: 'Người Bệnh Cũ' })).toBeInTheDocument()
+    items = [first(), second()]
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('article', { name: 'Người Bệnh Mới' })).toBeInTheDocument()
+  })
+})

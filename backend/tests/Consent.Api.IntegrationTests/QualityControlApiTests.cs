@@ -65,30 +65,31 @@ public sealed class QualityControlApiTests(SqlServerFixture sql) : IAsyncLifetim
         var reception = (await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword)).AccessToken!;
         var admin = await _client.LoginAsAdministratorAsync();
 
-        // Danh mục: chỉ Khoa HSH (và quản trị). Dữ liệu demo có sẵn một máy của khoa Nội và ba lô.
+        // Danh mục: cần quyền khai báo (Khoa HSH và quản trị thấy mọi khoa). Dữ liệu demo có sẵn một máy của khoa Nội và ba lô.
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/qc/catalog", nurse)).Status);
         var (_, catalog) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/qc/catalog", lab);
         var demoMeter = Assert.Single(catalog.GetProperty("meters").EnumerateArray());
         Assert.Equal("Khoa Nội tổng hợp", demoMeter.GetProperty("departmentName").GetString());
+        var departmentId = demoMeter.GetProperty("departmentId").GetString();
         var expiry = Day(FirstOfLastMonth.AddYears(2));
         var (stripStatus, strip) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", lab, new
         {
-            kind = "TestStrip", productName = "Que thử B (giả lập)", lotNumber = "QT-B-01", expiryDate = expiry,
+            departmentId, kind = "TestStrip", productName = "Que thử B (giả lập)", lotNumber = "QT-B-01", expiryDate = expiry,
         });
         Assert.True(stripStatus == HttpStatusCode.OK, strip.ToString());
         var (_, level1) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", lab, new
         {
-            kind = "ControlSolution", productName = "Dung dịch chứng B (giả lập)", lotNumber = "DC-B-01", expiryDate = expiry,
+            departmentId, kind = "ControlSolution", productName = "Dung dịch chứng B (giả lập)", lotNumber = "DC-B-01", expiryDate = expiry,
             level = 1, rangeLow = 4.0m, rangeHigh = 7.4m, unit = "MmolPerL",
         });
         var (_, level2) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", lab, new
         {
-            kind = "ControlSolution", productName = "Dung dịch chứng B (giả lập)", lotNumber = "DC-B-02", expiryDate = expiry,
+            departmentId, kind = "ControlSolution", productName = "Dung dịch chứng B (giả lập)", lotNumber = "DC-B-02", expiryDate = expiry,
             level = 2, rangeLow = 13.1m, rangeHigh = 19.7m, unit = "MmolPerL",
         });
         var (duplicate, _) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", lab, new
         {
-            kind = "TestStrip", productName = "Que thử B (giả lập)", lotNumber = "QT-B-01", expiryDate = expiry,
+            departmentId, kind = "TestStrip", productName = "Que thử B (giả lập)", lotNumber = "QT-B-01", expiryDate = expiry,
         });
         Assert.Equal(HttpStatusCode.BadRequest, duplicate);
         var stripId = strip.GetProperty("id").GetString()!;
@@ -268,5 +269,47 @@ public sealed class QualityControlApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.False(monitoredMeter.GetProperty("canOpen").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/qc/books/{bookId}", monitor)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/qc/books?month={month}", monitor)).Status);
+    }
+
+    [Fact]
+    public async Task WardGivenTheCatalogPermission_OnlySeesItsOwnMetersAndLots()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var (_, roles) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/roles", admin);
+        var role = roles.EnumerateArray().Single(r => r.GetProperty("code").GetString() == "NURSE");
+        var permissions = role.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!).Append("qc.manage").ToArray();
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _client.SendJsonAsync(HttpMethod.Put, $"/api/v1/roles/{role.GetProperty("id").GetString()}/permissions", admin, new { permissions })).Status);
+        var (created, other) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/departments", admin, new { code = "KKHAC", name = "Khoa khác (giả lập)" });
+        Assert.True(created is HttpStatusCode.OK or HttpStatusCode.Created, other.ToString());
+        var otherId = other.GetProperty("id").GetString();
+        var lab = (await _client.LoginAsync("hsh.demo", TestSettings.DemoPassword)).AccessToken!;
+        var expiry = Day(FirstOfLastMonth.AddYears(2));
+
+        // Cùng số lô với lô demo của khoa Nội nhưng khác khoa: khai báo được.
+        var (lotStatus, lot) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", lab, new
+        {
+            departmentId = otherId, kind = "TestStrip", productName = "Que thử (giả lập)", lotNumber = "QT-DEMO-01", expiryDate = expiry,
+        });
+        Assert.True(lotStatus == HttpStatusCode.OK, lot.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/meters", lab, new { departmentId = otherId, model = "Máy (giả lập)", serialNumber = "GL-KHAC" })).Status);
+
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+        var (_, catalog) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/qc/catalog", nurse);
+        Assert.False(catalog.GetProperty("allDepartments").GetBoolean());
+        var ownId = Assert.Single(catalog.GetProperty("departments").EnumerateArray()).GetProperty("id").GetString();
+        Assert.NotEqual(otherId, ownId);
+        Assert.Equal(ownId, Assert.Single(catalog.GetProperty("meters").EnumerateArray()).GetProperty("departmentId").GetString());
+        Assert.Equal(3, catalog.GetProperty("lots").GetArrayLength());
+        Assert.All(catalog.GetProperty("lots").EnumerateArray(), l => Assert.Equal(ownId, l.GetProperty("departmentId").GetString()));
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendJsonAsync(HttpMethod.Put, $"/api/v1/qc/lots/{lot.GetProperty("id").GetString()}", nurse, new
+        {
+            departmentId = ownId, productName = "Que thử (giả lập)", lotNumber = "QT-X", expiryDate = expiry,
+        })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/qc/lots", nurse, new
+        {
+            departmentId = otherId, kind = "TestStrip", productName = "Que thử (giả lập)", lotNumber = "QT-X", expiryDate = expiry,
+        })).Status);
     }
 }
