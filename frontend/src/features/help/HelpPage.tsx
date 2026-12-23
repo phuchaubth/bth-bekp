@@ -258,8 +258,8 @@ export function HelpPage() {
     <>
       <PageHeader title="Hỗ trợ" />
       <Typography.Paragraph type="secondary">
-        Hướng dẫn sử dụng các tính năng tài khoản của bạn được cấp quyền. Đang ở trang nào, bấm nút <strong>Hướng dẫn</strong> trên
-        thanh trên để mở đúng mục của trang đó.
+        Hướng dẫn sử dụng các tính năng tài khoản của bạn được cấp quyền. Chọn phần ở mục lục hoặc gõ
+        từ khóa vào ô tìm.
       </Typography.Paragraph>
       {forbidden && (
         <Alert

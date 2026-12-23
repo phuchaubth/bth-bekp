@@ -107,14 +107,13 @@ Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyế
 
 Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
 
-Thanh trên của trang có:
+Thanh trên của trang có nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Phiếu đồng thuận / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách.
 
-- bên trái: nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Phiếu đồng thuận / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách;
-- bên phải: nút **Hướng dẫn** mở hướng dẫn đúng mục của trang đang xem (mục 1.7), và nút **Lập phiếu mới**, chỉ có với tài khoản lập được phiếu (trang danh sách phiếu và trang lập phiếu đã có nút riêng).
+Thanh trên không còn nút **Hướng dẫn** và **Lập phiếu mới** (quyết định 140): xem hướng dẫn ở menu **Hỗ trợ** (mục 1.7); lập phiếu ở **Phiếu đồng thuận → Danh sách phiếu**, nút **Lập phiếu**, hoặc trong hồ sơ người bệnh. Một số hình trong hướng dẫn chụp ở bản trước nên còn thấy hai nút này.
 
 ![Menu bên trái của quản trị hệ thống, đang ở trang Mẫu phiếu](huong-dan-su-dung/03-menu-ben-trai.png)
 
-*Hình 1.3. Menu bên trái: nhóm **Phiếu đồng thuận** tự mở, mục **Mẫu phiếu** đang xem có nền xanh ngọc. Thanh trên có đường dẫn vị trí và nút **Lập phiếu mới**.*
+*Hình 1.3. Menu bên trái: nhóm **Phiếu đồng thuận** tự mở, mục **Mẫu phiếu** đang xem có nền xanh ngọc. Thanh trên có đường dẫn vị trí.*
 
 Cần màn hình rộng hơn (bảng nhiều cột) thì bấm nút thu gọn menu ở góc trái thanh trên: menu chỉ còn một cột biểu tượng. Di chuột vào biểu tượng để xem tên; di chuột vào biểu tượng của nhóm thì các mục con hiện bên cạnh. Bấm nút lần nữa để mở rộng menu. Máy nhớ lựa chọn này cho lần mở sau (riêng từng máy, từng trình duyệt).
 
@@ -156,7 +155,7 @@ Có việc cần chú ý thì mục menu có **số màu đỏ** bên phải: **
 
 Quản trị hệ thống có thể đổi quyền của từng vai trò (mục 8.3), nên menu của bạn có thể khác bảng trên.
 
-Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở menu**) ở góc trên bên trái. Bấm nút để mở menu (cùng kiểu xanh đậm, tài khoản và **Đăng xuất** ở cuối); chọn một mục thì menu tự đóng. Nút **Lập phiếu mới** trên thanh trên chỉ còn dấu +.
+Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở menu**) ở góc trên bên trái. Bấm nút để mở menu (cùng kiểu xanh đậm, tài khoản và **Đăng xuất** ở cuối); chọn một mục thì menu tự đóng.
 
 <img src="huong-dan-su-dung/05-menu-dien-thoai.png" alt="Menu trên điện thoại" width="300">
 
@@ -234,10 +233,7 @@ Máy dùng chung (ví dụ điện thoại ký phiếu của khoa): đăng xuấ
 
 ### 1.7. Hỗ trợ: hướng dẫn sử dụng ngay trong phần mềm
 
-Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu riêng (quyết định 79). Có hai cách mở:
-
-- **Nút Hướng dẫn** ở góc phải thanh trên (có ở mọi trang): mở hướng dẫn **đúng mục của trang đang xem**, ở một thẻ mới của trình duyệt. Trang đang làm vẫn giữ nguyên ở thẻ cũ, dữ liệu đang nhập không mất. Xem xong thì đóng thẻ hướng dẫn. Trên điện thoại, nút chỉ có biểu tượng dấu hỏi tròn, cạnh nút lập phiếu.
-- **Menu Hỗ trợ** (cuối menu, dưới nhãn **HỆ THỐNG**): mở trang Hỗ trợ từ đầu (phần giới thiệu và mục lục).
+Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu riêng (quyết định 79). Bấm menu **Hỗ trợ** (cuối menu, dưới nhãn **HỆ THỐNG**; trên điện thoại bấm ☰ trước) để mở trang Hỗ trợ, rồi chọn phần ở mục lục hoặc gõ từ khóa vào ô tìm. Đang nhập dở ở một trang thì **lưu trước**, hoặc mở phần mềm ở một thẻ khác của trình duyệt để xem hướng dẫn: chuyển trang có thể mất dữ liệu chưa lưu.
 
 Trang Hỗ trợ chỉ hiện **phần, mục hướng dẫn của tính năng tài khoản của bạn được cấp quyền** (quyết định 122), giống menu bên trái:
 
@@ -247,13 +243,9 @@ Trang Hỗ trợ chỉ hiện **phần, mục hướng dẫn của tính năng t
 - Mở địa chỉ một mục của tính năng chưa được cấp quyền (ví dụ đồng nghiệp gửi), trang báo **Bạn chưa được cấp quyền xem mục …** và mở phần giới thiệu.
 - Cần dùng tính năng khác thì nhờ quản trị hệ thống cấp quyền. Quyền mới có hiệu lực khi phiên đăng nhập được làm mới (tối đa 15 phút) hoặc đăng nhập lại; khi đó trang Hỗ trợ hiện thêm hướng dẫn của tính năng đó.
 
-<img src="huong-dan-su-dung/ht-01-nut-huong-dan.png" alt="Nút Hướng dẫn trên thanh trên" width="560">
-
-*Hình 1.9. Nút **Hướng dẫn** ở góc phải thanh trên. Đang ở trang **Danh sách phiếu** thì bấm nút sẽ mở mục 2.14 Danh sách phiếu.*
-
 ![Trang Hỗ trợ mở đúng mục 2.14 Danh sách phiếu](huong-dan-su-dung/ht-02-trang-ho-tro.png)
 
-*Hình 1.10. Trang **Hỗ trợ**: bên trái là ô tìm và mục lục (phần đang xem mở các mục con, mục đang xem có nền xanh nhạt); bên phải là nội dung.*
+*Hình 1.9. Trang **Hỗ trợ**: bên trái là ô tìm và mục lục (phần đang xem mở các mục con, mục đang xem có nền xanh nhạt); bên phải là nội dung.*
 
 Trên trang Hỗ trợ:
 
@@ -264,16 +256,13 @@ Trên trang Hỗ trợ:
 
 <img src="huong-dan-su-dung/ht-03-tim-kiem.png" alt="Kết quả tìm trong hướng dẫn" width="300">
 
-*Hình 1.11. Tìm "ky tren dien thoai" (không dấu): các mục có từ ở tên mục đứng trước, dưới mỗi mục là đoạn chữ trích.*
+*Hình 1.10. Tìm "ky tren dien thoai" (không dấu): các mục có từ ở tên mục đứng trước, dưới mỗi mục là đoạn chữ trích.*
 
 Trên điện thoại, mục lục ở trên, nội dung ở dưới; chọn một phần thì trang tự cuộn xuống nội dung.
 
-<p>
-<img src="huong-dan-su-dung/ht-04-dien-thoai-nut.png" alt="Nút Hướng dẫn trên điện thoại" width="300">
-<img src="huong-dan-su-dung/ht-05-dien-thoai-muc.png" alt="Hướng dẫn mở đúng mục trên điện thoại" width="300">
-</p>
+<img src="huong-dan-su-dung/ht-05-dien-thoai-muc.png" alt="Trang Hỗ trợ trên điện thoại" width="300">
 
-*Hình 1.12. Trên điện thoại: bấm nút **Hướng dẫn** (dấu hỏi tròn) ở trang **Người bệnh** thì mở thẳng mục 2.1 Tìm người bệnh.*
+*Hình 1.11. Trang Hỗ trợ trên điện thoại, đang mở mục 2.1 Tìm người bệnh.*
 
 Lưu ý:
 
@@ -352,7 +341,7 @@ Bệnh viện có thể giới hạn: **nhân viên chỉ dùng được phần 
 
 <img src="huong-dan-su-dung/ta-02-dang-nhap-ngoai-mang.png" alt="Đăng nhập từ ngoài mạng bệnh viện bị từ chối" width="300"> <img src="huong-dan-su-dung/ta-03-ra-ngoai-mang.png" alt="Mang máy ra ngoài mạng bệnh viện" width="300">
 
-*Hình 1.13. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
+*Hình 1.12. Trái: điều dưỡng (giả lập) đăng nhập trên điện thoại dùng 4G. Phải: máy đang dùng bị mang ra ngoài mạng bệnh viện.*
 
 **Xin dùng từ ngoài cho một máy, có thời hạn (quyết định 92).** Người không có vai trò **Truy cập từ ngoài bệnh viện** nhưng cần dùng từ ngoài một đợt (trực từ xa, đi công tác) gửi yêu cầu ngay trên trang đăng nhập:
 
@@ -363,7 +352,7 @@ Bệnh viện có thể giới hạn: **nhân viên chỉ dùng được phần 
 
 <img src="huong-dan-su-dung/ta-05-gui-yeu-cau.png" alt="Gửi yêu cầu dùng từ ngoài ở trang đăng nhập" width="300"> <img src="huong-dan-su-dung/ta-06-da-gui-yeu-cau.png" alt="Đã gửi yêu cầu, hiện địa chỉ máy" width="300">
 
-*Hình 1.14. Trái: điều dưỡng (giả lập) gửi yêu cầu trên điện thoại dùng 4G. Phải: phần mềm báo đã gửi kèm địa chỉ máy.*
+*Hình 1.13. Trái: điều dưỡng (giả lập) gửi yêu cầu trên điện thoại dùng 4G. Phải: phần mềm báo đã gửi kèm địa chỉ máy.*
 
 Sau khi quản trị duyệt: **đúng tài khoản của bạn** dùng được trên **đúng địa chỉ máy đã gửi**, tới hết thời hạn quản trị chọn (từ 8 giờ tới 30 ngày). Mạng di động (4G), Wi-Fi nhà riêng có thể đổi địa chỉ: bị chặn lại thì gửi yêu cầu mới. Phần mềm trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai; gửi sai mật khẩu ở đây không làm khóa tài khoản. Địa chỉ được duyệt không thành mạng của bệnh viện: không điểm danh được từ đó. Cần dùng từ ngoài thường xuyên thì đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện**.
 
@@ -4170,7 +4159,7 @@ Mọi lần xem, lập, sửa, ký, mở lại, xóa, in phiếu đều được
 ## 20. Câu hỏi thường gặp
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
-Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
+Bấm **Hỗ trợ** cuối menu, chọn phần ở mục lục hoặc tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.
 
 **Quét mã điểm danh họp báo "Điện thoại này chưa đăng ký điểm danh"?**
 Điểm danh họp dùng chung điện thoại đã đăng ký điểm danh vào/ra: đăng ký ở **Chấm công, nghỉ phép → Điểm danh** (mục 15.5), chờ Phòng TCCB duyệt. Trong lúc chờ, mở **Phòng họp → Điểm danh họp → Hiện mã cá nhân** để thư ký quét.

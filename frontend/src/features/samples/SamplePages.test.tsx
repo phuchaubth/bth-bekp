@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { SampleContext, SampleRegistration, SampleRegistrationListItem, SampleSettings, SampleUnit } from '../../api/sampleRegistrations'
@@ -573,7 +573,7 @@ describe('Gửi mẫu CLS: tài khoản đơn vị gửi mẫu', () => {
     expect(outsideUnitScope(calls)).toEqual([])
   })
 
-  it('Hỗ trợ: chỉ có phần Gửi mẫu cận lâm sàng; nút Hướng dẫn của mọi trang mở trong phần này', async () => {
+  it('Hỗ trợ: chỉ có phần Gửi mẫu cận lâm sàng; menu có mục Hỗ trợ, thanh trên không có nút Hướng dẫn', async () => {
     mockApi(unitRoutes())
     const { router } = renderApp('/ho-tro')
 
@@ -586,10 +586,10 @@ describe('Gửi mẫu CLS: tài khoản đơn vị gửi mẫu', () => {
     // Chỉ có một phần: không có nút sang phần trước, phần sau.
     expect(screen.queryByRole('navigation', { name: 'Phần trước, phần sau' })).not.toBeInTheDocument()
 
-    await router.navigate('/tai-khoan')
-    expect(await screen.findByRole('link', { name: /Hướng dẫn/ })).toHaveAttribute('href', '/ho-tro?muc=18.1')
-    await router.navigate('/gui-mau-cls/phieu/tao-moi')
-    await waitFor(() => expect(screen.getByRole('link', { name: /Hướng dẫn/ })).toHaveAttribute('href', '/ho-tro?muc=18.2'))
+    expect(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByText('Hỗ trợ')).toBeInTheDocument()
+    await act(() => router.navigate('/tai-khoan'))
+    await screen.findByRole('heading', { name: 'Tài khoản của tôi' })
+    expect(screen.queryByRole('link', { name: /Hướng dẫn/ })).not.toBeInTheDocument()
   })
 })
 

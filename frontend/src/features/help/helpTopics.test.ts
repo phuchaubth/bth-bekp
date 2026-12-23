@@ -6,9 +6,10 @@ import { appRoutes } from '../../app/routes'
 import { Permissions } from '../../auth/permissions'
 import { locate, parseGuide } from './guideParser'
 import { permittedGuide } from './helpAccess'
-import { DEFAULT_HELP_TOPIC, HELP_PATH, HELP_TOPICS, SAMPLE_HELP_SECTION, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from './helpTopics'
+import { DEFAULT_HELP_TOPIC, HELP_TOPICS, SAMPLE_HELP_SECTION, helpTopicFor, sampleUnitHelpTopicFor } from '../../test/pageHelpTopics'
+import { HELP_PATH, helpUrl } from './helpTopics'
 
-// Quyết định 79: nút Hướng dẫn trên thanh trên mở đúng mục hướng dẫn của trang đang dùng.
+// Quyết định 79: trang nào cũng có mục hướng dẫn riêng (quyết định 140 bỏ nút Hướng dẫn, vẫn giữ yêu cầu này).
 describe('Trang → mục hướng dẫn', () => {
   it('mọi mục trong bảng đều có trong hướng dẫn sử dụng', () => {
     const guide = parseGuide(markdown)

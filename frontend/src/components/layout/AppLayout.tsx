@@ -1,7 +1,7 @@
-import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, type BreadcrumbProps } from 'antd'
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Link, Outlet, useHref, useLocation, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useDocSummary } from '../../api/documents'
 import { useDutyCounts } from '../../api/duty'
 import { useMeetingCounts } from '../../api/meetings'
@@ -11,9 +11,8 @@ import { DOCUMENT_PERMISSIONS, filterNavItems, navItems, navTrail, type NavItem 
 import { APP_NAME } from '../../app/product'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
-import { Permissions, STAFF_ACCESS, hasAnyPermission, isSampleUnitAccount } from '../../auth/permissions'
+import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
-import { HELP_PATH, helpTopicFor, helpUrl, sampleUnitHelpTopicFor } from '../../features/help/helpTopics'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { DictationButton } from '../dictation/DictationButton'
@@ -27,8 +26,6 @@ const SIDER_WIDTH = 248
 const SIDER_COLLAPSED_WIDTH = 72
 /** Lựa chọn thu gọn menu bên trái, nhớ theo trình duyệt của máy (không phải dữ liệu, mất cũng không sao). */
 export const SIDER_COLLAPSED_KEY = 'menu-trai-thu-gon'
-const CONSENT_LIST_PATH = '/phieu-dong-thuan'
-const CREATE_FORM_PATH = '/phieu-dong-thuan/tao-moi'
 
 /** Nội dung căn giữa, rộng tối đa 1280 px (giống nhau giữa nội dung và chân trang). */
 const CONTAINER: CSSProperties = { maxWidth: 1280, margin: '0 auto', width: '100%', boxSizing: 'border-box' }
@@ -72,8 +69,8 @@ function saveCollapsed(collapsed: boolean) {
 
 /**
  * Bố cục chung (quyết định 73, phương án giao diện 3): menu bên trái nền xanh đậm (máy tính: cột cố định, thu gọn được còn cột
- * biểu tượng; điện thoại, máy tính bảng: nút ☰ mở ngăn kéo), thanh trên trắng có đường dẫn vị trí, nút Hướng dẫn (quyết định 79)
- * và nút Lập phiếu mới. Nội dung căn giữa, rộng tối đa 1280 px.
+ * biểu tượng; điện thoại, máy tính bảng: nút ☰ mở ngăn kéo), thanh trên trắng có đường dẫn vị trí. Quyết định 140: thanh
+ * trên không còn nút Hướng dẫn, Lập phiếu mới (mở từ menu Hỗ trợ và trang Danh sách phiếu). Nội dung căn giữa, rộng tối đa 1280 px.
  */
 export function AppLayout() {
   usePushMessages()
@@ -87,7 +84,7 @@ export function AppLayout() {
   }
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { user, hasPermission } = useAuth()
+  const { hasPermission } = useAuth()
 
   const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
   // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
@@ -134,13 +131,6 @@ export function AppLayout() {
     [meetingCounts, dutyCounts, overtimePending, remotePending, docSummary],
   )
   const trail = navTrail(visibleItems, pathname)
-  // Lập phiếu là việc hằng ngày của khoa: nút luôn ở thanh trên với ai lập được phiếu (trang danh sách phiếu, trang lập phiếu
-  // đã có nút riêng).
-  const showCreate = hasPermission(Permissions.ConsentsCreate) && pathname !== CONSENT_LIST_PATH && pathname !== CREATE_FORM_PATH
-  const compactCreate = screens.sm === false
-  // Quyết định 79: nút Hướng dẫn mở đúng mục hướng dẫn của trang đang dùng, ở thẻ mới để không mất dữ liệu đang nhập.
-  // Tài khoản đơn vị gửi mẫu (quyết định 118) chỉ đọc phần Gửi mẫu cận lâm sàng của hướng dẫn.
-  const helpHref = useHref(helpUrl(isSampleUnitAccount(user?.permissions) ? sampleUnitHelpTopicFor(pathname) : helpTopicFor(pathname)))
 
   const onNavigate = (path: string) => {
     navigate(path)
@@ -204,38 +194,6 @@ export function AppLayout() {
             </Tooltip>
           )}
           {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname, hasPermission(STAFF_ACCESS))} />}
-          <div style={{ flex: '1 1 auto' }} />
-          {pathname !== HELP_PATH && (
-            <Tooltip
-              title={
-                <>
-                  Mở hướng dẫn của trang này
-                  <br />ở thẻ mới
-                </>
-              }
-              placement="bottomRight"
-            >
-              <Button
-                icon={<QuestionCircleOutlined />}
-                href={helpHref}
-                target="_blank"
-                rel="noopener"
-                aria-label={compactCreate ? 'Hướng dẫn' : undefined}
-              >
-                {compactCreate ? null : 'Hướng dẫn'}
-              </Button>
-            </Tooltip>
-          )}
-          {showCreate && (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              aria-label={compactCreate ? 'Lập phiếu mới' : undefined}
-              onClick={() => navigate(CREATE_FORM_PATH)}
-            >
-              {compactCreate ? null : 'Lập phiếu mới'}
-            </Button>
-          )}
         </Header>
         {/* Quyết định 53: tài khoản có quyền bảo trì vẫn làm việc khi đang bảo trì, thấy dải báo này. */}
         <MaintenanceBanner />

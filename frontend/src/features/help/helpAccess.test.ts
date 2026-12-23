@@ -8,7 +8,8 @@ import { Permissions, STAFF_ACCESS, isStaffPermissions } from '../../auth/permis
 import { allPermissions, doctorPermissions } from '../../test/fixtures'
 import { INTRO_SECTION_ID, locate, parseGuide, type Guide, type GuideBlock, type GuideInline } from './guideParser'
 import { HELP_INTRO_ACCESS, HELP_SECTION_ACCESS, HELP_TOPIC_ACCESS, HOSPITAL_ACCOUNT_ACCESS, permittedGuide } from './helpAccess'
-import { HELP_PATH, helpTopicFor, sampleUnitHelpTopicFor } from './helpTopics'
+import { helpTopicFor, sampleUnitHelpTopicFor } from '../../test/pageHelpTopics'
+import { HELP_PATH } from './helpTopics'
 
 // Quyết định 122: trang Hỗ trợ chỉ hiện phần, mục hướng dẫn của tính năng tài khoản được cấp quyền.
 const full = parseGuide(markdown)
@@ -92,7 +93,7 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
     }
   })
 
-  it('ai mở được trang nào thì đọc được mục hướng dẫn của trang đó (nút Hướng dẫn không dẫn tới mục bị chặn)', () => {
+  it('ai mở được trang nào thì đọc được mục hướng dẫn của trang đó', () => {
     const pages = pagesWithPermission()
     expect(pages.length).toBeGreaterThan(40)
     expect(pages.map((page) => page.path)).toEqual(expect.arrayContaining(['/', '/tai-khoan']))
@@ -107,7 +108,7 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
             ]
           : (typeof page.permission === 'string' ? [page.permission] : page.permission).map((permission) => [permission, only(permission)])
       for (const [who, hasPermission] of accounts) {
-        // Tài khoản đơn vị gửi mẫu có nút Hướng dẫn riêng (chỉ mở trong phần Gửi mẫu cận lâm sàng).
+        // Tài khoản đơn vị gửi mẫu chỉ đọc phần Gửi mẫu cận lâm sàng.
         const topic = who === Permissions.SamplesRegister ? sampleUnitHelpTopicFor(page.path) : helpTopicFor(page.path)
         expect(locate(permittedGuide(full, hasPermission), topic), `${page.path} → mục ${topic}, ${who}`).not.toBeNull()
       }

@@ -39,7 +39,7 @@ describe('Trang Hỗ trợ', () => {
     expect(within(toc()).getByRole('link', { name: '1.1. Đăng nhập' })).toHaveAttribute('href', '/ho-tro?muc=1.1')
   })
 
-  it('mở thẳng một mục (nút Hướng dẫn của từng trang): hiện cả phần, đánh dấu mục; ảnh có sẵn kích thước, bấm để xem lớn', { timeout: 20_000 }, async () => {
+  it('mở thẳng một mục (địa chỉ có số mục): hiện cả phần, đánh dấu mục; ảnh có sẵn kích thước, bấm để xem lớn', { timeout: 20_000 }, async () => {
     mockApi(baseRoutes(adminSession()))
     renderApp('/ho-tro?muc=8.8')
 
