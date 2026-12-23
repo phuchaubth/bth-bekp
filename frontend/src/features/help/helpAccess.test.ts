@@ -139,7 +139,7 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
   it('bác sĩ: chỉ các phần của tính năng được dùng; mục quản lý bị bỏ; mục lục giữ đúng số phần; liên kết tới phần bị chặn thành chữ', () => {
     const guide = permittedGuide(full, account(doctorPermissions))
 
-    expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '2', '3', '4', '5', '10', '16', '19'])
+    expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '2', '3', '4', '5', '10', '16', '20'])
     const topics = topicNumbers(guide)
     // Người lập phiếu: lập phiếu thay thế (4.2); người tổ chức, thư ký cuộc họp: sửa, mời thêm như khi tạo (16.2); dùng từ ngoài (1.10).
     expect(topics).toEqual(expect.arrayContaining(['1.1', '1.8', '1.10', '2.2', '2.4', '4.2', '5.1', '5.2', '10.2', '16.1', '16.2', '16.3']))
@@ -155,7 +155,7 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
     // Mục lục ở phần giới thiệu: chỉ còn các phần được đọc, mỗi dòng giữ đúng số phần.
     const intro = guide.sections[0]
     const toc = intro.blocks.find((block): block is Extract<GuideBlock, { kind: 'list' }> => block.kind === 'list' && block.ordered)!
-    expect(toc.numbers).toEqual([1, 2, 3, 4, 5, 10, 16, 19])
+    expect(toc.numbers).toEqual([1, 2, 3, 4, 5, 10, 16, 20])
     expect(toc.items).toHaveLength(8)
 
     // Liên kết còn lại đều mở được; liên kết tới phần, mục bị chặn thành chữ thường (vẫn giữ chữ).
@@ -221,7 +221,7 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
 
   it('tài khoản của bệnh viện chưa có vai trò công việc: đọc phần giới thiệu, phần chung, câu hỏi thường gặp', () => {
     for (const guide of [permittedGuide(full, noRole), permittedGuide(full, account([Permissions.AccessRemote]))]) {
-      expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '19'])
+      expect(sectionNumbers(guide)).toEqual([INTRO_SECTION_ID, '1', '20'])
       expect(locate(guide, '1.5')).not.toBeNull()
       expect(locate(guide, '1.10')).not.toBeNull()
     }

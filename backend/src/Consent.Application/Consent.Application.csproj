@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- Bốn mẫu phiếu thật của bệnh viện (docs/mau-phieu.md), dùng để khởi tạo dữ liệu. -->
     <EmbeddedResource Include="ConsentTemplates\Defaults\*.json" LogicalName="ConsentTemplates.Defaults.%(Filename)%(Extension)" />
+    <!-- Nội dung phiếu sàng lọc và nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137), mỗi phiên bản một file. -->
+    <EmbeddedResource Include="OutpatientAssessments\Definitions\*.json" LogicalName="OutpatientAssessments.Definitions.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentValidation" />

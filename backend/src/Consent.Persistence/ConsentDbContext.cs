@@ -15,6 +15,7 @@ using Consent.Domain.Meetings;
 using Consent.Domain.Notifications;
 using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
+using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.SampleRegistrations;
 using Consent.Domain.Settings;
 using Consent.Domain.Testing;
@@ -86,6 +87,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     /// <summary>Phiếu đăng ký thông tin người bệnh của đơn vị gửi mẫu (quyết định 118).</summary>
     public DbSet<SampleRegistration> SampleRegistrations => Set<SampleRegistration>();
+
+    /// <summary>Phiếu sàng lọc và nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137).</summary>
+    public DbSet<OutpatientAssessment> OutpatientAssessments => Set<OutpatientAssessment>();
 
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
 
@@ -277,9 +281,11 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         NursingDailyReportConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         TestAssignmentConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         SampleRegistrationConfiguration.ConfigureEncryption(modelBuilder, encrypted);
+        OutpatientAssessmentConfiguration.ConfigureEncryption(modelBuilder, encrypted);
         var encryptedBytes = new EncryptedBytesConverter(fieldEncryptor);
         ConsentSignatureConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         UserConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
+        OutpatientAssessmentConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         modelBuilder.HasSequence<long>(ConsentFormNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(CriticalResultNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(AssetNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
@@ -289,6 +295,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         modelBuilder.HasSequence<long>(DisposalNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(LeaveNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(SampleRegistrationNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
+        modelBuilder.HasSequence<long>(OutpatientAssessmentNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         base.OnModelCreating(modelBuilder);
     }
 

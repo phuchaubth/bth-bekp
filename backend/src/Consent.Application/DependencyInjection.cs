@@ -3,6 +3,7 @@ using Consent.Application.Auth;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.CriticalResults;
+using Consent.Application.OutpatientAssessments;
 using Consent.Application.SampleRegistrations;
 using Consent.Application.Departments;
 using Consent.Application.Equipment;
@@ -69,6 +70,7 @@ public static class DependencyInjection
         services.AddScoped<SampleUnitService>();
         services.AddScoped<SampleSettingsService>();
         services.AddScoped<SampleRegistrationService>();
+        services.AddScoped<OutpatientAssessmentService>();
         services.AddScoped<EquipmentSettingsService>();
         services.AddScoped<EquipmentCatalogService>();
         services.AddScoped<AssetService>();

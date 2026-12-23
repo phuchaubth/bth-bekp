@@ -158,6 +158,9 @@ export function DynamicForm({
               )
             }
             if (block.type === 'score') {
+              if (block.visibleWhen && !scores[block.key!]) {
+                return null
+              }
               return <ScoreLine key={key} block={block} score={scores[block.key!]} />
             }
             if (!visible.has(block.key!)) {

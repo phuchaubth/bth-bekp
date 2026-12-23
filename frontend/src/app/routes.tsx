@@ -101,6 +101,9 @@ import {
   RolesPage,
   RoomRequestsPage,
   RoomSchedulePage,
+  AssessmentCreatePage,
+  AssessmentDetailPage,
+  AssessmentsPage,
   SampleRegistrationDetailPage,
   SampleRegistrationFormPage,
   SampleRegistrationsPage,
@@ -121,6 +124,7 @@ import { ASSET_CODE_PATH, ASSET_LABELS_PATH } from '../api/equipment'
 import { EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import { STATION_PATH } from '../features/attendance/punchDevice'
 import { MEETING_CODE_ROUTE, MEETING_SCREEN_PATH } from '../features/meetings/meetingCheckIn'
+import { ASSESSMENT_CREATE_PATH, ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../features/assessments/assessmentAccess'
 import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_RECEIVE_PATH, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
@@ -131,6 +135,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/xuat-du-lieu': <ExportsPage />,
   '/xuat-pdf': <PdfExportPage />,
   '/bao-cao': <ReportsPage />,
+  [ASSESSMENT_LIST_PATH]: <AssessmentsPage />,
   [SAMPLE_LIST_PATH]: <SampleRegistrationsPage />,
   [SAMPLE_UNITS_PATH]: <SampleUnitsPage />,
   [SAMPLE_RECEIVE_PATH]: <SampleReceivePage />,
@@ -424,6 +429,27 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={Permissions.ConsentsRead}>
             <Lazy>
               <ConsentFormDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Phiếu nhận định ban đầu ngoại trú (quyết định 137): điều dưỡng lập; trang phiếu cho cả người chỉ xem. Máy chủ kiểm tra lại.
+      {
+        path: ASSESSMENT_CREATE_PATH.slice(1),
+        element: (
+          <RequirePermission permission={Permissions.AssessmentsRecord}>
+            <Lazy>
+              <AssessmentCreatePage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: `${ASSESSMENT_LIST_PATH.slice(1)}/:id`,
+        element: (
+          <RequirePermission permission={ASSESSMENT_PERMISSIONS}>
+            <Lazy>
+              <AssessmentDetailPage />
             </Lazy>
           </RequirePermission>
         ),

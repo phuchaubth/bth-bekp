@@ -323,6 +323,25 @@ internal sealed class AppTestContext
 
     public StubEncounterSource EncounterSource { get; } = new();
 
+    public SequentialAssessmentNumbers AssessmentNumbers { get; } = new();
+
+    /// <summary>Phiếu nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137).</summary>
+    public Consent.Application.OutpatientAssessments.OutpatientAssessmentService CreateOutpatientAssessmentService() => new(
+        new InMemoryOutpatientAssessmentRepository(Store),
+        AssessmentNumbers,
+        new InMemoryPatientRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        CreateConsentEncounterService(),
+        CreateEncounterSettingsService(),
+        CreateSettingsService(),
+        Pdf,
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock);
+
     public ConsentEncounterService CreateConsentEncounterService() => new(
         CreateConsentFormService(),
         new InMemoryConsentFormRepository(Store),

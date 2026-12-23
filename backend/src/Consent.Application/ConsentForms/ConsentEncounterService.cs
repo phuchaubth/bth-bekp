@@ -40,14 +40,18 @@ public sealed class ConsentEncounterService(
 
     private static readonly Error BundleNotFound = Error.NotFound("consent_forms.bundle_not_found", "Không tìm thấy bộ phiếu.");
 
+    internal const string DisabledCode = "consent_forms.encounters_disabled";
+    internal const string UnavailableCode = "consent_forms.encounters_unavailable";
+    internal const string NoPatientKeyCode = "consent_forms.encounters_no_patient_key";
+
     private static readonly Error Disabled = Error.BusinessRule(
-        "consent_forms.encounters_disabled", "Gắn phiếu với lượt tiếp nhận đang tắt (Quản trị → Cấu hình hệ thống).");
+        DisabledCode, "Gắn phiếu với lượt tiếp nhận đang tắt (Quản trị → Cấu hình hệ thống).");
 
     private static readonly Error Unavailable = Error.BusinessRule(
-        "consent_forms.encounters_unavailable", "Không lấy được danh sách tiếp nhận từ HIS. Vui lòng thử lại sau ít phút.");
+        UnavailableCode, "Không lấy được danh sách tiếp nhận từ HIS. Vui lòng thử lại sau ít phút.");
 
     private static readonly Error NoPatientKey = Error.BusinessRule(
-        "consent_forms.encounters_no_patient_key",
+        NoPatientKeyCode,
         "Hồ sơ người bệnh chưa có mã y tế hay số CCCD nên chưa tìm được lượt tiếp nhận. Hãy bổ sung hồ sơ rồi thử lại.");
 
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
@@ -66,6 +70,14 @@ public sealed class ConsentEncounterService(
         var bundle = await formService.LoadBundleInScopeAsync(bundleId, cancellationToken).ConfigureAwait(false);
         return bundle.Count == 0 ? BundleNotFound : await ListAsync(bundle[0].PatientId, from, to, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Lượt tiếp nhận của một người bệnh trong khoảng ngày, cho phân hệ khác gắn hồ sơ với lượt tiếp nhận (phiếu nhận định ban đầu
+    /// ngoại trú, quyết định 137). Người gọi tự kiểm tra quyền; lỗi dùng các mã <see cref="DisabledCode"/>,
+    /// <see cref="UnavailableCode"/>, <see cref="NoPatientKeyCode"/>.
+    /// </summary>
+    internal Task<Result<EncounterListDto>> ListForPatientAsync(Guid patientId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        ListAsync(patientId, from, to, cancellationToken);
 
     /// <summary>
     /// Lượt tiếp nhận gắn khi hoàn tất: đang tắt thì không gắn (null); đang bật thì bắt buộc chọn, và lượt phải có trên HIS

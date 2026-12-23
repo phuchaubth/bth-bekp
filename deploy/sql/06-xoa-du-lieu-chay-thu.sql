@@ -58,6 +58,7 @@ BEGIN
     SELECT @Khoa = COUNT(*) FROM dbo.NursingDailyReports WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.NursingDailyStatistics WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.NursingDepartmentStatistics WITH (TABLOCKX, HOLDLOCK);
+    SELECT @Khoa = COUNT(*) FROM dbo.OutpatientAssessments WITH (TABLOCKX, HOLDLOCK);
 END;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
@@ -102,6 +103,12 @@ SELECT 8, N'NursingDailyStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
 SELECT 9, N'NursingDepartmentStatistics', COUNT(*), MIN(ReportDate), MAX(ReportDate) FROM dbo.NursingDepartmentStatistics;
 
+-- Phiếu nhận định ban đầu ngoại trú (quyết định 137): phiếu chạy thử gắn với người bệnh, xóa cùng phiếu đồng thuận.
+INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
+SELECT 10, N'OutpatientAssessments', COUNT(*),
+       CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
+FROM dbo.OutpatientAssessments;
+
 SELECT Bang, SoDong, TuNgay, DenNgay FROM @Dem ORDER BY ThuTu;
 
 SELECT SignedPdfKey FROM dbo.ConsentForms WHERE SignedPdfKey IS NOT NULL ORDER BY SignedPdfKey;
@@ -117,6 +124,9 @@ BEGIN
     DELETE FROM dbo.ConsentSignatures;
     DELETE FROM dbo.ConsentForms;
 
+    -- Phiếu nhận định tham chiếu người bệnh: xóa trước bảng Patients.
+    DELETE FROM dbo.OutpatientAssessments;
+
     IF @GiuNguoiBenh = 0
     BEGIN
         DELETE FROM dbo.LegalRepresentatives;
@@ -128,7 +138,10 @@ BEGIN
     DELETE FROM dbo.NursingDailyReports;
 
     IF @DanhSoLaiTu1 = 1
+    BEGIN
         ALTER SEQUENCE dbo.ConsentFormNumbers RESTART WITH 1;
+        ALTER SEQUENCE dbo.OutpatientAssessmentNumbers RESTART WITH 1;
+    END;
 
     -- Nhật ký hệ thống chỉ ghi thêm (trigger TR_AuditLogs_AppendOnly chặn sửa, xóa): các dòng cũ giữ nguyên.
     INSERT INTO dbo.AuditLogs (Id, OccurredAtUtc, Action, EntityType, EntityId, UserId, UserName, IpAddress, UserAgent, CorrelationId, Details)

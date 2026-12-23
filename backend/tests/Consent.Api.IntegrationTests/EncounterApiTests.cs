@@ -396,7 +396,7 @@ public sealed class EncounterApiTests(SqlServerFixture sql) : IAsyncLifetime
     /// Giả lập tra lượt tiếp nhận của API thông tin người bệnh: người bệnh demo (CCCD giả lập 001085000001) có hai lượt mỗi
     /// ngày (07:30 và 10:45); số tiếp nhận chứa ngày để kết quả không phụ thuộc giờ chạy test.
     /// </summary>
-    private sealed class FakeEncounterApi : HttpMessageHandler
+    internal sealed class FakeEncounterApi : HttpMessageHandler
     {
         public List<(string Url, string? ApiKey, string? CitizenId)> Requests { get; } = [];
 

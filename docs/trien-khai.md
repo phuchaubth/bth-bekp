@@ -716,10 +716,11 @@ Sau thời gian chạy thử, bệnh viện xóa hết phiếu, báo cáo điề
 | Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR, trạng thái đã xuất PDF ra thư mục (mục 5.52; file đã xuất trên máy người dùng không bị xóa) | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
 | File PDF đã ký của các phiếu đó: **chuyển** sang thư mục sao lưu, không xóa hẳn | Cấu hình hệ thống: tên đơn vị, logo, khung chữ ký (file nằm cùng thư mục PDF, không bị đụng tới), kiosk, lượt tiếp nhận |
 | Hồ sơ người bệnh và người đại diện (giữ lại nếu thêm `-GiuNguoiBenh`) | Khoa báo cáo và số giường, thứ tự, tên viết tắt, khoa được giao nhập số liệu HIS |
-| Báo cáo điều dưỡng của khoa (mọi ngày, mọi trạng thái) | Ủy quyền báo cáo, phân công kiểm thử |
+| Phiếu nhận định ban đầu ngoại trú ở mọi trạng thái (quyết định 137) | Ủy quyền báo cáo, phân công kiểm thử |
+| Báo cáo điều dưỡng của khoa (mọi ngày, mọi trạng thái) | |
 | Số liệu HIS của báo cáo điều dưỡng (toàn viện, các khoa nhập khi HIS lỗi) | Lịch sử xuất dữ liệu; **nhật ký hệ thống** (CSDL chặn sửa, xóa nhật ký; script ghi thêm một dòng **Xóa dữ liệu chạy thử**) |
 
-**Số phiếu** mặc định chạy tiếp, để số phiếu thật không trùng số phiếu chạy thử còn ghi trong nhật ký. Muốn phiếu thật bắt đầu lại từ `PDT-<năm>-000001` thì thêm `-DanhSoLaiTu1`.
+**Số phiếu** mặc định chạy tiếp, để số phiếu thật không trùng số phiếu chạy thử còn ghi trong nhật ký. Muốn phiếu thật bắt đầu lại từ `PDT-<năm>-000001` (và phiếu nhận định ngoại trú từ `NDNT-<năm>-000001`) thì thêm `-DanhSoLaiTu1`.
 
 Cách chạy: mở **Windows PowerShell bằng Run as Administrator** trên máy chủ IIS, ngoài giờ làm việc (người dùng thấy màn hình "Hệ thống đang bảo trì" khoảng một phút).
 
@@ -1948,6 +1949,17 @@ Triển khai bằng Docker (mục 6): `nginx.conf` trong ảnh mới đã có `m
 | Nút khóa: *Trình duyệt này không nhận giọng nói* | Firefox, hoặc trình duyệt cũ |
 
 **Tắt:** tắt công tắc ở bước 2. Không cần hoàn lại bước 1.
+
+### 5.61. Phiếu nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137)
+
+Bản này kèm migration `AddOutpatientAssessments` (tự chạy khi cài): thêm bảng `OutpatientAssessments`, sequence `OutpatientAssessmentNumbers` và cấp quyền mặc định cho vai trò sẵn có. Migration chỉ thêm, không đổi dữ liệu cũ.
+
+- **Quyền mới:** `assessments.record` (lập, ký phiếu) cấp cho vai trò **Điều dưỡng**; `assessments.read` (xem, in) cấp cho **Điều dưỡng, Bác sĩ, Trưởng khoa**. Migration chỉ cấp cho các vai trò hệ thống này và không cấp trùng. **Vai trò do bệnh viện tự tạo** (ví dụ điều dưỡng phòng khám riêng): quản trị vào **Quản trị → Vai trò**, đánh dấu hai quyền trong nhóm *Phiếu nhận định ban đầu ngoại trú* cho vai trò cần dùng. Người dùng đăng xuất rồi đăng nhập lại để thấy menu **Nhận định ngoại trú**.
+- **Lượt tiếp nhận:** phiếu dùng chung cấu hình và câu truy vấn lượt tiếp nhận của phiếu đồng thuận (mục 5.6 và các mục tra theo số CCCD, họ tên), không có cấu hình mới. Cấu hình gắn lượt tiếp nhận đang **bật** thì điều dưỡng phải chọn lượt tiếp nhận trong ngày; đang **tắt** thì phiếu lập không gắn lượt. HIS vẫn chỉ được **đọc**, qua API thông tin người bệnh.
+- **Chữ ký:** điều dưỡng nên lưu **chữ ký mẫu** ở trang *Tài khoản của tôi* để ký hoàn tất bằng một lần bấm; chưa có chữ ký mẫu thì ký tay trên màn hình mỗi lần.
+- **Nội dung phiếu** (QT-KNGT/BM10) đóng kèm phần mềm, có số phiên bản; biểu mẫu đổi lần ban hành thì cần bản phần mềm mới. Mẫu phiếu đồng thuận cùng mã `QT-KNGT-BM10` (nếu bệnh viện đã nhập từ bộ mẫu ví dụ) không còn cần cho việc này; quản trị mẫu phiếu có thể ngừng dùng mẫu đó để điều dưỡng không lập nhầm ở phần Phiếu đồng thuận.
+- **Kiểm tra sau khi cài:** đăng nhập tài khoản điều dưỡng → **Nhận định ngoại trú** → **Lập phiếu nhận định** → chọn một người bệnh đã được tiếp nhận hôm nay → thấy lượt tiếp nhận → **Lập phiếu** → nhập, **Ký hoàn tất** → **Xem PDF**. Lập phiếu thứ hai cho người bệnh đó ở lượt khác: các mục dị ứng, trở ngại chăm sóc, tình trạng sinh sống, chiều cao được điền sẵn.
+- **Quay về bản trước:** bản phần mềm cũ không đọc bảng mới nên chạy bình thường với CSDL đã có bảng này; không cần gỡ migration.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

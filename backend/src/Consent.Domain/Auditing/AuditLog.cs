@@ -198,4 +198,24 @@ public static class AuditActions
 
     /// <summary>Sửa tham số gửi mẫu cận lâm sàng (quyết định 119); chi tiết ghi tham số: giá trị cũ, giá trị mới.</summary>
     public const string SampleSettingsUpdated = "SampleRegistrations.SettingsUpdated";
+
+    /// <summary>
+    /// Xem chi tiết phiếu sàng lọc và nhận định ban đầu ngoại trú (quyết định 137): phiếu có thông tin sức khỏe của người bệnh.
+    /// </summary>
+    public const string OutpatientAssessmentViewed = "OutpatientAssessments.Viewed";
+
+    /// <summary>Lập phiếu nhận định; chi tiết ghi số phiếu, số tiếp nhận hoặc lý do chưa gắn, phiếu lần trước đã kế thừa.</summary>
+    public const string OutpatientAssessmentCreated = "OutpatientAssessments.Created";
+
+    /// <summary>Điều dưỡng ký hoàn tất phiếu nhận định; chi tiết ghi số phiếu và nguồn chữ ký (chữ ký mẫu hay ký tay).</summary>
+    public const string OutpatientAssessmentCompleted = "OutpatientAssessments.Completed";
+
+    /// <summary>Mở lại phiếu nhận định đã hoàn tất; chi tiết ghi số phiếu, lý do, người và giờ đã ký.</summary>
+    public const string OutpatientAssessmentReopened = "OutpatientAssessments.Reopened";
+
+    /// <summary>Xóa phiếu nhận định còn nháp (lập nhầm); chi tiết ghi số phiếu, số tiếp nhận.</summary>
+    public const string OutpatientAssessmentDeleted = "OutpatientAssessments.Deleted";
+
+    /// <summary>In PDF phiếu nhận định; chi tiết ghi số phiếu.</summary>
+    public const string OutpatientAssessmentPrinted = "OutpatientAssessments.Printed";
 }

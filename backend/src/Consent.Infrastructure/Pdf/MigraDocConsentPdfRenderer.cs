@@ -819,7 +819,12 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                     valueLine = null;
                     break;
                 case BlockTypes.Score:
-                    AddScore(section, block, document);
+                    // Tổng điểm có điều kiện hiển thị mà điều kiện chưa thỏa (không được tính) thì không in.
+                    if (block.VisibleWhen is null || document.Scores.ContainsKey(block.Key!))
+                    {
+                        AddScore(section, block, document);
+                    }
+
                     valueLine = null;
                     break;
                 default:
@@ -1348,16 +1353,18 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             var patientHint = labels?.PatientHint
                 ?? (english ? "(Signature and full name)" : Hint("(Ký, ghi rõ họ tên)", "(Signature and full name)", bilingual));
             var paperHints = labels?.PaperHints == true;
-            var slots = new List<(string, SignatureSlot, DateTimeOffset?)>
+            var slots = new List<(string, SignatureSlot, DateTimeOffset?)>();
+            if (!document.StaffOnly)
             {
-                (TemplateSection.PatientSigner,
+                slots.Add((TemplateSection.PatientSigner,
                     new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
                     {
                         Statement = document.PatientSignature?.Statement,
                         IsFingerprint = document.PatientSignature?.Finger is not null,
                     },
-                    document.PatientSignature?.SignedAt),
-            };
+                    document.PatientSignature?.SignedAt));
+            }
+
             var steps = labels?.Steps ?? [];
             for (var i = 0; i < steps.Count; i++)
             {

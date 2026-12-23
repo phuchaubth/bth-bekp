@@ -1,5 +1,6 @@
 using Consent.Application.Abstractions;
 using Consent.Application.CriticalResults;
+using Consent.Application.OutpatientAssessments;
 using Consent.Application.SampleRegistrations;
 using Consent.Application.Equipment;
 using Consent.Application.Personnel;
@@ -67,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<ISampleUnitRepository, SampleUnitRepository>();
         services.AddScoped<ISampleRegistrationRepository, SampleRegistrationRepository>();
         services.AddScoped<ISampleRegistrationNumberGenerator, SampleRegistrationNumberGenerator>();
+        services.AddScoped<IOutpatientAssessmentRepository, OutpatientAssessmentRepository>();
+        services.AddScoped<IOutpatientAssessmentNumberGenerator, OutpatientAssessmentNumberGenerator>();
         services.AddScoped<IEquipmentRepository, EquipmentRepository>();
         services.AddScoped<IAssetNumberGenerator, AssetNumberGenerator>();
         services.AddScoped<IRepairRepository, RepairRepository>();

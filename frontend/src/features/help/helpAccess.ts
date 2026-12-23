@@ -1,5 +1,6 @@
 import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS, MEETING_PERMISSIONS, OVERTIME_PERMISSIONS } from '../../app/navigation'
 import { Permissions as P, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
+import { ASSESSMENT_PERMISSIONS } from '../assessments/assessmentAccess'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../equipment/equipmentAccess'
 import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_PERMISSIONS } from '../samples/sampleAccess'
 import { INTRO_SECTION_ID, locate, type Guide, type GuideBlock, type GuideInline, type GuideSection } from './guideParser'
@@ -52,7 +53,9 @@ export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
   // Quản trị người dùng tạo tài khoản cho đơn vị gửi mẫu (mục 8.1 dẫn tới mục 18.8).
   '18': [...SAMPLE_PERMISSIONS, P.UsersManage],
   // Câu hỏi thường gặp: chung cho mọi tính năng, nhiều câu trả lời vì sao không thấy một menu.
-  '19': HOSPITAL_ACCOUNT,
+  // Phiếu nhận định ban đầu ngoại trú (quyết định 137): điều dưỡng lập, bác sĩ và trưởng khoa xem.
+  '19': ASSESSMENT_PERMISSIONS,
+  '20': HOSPITAL_ACCOUNT,
 }
 
 /**

@@ -64,6 +64,7 @@ describe('navigation', () => {
     expect(navItems.map((i) => i.label)).toEqual([
       'Tổng quan',
       'Phiếu đồng thuận',
+      'Nhận định ngoại trú',
       'Gửi mẫu CLS',
       'Báo cáo điều dưỡng',
       'Nội kiểm đường huyết',

@@ -181,6 +181,11 @@ internal sealed class InMemoryStore : IUnitOfWork
     /// <summary>Bộ lọc của lần tìm phiếu gửi mẫu gần nhất (phạm vi đơn vị đã xác định).</summary>
     public Consent.Application.SampleRegistrations.SampleRegistrationSearch? LastSampleSearch { get; set; }
 
+    /// <summary>Phiếu nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137).</summary>
+    public List<Consent.Domain.OutpatientAssessments.OutpatientAssessment> OutpatientAssessments { get; } = [];
+
+    public Consent.Application.OutpatientAssessments.OutpatientAssessmentSearch? LastAssessmentSearch { get; set; }
+
     public List<EquipmentType> EquipmentTypes { get; } = [];
 
     public List<Asset> Assets { get; } = [];

@@ -1,0 +1,157 @@
+using System.Text.Json.Nodes;
+using Consent.Application.ConsentForms;
+using Consent.Application.ConsentTemplates;
+using Consent.Domain.OutpatientAssessments;
+using Consent.Shared;
+
+namespace Consent.Application.OutpatientAssessments;
+
+/// <summary>Bộ lọc danh sách phiếu nhận định (đã chuẩn hóa): khoa được xem (<c>null</c> = toàn viện), trạng thái, giờ lập, từ khóa.</summary>
+public sealed record OutpatientAssessmentSearch(
+    IReadOnlyList<Guid>? DepartmentIds,
+    OutpatientAssessmentStatus? Status,
+    DateTimeOffset? FromUtc,
+    DateTimeOffset? ToUtc,
+    string? Keyword);
+
+/// <summary>Một dòng danh sách: phiếu kèm họ tên, mã, ngày sinh người bệnh và tên khoa.</summary>
+public sealed record OutpatientAssessmentRow(
+    OutpatientAssessment Assessment, string PatientName, string? PatientCode, DateOnly DateOfBirth, string DepartmentName);
+
+public interface IOutpatientAssessmentRepository
+{
+    void Add(OutpatientAssessment assessment);
+
+    void Remove(OutpatientAssessment assessment);
+
+    Task<OutpatientAssessment?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Phiếu của người bệnh đã gắn các lượt tiếp nhận này (mỗi lượt tối đa một phiếu).</summary>
+    Task<IReadOnlyList<OutpatientAssessment>> ListByEncountersAsync(
+        Guid patientId, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken);
+
+    /// <summary>Phiếu đã hoàn tất gần nhất của người bệnh (ở mọi khoa), để điền sẵn các mục ít thay đổi.</summary>
+    Task<OutpatientAssessment?> FindLatestCompletedAsync(Guid patientId, CancellationToken cancellationToken);
+
+    /// <summary>Danh sách mới lập trước; từ khóa khớp số phiếu, mã người bệnh hoặc họ tên (đủ mọi chữ, không phân biệt dấu).</summary>
+    Task<PagedResult<OutpatientAssessmentRow>> SearchAsync(
+        OutpatientAssessmentSearch search, int page, int pageSize, CancellationToken cancellationToken);
+}
+
+/// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, không trùng kể cả khi lập đồng thời.</summary>
+public interface IOutpatientAssessmentNumberGenerator
+{
+    Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken);
+}
+
+/// <summary>Bộ lọc danh sách trên API.</summary>
+public sealed class OutpatientAssessmentQuery
+{
+    public string? Keyword { get; set; }
+
+    public OutpatientAssessmentStatus? Status { get; set; }
+
+    public Guid? DepartmentId { get; set; }
+
+    /// <summary>Ngày lập (giờ bệnh viện), cả hai đầu.</summary>
+    public DateOnly? From { get; set; }
+
+    public DateOnly? To { get; set; }
+
+    public int Page { get; set; } = 1;
+
+    public int PageSize { get; set; } = 20;
+}
+
+public sealed record OutpatientAssessmentListItemDto(
+    Guid Id,
+    string Number,
+    OutpatientAssessmentStatus Status,
+    Guid PatientId,
+    string PatientName,
+    string? PatientCode,
+    DateOnly DateOfBirth,
+    string DepartmentName,
+    string? EncounterNo,
+    DateTimeOffset? EncounterReceivedAt,
+    string CreatedByName,
+    DateTimeOffset CreatedAtUtc,
+    string? CompletedByName,
+    DateTimeOffset? CompletedAtUtc);
+
+/// <summary>Việc tài khoản làm được với phân hệ (giao diện chỉ hiện nút hợp lệ; API vẫn kiểm tra lại).</summary>
+public sealed record OutpatientAssessmentContextDto(bool CanRecord, bool CanRead, bool EncountersRequired);
+
+/// <summary>Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định.</summary>
+public sealed record AssessmentEncounterDto(
+    string EncounterNo,
+    DateTimeOffset ReceivedAt,
+    string? Place,
+    string? ReceivedBy,
+    Guid? AssessmentId,
+    string? AssessmentNumber,
+    OutpatientAssessmentStatus? AssessmentStatus,
+    EncounterHisPatientDto? HisPatient);
+
+/// <summary>
+/// Lượt tiếp nhận của người bệnh trong ngày. <see cref="Status"/>: <c>found</c> (đã tra HIS, kể cả khi không có lượt nào),
+/// <c>disabled</c> (bệnh viện tắt gắn lượt tiếp nhận: lập phiếu không cần lượt), <c>unavailable</c> (không lấy được từ HIS: lập
+/// phiếu kèm lý do), <c>noPatientKey</c> (hồ sơ chưa có mã y tế hay số CCCD: bổ sung hồ sơ trước).
+/// </summary>
+public sealed record AssessmentEncounterListDto(
+    string Status, DateOnly Date, IReadOnlyList<AssessmentEncounterDto> Items, bool SuggestedByName, string? Message);
+
+public static class AssessmentEncounterStatus
+{
+    public const string Found = "found";
+    public const string Disabled = "disabled";
+    public const string Unavailable = "unavailable";
+    public const string NoPatientKey = "noPatientKey";
+}
+
+public sealed record CreateOutpatientAssessmentRequest(
+    Guid PatientId, Guid? DepartmentId, string? EncounterNo, DateOnly? EncounterDate, string? NoEncounterReason);
+
+public sealed record SaveOutpatientAssessmentRequest(JsonObject? Data);
+
+/// <summary>
+/// Ký hoàn tất: gửi kèm nội dung đang nhập (như lưu nháp) và chữ ký: <see cref="UseSpecimen"/> dùng chữ ký mẫu đã lưu của tài
+/// khoản, hoặc <see cref="Image"/> là ảnh PNG (Base64) ký tay trên màn hình.
+/// </summary>
+public sealed record CompleteOutpatientAssessmentRequest(JsonObject? Data, string? Image, bool UseSpecimen);
+
+public sealed record ReopenOutpatientAssessmentRequest(string? Reason);
+
+/// <summary>Phiếu lần trước đã dùng để điền sẵn và các mục đã điền (khóa trường), để điều dưỡng kiểm tra lại.</summary>
+public sealed record AssessmentInheritedDto(Guid Id, string Number, DateTimeOffset CompletedAtUtc, IReadOnlyList<string> Keys);
+
+public sealed record AssessmentActionsDto(bool CanEdit, bool CanComplete, bool CanReopen, bool CanDelete);
+
+public sealed record OutpatientAssessmentDetailDto(
+    Guid Id,
+    string Number,
+    OutpatientAssessmentStatus Status,
+    int DefinitionVersion,
+    TemplateDefinition Definition,
+    JsonObject Data,
+    IReadOnlyDictionary<string, ScoreResult> Scores,
+    ConsentPatientInfo Patient,
+    Guid DepartmentId,
+    string DepartmentName,
+    string? EncounterNo,
+    DateTimeOffset? EncounterReceivedAt,
+    string? EncounterPlace,
+    string? EncounterReceivedBy,
+    string? NoEncounterReason,
+    AssessmentInheritedDto? Inherited,
+    string CreatedByName,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    string? CompletedByName,
+    string? CompletedByTitle,
+    DateTimeOffset? CompletedAtUtc,
+    string? ReopenedByName,
+    DateTimeOffset? ReopenedAtUtc,
+    string? ReopenReason,
+    bool HasSpecimen,
+    AssessmentActionsDto Actions);

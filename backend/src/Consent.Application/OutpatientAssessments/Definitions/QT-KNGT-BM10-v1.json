@@ -1,0 +1,990 @@
+{
+  "title": "Phiếu sàng lọc và nhận định ban đầu\nngoại trú (Dành cho điều dưỡng)\nOutpatient Screening and Initial\nAssessment Form (For nurses)",
+  "subtitle": "Thực hiện khi người bệnh KHÔNG CÓ dấu hiệu bất thường cần cấp cứu (Apply when the patient shows NO emergency warning signs)",
+  "hideDepartment": true,
+  "bilingual": true,
+  "documentControl": {
+    "code": "QT-KNGT/BM10",
+    "issueNo": "08",
+    "effectiveDate": "",
+    "titleInHead": true,
+    "unitInHead": true,
+    "codeLabel": "Mã số (Code)",
+    "issueNoLabel": "Lần ban hành (Issue No)",
+    "effectiveDateLabel": "Ngày hiệu lực (Effective Date)"
+  },
+  "patientLines": [
+    [
+      {
+        "patient": "fullName",
+        "label": "Họ và tên người bệnh (Patient’s full name)"
+      }
+    ],
+    [
+      {
+        "patient": "dateOfBirth",
+        "label": "Ngày tháng năm sinh (Date of birth)"
+      },
+      {
+        "patient": "gender",
+        "label": "Giới tính (Gender)",
+        "options": [
+          "Nam (Male)",
+          "Nữ (Female)"
+        ]
+      }
+    ],
+    [
+      {
+        "patient": "address",
+        "label": "Địa chỉ (Address)"
+      }
+    ]
+  ],
+  "sections": [
+    {
+      "title": "A – Sàng lọc nguy cơ té ngã bằng CDC STEADI\n(Fall risk screening)",
+      "banner": true,
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "fallUnsteady",
+          "label": "1. Người bệnh có cảm thấy mất thăng bằng khi đứng hoặc đi không? (Does the patient feel unsteady when standing or walking?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "fallHistory",
+          "label": "2. Người bệnh có bị té ngã trong một năm qua không? (Has the patient fallen in the past year?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "fallWorried",
+          "label": "3. Người bệnh có lo lắng về việc bị té ngã không? (Is the patient worried about falling?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ]
+        },
+        {
+          "type": "multiChoice",
+          "key": "fallInterventions",
+          "label": "Nếu trả lời là “CÓ”, thực hiện hành động can thiệp (If “YES”, carry out interventions)",
+          "options": [
+            {
+              "value": "mobilityAid",
+              "label": "Cung cấp dụng cụ hỗ trợ di chuyển (Provide mobility aid devices)"
+            },
+            {
+              "value": "assistAmbulation",
+              "label": "Trợ giúp người bệnh di chuyển, đi lại nếu người bệnh không có thân nhân người bệnh đi theo (Assist the patient with ambulation if not accompanied by a caregiver)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "B – Sàng lọc bệnh lây nhiễm (dành cho những bệnh tạo thành dịch)\n(Infectious disease screening (for epidemic-prone diseases))",
+      "banner": true,
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "infectionSymptoms",
+          "label": "1. Triệu chứng (Symptoms): Sốt kèm ho, đau họng, nổi mẩn hoặc mệt mỏi, đau đầu,... (Fever with cough, sore throat, rash, fatigue, headache, etc.)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Nếu “CÓ” câu 1 thì tiếp tục điền câu 2, 3 (If “YES” to Question 1, continue with Questions 2-3)"
+        },
+        {
+          "type": "choice",
+          "key": "infectionEpidemiology",
+          "label": "2. Dịch tễ (Epidemiology): Có yếu tố dịch tễ hay tiếp xúc với người đi từ vùng dịch trong vòng 15 ngày (History of exposure or contact with individuals from epidemic areas within the past 15 days)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "infectionSymptoms",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "infectionCloseContact",
+          "label": "3. Dịch tễ (Epidemiology): Tiếp xúc gần với người có từ 3 triệu chứng sốt, ho, khó thở, mệt mỏi,... (Close contact with a person presenting ≥ 3 symptoms: fever, cough, dyspnea, fatigue, etc.)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)"
+            },
+            {
+              "value": "no",
+              "label": "Không (No)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "infectionSymptoms",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "infectionIntervention",
+          "label": "Biện pháp can thiệp tương ứng (Corresponding intervention)",
+          "required": true,
+          "options": [
+            {
+              "value": "screeningClinic",
+              "label": "Chuyển người bệnh đến phòng khám sàng lọc, nếu chọn có yếu tố nguy cơ dịch tễ kèm ít nhất 01 triệu chứng HOẶC có từ 03 triệu chứng (Refer the patient to the screening clinic if an epidemiological risk factor is selected along with at least 1 symptom, OR if there are 3 or more symptoms)"
+            },
+            {
+              "value": "maskAndContinue",
+              "label": "Hướng dẫn người bệnh đeo khẩu trang và tiếp tục làm thủ tục; “CÓ” từ 03 triệu chứng thì chuyển người bệnh đến phòng khám sàng lọc (Instruct the patient to wear a mask and continue with registration; if “YES” to 3 or more symptoms, refer the patient to the screening clinic)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "infectionSymptoms",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "C – Đánh giá\n(Assessment)",
+      "banner": true,
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "visitReason",
+          "label": "1. Lý do đến khám (Reason for visit)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "followUp",
+              "label": "Tái khám theo hẹn (Follow-up appointment)"
+            },
+            {
+              "value": "newPatient",
+              "label": "Người bệnh mới, ghi rõ (New patient, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "visitReasonDetail",
+          "label": "Ghi rõ (Specify)",
+          "required": true,
+          "maxLength": 500,
+          "visibleWhen": {
+            "field": "visitReason",
+            "in": [
+              "newPatient"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "allergies",
+          "label": "2. Dị ứng (Allergies)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "none",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, ghi rõ (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "allergiesDetail",
+          "label": "Ghi rõ (Specify)",
+          "required": true,
+          "maxLength": 500,
+          "visibleWhen": {
+            "field": "allergies",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "mentalStatusAppropriate",
+          "label": "3. Trạng thái tinh thần: đáp ứng phù hợp (Mental status: appropriate response)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, ghi rõ (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "mentalStatusDetail",
+          "label": "Ghi rõ (Specify)",
+          "required": true,
+          "maxLength": 500,
+          "visibleWhen": {
+            "field": "mentalStatusAppropriate",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "paragraph",
+          "text": "4. Trở ngại chăm sóc (Barriers to care)"
+        },
+        {
+          "type": "choice",
+          "key": "barrierLanguage",
+          "label": "Trở ngại về ngôn ngữ (Language)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierLanguageDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierLanguage",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "barrierCognitive",
+          "label": "Trở ngại về nhận thức (Cognitive)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierCognitiveDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierCognitive",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "barrierSensory",
+          "label": "Trở ngại về giác quan (Sensory)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierSensoryDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierSensory",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "barrierReligious",
+          "label": "Trở ngại về tôn giáo (Religious)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierReligiousDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierReligious",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "barrierCultural",
+          "label": "Trở ngại về văn hóa (Cultural)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierCulturalDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierCultural",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "barrierMobility",
+          "label": "Trở ngại về vận động (Mobility)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, giải thích (Yes, specify)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "barrierMobilityDetail",
+          "label": "Giải thích (Specify)",
+          "required": true,
+          "maxLength": 300,
+          "visibleWhen": {
+            "field": "barrierMobility",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "choice",
+          "key": "livingStatus",
+          "label": "5. Tình trạng sinh sống (Living status)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "alone",
+              "label": "Sống một mình (Lives alone)"
+            },
+            {
+              "value": "withFamily",
+              "label": "Sống với người thân (Lives with family)"
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "currentPain",
+          "label": "6. Đánh giá đau (Pain assessment): Hiện đang đau (Current pain)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)"
+            },
+            {
+              "value": "yes",
+              "label": "Có, điền các tính chất bên dưới (Yes, complete below)"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "painOnset",
+          "label": "Thời gian bắt đầu đau (Onset)",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": {
+            "field": "currentPain",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "key": "painLocation",
+          "label": "Vị trí (Location)",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": {
+            "field": "currentPain",
+            "in": [
+              "yes"
+            ]
+          },
+          "sameLine": true
+        },
+        {
+          "type": "text",
+          "key": "painScore",
+          "label": "Thang điểm đau (Pain score), trên 10 (/10)",
+          "required": true,
+          "maxLength": 2,
+          "pattern": "^([0-9]|10)$",
+          "patternMessage": "Nhập điểm đau từ 0 đến 10.",
+          "visibleWhen": {
+            "field": "currentPain",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "painScale",
+          "label": "Theo thang điểm (Scale used)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "nrs",
+              "label": "NRS"
+            },
+            {
+              "value": "wongBaker",
+              "label": "Wong – Baker"
+            },
+            {
+              "value": "flacc",
+              "label": "FLACC"
+            },
+            {
+              "value": "cries",
+              "label": "CRIES"
+            }
+          ],
+          "visibleWhen": {
+            "field": "currentPain",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "7. Sàng lọc nguy cơ dinh dưỡng (Nutrition risk screening)"
+        },
+        {
+          "type": "text",
+          "key": "height",
+          "label": "Chiều cao (Height), cm",
+          "required": true,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2,3}([.,][0-9])?$",
+          "patternMessage": "Nhập chiều cao theo cm, ví dụ 165."
+        },
+        {
+          "type": "text",
+          "key": "weight",
+          "label": "Cân nặng (Weight), kg",
+          "required": true,
+          "maxLength": 5,
+          "pattern": "^[0-9]{1,3}([.,][0-9])?$",
+          "patternMessage": "Nhập cân nặng theo kg, ví dụ 58 hoặc 58,5."
+        },
+        {
+          "type": "computed",
+          "key": "bmi",
+          "label": "Chỉ số khối cơ thể (Body Mass Index), kg/m²",
+          "formula": "bmi",
+          "inputs": [
+            "weight",
+            "height"
+          ]
+        },
+        {
+          "type": "text",
+          "key": "weight3MonthsAgo",
+          "label": "Cân nặng 3 tháng trước, nếu có (Weight 3 months ago, if available), kg",
+          "maxLength": 5,
+          "pattern": "^[0-9]{1,3}([.,][0-9])?$",
+          "patternMessage": "Nhập cân nặng theo kg."
+        },
+        {
+          "type": "computed",
+          "key": "weightLossPercent",
+          "label": "% sụt cân trong 3 tháng, nếu sụt cân (% weight loss over 3 months, if weight loss)",
+          "formula": "weightLoss",
+          "inputs": [
+            "weight",
+            "weight3MonthsAgo"
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "nutritionGroup",
+          "label": "Đối tượng sàng lọc dinh dưỡng (Nutrition screening group)",
+          "required": true,
+          "options": [
+            {
+              "value": "adult",
+              "label": "Người lớn (Adult)"
+            },
+            {
+              "value": "pediatric",
+              "label": "Bệnh nhi < 16 tuổi – thang điểm PNST (Pediatric patient < 16 years old – PNST scale)"
+            }
+          ],
+          "layout": "inline"
+        },
+        {
+          "type": "choice",
+          "key": "adultBmiScore",
+          "label": "Dành cho người lớn (For adults) – Giá trị BMI (BMI value)",
+          "required": true,
+          "layout": "inline",
+          "valueFrom": "bmi",
+          "options": [
+            {
+              "value": "atLeast20",
+              "label": "≥ 20",
+              "score": 0,
+              "min": 20
+            },
+            {
+              "value": "from18_5to20",
+              "label": "18,5 – 20,0",
+              "score": 1,
+              "min": 18.5,
+              "max": 20
+            },
+            {
+              "value": "below18_5",
+              "label": "< 18,5",
+              "score": 2,
+              "max": 18.5
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "adult"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "adultWeightLossScore",
+          "label": "Dành cho người lớn (For adults) – Tỷ lệ % sụt cân trong 3 tháng gần đây (% weight loss, past 3 months)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "below5",
+              "label": "< 5%",
+              "score": 0,
+              "max": 5
+            },
+            {
+              "value": "from5to10",
+              "label": "5 – 10%",
+              "score": 1,
+              "min": 5,
+              "max": 10.05
+            },
+            {
+              "value": "above10",
+              "label": "> 10%",
+              "score": 2,
+              "min": 10.05
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "adult"
+            ]
+          },
+          "valueFrom": "weightLossPercent"
+        },
+        {
+          "type": "choice",
+          "key": "adultAcuteIllnessScore",
+          "label": "Dành cho người lớn (For adults) – Người bệnh có bệnh lý cấp hoặc gần như không ăn gì trong hơn 5 ngày qua không? (Acute illness / Nil per os > 5 days)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "no",
+              "label": "Không (No)",
+              "score": 0
+            },
+            {
+              "value": "yes",
+              "label": "Có (Yes)",
+              "score": 2
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "adult"
+            ]
+          }
+        },
+        {
+          "type": "score",
+          "key": "adultNutritionTotal",
+          "label": "Dành cho người lớn (For adults) – Tổng điểm (Total score), 0–6 và nguy cơ (Risk level)",
+          "sumOf": [
+            "adultBmiScore",
+            "adultWeightLossScore",
+            "adultAcuteIllnessScore"
+          ],
+          "levels": [
+            {
+              "code": "none",
+              "label": "Không nguy cơ (None)",
+              "min": 0
+            },
+            {
+              "code": "moderate",
+              "label": "Nguy cơ trung bình (Moderate)",
+              "min": 1
+            },
+            {
+              "code": "high",
+              "label": "Nguy cơ cao (High)",
+              "min": 2
+            },
+            {
+              "code": "veryHigh",
+              "label": "Nguy cơ rất cao (Very High)",
+              "min": 5
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "adult"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Dành cho bệnh nhi (< 16 tuổi) – thang điểm PNST (For pediatric patients (< 16 years old) – PNST scale). Riêng đối với trẻ sơ sinh (< 28 ngày tuổi) sẽ dùng biểu mẫu “Phiếu sàng lọc và đánh giá dinh dưỡng bệnh nhi sơ sinh (DD-05)” (For neonates < 28 days, use “Neonatal Nutrition Screening and Assessment Form (DD-05)”)."
+        },
+        {
+          "type": "choice",
+          "key": "pnstWeightLoss",
+          "label": "Bé có sụt cân không chủ đích gần đây không? (Unintentional recent weight loss?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)",
+              "score": 1
+            },
+            {
+              "value": "no",
+              "label": "Không (No)",
+              "score": 0
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "pnstPoorWeightGain",
+          "label": "Bé có chậm tăng cân trong vài tháng gần đây không? (Poor weight gain in recent months?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)",
+              "score": 1
+            },
+            {
+              "value": "no",
+              "label": "Không (No)",
+              "score": 0
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "pnstPoorIntake",
+          "label": "Bé có ăn kém trong vài tuần gần đây không? (Poor oral intake in recent weeks?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)",
+              "score": 1
+            },
+            {
+              "value": "no",
+              "label": "Không (No)",
+              "score": 0
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "pnstNoticeableLoss",
+          "label": "Bé có sụt cân một cách rõ ràng không? (Noticeable weight loss?)",
+          "required": true,
+          "layout": "row",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có (Yes)",
+              "score": 1
+            },
+            {
+              "value": "no",
+              "label": "Không (No)",
+              "score": 0
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "score",
+          "key": "pnstTotal",
+          "label": "Số yếu tố nguy cơ PNST (Number of PNST risk factors, 0–4)",
+          "sumOf": [
+            "pnstWeightLoss",
+            "pnstPoorWeightGain",
+            "pnstPoorIntake",
+            "pnstNoticeableLoss"
+          ],
+          "levels": [
+            {
+              "code": "low",
+              "label": "0 – 1 yếu tố nguy cơ (0–1 risk factor)",
+              "min": 0
+            },
+            {
+              "code": "risk",
+              "label": "≥ 2 yếu tố nguy cơ (≥ 2 risk factors)",
+              "min": 2
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "D – Nhu cầu giáo dục sức khỏe\n(Health education needs)",
+      "banner": true,
+      "signer": "hospital",
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "nurseEduFall",
+          "label": "Phòng ngừa té ngã (Fall prevention)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not needed)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết – đã hướng dẫn phòng ngừa ngã tại nhà (Needed – provided fall prevention counseling at home)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "choice",
+          "key": "nurseEduWound",
+          "label": "Chăm sóc vết thương, đánh giá sau khi bác sĩ thăm khám (Wound care, after physician’s examination)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not needed)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết – đã hướng dẫn người bệnh cách chăm sóc vết thương sau thủ thuật (Needed – provided patient education on wound care after procedure)"
+            }
+          ],
+          "layout": "row"
+        }
+      ]
+    }
+  ],
+  "signatures": {
+    "decision": "none",
+    "hospital": "Điều dưỡng thực hiện (Nurse in charge)",
+    "hospitalHint": "(Ký, ghi rõ họ tên) (Signature and Full Name)",
+    "paperHints": true,
+    "boldTitles": true
+  }
+}

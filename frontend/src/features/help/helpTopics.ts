@@ -51,6 +51,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/noi-kiem/danh-muc', topic: '11.1' },
   { path: '/noi-kiem/so', topic: '11.2', child: '11.3' },
   { path: '/noi-kiem/dashboard', topic: '11.8' },
+  { path: '/nhan-dinh-ngoai-tru', topic: '19.1', child: '19.4' },
+  { path: '/nhan-dinh-ngoai-tru/lap-phieu', topic: '19.2' },
   { path: '/ket-qua-nguy-cap/khoa-bao', topic: '12.1' },
   { path: '/ket-qua-nguy-cap/ghi', topic: '12.2' },
   { path: '/ket-qua-nguy-cap/khoa-nhan', topic: '12.3' },

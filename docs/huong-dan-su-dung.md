@@ -26,7 +26,8 @@
 16. [Phòng họp](#phong-hop): tạo cuộc họp, đặt phòng (Phòng HCQT duyệt), họp mời và họp mở, họp kín, họp định kỳ; mời từng người, cả khoa/phòng, nhóm đặt sẵn, vai trò; trả lời tham dự, vắng, cử người dự thay; lịch phòng họp; số việc cần chú ý trên menu và trang Tổng quan; điểm danh họp bằng mã QR tại phòng họp, mã cá nhân, thư ký điểm danh; màn hình tại phòng họp
 17. [Trình ký văn bản](#trinh-ky): lãnh đạo giao soạn văn bản có hạn, người soạn đính kèm bản thảo và trình ký theo thứ tự người ký, đồng ý hoặc trả lại, đính kèm bản đã ký từng bước, văn thư ghi số và ban hành, sổ văn bản đã ban hành, nhật ký các mốc thời gian
 18. [Gửi mẫu cận lâm sàng](#gui-mau-cls): đơn vị gửi mẫu (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu, trên máy tính, máy tính bảng, điện thoại; in phiếu theo mẫu, thu hồi phiếu, xuất danh sách ra Excel, PDF; bệnh viện nhận mẫu theo phiếu còn hạn (mặc định 24 giờ kể từ lúc lập), xem theo đơn vị gửi mẫu, quản lý đơn vị, hạn nhận mẫu và tài khoản của đơn vị
-19. [Câu hỏi thường gặp](#hoi-dap)
+19. [Phiếu nhận định ban đầu ngoại trú](#nhan-dinh-ngoai-tru): điều dưỡng lập phiếu sàng lọc và nhận định ban đầu cho lượt tiếp nhận, kế thừa thông tin lần trước, ký hoàn tất, in PDF, mở lại
+20. [Câu hỏi thường gặp](#hoi-dap)
 
 ### Một số từ dùng trong hướng dẫn
 
@@ -240,7 +241,7 @@ Hướng dẫn này có sẵn trong phần mềm, không cần mở tài liệu 
 
 Trang Hỗ trợ chỉ hiện **phần, mục hướng dẫn của tính năng tài khoản của bạn được cấp quyền** (quyết định 122), giống menu bên trái:
 
-- Phần giới thiệu, phần 1 (Phần chung) và phần 19 (Câu hỏi thường gặp) mọi tài khoản của bệnh viện đều đọc được, kể cả tài khoản chưa được gán vai trò công việc nào. Tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần 18. Các phần khác chỉ hiện khi bạn được dùng tính năng của phần đó: không có quyền quản trị thì không thấy phần 8 Quản trị hệ thống.
+- Phần giới thiệu, phần 1 (Phần chung) và phần 20 (Câu hỏi thường gặp) mọi tài khoản của bệnh viện đều đọc được, kể cả tài khoản chưa được gán vai trò công việc nào. Tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ đọc phần 18. Các phần khác chỉ hiện khi bạn được dùng tính năng của phần đó: không có quyền quản trị thì không thấy phần 8 Quản trị hệ thống.
 - Trong phần được đọc, mục của trang quản lý, danh mục, cấu hình chỉ hiện với người được dùng trang đó: nhân viên thấy mục 15.1 Công của tôi, không thấy mục 15.4 Danh mục chấm công của Phòng TCCB.
 - Mục lục, ô tìm, nút **Phần trước**, **Phần sau** chỉ có các phần, mục này. Mục lục ở đầu hướng dẫn giữ đúng số phần (ví dụ 1, 2, 3, 4, 5, 10…). Tên mục chưa được đọc nhắc trong một dòng của mục lục là chữ thường, không bấm được.
 - Mở địa chỉ một mục của tính năng chưa được cấp quyền (ví dụ đồng nghiệp gửi), trang báo **Bạn chưa được cấp quyền xem mục …** và mở phần giới thiệu.
@@ -4053,9 +4054,108 @@ Tài khoản đơn vị gửi mẫu:
 
 ---
 
+<a id="nhan-dinh-ngoai-tru"></a>
+
+## 19. Phiếu nhận định ban đầu ngoại trú
+
+Phiếu **Sàng lọc và nhận định ban đầu người bệnh ngoại trú** (QT-KNGT/BM10) do **điều dưỡng** lập trên phần mềm **sau khi người bệnh đã được tiếp nhận** (quyết định 137). Mỗi lượt tiếp nhận có một phiếu. Phiếu gồm 3 phần như mẫu giấy: I. Sàng lọc (nguy cơ té ngã, bệnh truyền nhiễm), II. Nhận định ban đầu (lý do đến khám, dị ứng, tâm thần, trở ngại chăm sóc, tình trạng sinh sống, đau, dinh dưỡng), III. Nhu cầu giáo dục sức khỏe.
+
+Ai dùng được:
+
+- **Điều dưỡng** (quyền *Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú*): lập, nhập, ký hoàn tất, mở lại phiếu của khoa/phòng mình.
+- **Bác sĩ, Trưởng khoa** (quyền *Xem, in phiếu nhận định ban đầu ngoại trú*): xem và in phiếu của khoa/phòng mình.
+- Vai trò do bệnh viện tự tạo: quản trị cấp hai quyền trên ở **Quản trị → Vai trò** (mục 8.3).
+
+Menu: **Nhận định ngoại trú**.
+
+### 19.1. Danh sách phiếu
+
+Mở menu **Nhận định ngoại trú**. Danh sách hiện phiếu của khoa/phòng bạn, phiếu mới nhất ở trên: số phiếu (dạng `NDNT-2026-000001`), người bệnh, lượt tiếp nhận, trạng thái (**Nháp**, **Đã hoàn tất**), người lập, người ký.
+
+- Ô tìm: gõ số phiếu, họ tên, mã người bệnh hoặc số lượt tiếp nhận rồi bấm Enter.
+- Lọc theo trạng thái và theo ngày lập.
+- Bấm số phiếu để mở phiếu.
+
+### 19.2. Lập phiếu cho một lượt tiếp nhận
+
+1. Bấm **Lập phiếu nhận định**.
+2. **Chọn người bệnh**: gõ **đúng mã người bệnh** hoặc **đủ 12 số CCCD** vào ô tìm rồi bấm Enter, đối chiếu họ tên, ngày sinh và bấm **Chọn**. (Gõ họ tên chỉ tìm được người bệnh đã có phiếu ở khoa/phòng bạn.) Người bệnh mới tiếp nhận, phần mềm chưa có hồ sơ: nhập mã người bệnh hoặc số CCCD ở phần **Lấy từ hệ thống bệnh viện** rồi bấm **Lấy thông tin** (như mục 2.2).
+3. **Chọn khoa/phòng** nếu tài khoản của bạn thuộc nhiều khoa/phòng.
+4. **Chọn lượt tiếp nhận**: phần mềm đọc từ HIS các lượt tiếp nhận **hôm nay** của người bệnh. Chọn đúng lượt (xem giờ tiếp nhận, nơi tiếp nhận) rồi bấm **Lập phiếu**.
+
+Các trường hợp khác:
+
+- **Lượt đã có phiếu**: dòng đó không chọn được và có liên kết **Mở phiếu …** để mở phiếu đã lập (mỗi lượt tiếp nhận chỉ một phiếu).
+- **Người bệnh không có cân nặng 3 tháng trước**: ở câu *Tỷ lệ % sụt cân trong 3 tháng* của người lớn, tự chọn mức theo lời kể của người bệnh (xem mục 19.4).
+- **Hôm nay chưa có lượt tiếp nhận**: người bệnh chưa được tiếp nhận trên HIS. Đề nghị quầy tiếp đón tiếp nhận trước, rồi bấm **Tải lại**. Cần lập cho lượt của ngày khác thì đổi ngày ở ô **Ngày tiếp nhận**.
+- **Không lấy được lượt tiếp nhận từ HIS** (HIS hoặc đường kết nối đang lỗi): phần mềm cho lập phiếu **chưa gắn lượt tiếp nhận** nhưng bắt buộc ghi **lý do** (5 đến 500 ký tự). Lý do được in trên phiếu và ghi nhật ký. Khi HIS chạy bình thường thì không dùng được cách này.
+- **Bệnh viện đang tắt việc gắn lượt tiếp nhận** (cấu hình hệ thống): lập phiếu thẳng, không cần chọn lượt.
+
+Bạn chỉ lập được phiếu cho khoa/phòng của mình.
+
+![Trang Lập phiếu nhận định, chọn lượt tiếp nhận](huong-dan-su-dung/ndnt-02-chon-luot.png)
+
+*Hình 19.1. Chọn lượt tiếp nhận trong ngày của người bệnh. Lượt đã có phiếu không chọn được, có liên kết mở phiếu đã lập. Dữ liệu trong hình là giả lập.*
+
+### 19.3. Kế thừa thông tin của lần trước
+
+Khi lập phiếu mới, nếu người bệnh đã có **phiếu nhận định đã hoàn tất** ở lần khám trước (ở bất kỳ khoa/phòng nào), phần mềm **điền sẵn các mục ít thay đổi** theo phiếu gần nhất:
+
+- Dị ứng;
+- Trở ngại chăm sóc: ngôn ngữ, nhận thức, giác quan, tôn giáo, văn hóa, vận động;
+- Tình trạng sinh sống;
+- Chiều cao;
+- **Cân nặng 3 tháng trước**: lấy cân nặng của phiếu lần trước, chỉ khi phiếu đó hoàn tất cách nay khoảng 2 đến 4 tháng.
+
+Đầu phiếu có dòng thông báo *"Đã điền sẵn … mục theo phiếu …"* kèm tên các mục. **Hỏi lại người bệnh và sửa nếu đã thay đổi**; bạn là người chịu trách nhiệm về nội dung phiếu mình ký.
+
+Các mục sau **không** kế thừa, phải nhận định lại mỗi lần: nguy cơ té ngã, sàng lọc bệnh truyền nhiễm, lý do đến khám, tình trạng tâm thần, đau, cân nặng hiện tại, sàng lọc dinh dưỡng, giáo dục sức khỏe.
+
+![Phiếu nháp có thông báo các mục đã điền sẵn theo phiếu lần trước](huong-dan-su-dung/ndnt-03-ke-thua.png)
+
+*Hình 19.2. Phiếu mới được điền sẵn các mục ít thay đổi theo phiếu lần trước; kiểm tra lại với người bệnh.*
+
+### 19.4. Nhập nội dung phiếu
+
+- Mục có dấu sao đỏ là bắt buộc. Chọn **Có** ở một câu thì ô **Ghi rõ** hiện ra và cũng bắt buộc.
+- **Sàng lọc bệnh truyền nhiễm**: trả lời **Có** ở câu 1 thì phải chọn hướng xử trí (chuyển phòng khám sàng lọc, hoặc mang khẩu trang và tiếp tục khám).
+- **Đau**: chọn **Có** thì nhập thời điểm bắt đầu, vị trí, điểm đau và thang điểm đã dùng.
+- **Dinh dưỡng**: nhập chiều cao (cm), cân nặng (kg); phần mềm **tự tính BMI**. Nhập cân nặng 3 tháng trước (nếu có) thì phần mềm tự tính **% sụt cân** = (cân nặng 3 tháng trước − cân nặng hiện tại) × 100 / cân nặng hiện tại, và tự chọn mức điểm BMI, điểm sụt cân (ô tự chọn bị khóa, có dòng *Tự chọn theo …*). Không có cân nặng 3 tháng trước thì bạn tự chọn mức sụt cân theo lời kể của người bệnh.
+- **Đối tượng sàng lọc dinh dưỡng**: phần mềm chọn sẵn **Bệnh nhi** cho người dưới 16 tuổi, **Người lớn** cho người còn lại; sửa được. Người lớn trả lời 3 câu và có **tổng điểm**; bệnh nhi trả lời 4 câu PNST và có **số yếu tố nguy cơ**. Phiếu chỉ hiện và in phần của đối tượng đã chọn.
+- Bấm **Lưu nháp** bất cứ lúc nào; phiếu nháp mở lại nhập tiếp được. Bấm **Xem trước PDF** để xem phiếu sẽ in ra thế nào (bản nháp có dòng ghi chú "bản xem trước").
+
+Lập nhầm người bệnh hoặc nhầm lượt tiếp nhận: bấm **Xóa phiếu nháp** (chỉ xóa được phiếu chưa từng ký hoàn tất) rồi lập lại.
+
+![Phần sàng lọc nguy cơ dinh dưỡng với BMI và phần trăm sụt cân tự tính](huong-dan-su-dung/ndnt-04-dinh-duong.png)
+
+*Hình 19.3. Phần sàng lọc dinh dưỡng: BMI, % sụt cân và mức điểm tương ứng do phần mềm tự tính.*
+
+### 19.5. Ký hoàn tất
+
+1. Nhập xong, bấm **Ký hoàn tất**. Còn mục bắt buộc chưa trả lời thì phần mềm đánh dấu đỏ các ô đó và chưa cho ký.
+2. Hộp ký hiện ra:
+   - Bạn **đã lưu chữ ký mẫu** (mục 1.5): phần mềm dùng chữ ký mẫu, bấm **Ký hoàn tất** là xong. Muốn ký tay lần này thì bấm **Ký tay lần này**.
+   - Bạn **chưa có chữ ký mẫu**: ký tay vào khung ký trên màn hình rồi bấm **Ký hoàn tất**.
+3. Phiếu chuyển sang **Đã hoàn tất** và **được khóa**. Trên phiếu in có chữ ký, họ tên, chức danh của tài khoản đang đăng nhập và thời điểm ký.
+
+Phiếu này chỉ có chữ ký của điều dưỡng thực hiện; người bệnh không ký.
+
+![Phiếu nhận định đã hoàn tất](huong-dan-su-dung/ndnt-05-hoan-tat.png)
+
+*Hình 19.4. Phiếu đã ký hoàn tất: nội dung bị khóa, có nút **Xem PDF** và **Mở lại để sửa**.*
+
+### 19.6. Xem, in PDF và mở lại phiếu
+
+- **Xem PDF**: mở phiếu rồi bấm **Xem PDF** để xem, tải về hoặc in. Phiếu in song ngữ Việt – Anh như mẫu giấy, cuối trang có số phiếu và số lượt tiếp nhận.
+- **Mở lại để sửa**: phiếu đã hoàn tất mà cần sửa thì điều dưỡng của khoa/phòng bấm **Mở lại để sửa** và ghi **lý do** (5 đến 500 ký tự). Phiếu về trạng thái Nháp, chữ ký cũ bị bỏ; sửa xong phải **Ký hoàn tất** lại. Người mở lại, thời điểm và lý do được lưu cùng phiếu và ghi nhật ký hệ thống.
+
+Mọi lần xem, lập, sửa, ký, mở lại, xóa, in phiếu đều được ghi **Nhật ký hệ thống**.
+
+---
+
 <a id="hoi-dap"></a>
 
-## 19. Câu hỏi thường gặp
+## 20. Câu hỏi thường gặp
 
 **Không biết dùng một trang, xem hướng dẫn ở đâu?**
 Bấm nút **Hướng dẫn** ở góc phải thanh trên: hướng dẫn mở đúng mục của trang đang xem, ở thẻ mới. Hoặc bấm **Hỗ trợ** cuối menu rồi tìm theo từ khóa (gõ không dấu cũng được). Xem mục 1.7.

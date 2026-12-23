@@ -22,7 +22,7 @@ describe('Trang Hỗ trợ', () => {
     expect(within(toc()).getByRole('link', { name: '8. Quản trị hệ thống' })).toHaveAttribute('href', '/ho-tro?muc=8')
     expect(within(toc()).getByRole('link', { name: '15. Chấm công' })).toHaveAttribute('href', '/ho-tro?muc=15')
     expect(within(toc()).getByRole('link', { name: '18. Gửi mẫu cận lâm sàng' })).toHaveAttribute('href', '/ho-tro?muc=18')
-    expect(within(toc()).getByRole('link', { name: '19. Câu hỏi thường gặp' })).toHaveAttribute('href', '/ho-tro?muc=19')
+    expect(within(toc()).getByRole('link', { name: '20. Câu hỏi thường gặp' })).toHaveAttribute('href', '/ho-tro?muc=20')
     const article = screen.getByRole('article')
     expect(within(article).getByRole('heading', { name: 'Hướng dẫn sử dụng — BTH-DOP' })).toBeInTheDocument()
     expect(within(article).getByRole('heading', { name: 'Mục lục' })).toBeInTheDocument()
@@ -110,7 +110,7 @@ describe('Trang Hỗ trợ', () => {
       '5. Quản lý mẫu phiếu',
       '10. Kiểm thử tính năng mới',
       '16. Phòng họp',
-      '19. Câu hỏi thường gặp',
+      '20. Câu hỏi thường gặp',
     ]
     const numberedLinks = within(toc())
       .getAllByRole('link')
@@ -155,7 +155,7 @@ describe('Trang Hỗ trợ', () => {
       .getAllByRole('link')
       .map((link) => link.textContent ?? '')
       .filter((name) => /^\d+\. /.test(name))
-    expect(numberedLinks).toEqual(['1. Phần chung (mọi người)', '19. Câu hỏi thường gặp'])
+    expect(numberedLinks).toEqual(['1. Phần chung (mọi người)', '20. Câu hỏi thường gặp'])
     expect(within(toc()).getByRole('link', { name: '1.5. Tài khoản của tôi và chữ ký mẫu' })).toHaveAttribute('href', '/ho-tro?muc=1.5')
   })
 

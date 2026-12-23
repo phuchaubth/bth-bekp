@@ -10,11 +10,13 @@ import {
   QuestionCircleOutlined,
   SendOutlined,
   SettingOutlined,
+  SolutionOutlined,
   TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
+import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../features/assessments/assessmentAccess'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import {
   SAMPLE_HOSPITAL_PERMISSIONS,
@@ -88,6 +90,9 @@ export const navItems: NavItem[] = [
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
     ],
   },
+  // Quyết định 137: điều dưỡng lập phiếu sàng lọc và nhận định ban đầu ngoại trú sau khi người bệnh đã được tiếp nhận; bác sĩ,
+  // trưởng khoa xem. Trang lập phiếu và trang phiếu (/nhan-dinh-ngoai-tru/...) nằm ở routes.tsx.
+  { path: ASSESSMENT_LIST_PATH, label: 'Nhận định ngoại trú', icon: <SolutionOutlined />, permission: ASSESSMENT_PERMISSIONS },
   {
     // Quyết định 118: đơn vị gửi mẫu cận lâm sàng (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu;
     // bệnh viện xem theo đơn vị, in theo mẫu, xuất danh sách, nhận mẫu theo phiếu (quyết định 119). "/gui-mau-cls" chỉ là khóa của

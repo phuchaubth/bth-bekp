@@ -50,6 +50,12 @@ public sealed record ConsentPdfDocument(
     /// Không có, hoặc ảnh không in được (JPG), thì chỗ ký in như cũ.
     /// </summary>
     public Settings.LogoImage? SignatureFrame { get; init; }
+
+    /// <summary>
+    /// Phiếu chỉ nhân viên ký (phiếu nhận định ban đầu ngoại trú của điều dưỡng, quyết định 137): không in ô ký của người
+    /// bệnh/người đại diện.
+    /// </summary>
+    public bool StaffOnly { get; init; }
 }
 
 /// <summary>

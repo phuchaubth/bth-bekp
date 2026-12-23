@@ -54,7 +54,12 @@ public static class FormDataEvaluator
             blocks[key] = block;
             if (block.Type == BlockTypes.Score)
             {
-                scores[key] = ComputeScore(block, visibleValues, blocks);
+                // Tổng điểm có điều kiện hiển thị (ví dụ chỉ tính cho nhóm người lớn): điều kiện chưa thỏa thì không tính, không in.
+                if (IsVisible(block.VisibleWhen, visibleValues, scores, blocks))
+                {
+                    scores[key] = ComputeScore(block, visibleValues, blocks);
+                }
+
                 continue;
             }
 

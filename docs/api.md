@@ -380,8 +380,8 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 | `multiChoice` | Chọn nhiều | `options`, `minItems`, `maxItems`, `requireAll` (phải chọn đủ mọi mục) |
 | `confirm` | Ô xác nhận (phải đánh dấu nếu `required`) | |
 | `repeater` | Bảng nhiều dòng | `columns` (`key`, `label`, `required`, `maxLength`, `pattern`), `minItems`, `maxItems` |
-| `score` | Tổng điểm tự tính (không nhập) | `sumOf` (câu hỏi tính điểm đứng trước), `levels` (`code`, `label`, `min` tăng dần) |
-| `computed` | Giá trị tự tính theo công thức (không nhập; máy chủ tính lại khi lưu, bỏ qua giá trị gửi lên) | `formula` (hiện có `bmi` = cân nặng kg / [chiều cao m]², làm tròn 1 chữ số, dấu phẩy thập phân), `inputs` (các trường văn bản đứng trước, theo thứ tự công thức; `bmi`: `["weight", "height"]`) |
+| `score` | Tổng điểm tự tính (không nhập) | `sumOf` (câu hỏi tính điểm đứng trước), `levels` (`code`, `label`, `min` tăng dần). Khối `score` có `visibleWhen` mà điều kiện không đạt thì không tính, không hiện, không in và không có trong `scores` (quyết định 137: tổng điểm riêng cho từng nhóm đối tượng) |
+| `computed` | Giá trị tự tính theo công thức (không nhập; máy chủ tính lại khi lưu, bỏ qua giá trị gửi lên) | `formula` (hiện có `bmi` = cân nặng kg / [chiều cao m]², làm tròn 1 chữ số, dấu phẩy thập phân; `weightLoss` = phần trăm sụt cân = (cân nặng trước − cân nặng hiện tại) × 100 / cân nặng hiện tại, làm tròn 1 chữ số, không sụt thì `0,0`, quyết định 137), `inputs` (các trường văn bản đứng trước, theo thứ tự công thức; `bmi`: `["weight", "height"]`; `weightLoss`: `["weight", "weight3MonthsAgo"]`) |
 
 - Mọi khối nhập liệu có `key` (bắt đầu bằng chữ cái; chữ không dấu, số, `_`; không trùng).
 - `visibleWhen`: `{ "field", "in": [...] }` (giá trị của một trường đứng trước thuộc danh sách; chọn nhiều thì chỉ cần một), hoặc `{ "field", "minLevel" }` (trường điểm đạt tối thiểu mức). Trường bị ẩn thì không bắt buộc, và giá trị của nó không được in hay giữ lại khi trình ký.
@@ -1364,6 +1364,39 @@ Dữ liệu lập, sửa phiếu:
 Bắt buộc: `fullName` (tối đa 200 ký tự), `gender` (`Male`, `Female`), `dateOfBirth` (từ năm 1900 đến hôm nay theo giờ Việt Nam), `ethnicity` (`Kinh` hoặc dân tộc khác ghi rõ, tối đa 50 ký tự), `religion` (`Phật giáo`, `Không`, `Thiên chúa giáo` hoặc tôn giáo khác ghi rõ, tối đa 50 ký tự), `permanentAddress` (tối đa 300 ký tự), `phoneNumber` (8 đến 15 chữ số, cho phép dấu `+` đầu số; khoảng trắng, dấu chấm, gạch ngang, ngoặc được bỏ). Không bắt buộc: `educationLevel` (50), `occupation` (100), `currentAddress` (300), `healthInsuranceNumber` (kiểm tra như hồ sơ người bệnh), `citizenId`: 12 chữ số là số căn cước, mã số định danh cá nhân (kiểm tra mã tỉnh, năm sinh, giới tính như hồ sơ người bệnh); có chữ là số hộ chiếu (6 đến 20 ký tự, chữ không dấu và chữ số, có ít nhất một chữ số). Số căn cước, mã thẻ BHYT, số điện thoại lưu dạng bản mã như hồ sơ người bệnh.
 
 Lỗi: `403 samples.forbidden` (không có quyền; tài khoản bệnh viện lập, sửa phiếu; thu hồi phiếu khi không phải đơn vị lập hay `samples.manage`; nhận mẫu khi không có `samples.receive`; hủy nhận mẫu, đặt hạn nhận mẫu khi không có `samples.manage`), `403 samples.no_unit` (tài khoản đơn vị chưa gắn đơn vị), `422 samples.unit_inactive` (đơn vị đã ngưng dùng, không lập phiếu mới), `422 samples.rule` (dữ liệu phiếu sai, thiếu lý do; `detail` ghi rõ mục nào), `422 samples.cancelled` (phiếu đã thu hồi), `422 samples.expired` (phiếu quá hạn nhận mẫu), `422 samples.received` (phiếu đã nhận mẫu), `422 samples.not_received`, `422 samples.number_ambiguous`, `422 samples.unit_rule` (dữ liệu đơn vị sai), `404 samples.unit_not_found`, `400` ở `to` (ngày kết thúc trước ngày bắt đầu), `keyword`, `State`, `number`, `validHours`.
+
+## 6x. Phiếu nhận định ban đầu ngoại trú (`/api/v1/outpatient-assessments`, quyết định 137)
+
+Phiếu **Sàng lọc và nhận định ban đầu người bệnh ngoại trú** (QT-KNGT/BM10) do điều dưỡng lập sau khi người bệnh đã được tiếp nhận. Nội dung phiếu là một định nghĩa cùng định dạng với mẫu phiếu (mục 6b) nhưng **đóng kèm phần mềm, có số phiên bản**, quản trị không sửa; mỗi phiếu ghi phiên bản định nghĩa lúc lập. Trạng thái: `Draft` → `Completed`; mở lại (`reopen`) đưa về `Draft`. Số phiếu `NDNT-{năm}-{6 chữ số}`.
+
+Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa nháp; mặc định vai trò Điều dưỡng), `assessments.read` (xem, in; mặc định Điều dưỡng, Bác sĩ, Trưởng khoa). Phạm vi theo khoa/phòng của tài khoản như phiếu đồng thuận (tài khoản có `scope.all_departments` thấy mọi khoa). Tài khoản đơn vị gửi mẫu không gọi được nhóm API này.
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/context` | record hoặc read | `{ canRecord, canRead, encountersRequired }` (`encountersRequired`: cấu hình gắn lượt tiếp nhận đang bật) |
+| GET | `/` | record hoặc read | Danh sách phân trang trong phạm vi khoa/phòng: `keyword` (số phiếu, họ tên, mã người bệnh, số lượt tiếp nhận), `status`, `departmentId`, `from`, `to` (ngày lập, giờ Việt Nam), `page`, `pageSize` |
+| GET | `/encounters?patientId=&date=` | record | Lượt tiếp nhận của người bệnh trong ngày (`date` bỏ trống = hôm nay theo giờ Việt Nam), đọc từ HIS qua API thông tin người bệnh. Trả `{ status, date, items, suggestedByName, message }`; `status`: `found`, `disabled` (cấu hình tắt), `unavailable` (không đọc được HIS), `noPatientKey` (hồ sơ chưa có mã người bệnh, số CCCD để tra). Mỗi lượt kèm `assessmentId`, `assessmentNumber`, `assessmentStatus` nếu lượt đã có phiếu (`assessmentId` là `null` khi phiếu ngoài phạm vi của tài khoản) |
+| GET | `/{id}` | record hoặc read | Chi tiết: `definition`, `data`, `scores`, `patient`, lượt tiếp nhận (`encounterNo`, `encounterReceivedAt`, `encounterPlace`, `encounterReceivedBy`) hoặc `noEncounterReason`, `inherited`, người lập, người ký hoàn tất, lần mở lại, `hasSpecimen`, `actions` (`canEdit`, `canComplete`, `canReopen`, `canDelete`). Ghi audit |
+| GET | `/{id}/pdf` | record hoặc read | PDF song ngữ theo mẫu giấy; phiếu nháp là bản xem trước (có ghi chú, chưa có chữ ký). Ghi audit |
+| POST | `/` | record | `{ patientId, departmentId?, encounterNo?, encounterDate?, noEncounterReason? }` → phiếu nháp |
+| PUT | `/{id}` | record | `{ data }`: lưu nháp (chuẩn hóa, tính lại giá trị tự tính; chưa kiểm tra bắt buộc) |
+| POST | `/{id}/complete` | record | `{ data, useSpecimen, image? }`: kiểm tra đầy đủ rồi ký hoàn tất |
+| POST | `/{id}/reopen` | record | `{ reason }` (5–500 ký tự): phiếu `Completed` về `Draft`, bỏ chữ ký |
+| DELETE | `/{id}` | record | Xóa phiếu nháp **chưa từng hoàn tất** (lập nhầm). `204` |
+
+**Lập phiếu (`POST /`):**
+
+- `departmentId` bỏ trống thì lấy khoa chính của tài khoản; chỉ lập cho khoa/phòng của mình (`400` theo trường `departmentId`).
+- Cấu hình gắn lượt tiếp nhận **bật**: phải gửi `encounterNo` (kèm `encounterDate` nếu không phải hôm nay). Máy chủ **tự tra lại HIS**, lượt phải thuộc đúng người bệnh trong ngày đó; không tin thông tin lượt từ trình duyệt. Chỉ khi chính lần tra của máy chủ không đọc được HIS thì nhận `noEncounterReason` (5–500 ký tự) thay cho lượt; HIS đọc được thì lý do bị từ chối.
+- Cấu hình **tắt**: phiếu không gắn lượt, không cần lý do.
+- Mỗi lượt tiếp nhận của một người bệnh chỉ một phiếu: lượt đã có phiếu → `409 assessments.encounter_taken` (kèm `assessmentId` nếu phiếu trong phạm vi của tài khoản). Ràng buộc duy nhất trong CSDL chặn hai người lập cùng lúc.
+- **Điền sẵn:** `nutritionGroup` = `pediatric` khi người bệnh dưới 16 tuổi, ngược lại `adult`. **Kế thừa** từ phiếu `Completed` gần nhất của người bệnh (mọi khoa): `allergies`, 6 mục trở ngại chăm sóc, `livingStatus`, `height` (kèm ô "ghi rõ" tương ứng); `weight` của phiếu cũ thành `weight3MonthsAgo` khi phiếu cũ hoàn tất cách nay 60–120 ngày. `inherited` = `{ id, number, completedAtUtc, keys }` ghi phiếu nguồn và các trường đã điền; các mục sàng lọc té ngã, truyền nhiễm, lý do đến khám, tâm thần, đau, cân nặng, sàng lọc dinh dưỡng, giáo dục sức khỏe không kế thừa.
+
+**Ký hoàn tất (`POST /{id}/complete`):** thiếu mục bắt buộc → `400 assessments.incomplete` kèm `errors` theo từng trường. `useSpecimen: true` dùng chữ ký mẫu đã lưu của tài khoản; không có chữ ký mẫu hoặc `useSpecimen: false` thì bắt buộc `image` (PNG data URL chữ ký vẽ tay, kiểm tra như chữ ký nhân viên của phiếu đồng thuận). Phiếu lưu ảnh chữ ký, họ tên, chức danh của tài khoản và thời điểm ký; chụp lại thông tin hành chính của người bệnh tại thời điểm ký. Phiếu chỉ có chữ ký của điều dưỡng, không có ô ký của người bệnh.
+
+Lỗi khác: `403 assessments.forbidden` (thiếu quyền), `404 assessments.not_found` (không có hoặc ngoài phạm vi khoa/phòng), `409 assessments.invalid_status` (sửa, ký phiếu đã hoàn tất; mở lại phiếu nháp; xóa phiếu đã hoàn tất hoặc đã từng hoàn tất).
+
+Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (kèm lý do), `.Deleted`, `.Printed`. Nội dung phiếu, lý do và ảnh chữ ký được mã hóa khi lưu như dữ liệu phiếu đồng thuận.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

@@ -52,6 +52,15 @@ export const SampleUnitsPage = lazy(() => import('../features/samples/SampleUnit
 export const SampleReceivePage = lazy(() =>
   import('../features/samples/SampleReceivePage').then((m) => ({ default: m.SampleReceivePage })),
 )
+export const AssessmentsPage = lazy(() =>
+  import('../features/assessments/AssessmentsPage').then((m) => ({ default: m.AssessmentsPage })),
+)
+export const AssessmentCreatePage = lazy(() =>
+  import('../features/assessments/AssessmentCreatePage').then((m) => ({ default: m.AssessmentCreatePage })),
+)
+export const AssessmentDetailPage = lazy(() =>
+  import('../features/assessments/AssessmentDetailPage').then((m) => ({ default: m.AssessmentDetailPage })),
+)
 export const NursingReportPage = lazy(() =>
   import('../features/nursing/NursingReportPage').then((m) => ({ default: m.NursingReportPage })),
 )

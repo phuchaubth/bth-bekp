@@ -43,6 +43,14 @@ public static class Permissions
     /// <summary>Phòng Điều dưỡng: mở lại báo cáo đã gửi, cài khoa báo cáo và số giường, lấy hoặc nhập số liệu HIS.</summary>
     public const string NursingReportsManage = "nursingreports.manage";
 
+    /// <summary>
+    /// Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (quyết định 137).
+    /// </summary>
+    public const string AssessmentsRecord = "assessments.record";
+
+    /// <summary>Xem, in phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (toàn viện khi có <see cref="ScopeAllDepartments"/>).</summary>
+    public const string AssessmentsRead = "assessments.read";
+
     /// <summary>Xem dữ liệu của mọi khoa (không giới hạn theo khoa của người dùng).</summary>
     public const string ScopeAllDepartments = "scope.all_departments";
 
@@ -277,6 +285,7 @@ public static class PermissionCatalog
     private const string ConsentGroup = "Phiếu đồng thuận";
     private const string ReportGroup = "Báo cáo và xuất dữ liệu";
     private const string NursingGroup = "Báo cáo điều dưỡng";
+    private const string AssessmentGroup = "Phiếu nhận định ban đầu ngoại trú";
     private const string ScopeGroup = "Phạm vi dữ liệu";
     private const string TestingGroup = "Kiểm thử";
     private const string QcGroup = "Nội kiểm đường huyết";
@@ -313,6 +322,8 @@ public static class PermissionCatalog
         new(Permissions.NursingReportsSubmit, "Lập và gửi báo cáo điều dưỡng của khoa", NursingGroup),
         new(Permissions.NursingReportsRead, "Xem báo cáo điều dưỡng mọi khoa và bảng tổng hợp", NursingGroup),
         new(Permissions.NursingReportsManage, "Phòng Điều dưỡng: mở lại báo cáo, cài khoa báo cáo, số liệu HIS", NursingGroup),
+        new(Permissions.AssessmentsRecord, "Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
+        new(Permissions.AssessmentsRead, "Xem, in phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
         new(Permissions.ScopeAllDepartments, "Xem dữ liệu toàn viện", ScopeGroup),
         new(Permissions.TestingManage, "Phân công kiểm thử, xem và xử lý báo cáo kiểm thử", TestingGroup),
         new(Permissions.QcRecord, "Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng", QcGroup),
