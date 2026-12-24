@@ -256,6 +256,7 @@ export const auditActionLabels: Record<string, string> = {
   'ConsentForms.Inherited': 'Điền sẵn theo phiếu lần trước',
   'ConsentForms.PdfViewed': 'Tải PDF phiếu',
   'ConsentForms.PdfExported': 'Xuất PDF phiếu ra thư mục',
+  'OutpatientAssessments.PdfExported': 'Xuất PDF phiếu nhận định ra thư mục',
   'ConsentForms.SigningStarted': 'Mở phiên ký',
   'ConsentForms.PatientSigned': 'Người bệnh ký',
   'ConsentForms.Completed': 'Hoàn tất phiếu',

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Consent.Api.Infrastructure;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Consent.Infrastructure.PatientSource;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -222,5 +223,85 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         var free = await OkAsync(HttpMethod.Post, Base, nurse, new { patientId });
         Assert.Equal(JsonValueKind.Null, free.GetProperty("encounterNo").ValueKind);
         await OkAsync(HttpMethod.Delete, $"{Base}/{free.GetProperty("id").GetString()}", nurse);
+    }
+
+    /// <summary>Quyết định 142: xuất PDF ra thư mục như phiếu đồng thuận, với SQL Server và bộ dựng PDF thật.</summary>
+    [Fact]
+    public async Task PdfExport_ListsCompletedForms_MarksThemExported_AndReSignedFormsMustBeExportedAgain()
+    {
+        const string Export = "/api/v1/exports/assessment-pdf";
+        await SwitchEncountersAsync(true);
+        var nurse = await LoginAsync("dieuduong.demo");
+        var patientId = await PatientIdAsync(nurse);
+        var encounters = await OkAsync(HttpMethod.Get, $"{Base}/encounters?patientId={patientId}", nurse);
+        var encounterNo = encounters.GetProperty("items")[0].GetProperty("encounterNo").GetString();
+        var id = (await OkAsync(HttpMethod.Post, Base, nurse, new { patientId, encounterNo })).GetProperty("id").GetString()!;
+        await OkAsync(HttpMethod.Post, $"{Base}/{id}/complete", nurse, new { data = Complete(), image = Image() });
+
+        // Trưởng khoa (xuất dữ liệu, xem phiếu nhận định) xuất được; điều dưỡng, báo cáo thiếu một trong hai quyền.
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Get, Export, nurse);
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Get, Export, await LoginAsync("baocao.demo"));
+        var head = await LoginAsync("truongkhoa.demo");
+
+        var item = await FindAsync("?exported=false");
+        // Hồ sơ chưa có mã y tế: xin HIS (API giả lập không trả mã nên có lý do), rồi nhập mã thẳng trong CSDL.
+        Assert.True(item.GetProperty("canFillPatientCode").GetBoolean());
+        var filled = await OkAsync(HttpMethod.Post, $"{Export}/patient-codes", head, new { formIds = new[] { id } });
+        Assert.Equal(id, Assert.Single(filled.GetProperty("problems").EnumerateArray()).GetProperty("formId").GetString());
+        await SqlAsync<int?>("UPDATE Patients SET PatientCode = 'BN-ND-0001' WHERE Id = (SELECT PatientId FROM OutpatientAssessments WHERE Id = @id)");
+        item = await FindAsync("?exported=false");
+        var fileName = item.GetProperty("fileName").GetString();
+        Assert.Equal($"{encounterNo}-BN-ND-0001.pdf", fileName);
+        Assert.Equal("QT-KNGT-BM10", item.GetProperty("folder").GetString());
+        var identity = item.GetProperty("sha256").GetString()!;
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"{Export}/{id}"))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", head);
+            using var pdf = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.True(pdf.Headers.CacheControl!.NoStore);
+            var text = System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync());
+            Assert.StartsWith("%PDF", text, StringComparison.Ordinal);
+            Assert.Matches($@"/ConsentSignedPdfSha256\s*\({identity}\)", text);
+        }
+
+        var updates = await AuditCountAsync("Update");
+        await RefusedAsync(HttpStatusCode.BadRequest, HttpMethod.Post, $"{Export}/{id}/exported", head, new { path = "" });
+        await OkAsync(HttpMethod.Post, $"{Export}/{id}/exported", head, new { path = $@"PDF\QT-KNGT-BM10\{fileName}" });
+        Assert.DoesNotContain((await OkAsync(HttpMethod.Get, $"{Export}?exported=false", head)).GetProperty("items").EnumerateArray(), Same);
+        // Mỗi lần tải một dòng nhật ký; việc ghi nhận đã xuất không sinh thêm dòng "Update".
+        Assert.Equal((1, updates), (await AuditCountAsync("OutpatientAssessments.PdfExported"), await AuditCountAsync("Update")));
+        var exported = await FindAsync("?exported=true");
+        Assert.Equal(1, exported.GetProperty("exportCount").GetInt32());
+        Assert.Equal("Trưởng khoa Demo", exported.GetProperty("lastExportedByName").GetString());
+
+        // Mở lại, ký lại: file đã xuất là bản cũ nên phiếu trở lại danh sách chưa xuất, mã nhận dạng khác.
+        await OkAsync(HttpMethod.Post, $"{Base}/{id}/reopen", nurse, new { reason = "Ghi nhầm cân nặng" });
+        await RefusedAsync(HttpStatusCode.UnprocessableEntity, HttpMethod.Get, $"{Export}/{id}", head);
+        await OkAsync(HttpMethod.Post, $"{Base}/{id}/complete", nurse, new { data = Complete("56"), image = Image() });
+        var again = await FindAsync("?exported=false");
+        Assert.True(again.GetProperty("exportOutdated").GetBoolean());
+        Assert.NotEqual(identity, again.GetProperty("sha256").GetString());
+        Assert.DoesNotContain((await OkAsync(HttpMethod.Get, $"{Export}?exported=true", head)).GetProperty("items").EnumerateArray(), Same);
+
+        await SwitchEncountersAsync(false);
+
+        bool Same(JsonElement i) => i.GetProperty("formId").GetString() == id;
+
+        Task<int> AuditCountAsync(string action) =>
+            SqlAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE Action = @action AND EntityId = @id", action);
+
+        async Task<T?> SqlAsync<T>(string sql, string? action = null)
+        {
+            await using var connection = new SqlConnection(_factory.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new SqlCommand(sql, connection);
+            command.Parameters.AddWithValue("@id", id);
+            command.Parameters.AddWithValue("@action", (object?)action ?? DBNull.Value);
+            return (T?)await command.ExecuteScalarAsync();
+        }
+
+        async Task<JsonElement> FindAsync(string query) =>
+            (await OkAsync(HttpMethod.Get, Export + query, head)).GetProperty("items").EnumerateArray().Single(Same);
     }
 }

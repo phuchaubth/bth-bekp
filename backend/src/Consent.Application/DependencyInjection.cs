@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<RemoteSigningService>();
         services.AddScoped<ConsentEncounterService>();
         services.AddScoped<PdfExportService>();
+        services.AddScoped<AssessmentPdfExportService>();
         services.AddScoped<ConsentFormExportService>();
         services.AddScoped<ReportService>();
         services.AddScoped<DashboardService>();

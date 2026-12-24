@@ -1,5 +1,6 @@
 using Consent.Domain.Common;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Exports;
 
 namespace Consent.Domain.OutpatientAssessments;
 
@@ -121,6 +122,19 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
     public DateTimeOffset? ReopenedAtUtc { get; private set; }
 
     public string? ReopenReason { get; private set; }
+
+    /// <summary>
+    /// Lần xuất PDF ra thư mục gần nhất (quyết định 142): lúc nào, ai, ghi vào đâu, tổng số lần. Giữ nguyên khi mở lại phiếu; phiếu ký
+    /// lại sau lần xuất này thì file đã xuất không còn đúng, phiếu được coi là chưa xuất.
+    /// </summary>
+    public DateTimeOffset? LastExportedAtUtc { get; private set; }
+
+    public Guid? LastExportedByUserId { get; private set; }
+
+    /// <summary>Nơi ghi file tính từ thư mục người dùng chọn, như <see cref="ConsentFormPdfExport.LastPath"/>.</summary>
+    public string? LastExportedPath { get; private set; }
+
+    public int ExportCount { get; private set; }
 
     public bool IsCompleted => Status == OutpatientAssessmentStatus.Completed;
 
@@ -263,6 +277,32 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         ReopenedAtUtc = nowUtc;
         ReopenReason = normalized;
         Touch(userId, nowUtc);
+    }
+
+    /// <summary>
+    /// Ghi nhận phiếu đã hoàn tất được xuất PDF ra thư mục (quyết định 142). Không đổi nội dung nên không tính là sửa phiếu.
+    /// </summary>
+    public void RecordPdfExport(Guid userId, string path, DateTimeOffset nowUtc)
+    {
+        if (!IsCompleted)
+        {
+            throw new DomainException("Chỉ xuất được phiếu đã hoàn tất.");
+        }
+
+        if (userId == Guid.Empty)
+        {
+            throw new DomainException("Thiếu người xuất.");
+        }
+
+        if (ConsentFormPdfExport.ValidatePath(path, out var normalized) is { } error)
+        {
+            throw new DomainException(error);
+        }
+
+        LastExportedAtUtc = nowUtc;
+        LastExportedByUserId = userId;
+        LastExportedPath = normalized;
+        ExportCount++;
     }
 
     private void EnsureDraft()

@@ -218,4 +218,7 @@ public static class AuditActions
 
     /// <summary>In PDF phiếu nhận định; chi tiết ghi số phiếu.</summary>
     public const string OutpatientAssessmentPrinted = "OutpatientAssessments.Printed";
+
+    /// <summary>Tải PDF phiếu nhận định để xuất ra thư mục (quyết định 142); chi tiết ghi số phiếu, tên file.</summary>
+    public const string OutpatientAssessmentPdfExported = "OutpatientAssessments.PdfExported";
 }

@@ -660,6 +660,9 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
                             && f.EncounterNo is not null
                             && f.EncounterReceivedAt is not null)
                 .Select(f => new LinkedEncounter(f.EncounterNo!, f.EncounterReceivedAt!.Value)),
+            .. store.OutpatientAssessments
+                .Where(a => a.PatientId == patientId && a.IsCompleted && a.EncounterNo is not null && a.EncounterReceivedAt is not null)
+                .Select(a => new LinkedEncounter(a.EncounterNo!, a.EncounterReceivedAt!.Value)),
         ]);
 
     public Task<PagedResult<ConsentFormListItemDto>> SearchAsync(ConsentFormSearch query, CancellationToken cancellationToken)

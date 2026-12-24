@@ -1,3 +1,4 @@
+using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
@@ -49,6 +50,39 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
             .ThenByDescending(r => r.Assessment.Number, StringComparer.Ordinal)
             .ToList();
         return Task.FromResult(new PagedResult<OutpatientAssessmentRow>([.. rows.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, rows.Count));
+    }
+
+    public Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PdfExportRecord>>([.. Completed(search.ScopeAll ? null : search.ScopeDepartmentIds)
+            .Where(a => a.CompletedAtUtc >= search.FromUtc && a.CompletedAtUtc < search.ToUtc)
+            .Where(a => search.DepartmentId is null || a.DepartmentId == search.DepartmentId)
+            .Where(a => search.Exported is null || (a.LastExportedAtUtc >= a.CompletedAtUtc) == search.Exported)
+            .Take(search.Limit)
+            .Select(Record)]);
+
+    public Task<PdfExportRecord?> GetForExportAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Completed(null).Where(a => a.Id == id).Select(Record).FirstOrDefault());
+
+    public Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> ids, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PdfPatientCodeCandidate>>([.. Completed(departmentIds)
+            .Where(a => ids.Contains(a.Id) && a.EncounterNo is not null && a.EncounterReceivedAt is not null)
+            .Where(a => store.Patients.Single(p => p.Id == a.PatientId).PatientCode is null)
+            .Select(a => new PdfPatientCodeCandidate(a.Id, a.PatientId))]);
+
+    private IEnumerable<OutpatientAssessment> Completed(IReadOnlyList<Guid>? departmentIds) => store.OutpatientAssessments
+        .Where(a => a.IsCompleted && (departmentIds is null || departmentIds.Contains(a.DepartmentId)))
+        .OrderBy(a => a.CompletedAtUtc)
+        .ThenBy(a => a.Number, StringComparer.Ordinal);
+
+    private PdfExportRecord Record(OutpatientAssessment a)
+    {
+        var patient = store.Patients.Single(p => p.Id == a.PatientId);
+        var department = store.Departments.Single(d => d.Id == a.DepartmentId);
+        return new PdfExportRecord(
+            a.Id, a.Number, patient.FullName, patient.PatientCode, string.Empty, string.Empty, department.Code, department.Name,
+            a.CompletedAtUtc!.Value, a.EncounterNo, null, a.LastExportedAtUtc, a.ExportCount, a.LastExportedPath,
+            store.Users.FirstOrDefault(u => u.Id == a.LastExportedByUserId)?.FullName);
     }
 }
 

@@ -1271,6 +1271,10 @@ Lưu ý:
 - Mỗi file xuất (cả tải riêng) là PDF đã ký của phiếu **có đóng watermark** (quyết định 115): trên mọi trang có dòng chữ mờ, nghiêng, lặp khắp trang **Họ tên · tên đăng nhập** của người xuất và **Xuất PDF ngày giờ** (giờ Việt Nam). Nội dung, chữ ký trên phiếu vẫn đọc rõ. PDF đã ký lưu trên máy chủ không đổi; xem, tải phiếu ở trang chi tiết phiếu không có watermark xuất.
 - Trước khi ghi, phần mềm kiểm tra file tải về đúng là PDF đã ký của phiếu (so mã băm SHA-256 của PDF đã ký lưu trên máy chủ, ghi kèm trong file). Nhờ vậy file đã xuất trước đây, dù có watermark của người khác, lúc khác, hay xuất bằng bản phần mềm trước quyết định 115 (chưa có watermark), vẫn được nhận là **Đã có trong thư mục** và không ghi thêm bản mới. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
+- **Phiếu nhận định ngoại trú** (quyết định 142): tài khoản có thêm quyền xem phiếu nhận định (phần 19) thấy nút chọn **Phiếu đồng thuận** / **Phiếu nhận định ngoại trú** ở đầu trang. Cách xuất giống phiếu đồng thuận, chỉ khác:
+  - thư mục con là `QT-KNGT-BM10`; không có ô lọc **Mẫu phiếu**; chỉ hiện phiếu nhận định của khoa/phòng mình (toàn viện khi có quyền xem mọi khoa);
+  - phiếu **mở lại rồi ký lại** sau khi đã xuất thì trở về **Chưa xuất**, cột **Đã xuất** ghi **Ký lại, cần xuất lại**. Xuất lại vào cùng thư mục thì file mới thêm **_2** vào tên, file cũ không bị ghi đè: bỏ file cũ bằng tay;
+  - mỗi file xuất ghi nhật ký hệ thống (**Xuất PDF phiếu nhận định ra thư mục**).
 - Khung xanh đầu trang nhắc *"PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB."* (quyết định 130): phiếu người bệnh điểm chỉ tại kiosk có ảnh vân tay trong ô ký, và file xuất ra không mã hóa, như phiếu ký tay.
 
 **Quy tắc đặt tên file.** Dòng **Quy tắc đặt tên** ở đầu trang cho biết quy tắc đang dùng và tên file ví dụ. Người có quyền cấu hình hệ thống (mặc định là quản trị hệ thống) bấm **Sửa quy tắc**:
@@ -4150,6 +4154,7 @@ Phiếu này chỉ có chữ ký của điều dưỡng thực hiện; người 
 ### 19.6. Xem, in PDF và mở lại phiếu
 
 - **Xem PDF**: mở phiếu rồi bấm **Xem PDF** để xem, tải về hoặc in. Phiếu in song ngữ Việt – Anh, trình bày như mẫu giấy hai trang (câu trả lời dài thì chữ tự thu nhỏ), cuối trang có số phiếu và số lượt tiếp nhận.
+- **Xuất PDF ra thư mục** (quyết định 142): ghi PDF của nhiều phiếu đã hoàn tất vào một thư mục trên máy tính. Bấm **Xuất PDF** ở đầu trang danh sách (chỉ hiện khi tài khoản có quyền *Xuất dữ liệu*, ví dụ Trưởng khoa), chọn phiếu rồi bấm **Chọn thư mục và xuất … phiếu**. Cách làm giống xuất phiếu đồng thuận, xem mục 6.4.
 - **Mở lại để sửa**: phiếu đã hoàn tất mà cần sửa thì điều dưỡng của khoa/phòng bấm **Mở lại để sửa** và ghi **lý do** (5 đến 500 ký tự). Phiếu về trạng thái Nháp, chữ ký cũ bị bỏ; sửa xong phải **Ký hoàn tất** lại. Người mở lại, thời điểm và lý do được lưu cùng phiếu và ghi nhật ký hệ thống.
 
 Mọi lần xem, lập, sửa, ký, mở lại, xóa, in phiếu đều được ghi **Nhật ký hệ thống**.

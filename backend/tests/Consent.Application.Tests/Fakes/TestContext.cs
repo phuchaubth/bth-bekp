@@ -880,4 +880,13 @@ internal sealed class AppTestContext
         Store,
         Clock,
         CurrentUser);
+
+    public AssessmentPdfExportService CreateAssessmentPdfExportService() => new(
+        CreatePdfExportService(),
+        CreateOutpatientAssessmentService(),
+        new InMemoryOutpatientAssessmentRepository(Store),
+        Pdf,
+        Store,
+        Clock,
+        CurrentUser);
 }

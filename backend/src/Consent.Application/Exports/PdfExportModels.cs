@@ -56,6 +56,9 @@ public sealed record PdfExportRecord(
 /// Phiếu đã gắn lượt tiếp nhận nhưng hồ sơ người bệnh chưa có mã y tế mà quy tắc đặt tên cần, và đã kết nối API thông tin người
 /// bệnh: giao diện tự gọi lấy mã từ HIS (quyết định 127) rồi tải lại danh sách.
 /// </param>
+/// <param name="ExportOutdated">
+/// Phiếu được mở lại và ký lại sau lần xuất gần nhất (phiếu nhận định ngoại trú, quyết định 142): file đã xuất là bản cũ, cần xuất lại.
+/// </param>
 public sealed record PdfExportItemDto(
     Guid FormId,
     string FormNo,
@@ -74,7 +77,8 @@ public sealed record PdfExportItemDto(
     int ExportCount,
     string? LastExportedPath,
     string? LastExportedByName,
-    bool CanFillPatientCode = false);
+    bool CanFillPatientCode = false,
+    bool ExportOutdated = false);
 
 /// <param name="Rule">Quy tắc đặt tên đang dùng.</param>
 /// <param name="Truncated">Có nhiều hơn <paramref name="MaxItems"/> phiếu: chỉ trả các phiếu hoàn tất sớm nhất, thu hẹp khoảng ngày.</param>

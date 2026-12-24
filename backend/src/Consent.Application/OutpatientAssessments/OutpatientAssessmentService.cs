@@ -58,14 +58,14 @@ public sealed class OutpatientAssessmentService(
     private static readonly Error NoRecordPermission = Error.Forbidden(
         "assessments.forbidden", "Tài khoản không có quyền lập phiếu nhận định ban đầu ngoại trú.");
 
-    private static readonly Error NoReadPermission = Error.Forbidden(
+    internal static readonly Error NoReadPermission = Error.Forbidden(
         "assessments.forbidden", "Tài khoản không có quyền xem phiếu nhận định ban đầu ngoại trú.");
 
     private bool CanRecord => currentUser.HasPermission(Permissions.AssessmentsRecord);
 
-    private bool CanRead => CanRecord || currentUser.HasPermission(Permissions.AssessmentsRead);
+    internal bool CanRead => CanRecord || currentUser.HasPermission(Permissions.AssessmentsRead);
 
-    private bool ScopeAll => currentUser.HasPermission(Permissions.ScopeAllDepartments);
+    internal bool ScopeAll => currentUser.HasPermission(Permissions.ScopeAllDepartments);
 
     private DateTimeOffset Now => clock.UtcNow;
 
@@ -565,7 +565,7 @@ public sealed class OutpatientAssessmentService(
         CanRecord && InScope(assessment) && assessment is { IsCompleted: false, ReopenedAtUtc: null };
 
     /// <summary>Phiếu trong phạm vi xem của tài khoản; ngoài phạm vi thì báo như không có.</summary>
-    private async Task<Result<OutpatientAssessment>> LoadAsync(Guid id, CancellationToken cancellationToken)
+    internal async Task<Result<OutpatientAssessment>> LoadAsync(Guid id, CancellationToken cancellationToken)
     {
         if (!CanRead)
         {
@@ -735,7 +735,7 @@ public sealed class OutpatientAssessmentService(
     private static DateTimeOffset? StartOf(DateOnly? date) =>
         date is { } value ? new DateTimeOffset(value.ToDateTime(TimeOnly.MinValue), ConsentFormService.VietnamOffset) : null;
 
-    private void AddAudit(string action, Guid assessmentId, object details)
+    internal void AddAudit(string action, Guid assessmentId, object details)
     {
         var actor = new AuditActor(
             currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);

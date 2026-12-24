@@ -1,5 +1,6 @@
 using System.Globalization;
 using Consent.Application.ConsentForms;
+using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
@@ -91,6 +92,77 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
         return new PagedResult<OutpatientAssessmentRow>(
             [.. rows.Select(x => new OutpatientAssessmentRow(x.a, x.FullName, x.PatientCode, x.DateOfBirth, x.Name))], page, pageSize, total);
     }
+
+    public async Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var fromUtc = search.FromUtc;
+        var toUtc = search.ToUtc;
+        var query = Completed(search.ScopeAll ? null : search.ScopeDepartmentIds)
+            .Where(a => a.CompletedAtUtc >= fromUtc && a.CompletedAtUtc < toUtc);
+        if (search.DepartmentId is { } departmentId)
+        {
+            query = query.Where(a => a.DepartmentId == departmentId);
+        }
+
+        // Ký lại sau lần xuất gần nhất: file đã xuất là bản cũ, tính là chưa xuất.
+        query = search.Exported switch
+        {
+            true => query.Where(a => a.LastExportedAtUtc != null && a.LastExportedAtUtc >= a.CompletedAtUtc),
+            false => query.Where(a => a.LastExportedAtUtc == null || a.LastExportedAtUtc < a.CompletedAtUtc),
+            null => query,
+        };
+        return await ExportRecords(query).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<PdfExportRecord?> GetForExportAsync(Guid id, CancellationToken cancellationToken) =>
+        ExportRecords(Completed(null).Where(a => a.Id == id)).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> ids, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken)
+    {
+        var wanted = ids.ToList();
+        return await (
+                from a in Completed(departmentIds)
+                join p in db.Patients on a.PatientId equals p.Id
+                where wanted.Contains(a.Id) && a.EncounterNo != null && a.EncounterReceivedAt != null && p.PatientCode == null
+                orderby a.CompletedAtUtc, a.Number
+                select new PdfPatientCodeCandidate(a.Id, a.PatientId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private IQueryable<OutpatientAssessment> Completed(IReadOnlyList<Guid>? departmentIds)
+    {
+        var query = db.OutpatientAssessments.AsNoTracking()
+            .Where(a => a.Status == OutpatientAssessmentStatus.Completed && a.CompletedAtUtc != null);
+        return departmentIds is null ? query : query.Where(a => departmentIds.Contains(a.DepartmentId));
+    }
+
+    /// <summary>Chỉ đọc các cột cần cho danh sách xuất (không giải mã nội dung phiếu, chữ ký); theo thứ tự hoàn tất.</summary>
+    private IQueryable<PdfExportRecord> ExportRecords(IQueryable<OutpatientAssessment> query) =>
+        from a in query
+        join p in db.Patients on a.PatientId equals p.Id
+        join d in db.Departments on a.DepartmentId equals d.Id
+        join u in db.Users on a.LastExportedByUserId equals (Guid?)u.Id into exporters
+        from u in exporters.DefaultIfEmpty()
+        orderby a.CompletedAtUtc, a.Number
+        select new PdfExportRecord(
+            a.Id,
+            a.Number,
+            p.FullName,
+            p.PatientCode,
+            string.Empty,
+            string.Empty,
+            d.Code,
+            d.Name,
+            a.CompletedAtUtc!.Value,
+            a.EncounterNo,
+            null,
+            a.LastExportedAtUtc,
+            a.ExportCount,
+            a.LastExportedPath,
+            u != null ? u.FullName : null);
 }
 
 /// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>

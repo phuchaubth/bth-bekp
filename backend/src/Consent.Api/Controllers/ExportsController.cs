@@ -16,7 +16,8 @@ namespace Consent.Api.Controllers;
 [ApiController]
 [Route("api/v1/exports")]
 [Produces("application/json")]
-public sealed class ExportsController(ConsentFormExportService exports, PdfExportService pdfExports) : ControllerBase
+public sealed class ExportsController(
+    ConsentFormExportService exports, PdfExportService pdfExports, AssessmentPdfExportService assessmentPdfExports) : ControllerBase
 {
     /// <summary>Danh mục cột có thể chọn khi xuất phiếu (cột nhạy cảm bị che, trừ khi xuất đầy đủ).</summary>
     [HttpGet("consent-forms/columns")]
@@ -105,6 +106,40 @@ public sealed class ExportsController(ConsentFormExportService exports, PdfExpor
     [HasPermission(Permissions.ExportsRun)]
     public async Task<IActionResult> FillPdfPatientCodes(FillPdfPatientCodesRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await pdfExports.FillPatientCodesAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
+    /// Phiếu nhận định ban đầu ngoại trú đã hoàn tất để xuất PDF ra thư mục (quyết định 142), như <c>GET pdf</c> của phiếu đồng thuận
+    /// (không lọc theo mẫu). Các API <c>assessment-pdf</c> cần thêm quyền xem phiếu nhận định: thiếu thì <c>403</c>.
+    /// </summary>
+    [HttpGet("assessment-pdf")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> ListAssessmentPdf([FromQuery] PdfExportQuery query, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(await assessmentPdfExports.ListAsync(query, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>PDF của một phiếu nhận định đã hoàn tất, có watermark người xuất, tên file theo quy tắc; ghi nhật ký mỗi lần tải.</summary>
+    [HttpGet("assessment-pdf/{id:guid}")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> GetAssessmentPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await assessmentPdfExports.GetFileAsync(id, cancellationToken).ConfigureAwait(false);
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(result, file => File(file.Content, "application/pdf", file.FileName));
+    }
+
+    /// <summary>Ghi nhận phiếu nhận định đã xuất ra thư mục.</summary>
+    [HttpPost("assessment-pdf/{id:guid}/exported")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> MarkAssessmentPdfExported(Guid id, MarkPdfExportedRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await assessmentPdfExports.MarkExportedAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Lấy mã y tế từ HIS cho hồ sơ chưa có mã của các phiếu nhận định đã gắn lượt tiếp nhận (tối đa 50 phiếu).</summary>
+    [HttpPost("assessment-pdf/patient-codes")]
+    [HasPermission(Permissions.ExportsRun)]
+    public async Task<IActionResult> FillAssessmentPatientCodes(FillPdfPatientCodesRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await assessmentPdfExports.FillPatientCodesAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Lịch sử xuất của người dùng (người có quyền xem nhật ký thấy mọi lần xuất).</summary>
     [HttpGet]

@@ -1,5 +1,6 @@
 using Consent.Domain.ConsentForms;
 using Consent.Domain.Departments;
+using Consent.Domain.Exports;
 using Consent.Domain.Identity;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Patients;
@@ -33,6 +34,7 @@ internal sealed class OutpatientAssessmentConfiguration : IEntityTypeConfigurati
         builder.Property(a => a.CompletedByTitle).HasMaxLength(User.TitleMaxLength);
         builder.Property(a => a.ReopenedByName).HasMaxLength(OutpatientAssessment.ActorNameMaxLength);
         builder.Property(a => a.ReopenReason).HasMaxLength(OutpatientAssessment.ReasonMaxLength);
+        builder.Property(a => a.LastExportedPath).HasMaxLength(ConsentFormPdfExport.PathMaxLength);
         builder.Ignore(a => a.IsCompleted);
         builder.Ignore(a => a.Encounter);
 

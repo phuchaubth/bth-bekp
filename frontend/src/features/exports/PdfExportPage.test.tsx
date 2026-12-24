@@ -32,6 +32,7 @@ const item = async (n: number, overrides: Partial<PdfExportItem> = {}): Promise<
   lastExportedPath: null,
   lastExportedByName: null,
   canFillPatientCode: false,
+  exportOutdated: false,
   ...overrides,
 })
 
@@ -553,5 +554,60 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     renderApp('/xuat-pdf')
 
     expect(await screen.findByText('Bạn không có quyền truy cập')).toBeInTheDocument()
+  })
+
+  it('phiếu nhận định ngoại trú (quyết định 142): chọn loại phiếu, xuất bằng API riêng; phiếu ký lại sau khi xuất thì xuất tiếp, không hỏi lại', { timeout: 20_000 }, async () => {
+    const folder = new FakeFolder({})
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    picker.showDirectoryPicker = vi.fn(async () => folder.handle)
+    const assessment = { formNo: 'NDNT-2026-000001', templateCode: 'QT-KNGT-BM10', templateName: 'Phiếu nhận định', folder: 'QT-KNGT-BM10' }
+    const items = [
+      await item(1, assessment),
+      await item(2, { ...assessment, formNo: 'NDNT-2026-000002', lastExportedAtUtc: '2026-12-11T02:00:00Z', exportCount: 1, exportOutdated: true }),
+    ]
+    const viewer = session({
+      ...reporterSession().user!,
+      permissions: [Permissions.ExportsRun, Permissions.AssessmentsRead],
+    })
+    const { calls } = mockApi(
+      pageRoutes(viewer, list([await item(9)]), {
+        'GET /api/v1/exports/assessment-pdf': list(items),
+        'GET /api/v1/exports/assessment-pdf/f-1': pdfResponse('f-1'),
+        'GET /api/v1/exports/assessment-pdf/f-2': pdfResponse('f-2'),
+        'POST /api/v1/exports/assessment-pdf/f-1/exported': noContent,
+        'POST /api/v1/exports/assessment-pdf/f-2/exported': noContent,
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('TN0009-YT0009.pdf')).toBeInTheDocument()
+    await user.click(screen.getByText('Phiếu nhận định ngoại trú'))
+
+    expect(await screen.findByRole('link', { name: 'NDNT-2026-000001' })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/f-1')
+    expect(screen.queryByText('TN0009-YT0009.pdf')).not.toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/api/v1/exports/assessment-pdf')?.search).toBe('?exported=false')
+    expect(screen.getByText('Ký lại, cần xuất lại')).toBeInTheDocument()
+    expect(screen.getByText(/thông tin sức khỏe của người bệnh/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Mẫu phiếu')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 2 phiếu/ }))
+
+    expect(await screen.findByText('Đã xuất xong.')).toBeInTheDocument()
+    expect(screen.queryByText('Xuất lại phiếu đã xuất?')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/exported')).map((c) => c.path)).toEqual([
+      '/api/v1/exports/assessment-pdf/f-1/exported',
+      '/api/v1/exports/assessment-pdf/f-2/exported',
+    ])
+    expect(calls.some((c) => c.path.startsWith('/api/v1/exports/pdf/f-'))).toBe(false)
+  })
+
+  it('không có quyền xem phiếu nhận định: không có loại phiếu này, kể cả khi mở bằng địa chỉ', async () => {
+    const { calls } = mockApi(pageRoutes(reporterSession(), list([await item(1)])))
+    renderApp('/xuat-pdf?loai=nhan-dinh')
+
+    expect(await screen.findByText('TN0001-YT0001.pdf')).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu nhận định ngoại trú')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.path.includes('assessment-pdf'))).toBe(false)
   })
 })

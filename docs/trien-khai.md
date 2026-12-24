@@ -1986,6 +1986,14 @@ Bản này kèm migration `AddAssessmentPediatricMonths` (tự chạy khi cài):
 - **Kiểm tra:** lập phiếu cho một người lớn và một trẻ em, bấm **Xem trước PDF**: mỗi phiếu hai trang, chỉ có phần dinh dưỡng của đúng nhóm.
 - **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.64. Xuất PDF phiếu nhận định ngoại trú ra thư mục (quyết định 142)
+
+Bản này kèm migration `AddAssessmentPdfExport` (tự chạy khi cài): thêm vào `OutpatientAssessments` bốn cột ghi lần xuất gần nhất; phiếu đã có được tính là chưa xuất. Không cần cấu hình thêm: dùng chung quy tắc đặt tên của mục 5.51.
+
+- **Quyền:** cần cả *Xuất dữ liệu* (`exports.run`) và quyền xem phiếu nhận định (`assessments.read` hoặc `assessments.record`). Vai trò **Trưởng khoa** có sẵn cả hai; vai trò **Báo cáo** chưa có quyền xem phiếu nhận định, vai trò **Điều dưỡng** chưa có quyền xuất dữ liệu. Muốn vai trò khác xuất được thì quản trị thêm quyền còn thiếu ở *Quản trị → Vai trò*.
+- **Kiểm tra:** đăng nhập Trưởng khoa, mở **Nhận định ngoại trú → Xuất PDF**, xuất một phiếu vào thư mục thử: file nằm trong thư mục con `QT-KNGT-BM10`, phiếu rời danh sách **Chưa xuất**.
+- **Quay về bản trước:** bản cũ không dùng các cột này nên chạy bình thường; không cần gỡ migration.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { FolderOpenOutlined, PlusOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, DatePicker, Empty, Flex, Grid, Input, Pagination, Select, Spin, Table, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
@@ -11,10 +11,12 @@ import {
   type AssessmentStatus,
 } from '../../api/outpatientAssessments'
 import { BORDER } from '../../app/theme'
+import { useAuth } from '../../auth/authContext'
+import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
-import { ASSESSMENT_CREATE_PATH, assessmentDetailPath } from './assessmentAccess'
+import { ASSESSMENT_CREATE_PATH, ASSESSMENT_EXPORT_PATH, assessmentDetailPath } from './assessmentAccess'
 import { assessmentStatusLabels } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
 
@@ -26,6 +28,7 @@ const numberStyle = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
  */
 export function AssessmentsPage() {
   const navigate = useNavigate()
+  const { hasPermission } = useAuth()
   const screens = Grid.useBreakpoint()
   const compact = screens.lg === false
   const context = useAssessmentContext()
@@ -107,13 +110,20 @@ export function AssessmentsPage() {
       <PageHeader
         title="Nhận định ban đầu ngoại trú"
         extra={
-          context.data?.canRecord && (
-            <Link to={ASSESSMENT_CREATE_PATH}>
-              <Button type="primary" icon={<PlusOutlined />}>
-                Lập phiếu nhận định
-              </Button>
-            </Link>
-          )
+          <Flex gap={8} wrap>
+            {hasPermission(Permissions.ExportsRun) && (
+              <Link to={ASSESSMENT_EXPORT_PATH}>
+                <Button icon={<FolderOpenOutlined />}>Xuất PDF</Button>
+              </Link>
+            )}
+            {context.data?.canRecord && (
+              <Link to={ASSESSMENT_CREATE_PATH}>
+                <Button type="primary" icon={<PlusOutlined />}>
+                  Lập phiếu nhận định
+                </Button>
+              </Link>
+            )}
+          </Flex>
         }
       />
       <Card>

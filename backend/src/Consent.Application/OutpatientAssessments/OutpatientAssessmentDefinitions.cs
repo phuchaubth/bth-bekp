@@ -15,6 +15,9 @@ public static class OutpatientAssessmentDefinitions
     /// <summary>Mã biểu mẫu (in ở chân trang PDF, dùng cho tên file).</summary>
     public const string Code = "QT-KNGT-BM10";
 
+    /// <summary>Tên phiếu trên danh sách xuất PDF (tên trên bản in lấy từ nội dung phiếu).</summary>
+    public const string Name = "Phiếu sàng lọc và nhận định ban đầu ngoại trú";
+
     /// <summary>Phiên bản dùng cho phiếu lập mới.</summary>
     public const int CurrentVersion = 1;
 

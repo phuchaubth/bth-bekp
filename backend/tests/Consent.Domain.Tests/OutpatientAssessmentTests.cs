@@ -131,4 +131,22 @@ public sealed class OutpatientAssessmentTests
         // Vẫn ghi nhớ đã từng mở lại.
         Assert.NotNull(assessment.ReopenedAtUtc);
     }
+
+    [Fact]
+    public void Ghi_nhan_xuat_PDF_chi_cho_phieu_hoan_tat_va_khong_tinh_la_sua_phieu()
+    {
+        var assessment = Draft();
+        Assert.Throws<DomainException>(() => assessment.RecordPdfExport(Nurse, "PDF\\a.pdf", Now));
+        assessment.Complete("{}", "{}", 192, Nurse, "A", null, Signature, Now.AddMinutes(1));
+        Assert.Throws<DomainException>(() => assessment.RecordPdfExport(Guid.Empty, "PDF\\a.pdf", Now));
+        Assert.Throws<DomainException>(() => assessment.RecordPdfExport(Nurse, " ", Now));
+
+        var exporter = Guid.NewGuid();
+        assessment.RecordPdfExport(exporter, " PDF\\a.pdf ", Now.AddMinutes(2));
+        assessment.RecordPdfExport(exporter, "PDF\\b.pdf", Now.AddMinutes(3));
+
+        Assert.Equal((2, "PDF\\b.pdf"), (assessment.ExportCount, assessment.LastExportedPath));
+        Assert.Equal((exporter, Now.AddMinutes(3)), (assessment.LastExportedByUserId, assessment.LastExportedAtUtc));
+        Assert.Equal(Now.AddMinutes(1), assessment.UpdatedAtUtc);
+    }
 }

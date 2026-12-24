@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Tests.Fakes;
 using Consent.Domain.Auditing;
@@ -816,5 +817,121 @@ public sealed class OutpatientAssessmentServiceTests
         Assert.Equal("TN-0001", document.Encounter!.Number);
         Assert.Equal(scene.S.Kkb.Name, document.DepartmentName);
         Assert.Equal(2, scene.Ctx.Store.AuditLogs.Count(a => a.Action == AuditActions.OutpatientAssessmentPrinted));
+    }
+
+    // ----- Xuất PDF ra thư mục (quyết định 142) -----
+
+    private static AssessmentPdfExportService LogInAsExporter(Scene scene, Department department, params string[] permissions)
+    {
+        scene.S.LogIn(department, [Permissions.ExportsRun, .. permissions]);
+        return scene.Ctx.CreateAssessmentPdfExportService();
+    }
+
+    [Fact]
+    public async Task Xuat_PDF_chi_phieu_hoan_tat_cua_khoa_dat_ten_theo_quy_tac_co_watermark_va_ghi_nhat_ky()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Noi);
+        var done = await Completed(scene, "TN-0001");
+        var draft = await CreateFor(scene, "TN-0002");
+        var export = LogInAsExporter(scene, scene.S.Noi, Permissions.AssessmentsRead);
+
+        var item = Assert.Single((await export.ListAsync(new(), Ct)).Value.Items);
+        Assert.Equal(
+            (done.Id, "TN-0001-BN000125.pdf", "QT-KNGT-BM10", (string?)null, 0, false),
+            (item.FormId, item.FileName, item.Folder, item.Problem, item.ExportCount, item.ExportOutdated));
+
+        var file = await export.GetFileAsync(done.Id, Ct);
+        Assert.True(file.IsSuccess, file.Error?.Message);
+        Assert.Equal("TN-0001-BN000125.pdf", file.Value.FileName);
+        Assert.True(scene.Ctx.Pdf.Last!.IsFinal);
+        // Mã trong file trùng mã của danh sách: giao diện nhận ra file đã có trong thư mục.
+        Assert.Equal(item.Sha256, Assert.Single(scene.Ctx.Watermarker.Applied).SourceSha256);
+        Assert.Matches("^[0-9a-f]{64}$", item.Sha256);
+        var audit = Assert.Single(scene.Ctx.Store.AuditLogs, a => a.Action == AuditActions.OutpatientAssessmentPdfExported);
+        Assert.Contains("TN-0001-BN000125.pdf", audit.Details, StringComparison.Ordinal);
+
+        Assert.Equal(ErrorType.BusinessRule, (await export.GetFileAsync(draft.Id, Ct)).Error!.Type);
+        Assert.Equal(ErrorType.BusinessRule, (await export.MarkExportedAsync(draft.Id, new("PDF\\a.pdf"), Ct)).Error!.Type);
+    }
+
+    [Fact]
+    public async Task Xuat_PDF_can_quyen_xem_phieu_nhan_dinh_va_dung_khoa()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Noi);
+        var done = await Completed(scene, "TN-0001");
+
+        // Chỉ có quyền xuất dữ liệu: không đọc được phiếu nhận định.
+        var noRead = LogInAsExporter(scene, scene.S.Noi);
+        Assert.Equal(ErrorType.Forbidden, (await noRead.ListAsync(new(), Ct)).Error!.Type);
+        Assert.Equal(ErrorType.Forbidden, (await noRead.GetFileAsync(done.Id, Ct)).Error!.Type);
+        Assert.Equal(ErrorType.Forbidden, (await noRead.MarkExportedAsync(done.Id, new("PDF\\a.pdf"), Ct)).Error!.Type);
+        Assert.Equal(ErrorType.Forbidden, (await noRead.FillPatientCodesAsync(new([done.Id]), Ct)).Error!.Type);
+
+        var otherDepartment = LogInAsExporter(scene, scene.S.Kkb, Permissions.AssessmentsRead);
+        Assert.Empty((await otherDepartment.ListAsync(new(), Ct)).Value.Items);
+        Assert.Equal(ErrorType.NotFound, (await otherDepartment.GetFileAsync(done.Id, Ct)).Error!.Type);
+        Assert.Equal(ErrorType.NotFound, (await otherDepartment.MarkExportedAsync(done.Id, new("PDF\\a.pdf"), Ct)).Error!.Type);
+
+        var everywhere = LogInAsExporter(scene, scene.S.Kkb, Permissions.AssessmentsRead, Permissions.ScopeAllDepartments);
+        Assert.Single((await everywhere.ListAsync(new(), Ct)).Value.Items);
+        Assert.Empty((await everywhere.ListAsync(new(DepartmentId: scene.S.Kkb.Id), Ct)).Value.Items);
+    }
+
+    [Fact]
+    public async Task Da_xuat_thi_roi_danh_sach_chua_xuat_ky_lai_thi_thanh_chua_xuat_voi_ma_khac()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Noi);
+        var done = await Completed(scene, "TN-0001");
+        var export = LogInAsExporter(scene, scene.S.Noi, Permissions.AssessmentsRead);
+        var first = Assert.Single((await export.ListAsync(new(Exported: false), Ct)).Value.Items);
+
+        scene.Ctx.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(ErrorType.Validation, (await export.MarkExportedAsync(done.Id, new(" "), Ct)).Error!.Type);
+        Assert.True((await export.MarkExportedAsync(done.Id, new("PDF\\QT-KNGT-BM10\\TN-0001-BN000125.pdf"), Ct)).IsSuccess);
+
+        Assert.Empty((await export.ListAsync(new(Exported: false), Ct)).Value.Items);
+        var exported = Assert.Single((await export.ListAsync(new(Exported: true), Ct)).Value.Items);
+        Assert.Equal((1, "PDF\\QT-KNGT-BM10\\TN-0001-BN000125.pdf", false), (exported.ExportCount, exported.LastExportedPath, exported.ExportOutdated));
+        Assert.NotNull(exported.LastExportedByName);
+
+        scene.Ctx.Clock.Advance(TimeSpan.FromMinutes(1));
+        scene.LogIn(scene.S.Noi);
+        Assert.True((await scene.Service.ReopenAsync(done.Id, new("Ghi nhầm cân nặng"), Ct)).IsSuccess);
+        Assert.True((await scene.Service.CompleteAsync(done.Id, new(CompleteAdult(), DrawnSignature, false), Ct)).IsSuccess);
+        export = LogInAsExporter(scene, scene.S.Noi, Permissions.AssessmentsRead);
+
+        var again = Assert.Single((await export.ListAsync(new(Exported: false), Ct)).Value.Items);
+        Assert.Equal((1, true), (again.ExportCount, again.ExportOutdated));
+        Assert.NotEqual(first.Sha256, again.Sha256);
+        Assert.Empty((await export.ListAsync(new(Exported: true), Ct)).Value.Items);
+    }
+
+    [Fact]
+    public async Task Ho_so_chua_co_ma_y_te_thi_lay_ma_tu_HIS_theo_luot_cua_phieu_nhan_dinh()
+    {
+        var scene = Create();
+        var patient = Patient.Create(
+            new PatientDetails(
+                "Hoàng Văn Chưa Mã (giả lập)", new DateOnly(1990, 3, 4), Gender.Male, "036090000142", null, null, "Số 12 Đường Thử Nghiệm",
+                null, null, "Kinh", null, "Việt Nam", null, null),
+            scene.Ctx.Clock.UtcNow);
+        scene.Ctx.Store.Patients.Add(patient);
+        scene.Ctx.EncounterSource.ByPatientKey["036090000142"] =
+            [new("TN-0142", Today.ToDateTime(new TimeOnly(9, 15)), null, null, PatientCode: "BN000142")];
+        scene.LogIn(scene.S.Noi);
+        var created = await CreateFor(scene, "TN-0142", patient);
+        Assert.True((await scene.Service.CompleteAsync(created.Id, new(CompleteAdult(), DrawnSignature, false), Ct)).IsSuccess);
+        var export = LogInAsExporter(scene, scene.S.Noi, Permissions.AssessmentsRead);
+
+        var before = Assert.Single((await export.ListAsync(new(), Ct)).Value.Items);
+        Assert.Equal(((string?)null, true), (before.FileName, before.CanFillPatientCode));
+        var filled = await export.FillPatientCodesAsync(new([created.Id]), Ct);
+
+        Assert.True(filled.IsSuccess, filled.Error?.Message);
+        Assert.Equal((1, 0), (filled.Value.Updated, filled.Value.Problems.Count));
+        Assert.Equal("TN-0142-BN000142.pdf", Assert.Single((await export.ListAsync(new(), Ct)).Value.Items).FileName);
     }
 }

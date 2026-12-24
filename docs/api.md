@@ -552,6 +552,13 @@ Trang **Xuất PDF** lấy danh sách phiếu hoàn tất kèm tên file theo **
 | GET | `/api/v1/exports/pdf/rule` | `exports.run` | Quy tắc đang dùng → `{ rule, isDefault, defaultRule, example, placeholders: [{ token, description, example }], maxLength, updatedAtUtc }` |
 | PUT | `/api/v1/exports/pdf/rule` | `settings.manage` | `{ rule }` → `200` như trên. Lưu trong `SystemSettings` (khóa `PdfExport.FileNameRule`, audit `Create`/`Update`), áp dụng ngay. Quy tắc sai → `400` lỗi trường `rule` |
 
+**Phiếu nhận định ban đầu ngoại trú (quyết định 142):** `GET /api/v1/exports/assessment-pdf`, `GET …/assessment-pdf/{id}`, `POST …/assessment-pdf/{id}/exported`, `POST …/assessment-pdf/patient-codes` có tham số, kết quả và giới hạn như các API `exports/pdf` tương ứng, dùng chung quy tắc đặt tên. Khác nhau:
+
+- Cần `exports.run` **và** quyền xem phiếu nhận định (`assessments.read` hoặc `assessments.record`), thiếu thì `403 assessments.forbidden`; phạm vi khoa như danh sách phiếu nhận định; phiếu ngoài phạm vi `404 assessments.not_found`. Không lọc theo `templateId`; `folder` là `QT-KNGT-BM10`.
+- PDF không lưu trên máy chủ mà dựng lại mỗi lần tải. `sha256` là mã của lần ký (tính từ mã phiếu và thời điểm ký, không phải mã băm của file), ghi vào khóa `/ConsentSignedPdfSha256` của file để trang nhận ra file đã có trong thư mục.
+- Phiếu mở lại rồi ký lại sau lần xuất gần nhất có `exportOutdated: true`, `sha256` mới, và thuộc nhóm `exported=false`. Phiếu đồng thuận luôn có `exportOutdated: false`.
+- Lần xuất gần nhất và số lần xuất lưu ngay trên dòng `OutpatientAssessments`. Mỗi lần tải ghi audit `OutpatientAssessments.PdfExported` (`details.number`, `details.fileName`).
+
 Quy tắc đặt tên: chữ cố định xen các trường trong ngoặc nhọn (không phân biệt hoa thường), mặc định `{SoTiepNhan}-{MaNguoiBenh}`. Các trường: `{SoTiepNhan}` (lượt tiếp nhận gắn với phiếu), `{MaNguoiBenh}` (mã y tế), `{SoPhieu}`, `{MaMau}`, `{MaKhoa}`, `{NgayHoanTat}` (`yyyyMMdd`, giờ Việt Nam), `{GioHoanTat}` (`HHmmss`). Quy tắc dài tối đa 150 ký tự, có ít nhất một trường, không có `\ / : * ? " < > |`, ký tự điều khiển, ngoặc lẻ, trường lạ hay đuôi `.pdf`. Khi dựng tên: ký tự cấm trong giá trị thay bằng `_`, tên cắt còn tối đa 180 ký tự, bỏ dấu chấm và khoảng trắng cuối, tên trùng tên thiết bị của Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) thêm `_` phía trước. Giá trị quy tắc lưu bị sai (sửa tay trong CSDL) thì dùng quy tắc mặc định.
 
 Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** của file cùng tên trong thư mục con với `sha256` của phiếu; trùng thì bỏ qua (đã xuất), khác thì thử tên thêm `_2`, `_3`… (tên trên Windows không phân biệt hoa thường). Mã nhận dạng của một file là giá trị `/ConsentSignedPdfSha256` cuối cùng trong file (PDF có watermark, quyết định 115), không có thì là SHA-256 của cả file (file xuất trước quyết định 115). File tải về có mã nhận dạng khác `sha256` thì không ghi. Chỉ ghi nhận đã xuất (`POST …/exported`) sau khi đã ghi file hoặc thấy đúng file trong thư mục; tải riêng một file không tính.
@@ -1399,7 +1406,7 @@ Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa 
 
 Lỗi khác: `403 assessments.forbidden` (thiếu quyền), `404 assessments.not_found` (không có hoặc ngoài phạm vi khoa/phòng), `409 assessments.invalid_status` (sửa, ký phiếu đã hoàn tất; mở lại phiếu nháp; xóa phiếu đã hoàn tất hoặc đã từng hoàn tất).
 
-Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (kèm lý do), `.Deleted`, `.Printed`. Nội dung phiếu, lý do và ảnh chữ ký được mã hóa khi lưu như dữ liệu phiếu đồng thuận.
+Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (kèm lý do), `.Deleted`, `.Printed`, `.PdfExported` (xuất ra thư mục, quyết định 142). Nội dung phiếu, lý do và ảnh chữ ký được mã hóa khi lưu như dữ liệu phiếu đồng thuận.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
@@ -1422,6 +1429,7 @@ Hành động (`action`) được ghi:
 | `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký; điểm chỉ, tại kiosk hay ở chế độ ký, ghi thêm `fingerprint: { finger, consentVersion }`, không bao giờ ghi ảnh, quyết định 130, 132); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
 | `Exports.ConsentForms` | Xuất dữ liệu phiếu (`details`: định dạng, số dòng, cột, kèm nội dung, dữ liệu nhạy cảm, bộ lọc, SHA-256 của file; `entityId` = mã lần xuất) |
 | `ConsentForms.PdfExported` | Tải PDF đã ký của phiếu để xuất ra thư mục (quyết định 113; `details.fileName`: tên file theo quy tắc) |
+| `OutpatientAssessments.PdfExported` | Tải PDF phiếu nhận định ngoại trú để xuất ra thư mục (quyết định 142; `details.number`, `details.fileName`) |
 | `SampleRegistrations.Viewed`, `SampleRegistrations.Printed`, `SampleRegistrations.Exported` | Phân hệ gửi mẫu (quyết định 118, 119): xem chi tiết, tra theo số phiếu đăng ký; in PDF (`details.numbers` khi in một phiếu; bộ lọc và số phiếu khi in nhiều phiếu); xuất Excel, danh sách PDF (`details.format`, bộ lọc, số dòng; từ khóa ghi `***`). Lập, sửa, thu hồi phiếu và thêm, sửa đơn vị gửi mẫu được ghi tự động (`Create`, `Update`; số căn cước, mã thẻ BHYT, số điện thoại hiển thị `***`) |
 | `SampleRegistrations.Received`, `SampleRegistrations.ReceiptUndone`, `SampleRegistrations.SettingsUpdated` | Quyết định 119: nhận mẫu theo phiếu (`details.number`); hủy nhận mẫu ghi nhầm (số phiếu, lý do, người và giờ đã nhận); sửa hạn nhận mẫu (`{ "validHours": [cũ, mới] }`) |
 | `Maintenance.Enabled`, `Maintenance.Updated`, `Maintenance.Disabled` | Bật, sửa (lý do, giờ dự kiến xong), tắt chế độ bảo trì (quyết định 53). `details`: `reason`, `expectedEndAtUtc` (bật, sửa); `reason`, `startedAtUtc`, `startedBy` (tắt). Các dòng `SystemSetting` (`Maintenance.*`) cũng được ghi tự động như mọi cấu hình |

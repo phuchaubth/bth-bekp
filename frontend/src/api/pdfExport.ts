@@ -1,6 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiError, apiBlob, apiRequest } from './http'
 
+/** Loại phiếu xuất PDF ra thư mục: phiếu đồng thuận, hoặc phiếu nhận định ban đầu ngoại trú (quyết định 142). */
+export type PdfExportKind = 'consent' | 'assessment'
+
+const basePaths: Record<PdfExportKind, string> = {
+  consent: '/api/v1/exports/pdf',
+  assessment: '/api/v1/exports/assessment-pdf',
+}
+
 /** Một trường dùng được trong quy tắc đặt tên (quyết định 113), kèm giá trị mẫu để xem trước. */
 export interface PdfFileNamePlaceholder {
   token: string
@@ -51,6 +59,8 @@ export interface PdfExportItem {
    * trang tự gọi lấy mã người bệnh của lượt đó trên HIS rồi tải lại danh sách (quyết định 127).
    */
   canFillPatientCode: boolean
+  /** Phiếu được mở lại và ký lại sau lần xuất gần nhất (phiếu nhận định): file đã xuất là bản cũ, tính là chưa xuất. */
+  exportOutdated: boolean
 }
 
 /** Lý do chưa lấy được mã y tế từ HIS cho một phiếu (quyết định 127). */
@@ -94,7 +104,7 @@ export interface PdfExportFilter {
 export const pdfExportKeys = {
   all: ['pdf-export'] as const,
   lists: () => [...pdfExportKeys.all, 'list'] as const,
-  list: (filter: PdfExportFilter) => [...pdfExportKeys.lists(), filter] as const,
+  list: (kind: PdfExportKind, filter: PdfExportFilter) => [...pdfExportKeys.lists(), kind, filter] as const,
   rule: () => [...pdfExportKeys.all, 'rule'] as const,
 }
 
@@ -110,15 +120,16 @@ function query(filter: PdfExportFilter): string {
 }
 
 export const pdfExportApi = {
-  list: (filter: PdfExportFilter, signal?: AbortSignal) => apiRequest<PdfExportList>(`/api/v1/exports/pdf${query(filter)}`, { signal }),
+  list: (kind: PdfExportKind, filter: PdfExportFilter, signal?: AbortSignal) =>
+    apiRequest<PdfExportList>(`${basePaths[kind]}${query(filter)}`, { signal }),
   /** PDF đã ký của một phiếu (mỗi lần tải được ghi nhật ký). */
-  file: (formId: string, signal?: AbortSignal) => apiBlob(`/api/v1/exports/pdf/${formId}`, signal),
+  file: (kind: PdfExportKind, formId: string, signal?: AbortSignal) => apiBlob(`${basePaths[kind]}/${formId}`, signal),
   /**
    * Ghi nhận phiếu đã xuất ra thư mục (sau khi đã ghi file, hoặc thấy đúng file đó đã có), kèm nơi ghi tính từ thư mục đã chọn. Người
    * khác ghi nhận cùng phiếu cùng lúc (409) thì thử lại một lần: lần sau cập nhật bản ghi người kia vừa tạo.
    */
-  markExported: async (formId: string, path: string): Promise<void> => {
-    const mark = () => apiRequest<void>(`/api/v1/exports/pdf/${formId}/exported`, { method: 'POST', body: { path } })
+  markExported: async (kind: PdfExportKind, formId: string, path: string): Promise<void> => {
+    const mark = () => apiRequest<void>(`${basePaths[kind]}/${formId}/exported`, { method: 'POST', body: { path } })
     try {
       await mark()
     } catch (error) {
@@ -129,17 +140,17 @@ export const pdfExportApi = {
     }
   },
   /** Lấy mã y tế từ HIS cho hồ sơ chưa có mã của các phiếu đã gắn lượt tiếp nhận (quyết định 127), tối đa 50 phiếu mỗi lần. */
-  fillPatientCodes: (formIds: string[], signal?: AbortSignal) =>
-    apiRequest<PdfPatientCodeFill>('/api/v1/exports/pdf/patient-codes', { method: 'POST', body: { formIds }, signal }),
+  fillPatientCodes: (kind: PdfExportKind, formIds: string[], signal?: AbortSignal) =>
+    apiRequest<PdfPatientCodeFill>(`${basePaths[kind]}/patient-codes`, { method: 'POST', body: { formIds }, signal }),
   rule: (signal?: AbortSignal) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { signal }),
   saveRule: (rule: string) => apiRequest<PdfFileNameRule>('/api/v1/exports/pdf/rule', { method: 'PUT', body: { rule } }),
 }
 
 /** Phiếu hoàn tất theo bộ lọc kèm tên file; giữ danh sách cũ trong lúc tải bộ lọc mới. */
-export function usePdfExportList(filter: PdfExportFilter) {
+export function usePdfExportList(kind: PdfExportKind, filter: PdfExportFilter) {
   return useQuery({
-    queryKey: pdfExportKeys.list(filter),
-    queryFn: ({ signal }) => pdfExportApi.list(filter, signal),
+    queryKey: pdfExportKeys.list(kind, filter),
+    queryFn: ({ signal }) => pdfExportApi.list(kind, filter, signal),
     placeholderData: keepPreviousData,
   })
 }

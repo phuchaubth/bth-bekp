@@ -5,6 +5,7 @@ using Consent.Application.Exports;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Exports;
+using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Patients;
 using Consent.Persistence.Configurations;
 using Consent.Shared;
@@ -159,8 +160,9 @@ internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer b
             .ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken) =>
-        await db.ConsentForms.AsNoTracking()
+    public async Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken)
+    {
+        var forms = await db.ConsentForms.AsNoTracking()
             .Where(f => f.PatientId == patientId
                         && f.Status == ConsentFormStatus.Completed
                         && f.EncounterNo != null
@@ -168,6 +170,16 @@ internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer b
             .Select(f => new LinkedEncounter(f.EncounterNo!, f.EncounterReceivedAt!.Value))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var assessments = await db.OutpatientAssessments.AsNoTracking()
+            .Where(a => a.PatientId == patientId
+                        && a.Status == OutpatientAssessmentStatus.Completed
+                        && a.EncounterNo != null
+                        && a.EncounterReceivedAt != null)
+            .Select(a => new LinkedEncounter(a.EncounterNo!, a.EncounterReceivedAt!.Value))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return [.. forms, .. assessments];
+    }
 
     public Task<ConsentForm?> FindLatestCompletedAsync(
         Guid patientId, Guid templateId, Guid departmentId, DateTimeOffset completedSinceUtc, CancellationToken cancellationToken) =>

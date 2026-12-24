@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Exports;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
 
@@ -36,6 +37,22 @@ public interface IOutpatientAssessmentRepository
     /// <summary>Danh sách mới lập trước; từ khóa khớp số phiếu, mã người bệnh hoặc họ tên (đủ mọi chữ, không phân biệt dấu).</summary>
     Task<PagedResult<OutpatientAssessmentRow>> SearchAsync(
         OutpatientAssessmentSearch search, int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phiếu hoàn tất trong khoảng thời gian, trong phạm vi khoa, theo thứ tự hoàn tất, để xuất PDF ra thư mục (quyết định 142). Phiếu ký
+    /// lại sau lần xuất gần nhất tính là chưa xuất. Mã mẫu, tên mẫu và mã nhận dạng PDF do tầng Application điền.
+    /// </summary>
+    Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken);
+
+    /// <summary>Một phiếu hoàn tất để xuất PDF (không xét phạm vi: phía gọi đã kiểm tra).</summary>
+    Task<PdfExportRecord?> GetForExportAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Trong các phiếu đã cho: phiếu hoàn tất trong phạm vi khoa (<c>null</c> = toàn viện), đã gắn lượt tiếp nhận, hồ sơ người bệnh chưa
+    /// có mã y tế.
+    /// </summary>
+    Task<IReadOnlyList<PdfPatientCodeCandidate>> ListPatientCodeCandidatesAsync(
+        IReadOnlyCollection<Guid> ids, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, không trùng kể cả khi lập đồng thời.</summary>

@@ -90,7 +90,17 @@ public sealed class PdfExportService(
     }
 
     /// <summary>Phiếu hoàn tất trong khoảng ngày kèm tên file theo quy tắc, hoặc lý do không xuất được.</summary>
-    public async Task<Result<PdfExportListDto>> ListAsync(PdfExportQuery query, CancellationToken cancellationToken)
+    public Task<Result<PdfExportListDto>> ListAsync(PdfExportQuery query, CancellationToken cancellationToken) =>
+        ListAsync(query, exports.ListAsync, cancellationToken);
+
+    /// <summary>
+    /// Phần chung của mọi loại phiếu xuất được: kiểm tra khoảng ngày, đặt tên file theo quy tắc, giới hạn số phiếu;
+    /// <paramref name="read"/> đọc phiếu hoàn tất của loại phiếu đó.
+    /// </summary>
+    internal async Task<Result<PdfExportListDto>> ListAsync(
+        PdfExportQuery query,
+        Func<PdfExportSearch, CancellationToken, Task<IReadOnlyList<PdfExportRecord>>> read,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         var today = DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
@@ -107,7 +117,7 @@ public sealed class PdfExportService(
         }
 
         var rule = RuleOf(await FindRuleAsync(cancellationToken).ConfigureAwait(false));
-        var records = await exports.ListAsync(
+        var records = await read(
             new PdfExportSearch(
                 StartOfDayUtc(from),
                 StartOfDayUtc(to.AddDays(1)),
@@ -131,7 +141,22 @@ public sealed class PdfExportService(
     /// dùng); lưu không được thì báo ở phiếu của người đó, người sau vẫn làm. HIS không phản hồi thì dừng, các phiếu còn lại báo
     /// không lấy được.
     /// </summary>
-    public async Task<Result<PdfPatientCodeFillDto>> FillPatientCodesAsync(FillPdfPatientCodesRequest request, CancellationToken cancellationToken)
+    public Task<Result<PdfPatientCodeFillDto>> FillPatientCodesAsync(FillPdfPatientCodesRequest request, CancellationToken cancellationToken) =>
+        FillPatientCodesAsync(
+            request,
+            (formIds, token) => exports.ListPatientCodeCandidatesAsync(
+                formIds,
+                currentUser.HasPermission(Permissions.ScopeAllDepartments),
+                currentUser.DepartmentIds,
+                currentUser.UserId,
+                token),
+            cancellationToken);
+
+    /// <summary>Phần chung của mọi loại phiếu; <paramref name="read"/> lọc các phiếu cần lấy mã của loại phiếu đó.</summary>
+    internal async Task<Result<PdfPatientCodeFillDto>> FillPatientCodesAsync(
+        FillPdfPatientCodesRequest request,
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<PdfPatientCodeCandidate>>> read,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var formIds = request.FormIds?.Distinct().ToList() ?? [];
@@ -146,12 +171,7 @@ public sealed class PdfExportService(
                 "pdf_export.his_disabled", "Chưa kết nối API thông tin người bệnh nên không lấy được mã y tế từ HIS.");
         }
 
-        var candidates = await exports.ListPatientCodeCandidatesAsync(
-            formIds,
-            currentUser.HasPermission(Permissions.ScopeAllDepartments),
-            currentUser.DepartmentIds,
-            currentUser.UserId,
-            cancellationToken).ConfigureAwait(false);
+        var candidates = await read(formIds, cancellationToken).ConfigureAwait(false);
         var updated = 0;
         var unavailable = false;
         var problems = new List<PdfPatientCodeProblemDto>();
@@ -181,14 +201,6 @@ public sealed class PdfExportService(
     /// </summary>
     public async Task<Result<ConsentPdfFile>> GetFileAsync(Guid formId, CancellationToken cancellationToken)
     {
-        var exporter = currentUser.UserId is { } userId
-            ? await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
-            : null;
-        if (exporter is null)
-        {
-            return Error.Unauthorized("auth.required", "Vui lòng đăng nhập.");
-        }
-
         var form = await formService.LoadInScopeAsync(formId, cancellationToken).ConfigureAwait(false);
         if (form is null)
         {
@@ -206,11 +218,10 @@ public sealed class PdfExportService(
             return NotFound;
         }
 
-        var rule = RuleOf(await FindRuleAsync(cancellationToken).ConfigureAwait(false));
-        var name = PdfFileNameRule.Render(rule, ValuesOf(record));
-        if (name.FileName is not { } fileName)
+        var named = await FileNameAsync(record, cancellationToken).ConfigureAwait(false);
+        if (named.IsFailure)
         {
-            return Error.BusinessRule("pdf_export.no_file_name", name.Problem!);
+            return named.Error!;
         }
 
         byte[] content;
@@ -228,20 +239,47 @@ public sealed class PdfExportService(
             return SignedPdfUnavailable;
         }
 
-        byte[] stamped;
+        var stamped = await StampAsync(content, form.SignedPdfSha256!, cancellationToken).ConfigureAwait(false);
+        if (stamped.IsFailure)
+        {
+            return stamped.Error!;
+        }
+
+        formService.AddAudit(AuditActions.ConsentFormPdfExported, form.Id, JsonSerializer.Serialize(new { fileName = named.Value }));
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ConsentPdfFile(stamped.Value, named.Value);
+    }
+
+    /// <summary>Tên file của phiếu theo quy tắc đang dùng, hoặc lỗi kèm lý do không đặt được tên.</summary>
+    internal async Task<Result<string>> FileNameAsync(PdfExportRecord record, CancellationToken cancellationToken)
+    {
+        var rule = RuleOf(await FindRuleAsync(cancellationToken).ConfigureAwait(false));
+        var name = PdfFileNameRule.Render(rule, ValuesOf(record));
+        return name.FileName is { } fileName ? fileName : Error.BusinessRule("pdf_export.no_file_name", name.Problem!);
+    }
+
+    /// <summary>
+    /// Đóng watermark ghi người đang đăng nhập, thời điểm xuất và <paramref name="identity"/> (mã nhận dạng PDF của phiếu, 64 chữ số hệ
+    /// 16) lên PDF.
+    /// </summary>
+    internal async Task<Result<byte[]>> StampAsync(byte[] content, string identity, CancellationToken cancellationToken)
+    {
+        var exporter = currentUser.UserId is { } userId
+            ? await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (exporter is null)
+        {
+            return Error.Unauthorized("auth.required", "Vui lòng đăng nhập.");
+        }
+
         try
         {
-            stamped = watermarker.Apply(
-                content, PdfWatermark.ForExport(exporter.FullName, exporter.UserName, clock.UtcNow, form.SignedPdfSha256!));
+            return watermarker.Apply(content, PdfWatermark.ForExport(exporter.FullName, exporter.UserName, clock.UtcNow, identity));
         }
         catch (PdfWatermarkException)
         {
             return WatermarkFailed;
         }
-
-        formService.AddAudit(AuditActions.ConsentFormPdfExported, form.Id, JsonSerializer.Serialize(new { fileName }));
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new ConsentPdfFile(stamped, fileName);
     }
 
     /// <summary>
@@ -327,7 +365,8 @@ public sealed class PdfExportService(
             record.ExportCount,
             record.LastExportedPath,
             record.LastExportedByName,
-            canFillPatientCode && record.PatientCode is null && record.EncounterNo is not null && record.SignedPdfSha256 is not null);
+            canFillPatientCode && record.PatientCode is null && record.EncounterNo is not null && record.SignedPdfSha256 is not null,
+            record.LastExportedAtUtc < record.CompletedAtUtc);
     }
 
     private static PdfFileNameValues ValuesOf(PdfExportRecord record) =>

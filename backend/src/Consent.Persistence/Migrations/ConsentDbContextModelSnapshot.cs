@@ -5774,8 +5774,21 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int>("ExportCount")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("InheritedFromId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("LastExportedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("LastExportedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LastExportedPath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("NoEncounterReason")
                         .HasMaxLength(500)

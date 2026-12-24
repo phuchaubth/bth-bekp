@@ -20,8 +20,8 @@ import {
   type TableColumnsType,
 } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { accountDepartments } from '../../api/auth'
 import { useConsentTemplates } from '../../api/consentTemplates'
@@ -33,18 +33,43 @@ import {
   usePdfFileNameRule,
   type PdfExportFilter,
   type PdfExportItem,
+  type PdfExportKind,
   type PdfFileNameRule,
 } from '../../api/pdfExport'
 import { useAuth } from '../../auth/authContext'
-import { Permissions } from '../../auth/permissions'
+import { hasAnyPermission, Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { saveBlob } from '../../utils/download'
 import { applyServerFieldErrors, errorMessage, errorMessageWithDetails } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { ASSESSMENT_PERMISSIONS, assessmentDetailPath } from '../assessments/assessmentAccess'
 import { canPickFolder, exportToFolder, isAbort, pickFolder, type FolderExportOutcome, type FolderExportResult } from './folderExport'
 
 /** Đường dẫn trang xuất PDF phiếu đã ký ra thư mục (quyết định 113). */
 export const PDF_EXPORT_PATH = '/xuat-pdf'
+
+/** Khác biệt giữa hai loại phiếu trên trang (quyết định 142); mọi thao tác xuất giống nhau. */
+const kinds: Record<PdfExportKind, { label: string; detailPath: (id: string) => string; privacy: string }> = {
+  consent: {
+    label: 'Phiếu đồng thuận',
+    detailPath: (id) => `/phieu-dong-thuan/${id}`,
+    // Quyết định 130, 132: phiếu người bệnh điểm chỉ có ảnh vân tay trong PDF; file xuất ra không mã hóa.
+    privacy:
+      'PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
+  },
+  assessment: {
+    label: 'Phiếu nhận định ngoại trú',
+    detailPath: assessmentDetailPath,
+    privacy: 'PDF xuất ra có thông tin sức khỏe của người bệnh. Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
+  },
+}
+
+/** Tham số trên địa chỉ trang để mở thẳng loại phiếu nhận định. */
+const KIND_PARAM = 'loai'
+const ASSESSMENT_KIND = 'nhan-dinh'
+
+/** Phiếu đã xuất và file đã xuất còn đúng (chưa ký lại sau đó). */
+const isExported = (item: PdfExportItem) => !!item.lastExportedAtUtc && !item.exportOutdated
 
 /** Phiếu xuất được: có tên file theo quy tắc và PDF đã ký. */
 const isExportable = (item: PdfExportItem) => !!item.fileName && !!item.sha256
@@ -95,8 +120,27 @@ interface ExportRun {
  * mặc định chỉ hiện phiếu chưa xuất; chọn cả phiếu đã xuất thì hỏi trước khi xuất lại. Quyết định 127: phiếu đã gắn lượt tiếp nhận mà hồ
  * sơ người bệnh chưa có mã y tế thì trang tự lấy mã người bệnh của lượt đó trên HIS (mỗi phiếu một lần, bấm Tải lại để thử lại), xong
  * thì tải lại danh sách; phiếu chưa lấy được hiện lý do. Rời trang thì dừng lấy mã (hủy lần gửi đang chạy, không gửi tiếp, không báo).
+ * Quyết định 142: tài khoản xem được phiếu nhận định ngoại trú chọn thêm được loại phiếu này ở đầu trang.
  */
 export function PdfExportPage() {
+  const { hasPermission } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const canExportAssessments = hasAnyPermission(ASSESSMENT_PERMISSIONS, hasPermission)
+  const kind: PdfExportKind = canExportAssessments && params.get(KIND_PARAM) === ASSESSMENT_KIND ? 'assessment' : 'consent'
+  const switcher = canExportAssessments && (
+    <Segmented<PdfExportKind>
+      aria-label="Loại phiếu"
+      value={kind}
+      options={(Object.keys(kinds) as PdfExportKind[]).map((value) => ({ value, label: kinds[value].label }))}
+      onChange={(value) => setParams(value === 'assessment' ? { [KIND_PARAM]: ASSESSMENT_KIND } : {}, { replace: true })}
+      style={{ marginBottom: 16 }}
+    />
+  )
+  // Đổi loại phiếu là làm lại từ đầu: bộ lọc, phiếu đã chọn, việc lấy mã y tế của loại cũ không còn dùng.
+  return <PdfExportContent key={kind} kind={kind} switcher={switcher} />
+}
+
+function PdfExportContent({ kind, switcher }: { kind: PdfExportKind; switcher: ReactNode }) {
   const { user, hasPermission } = useAuth()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -104,7 +148,7 @@ export function PdfExportPage() {
   const canEditRule = hasPermission(Permissions.SettingsManage)
   // Quyết định 41: tài khoản thuộc nhiều khoa chọn được từng khoa của mình.
   const myDepartments = accountDepartments(user)
-  const templates = useConsentTemplates(true, hasPermission(Permissions.TemplatesRead))
+  const templates = useConsentTemplates(true, kind === 'consent' && hasPermission(Permissions.TemplatesRead))
   const departments = useDepartments(false)
   const [filter, setFilter] = useState<PdfExportFilter>({ exported: 'false' })
   // null: chọn mọi phiếu xuất được của danh sách (mặc định); đổi bộ lọc thì chọn lại tất cả.
@@ -120,7 +164,7 @@ export function PdfExportPage() {
   const [fillRound, setFillRound] = useState(0)
   const [filling, setFilling] = useState<ReadonlySet<string>>(() => new Set())
   const [codeProblems, setCodeProblems] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const list = usePdfExportList(filter)
+  const list = usePdfExportList(kind, filter)
   const rule = usePdfFileNameRule()
   const supported = canPickFolder()
 
@@ -129,7 +173,7 @@ export function PdfExportPage() {
   const exportable = items.filter(isExportable)
   const chosenIds = new Set(selected ?? exportable.map((item) => item.formId))
   const chosen = exportable.filter((item) => chosenIds.has(item.formId))
-  const reexports = chosen.filter((item) => item.lastExportedAtUtc)
+  const reexports = chosen.filter(isExported)
   const problems = items.length - exportable.length
   const view: ExportedView = filter.exported ?? 'all'
 
@@ -152,7 +196,7 @@ export function PdfExportPage() {
     let updated = 0
     try {
       for (let start = 0; start < formIds.length && !signal.aborted; start += PATIENT_CODE_FILL_BATCH) {
-        const result = await pdfExportApi.fillPatientCodes(formIds.slice(start, start + PATIENT_CODE_FILL_BATCH), signal)
+        const result = await pdfExportApi.fillPatientCodes(kind, formIds.slice(start, start + PATIENT_CODE_FILL_BATCH), signal)
         updated += result.updated
         for (const { formId, problem } of result.problems) {
           problems.set(formId, problem)
@@ -218,7 +262,7 @@ export function PdfExportPage() {
   }
 
   const download = useMutation({
-    mutationFn: async (item: PdfExportItem) => ({ blob: await pdfExportApi.file(item.formId), fileName: item.fileName ?? `${item.formNo}.pdf` }),
+    mutationFn: async (item: PdfExportItem) => ({ blob: await pdfExportApi.file(kind, item.formId), fileName: item.fileName ?? `${item.formNo}.pdf` }),
     onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
     onError: (error) => message.error(errorMessage(error)),
   })
@@ -240,8 +284,8 @@ export function PdfExportPage() {
     const outcome = await exportToFolder(
       folder,
       targets.map((item) => ({ formId: item.formId, folder: item.folder, fileName: item.fileName ?? '', sha256: item.sha256 ?? '' })),
-      (formId) => pdfExportApi.file(formId),
-      (formId, path) => pdfExportApi.markExported(formId, path),
+      (formId) => pdfExportApi.file(kind, formId),
+      (formId, path) => pdfExportApi.markExported(kind, formId, path),
       (result) => {
         results.set(result.formId, result)
         setRun((current) => (current ? { ...current, results: new Map(results) } : current))
@@ -269,7 +313,7 @@ export function PdfExportPage() {
       key: 'formNo',
       width: 160,
       render: (_, item) => (
-        <Link to={`/phieu-dong-thuan/${item.formId}`} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+        <Link to={kinds[kind].detailPath(item.formId)} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
           {item.formNo}
         </Link>
       ),
@@ -334,11 +378,16 @@ export function PdfExportPage() {
                 Lần gần nhất: {formatDateTime(item.lastExportedAtUtc)}
                 {item.lastExportedByName && `, ${item.lastExportedByName}`}
                 {item.lastExportedPath && <div style={{ wordBreak: 'break-all' }}>{item.lastExportedPath}</div>}
+                {item.exportOutdated && <div>Phiếu đã ký lại sau lần xuất này: file cũ không còn đúng, xuất lại rồi bỏ file cũ.</div>}
               </>
             }
           >
             <Flex vertical align="start">
-              <Tag color="success">{item.exportCount > 1 ? `Đã xuất ${item.exportCount} lần` : 'Đã xuất'}</Tag>
+              {item.exportOutdated ? (
+                <Tag color="warning">Ký lại, cần xuất lại</Tag>
+              ) : (
+                <Tag color="success">{item.exportCount > 1 ? `Đã xuất ${item.exportCount} lần` : 'Đã xuất'}</Tag>
+              )}
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {formatDateTime(item.lastExportedAtUtc)}
               </Typography.Text>
@@ -393,6 +442,7 @@ export function PdfExportPage() {
         }
       />
       <Card>
+        {switcher}
         <Typography.Paragraph type="secondary">
           Xuất PDF đã ký của các phiếu hoàn tất ra một thư mục trên máy (ví dụ thư mục để đưa vào hồ sơ bệnh án của HIS): mỗi mẫu phiếu một
           thư mục con đặt tên theo mã mẫu (tự tạo khi chưa có), tên file theo quy tắc đặt tên. Mặc định chỉ hiện phiếu chưa xuất; chọn cả
@@ -417,11 +467,10 @@ export function PdfExportPage() {
             </Button>
           )}
         </Flex>
-        {/* Quyết định 130, 132: phiếu người bệnh điểm chỉ có ảnh vân tay trong PDF; file xuất ra không mã hóa. */}
         <Alert
           type="info"
           showIcon
-          title="PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB."
+          title={kinds[kind].privacy}
           style={{ marginBottom: 16 }}
         />
         {!supported && (
@@ -450,16 +499,18 @@ export function PdfExportPage() {
               changeFilter({ from: from?.format('YYYY-MM-DD'), to: to?.format('YYYY-MM-DD') })
             }}
           />
-          <Select
-            allowClear
-            placeholder="Mẫu phiếu (tất cả)"
-            aria-label="Mẫu phiếu"
-            style={{ minWidth: 220 }}
-            options={(templates.data ?? []).map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
-            value={filter.templateId}
-            onChange={(templateId?: string) => changeFilter({ templateId })}
-            popupMatchSelectWidth={false}
-          />
+          {kind === 'consent' && (
+            <Select
+              allowClear
+              placeholder="Mẫu phiếu (tất cả)"
+              aria-label="Mẫu phiếu"
+              style={{ minWidth: 220 }}
+              options={(templates.data ?? []).map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
+              value={filter.templateId}
+              onChange={(templateId?: string) => changeFilter({ templateId })}
+              popupMatchSelectWidth={false}
+            />
+          )}
           {(scopeAll || myDepartments.length > 1) && (
             <Select
               allowClear
@@ -501,7 +552,7 @@ export function PdfExportPage() {
           <Alert
             type="info"
             showIcon
-            title={`Chỉ hiện ${data.maxItems} phiếu hoàn tất sớm nhất. Thu hẹp khoảng ngày hoặc lọc theo mẫu, khoa để xuất hết.`}
+            title={`Chỉ hiện ${data.maxItems} phiếu hoàn tất sớm nhất. Thu hẹp khoảng ngày hoặc lọc theo ${kind === 'consent' ? 'mẫu, khoa' : 'khoa'} để xuất hết.`}
             style={{ marginBottom: 16 }}
           />
         )}
@@ -580,7 +631,7 @@ function ReexportModal({
   onCancel: () => void
   onExport: (targets: PdfExportItem[]) => void
 }) {
-  const fresh = chosen.filter((item) => !item.lastExportedAtUtc)
+  const fresh = chosen.filter((item) => !isExported(item))
   const listed = reexports.slice(0, MaxListedReexports)
   return (
     <Modal
