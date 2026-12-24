@@ -335,12 +335,16 @@ internal sealed class AppTestContext
         CreateConsentEncounterService(),
         CreateEncounterSettingsService(),
         CreateSettingsService(),
+        CreateAssessmentSettingsService(),
         Pdf,
         new InMemoryAuditLogRepository(Store),
         Store,
         CurrentUser,
         new FakeRequestContext(),
         Clock);
+
+    public Consent.Application.OutpatientAssessments.AssessmentSettingsService CreateAssessmentSettingsService() =>
+        new(new InMemorySystemSettingRepository(Store), Store, Clock);
 
     public ConsentEncounterService CreateConsentEncounterService() => new(
         CreateConsentFormService(),

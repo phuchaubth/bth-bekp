@@ -58,6 +58,7 @@ export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
   dictation: ['settings', 'dictation'] as const,
+  assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
   networkAccess: ['settings', 'network-access'] as const,
   remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
@@ -100,6 +101,26 @@ export const encounterSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<EncounterSettings>('/api/v1/settings/encounters', { signal }),
   update: (enabled: boolean) =>
     apiRequest<EncounterSettings>('/api/v1/settings/encounters', { method: 'PUT', body: { enabled } }),
+}
+
+export interface AssessmentSettings {
+  /** Số tháng tuổi phân nhóm: nhỏ hơn số này là bệnh nhi (quyết định 141; mặc định 192). */
+  pediatricMonths: number
+  updatedAtUtc: string | null
+}
+
+/** Giới hạn của máy chủ (AssessmentSettingsService). */
+export const PEDIATRIC_MONTHS_MIN = 12
+export const PEDIATRIC_MONTHS_MAX = 252
+
+export const assessmentSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { signal }),
+  update: (pediatricMonths: number) =>
+    apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { method: 'PUT', body: { pediatricMonths } }),
+}
+
+export function useAssessmentSettings() {
+  return useQuery({ queryKey: settingsKeys.assessments, queryFn: ({ signal }) => assessmentSettingsApi.get(signal) })
 }
 
 export interface DictationSettings {

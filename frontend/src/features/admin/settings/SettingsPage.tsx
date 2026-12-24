@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Row, Tag, Typography } from 'antd'
 import { settingsApi, settingsKeys, useSystemSettings, type HospitalSettingsInput } from '../../../api/settings'
 import { PageHeader } from '../../../components/PageHeader'
+import { AssessmentSettingsCard } from './AssessmentSettingsCard'
 import { DictationSettingsCard } from './DictationSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
@@ -103,6 +104,7 @@ export function SettingsPage() {
         </Col>
         <Col xs={24} xl={12}>
           <FormInheritanceCard />
+          <AssessmentSettingsCard />
         </Col>
         <Col xs={24} xl={12}>
           <NetworkAccessCard />

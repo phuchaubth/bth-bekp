@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<KioskSettingsService>();
         services.AddScoped<EncounterSettingsService>();
         services.AddScoped<DictationSettingsService>();
+        services.AddScoped<OutpatientAssessments.AssessmentSettingsService>();
         services.AddScoped<NursingReportService>();
         services.AddScoped<NursingSummaryService>();
         services.AddScoped<NursingDashboardService>();

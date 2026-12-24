@@ -56,6 +56,9 @@ public sealed record ConsentPdfDocument(
     /// bệnh/người đại diện.
     /// </summary>
     public bool StaffOnly { get; init; }
+
+    /// <summary>Số tuổi ghi ở phần bệnh nhi của phiếu nhận định ngoại trú ("&lt; 16 tuổi"), theo tham số (quyết định 141).</summary>
+    public int PediatricYears { get; init; } = OutpatientAssessments.OutpatientAssessmentDefinitions.PaperPediatricYears;
 }
 
 /// <summary>

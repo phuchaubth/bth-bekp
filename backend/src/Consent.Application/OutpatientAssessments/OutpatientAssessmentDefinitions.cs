@@ -18,12 +18,14 @@ public static class OutpatientAssessmentDefinitions
     /// <summary>Phiên bản dùng cho phiếu lập mới.</summary>
     public const int CurrentVersion = 1;
 
-    /// <summary>Tuổi phân nhóm sàng lọc dinh dưỡng: dưới 16 tuổi dùng thang PNST (như bản giấy).</summary>
-    public const int PediatricAgeLimit = 16;
-
+    /// <summary>Nhóm sàng lọc dinh dưỡng; máy chủ tự xếp theo số tháng tuổi (<see cref="AssessmentSettingsService"/>).</summary>
     public const string NutritionGroupKey = "nutritionGroup";
     public const string NutritionAdult = "adult";
     public const string NutritionPediatric = "pediatric";
+
+    /// <summary>Số tuổi ghi sẵn trong nội dung phiếu, theo bản giấy.</summary>
+    public const int PaperPediatricYears = 16;
+
     public const string WeightKey = "weight";
     public const string WeightBeforeKey = "weight3MonthsAgo";
 
@@ -87,6 +89,32 @@ public static class OutpatientAssessmentDefinitions
         }
 
         return filled;
+    }
+
+    /// <summary>Nội dung phiếu với số tuổi của nhóm bệnh nhi theo tham số đang áp dụng (bản giấy ghi 16 tuổi).</summary>
+    public static TemplateDefinition WithPediatricYears(TemplateDefinition definition, int years)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (years == PaperPediatricYears)
+        {
+            return definition;
+        }
+
+        string? Replace(string? text) => text?
+            .Replace($"< {PaperPediatricYears} tuổi", $"< {years} tuổi", StringComparison.Ordinal)
+            .Replace($"< {PaperPediatricYears} years old", $"< {years} years old", StringComparison.Ordinal);
+        return definition with
+        {
+            Sections = [.. definition.Sections.Select(section => section with
+            {
+                Blocks = [.. section.Blocks.Select(block => block with
+                {
+                    Label = Replace(block.Label),
+                    Text = Replace(block.Text),
+                    Options = block.Options is { } options ? [.. options.Select(o => o with { Label = Replace(o.Label)! })] : null,
+                })],
+            })],
+        };
     }
 
     private static TemplateDefinition Load(int version)

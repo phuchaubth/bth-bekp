@@ -382,6 +382,39 @@ describe('Kế thừa phiếu lần trước (quyết định 27)', () => {
   })
 })
 
+describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết định 141)', () => {
+  it('đổi số tháng phân nhóm rồi lưu; bỏ trống thì không lưu được', async () => {
+    let pediatricMonths = 192
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/outpatient-assessments': () => ({ pediatricMonths, updatedAtUtc: null }),
+      'PUT /api/v1/settings/outpatient-assessments': (call) => {
+        pediatricMonths = (call.body as { pediatricMonths: number }).pediatricMonths
+        return { pediatricMonths, updatedAtUtc: '2026-12-24T10:00:00Z' }
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const input = await screen.findByRole('spinbutton', { name: 'Số tháng tuổi phân nhóm bệnh nhi' })
+    expect(input).toHaveValue('192')
+    const save = within(input.closest('.ant-card') as HTMLElement).getByRole('button', { name: 'Lưu' })
+    expect(save).toBeDisabled()
+
+    await user.clear(input)
+    expect(save).toBeDisabled()
+    await user.type(input, '180')
+    expect(screen.getByText(/bệnh nhi < 15 tuổi/)).toBeInTheDocument()
+    await user.click(save)
+
+    expect(await screen.findByText('Đã lưu: dưới 180 tháng là bệnh nhi.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/outpatient-assessments')!.body).toEqual({
+      pediatricMonths: 180,
+    })
+  })
+})
+
 /** Trình duyệt giả có nhận giọng nói và có một micro (jsdom không có). */
 function setMicrophone() {
   class Recognizer {

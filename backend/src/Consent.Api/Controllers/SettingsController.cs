@@ -2,6 +2,7 @@ using Consent.Api.Authorization;
 using Consent.Api.Infrastructure;
 using Consent.Application.ConsentForms;
 using Consent.Application.Kiosk;
+using Consent.Application.OutpatientAssessments;
 using Consent.Application.Settings;
 using Consent.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,7 @@ public sealed class SettingsController(
     KioskSettingsService kioskSettings,
     EncounterSettingsService encounterSettings,
     DictationSettingsService dictationSettings,
+    AssessmentSettingsService assessmentSettings,
     FormInheritanceService formInheritance,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
@@ -102,6 +104,18 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateDictation(UpdateDictationSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await dictationSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Phiếu nhận định ngoại trú (quyết định 141): số tháng tuổi phân nhóm bệnh nhi và người lớn.</summary>
+    [HttpGet("outpatient-assessments")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<AssessmentSettingsDto> GetAssessmentSettings(CancellationToken cancellationToken) =>
+        assessmentSettings.GetAsync(cancellationToken);
+
+    /// <summary>Đặt số tháng tuổi phân nhóm (12–252); có hiệu lực ngay với phiếu mới và phiếu nháp.</summary>
+    [HttpPut("outpatient-assessments")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateAssessmentSettings(UpdateAssessmentSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await assessmentSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Các mẫu người bệnh tự làm trên kiosk (quyết định 24), theo thứ tự làm.</summary>
     [HttpGet("kiosk")]

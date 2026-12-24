@@ -37,6 +37,7 @@ public sealed class OutpatientAssessmentService(
     ConsentEncounterService encounters,
     EncounterSettingsService encounterSettings,
     SettingsService settings,
+    AssessmentSettingsService assessmentSettings,
     IConsentPdfRenderer pdfRenderer,
     IAuditLogRepository auditLogs,
     IUnitOfWork unitOfWork,
@@ -254,14 +255,8 @@ public sealed class OutpatientAssessmentService(
 
         var now = Now;
         var definition = OutpatientAssessmentDefinitions.Current;
-        var data = new JsonObject
-        {
-            // Nhóm sàng lọc dinh dưỡng theo tuổi của người bệnh (dưới 16 tuổi dùng thang PNST); điều dưỡng đổi được.
-            [OutpatientAssessmentDefinitions.NutritionGroupKey] =
-                VietnameseLabels.Age(patient.DateOfBirth, Today) < OutpatientAssessmentDefinitions.PediatricAgeLimit
-                    ? OutpatientAssessmentDefinitions.NutritionPediatric
-                    : OutpatientAssessmentDefinitions.NutritionAdult,
-        };
+        var data = new JsonObject();
+        ApplyAgeGroup(data, await AgeGroupAsync(patient.DateOfBirth, now, cancellationToken).ConfigureAwait(false));
         var previous = await assessments.FindLatestCompletedAsync(patient.Id, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> inheritedKeys = [];
         if (previous is not null)
@@ -313,7 +308,10 @@ public sealed class OutpatientAssessmentService(
         }
 
         // Lưu nháp: chuẩn hóa theo nội dung phiếu (bỏ trường lạ), giữ cả trường đang ẩn, chưa bắt buộc đủ.
-        var evaluation = FormDataEvaluator.Evaluate(Definition(assessment), request.Data, keepHidden: true);
+        var evaluation = FormDataEvaluator.Evaluate(
+            Definition(assessment),
+            await WithAgeGroupAsync(assessment, request.Data, cancellationToken).ConfigureAwait(false),
+            keepHidden: true);
         assessment.UpdateDraft(evaluation.Data.ToJsonString(), userId, Now);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
@@ -344,7 +342,9 @@ public sealed class OutpatientAssessmentService(
             return tooLarge;
         }
 
-        var input = request.Data ?? FormDataEvaluator.ParseData(assessment.DataJson);
+        var pediatricMonths = await assessmentSettings.GetPediatricMonthsAsync(cancellationToken).ConfigureAwait(false);
+        var input = await WithAgeGroupAsync(
+            assessment, request.Data ?? FormDataEvaluator.ParseData(assessment.DataJson), cancellationToken).ConfigureAwait(false);
         var evaluation = FormDataEvaluator.Evaluate(Definition(assessment), input);
         if (!evaluation.IsValid)
         {
@@ -384,6 +384,7 @@ public sealed class OutpatientAssessmentService(
         assessment.Complete(
             evaluation.Data.ToJsonString(),
             JsonSerializer.Serialize(ConsentFormService.ToPatientInfo(patient), TemplateJson.Options),
+            pediatricMonths,
             userId,
             user.FullName,
             user.Title,
@@ -474,7 +475,7 @@ public sealed class OutpatientAssessmentService(
     {
         var definition = Definition(assessment);
         // Chỉ in trường đang hiển thị (giá trị của trường ẩn trong bản nháp không được in).
-        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(assessment.DataJson));
+        var evaluation = FormDataEvaluator.Evaluate(definition, await CurrentDataAsync(assessment, cancellationToken).ConfigureAwait(false));
         var department = await departments.GetByIdAsync(assessment.DepartmentId, cancellationToken).ConfigureAwait(false);
         var at = (assessment.CompletedAtUtc ?? assessment.CreatedAtUtc).ToOffset(ConsentFormService.VietnamOffset);
         var confirmation = assessment is { IsCompleted: true, CompletedByName: { } name, CompletedAtUtc: { } completedAt }
@@ -500,6 +501,7 @@ public sealed class OutpatientAssessmentService(
             SignatureFrame = await settings.ResolveSignatureFrameAsync(cancellationToken).ConfigureAwait(false),
             Encounter = assessment.Encounter,
             StaffOnly = true,
+            PediatricYears = await PediatricYearsAsync(assessment, cancellationToken).ConfigureAwait(false),
         };
     }
 
@@ -512,6 +514,42 @@ public sealed class OutpatientAssessmentService(
     /// <summary>Câu trả lời đang hiển thị của một phiếu (bỏ trường ẩn), theo đúng phiên bản nội dung của phiếu đó.</summary>
     private static JsonObject VisibleData(OutpatientAssessment assessment) =>
         FormDataEvaluator.Evaluate(Definition(assessment), FormDataEvaluator.ParseData(assessment.DataJson)).Data;
+
+    /// <summary>
+    /// Số tháng tuổi tính đến tháng lập phiếu (giờ bệnh viện) và số tháng phân nhóm đang đặt (quyết định 141).
+    /// </summary>
+    private async Task<AssessmentAgeGroupDto> AgeGroupAsync(DateOnly dateOfBirth, DateTimeOffset createdAtUtc, CancellationToken cancellationToken) =>
+        new(
+            AssessmentSettingsService.AgeInMonths(
+                dateOfBirth, DateOnly.FromDateTime(createdAtUtc.ToOffset(ConsentFormService.VietnamOffset).DateTime)),
+            await assessmentSettings.GetPediatricMonthsAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Số tuổi ghi trên phiếu: phiếu đã ký theo số tháng lúc ký (trước khi có tham số là mặc định), phiếu nháp theo số đang đặt.</summary>
+    private async Task<int> PediatricYearsAsync(OutpatientAssessment assessment, CancellationToken cancellationToken) =>
+        AssessmentSettingsService.PediatricYears(assessment.IsCompleted
+            ? assessment.PediatricMonths ?? AssessmentSettingsService.DefaultPediatricMonths
+            : await assessmentSettings.GetPediatricMonthsAsync(cancellationToken).ConfigureAwait(false));
+
+    private static void ApplyAgeGroup(JsonObject data, AssessmentAgeGroupDto group) =>
+        data[OutpatientAssessmentDefinitions.NutritionGroupKey] = group.AgeMonths < group.PediatricMonths
+            ? OutpatientAssessmentDefinitions.NutritionPediatric
+            : OutpatientAssessmentDefinitions.NutritionAdult;
+
+    /// <summary>Câu trả lời với nhóm người lớn/bệnh nhi do máy chủ xếp: giá trị nhóm gửi từ trình duyệt không được dùng.</summary>
+    private async Task<JsonObject> WithAgeGroupAsync(OutpatientAssessment assessment, JsonObject? data, CancellationToken cancellationToken)
+    {
+        var result = data?.DeepClone().AsObject() ?? [];
+        var patient = await PatientInfoAsync(assessment, cancellationToken).ConfigureAwait(false);
+        ApplyAgeGroup(result, await AgeGroupAsync(patient.DateOfBirth, assessment.CreatedAtUtc, cancellationToken).ConfigureAwait(false));
+        return result;
+    }
+
+    /// <summary>Câu trả lời để hiện và in: phiếu nháp xếp nhóm theo tham số đang đặt, phiếu đã hoàn tất giữ nguyên nhóm lúc ký.</summary>
+    private async Task<JsonObject> CurrentDataAsync(OutpatientAssessment assessment, CancellationToken cancellationToken)
+    {
+        var data = FormDataEvaluator.ParseData(assessment.DataJson);
+        return assessment.IsCompleted ? data : await WithAgeGroupAsync(assessment, data, cancellationToken).ConfigureAwait(false);
+    }
 
     private static int DaysSince(OutpatientAssessment previous, DateTimeOffset nowUtc) =>
         (int)Math.Floor((nowUtc - (previous.CompletedAtUtc ?? previous.UpdatedAtUtc)).TotalDays);
@@ -614,9 +652,13 @@ public sealed class OutpatientAssessmentService(
     {
         var definition = Definition(assessment);
         var evaluation = FormDataEvaluator.Evaluate(
-            definition, FormDataEvaluator.ParseData(assessment.DataJson), keepHidden: !assessment.IsCompleted);
+            definition, await CurrentDataAsync(assessment, cancellationToken).ConfigureAwait(false), keepHidden: !assessment.IsCompleted);
         var department = await departments.GetByIdAsync(assessment.DepartmentId, cancellationToken).ConfigureAwait(false);
         var canRecord = CanRecord && InScope(assessment);
+        var patient = await PatientInfoAsync(assessment, cancellationToken).ConfigureAwait(false);
+        var ageGroup = assessment.IsCompleted
+            ? null
+            : await AgeGroupAsync(patient.DateOfBirth, assessment.CreatedAtUtc, cancellationToken).ConfigureAwait(false);
         var user = canRecord && !assessment.IsCompleted && currentUser.UserId is { } userId
             ? await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             : null;
@@ -625,10 +667,11 @@ public sealed class OutpatientAssessmentService(
             assessment.Number,
             assessment.Status,
             assessment.DefinitionVersion,
-            definition,
+            OutpatientAssessmentDefinitions.WithPediatricYears(
+                definition, await PediatricYearsAsync(assessment, cancellationToken).ConfigureAwait(false)),
             evaluation.Data,
             evaluation.Scores,
-            await PatientInfoAsync(assessment, cancellationToken).ConfigureAwait(false),
+            patient,
             assessment.DepartmentId,
             department?.Name ?? string.Empty,
             assessment.EncounterNo,
@@ -637,6 +680,7 @@ public sealed class OutpatientAssessmentService(
             assessment.EncounterReceivedBy,
             assessment.NoEncounterReason,
             await InheritedAsync(assessment, cancellationToken).ConfigureAwait(false),
+            ageGroup,
             assessment.CreatedByName,
             assessment.CreatedAtUtc,
             assessment.UpdatedAtUtc,

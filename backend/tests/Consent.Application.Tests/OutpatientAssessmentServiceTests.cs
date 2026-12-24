@@ -212,6 +212,114 @@ public sealed class OutpatientAssessmentServiceTests
         Assert.Equal("pediatric", detail.Data["nutritionGroup"]!.GetValue<string>());
     }
 
+    private static Patient AddPatient(Scene scene, DateOnly dateOfBirth)
+    {
+        var patient = Patient.Create(
+            new PatientDetails(
+                "Lê Bé Na (giả lập)", dateOfBirth, Gender.Female, null, null, null, "Số 3 Đường Thử Nghiệm", null, null, "Kinh",
+                null, "Việt Nam", null, "BN000777"),
+            scene.Ctx.Clock.UtcNow);
+        scene.Ctx.Store.Patients.Add(patient);
+        return patient;
+    }
+
+    private static string Group(OutpatientAssessmentDetailDto detail) => detail.Data["nutritionGroup"]!.GetValue<string>();
+
+    /// <summary>Quyết định 141: tính theo tháng (tháng 11/2026), không xét ngày; đúng 192 tháng là người lớn.</summary>
+    [Theory]
+    [InlineData(2010, 12, 1, 191, "pediatric")]
+    [InlineData(2010, 11, 30, 192, "adult")]
+    [InlineData(2010, 11, 1, 192, "adult")]
+    [InlineData(2026, 11, 1, 0, "pediatric")]
+    public async Task Nhom_benh_nhi_theo_so_thang_tu_thang_sinh_den_thang_lap_phieu(int year, int month, int day, int months, string group)
+    {
+        var scene = Create(encounters: false);
+        scene.LogIn(scene.S.Kkb);
+
+        var detail = await CreateFor(scene, null, AddPatient(scene, new DateOnly(year, month, day)));
+
+        Assert.Equal(new AssessmentAgeGroupDto(months, 192), detail.AgeGroup);
+        Assert.Equal(group, Group(detail));
+    }
+
+    [Fact]
+    public async Task Nhom_do_may_chu_xep_khong_nhan_tu_trinh_duyet_khi_luu_nhap_va_ky()
+    {
+        var scene = Create(encounters: false);
+        scene.LogIn(scene.S.Kkb);
+        var adult = await CreateFor(scene, null);
+
+        var saved = await scene.Service.SaveAsync(adult.Id, new(new JsonObject { ["nutritionGroup"] = "pediatric" }), Ct);
+        Assert.Equal("adult", Group(saved.Value));
+
+        var signed = await scene.Service.CompleteAsync(
+            adult.Id, new(CompleteAdult(d => d["nutritionGroup"] = "pediatric"), DrawnSignature, false), Ct);
+        Assert.True(signed.IsSuccess, signed.Error?.Message);
+        Assert.Equal("adult", Group(signed.Value));
+
+        var child = await CreateFor(scene, null, AddPatient(scene, new DateOnly(2015, 3, 2)));
+        var refused = await scene.Service.CompleteAsync(child.Id, new(CompleteAdult(), DrawnSignature, false), Ct);
+        Assert.Contains("pnstWeightLoss", refused.Error!.FieldErrors!.Keys);
+    }
+
+    [Fact]
+    public async Task Doi_so_thang_phan_nhom_ap_dung_cho_phieu_nhap_khong_doi_phieu_da_hoan_tat()
+    {
+        var scene = Create(encounters: false);
+        scene.LogIn(scene.S.Kkb);
+        var patient = AddPatient(scene, new DateOnly(2010, 11, 5));
+        var done = await CreateFor(scene, null, patient);
+        Assert.True((await scene.Service.CompleteAsync(done.Id, new(CompleteAdult(), DrawnSignature, false), Ct)).IsSuccess);
+        var draft = await CreateFor(scene, null, patient);
+        Assert.Equal("adult", Group(draft));
+
+        var updated = await scene.Ctx.CreateAssessmentSettingsService().UpdateAsync(new(216), Ct);
+
+        Assert.Equal(216, updated.Value.PediatricMonths);
+        var draftNow = (await scene.Service.GetAsync(draft.Id, Ct)).Value;
+        Assert.Equal("pediatric", Group(draftNow));
+        Assert.Equal(new AssessmentAgeGroupDto(192, 216), draftNow.AgeGroup);
+        var doneNow = (await scene.Service.GetAsync(done.Id, Ct)).Value;
+        Assert.Equal("adult", Group(doneNow));
+        Assert.Null(doneNow.AgeGroup);
+
+        // Số tuổi ghi trên phiếu: phiếu nháp theo số đang đặt (216 tháng = 18 tuổi), phiếu đã ký giữ 16 tuổi, mở lại thì theo số mới.
+        static string Label(OutpatientAssessmentDetailDto detail) =>
+            detail.Definition.InputBlocks.Single(b => b.Key == "nutritionGroup").Options!.Single(o => o.Value == "pediatric").Label;
+        Assert.Equal("Bệnh nhi < 18 tuổi – thang điểm PNST (Pediatric patient < 18 years old – PNST scale)", Label(draftNow));
+        Assert.Contains("< 16 tuổi", Label(doneNow), StringComparison.Ordinal);
+        Assert.True((await scene.Service.PrintAsync(draft.Id, Ct)).IsSuccess);
+        Assert.Equal(18, scene.Ctx.Pdf.Last!.PediatricYears);
+        Assert.True((await scene.Service.PrintAsync(done.Id, Ct)).IsSuccess);
+        Assert.Equal(16, scene.Ctx.Pdf.Last!.PediatricYears);
+        var reopened = await scene.Service.ReopenAsync(done.Id, new("Sửa lại (giả lập)"), Ct);
+        Assert.Contains("< 18 tuổi", Label(reopened.Value), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(192, 16)]
+    [InlineData(180, 15)]
+    [InlineData(181, 16)]
+    [InlineData(191, 16)]
+    [InlineData(193, 17)]
+    [InlineData(216, 18)]
+    public void So_tuoi_ghi_tren_phieu_tinh_tu_so_thang(int months, int years) =>
+        Assert.Equal(years, AssessmentSettingsService.PediatricYears(months));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(11)]
+    [InlineData(253)]
+    public async Task So_thang_phan_nhom_ngoai_khoang_thi_tu_choi_va_giu_mac_dinh(int? months)
+    {
+        var service = Create().Ctx.CreateAssessmentSettingsService();
+
+        var result = await service.UpdateAsync(new(months), Ct);
+
+        Assert.Contains("pediatricMonths", result.Error!.FieldErrors!.Keys);
+        Assert.Equal(new AssessmentSettingsDto(192, null), await service.GetAsync(Ct));
+    }
+
     [Fact]
     public async Task Dang_bat_gan_luot_ma_khong_chon_luot_thi_khong_lap_duoc_du_co_ghi_ly_do()
     {

@@ -20,6 +20,8 @@ interface Props {
   /** Ngôn ngữ hiển thị (mẫu có bản tiếng Anh); bỏ trống thì biểu mẫu tự giữ lựa chọn của người dùng. */
   language?: FormLanguage
   onLanguageChange?: (language: FormLanguage) => void
+  /** Câu hỏi chọn do máy chủ tự xếp (khóa → căn cứ, ví dụ "số tháng tuổi: 150"): khóa lại và ghi căn cứ dưới câu hỏi. */
+  autoChosen?: Record<string, string>
 }
 
 const languageOptions = [
@@ -73,6 +75,7 @@ export function DynamicForm({
   onValuesChange,
   language: controlledLanguage,
   onLanguageChange,
+  autoChosen,
 }: Props) {
   // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch): mở phiếu đã có câu trả lời thì hiện theo câu trả lời.
   const [ownLanguage, setOwnLanguage] = useState<FormLanguage>(() => languageFromAnswer(definition, initialValues) ?? 'vi')
@@ -174,7 +177,10 @@ export function DynamicForm({
                 key={key}
                 block={block}
                 error={errors?.[block.key!]}
-                derivedFrom={derived[block.key!] && block.valueFrom ? sourceText(shown, block.valueFrom, computed, values) : undefined}
+                derivedFrom={
+                  autoChosen?.[block.key!] ??
+                  (derived[block.key!] && block.valueFrom ? sourceText(shown, block.valueFrom, computed, values) : undefined)
+                }
               />
             )
           })}

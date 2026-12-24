@@ -81,11 +81,11 @@ public sealed class OutpatientAssessmentTests
         var assessment = Draft();
         assessment.UpdateDraft("""{"height":"161"}""", Nurse, Now.AddMinutes(1));
 
-        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", Nurse, "A", null, [], Now));
-        Assert.Throws<DomainException>(() => assessment.Complete("{}", " ", Nurse, "A", null, Signature, Now));
-        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", Guid.Empty, "A", null, Signature, Now));
+        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", 192, Nurse, "A", null, [], Now));
+        Assert.Throws<DomainException>(() => assessment.Complete("{}", " ", 192, Nurse, "A", null, Signature, Now));
+        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", 192, Guid.Empty, "A", null, Signature, Now));
         assessment.Complete(
-            """{"height":"162"}""", """{"fullName":"Người bệnh (giả lập)"}""", Nurse, " Điều dưỡng A (giả lập) ", "  ", Signature, Now.AddMinutes(2));
+            """{"height":"162"}""", """{"fullName":"Người bệnh (giả lập)"}""", 192, Nurse, " Điều dưỡng A (giả lập) ", "  ", Signature, Now.AddMinutes(2));
 
         Assert.True(assessment.IsCompleted);
         Assert.Equal("""{"height":"162"}""", assessment.DataJson);
@@ -94,8 +94,9 @@ public sealed class OutpatientAssessmentTests
         Assert.Equal(Now.AddMinutes(2), assessment.CompletedAtUtc);
         Assert.Equal(Signature, assessment.SignaturePng);
         Assert.NotNull(assessment.PatientSnapshotJson);
+        Assert.Equal(192, assessment.PediatricMonths);
         Assert.Throws<DomainException>(() => assessment.UpdateDraft("{}", Nurse, Now.AddMinutes(3)));
-        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", Nurse, "A", null, Signature, Now.AddMinutes(3)));
+        Assert.Throws<DomainException>(() => assessment.Complete("{}", "{}", 192, Nurse, "A", null, Signature, Now.AddMinutes(3)));
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public sealed class OutpatientAssessmentTests
     {
         var assessment = Draft();
         Assert.Throws<DomainException>(() => assessment.Reopen("Chưa hoàn tất mà mở lại", Nurse, "A", Now));
-        assessment.Complete("{}", "{}", Nurse, "Điều dưỡng A (giả lập)", "Điều dưỡng", Signature, Now.AddMinutes(1));
+        assessment.Complete("{}", "{}", 192, Nurse, "Điều dưỡng A (giả lập)", "Điều dưỡng", Signature, Now.AddMinutes(1));
 
         Assert.Throws<DomainException>(() => assessment.Reopen(" abc ", Nurse, "A", Now.AddMinutes(2)));
         Assert.Throws<DomainException>(
@@ -118,13 +119,14 @@ public sealed class OutpatientAssessmentTests
         Assert.Equal(Now.AddMinutes(3), assessment.ReopenedAtUtc);
         Assert.Null(assessment.SignaturePng);
         Assert.Null(assessment.PatientSnapshotJson);
+        Assert.Null(assessment.PediatricMonths);
         Assert.Null(assessment.CompletedByUserId);
         Assert.Null(assessment.CompletedByName);
         Assert.Null(assessment.CompletedByTitle);
         Assert.Null(assessment.CompletedAtUtc);
 
         assessment.UpdateDraft("""{"weight":"56"}""", other, Now.AddMinutes(4));
-        assessment.Complete("""{"weight":"56"}""", "{}", other, "Điều dưỡng B (giả lập)", null, Signature, Now.AddMinutes(5));
+        assessment.Complete("""{"weight":"56"}""", "{}", 192, other, "Điều dưỡng B (giả lập)", null, Signature, Now.AddMinutes(5));
         Assert.True(assessment.IsCompleted);
         // Vẫn ghi nhớ đã từng mở lại.
         Assert.NotNull(assessment.ReopenedAtUtc);

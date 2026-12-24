@@ -119,6 +119,7 @@ const detail = (overrides: Partial<AssessmentDetail> = {}): AssessmentDetail => 
   definition,
   data: { nutritionGroup: 'adult' },
   scores: {},
+  ageGroup: { ageMonths: 464, pediatricMonths: 192 },
   patient: {
     id: 'p-1',
     fullName: 'Phạm Thị Dung (giả lập)',
@@ -440,10 +441,26 @@ describe('Phiếu nhận định: nhập, ký hoàn tất, mở lại', () => {
     expect(screen.queryByRole('status', { name: 'Số yếu tố nguy cơ PNST' })).not.toBeInTheDocument()
   })
 
+  it('nhóm người lớn/bệnh nhi do phần mềm xếp theo số tháng tuổi: khóa lựa chọn, ghi căn cứ', async () => {
+    mockApi(
+      routes({
+        [`GET ${BASE}/a-1`]: detail({ data: { nutritionGroup: 'pediatric' }, ageGroup: { ageMonths: 191, pediatricMonths: 192 } }),
+      }),
+    )
+    renderApp('/nhan-dinh-ngoai-tru/a-1')
+
+    expect(await screen.findByText(/tuổi của người bệnh: 191 tháng \(dưới 192 tháng là bệnh nhi\)/)).toBeInTheDocument()
+    const pediatric = screen.getByRole('radio', { name: /Bệnh nhi/ })
+    expect(pediatric).toBeChecked()
+    expect(pediatric).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /Người lớn/ })).toBeDisabled()
+  })
+
   it('còn mục bắt buộc chưa trả lời thì chưa mở hộp ký; đủ rồi ký bằng chữ ký mẫu và phiếu được khóa', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
     URL.revokeObjectURL = vi.fn()
-    let current = detail()
+    // Không gửi căn cứ xếp nhóm thì câu chọn nhóm không khóa: dùng để thử ẩn/hiện câu hỏi khi đổi câu trả lời.
+    let current = detail({ ageGroup: null })
     const { calls } = mockApi(
       routes({
         [`GET ${BASE}/a-1`]: () => current,

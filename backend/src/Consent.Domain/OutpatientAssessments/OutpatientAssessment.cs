@@ -70,6 +70,12 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
     [SensitiveData]
     public string? PatientSnapshotJson { get; private set; }
 
+    /// <summary>
+    /// Số tháng tuổi phân nhóm bệnh nhi áp dụng lúc ký (quyết định 141), để bản in của phiếu đã ký không đổi khi bệnh viện đổi
+    /// tham số; <c>null</c> khi phiếu còn nháp hoặc ký trước khi có tham số.
+    /// </summary>
+    public int? PediatricMonths { get; private set; }
+
     /// <summary>Lượt tiếp nhận trên HIS mà phiếu thuộc về; <c>null</c> khi không gắn (xem <see cref="NoEncounterReason"/>).</summary>
     public string? EncounterNo { get; private set; }
 
@@ -193,7 +199,14 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
     /// Điều dưỡng ký hoàn tất: nội dung đã kiểm tra đầy đủ ở tầng Application; phiếu khóa lại, thông tin người bệnh được đóng băng.
     /// </summary>
     public void Complete(
-        string dataJson, string patientSnapshotJson, Guid userId, string userName, string? userTitle, byte[] signaturePng, DateTimeOffset nowUtc)
+        string dataJson,
+        string patientSnapshotJson,
+        int pediatricMonths,
+        Guid userId,
+        string userName,
+        string? userTitle,
+        byte[] signaturePng,
+        DateTimeOffset nowUtc)
     {
         EnsureDraft();
         if (userId == Guid.Empty)
@@ -213,6 +226,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
 
         SetData(dataJson);
         PatientSnapshotJson = patientSnapshotJson;
+        PediatricMonths = pediatricMonths;
         Status = OutpatientAssessmentStatus.Completed;
         CompletedByUserId = userId;
         CompletedByName = RequireName(userName);
@@ -238,6 +252,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
 
         Status = OutpatientAssessmentStatus.Draft;
         PatientSnapshotJson = null;
+        PediatricMonths = null;
         CompletedByUserId = null;
         CompletedByName = null;
         CompletedByTitle = null;

@@ -1501,6 +1501,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 **Kế thừa phiếu lần trước.** Nhập số ngày (0–365, **0 là tắt**), bấm **Lưu**. Cách hoạt động: xem mục 2.7 và 3.2.
 
+**Phiếu nhận định ngoại trú: nhóm bệnh nhi.** Nhập số tháng tuổi phân nhóm (12–252, mặc định **192**), bấm **Lưu**. Người bệnh có số tháng tuổi **nhỏ hơn** số này làm phần dinh dưỡng của bệnh nhi (PNST), còn lại làm phần của người lớn (mục 19.4). Số tuổi in trên phiếu ("bệnh nhi < 16 tuổi") tự tính theo số tháng này. Có hiệu lực ngay với phiếu mới và phiếu nháp; phiếu đã ký giữ nguyên.
+
 ![Cấu hình lượt tiếp nhận và kế thừa phiếu](huong-dan-su-dung/98-cau-hinh-luot-tiep-nhan-ke-thua.png)
 
 *Hình 8.9. Công tắc gắn lượt tiếp nhận đang bật; kế thừa phiếu lần trước 30 ngày.*
@@ -4122,7 +4124,7 @@ Các mục sau **không** kế thừa, phải nhận định lại mỗi lần: 
 - **Sàng lọc bệnh truyền nhiễm**: trả lời **Có** ở câu 1 thì phải chọn hướng xử trí (chuyển phòng khám sàng lọc, hoặc mang khẩu trang và tiếp tục khám).
 - **Đau**: chọn **Có** thì nhập thời điểm bắt đầu, vị trí, điểm đau và thang điểm đã dùng.
 - **Dinh dưỡng**: nhập chiều cao (cm), cân nặng (kg); phần mềm **tự tính BMI**. Nhập cân nặng 3 tháng trước (nếu có) thì phần mềm tự tính **% sụt cân** = (cân nặng 3 tháng trước − cân nặng hiện tại) × 100 / cân nặng hiện tại, và tự chọn mức điểm BMI, điểm sụt cân (ô tự chọn bị khóa, có dòng *Tự chọn theo …*). Không có cân nặng 3 tháng trước thì bạn tự chọn mức sụt cân theo lời kể của người bệnh.
-- **Đối tượng sàng lọc dinh dưỡng**: phần mềm chọn sẵn **Bệnh nhi** cho người dưới 16 tuổi, **Người lớn** cho người còn lại; sửa được. Người lớn trả lời 3 câu và có **tổng điểm**; bệnh nhi trả lời 4 câu PNST và có **số yếu tố nguy cơ**. Phiếu chỉ hiện và in phần của đối tượng đã chọn.
+- **Đối tượng sàng lọc dinh dưỡng**: phần mềm **tự xếp** theo số tháng từ tháng sinh đến tháng lập phiếu (không xét ngày): dưới **192 tháng** (16 tuổi) là **Bệnh nhi**, còn lại là **Người lớn**. Bạn không phải chọn; dưới câu này có ghi số tháng tuổi. Xếp sai thì kiểm tra lại **ngày sinh** trong hồ sơ người bệnh. Quản trị đổi được số tháng ở *Cấu hình hệ thống* (mục 8.5). Người lớn trả lời 3 câu và có **tổng điểm**; bệnh nhi trả lời 4 câu PNST và có **số yếu tố nguy cơ**. Phiếu chỉ hiện và in phần của nhóm đó; các phần khác in như nhau.
 - Bấm **Lưu nháp** bất cứ lúc nào; phiếu nháp mở lại nhập tiếp được. Bấm **Xem trước PDF** để xem phiếu sẽ in ra thế nào (bản nháp có dòng ghi chú "bản xem trước").
 
 Lập nhầm người bệnh hoặc nhầm lượt tiếp nhận: bấm **Xóa phiếu nháp** (chỉ xóa được phiếu chưa từng ký hoàn tất) rồi lập lại.
@@ -4147,7 +4149,7 @@ Phiếu này chỉ có chữ ký của điều dưỡng thực hiện; người 
 
 ### 19.6. Xem, in PDF và mở lại phiếu
 
-- **Xem PDF**: mở phiếu rồi bấm **Xem PDF** để xem, tải về hoặc in. Phiếu in song ngữ Việt – Anh như mẫu giấy, cuối trang có số phiếu và số lượt tiếp nhận.
+- **Xem PDF**: mở phiếu rồi bấm **Xem PDF** để xem, tải về hoặc in. Phiếu in song ngữ Việt – Anh, trình bày như mẫu giấy hai trang (câu trả lời dài thì chữ tự thu nhỏ), cuối trang có số phiếu và số lượt tiếp nhận.
 - **Mở lại để sửa**: phiếu đã hoàn tất mà cần sửa thì điều dưỡng của khoa/phòng bấm **Mở lại để sửa** và ghi **lý do** (5 đến 500 ký tự). Phiếu về trạng thái Nháp, chữ ký cũ bị bỏ; sửa xong phải **Ký hoàn tất** lại. Người mở lại, thời điểm và lý do được lưu cùng phiếu và ghi nhật ký hệ thống.
 
 Mọi lần xem, lập, sửa, ký, mở lại, xóa, in phiếu đều được ghi **Nhật ký hệ thống**.

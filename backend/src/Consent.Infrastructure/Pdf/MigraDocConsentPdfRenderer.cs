@@ -22,7 +22,7 @@ namespace Consent.Infrastructure.Pdf;
 /// quốc hiệu – tiêu ngữ bên phải, tên phiếu, thông tin người bệnh, nội dung theo mẫu, ngày tháng và khối chữ ký.
 /// Phông Tinos được nhúng vào file nên hiển thị đúng tiếng Việt trên mọi máy.
 /// </summary>
-internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
+internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 {
     /// <summary>Ô đã chọn có dấu X bên trong, như đánh dấu trên phiếu giấy (bệnh viện yêu cầu 15/11/2026).</summary>
     internal const string Checked = "☒";
@@ -67,6 +67,11 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 
     public byte[] Render(ConsentPdfDocument document)
     {
+        if (document.StaffOnly)
+        {
+            return RenderAssessment(document);
+        }
+
         var renderer = new PdfDocumentRenderer { Document = Build(document) };
         renderer.RenderDocument();
         using var stream = new MemoryStream();
@@ -82,6 +87,13 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         pdf.Info.Title = $"{document.TemplateCode} – {document.FormNo}";
         pdf.Info.Subject = Flatten(document.Definition.Title);
         DefineStyles(pdf);
+        if (document.StaffOnly)
+        {
+            // Quyết định 141: phiếu nhận định ngoại trú trình bày riêng theo bản giấy.
+            AddAssessment(pdf, document, AssessmentFontSizes[0]);
+            return pdf;
+        }
+
         // Quyết định 104: mẫu có bản tiếng Anh thì PDF in bản tiếng Việt rồi bản tiếng Anh (trang mới), cùng dữ liệu và chữ ký.
         // Quyết định 107: mẫu chọn bản in theo câu trả lời (quốc tịch) thì chỉ in một bản.
         foreach (var version in document.Definition.PrintedVersions(document.Data))
@@ -1354,16 +1366,13 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                 ?? (english ? "(Signature and full name)" : Hint("(Ký, ghi rõ họ tên)", "(Signature and full name)", bilingual));
             var paperHints = labels?.PaperHints == true;
             var slots = new List<(string, SignatureSlot, DateTimeOffset?)>();
-            if (!document.StaffOnly)
-            {
-                slots.Add((TemplateSection.PatientSigner,
-                    new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
-                    {
-                        Statement = document.PatientSignature?.Statement,
-                        IsFingerprint = document.PatientSignature?.Finger is not null,
-                    },
-                    document.PatientSignature?.SignedAt));
-            }
+            slots.Add((TemplateSection.PatientSigner,
+                new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
+                {
+                    Statement = document.PatientSignature?.Statement,
+                    IsFingerprint = document.PatientSignature?.Finger is not null,
+                },
+                document.PatientSignature?.SignedAt));
 
             var steps = labels?.Steps ?? [];
             for (var i = 0; i < steps.Count; i++)
@@ -1774,12 +1783,12 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
     }
 
-    private static void AddFooter(Section section, ConsentPdfDocument document)
+    private static void AddFooter(Section section, ConsentPdfDocument document, double widthMm = 167)
     {
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Font.Size = 8;
         footer.Format.Font.Color = Muted;
-        footer.Format.TabStops.AddTabStop(Unit.FromMillimeter(167), TabAlignment.Right);
+        footer.Format.TabStops.AddTabStop(Unit.FromMillimeter(widthMm), TabAlignment.Right);
         var english = document.Definition.IsEnglish;
         footer.AddText(english
             ? $"Code: {document.TemplateCode} · Version {document.TemplateVersionNo} · Form No. {document.FormNo}"

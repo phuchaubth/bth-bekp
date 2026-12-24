@@ -1977,6 +1977,15 @@ Mỗi khoa tự quản lý máy đo, que thử, dung dịch chứng của mình;
 
 **Quay về bản trước:** bản phần mềm cũ không ghi được khoa của lô; khôi phục bản sao lưu CSDL trước khi cài, hoặc hoàn tác migration (các bản cùng số lô, mức được gộp lại một lô).
 
+### 5.63. Bản in và nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết định 141)
+
+Bản này kèm migration `AddAssessmentPediatricMonths` (tự chạy khi cài): thêm cột số tháng phân nhóm lúc ký vào `OutpatientAssessments`, cho phép trống, không đổi dữ liệu cũ.
+
+- **Bản in** trình bày như mẫu giấy. PDF được dựng lại mỗi lần in nên phiếu đã ký trước đó cũng in theo bố cục mới; câu trả lời, chữ ký không đổi.
+- **Nhóm bệnh nhi/người lớn** do phần mềm tự xếp. Số tháng mặc định **192**, đổi ở *Quản trị → Cấu hình hệ thống → Phiếu nhận định ngoại trú: nhóm bệnh nhi*. Không cần cấu hình gì khi cài.
+- **Kiểm tra:** lập phiếu cho một người lớn và một trẻ em, bấm **Xem trước PDF**: mỗi phiếu hai trang, chỉ có phần dinh dưỡng của đúng nhóm.
+- **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

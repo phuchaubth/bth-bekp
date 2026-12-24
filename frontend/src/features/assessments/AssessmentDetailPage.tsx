@@ -20,7 +20,7 @@ import { StaffSignModal } from '../consents/SigningActions'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
 import { ASSESSMENT_LIST_PATH } from './assessmentAccess'
-import { MISSING_ANSWER, REASON_MAX, REASON_MIN, inheritedLabels, missingRequired } from './assessmentLogic'
+import { MISSING_ANSWER, NUTRITION_GROUP_KEY, REASON_MAX, REASON_MIN, inheritedLabels, missingRequired } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
 
 /**
@@ -252,6 +252,13 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             form={antForm}
             initialValues={assessment.data}
             errors={errors}
+            autoChosen={
+              assessment.ageGroup
+                ? {
+                    [NUTRITION_GROUP_KEY]: `tuổi của người bệnh: ${assessment.ageGroup.ageMonths} tháng (dưới ${assessment.ageGroup.pediatricMonths} tháng là bệnh nhi)`,
+                  }
+                : undefined
+            }
             disabled={!actions.canEdit || busy}
             onValuesChange={(changed) => clearErrors(Object.keys(changed))}
           />

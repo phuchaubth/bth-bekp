@@ -81,6 +81,8 @@ export interface AssessmentDetail {
   encounterReceivedBy: string | null
   noEncounterReason: string | null
   inherited: AssessmentInherited | null
+  /** Căn cứ xếp nhóm bệnh nhi/người lớn của phiếu nháp (quyết định 141); phiếu đã hoàn tất thì không có. */
+  ageGroup: { ageMonths: number; pediatricMonths: number } | null
   createdByName: string
   createdAtUtc: string
   updatedAtUtc: string

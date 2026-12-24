@@ -125,6 +125,9 @@ public sealed record ReopenOutpatientAssessmentRequest(string? Reason);
 /// <summary>Phiếu lần trước đã dùng để điền sẵn và các mục đã điền (khóa trường), để điều dưỡng kiểm tra lại.</summary>
 public sealed record AssessmentInheritedDto(Guid Id, string Number, DateTimeOffset CompletedAtUtc, IReadOnlyList<string> Keys);
 
+/// <summary>Căn cứ xếp nhóm sàng lọc dinh dưỡng của phiếu nháp: số tháng tuổi lúc lập phiếu và số tháng phân nhóm đang đặt.</summary>
+public sealed record AssessmentAgeGroupDto(int AgeMonths, int PediatricMonths);
+
 public sealed record AssessmentActionsDto(bool CanEdit, bool CanComplete, bool CanReopen, bool CanDelete);
 
 public sealed record OutpatientAssessmentDetailDto(
@@ -144,6 +147,7 @@ public sealed record OutpatientAssessmentDetailDto(
     string? EncounterReceivedBy,
     string? NoEncounterReason,
     AssessmentInheritedDto? Inherited,
+    AssessmentAgeGroupDto? AgeGroup,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,

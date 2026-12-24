@@ -92,6 +92,28 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AssessmentPediatricMonths_DefaultsTo192_OnlyAdministratorsChangeIt()
+    {
+        const string path = "/api/v1/settings/outpatient-assessments";
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+
+        var (_, initial) = await _client.SendJsonAsync(HttpMethod.Get, path, admin);
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, path, nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, path, nurse, new { pediatricMonths = 180 });
+        var (invalid, _) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 1 });
+        var (saved, changed) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 180 });
+        await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 192 });
+
+        Assert.Equal(192, initial.GetProperty("pediatricMonths").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid);
+        Assert.Equal(HttpStatusCode.OK, saved);
+        Assert.Equal(180, changed.GetProperty("pediatricMonths").GetInt32());
+    }
+
+    [Fact]
     public async Task DictationSwitch_IsOffByDefault_OnlyAdministratorsChangeIt_EveryoneSeesItInFeatures()
     {
         var admin = await _client.LoginAsAdministratorAsync();

@@ -96,6 +96,11 @@ public static class SettingKeys
     public const string DictationEnabled = "Dictation.Enabled";
 
     /// <summary>
+    /// Phiếu nhận định ngoại trú (quyết định 141): số tháng tuổi phân nhóm; nhỏ hơn số này là bệnh nhi. Chưa đặt là 192.
+    /// </summary>
+    public const string AssessmentPediatricMonths = "OutpatientAssessments.PediatricMonths";
+
+    /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
     /// </summary>
@@ -216,7 +221,7 @@ public static class SettingKeys
         new HashSet<string>(
             [
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
-                DictationEnabled,
+                DictationEnabled, AssessmentPediatricMonths,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

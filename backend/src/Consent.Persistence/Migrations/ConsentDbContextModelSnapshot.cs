@@ -5795,6 +5795,9 @@ namespace Consent.Persistence.Migrations
                         .HasColumnType("varchar(max)")
                         .HasColumnName("PatientSnapshotEncrypted");
 
+                    b.Property<int?>("PediatricMonths")
+                        .HasColumnType("int");
+
                     b.Property<string>("ReopenReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");

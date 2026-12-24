@@ -10,6 +10,9 @@ export const assessmentStatusLabels: Record<AssessmentStatus, string> = { Draft:
 export const REASON_MIN = 5
 export const REASON_MAX = 500
 
+/** Nhóm sàng lọc dinh dưỡng (người lớn/bệnh nhi): máy chủ xếp theo số tháng tuổi, điều dưỡng không chọn. */
+export const NUTRITION_GROUP_KEY = 'nutritionGroup'
+
 /** Lời nhắc của mục bắt buộc chưa trả lời (kiểm tra ở trình duyệt trước khi mở hộp ký). */
 export const MISSING_ANSWER = 'Chưa trả lời mục này.'
 
