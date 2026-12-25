@@ -19,6 +19,9 @@ public sealed record EncounterSearchRequest(
 /// <summary>Tra y lệnh điều trị của một người bệnh từ ngày đến ngày (theo ngày của bệnh viện; quyết định 135).</summary>
 public sealed record TreatmentOrderSearchRequest(string? PatientCode, DateOnly? From, DateOnly? To);
 
+/// <summary>Xem quyền của một tài khoản HIS (quyết định 149); tên tài khoản đi trong thân, không nằm trên URL.</summary>
+public sealed record HisAccountPermissionsRequest(string? AccountName);
+
 /// <summary>Lấy số liệu trong ngày (theo ngày của bệnh viện) cho bảng tổng hợp điều dưỡng.</summary>
 public sealed record DailyStatisticsRequest(DateOnly? Date);
 
@@ -50,6 +53,9 @@ public static partial class PatientInfoProgram
                 "PatientInfo:DepartmentQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidTreatmentOrderQuery,
                 "PatientInfo:TreatmentOrderQuery (nếu đặt) phải là một câu SELECT dùng @PatientCode, @From và @To, không có dấu ';' giữa câu.")
+            .Validate(o => o.HasValidHisAccounts,
+                "Tài khoản HIS: đặt đủ PatientInfo__HisAccountConnectionString, PatientInfo__HisAccountQuery (một câu SELECT, không có dấu ';' giữa câu) và PatientInfo__HisAccountPermissionProcedure (chỉ tên thủ tục), hoặc bỏ trống cả ba.")
+            .Validate(o => o.HisAccountTimeoutSeconds is >= 1 and <= 90, "PatientInfo:HisAccountTimeoutSeconds phải trong khoảng 1–90 giây.")
             .Validate(o => o.QueryTimeoutSeconds is >= 1 and <= 60, "PatientInfo:QueryTimeoutSeconds phải trong khoảng 1–60 giây.")
             .Validate(o => o.HasUnambiguousGenderValues,
                 "Giá trị giới tính bị trùng giữa Nam và Nữ: đặt cả PatientInfo__MaleValues__0… và PatientInfo__FemaleValues__0… (danh sách đặt thay hẳn mặc định).")
@@ -59,6 +65,7 @@ public static partial class PatientInfoProgram
         builder.Services.AddSingleton<DailyStatisticsRepository>();
         builder.Services.AddSingleton<DepartmentRepository>();
         builder.Services.AddSingleton<TreatmentOrderRepository>();
+        builder.Services.AddSingleton<HisAccountRepository>();
         builder.Services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -78,6 +85,8 @@ public static partial class PatientInfoProgram
         app.MapPost("/api/v1/daily-statistics", GetDailyStatisticsAsync);
         app.MapGet("/api/v1/departments", GetDepartmentsAsync);
         app.MapPost("/api/v1/treatment-orders/search", SearchTreatmentOrdersAsync);
+        app.MapGet("/api/v1/his-accounts", GetHisAccountsAsync);
+        app.MapPost("/api/v1/his-accounts/permissions", GetHisAccountPermissionsAsync);
         return app;
     }
 
@@ -305,6 +314,79 @@ public static partial class PatientInfoProgram
         catch (SqlException ex)
         {
             logger.LogWarning("Lỗi CSDL khi lấy danh mục khoa/phòng (mã lỗi SQL {Number}).", ex.Number);
+            return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private static IResult HisAccountsNotConfigured() => Results.Problem(
+        "Chưa cấu hình đọc tài khoản HIS (PatientInfo__HisAccountConnectionString, HisAccountQuery, HisAccountPermissionProcedure).",
+        statusCode: StatusCodes.Status501NotImplemented);
+
+    /// <summary>Danh sách tài khoản HIS (quyết định 149). Quá giới hạn thì báo lỗi, không cắt bớt: thiếu tài khoản là kiểm soát sót.</summary>
+    internal static async Task<IResult> GetHisAccountsAsync(
+        HisAccountRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.HasHisAccounts)
+        {
+            return HisAccountsNotConfigured();
+        }
+
+        var logger = loggerFactory.CreateLogger("PatientInfo.HisAccounts");
+        try
+        {
+            var items = await repository.ListAsync(HisAccountRepository.MaxAccounts + 1, cancellationToken).ConfigureAwait(false);
+            if (items.Count > HisAccountRepository.MaxAccounts)
+            {
+                logger.LogWarning("Danh sách tài khoản HIS có hơn {Max} dòng.", HisAccountRepository.MaxAccounts);
+                return Results.Problem(
+                    $"Câu truy vấn tài khoản HIS trả về hơn {HisAccountRepository.MaxAccounts} dòng.",
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+
+            logger.LogInformation("Lấy danh sách tài khoản HIS: {Count} dòng", items.Count);
+            return Results.Ok(new { items });
+        }
+        catch (SqlException ex)
+        {
+            logger.LogWarning("Lỗi CSDL khi lấy danh sách tài khoản HIS (mã lỗi SQL {Number}).", ex.Number);
+            return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>Quyền của một tài khoản HIS: các bảng kết quả của thủ tục, đúng thứ tự (quyết định 149).</summary>
+    internal static async Task<IResult> GetHisAccountPermissionsAsync(
+        HisAccountPermissionsRequest? request,
+        HisAccountRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.HasHisAccounts)
+        {
+            return HisAccountsNotConfigured();
+        }
+
+        var accountName = request?.AccountName?.Trim();
+        if (string.IsNullOrEmpty(accountName) || accountName.Length > PatientInfoOptions.MaxHisAccountNameLength)
+        {
+            return Problem($"Nhập tên tài khoản HIS (tối đa {PatientInfoOptions.MaxHisAccountNameLength} ký tự).");
+        }
+
+        var logger = loggerFactory.CreateLogger("PatientInfo.HisAccounts");
+        try
+        {
+            var tables = await repository.GetPermissionsAsync(accountName, cancellationToken).ConfigureAwait(false);
+
+            // Nhật ký không ghi tên tài khoản: ai xem quyền của ai do phần mềm gọi ghi.
+            logger.LogInformation("Xem quyền tài khoản HIS: {Tables} bảng, {Rows} dòng", tables.Count, tables.Sum(t => t.Rows.Count));
+            return Results.Ok(new { tables });
+        }
+        catch (SqlException ex)
+        {
+            logger.LogWarning("Lỗi CSDL khi xem quyền tài khoản HIS (mã lỗi SQL {Number}).", ex.Number);
             return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

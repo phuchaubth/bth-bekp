@@ -1729,6 +1729,19 @@ Hiện một hộp thông báo cho **mọi nhân viên đang dùng phần mềm*
 
 > Không ghi tên, mã hay hình của người bệnh trong thông báo: mọi nhân viên đều đọc được.
 
+### 8.10. Tài khoản HIS
+
+Xem tài khoản nào đang có trên HIS và mỗi tài khoản được làm gì (quyết định 149). Bấm **Quản trị → Tài khoản HIS**. Trang này **chỉ xem**: muốn khóa tài khoản hay đổi quyền thì làm trên HIS.
+
+1. Tìm theo tên tài khoản, họ tên, mã nhân viên hoặc khoa/phòng. Chọn **Đang dùng** hay **Đã khóa** nếu HIS có trạng thái.
+2. Bấm tên tài khoản. Phần mềm hỏi HIS, có thể mất nửa phút, rồi hiện từng nhóm quyền ở một thẻ (ví dụ màn hình, báo cáo, danh mục, khoa phòng, kho). Số trong ngoặc là số dòng.
+3. Gõ vào ô **Tìm trong tất cả các bảng quyền** để xem tài khoản có quyền đó không; số trên mỗi thẻ đổi theo.
+
+- Mỗi lần xem quyền được ghi vào **Nhật ký hệ thống**: ai xem, xem tài khoản nào, lúc nào.
+- Cột mật khẩu của HIS không bao giờ được đọc ra.
+- **Ai xem được:** vai trò có quyền *Kiểm soát tài khoản HIS*; Quản trị hệ thống có sẵn, người khác thì cấp ở mục 8.3.
+- Báo *"chưa cấu hình phần tài khoản HIS"* thì phòng CNTT làm theo hướng dẫn triển khai mục 5.70.
+
 ---
 
 <a id="bao-cao-dieu-duong"></a>

@@ -48,6 +48,7 @@ import {
   EquipmentCatalogPage,
   EquipmentDashboardPage,
   HelpPage,
+  HisAccountsPage,
   InspectionsPage,
   InventoryAuditPage,
   InventoryPage,
@@ -188,6 +189,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/quan-tri/cau-hinh': <SettingsPage />,
   '/quan-tri/bao-tri': <MaintenanceSettingsPage />,
   '/quan-tri/thong-bao': <AnnouncementsPage />,
+  '/quan-tri/tai-khoan-his': <HisAccountsPage />,
   '/quan-tri/kiem-thu': <TestAssignmentsPage />,
   '/ho-tro': <HelpPage />,
 }

@@ -277,6 +277,8 @@ export const navItems: NavItem[] = [
       { path: '/quan-tri/bao-tri', label: 'Bảo trì hệ thống', permission: Permissions.SystemMaintenance },
       // Quyết định 144: thông báo hiện cho toàn hệ thống.
       { path: '/quan-tri/thong-bao', label: 'Thông báo hệ thống', permission: Permissions.AnnouncementsManage },
+      // Quyết định 149: xem tài khoản HIS và quyền của từng tài khoản.
+      { path: '/quan-tri/tai-khoan-his', label: 'Tài khoản HIS', permission: Permissions.HisAccountsRead },
       // Quyết định 49: phân công kiểm thử tính năng mới, báo cáo kiểm thử.
       { path: '/quan-tri/kiem-thu', label: 'Phân công kiểm thử', permission: Permissions.TestingManage },
     ],

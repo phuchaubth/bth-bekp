@@ -134,7 +134,7 @@ Migration viết lệnh SQL tay (`migrationBuilder.Sql`) mà lệnh phải đứ
 | `ConsentWeb\` | `D:\Apps\ConsentWeb` | Đã gồm `web.config` mẫu (`deploy/iis/web.frontend.config`); thư mục con `huong-dan-su-dung` là ảnh của hướng dẫn sử dụng (trang Hỗ trợ, mục 5.27) |
 | `PatientInfoApi\` | `C:\Apps\PatientInfoApi` | Tùy chọn: API thông tin người bệnh (mục 5.5); đã gồm `web.config` mẫu (`deploy/iis/web.patientinfo.config`) |
 | `cap-nhat-csdl.ps1`, `cap-nhat-csdl.sql` | Chạy tại thư mục gói | Cập nhật lược đồ CSDL (mục 4.2); từ gói 124 thay `efbundle.exe` |
-| `sql\` | Máy có SSMS | `01-create-login.sql`, `02-backup.sql`, `03-restore.sql`, `04-patientinfo-reader.sql`, `05-uat-create-login.sql`; `06-xoa-du-lieu-chay-thu.sql` (dùng qua script bên dưới, mục 5.11) |
+| `sql\` | Máy có SSMS | `01-create-login.sql`, `02-backup.sql`, `03-restore.sql`, `04-patientinfo-reader.sql`, `05-uat-create-login.sql`; `06-xoa-du-lieu-chay-thu.sql` (dùng qua script bên dưới, mục 5.11); `07-his-accounts-reader.sql` (mục 5.70) |
 | `cap-nhat-moi-truong.ps1` | Chạy tại thư mục gói | Cài gói lên UAT rồi Prod (mục 5.10) |
 | `xoa-du-lieu-chay-thu.ps1` | Chạy tại thư mục gói | Xóa phiếu, báo cáo điều dưỡng chạy thử trước khi dùng thật (mục 5.11) |
 | `xem-phien-ban.ps1` | Chạy tại thư mục gói | So sánh phiên bản đang cài trên máy chủ với gói này, chỉ đọc (mục 5.17) |
@@ -2025,6 +2025,33 @@ Không có migration, không có cấu hình. Áp dụng cho phiếu lập sau k
 ### 5.69. Phiếu nhận định ngoại trú: hạn kế thừa phiếu lần trước (quyết định 147)
 
 Không có migration. Cài xong áp dụng ngay **365 ngày**; đổi ở *Quản trị → Cấu hình hệ thống → Phiếu nhận định ngoại trú: kế thừa phiếu lần trước*. Dị ứng "Có" luôn được kế thừa; bệnh nhi không kế thừa chiều cao.
+
+### 5.70. Kiểm soát tài khoản HIS (quyết định 149)
+
+Không có migration của phần mềm. Chưa làm các bước dưới thì trang *Quản trị → Tài khoản HIS* báo chưa cấu hình, phần khác không đổi. Chỉ chạy khi phần mềm đọc HIS qua `PatientInfoApi` (`PatientSource__Provider = Api`).
+
+1. **Thủ tục xem quyền** phải có sẵn trên HIS, nhận tên đăng nhập ở tham số đầu tiên và trả về một hoặc nhiều bảng. Phòng CNTT **đọc nội dung thủ tục trước, bảo đảm nó chỉ `SELECT`**, không ghi, không gọi thủ tục khác có ghi. Nếu cột đầu của một bảng giống nhau ở mọi dòng thì phần mềm lấy làm tên thẻ.
+2. **Tài khoản SQL riêng**, không dùng chung với `patientinfo_reader` (tài khoản đó vẫn bị cấm `EXECUTE`): sửa và chạy `deploy\sql\07-his-accounts-reader.sql`. Quyền: `SELECT` đúng các cột cần của bảng tài khoản (không có cột mật khẩu) và `EXECUTE` đúng một thủ tục.
+3. **Câu truy vấn danh sách**: một câu `SELECT`, không tham số, trả về các cột `AccountName` (bắt buộc), `FullName`, `EmployeeCode`, `Department`, `IsActive` (1 đang dùng, 0 đã khóa). Tối đa 20.000 tài khoản. Ví dụ (tên bảng giả định):
+
+   ```sql
+   SELECT tk.TenDangNhap AS AccountName, nv.HoTen AS FullName, nv.MaNhanVien AS EmployeeCode,
+          nv.TenKhoa AS Department, tk.HoatDong AS IsActive
+   FROM dbo.TaiKhoan AS tk LEFT JOIN dbo.NhanVien AS nv ON nv.NhanVienId = tk.NhanVienId
+   ```
+
+4. **Đặt cấu hình** cho `PatientInfoApi` (đặt đủ cả ba, thiếu một thì dịch vụ không khởi động), rồi khởi động lại application pool:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `PatientInfo__HisAccountConnectionString` | Chuỗi kết nối tới CSDL HIS bằng tài khoản ở bước 2 |
+   | `PatientInfo__HisAccountQuery` | Câu ở bước 3 (một dòng) |
+   | `PatientInfo__HisAccountPermissionProcedure` | Tên thủ tục, ví dụ `dbo.THU_TUC_XEM_QUYEN` (chỉ tên, không có `EXEC`) |
+   | `PatientInfo__HisAccountTimeoutSeconds` | (Tùy chọn) mặc định 25, tối đa 90. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR |
+
+5. **Kiểm tra:** mở trang *Tài khoản HIS*, chọn một tài khoản, so với kết quả chạy thủ tục trong SSMS.
+
+Báo *không đọc được*: xem nhật ký `PatientInfoApi`, có mã lỗi SQL (`229` thiếu quyền, `2812` sai tên thủ tục, `208` sai tên bảng, `-2` quá thời gian). Gỡ: xóa cả các biến trên rồi khởi động lại `PatientInfoApi`.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

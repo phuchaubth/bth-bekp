@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 149,
+    icon: '🔐',
+    title: 'Kiểm soát tài khoản HIS',
+    items: ['Người được cấp quyền xem danh sách tài khoản HIS và quyền của từng tài khoản (chỉ xem), sau khi phòng CNTT cấu hình.'],
+  },
+  {
     id: 148,
     icon: '💬',
     title: 'Chat đổi tên thành “Trao đổi nội bộ”',

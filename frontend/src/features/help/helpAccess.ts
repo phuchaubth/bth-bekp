@@ -38,7 +38,7 @@ export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
   '5': [P.TemplatesRead, P.TemplatesManage],
   '6': [P.ReportsRead, P.ExportsRun],
   '7': [P.AuditRead],
-  '8': [P.UsersRead, P.UsersManage, P.RolesManage, P.DepartmentsManage, P.SettingsManage, P.SystemMaintenance, P.AnnouncementsManage],
+  '8': [P.UsersRead, P.UsersManage, P.RolesManage, P.DepartmentsManage, P.SettingsManage, P.SystemMaintenance, P.AnnouncementsManage, P.HisAccountsRead],
   '9': [P.NursingReportsSubmit, P.NursingReportsRead, P.NursingReportsManage],
   // Người được phân công kiểm thử là nhân viên bất kỳ (trang Kiểm thử của tôi mở cho mọi nhân viên).
   '10': STAFF,
@@ -89,6 +89,7 @@ export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
   '8.7': [P.SystemMaintenance],
   '8.8': [P.SettingsManage],
   '8.9': [P.AnnouncementsManage],
+  '8.10': [P.HisAccountsRead],
   '9.1': [P.NursingReportsSubmit],
   '9.2': [P.NursingReportsRead, P.NursingReportsManage],
   '9.3': [P.NursingReportsRead, P.NursingReportsManage],

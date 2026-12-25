@@ -308,6 +308,8 @@ Dịch vụ riêng, chỉ đọc, là nơi **duy nhất** kết nối CSDL của
 | POST | `/api/v1/daily-statistics` | Header `X-Api-Key` | **Số liệu trong ngày cho bảng tổng hợp điều dưỡng** (quyết định 31): `{ "date": "yyyy-MM-dd" }` → `200 { items: [{ indicator, departmentCode, value }] }` (tối đa 1.000 dòng; dòng thiếu mã chỉ số hoặc giá trị không phải số nguyên ≥ 0 bị bỏ); `400` thiếu ngày; `401` thiếu/sai khóa; `501` chưa đặt `PatientInfo:DailyStatisticsQuery`; `503` lỗi CSDL. Chỉ là số đếm, không có thông tin người bệnh |
 | GET | `/api/v1/departments` | Header `X-Api-Key` | **Danh mục khoa/phòng** (quyết định 42) → `200 { items: [{ code, name }] }` (dòng không có mã bị bỏ; thiếu tên thì lấy mã); `401` thiếu/sai khóa; `422` hơn 2.000 dòng (báo lỗi, không cắt bớt, vì phần mềm phiếu coi khoa không có trong danh mục là ngừng sử dụng); `501` chưa đặt `PatientInfo:DepartmentQuery`; `503` lỗi CSDL. Không có thông tin người bệnh |
 | POST | `/api/v1/treatment-orders/search` | Header `X-Api-Key` | **Y lệnh điều trị** (quyết định 135): `{ "patientCode", "from": "yyyy-MM-dd", "to": "yyyy-MM-dd" }` (`from` ≤ `to`, tối đa 31 ngày, tính cả ngày `to`) → `200 { items: [{ orderId, orderedAt, content, orderedBy }] }` (giờ theo giờ bệnh viện), cũ trước, tối đa 500; dòng thiếu mã, giờ hoặc nội dung bị bỏ; `400` sai dữ liệu; `401` thiếu/sai khóa; `501` chưa đặt `PatientInfo:TreatmentOrderQuery`; `503` lỗi CSDL |
+| GET | `/api/v1/his-accounts` | Header `X-Api-Key` | **Tài khoản HIS** (quyết định 149) → `200 { items: [{ accountName, fullName, employeeCode, department, isActive }] }` (dòng thiếu tên đăng nhập bị bỏ); `401` thiếu/sai khóa; `422` hơn 20.000 dòng; `501` chưa đặt ba mục `PatientInfo:HisAccount…`; `503` lỗi CSDL |
+| POST | `/api/v1/his-accounts/permissions` | Header `X-Api-Key` | **Quyền của một tài khoản HIS** (quyết định 149): `{ "accountName" }` (≤ 100 ký tự) → `200 { tables: [{ columns, rows, truncated }] }`: các bảng kết quả của thủ tục, đúng thứ tự, giá trị đổi thành chữ; tối đa 30 bảng, 10.000 dòng mỗi bảng; cột có tên như mật khẩu bị bỏ. `400`, `401`, `501`, `503` như trên |
 | POST | `/api/v1/encounters/search` | Header `X-Api-Key` | **Lượt tiếp nhận** (quyết định 25): `{ "patientCode" \| "citizenId" \| "fullName" + "birthYear", "from": "yyyy-MM-dd", "to": "yyyy-MM-dd" }` (đúng một trong ba cách tra; `from` ≤ `to`, tối đa 366 ngày, tính cả ngày `to`) → `200 { items: [{ encounterNo, receivedAt, place, receivedBy, patientCode }] }`, mới nhất trước, tối đa 200 lượt; `400` sai dữ liệu; `401` thiếu/sai khóa; `501` chưa đặt `PatientInfo:EncounterQuery`, hoặc tra theo họ tên mà câu truy vấn không có `@FullName`; `503` lỗi CSDL. Tra theo họ tên (quyết định 126): `fullName` tối đa 100 ký tự (sau khi bỏ khoảng trắng thừa), có chữ cái; `birthYear` 1900–2100, chỉ gửi kèm `fullName`; mỗi lượt có thêm `fullName`, `birthYear` trên HIS, chỉ gồm lượt cùng năm sinh và cùng họ tên (không phân biệt hoa thường; bỏ qua dấu chỉ khi một trong hai tên không dấu). `patientCode` là mã người bệnh trên HIS của lượt (cột `PatientCode` của câu truy vấn; `null` khi câu không có cột này): từ quyết định 127 trả cho mọi cách tra (trước đó chỉ khi tra theo họ tên) để BTH-DOP điền mã y tế cho hồ sơ chưa có mã |
 
 ```json
@@ -1453,6 +1455,17 @@ Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi
 | PUT | `/preferences/busy`, `/preferences/quick-replies` | `{ hours }` (1–24, `null` để tắt); `{ replies }` (tối đa 5 câu, `null` để dùng câu có sẵn) |
 
 Gửi và chuyển tiếp: tối đa 60 tin mỗi phút mỗi người (`429`). Cấu hình: `GET`, `PUT /api/v1/settings/chat` (`settings.manage`) `{ enabled, retentionDays, teamsDomain, allowReveal }`, `retentionDays` 7–365. Audit: `Chat.GroupCreated`, `.GroupRenamed`, `.MembersAdded`, `.MemberRemoved`, `.MemberLeft`, `.MessageRecalled`, `.ImageRevealed`, `.ImageRevealFailed`; không có nội dung tin.
+
+## 6z1. Tài khoản HIS (`/api/v1/his-accounts`, quyết định 149)
+
+Quyền `his_accounts.read`. Chỉ đọc, qua API thông tin người bệnh; phần mềm không lưu gì từ HIS.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `` | `[{ accountName, fullName, employeeCode, department, isActive }]` theo tên đăng nhập |
+| POST | `/permissions` | `{ accountName }` → `[{ columns, rows, truncated }]`. Ghi audit `HisAccounts.PermissionsViewed`; thiếu tên → `400` |
+
+Lỗi `422`: `his_accounts.disabled` (không đọc HIS qua API), `his_accounts.not_configured`, `his_accounts.unavailable`.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

@@ -162,6 +162,9 @@ public static class DependencyInjection
         // Y lệnh điều trị để bác sĩ chọn làm hướng xử trí kết quả nguy cấp (quyết định 135).
         services.AddSingleton<ITreatmentOrderSource>(sp =>
             PatientSourceFor<ITreatmentOrderSource, ApiTreatmentOrderSource, DatabaseTreatmentOrderSource>(sp, new DisabledTreatmentOrderSource()));
+        // Tài khoản HIS (quyết định 149): chỉ qua API thông tin người bệnh, vì API giữ tài khoản SQL riêng được chạy thủ tục xem quyền.
+        services.AddSingleton<IHisAccountSource>(sp =>
+            PatientSourceFor<IHisAccountSource, ApiHisAccountSource, DisabledHisAccountSource>(sp, new DisabledHisAccountSource()));
 
         return services;
     }

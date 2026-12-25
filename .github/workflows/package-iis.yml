@@ -150,6 +150,7 @@ jobs:
             echo "sql\\01-create-login.sql: doi 2 mat khau mau truoc khi chay (muc 4.1)"
             echo "sql\\04-patientinfo-reader.sql: tai khoan chi doc CSDL benh vien cho PatientInfoApi (muc 5.5)"
             echo "sql\\05-uat-create-login.sql: CSDL va tai khoan rieng cho moi truong UAT (muc 5.10)"
+            echo "sql\\07-his-accounts-reader.sql: tai khoan rieng chi xem tai khoan va quyen tren HIS (muc 5.70)"
             echo "cap-nhat-moi-truong.ps1: cai goi len UAT roi Prod, kiem tra SHA256, sao luu, cap nhat CSDL, kiem tra suc khoe; UAT va Prod khac may: -MayRieng, -NhatKyUat (muc 5.10)"
             echo "xoa-du-lieu-chay-thu.ps1: xoa phieu, bao cao dieu duong chay thu truoc khi dung that; xem truoc, sao luu, hoi xac nhan (muc 5.11)"
             echo "xem-phien-ban.ps1: so sanh phien ban dang cai tren may chu voi goi nay, chi doc (muc 5.17)"

@@ -281,6 +281,7 @@ export const auditActionLabels: Record<string, string> = {
 
 export const auditEntityLabels: Record<string, string> = {
   User: 'Người dùng',
+  HisAccount: 'Tài khoản HIS',
   UserDepartment: 'Khoa khác của người dùng',
   Role: 'Vai trò',
   Department: 'Khoa/phòng',

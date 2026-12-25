@@ -41,6 +41,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/quan-tri/cau-hinh', topic: '8.5' },
   { path: '/quan-tri/bao-tri', topic: '8.7' },
   { path: '/quan-tri/thong-bao', topic: '8.9' },
+  { path: '/quan-tri/tai-khoan-his', topic: '8.10' },
   { path: '/dieu-duong/bao-cao-khoa', topic: '9.1' },
   { path: '/dieu-duong/dashboard', topic: '9.6' },
   { path: '/dieu-duong/uy-quyen', topic: '9.7' },

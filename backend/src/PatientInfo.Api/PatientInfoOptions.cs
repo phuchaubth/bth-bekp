@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace PatientInfo.Api;
 
 /// <summary>Cấu hình của API thông tin người bệnh (mục <c>PatientInfo</c>). Bí mật chỉ đặt bằng biến môi trường.</summary>
-public sealed class PatientInfoOptions
+public sealed partial class PatientInfoOptions
 {
     public const string SectionName = "PatientInfo";
 
@@ -60,6 +62,32 @@ public sealed class PatientInfoOptions
     /// (người ra y lệnh, có thể bỏ). Để trống thì API không có chức năng này.
     /// </summary>
     public string? TreatmentOrderQuery { get; set; }
+
+    /// <summary>Độ dài tối đa của tên tài khoản HIS.</summary>
+    public const int MaxHisAccountNameLength = 100;
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): chuỗi kết nối <b>riêng</b> để đọc tài khoản HIS, biến môi trường
+    /// <c>PatientInfo__HisAccountConnectionString</c>. Tài khoản SQL này chỉ có SELECT các cột cần của bảng tài khoản và EXECUTE đúng
+    /// thủ tục xem quyền; tài khoản đọc thông tin người bệnh (<see cref="ConnectionString"/>) vẫn bị cấm EXECUTE.
+    /// </summary>
+    public string? HisAccountConnectionString { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): câu SELECT trả về <b>danh sách tài khoản HIS</b>, không tham số. Tên cột kết quả: AccountName (tên
+    /// đăng nhập, bắt buộc), FullName, EmployeeCode, Department, IsActive (1 đang dùng, 0 đã khóa). Không lấy cột mật khẩu.
+    /// </summary>
+    public string? HisAccountQuery { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): tên thủ tục trên HIS trả về quyền của một tài khoản, tham số đầu tiên là tên
+    /// đăng nhập, ví dụ
+    /// <c>dbo.THU_TUC_XEM_QUYEN</c>. Thủ tục chỉ được đọc, không được ghi.
+    /// </summary>
+    public string? HisAccountPermissionProcedure { get; set; }
+
+    /// <summary>Thời gian chờ tối đa khi đọc tài khoản HIS (giây). ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR.</summary>
+    public int HisAccountTimeoutSeconds { get; set; } = 25;
 
     /// <summary>
     /// Các khóa API được phép gọi (mỗi phần mềm một khóa, đổi khóa không gián đoạn bằng cách thêm khóa mới rồi bỏ khóa cũ):
@@ -134,6 +162,21 @@ public sealed class PatientInfoOptions
 
     /// <summary>Câu truy vấn danh mục khoa/phòng (nếu đặt): một câu SELECT, không cần tham số.</summary>
     public bool HasValidDepartmentQuery => !HasDepartmentQuery || IsSingleSelect(DepartmentQuery, out _);
+
+    public bool HasHisAccounts =>
+        !string.IsNullOrWhiteSpace(HisAccountConnectionString)
+        && !string.IsNullOrWhiteSpace(HisAccountQuery)
+        && !string.IsNullOrWhiteSpace(HisAccountPermissionProcedure);
+
+    /// <summary>Tài khoản HIS: không đặt gì, hoặc đặt đủ ba mục, câu SELECT hợp lệ và tên thủ tục chỉ gồm tên.</summary>
+    public bool HasValidHisAccounts =>
+        (string.IsNullOrWhiteSpace(HisAccountConnectionString)
+            && string.IsNullOrWhiteSpace(HisAccountQuery)
+            && string.IsNullOrWhiteSpace(HisAccountPermissionProcedure))
+        || (HasHisAccounts && IsSingleSelect(HisAccountQuery, out _) && ProcedureName().IsMatch(HisAccountPermissionProcedure!.Trim()));
+
+    [GeneratedRegex(@"^(?:(?:\[\w+\]|\w+)\.){0,2}(?:\[\w+\]|\w+)\z")]
+    private static partial Regex ProcedureName();
 
     private static bool IsSingleSelect(string? value, out string query)
     {

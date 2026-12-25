@@ -135,9 +135,36 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                 INSERT INTO dbo.KhoaPhong VALUES
                     (N'K01', N'Khoa Khám bệnh (giả lập)', 1), (N'K02', N' Khoa Nội tổng hợp (giả lập) ', 1),
                     (N'K99', N'Khoa đã giải thể (giả lập)', 0), (N' k03 ', NULL, 1);
+                CREATE TABLE dbo.TaiKhoan (TenDangNhap nvarchar(50) PRIMARY KEY, HoTen nvarchar(200), MaNV nvarchar(20), Khoa nvarchar(100),
+                    HoatDong bit, MatKhau nvarchar(100));
+                INSERT INTO dbo.TaiKhoan VALUES
+                    (N'tk.mot', N' Người Dùng Một (giả lập) ', N'NV01', N'Khoa A (giả lập)', 1, N'bi-mat-gia-lap'),
+                    (N'tk.hai', N'Người Dùng Hai (giả lập)', NULL, NULL, 0, N'bi-mat-gia-lap');
                 """,
                 source);
             await setup.ExecuteNonQueryAsync();
+            await using var procedure = new SqlCommand(
+                """
+                CREATE PROCEDURE dbo.XemQuyenGiaLap @Ten nvarchar(100) AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT N'Tài khoản' AS Nhom, TenDangNhap, HoTen, MatKhau, CAST('2026-01-05' AS datetime) AS NgayTao, CAST(NULL AS datetime) AS NgayHet
+                        FROM dbo.TaiKhoan WHERE TenDangNhap = @Ten;
+                    SELECT N'Màn hình' AS Nhom, N'  Màn hình con (giả lập)' AS TenQuyen, N'X' AS QUYEN WHERE @Ten = N'tk.mot';
+                END
+                """,
+                source);
+            await procedure.ExecuteNonQueryAsync();
+            await using var grant = new SqlCommand(
+                """
+                CREATE LOGIN doc_tai_khoan WITH PASSWORD = 'Gia-lap-chi-de-kiem-thu-01';
+                CREATE USER doc_tai_khoan FOR LOGIN doc_tai_khoan;
+                GRANT SELECT ON dbo.TaiKhoan (TenDangNhap, HoTen, MaNV, Khoa, HoatDong) TO doc_tai_khoan;
+                GRANT EXECUTE ON dbo.XemQuyenGiaLap TO doc_tai_khoan;
+                DENY INSERT, UPDATE, DELETE, ALTER TO doc_tai_khoan;
+                """,
+                source);
+            await grant.ExecuteNonQueryAsync();
         }
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
@@ -150,6 +177,11 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
             ["PatientInfo:DailyStatisticsQuery"] = DailyStatisticsQuery,
             ["PatientInfo:DepartmentQuery"] = DepartmentQuery,
             ["PatientInfo:TreatmentOrderQuery"] = TreatmentOrderQuery,
+            ["PatientInfo:HisAccountConnectionString"] =
+                new SqlConnectionStringBuilder(connectionString) { UserID = "doc_tai_khoan", Password = "Gia-lap-chi-de-kiem-thu-01" }.ConnectionString,
+            ["PatientInfo:HisAccountQuery"] =
+                "SELECT TenDangNhap AS AccountName, HoTen AS FullName, MaNV AS EmployeeCode, Khoa AS Department, HoatDong AS IsActive FROM dbo.TaiKhoan",
+            ["PatientInfo:HisAccountPermissionProcedure"] = "dbo.XemQuyenGiaLap",
             ["PatientInfo:ApiKeys:0"] = ApiKey,
         });
         var app = _app = PatientInfoProgram.Build(builder);
@@ -649,7 +681,88 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
     }
 
     [Fact]
-    public async Task TreatmentOrders_WithoutAConfiguredQuery_AreNotImplemented()
+    public async Task HisAccounts_AreListed_WithoutTheirPasswords()
+    {
+        var (status, body) = await HisAccountsAsync(HttpMethod.Get, "/api/v1/his-accounts", null);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var items = body.GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("accountName").GetString()!);
+        Assert.Equal(["tk.hai", "tk.mot"], items.Keys.Order());
+        Assert.Equal("Người Dùng Một (giả lập)", items["tk.mot"].GetProperty("fullName").GetString());
+        Assert.Equal("NV01", items["tk.mot"].GetProperty("employeeCode").GetString());
+        Assert.True(items["tk.mot"].GetProperty("isActive").GetBoolean());
+        Assert.False(items["tk.hai"].GetProperty("isActive").GetBoolean());
+        Assert.DoesNotContain("bi-mat", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HisAccountPermissions_ReturnEveryTableOfTheProcedure_AsIs_WithoutSecretColumns()
+    {
+        var (status, body) = await HisAccountsAsync(HttpMethod.Post, "/api/v1/his-accounts/permissions", new { accountName = " tk.mot " });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var tables = body.GetProperty("tables").EnumerateArray().ToList();
+        Assert.Equal(2, tables.Count);
+        Assert.Equal(["Nhom", "TenDangNhap", "HoTen", "NgayTao", "NgayHet"], tables[0].GetProperty("columns").EnumerateArray().Select(c => c.GetString()!));
+        Assert.Equal(
+            ["Tài khoản", "tk.mot", " Người Dùng Một (giả lập)", "05/01/2026", null],
+            tables[0].GetProperty("rows")[0].EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal("  Màn hình con (giả lập)", tables[1].GetProperty("rows")[0][1].GetString());
+        Assert.False(tables[1].GetProperty("truncated").GetBoolean());
+        Assert.DoesNotContain("bi-mat", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HisAccountPermissions_ValidateInput_TreatTheNameAsAParameterOnly_AndRequireAValidApiKey()
+    {
+        const string path = "/api/v1/his-accounts/permissions";
+        Assert.Equal(HttpStatusCode.BadRequest, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = " " })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = new string('a', 101) })).Status);
+
+        var (status, injected) = await HisAccountsAsync(HttpMethod.Post, path, new { accountName = "x'; DROP TABLE dbo.TaiKhoan --" });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.All(injected.GetProperty("tables").EnumerateArray(), t => Assert.Equal(0, t.GetProperty("rows").GetArrayLength()));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await HisAccountsAsync(HttpMethod.Get, "/api/v1/his-accounts", null, "sai-khoa")).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = "tk.mot" }, "sai-khoa")).Status);
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> HisAccountsAsync(HttpMethod method, string path, object? body, string key = ApiKey)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.Add("X-Api-Key", key);
+        using var response = await _client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+    }
+
+    [Theory]
+    [InlineData("PASSWORD")]
+    [InlineData("MatKhau")]
+    [InlineData("MAT_KHAU")]
+    [InlineData("PwdHash")]
+    public void HisAccountSecretColumns_AreRecognised(string column) => Assert.True(HisAccountRepository.IsSecretColumn(column));
+
+    [Theory]
+    [InlineData(null, null, null, true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "dbo.XemQuyen", true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "[dbo].[XemQuyen]", true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", null, false)]
+    [InlineData(null, "SELECT a AS AccountName FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "DELETE FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "SELECT 1; DELETE FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "dbo.XemQuyen; DROP TABLE b", false)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "EXEC dbo.XemQuyen", false)]
+    public void HisAccountSettings_AreAllOrNothing_AndTheProcedureIsOnlyAName(string? connection, string? query, string? procedure, bool valid) =>
+        Assert.Equal(valid, new PatientInfoOptions
+        {
+            HisAccountConnectionString = connection, HisAccountQuery = query, HisAccountPermissionProcedure = procedure,
+        }.HasValidHisAccounts);
+
+    [Theory]
+    [InlineData("/api/v1/treatment-orders/search")]
+    [InlineData("/api/v1/his-accounts/permissions")]
+    public async Task OptionalFeatures_WithoutTheirSettings_AreNotImplemented(string path)
     {
         // Phòng CNTT chưa đặt PatientInfo__TreatmentOrderQuery: bác sĩ kết thúc kèm lý do không chọn được y lệnh.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
@@ -663,9 +776,9 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
         await using var app = PatientInfoProgram.Build(builder);
         await app.StartAsync();
         using var client = app.GetTestClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/treatment-orders/search")
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
-            Content = JsonContent.Create(new { patientCode = "BN-GL-001", from = "2026-11-11", to = "2026-11-11" }),
+            Content = JsonContent.Create(new { patientCode = "BN-GL-001", from = "2026-11-11", to = "2026-11-11", accountName = "tk.mot" }),
         };
         request.Headers.Add("X-Api-Key", ApiKey);
 
