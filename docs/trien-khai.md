@@ -1994,6 +1994,12 @@ Bản này kèm migration `AddAssessmentPdfExport` (tự chạy khi cài): thêm
 - **Kiểm tra:** đăng nhập Trưởng khoa, mở **Nhận định ngoại trú → Xuất PDF**, xuất một phiếu vào thư mục thử: file nằm trong thư mục con `QT-KNGT-BM10`, phiếu rời danh sách **Chưa xuất**.
 - **Quay về bản trước:** bản cũ không dùng các cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.65. Trang Tổng quan gom số liệu các chức năng (quyết định 143)
+
+Không có migration, không cần cấu hình. Thẻ nào hiện là theo quyền của tài khoản; muốn một vai trò thấy thêm chức năng thì cấp quyền chức năng đó ở *Quản trị → Vai trò*.
+
+- **Kiểm tra:** đăng nhập một tài khoản nhiều quyền và một tài khoản ít quyền, mở **Tổng quan**: các thẻ khớp với các nhóm menu tài khoản đó dùng được; số trên thẻ khớp với trang mở từ **Xem**.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

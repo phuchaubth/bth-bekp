@@ -1,7 +1,5 @@
-import { CheckCircleOutlined, ClockCircleOutlined, EditOutlined, RollbackOutlined } from '@ant-design/icons'
-import { Alert, Card, Col, Empty, Flex, Row, Statistic, Table, Typography, type TableProps } from 'antd'
+import { Alert, Card, Col, Empty, Flex, Row, Table, Typography, type TableProps } from 'antd'
 import dayjs from 'dayjs'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
 import { useDashboard, type Dashboard, type DashboardFormItem } from '../../api/reports'
@@ -10,27 +8,19 @@ import { BORDER } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { BarChart } from '../../components/BarChart'
-import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { FormStatusTag } from '../consents/FormStatusTag'
 import { InspectionReminder } from '../equipment/InspectionReminder'
 import { MeetingReminder } from '../meetings/MeetingReminder'
+import { ModuleOverview } from './ModuleOverview'
 import { SystemStatus } from './SystemStatus'
-
-/** Ô số liệu: biểu tượng theo trạng thái (màu đạt 4,5:1 trên nền trắng), con số màu chữ thường. */
-const STATS: { key: keyof Pick<Dashboard, 'drafts' | 'pendingSignature' | 'completedToday' | 'revokedLast30Days'>; title: string; icon: ReactNode; color: string }[] = [
-  { key: 'drafts', title: 'Phiếu nháp', icon: <EditOutlined />, color: '#4a5868' },
-  { key: 'pendingSignature', title: 'Chờ ký', icon: <ClockCircleOutlined />, color: '#a15c00' },
-  { key: 'completedToday', title: 'Hoàn tất hôm nay', icon: <CheckCircleOutlined />, color: '#1f7a33' },
-  { key: 'revokedLast30Days', title: 'Thu hồi 30 ngày qua', icon: <RollbackOutlined />, color: '#c0262d' },
-]
 
 /** Màu cột biểu đồ: xanh dương và cam, đã kiểm tra phân biệt được với người mù màu và đạt 3:1 trên nền trắng. */
 const CREATED_COLOR = '#2f6fd6'
 const COMPLETED_COLOR = '#c2610f'
 
 /**
- * Màn hình 2 (quyết định 73, phương án giao diện 3): dải số liệu trong phạm vi khoa, bảng phiếu chờ tôi xác nhận, cột bên phải
+ * Màn hình 2 (quyết định 73, 143): số liệu từng chức năng tài khoản được dùng, bảng phiếu chờ tôi xác nhận, cột bên phải
  * gồm phiếu tôi lập chưa hoàn tất và trạng thái hệ thống, biểu đồ 14 ngày gần nhất kèm tổng số.
  */
 export function DashboardPage() {
@@ -68,31 +58,8 @@ export function DashboardPage() {
       <InspectionReminder />
       {/* Quyết định 85a: nhắc cuộc họp hôm nay, lời mời chưa trả lời, người dự thay chờ duyệt, đặt phòng chờ duyệt. */}
       <MeetingReminder />
-      {dashboard.isError && <Alert type="error" showIcon title={errorMessage(dashboard.error)} />}
-      {canSeeForms && (
-        <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
-          <Row>
-            {STATS.map((stat) => (
-              // Đường kẻ phải và dưới của mỗi ô; đường ở mép thẻ bị thẻ che nên chỉ còn đường giữa các ô (đúng cả khi 2 ô một hàng).
-              <Col key={stat.key} xs={12} md={6} style={{ padding: '14px 20px', boxShadow: `1px 0 0 ${BORDER}, 0 1px 0 ${BORDER}` }}>
-                <Statistic
-                  title={
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <span aria-hidden style={{ display: 'inline-flex', color: stat.color }}>
-                        {stat.icon}
-                      </span>
-                      <span>{stat.title}</span>
-                    </span>
-                  }
-                  value={data?.[stat.key] ?? '—'}
-                  loading={dashboard.isPending}
-                  styles={{ content: { fontSize: 26, fontWeight: 600 } }}
-                />
-              </Col>
-            ))}
-          </Row>
-        </Card>
-      )}
+      {/* Quyết định 143: số liệu của mọi chức năng tài khoản có quyền; phần dưới là việc phiếu đồng thuận của tôi. */}
+      <ModuleOverview />
       <Row gutter={[16, 16]}>
         {data && (
           <Col xs={24} xl={16}>

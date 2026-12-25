@@ -172,13 +172,27 @@ Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở 
 
 Trang **Tổng quan** mở ra ngay sau khi đăng nhập. Muốn quay lại trang này, bấm **Tổng quan** trên menu hoặc bấm tên phần mềm ở góc trên bên trái.
 
-![Trang Tổng quan của một điều dưỡng](huong-dan-su-dung/06-tong-quan.png)
+![Trang Tổng quan gom số liệu các chức năng](huong-dan-su-dung/06-tong-quan.png)
 
-*Hình 1.6. Trang Tổng quan: dải bốn ô số liệu, bảng **Chờ tôi xác nhận**; bên phải là **Phiếu tôi lập chưa hoàn tất** và **Trạng thái hệ thống**; dưới cùng là biểu đồ 14 ngày.*
+*Hình 1.6. Trang Tổng quan (số liệu giả lập) của tài khoản có nhiều quyền: mỗi chức năng một thẻ số liệu; bên dưới là bảng **Chờ tôi xác nhận**, **Phiếu tôi lập chưa hoàn tất**, **Trạng thái hệ thống** và biểu đồ 14 ngày.*
 
 Trang có:
 
-- **Phiếu nháp**, **Chờ ký**, **Hoàn tất hôm nay**, **Thu hồi 30 ngày qua**: số phiếu trong phạm vi bạn được xem (khoa của bạn và phiếu bạn lập; vai trò toàn viện thì cả bệnh viện).
+- **Thẻ số liệu của từng chức năng**: tài khoản được cấp quyền chức năng nào thì có thẻ của chức năng đó, không có quyền thì không hiện. Số liệu theo đúng phạm vi bạn xem được ở trang của chức năng (khoa của bạn, hoặc cả bệnh viện với vai trò toàn viện), tự làm mới mỗi phút. Số màu nâu cam là việc cần chú ý. Bấm **Xem** ở góc thẻ để mở trang của chức năng. Thẻ nào báo lỗi thì các thẻ khác vẫn dùng bình thường.
+
+  | Thẻ | Số liệu |
+  |---|---|
+  | Phiếu đồng thuận | Phiếu nháp, chờ ký, hoàn tất hôm nay, thu hồi 30 ngày qua |
+  | Nhận định ngoại trú | Phiếu nháp, phiếu lập hôm nay, trong đó đã hoàn tất |
+  | Gửi mẫu CLS (nhân viên bệnh viện) | Chờ nhận mẫu, quá hạn nhận mẫu, phiếu lập hôm nay |
+  | Báo cáo điều dưỡng | Phòng Điều dưỡng: số khoa đã gửi hôm nay, số NB hiện tại, số khoa có nội dung không ổn. Người lập báo cáo: khoa mình đã gửi hôm nay chưa |
+  | Nội kiểm đường huyết | Tháng này: ngày đã ghi trên ngày phải ghi, ngày không đạt, không đạt chưa chạy lại, ngày chờ xem xét |
+  | Kết quả nguy cấp | Khoa nhận, QLCL: chờ khoa xác nhận nhận, chờ xử trí, đã báo hôm nay. Khoa báo: chưa báo khoa điều trị, quá hạn báo |
+  | Trang thiết bị | Tài sản, phiếu sửa chữa đang mở, sửa chữa quá hạn, bảo trì quá hạn, kiểm định và bảo hiểm hết hạn |
+  | Chấm công, nghỉ phép | Theo quyền: điểm danh hôm nay của khoa hoặc toàn viện, đơn nghỉ phép và làm thêm giờ chờ bạn duyệt, việc lịch trực chờ bạn, phép năm còn lại của bạn |
+  | Phòng họp | Cuộc họp hôm nay, lời mời chưa trả lời, việc sau họp cần làm; Phòng HCQT có thêm đặt phòng chờ duyệt |
+  | Trình ký văn bản | Hồ sơ chờ bạn xử lý |
+
 - **Chờ tôi xác nhận**: bảng các phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối), gồm số phiếu, người bệnh, mẫu phiếu, lúc người bệnh ký; tài khoản làm ở nhiều khoa có thêm cột **Khoa**. Tên mẫu dài được rút gọn bằng dấu "…", di chuột vào để xem đủ. Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
 - **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký. Nhiều phiếu hơn số đang hiện thì bấm **Xem tất cả** để mở danh sách phiếu.
 - **Trạng thái hệ thống**: **Máy chủ đang hoạt động** nghĩa là phần mềm kết nối bình thường.
