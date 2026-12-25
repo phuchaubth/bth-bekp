@@ -1645,6 +1645,39 @@ Cần biết:
 
 **Sửa dải, tắt giới hạn.** Sửa các dòng rồi bấm **Lưu cấu hình truy cập** (đang bật thì máy đang dùng vẫn phải thuộc các dải mới). Tắt công tắc rồi bấm **Lưu cấu hình truy cập** để tắt: làm ở đâu cũng được, các dải vẫn giữ để lần sau bật lại. Mọi lần lưu và mọi lần đăng nhập bị từ chối vì ở ngoài (kèm địa chỉ máy) đều ghi **Nhật ký hệ thống**. Không còn tài khoản quản trị nào vào được để tắt thì phòng CNTT tắt bằng SQL (hướng dẫn triển khai, mục 5.26).
 
+<a id="thong-bao-he-thong"></a>
+
+### 8.9. Thông báo hệ thống
+
+Hiện một hộp thông báo cho **mọi nhân viên đang dùng phần mềm**: tin cập nhật phần mềm, hoặc tin khác như lịch họp, lời chúc. Bấm **Quản trị → Thông báo hệ thống**.
+
+**Thông báo cập nhật phần mềm.** Bấm **Tạo thông báo cập nhật**: phần mềm soạn sẵn các điểm mới chưa thông báo và số gói đang chạy. Xem lại, sửa nếu cần, rồi bấm **Lưu và đăng**.
+
+**Thông báo khác.** Bấm **Soạn thông báo**:
+
+1. Nhập **Tiêu đề**, chọn **Biểu tượng** và **Màu** của đầu thông báo.
+2. Gõ **Nội dung**. Bôi đen chữ rồi bấm nút để làm đậm, nghiêng, gạch chân, đổi màu, đổi cỡ; có thêm tiêu đề nhỏ, gạch đầu dòng, canh giữa, bảng biểu tượng.
+3. Bấm **Chèn hình** để chọn hình, hoặc dán hình đã chép. Bấm vào hình để đổi cỡ hoặc xóa.
+4. Chọn **Thời gian hiện** (mặc định 7 ngày). Đặt giờ bắt đầu về sau thì tới giờ mới hiện.
+5. Xem phần **Xem trước**, bấm **Lưu và đăng**. Chưa xong thì bấm **Lưu nháp**.
+
+![Soạn thông báo, có phần xem trước](huong-dan-su-dung/tbht-01-soan.png)
+
+*Hình 8.18. Soạn thông báo (nội dung giả lập): bên trái là khung soạn, bên phải là phần xem trước.*
+
+**Nhân viên thấy gì.** Hộp thông báo hiện khi mở phần mềm; ai đang mở sẵn thì thấy trong khoảng 2 phút. Phần mềm chờ khi người dùng đang gõ, đang mở hộp thoại, đang cho người bệnh ký, hoặc đang có kết quả nguy cấp chờ xác nhận. Kiosk, màn hình treo và trang người bệnh ký không hiện thông báo.
+
+- **Đã hiểu:** không hiện lại, trên máy nào cũng vậy.
+- **Để sau:** lần mở phần mềm sau hiện lại.
+
+![Hộp thông báo nhân viên thấy](huong-dan-su-dung/tbht-02-hop-thong-bao.png)
+
+*Hình 8.19. Hộp thông báo (nội dung giả lập).*
+
+**Sau khi đăng.** Danh sách ghi trạng thái và số người đã đọc. **Dừng** thì không ai thấy nữa. **Xem, sửa** để sửa nội dung; chọn **Hiện lại cho cả những người đã bấm Đã hiểu** khi nội dung mới quan trọng. Thông báo đã đăng thì không xóa được, chỉ xóa được bản nháp.
+
+> Không ghi tên, mã hay hình của người bệnh trong thông báo: mọi nhân viên đều đọc được.
+
 ---
 
 <a id="bao-cao-dieu-duong"></a>

@@ -98,6 +98,8 @@ export function CriticalAlertBanner() {
       <div
         role="region"
         aria-label="Cảnh báo kết quả nguy cấp"
+        // Hộp thông báo toàn hệ thống không che khi có dải này (quyết định 144).
+        data-critical-pending
         className={data.settings.flashEnabled ? 'critical-flash' : undefined}
         style={{ ...BAND, background: '#9b1c1c', animationDuration: `${data.settings.flashPeriodMs}ms` }}
       >

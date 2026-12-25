@@ -1,3 +1,4 @@
+using Consent.Domain.Announcements;
 using Consent.Domain.Attendance;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -162,6 +163,12 @@ internal sealed class InMemoryStore : IUnitOfWork
     public List<NursingReportDelegation> NursingDelegations { get; } = [];
 
     public List<TestAssignment> TestAssignments { get; } = [];
+
+    public List<Announcement> Announcements { get; } = [];
+
+    public List<AnnouncementImage> AnnouncementImages { get; } = [];
+
+    public HashSet<(Guid AnnouncementId, Guid UserId)> AnnouncementReads { get; } = [];
 
     public List<QcMeter> QcMeters { get; } = [];
 
@@ -1126,4 +1133,52 @@ internal sealed class InMemoryTestAssignmentRepository(InMemoryStore store) : IT
             .GroupBy(a => a.Version)
             .OrderByDescending(g => g.Max(a => a.CreatedAtUtc))
             .Select(g => g.Key)]);
+}
+
+internal sealed class InMemoryAnnouncementRepository(InMemoryStore store) : IAnnouncementRepository
+{
+    public void Add(Announcement announcement) => store.Announcements.Add(announcement);
+
+    public void Add(AnnouncementImage image) => store.AnnouncementImages.Add(image);
+
+    public void Remove(Announcement announcement) => store.Announcements.Remove(announcement);
+
+    public Task<Announcement?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(store.Announcements.Find(a => a.Id == id));
+
+    public Task<IReadOnlyList<Announcement>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Announcement>>([.. store.Announcements.OrderByDescending(a => a.CreatedAtUtc)]);
+
+    public Task<IReadOnlyList<Announcement>> ListUnreadAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Announcement>>([.. store.Announcements
+            .Where(a => a.StatusAt(nowUtc) == AnnouncementStatus.Showing && !store.AnnouncementReads.Contains((a.Id, userId)))
+            .OrderByDescending(a => a.PublishedAtUtc)]);
+
+    public Task MarkReadAsync(Guid id, Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        store.AnnouncementReads.Add((id, userId));
+        return Task.CompletedTask;
+    }
+
+    public Task ClearReadsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        store.AnnouncementReads.RemoveWhere(r => r.AnnouncementId == id);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyDictionary<Guid, int>> CountReadsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, int>>(ids.ToDictionary(id => id, id => store.AnnouncementReads.Count(r => r.AnnouncementId == id)));
+
+    public Task<AnnouncementImage?> GetImageAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(store.AnnouncementImages.Find(i => i.Id == id));
+
+    public Task<IReadOnlyList<AnnouncementImage>> ListImagesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AnnouncementImage>>([.. store.AnnouncementImages.Where(i => ids.Contains(i.Id))]);
+
+    public Task RemoveUnusedImagesAsync(
+        Guid announcementId, IReadOnlyCollection<Guid> used, DateTimeOffset unusedBeforeUtc, CancellationToken cancellationToken)
+    {
+        store.AnnouncementImages.RemoveAll(i =>
+            (i.AnnouncementId == announcementId && !used.Contains(i.Id)) || (i.AnnouncementId is null && i.CreatedAtUtc < unusedBeforeUtc));
+        return Task.CompletedTask;
+    }
 }

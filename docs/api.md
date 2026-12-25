@@ -1408,6 +1408,23 @@ Lỗi khác: `403 assessments.forbidden` (thiếu quyền), `404 assessments.not
 
 Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (kèm lý do), `.Deleted`, `.Printed`, `.PdfExported` (xuất ra thư mục, quyết định 142). Nội dung phiếu, lý do và ảnh chữ ký được mã hóa khi lưu như dữ liệu phiếu đồng thuận.
 
+## 6y. Thông báo toàn hệ thống (`/api/v1/announcements`, quyết định 144)
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/active` | Đăng nhập | Thông báo đang hiện mà người gọi chưa đọc, mới đăng trước, tối đa 10: `[{ id, kind, title, icon, theme, blocks, publishedAtUtc }]` |
+| POST | `/{id}/read` | Đăng nhập | Ghi nhận đã đọc; gọi lại không lỗi. Bản nháp → `404` |
+| GET | `/images/{id}` | Đăng nhập | Hình (PNG/JPG). Không có quyền quản lý thì chỉ hình của thông báo đang hiện, còn lại `404` |
+| GET | `` | `announcements.manage` | Mọi thông báo (tối đa 200), kèm `status` (`Draft`, `Scheduled`, `Showing`, `Expired`, `Stopped`), `startsAtUtc`, `endsAtUtc`, `releaseThrough`, `readCount` |
+| POST | `/images` | `announcements.manage` | `{ image }` (Base64, PNG/JPG, ≤ 1 MB) → `{ id }` |
+| POST | `` | `announcements.manage` | Tạo bản nháp: `{ kind, title, icon?, theme, blocks, startsAtUtc, endsAtUtc, releaseThrough? }` |
+| PUT | `/{id}` | `announcements.manage` | Sửa (như tạo, không đổi `kind`); `showAgain: true` xóa ghi nhận đã đọc |
+| POST | `/{id}/publish` | `announcements.manage` | Đăng, đăng lại. Hết thời gian → `422 announcements.ended`; đang đăng → `422 announcements.published` |
+| POST | `/{id}/stop` | `announcements.manage` | Dừng (`422 announcements.not_published`) |
+| DELETE | `/{id}` | `announcements.manage` | Xóa bản nháp; đã đăng → `422 announcements.published` |
+
+`kind`: `Update` hoặc `General`. `theme`: `blue`, `green`, `orange`, `red`, `purple`, `pink`. Mỗi phần tử `blocks` (tối đa 200): `{ type: "Paragraph" | "Heading" | "Bullet", align: "Left" | "Center", runs: [{ text, bold, italic, underline, color, size }] }` hoặc `{ type: "Image", align, imageId, width: "Small" | "Medium" | "Full" }`. `color`: `Red`, `Orange`, `Green`, `Blue`, `Purple`, `Pink`, `Gray`; `size`: `Small`, `Large`, `Huge`. Tổng chữ ≤ 10.000 ký tự, tối đa 10 hình. Tài khoản đơn vị gửi mẫu bị từ chối (`403 samples.unit_scope`).
+
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |

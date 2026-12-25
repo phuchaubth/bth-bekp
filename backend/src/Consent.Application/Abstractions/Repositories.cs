@@ -1,3 +1,4 @@
+using Consent.Domain.Announcements;
 using Consent.Application.Auditing;
 using Consent.Application.ConsentForms;
 using Consent.Application.Exports;
@@ -354,6 +355,39 @@ public interface IExportJobRepository
     void Add(ExportJob job);
 
     Task<PagedResult<ExportJobRecord>> SearchAsync(ExportJobSearch query, CancellationToken cancellationToken);
+}
+
+/// <summary>Thông báo toàn hệ thống (quyết định 144).</summary>
+public interface IAnnouncementRepository
+{
+    void Add(Announcement announcement);
+
+    void Add(AnnouncementImage image);
+
+    void Remove(Announcement announcement);
+
+    Task<Announcement?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Mọi thông báo, mới tạo trước; tối đa 200.</summary>
+    Task<IReadOnlyList<Announcement>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Thông báo đang hiện mà người này chưa bấm "Đã hiểu", mới đăng trước.</summary>
+    Task<IReadOnlyList<Announcement>> ListUnreadAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Ghi nhận đã đọc ngay (không chờ lưu chung); đã ghi rồi thì không làm gì.</summary>
+    Task MarkReadAsync(Guid id, Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Xóa ghi nhận đã đọc của mọi người (hiện lại thông báo).</summary>
+    Task ClearReadsAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<Guid, int>> CountReadsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    Task<AnnouncementImage?> GetImageAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AnnouncementImage>> ListImagesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Xóa ngay hình của thông báo không còn dùng, và hình chưa thuộc thông báo nào tải lên trước thời điểm đã cho.</summary>
+    Task RemoveUnusedImagesAsync(Guid announcementId, IReadOnlyCollection<Guid> used, DateTimeOffset unusedBeforeUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Phân công kiểm thử tính năng mới (quyết định 49).</summary>

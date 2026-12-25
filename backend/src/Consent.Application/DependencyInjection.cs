@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<NursingDashboardService>();
         services.AddScoped<NursingDelegationService>();
         services.AddScoped<TestAssignmentService>();
+        services.AddScoped<Announcements.AnnouncementService>();
         services.AddScoped<QcCatalogService>();
         services.AddScoped<QcBookService>();
         services.AddScoped<QcDashboardService>();

@@ -1,0 +1,64 @@
+import type { AnnouncementBlock, AnnouncementContent } from './announcementTypes'
+
+/**
+ * Nội dung cập nhật viết cho người dùng phần mềm, mới nhất trước (quyết định 144). `id` là số quyết định trong docs/KE_HOACH_TRIEN_KHAI.md.
+ * Làm tính năng mới thì thêm một mục ở đây: nút "Tạo thông báo cập nhật" tự lấy các mục chưa thông báo để soạn sẵn (test
+ * releaseNotes.node.test.ts báo lỗi khi quên).
+ */
+export interface ReleaseNote {
+  id: number
+  icon: string
+  title: string
+  items: string[]
+}
+
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  {
+    id: 144,
+    icon: '📢',
+    title: 'Thông báo toàn hệ thống',
+    items: [
+      'Phần mềm hiện hộp thông báo khi có cập nhật hoặc tin mới của bệnh viện.',
+      'Bấm "Đã hiểu" thì không hiện lại; bấm "Để sau" thì lần mở sau hiện lại.',
+    ],
+  },
+  {
+    id: 143,
+    icon: '📊',
+    title: 'Trang Tổng quan mới',
+    items: ['Trang Tổng quan gom số liệu của các chức năng vào một chỗ.', 'Mỗi người chỉ thấy phần của chức năng mình được cấp quyền.'],
+  },
+  {
+    id: 142,
+    icon: '📄',
+    title: 'Xuất PDF phiếu nhận định ngoại trú',
+    items: ['Xuất nhiều phiếu nhận định ngoại trú ra thư mục trên máy, như phiếu đồng thuận.'],
+  },
+  {
+    id: 141,
+    icon: '🖨️',
+    title: 'Bản in phiếu nhận định ngoại trú giống mẫu giấy',
+    items: ['Phần mềm tự xếp nhóm bệnh nhi hoặc người lớn theo số tháng tuổi và chỉ in phần của nhóm đó.'],
+  },
+]
+
+/** Mục chưa thông báo. Chưa thông báo cập nhật lần nào thì lấy 3 mục mới nhất. */
+export function newNotes(announcedThrough: number | null): readonly ReleaseNote[] {
+  return announcedThrough === null ? RELEASE_NOTES.slice(0, 3) : RELEASE_NOTES.filter((note) => note.id > announcedThrough)
+}
+
+/** Soạn sẵn thông báo cập nhật từ các mục đã chọn; người quản lý xem, sửa rồi mới đăng. */
+export function composeUpdate(notes: readonly ReleaseNote[], packageNumber: number | null): AnnouncementContent {
+  const blocks: AnnouncementBlock[] = [
+    { type: 'Paragraph', runs: [{ text: 'Phần mềm vừa được cập nhật. Những điểm mới:' }] },
+    ...notes.flatMap((note): AnnouncementBlock[] => [
+      { type: 'Heading', runs: [{ text: `${note.icon} ${note.title}`, color: 'Blue' }] },
+      ...note.items.map((text): AnnouncementBlock => ({ type: 'Bullet', runs: [{ text }] })),
+    ]),
+    {
+      type: 'Paragraph',
+      runs: [{ text: 'Chưa thấy tính năng mới? ' }, { text: 'Nhấn Ctrl+F5', bold: true }, { text: ' (điện thoại: đóng phần mềm rồi mở lại).' }],
+    },
+  ]
+  return { title: `Cập nhật phần mềm${packageNumber === null ? '' : ` – gói ${packageNumber}`}`, icon: '🚀', theme: 'blue', blocks }
+}

@@ -12,6 +12,7 @@ import { APP_NAME } from '../../app/product'
 import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
+import { AnnouncementPopup } from '../../features/announcements/AnnouncementPopup'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
@@ -211,6 +212,8 @@ export function AppLayout() {
       </Layout>
       {/* Quyết định 115: watermark người đang đăng nhập và giờ hiện tại trên mọi trang có menu. */}
       <ScreenWatermark />
+      {/* Quyết định 144: hộp thông báo toàn hệ thống. */}
+      <AnnouncementPopup />
       {/* Quyết định 136: nút micro nhập bằng giọng nói cho ô nhập chữ đang gõ (quản trị bật mới có). */}
       <DictationButton />
     </Layout>

@@ -2000,6 +2000,13 @@ Không có migration, không cần cấu hình. Thẻ nào hiện là theo quy�
 
 - **Kiểm tra:** đăng nhập một tài khoản nhiều quyền và một tài khoản ít quyền, mở **Tổng quan**: các thẻ khớp với các nhóm menu tài khoản đó dùng được; số trên thẻ khớp với trang mở từ **Xem**.
 
+### 5.66. Thông báo toàn hệ thống (quyết định 144)
+
+Có migration `AddAnnouncements` (thêm 3 bảng `Announcements`, `AnnouncementReads`, `AnnouncementImages`, không đổi bảng cũ). Vai trò Quản trị hệ thống tự có quyền mới `announcements.manage`; giao cho người khác thì thêm quyền **Soạn, đăng thông báo hiện cho toàn hệ thống** (nhóm Hệ thống) ở *Quản trị → Vai trò và quyền*. Tài khoản đang đăng nhập cần đăng nhập lại để thấy menu mới.
+
+- **Sau mỗi lần cài gói:** mở *Quản trị → Thông báo hệ thống → Tạo thông báo cập nhật*, xem lại nội dung soạn sẵn rồi bấm **Lưu và đăng**.
+- **Kiểm tra:** đăng một thông báo thử ở UAT, mở phần mềm bằng một tài khoản nhân viên: hộp thông báo hiện; bấm **Đã hiểu** rồi tải lại trang thì không hiện nữa. Mở kiosk: không có hộp thông báo.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

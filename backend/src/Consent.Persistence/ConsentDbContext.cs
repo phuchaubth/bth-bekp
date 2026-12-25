@@ -1,4 +1,5 @@
 using Consent.Application.Abstractions;
+using Consent.Domain.Announcements;
 using Consent.Domain.Attendance;
 using Consent.Domain.Auditing;
 using Consent.Domain.ConsentForms;
@@ -71,6 +72,13 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<NursingReportDelegation> NursingReportDelegations => Set<NursingReportDelegation>();
 
     public DbSet<TestAssignment> TestAssignments => Set<TestAssignment>();
+
+    /// <summary>Thông báo toàn hệ thống (quyết định 144).</summary>
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<AnnouncementRead> AnnouncementReads => Set<AnnouncementRead>();
+
+    public DbSet<AnnouncementImage> AnnouncementImages => Set<AnnouncementImage>();
 
     public DbSet<QcMeter> QcMeters => Set<QcMeter>();
 

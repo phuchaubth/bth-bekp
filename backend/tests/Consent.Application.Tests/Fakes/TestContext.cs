@@ -781,6 +781,13 @@ internal sealed class AppTestContext
         Clock,
         new InMemorySystemSettingRepository(Store));
 
+    public Consent.Application.Announcements.AnnouncementService CreateAnnouncementService() => new(
+        new InMemoryAnnouncementRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        CurrentUser,
+        Clock);
+
     public TestAssignmentService CreateTestAssignmentService() => new(
         new InMemoryTestAssignmentRepository(Store),
         new InMemoryUserRepository(Store),

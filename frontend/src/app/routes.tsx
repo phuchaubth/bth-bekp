@@ -20,6 +20,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS, MEETING_PERMISSIONS, flattenNavItems } from './navigation'
 import { Permissions, STAFF_ACCESS } from '../auth/permissions'
 import {
+  AnnouncementsPage,
   AccountPage,
   AssetCodePage,
   AssetDetailPage,
@@ -186,6 +187,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/quan-tri/khoa-phong': <DepartmentsPage />,
   '/quan-tri/cau-hinh': <SettingsPage />,
   '/quan-tri/bao-tri': <MaintenanceSettingsPage />,
+  '/quan-tri/thong-bao': <AnnouncementsPage />,
   '/quan-tri/kiem-thu': <TestAssignmentsPage />,
   '/ho-tro': <HelpPage />,
 }

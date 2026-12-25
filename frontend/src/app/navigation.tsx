@@ -275,6 +275,8 @@ export const navItems: NavItem[] = [
       { path: '/quan-tri/cau-hinh', label: 'Cấu hình hệ thống', permission: Permissions.SettingsManage },
       // Quyết định 53: chế độ bảo trì.
       { path: '/quan-tri/bao-tri', label: 'Bảo trì hệ thống', permission: Permissions.SystemMaintenance },
+      // Quyết định 144: thông báo hiện cho toàn hệ thống.
+      { path: '/quan-tri/thong-bao', label: 'Thông báo hệ thống', permission: Permissions.AnnouncementsManage },
       // Quyết định 49: phân công kiểm thử tính năng mới, báo cáo kiểm thử.
       { path: '/quan-tri/kiem-thu', label: 'Phân công kiểm thử', permission: Permissions.TestingManage },
     ],

@@ -529,6 +529,13 @@ sequenceDiagram
 - **Tìm kiếm:** trong trình duyệt, không dấu, không phân biệt hoa thường, theo tiêu đề và nội dung từng mục; không gửi câu tìm lên máy chủ.
 - **Theo quyền (quyết định 122):** `helpAccess.ts` ghi quyền đọc từng phần (`HELP_SECTION_ACCESS`) và từng mục hẹp hơn phần (`HELP_TOPIC_ACCESS`), cùng quyền với trang trên menu (`STAFF_ACCESS` là mọi nhân viên; `HOSPITAL_ACCOUNT_ACCESS` là mọi tài khoản của bệnh viện, kể cả tài khoản chưa có vai trò công việc, trừ tài khoản đơn vị gửi mẫu). `permittedGuide` bỏ phần, mục không được đọc cùng mốc trỏ tới chúng, liên kết tới chúng thành chữ thường, mục lục ở phần giới thiệu giữ đúng số phần; mục lục, tìm kiếm, `?muc=` dùng hướng dẫn đã lọc, mục bị chặn thì báo chưa được cấp quyền. Test đối chiếu quyền của từng trang trong `routes.tsx` (kể cả trang Tổng quan và trang không ghi quyền) với mục hướng dẫn của trang; ảnh chụp (`__snapshots__`) khóa số phần, số mục ghi quyền kèm tên và ma trận phần, mục đọc được với từng quyền. Lọc ở giao diện là đủ: hướng dẫn chỉ có dữ liệu giả lập và đã công khai cùng mã nguồn; dữ liệu của tính năng vẫn do API kiểm tra quyền.
 
+### 8.11. Thông báo toàn hệ thống (quyết định 144)
+
+- `AnnouncementPopup` nằm trong `AppLayout`, nên chỉ có trên các trang có menu; kiosk, màn hình treo, trang ký, trang in không có. Hỏi `GET /announcements/active` mỗi 2 phút; `useQuietMoment` chờ lúc người dùng không gõ, không mở hộp thoại, không có khung ký, và nhường chỗ cho dải kết quả nguy cấp.
+- **Nội dung không phải HTML:** `editorContent.ts` đọc khung soạn thành các dòng, đoạn chữ, kiểu trong danh sách cố định; `AnnouncementContent` ở máy chủ kiểm tra lại (kiểu, độ dài, số hình) rồi lưu JSON; `AnnouncementView` dựng bằng React. Không có liên kết, không dùng `dangerouslySetInnerHTML`.
+- **Hình:** tải lên trước (PNG/JPG nhận dạng từ nội dung, tối đa 1 MB), gắn vào thông báo khi lưu; hình bỏ ra thì xóa, hình tải lên mà không lưu thì dọn sau 1 ngày. Người không quản lý chỉ tải được hình của thông báo đang hiện.
+- **Nội dung cập nhật:** `releaseNotes.ts`, mỗi quyết định một mục viết cho người dùng.
+
 ## 9. Cấu hình và bí mật
 
 | Khóa cấu hình | Biến môi trường | Ghi chú |

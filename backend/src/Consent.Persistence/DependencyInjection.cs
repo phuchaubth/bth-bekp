@@ -62,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<IPdfExportRepository, PdfExportRepository>();
         services.AddScoped<INursingReportRepository, NursingReportRepository>();
         services.AddScoped<ITestAssignmentRepository, TestAssignmentRepository>();
+        services.AddScoped<IAnnouncementRepository, AnnouncementRepository>();
         services.AddScoped<IQualityControlRepository, QualityControlRepository>();
         services.AddScoped<ICriticalResultRepository, CriticalResultRepository>();
         services.AddScoped<ICriticalResultNumberGenerator, CriticalResultNumberGenerator>();

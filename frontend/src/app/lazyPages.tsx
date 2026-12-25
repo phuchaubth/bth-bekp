@@ -149,6 +149,9 @@ export const DepreciationPage = lazy(() =>
 export const EquipmentCatalogPage = lazy(() =>
   import('../features/equipment/EquipmentCatalogPage').then((m) => ({ default: m.EquipmentCatalogPage })),
 )
+export const AnnouncementsPage = lazy(() =>
+  import('../features/announcements/AnnouncementsPage').then((m) => ({ default: m.AnnouncementsPage })),
+)
 export const TestAssignmentsPage = lazy(() =>
   import('../features/testing/TestAssignmentsPage').then((m) => ({ default: m.TestAssignmentsPage })),
 )
