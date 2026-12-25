@@ -358,7 +358,7 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         await SendAsync();
         await SendAsync();
         var first = (await ReceivedAsync(phones, 1))["doctor"].Single();
-        Assert.Equal(("Chat nội bộ", "Bạn có tin nhắn mới.", "/?chat=1"), (first.Title, first.Body, first.Url));
+        Assert.Equal(("Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1"), (first.Title, first.Body, first.Url));
 
         // Đang mở cuộc trò chuyện thì không báo đẩy. Đang Không làm phiền thì chỉ tin ưu tiên báo.
         await OkAsync(HttpMethod.Get, $"{path}/messages", doctor);

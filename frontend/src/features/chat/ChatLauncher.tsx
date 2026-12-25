@@ -72,7 +72,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
   const other = view.name === 'thread' ? (current?.other ?? view.other) : null
   const title =
     view.name === 'list'
-      ? 'Chat nội bộ'
+      ? 'Trao đổi nội bộ'
       : view.name === 'person'
         ? 'Nhắn cho ai?'
         : view.name === 'group'
@@ -146,7 +146,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
 }
 
 /**
- * Nút Chat nội bộ ở góc trên bên phải mọi trang có menu (quyết định 145): số tin chưa đọc, bấm thì mở khung Chat. Chỉ nhân viên và khi
+ * Nút Trao đổi nội bộ ở góc trên bên phải mọi trang có menu (quyết định 145): số tin chưa đọc, bấm thì mở khung Chat. Chỉ nhân viên và khi
  * quản trị đã bật. `?chat=1` (bấm từ thông báo đẩy) mở khung ngay.
  */
 export function ChatLauncher({ isDesktop }: { isDesktop: boolean }) {
@@ -179,11 +179,11 @@ export function ChatLauncher({ isDesktop }: { isDesktop: boolean }) {
         <Button
           danger={urgent > 0}
           icon={<MessageOutlined />}
-          aria-label={data.unread > 0 ? `Chat nội bộ, ${data.unread} tin chưa đọc` : 'Chat nội bộ'}
+          aria-label={data.unread > 0 ? `Trao đổi nội bộ, ${data.unread} tin chưa đọc` : 'Trao đổi nội bộ'}
           aria-expanded={open}
           onClick={() => (open ? close() : setClicked(true))}
         >
-          Chat
+          {isDesktop ? 'Trao đổi nội bộ' : 'Trao đổi'}
         </Button>
       </Badge>
       {open && <ChatPanel isDesktop={isDesktop} onClose={close} />}

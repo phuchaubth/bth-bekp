@@ -40,10 +40,10 @@ internal sealed partial class ChatRetentionWorker(IServiceScopeFactory scopes, I
         }
     }
 
-    [LoggerMessage(EventId = 14501, Level = LogLevel.Information, Message = "Chat nội bộ: đã xóa {Count} tin quá thời hạn lưu.")]
+    [LoggerMessage(EventId = 14501, Level = LogLevel.Information, Message = "Trao đổi nội bộ: đã xóa {Count} tin quá thời hạn lưu.")]
     private static partial void LogPurged(ILogger logger, int count);
 
-    [LoggerMessage(EventId = 14502, Level = LogLevel.Warning, Message = "Chat nội bộ: xóa tin quá thời hạn không thành công, sẽ làm lại.")]
+    [LoggerMessage(EventId = 14502, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: xóa tin quá thời hạn không thành công, sẽ làm lại.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 }
 
@@ -76,6 +76,6 @@ internal sealed partial class ChatPriorityWorker(IServiceScopeFactory scopes, IL
         }
     }
 
-    [LoggerMessage(EventId = 14503, Level = LogLevel.Warning, Message = "Chat nội bộ: nhắc lại tin ưu tiên không thành công, sẽ làm lại.")]
+    [LoggerMessage(EventId = 14503, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: nhắc lại tin ưu tiên không thành công, sẽ làm lại.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 }

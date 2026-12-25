@@ -8,7 +8,7 @@
 
 ## Mục lục
 
-1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện, [Chat nội bộ](#chat)
+1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện, [Trao đổi nội bộ](#chat)
 2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
@@ -323,7 +323,7 @@ Phần mềm gửi thông báo về điện thoại, máy tính của bạn kể
 | **Phòng họp** | Lời mời họp, đổi giờ, hủy họp; đặt phòng chờ duyệt (Phòng HCQT), kết quả duyệt, thu hồi phòng; biên bản chờ duyệt, cần sửa, đã duyệt |
 | **Nghỉ phép, làm thêm giờ, đổi trực** | Đơn chờ bạn duyệt; kết quả duyệt đơn của bạn; đề nghị đổi trực gửi tới bạn |
 | **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp |
-| **Tin nhắn Chat nội bộ** | Tin mới (chỉ báo khi chưa có tin nào chờ đọc trong cuộc trò chuyện đó) và tin ưu tiên. Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
+| **Tin nhắn Trao đổi nội bộ** | Tin mới (chỉ báo khi chưa có tin nào chờ đọc trong cuộc trò chuyện đó) và tin ưu tiên. Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
 
 Thông báo **không có tên, mã người bệnh**; họp kín không hiện tên cuộc họp; trình ký chỉ ghi mã hồ sơ (TK-năm-số). Bạn tự thao tác thì không nhận thông báo của chính thao tác đó.
 
@@ -399,13 +399,13 @@ Lưu ý:
 
 <a id="chat"></a>
 
-### 1.12. Chat nội bộ
+### 1.12. Trao đổi nội bộ
 
-Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Chat** hiện ở góc trên bên phải mọi trang, kèm số tin chưa đọc (quyết định 145). Chỉ nhân viên bệnh viện dùng được; tài khoản đơn vị gửi mẫu, kiosk và màn hình treo không có.
+Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đổi nội bộ** (trên điện thoại ghi là **Trao đổi**) hiện ở góc trên bên phải mọi trang, kèm số tin chưa đọc (quyết định 145). Chỉ nhân viên bệnh viện dùng được; tài khoản đơn vị gửi mẫu, kiosk và màn hình treo không có.
 
-> **Không gửi tên, mã hay hình hồ sơ của người bệnh.** Việc khẩn cấp thì gọi điện; kết quả nguy cấp vẫn báo theo quy trình ở mục Kết quả nguy cấp. Chat không thay thế hai việc này.
+> **Không gửi tên, mã hay hình hồ sơ của người bệnh.** Việc khẩn cấp thì gọi điện; kết quả nguy cấp vẫn báo theo quy trình ở mục Kết quả nguy cấp. Trao đổi nội bộ không thay thế hai việc này.
 
-**Nhắn tin.** Bấm **Chat**, chọn cuộc trò chuyện có sẵn, hoặc bấm **Nhắn tin mới** rồi tìm theo tên hay khoa/phòng. Gõ tin, bấm **Gửi** (trên máy tính: Enter để gửi, Shift+Enter để xuống dòng). Tin mới tự hiện, không cần tải lại trang.
+**Nhắn tin.** Bấm **Trao đổi nội bộ**, chọn cuộc trò chuyện có sẵn, hoặc bấm **Nhắn tin mới** rồi tìm theo tên hay khoa/phòng. Gõ tin, bấm **Gửi** (trên máy tính: Enter để gửi, Shift+Enter để xuống dòng). Tin mới tự hiện, không cần tải lại trang.
 
 - **Trả lời nhanh:** bấm một câu có sẵn phía trên ô nhập là gửi ngay.
 - **Tin ưu tiên:** bấm nút **!** rồi gửi. Tin có viền đỏ, đứng đầu danh sách của người nhận, chuông nhắc lại mỗi 2 phút trong 20 phút tới khi đọc. Chỉ dùng khi thật cần. Điện thoại chỉ kêu khi người nhận đã bật thông báo (mục 1.9) và đang có mạng.
@@ -1559,7 +1559,7 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 **Gắn phiếu với lượt tiếp nhận (HIS).** Bật công tắc **Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu**: người ký hoàn tất phải chọn lượt tiếp nhận (mục 2.11). Có hiệu lực ngay, không cần khởi động lại.
 
-**Chat nội bộ.** Công tắc **Bật Chat nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Chat** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Chat thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. Cách dùng: mục [Chat nội bộ](#chat).
+**Trao đổi nội bộ.** Công tắc **Bật Trao đổi nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Trao đổi nội bộ** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Trao đổi nội bộ thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. Cách dùng: mục [Trao đổi nội bộ](#chat).
 
 **Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 
@@ -1569,6 +1569,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 **Kế thừa phiếu lần trước.** Nhập số ngày (0–365, **0 là tắt**), bấm **Lưu**. Cách hoạt động: xem mục 2.7 và 3.2.
 
 **Phiếu nhận định ngoại trú: nhóm bệnh nhi.** Nhập số tháng tuổi phân nhóm (12–252, mặc định **192**), bấm **Lưu**. Người bệnh có số tháng tuổi **nhỏ hơn** số này làm phần dinh dưỡng của bệnh nhi (PNST), còn lại làm phần của người lớn (mục 19.4). Số tuổi in trên phiếu ("bệnh nhi < 16 tuổi") tự tính theo số tháng này. Có hiệu lực ngay với phiếu mới và phiếu nháp; phiếu đã ký giữ nguyên.
+
+**Phiếu nhận định ngoại trú: kế thừa phiếu lần trước.** Nhập số ngày (0–3650, mặc định **365**), bấm **Lưu**. Phiếu lần trước hoàn tất cách nay quá số ngày này thì không điền sẵn vào phiếu mới, trừ **dị ứng "Có"** luôn được điền sẵn. Đặt **0** là không kế thừa (vẫn giữ dị ứng "Có"). Áp dụng cho phiếu lập mới (mục 19.3).
 
 ![Cấu hình lượt tiếp nhận và kế thừa phiếu](huong-dan-su-dung/98-cau-hinh-luot-tiep-nhan-ke-thua.png)
 
@@ -4202,12 +4204,12 @@ Bạn chỉ lập được phiếu cho khoa/phòng của mình.
 
 ### 19.3. Kế thừa thông tin của lần trước
 
-Khi lập phiếu mới, nếu người bệnh đã có **phiếu nhận định đã hoàn tất** ở lần khám trước (ở bất kỳ khoa/phòng nào), phần mềm **điền sẵn các mục ít thay đổi** theo phiếu gần nhất:
+Khi lập phiếu mới, nếu người bệnh đã có **phiếu nhận định đã hoàn tất** ở lần khám trước (ở bất kỳ khoa/phòng nào), phần mềm **điền sẵn các mục ít thay đổi** theo phiếu gần nhất, nếu phiếu đó hoàn tất cách nay không quá **365 ngày** (quản trị đổi được số ngày, mục 8.5):
 
-- Dị ứng;
+- Dị ứng (**dị ứng "Có" luôn được điền sẵn**, kể cả khi phiếu cũ đã quá số ngày);
 - Trở ngại chăm sóc: ngôn ngữ, nhận thức, giác quan, tôn giáo, văn hóa, vận động;
 - Tình trạng sinh sống;
-- Chiều cao;
+- Chiều cao (chỉ người lớn; **bệnh nhi phải đo lại mỗi lần**);
 - **Cân nặng 3 tháng trước**: lấy cân nặng của phiếu lần trước, chỉ khi phiếu đó hoàn tất cách nay khoảng 2 đến 4 tháng.
 
 Đầu phiếu có dòng thông báo *"Đã điền sẵn … mục theo phiếu …"* kèm tên các mục. **Hỏi lại người bệnh và sửa nếu đã thay đổi**; bạn là người chịu trách nhiệm về nội dung phiếu mình ký.

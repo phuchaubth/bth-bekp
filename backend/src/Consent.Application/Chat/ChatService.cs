@@ -43,9 +43,9 @@ public sealed class ChatService(
 
     private const string Unknown = "Không rõ";
 
-    private static readonly Error Forbidden = Error.Forbidden("chat.forbidden", "Tài khoản này không dùng Chat nội bộ.");
+    private static readonly Error Forbidden = Error.Forbidden("chat.forbidden", "Tài khoản này không dùng Trao đổi nội bộ.");
 
-    private static readonly Error Disabled = Error.Forbidden("chat.disabled", "Chat nội bộ đang tắt.");
+    private static readonly Error Disabled = Error.Forbidden("chat.disabled", "Trao đổi nội bộ đang tắt.");
 
     private static readonly Error NotFound = Error.NotFound("chat.not_found", "Không tìm thấy cuộc trò chuyện, hoặc bạn không còn ở trong đó.");
 
@@ -642,10 +642,10 @@ public sealed class ChatService(
     }
 
     // Không ghi người gửi, nội dung: màn hình khóa điện thoại ai cũng đọc được.
-    private static readonly PushPayload NormalPush = new(PushTopics.Chat, "Chat nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", "chat");
+    private static readonly PushPayload NormalPush = new(PushTopics.Chat, "Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", "chat");
 
     private static readonly PushPayload PriorityPush =
-        new(PushTopics.Chat, "Chat nội bộ: tin ưu tiên", "Bạn có tin nhắn ưu tiên chưa đọc.", "/?chat=1", "chat-uu-tien", Urgent: true);
+        new(PushTopics.Chat, "Trao đổi nội bộ: tin ưu tiên", "Bạn có tin nhắn ưu tiên chưa đọc.", "/?chat=1", "chat-uu-tien", Urgent: true);
 
     private ChatPreferenceDto ToDto(ChatPreference? p) => new(
         p?.BusyUntilUtc > clock.UtcNow ? p.BusyUntilUtc : null, p?.QuickReplies?.Split('\n') ?? DefaultQuickReplies);
@@ -663,7 +663,7 @@ public sealed class ChatService(
 
         return await AreStaffAsync(added, cancellationToken).ConfigureAwait(false)
             ? null
-            : Error.ValidationField("memberIds", "Có tài khoản không dùng được Chat hoặc đã ngưng sử dụng.");
+            : Error.ValidationField("memberIds", "Có tài khoản không dùng được Trao đổi nội bộ hoặc đã ngưng sử dụng.");
     }
 
     private async Task<bool> AreStaffAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>

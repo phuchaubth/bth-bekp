@@ -37,7 +37,7 @@ const routes = (extra: Record<string, object | ((call: ApiCall) => unknown)> = {
 })
 const posted = (calls: ApiCall[], path: string) => calls.filter((c) => c.method === 'POST' && c.path === path).map((c) => c.body as Record<string, unknown>)
 const openThread = async (user: ReturnType<typeof userEvent.setup>, title = nurse.fullName) => {
-  await user.click(await screen.findByRole('button', { name: /^Chat nội bộ/ }))
+  await user.click(await screen.findByRole('button', { name: /^Trao đổi nội bộ/ }))
   await user.click(await screen.findByRole('button', { name: new RegExp(title) }))
   return screen.findByRole('textbox', { name: 'Nhập tin nhắn' })
 }
@@ -47,7 +47,7 @@ describe('Nút Chat', () => {
     const off = mockApi(baseRoutes(session()))
     const view = renderApp('/')
     await waitFor(() => expect(off.calls.some((c) => c.path === '/api/v1/chat/status')).toBe(true))
-    expect(screen.queryByRole('button', { name: /^Chat nội bộ/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Trao đổi nội bộ/ })).not.toBeInTheDocument()
     view.unmount()
 
     const outside = mockApi({ ...routes(), ...baseRoutes(session({ permissions: [Permissions.SamplesRegister] })) })
@@ -322,11 +322,11 @@ describe('Cấu hình Chat', () => {
     })
     const user = userEvent.setup()
     renderApp('/quan-tri/cau-hinh')
-    await user.click(await screen.findByRole('switch', { name: 'Bật Chat nội bộ' }))
+    await user.click(await screen.findByRole('switch', { name: 'Bật Trao đổi nội bộ' }))
     fireEvent.change(screen.getByLabelText('Tên miền email Teams'), { target: { value: 'benhvien.example' } })
     const card = screen.getByLabelText('Tên miền email Teams').closest('.ant-card') as HTMLElement
     await user.click(within(card).getByRole('button', { name: 'Lưu' }))
-    expect(await screen.findByText('Đã lưu: Chat nội bộ đang bật.')).toBeInTheDocument()
+    expect(await screen.findByText('Đã lưu: Trao đổi nội bộ đang bật.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ enabled: true, retentionDays: 90, teamsDomain: 'benhvien.example', allowReveal: false })
   })
 })

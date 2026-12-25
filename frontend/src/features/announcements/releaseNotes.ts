@@ -14,6 +14,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 148,
+    icon: '💬',
+    title: 'Chat đổi tên thành “Trao đổi nội bộ”',
+    items: ['Nút và cách dùng giữ nguyên, chỉ đổi tên. Trên điện thoại nút ghi là “Trao đổi”.'],
+  },
+  {
+    id: 147,
+    icon: '📋',
+    title: 'Phiếu nhận định ngoại trú: giới hạn kế thừa phiếu cũ',
+    items: [
+      'Phiếu mới chỉ điền sẵn theo phiếu lần trước còn trong số ngày bệnh viện đặt (mặc định 365). Dị ứng “Có” luôn được điền sẵn.',
+      'Bệnh nhi không điền sẵn chiều cao: đo lại mỗi lần khám.',
+    ],
+  },
+  {
     id: 146,
     icon: '📝',
     title: 'Phiếu nhận định ngoại trú: chọn sẵn “Không”',
@@ -25,9 +40,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     id: 145,
     icon: '💬',
-    title: 'Chat nội bộ',
+    title: 'Trao đổi nội bộ',
     items: [
-      'Nhắn tin riêng, theo nhóm hoặc theo khoa/phòng bằng nút Chat ở góc trên bên phải (khi bệnh viện đã bật).',
+      'Nhắn tin riêng, theo nhóm hoặc theo khoa/phòng bằng nút Trao đổi nội bộ ở góc trên bên phải (khi bệnh viện đã bật).',
       'Tin ưu tiên, câu trả lời nhanh, Không làm phiền; che thông tin trên hình trước khi gửi.',
       'Không gửi tên, mã hay hình hồ sơ của người bệnh.',
     ],

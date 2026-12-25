@@ -350,7 +350,7 @@ public sealed class OutpatientAssessmentServiceTests
         var result = await service.UpdateAsync(new(months), Ct);
 
         Assert.Contains("pediatricMonths", result.Error!.FieldErrors!.Keys);
-        Assert.Equal(new AssessmentSettingsDto(192, null), await service.GetAsync(Ct));
+        Assert.Equal(new AssessmentSettingsDto(192, 365, null), await service.GetAsync(Ct));
     }
 
     [Fact]
@@ -798,6 +798,86 @@ public sealed class OutpatientAssessmentServiceTests
 
         Assert.Equal(expected ? "55" : null, next.Data["weight3MonthsAgo"]?.GetValue<string>());
         Assert.Equal(expected, next.Inherited!.Keys.Contains("weight3MonthsAgo"));
+    }
+
+    [Theory]
+    [InlineData(365, 365, true)]
+    [InlineData(365, 366, false)]
+    [InlineData(30, 31, false)]
+    [InlineData(0, 0, false)]
+    public async Task Qua_so_ngay_ke_thua_thi_chi_giu_di_ung_Co(int maxDays, int days, bool inherits)
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Kkb);
+        await Completed(scene, "TN-0001");
+        Assert.True((await scene.Ctx.CreateAssessmentSettingsService().UpdateAsync(new(192, maxDays), Ct)).IsSuccess);
+
+        scene.Ctx.Clock.Advance(TimeSpan.FromDays(days));
+        scene.Ctx.EncounterSource.Add("BN000125", "TN-0100", Today.AddDays(days).ToDateTime(new TimeOnly(8, 0)), "Phòng khám 1", null);
+        var next = await CreateFor(scene, "TN-0100");
+
+        Assert.Equal("yes", next.Data["allergies"]!.GetValue<string>());
+        Assert.Equal("Dị ứng thuốc X (giả lập)", next.Data["allergiesDetail"]!.GetValue<string>());
+        Assert.Equal(inherits ? "yes" : "no", next.Data["barrierSensory"]!.GetValue<string>());
+        Assert.Equal(inherits ? "withFamily" : null, next.Data["livingStatus"]?.GetValue<string>());
+        Assert.Equal(inherits ? "160" : null, next.Data["height"]?.GetValue<string>());
+        if (!inherits)
+        {
+            Assert.Equal(["allergies", "allergiesDetail"], next.Inherited!.Keys);
+        }
+    }
+
+    [Fact]
+    public async Task Qua_han_va_lan_truoc_khong_di_ung_thi_khong_ke_thua_gi()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Kkb);
+        await Completed(scene, "TN-0001", d =>
+        {
+            d["allergies"] = "none";
+            d.Remove("allergiesDetail");
+        });
+        scene.Ctx.Clock.Advance(TimeSpan.FromDays(400));
+        scene.Ctx.EncounterSource.Add("BN000125", "TN-0100", Today.AddDays(400).ToDateTime(new TimeOnly(8, 0)), "Phòng khám 1", null);
+
+        var next = await CreateFor(scene, "TN-0100");
+
+        Assert.Null(next.Inherited);
+        Assert.Null(scene.Ctx.Store.OutpatientAssessments.Single(a => a.Id == next.Id).InheritedFromId);
+    }
+
+    [Fact]
+    public async Task Benh_nhi_khong_ke_thua_chieu_cao()
+    {
+        var scene = Create(encounters: false);
+        scene.LogIn(scene.S.Kkb);
+        var child = AddPatient(scene, new DateOnly(2018, 3, 2));
+        var first = await CreateFor(scene, null, child);
+        var data = CompleteAdult();
+        foreach (var key in new[] { "pnstWeightLoss", "pnstPoorWeightGain", "pnstPoorIntake", "pnstNoticeableLoss" })
+        {
+            data[key] = "no";
+        }
+
+        Assert.True((await scene.Service.CompleteAsync(first.Id, new(data, DrawnSignature, false), Ct)).IsSuccess);
+
+        var next = await CreateFor(scene, null, child);
+
+        Assert.Null(next.Data["height"]);
+        Assert.Equal("withFamily", next.Data["livingStatus"]!.GetValue<string>());
+        Assert.DoesNotContain("height", next.Inherited!.Keys);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3651)]
+    public async Task So_ngay_ke_thua_ngoai_khoang_thi_tu_choi_bo_trong_thi_giu_nguyen(int days)
+    {
+        var service = Create().Ctx.CreateAssessmentSettingsService();
+        await service.UpdateAsync(new(192, 90), Ct);
+
+        Assert.Contains("inheritanceDays", (await service.UpdateAsync(new(192, days), Ct)).Error!.FieldErrors!.Keys);
+        Assert.Equal((180, 90), ((await service.UpdateAsync(new(180), Ct)).Value is var v) ? (v.PediatricMonths, v.InheritanceDays) : default);
     }
 
     [Fact]

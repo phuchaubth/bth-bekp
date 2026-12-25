@@ -29,6 +29,9 @@ public static class OutpatientAssessmentDefinitions
     /// <summary>Số tuổi ghi sẵn trong nội dung phiếu, theo bản giấy.</summary>
     public const int PaperPediatricYears = 16;
 
+    public const string AllergiesKey = "allergies";
+    public const string AllergiesDetailKey = "allergiesDetail";
+    public const string HeightKey = "height";
     public const string WeightKey = "weight";
     public const string WeightBeforeKey = "weight3MonthsAgo";
 
@@ -87,25 +90,31 @@ public static class OutpatientAssessmentDefinitions
     /// <summary>
     /// Câu trả lời điền sẵn từ phiếu lần trước (<paramref name="previous"/> là câu trả lời đang hiển thị của phiếu đó): các mục
     /// <see cref="InheritedKeys"/> có trong nội dung hiện hành, và cân nặng lần trước làm "cân nặng 3 tháng trước" khi
-    /// <paramref name="daysSince"/> nằm trong khoảng cho phép. Trả về các khóa đã điền.
+    /// <paramref name="daysSince"/> nằm trong khoảng cho phép. Phiếu cũ hơn <paramref name="maxDays"/> ngày thì chỉ giữ dị ứng "Có", để
+    /// không mất cảnh báo dị ứng. Bệnh nhi (<paramref name="pediatric"/>) không kế thừa chiều cao, phải đo lại (quyết định 147). Trả về
+    /// các khóa đã điền.
     /// </summary>
-    public static IReadOnlyList<string> Inherit(TemplateDefinition definition, JsonObject previous, int daysSince, JsonObject target)
+    public static IReadOnlyList<string> Inherit(
+        TemplateDefinition definition, JsonObject previous, int daysSince, int maxDays, bool pediatric, JsonObject target)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(target);
         var known = definition.InputBlocks.Select(b => b.Key!).ToHashSet(StringComparer.Ordinal);
         var filled = new List<string>();
+        var expired = maxDays == 0 || daysSince > maxDays;
+        var allergic = previous[AllergiesKey]?.ToString() == "yes";
         foreach (var key in InheritedKeys.Where(known.Contains))
         {
-            if (previous[key] is { } value)
+            var allowed = expired ? allergic && key is (AllergiesKey or AllergiesDetailKey) : !(pediatric && key == HeightKey);
+            if (allowed && previous[key] is { } value)
             {
                 target[key] = value.DeepClone();
                 filled.Add(key);
             }
         }
 
-        if (daysSince is >= WeightBeforeMinDays and <= WeightBeforeMaxDays && known.Contains(WeightBeforeKey)
+        if (!expired && daysSince is >= WeightBeforeMinDays and <= WeightBeforeMaxDays && known.Contains(WeightBeforeKey)
             && previous[WeightKey] is { } weight)
         {
             target[WeightBeforeKey] = weight.DeepClone();

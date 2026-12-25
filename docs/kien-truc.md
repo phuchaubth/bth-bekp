@@ -536,7 +536,7 @@ sequenceDiagram
 - **Hình:** tải lên trước (PNG/JPG nhận dạng từ nội dung, tối đa 1 MB), gắn vào thông báo khi lưu; hình bỏ ra thì xóa, hình tải lên mà không lưu thì dọn sau 1 ngày. Người không quản lý chỉ tải được hình của thông báo đang hiện.
 - **Nội dung cập nhật:** `releaseNotes.ts`, mỗi quyết định một mục viết cho người dùng.
 
-### 8.12. Chat nội bộ (quyết định 145)
+### 8.12. Trao đổi nội bộ (quyết định 145)
 
 - **Không thêm thành phần:** giao diện hỏi máy chủ định kỳ (đang mở cuộc trò chuyện 3 giây, số chưa đọc 15 giây), không dùng WebSocket, hợp với IIS và ARR hiện có. Mỗi cuộc trò chuyện có số phiên bản: không có gì mới thì máy chủ trả về rất ngắn.
 - **Ai đọc được:** mọi lệnh kiểm tra người gọi là thành viên; không phải thành viên thì `404`. Nhóm khoa/phòng theo khoa/phòng của tài khoản tại lúc gọi. Không có API cho quản trị đọc tin.
@@ -558,7 +558,7 @@ sequenceDiagram
 | `Jwt:SigningTokenMinutes` | `Jwt__SigningTokenMinutes` | Thời hạn token phiên ký trên máy tính bảng. Mặc định 30 (5–120) |
 | `Auth:MaxFailedAttempts`, `Auth:LockoutMinutes` | `Auth__…` | Mặc định 5 lần, 15 phút |
 | `Auth:RefreshTokenLifetimeHours`, `Auth:RefreshReuseGraceSeconds` | `Auth__…` | Mặc định 12 giờ, 30 giây |
-| `RateLimiting:AuthPermitLimit`, `RefreshPermitLimit`, `ExportPermitLimit`, `RemoteSigningPermitLimit`, `ChatPermitLimit`, `WindowSeconds` | `RateLimiting__…` | Mặc định 10, 30 lần / 60 giây / IP; xuất dữ liệu 10 lần / 60 giây / người dùng; mở mã QR ký trên điện thoại (không đăng nhập) 30 lần / 60 giây / IP; gửi tin Chat 60 tin / 60 giây / người dùng |
+| `RateLimiting:AuthPermitLimit`, `RefreshPermitLimit`, `ExportPermitLimit`, `RemoteSigningPermitLimit`, `ChatPermitLimit`, `WindowSeconds` | `RateLimiting__…` | Mặc định 10, 30 lần / 60 giây / IP; xuất dữ liệu 10 lần / 60 giây / người dùng; mở mã QR ký trên điện thoại (không đăng nhập) 30 lần / 60 giây / IP; gửi tin Trao đổi nội bộ 60 tin / 60 giây / người dùng |
 | `ReverseProxy:TrustAllProxies` | `ReverseProxy__TrustAllProxies` | Mặc định `false`. Chỉ bật khi API không mở cổng ra ngoài và chỉ nhận yêu cầu từ reverse proxy (để lấy đúng IP người dùng) |
 | `Seed:Enabled` | `Seed__Enabled` | Tạo vai trò hệ thống và tài khoản quản trị đầu tiên khi khởi động |
 | `Seed:AdminPassword` | `Seed__AdminPassword` | **Bí mật**; chỉ dùng khi chưa có người dùng nào. Tài khoản `admin` phải đổi mật khẩu ở lần đăng nhập đầu |

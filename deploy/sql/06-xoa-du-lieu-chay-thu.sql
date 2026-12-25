@@ -8,7 +8,7 @@
 --      (quyết định 114; file đã xuất trên máy người dùng không bị xóa); hồ sơ người bệnh và người đại diện (trừ khi
 --      @GiuNguoiBenh = 1); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng (toàn viện và theo khoa).
 -- GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, cấu hình hệ thống (logo, khung chữ ký, kiosk), khoa báo cáo và số giường,
---      ủy quyền báo cáo, phân công kiểm thử, thông báo hệ thống, tin nhắn Chat nội bộ, lịch sử xuất dữ liệu, nhật ký hệ thống (chỉ ghi thêm: thêm một dòng
+--      ủy quyền báo cáo, phân công kiểm thử, thông báo hệ thống, tin nhắn trao đổi nội bộ, lịch sử xuất dữ liệu, nhật ký hệ thống (chỉ ghi thêm: thêm một dòng
 --      Maintenance.TrialDataPurged ghi người chạy và số dòng đã xóa).
 --
 -- Tham số do người gọi truyền vào (chạy file này mà không khai báo tham số thì SQL Server báo lỗi, không xóa gì):

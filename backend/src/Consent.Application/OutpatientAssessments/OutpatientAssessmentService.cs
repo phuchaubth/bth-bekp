@@ -258,12 +258,19 @@ public sealed class OutpatientAssessmentService(
         var definition = OutpatientAssessmentDefinitions.Current;
         var data = new JsonObject();
         OutpatientAssessmentDefinitions.ApplyNoDefaults(definition, data);
-        ApplyAgeGroup(data, await AgeGroupAsync(patient.DateOfBirth, now, cancellationToken).ConfigureAwait(false));
+        var ageGroup = await AgeGroupAsync(patient.DateOfBirth, now, cancellationToken).ConfigureAwait(false);
+        ApplyAgeGroup(data, ageGroup);
         var previous = await assessments.FindLatestCompletedAsync(patient.Id, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> inheritedKeys = [];
         if (previous is not null)
         {
-            inheritedKeys = OutpatientAssessmentDefinitions.Inherit(definition, VisibleData(previous), DaysSince(previous, now), data);
+            inheritedKeys = OutpatientAssessmentDefinitions.Inherit(
+                definition,
+                VisibleData(previous),
+                DaysSince(previous, now),
+                await assessmentSettings.GetInheritanceDaysAsync(cancellationToken).ConfigureAwait(false),
+                IsPediatric(ageGroup),
+                data);
         }
 
         var normalized = FormDataEvaluator.Evaluate(definition, data, keepHidden: true).Data;
@@ -283,7 +290,7 @@ public sealed class OutpatientAssessmentService(
         AddAudit(
             AuditActions.OutpatientAssessmentCreated,
             assessment.Id,
-            new { number = assessment.Number, encounter = encounter?.Number, noEncounterReason = reason, inheritedFrom = previous?.Number });
+            new { number = assessment.Number, encounter = encounter?.Number, noEncounterReason = reason, inheritedFrom = inheritedKeys.Count > 0 ? previous!.Number : null });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
     }
@@ -532,8 +539,10 @@ public sealed class OutpatientAssessmentService(
             ? assessment.PediatricMonths ?? AssessmentSettingsService.DefaultPediatricMonths
             : await assessmentSettings.GetPediatricMonthsAsync(cancellationToken).ConfigureAwait(false));
 
+    private static bool IsPediatric(AssessmentAgeGroupDto group) => group.AgeMonths < group.PediatricMonths;
+
     private static void ApplyAgeGroup(JsonObject data, AssessmentAgeGroupDto group) =>
-        data[OutpatientAssessmentDefinitions.NutritionGroupKey] = group.AgeMonths < group.PediatricMonths
+        data[OutpatientAssessmentDefinitions.NutritionGroupKey] = IsPediatric(group)
             ? OutpatientAssessmentDefinitions.NutritionPediatric
             : OutpatientAssessmentDefinitions.NutritionAdult;
 
@@ -712,8 +721,14 @@ public sealed class OutpatientAssessmentService(
             return null;
         }
 
+        var patient = await PatientInfoAsync(assessment, cancellationToken).ConfigureAwait(false);
         var keys = OutpatientAssessmentDefinitions.Inherit(
-            Definition(assessment), VisibleData(previous), DaysSince(previous, assessment.CreatedAtUtc), []);
+            Definition(assessment),
+            VisibleData(previous),
+            DaysSince(previous, assessment.CreatedAtUtc),
+            await assessmentSettings.GetInheritanceDaysAsync(cancellationToken).ConfigureAwait(false),
+            IsPediatric(await AgeGroupAsync(patient.DateOfBirth, assessment.CreatedAtUtc, cancellationToken).ConfigureAwait(false)),
+            []);
         return keys.Count == 0 ? null : new AssessmentInheritedDto(previous.Id, previous.Number, completedAt, keys);
     }
 

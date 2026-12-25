@@ -113,7 +113,7 @@ public sealed class SettingsController(
     public Task<AssessmentSettingsDto> GetAssessmentSettings(CancellationToken cancellationToken) =>
         assessmentSettings.GetAsync(cancellationToken);
 
-    /// <summary>Đặt số tháng tuổi phân nhóm (12–252); có hiệu lực ngay với phiếu mới và phiếu nháp.</summary>
+    /// <summary>Đặt số tháng tuổi phân nhóm (12–252) và số ngày kế thừa phiếu lần trước (0–3650, bỏ trống thì giữ nguyên).</summary>
     [HttpPut("outpatient-assessments")]
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateAssessmentSettings(UpdateAssessmentSettingsRequest request, CancellationToken cancellationToken) =>

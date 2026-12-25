@@ -596,8 +596,8 @@ Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** 
 | PUT | `/api/v1/settings/encounters` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt, **có hiệu lực ngay** (không cần khởi động lại). HIS lỗi thì tắt để nhân viên hoàn tất tiếp. Bật khi chưa cấu hình API → `422 settings.encounters_unavailable`. Lưu khóa `Encounters.Enabled`, ghi audit |
 | GET | `/api/v1/settings/dictation` | `settings.manage` | Nhập liệu bằng giọng nói tiếng Việt (quyết định 136): `{ enabled, updatedAtUtc }`. Mặc định `enabled = false` |
 | PUT | `/api/v1/settings/dictation` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt nút micro ở các ô nhập chữ; ghi nhật ký. Máy chủ không nhận, không lưu âm thanh hay lời đọc: trình duyệt tự nhận dạng |
-| GET | `/api/v1/settings/outpatient-assessments` | `settings.manage` | Phiếu nhận định ngoại trú (quyết định 141): `{ pediatricMonths, updatedAtUtc }`. Mặc định 192: nhỏ hơn số tháng này là bệnh nhi |
-| PUT | `/api/v1/settings/outpatient-assessments` | `settings.manage` | `{ "pediatricMonths": 12–252 }`, có hiệu lực ngay với phiếu mới và phiếu nháp, không đổi phiếu đã hoàn tất; ngoài khoảng → `400` ở trường `pediatricMonths`. Lưu khóa `OutpatientAssessments.PediatricMonths`, ghi audit |
+| GET | `/api/v1/settings/outpatient-assessments` | `settings.manage` | Phiếu nhận định ngoại trú (quyết định 141): `{ pediatricMonths, inheritanceDays, updatedAtUtc }`. Mặc định 192: nhỏ hơn số tháng này là bệnh nhi; `inheritanceDays` mặc định 365 (quyết định 147) |
+| PUT | `/api/v1/settings/outpatient-assessments` | `settings.manage` | `{ "pediatricMonths": 12–252, "inheritanceDays"?: 0–3650 }` (bỏ `inheritanceDays` thì giữ số đang đặt; áp dụng cho phiếu lập mới), có hiệu lực ngay với phiếu mới và phiếu nháp, không đổi phiếu đã hoàn tất; ngoài khoảng → `400` ở trường `pediatricMonths`. Lưu khóa `OutpatientAssessments.PediatricMonths`, ghi audit |
 | GET | `/api/v1/features/dictation` | Đã đăng nhập | `{ enabled }`: quản trị đã bật nhập liệu bằng giọng nói chưa, để giao diện hiện nút micro |
 | PUT | `/api/v1/settings/kiosk` | `settings.manage` | `{ templateIds: [...] }` theo thứ tự làm, tối đa 10, không trùng; chỉ nhận mẫu đang dùng, đã phát hành, không có trường bảng nhiều dòng/ngày giờ (`400` ở `templateIds`). Danh sách rỗng: bỏ cấu hình. Lưu khóa `Kiosk.TemplateCodes` (mã mẫu), ghi audit |
 | GET | `/api/v1/settings/network-access` | `settings.manage` | Truy cập theo mạng (quyết định 80): `{ enabled, networks[], updatedAtUtc, updatedBy, clientAddress, clientInside }`. `networks`: các dải đã lưu (`192.168.0.0/16`, một máy ghi không có `/32`); `clientAddress`: địa chỉ máy đang gọi theo máy chủ thấy (sau `X-Forwarded-For`), `null` nếu không rõ; `clientInside`: địa chỉ đó thuộc các dải đã lưu. Đọc thẳng từ CSDL |
@@ -1305,7 +1305,7 @@ Trạng thái `status`: `Requested` (chờ nhận việc), `Drafting`, `InReview
 
 ## 6v. Thông báo đẩy về điện thoại (`/api/v1/push`, quyết định 98)
 
-Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hình). Mỗi người chỉ thấy, sửa, gỡ máy của chính mình. Loại thông báo `topics`: `critical` (kết quả nguy cấp, luôn có), `meetings` (phòng họp), `personnel` (nghỉ phép, làm thêm giờ, đổi trực), `work` (trình ký văn bản, việc sau họp), `chat` (tin nhắn Chat nội bộ, quyết định 145). Nội dung thông báo không có tên, mã người bệnh, không có tên họp kín, không có trích yếu văn bản (chỉ mã TK-năm-số).
+Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hình). Mỗi người chỉ thấy, sửa, gỡ máy của chính mình. Loại thông báo `topics`: `critical` (kết quả nguy cấp, luôn có), `meetings` (phòng họp), `personnel` (nghỉ phép, làm thêm giờ, đổi trực), `work` (trình ký văn bản, việc sau họp), `chat` (tin nhắn Trao đổi nội bộ, quyết định 145). Nội dung thông báo không có tên, mã người bệnh, không có tên họp kín, không có trích yếu văn bản (chỉ mã TK-năm-số).
 
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
@@ -1401,6 +1401,7 @@ Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa 
 - Mỗi lượt tiếp nhận của một người bệnh chỉ một phiếu: lượt đã có phiếu → `409 assessments.encounter_taken` (kèm `assessmentId` nếu phiếu trong phạm vi của tài khoản). Ràng buộc duy nhất trong CSDL chặn hai người lập cùng lúc.
 - **Nhóm sàng lọc dinh dưỡng** (quyết định 141): máy chủ tự xếp `nutritionGroup` lúc lập, lưu nháp và ký, **bỏ qua giá trị gửi lên**. Số tháng từ tháng sinh đến tháng lập phiếu (không xét ngày) nhỏ hơn `pediatricMonths` đang đặt → `pediatric`, ngược lại `adult`. Phiếu nháp trả thêm `ageGroup` = `{ ageMonths, pediatricMonths }`; phiếu đã hoàn tất giữ nhóm và số tháng lúc ký (`ageGroup` = `null`). Số tuổi trong `definition` và trên PDF ("< 16 tuổi") = phần nguyên của (`pediatricMonths` − 1) / 12, cộng 1.
 - **Kế thừa** từ phiếu `Completed` gần nhất của người bệnh (mọi khoa): `allergies`, 6 mục trở ngại chăm sóc, `livingStatus`, `height` (kèm ô "ghi rõ" tương ứng); `weight` của phiếu cũ thành `weight3MonthsAgo` khi phiếu cũ hoàn tất cách nay 60–120 ngày. `inherited` = `{ id, number, completedAtUtc, keys }` ghi phiếu nguồn và các trường đã điền; các mục sàng lọc té ngã, truyền nhiễm, lý do đến khám, tâm thần, đau, cân nặng, sàng lọc dinh dưỡng, giáo dục sức khỏe không kế thừa.
+- **Hạn kế thừa** (quyết định 147): phiếu cũ hoàn tất quá `inheritanceDays` ngày (hoặc đặt 0) thì chỉ kế thừa `allergies` = `yes` và ô ghi rõ. Bệnh nhi không kế thừa `height`.
 - **Chọn sẵn "Không"** (quyết định 146): phiếu mới đặt `no` (`allergies`: `none`) cho mọi câu Có/Không không có dữ liệu kế thừa, trừ `mentalStatusAppropriate`.
 
 **Ký hoàn tất (`POST /{id}/complete`):** thiếu mục bắt buộc → `400 assessments.incomplete` kèm `errors` theo từng trường. `useSpecimen: true` dùng chữ ký mẫu đã lưu của tài khoản; không có chữ ký mẫu hoặc `useSpecimen: false` thì bắt buộc `image` (PNG data URL chữ ký vẽ tay, kiểm tra như chữ ký nhân viên của phiếu đồng thuận). Phiếu lưu ảnh chữ ký, họ tên, chức danh của tài khoản và thời điểm ký; chụp lại thông tin hành chính của người bệnh tại thời điểm ký. Phiếu chỉ có chữ ký của điều dưỡng, không có ô ký của người bệnh.
@@ -1426,9 +1427,9 @@ Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (k�
 
 `kind`: `Update` hoặc `General`. `theme`: `blue`, `green`, `orange`, `red`, `purple`, `pink`. Mỗi phần tử `blocks` (tối đa 200): `{ type: "Paragraph" | "Heading" | "Bullet", align: "Left" | "Center", runs: [{ text, bold, italic, underline, color, size }] }` hoặc `{ type: "Image", align, imageId, width: "Small" | "Medium" | "Full" }`. `color`: `Red`, `Orange`, `Green`, `Blue`, `Purple`, `Pink`, `Gray`; `size`: `Small`, `Large`, `Huge`. Tổng chữ ≤ 10.000 ký tự, tối đa 10 hình. Tài khoản đơn vị gửi mẫu bị từ chối (`403 samples.unit_scope`).
 
-## 6z. Chat nội bộ (`/api/v1/chat`, quyết định 145)
+## 6z. Trao đổi nội bộ (`/api/v1/chat`, quyết định 145)
 
-Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi mẫu, kiosk, màn hình bị từ chối. Chat đang tắt thì chỉ `GET /status` trả lời, còn lại bị từ chối với mã `chat.disabled`. Không phải thành viên cuộc trò chuyện → `404 chat.not_found`.
+Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi mẫu, kiosk, màn hình bị từ chối. Trao đổi nội bộ đang tắt thì chỉ `GET /status` trả lời, còn lại bị từ chối với mã `chat.disabled`. Không phải thành viên cuộc trò chuyện → `404 chat.not_found`.
 
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|

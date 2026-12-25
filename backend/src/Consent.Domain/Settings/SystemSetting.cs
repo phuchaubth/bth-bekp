@@ -100,6 +100,9 @@ public static class SettingKeys
     /// </summary>
     public const string AssessmentPediatricMonths = "OutpatientAssessments.PediatricMonths";
 
+    /// <summary>Phiếu nhận định ngoại trú (quyết định 147): số ngày kế thừa phiếu lần trước; 0 là không kế thừa. Chưa đặt là 365.</summary>
+    public const string AssessmentInheritanceDays = "OutpatientAssessments.InheritanceDays";
+
     /// <summary>Chat nội bộ (quyết định 145): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
     public const string ChatEnabled = "Chat.Enabled";
 
@@ -233,7 +236,7 @@ public static class SettingKeys
         new HashSet<string>(
             [
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
-                DictationEnabled, AssessmentPediatricMonths, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
+                DictationEnabled, AssessmentPediatricMonths, AssessmentInheritanceDays, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

@@ -388,10 +388,10 @@ describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết đ
     const { calls } = mockApi({
       ...baseRoutes(adminSession()),
       'GET /api/v1/settings': settings,
-      'GET /api/v1/settings/outpatient-assessments': () => ({ pediatricMonths, updatedAtUtc: null }),
+      'GET /api/v1/settings/outpatient-assessments': () => ({ pediatricMonths, inheritanceDays: 365, updatedAtUtc: null }),
       'PUT /api/v1/settings/outpatient-assessments': (call) => {
         pediatricMonths = (call.body as { pediatricMonths: number }).pediatricMonths
-        return { pediatricMonths, updatedAtUtc: '2026-12-24T10:00:00Z' }
+        return { pediatricMonths, inheritanceDays: 365, updatedAtUtc: '2026-12-24T10:00:00Z' }
       },
     })
     renderApp('/quan-tri/cau-hinh')
@@ -411,6 +411,31 @@ describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết đ
     expect(await screen.findByText('Đã lưu: dưới 180 tháng là bệnh nhi.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/outpatient-assessments')!.body).toEqual({
       pediatricMonths: 180,
+    })
+  })
+
+  it('đổi số ngày kế thừa phiếu lần trước rồi lưu (quyết định 147)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/outpatient-assessments': { pediatricMonths: 192, inheritanceDays: 365, updatedAtUtc: null },
+      'PUT /api/v1/settings/outpatient-assessments': { pediatricMonths: 192, inheritanceDays: 180, updatedAtUtc: '2026-12-25T10:00:00Z' },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const input = await screen.findByRole('spinbutton', { name: 'Số ngày kế thừa phiếu nhận định' })
+    expect(input).toHaveValue('365')
+    const save = within(input.closest('.ant-card') as HTMLElement).getByRole('button', { name: 'Lưu' })
+    await user.clear(input)
+    expect(save).toBeDisabled()
+    await user.type(input, '180')
+    await user.click(save)
+
+    expect(await screen.findByText('Đã lưu: kế thừa phiếu trong 180 ngày.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/outpatient-assessments')!.body).toEqual({
+      pediatricMonths: 192,
+      inheritanceDays: 180,
     })
   })
 })

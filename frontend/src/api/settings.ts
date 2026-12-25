@@ -106,17 +106,21 @@ export const encounterSettingsApi = {
 export interface AssessmentSettings {
   /** Số tháng tuổi phân nhóm: nhỏ hơn số này là bệnh nhi (quyết định 141; mặc định 192). */
   pediatricMonths: number
+  /** Phiếu lần trước cũ hơn số ngày này thì không điền sẵn, trừ dị ứng "Có" (quyết định 147; mặc định 365, 0 là không kế thừa). */
+  inheritanceDays: number
   updatedAtUtc: string | null
 }
 
 /** Giới hạn của máy chủ (AssessmentSettingsService). */
 export const PEDIATRIC_MONTHS_MIN = 12
 export const PEDIATRIC_MONTHS_MAX = 252
+export const ASSESSMENT_INHERITANCE_DAYS_MAX = 3650
 
 export const assessmentSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { signal }),
-  update: (pediatricMonths: number) =>
-    apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { method: 'PUT', body: { pediatricMonths } }),
+  /** Bỏ `inheritanceDays` thì máy chủ giữ số đang đặt. */
+  update: (input: { pediatricMonths: number; inheritanceDays?: number }) =>
+    apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { method: 'PUT', body: input }),
 }
 
 export function useAssessmentSettings() {

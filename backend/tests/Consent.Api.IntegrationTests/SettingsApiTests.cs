@@ -102,8 +102,8 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, path, nurse);
         var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, path, nurse, new { pediatricMonths = 180 });
         var (invalid, _) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 1 });
-        var (saved, changed) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 180 });
-        await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 192 });
+        var (saved, changed) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 180, inheritanceDays = 90 });
+        await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 192, inheritanceDays = 365 });
 
         Assert.Equal(192, initial.GetProperty("pediatricMonths").GetInt32());
         Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
@@ -111,6 +111,8 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, invalid);
         Assert.Equal(HttpStatusCode.OK, saved);
         Assert.Equal(180, changed.GetProperty("pediatricMonths").GetInt32());
+        Assert.Equal(365, initial.GetProperty("inheritanceDays").GetInt32());
+        Assert.Equal(90, changed.GetProperty("inheritanceDays").GetInt32());
     }
 
     [Fact]

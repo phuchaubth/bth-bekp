@@ -11,7 +11,7 @@ interface Values {
   allowReveal: boolean
 }
 
-/** Bật/tắt Chat nội bộ, số ngày lưu tin, tên miền email Teams (quyết định 145). */
+/** Bật/tắt Trao đổi nội bộ, số ngày lưu tin, tên miền email Teams (quyết định 145). */
 export function ChatSettingsCard() {
   const settings = useQuery({ queryKey: chatKeys.settings, queryFn: ({ signal }) => chatApi.settings(signal) })
   const queryClient = useQueryClient()
@@ -23,7 +23,7 @@ export function ChatSettingsCard() {
       queryClient.setQueryData(chatKeys.settings, result)
       form.setFieldsValue(result)
       void queryClient.invalidateQueries({ queryKey: chatKeys.all })
-      message.success(result.enabled ? 'Đã lưu: Chat nội bộ đang bật.' : 'Đã lưu: Chat nội bộ đang tắt.')
+      message.success(result.enabled ? 'Đã lưu: Trao đổi nội bộ đang bật.' : 'Đã lưu: Trao đổi nội bộ đang tắt.')
     },
     onError: (error) => {
       if (!applyServerFieldErrors(form, error)) message.error(errorMessage(error))
@@ -31,7 +31,7 @@ export function ChatSettingsCard() {
   })
 
   return (
-    <Card title="Chat nội bộ" loading={settings.isPending}>
+    <Card title="Trao đổi nội bộ" loading={settings.isPending}>
       {settings.isError && <Alert type="error" showIcon title={errorMessage(settings.error)} />}
       {settings.data && (
         <Form form={form} layout="vertical" initialValues={settings.data} onFinish={(values) => save.mutate(values)}>
@@ -39,7 +39,7 @@ export function ChatSettingsCard() {
             Nhân viên nhắn tin với nhau trong phần mềm. Tài khoản đơn vị ngoài, kiosk và màn hình theo dõi không dùng được. Tin được mã
             hóa; quản trị không xem được tin của người khác.
           </Typography.Paragraph>
-          <Form.Item name="enabled" label="Bật Chat nội bộ" valuePropName="checked">
+          <Form.Item name="enabled" label="Bật Trao đổi nội bộ" valuePropName="checked">
             <Switch />
           </Form.Item>
           <Form.Item
