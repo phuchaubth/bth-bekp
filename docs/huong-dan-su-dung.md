@@ -4214,6 +4214,8 @@ Khi lập phiếu mới, nếu người bệnh đã có **phiếu nhận định
 
 Các mục sau **không** kế thừa, phải nhận định lại mỗi lần: nguy cơ té ngã, sàng lọc bệnh truyền nhiễm, lý do đến khám, tình trạng tâm thần, đau, cân nặng hiện tại, sàng lọc dinh dưỡng, giáo dục sức khỏe.
 
+**Câu Có/Không chọn sẵn "Không".** Phiếu lập mới chọn sẵn **Không** ở mọi câu Có/Không (té ngã, bệnh truyền nhiễm, dị ứng, trở ngại chăm sóc, đau, dinh dưỡng); câu có dữ liệu kế thừa thì theo phiếu lần trước. **Vẫn phải hỏi người bệnh từng câu**, câu nào có thì đổi thành **Có**. Riêng câu **Trạng thái tinh thần: đáp ứng phù hợp** để trống vì chọn *Không* ở đó nghĩa là đáp ứng không phù hợp. Phiếu nháp lập trước khi cập nhật giữ nguyên như cũ.
+
 ![Phiếu nháp có thông báo các mục đã điền sẵn theo phiếu lần trước](huong-dan-su-dung/ndnt-03-ke-thua.png)
 
 *Hình 19.2. Phiếu mới được điền sẵn các mục ít thay đổi theo phiếu lần trước; kiểm tra lại với người bệnh.*

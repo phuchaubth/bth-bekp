@@ -223,6 +223,14 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             description={`Kiểm tra lại với người bệnh và sửa nếu đã thay đổi: ${inheritedNames.join('; ')}. Các mục còn lại phải nhận định lại lần này.`}
           />
         )}
+        {actions.canEdit && !assessment.reopenedAtUtc && (
+          <Alert
+            type="info"
+            showIcon
+            title="Các câu Có/Không được chọn sẵn “Không”"
+            description="Hỏi người bệnh từng câu, câu nào có thì đổi thành “Có”. Riêng câu Trạng thái tinh thần phải tự chọn."
+          />
+        )}
         {draft && assessment.reopenedAtUtc && (
           <Alert type="warning" showIcon title="Phiếu đã được mở lại để sửa: sửa xong phải ký hoàn tất lại." />
         )}

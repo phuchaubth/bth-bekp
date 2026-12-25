@@ -435,6 +435,7 @@ describe('Phiếu nhận định: nhập, ký hoàn tất, mở lại', () => {
     expect(await screen.findByText('Đã điền sẵn 2 mục theo phiếu NDNT-2026-000001 (hoàn tất 20/09/2026)')).toBeInTheDocument()
     expect(screen.getByText(/Kiểm tra lại với người bệnh và sửa nếu đã thay đổi: Dị ứng; Chiều cao, cm\./)).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Có dị ứng' })).toBeChecked()
+    expect(screen.getByText('Các câu Có/Không được chọn sẵn “Không”')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Dị ứng thuốc X (giả lập)')).toBeInTheDocument()
     // Người lớn: chỉ có tổng điểm của người lớn.
     expect(screen.getByRole('status', { name: 'Tổng điểm người lớn' })).toBeInTheDocument()

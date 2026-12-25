@@ -57,6 +57,27 @@ public static class OutpatientAssessmentDefinitions
     public const int WeightBeforeMinDays = 60;
     public const int WeightBeforeMaxDays = 120;
 
+    /// <summary>
+    /// Câu Có/Không không chọn sẵn: ở "Trạng thái tinh thần: đáp ứng phù hợp", chọn "Không" nghĩa là đáp ứng KHÔNG phù hợp, nên điều
+    /// dưỡng phải tự chọn.
+    /// </summary>
+    public const string MentalStatusKey = "mentalStatusAppropriate";
+
+    /// <summary>Phiếu mới chọn sẵn "Không" ở các câu Có/Không (quyết định 146), trừ <see cref="MentalStatusKey"/>.</summary>
+    public static void ApplyNoDefaults(TemplateDefinition definition, JsonObject target)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(target);
+        foreach (var block in definition.InputBlocks.Where(b => b.Type == BlockTypes.Choice && b.Key != MentalStatusKey))
+        {
+            if (block.Options is { Count: 2 } options && options.Any(o => o.Value == "yes")
+                && options.FirstOrDefault(o => o.Value is "no" or "none") is { } no)
+            {
+                target[block.Key!] = no.Value;
+            }
+        }
+    }
+
     private static readonly ConcurrentDictionary<int, TemplateDefinition> Cache = new();
 
     public static TemplateDefinition Current => Get(CurrentVersion);

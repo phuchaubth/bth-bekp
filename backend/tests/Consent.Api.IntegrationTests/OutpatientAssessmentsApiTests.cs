@@ -159,13 +159,14 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
             Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]), StringComparison.Ordinal);
         }
 
-        // Phiếu của lượt sau được điền sẵn mục ít thay đổi; mục phải nhận định lại thì để trống.
+        // Phiếu của lượt sau được điền sẵn mục ít thay đổi; câu Có/Không chọn sẵn "Không"; mục khác để trống.
         var next = await OkAsync(HttpMethod.Post, Base, nurse, new { patientId, encounterNo = numbers[0] });
         var nextId = next.GetProperty("id").GetString()!;
         Assert.Equal("yes", next.GetProperty("data").GetProperty("allergies").GetString());
         Assert.Equal("160", next.GetProperty("data").GetProperty("height").GetString());
         Assert.False(next.GetProperty("data").TryGetProperty("weight", out _));
-        Assert.False(next.GetProperty("data").TryGetProperty("fallUnsteady", out _));
+        Assert.Equal("no", next.GetProperty("data").GetProperty("fallUnsteady").GetString());
+        Assert.False(next.GetProperty("data").TryGetProperty("mentalStatusAppropriate", out _));
         Assert.Equal(done.GetProperty("number").GetString(), next.GetProperty("inherited").GetProperty("number").GetString());
 
         // Danh sách lượt cho biết lượt nào đã có phiếu; danh sách phiếu tìm theo số phiếu.

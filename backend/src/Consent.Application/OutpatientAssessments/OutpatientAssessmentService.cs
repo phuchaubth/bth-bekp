@@ -21,7 +21,8 @@ namespace Consent.Application.OutpatientAssessments;
 /// tiếp nhận trên HIS của người bệnh, mỗi lượt một phiếu. Không lấy được lượt tiếp nhận từ HIS thì lập kèm lý do (máy chủ tự tra
 /// lại HIS, không tin phía trình duyệt). Bệnh viện tắt việc gắn lượt tiếp nhận thì lập không cần lượt.</item>
 /// <item>Phiếu mới điền sẵn các mục ít thay đổi theo phiếu đã hoàn tất lần trước của người bệnh
-/// (<see cref="OutpatientAssessmentDefinitions.InheritedKeys"/>) để giảm nhập liệu; các mục còn lại nhận định lại mỗi lần.</item>
+/// (<see cref="OutpatientAssessmentDefinitions.InheritedKeys"/>) để giảm nhập liệu; các mục còn lại nhận định lại mỗi lần. Câu Có/Không
+/// chưa có dữ liệu kế thừa thì chọn sẵn "Không".</item>
 /// <item>Điều dưỡng lưu nháp, ký hoàn tất (tài khoản đang đăng nhập, kèm chữ ký mẫu đã lưu hoặc ký tay trên màn hình); hoàn tất
 /// thì khóa, cần sửa thì mở lại kèm lý do rồi ký lại. Không có chữ ký người bệnh.</item>
 /// <item>Xem, in (<see cref="Permissions.AssessmentsRead"/>) theo khoa của tài khoản, toàn viện khi có
@@ -256,6 +257,7 @@ public sealed class OutpatientAssessmentService(
         var now = Now;
         var definition = OutpatientAssessmentDefinitions.Current;
         var data = new JsonObject();
+        OutpatientAssessmentDefinitions.ApplyNoDefaults(definition, data);
         ApplyAgeGroup(data, await AgeGroupAsync(patient.DateOfBirth, now, cancellationToken).ConfigureAwait(false));
         var previous = await assessments.FindLatestCompletedAsync(patient.Id, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> inheritedKeys = [];

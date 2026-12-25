@@ -2018,6 +2018,10 @@ Có migration `AddChat` (thêm 7 bảng `ChatConversations`, `ChatMembers`, `Cha
 - **Cho mở phần che của hình** (công tắc riêng, mặc định tắt): bật thì người gửi được chọn lưu kèm hình gốc, có thể có thông tin người bệnh. Hình gốc mã hóa, để ở bảng riêng `ChatImageOriginals`, tự xóa sau 7 ngày (bản sao lưu CSDL cũ vẫn còn, đã mã hóa). Người xem nhập lại mật khẩu; nhật ký ghi `Chat.ImageRevealed`, `Chat.ImageRevealFailed`. Thử ở UAT bằng hình giả; **PROD chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý bằng văn bản**. Tắt công tắc thì không ai mở được nữa, hình gốc còn lại vẫn tự xóa đúng hạn.
 - **Giới hạn gửi:** 60 tin mỗi phút mỗi người (`RateLimiting:ChatPermitLimit`).
 
+### 5.68. Phiếu nhận định ngoại trú chọn sẵn "Không" (quyết định 146)
+
+Không có migration, không có cấu hình. Áp dụng cho phiếu lập sau khi cài. **Kiểm tra:** lập một phiếu nhận định mới ở UAT, các câu Có/Không đã chọn *Không*, câu *Trạng thái tinh thần* để trống.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

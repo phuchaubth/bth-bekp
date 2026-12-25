@@ -197,6 +197,38 @@ public sealed class OutpatientAssessmentServiceTests
     }
 
     [Fact]
+    public async Task Phieu_moi_chon_san_Khong_o_cau_Co_Khong_tru_trang_thai_tinh_than()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Kkb);
+
+        var detail = await CreateFor(scene, "TN-0001");
+
+        foreach (var key in new[]
+                 {
+                     "fallUnsteady", "fallHistory", "fallWorried", "infectionSymptoms", "infectionEpidemiology", "infectionCloseContact",
+                     "barrierLanguage", "barrierCognitive", "barrierSensory", "barrierReligious", "barrierCultural", "barrierMobility",
+                     "currentPain", "adultAcuteIllnessScore", "pnstWeightLoss", "pnstPoorWeightGain", "pnstPoorIntake", "pnstNoticeableLoss",
+                 })
+        {
+            Assert.Equal("no", detail.Data[key]?.GetValue<string>());
+        }
+
+        Assert.Equal("none", detail.Data["allergies"]!.GetValue<string>());
+        // "Không" ở câu này nghĩa là đáp ứng không phù hợp; các câu khác không phải Có/Không.
+        foreach (var key in new[] { "mentalStatusAppropriate", "visitReason", "livingStatus", "nurseEduFall", "adultWeightLossScore" })
+        {
+            Assert.Null(detail.Data[key]);
+        }
+
+        // Điều dưỡng đổi thành "Có" rồi lưu thì giữ "Có".
+        var data = detail.Data.DeepClone().AsObject();
+        data["currentPain"] = "yes";
+        var saved = await scene.Service.SaveAsync(detail.Id, new(data), Ct);
+        Assert.Equal("yes", saved.Value.Data["currentPain"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Tre_duoi_16_tuoi_duoc_chon_san_thang_dinh_duong_tre_em()
     {
         var scene = Create(encounters: false);
@@ -730,12 +762,15 @@ public sealed class OutpatientAssessmentServiceTests
         // Phải nhận định lại mỗi lần: té ngã, lây nhiễm, lý do khám, tinh thần, đau, cân nặng, giáo dục sức khỏe.
         foreach (var key in new[]
                  {
-                     "fallUnsteady", "infectionSymptoms", "visitReason", "mentalStatusAppropriate", "currentPain", "painLocation",
-                     "weight", "weight3MonthsAgo", "nurseEduFall", "adultAcuteIllnessScore",
+                     "visitReason", "mentalStatusAppropriate", "painLocation", "weight", "weight3MonthsAgo", "nurseEduFall",
                  })
         {
             Assert.Null(next.Data[key]);
         }
+
+        // Câu Có/Không không kế thừa: lần trước "Có" thì lần này vẫn chọn sẵn "Không".
+        Assert.Equal("no", next.Data["fallUnsteady"]!.GetValue<string>());
+        Assert.Equal("no", next.Data["currentPain"]!.GetValue<string>());
 
         Assert.NotNull(next.Inherited);
         Assert.Equal(previous.Number, next.Inherited!.Number);
@@ -775,7 +810,7 @@ public sealed class OutpatientAssessmentServiceTests
 
         var next = await CreateFor(scene, "TN-0002");
         Assert.Null(next.Inherited);
-        Assert.Null(next.Data["allergies"]);
+        Assert.Equal("none", next.Data["allergies"]!.GetValue<string>());
 
         // Hoàn tất phiếu đầu; phiếu lập sau đó mới được điền sẵn, và hết nhắc khi chính nó hoàn tất.
         await scene.Service.CompleteAsync(draft.Id, new(null, DrawnSignature, false), Ct);

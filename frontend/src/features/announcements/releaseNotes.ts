@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 146,
+    icon: '📝',
+    title: 'Phiếu nhận định ngoại trú: chọn sẵn “Không”',
+    items: [
+      'Phiếu lập mới chọn sẵn “Không” ở các câu Có/Không. Vẫn phải hỏi người bệnh từng câu, câu nào có thì đổi thành “Có”.',
+      'Riêng câu Trạng thái tinh thần để trống, điều dưỡng tự chọn.',
+    ],
+  },
+  {
     id: 145,
     icon: '💬',
     title: 'Chat nội bộ',
