@@ -1,0 +1,80 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert, App, Button, Card, Form, Input, InputNumber, Switch, Typography } from 'antd'
+import { chatApi, chatKeys } from '../../../api/chat'
+import { applyServerFieldErrors, errorMessage } from '../../../utils/formErrors'
+import { formatDateTime } from '../../../utils/format'
+
+interface Values {
+  enabled: boolean
+  retentionDays: number | null
+  teamsDomain: string | null
+  allowReveal: boolean
+}
+
+/** Bật/tắt Chat nội bộ, số ngày lưu tin, tên miền email Teams (quyết định 145). */
+export function ChatSettingsCard() {
+  const settings = useQuery({ queryKey: chatKeys.settings, queryFn: ({ signal }) => chatApi.settings(signal) })
+  const queryClient = useQueryClient()
+  const { message } = App.useApp()
+  const [form] = Form.useForm<Values>()
+  const save = useMutation({
+    mutationFn: (values: Values) => chatApi.updateSettings({ ...values, teamsDomain: values.teamsDomain?.trim() || null }),
+    onSuccess: (result) => {
+      queryClient.setQueryData(chatKeys.settings, result)
+      form.setFieldsValue(result)
+      void queryClient.invalidateQueries({ queryKey: chatKeys.all })
+      message.success(result.enabled ? 'Đã lưu: Chat nội bộ đang bật.' : 'Đã lưu: Chat nội bộ đang tắt.')
+    },
+    onError: (error) => {
+      if (!applyServerFieldErrors(form, error)) message.error(errorMessage(error))
+    },
+  })
+
+  return (
+    <Card title="Chat nội bộ" loading={settings.isPending}>
+      {settings.isError && <Alert type="error" showIcon title={errorMessage(settings.error)} />}
+      {settings.data && (
+        <Form form={form} layout="vertical" initialValues={settings.data} onFinish={(values) => save.mutate(values)}>
+          <Typography.Paragraph>
+            Nhân viên nhắn tin với nhau trong phần mềm. Tài khoản đơn vị ngoài, kiosk và màn hình theo dõi không dùng được. Tin được mã
+            hóa; quản trị không xem được tin của người khác.
+          </Typography.Paragraph>
+          <Form.Item name="enabled" label="Bật Chat nội bộ" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            name="retentionDays"
+            label="Tự xóa tin sau (ngày)"
+            extra="Từ 7 đến 365 ngày. Giảm số ngày thì tin cũ hơn bị xóa hẳn trong vòng 1 giờ."
+            rules={[{ required: true, message: 'Nhập số ngày lưu tin.' }]}
+          >
+            <InputNumber min={7} max={365} precision={0} style={{ width: 120 }} />
+          </Form.Item>
+          <Form.Item
+            name="teamsDomain"
+            label="Tên miền email Teams"
+            extra='Ví dụ: benhvien.example. Nút "Mở Teams" hiện cạnh người có email thuộc tên miền này. Để trống thì không có nút.'
+          >
+            <Input maxLength={200} />
+          </Form.Item>
+          <Form.Item
+            name="allowReveal"
+            label="Cho mở phần che của hình"
+            valuePropName="checked"
+            extra="Bật thì người gửi được chọn “Che, cho mở xem”: hình gốc có thể có thông tin người bệnh, lưu mã hóa trên máy chủ 7 ngày; người xem phải nhập lại mật khẩu, mỗi lần mở đều ghi nhật ký. Máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý."
+          >
+            <Switch />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={save.isPending}>
+            Lưu
+          </Button>
+          {settings.data.updatedAtUtc && (
+            <Typography.Paragraph type="secondary" style={{ margin: '12px 0 0' }}>
+              Đổi lần cuối {formatDateTime(settings.data.updatedAtUtc)}.
+            </Typography.Paragraph>
+          )}
+        </Form>
+      )}
+    </Card>
+  )
+}

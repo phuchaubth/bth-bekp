@@ -42,6 +42,7 @@ public sealed class PushSubscriptionService(
         ("meetings", PushTopics.Meetings),
         ("personnel", PushTopics.Personnel),
         ("work", PushTopics.Work),
+        ("chat", PushTopics.Chat),
     ];
 
     public async Task<Result<PushStatusDto>> GetStatusAsync(CancellationToken cancellationToken)

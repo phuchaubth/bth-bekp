@@ -117,7 +117,7 @@ describe('Thông báo trên điện thoại (quyết định 98)', () => {
     expect(browser.requestPermission).toHaveBeenCalled()
     expect(browser.register).toHaveBeenCalledWith('/sw.js', { scope: '/' })
     const subscribe = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/push/subscriptions')!
-    expect(subscribe.body).toMatchObject({ endpoint: ENDPOINT, topics: ['critical', 'personnel', 'work'] })
+    expect(subscribe.body).toMatchObject({ endpoint: ENDPOINT, topics: ['critical', 'personnel', 'work', 'chat'] })
     expect((subscribe.body as { p256dh: string }).p256dh).toMatch(/^BAcH/)
     expect((subscribe.body as { auth: string }).auth).toBe('CQkJCQkJCQkJCQkJCQkJCQ')
 
@@ -127,7 +127,7 @@ describe('Thông báo trên điện thoại (quyết định 98)', () => {
 
     // Đổi loại khi đã bật: lưu ngay cho máy này.
     await user.click(within(card).getByRole('checkbox', { name: /Trình ký văn bản/ }))
-    await waitFor(() => expect(devices.find((d) => d.endpoint === ENDPOINT)!.topics).toEqual(['critical', 'personnel']))
+    await waitFor(() => expect(devices.find((d) => d.endpoint === ENDPOINT)!.topics).toEqual(['critical', 'personnel', 'chat']))
 
     await user.click(within(card).getByRole('button', { name: /Tắt trên máy này/ }))
     expect(await within(card).findByRole('button', { name: /Bật thông báo trên máy này/ })).toBeInTheDocument()

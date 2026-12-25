@@ -2007,6 +2007,17 @@ Có migration `AddAnnouncements` (thêm 3 bảng `Announcements`, `AnnouncementR
 - **Sau mỗi lần cài gói:** mở *Quản trị → Thông báo hệ thống → Tạo thông báo cập nhật*, xem lại nội dung soạn sẵn rồi bấm **Lưu và đăng**.
 - **Kiểm tra:** đăng một thông báo thử ở UAT, mở phần mềm bằng một tài khoản nhân viên: hộp thông báo hiện; bấm **Đã hiểu** rồi tải lại trang thì không hiện nữa. Mở kiosk: không có hộp thông báo.
 
+### 5.67. Chat nội bộ (quyết định 145)
+
+Có migration `AddChat` (thêm 7 bảng `ChatConversations`, `ChatMembers`, `ChatMessages`, `ChatImages`, `ChatImageOriginals`, `ChatImageReveals`, `ChatPreferences`; máy đang nhận mọi loại thông báo đẩy thì nhận thêm loại Chat). Nội dung tin, hình, tên nhóm mã hóa bằng khóa `DataProtection:FieldEncryptionKey` đang dùng, không có khóa mới. **Mặc định tắt**: cài xong không có gì thay đổi với người dùng.
+
+- **Bật thử ở UAT trước:** *Quản trị → Cấu hình hệ thống → Chat nội bộ*, bật công tắc, đặt số ngày lưu, điền tên miền email Teams (nếu dùng), bấm **Lưu**. PROD để tắt tới khi bệnh viện đồng ý.
+- **Kiểm tra:** hai tài khoản nhân viên nhắn qua lại; tin hiện sau vài giây. Gửi một hình thử, che một chỗ, máy bên kia thấy chỗ che màu đen. Tài khoản đơn vị gửi mẫu và kiosk không có nút Chat.
+- **Báo trên điện thoại:** cần đã đặt khóa thông báo đẩy và máy chủ gọi được ra Internet tới dịch vụ thông báo; từng người bật ở *Tài khoản của tôi*. Tin ưu tiên nhắc lại do máy chủ gửi mỗi 2 phút, tối đa 20 phút.
+- **Tự xóa:** máy chủ dọn tin quá hạn mỗi giờ. **Bản sao lưu CSDL cũ vẫn còn tin** (đã mã hóa) tới khi bản sao lưu đó hết hạn giữ.
+- **Cho mở phần che của hình** (công tắc riêng, mặc định tắt): bật thì người gửi được chọn lưu kèm hình gốc, có thể có thông tin người bệnh. Hình gốc mã hóa, để ở bảng riêng `ChatImageOriginals`, tự xóa sau 7 ngày (bản sao lưu CSDL cũ vẫn còn, đã mã hóa). Người xem nhập lại mật khẩu; nhật ký ghi `Chat.ImageRevealed`, `Chat.ImageRevealFailed`. Thử ở UAT bằng hình giả; **PROD chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý bằng văn bản**. Tắt công tắc thì không ai mở được nữa, hình gốc còn lại vẫn tự xóa đúng hạn.
+- **Giới hạn gửi:** 60 tin mỗi phút mỗi người (`RateLimiting:ChatPermitLimit`).
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

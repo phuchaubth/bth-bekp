@@ -71,6 +71,8 @@ export const baseRoutes = (refresh: object | (() => Response)) => ({
   'GET /api/v1/maintenance': { enabled: false, reason: null, expectedEndAtUtc: null },
   // Không có thông báo toàn hệ thống (quyết định 144).
   'GET /api/v1/announcements/active': [],
+  // Chat nội bộ đang tắt (quyết định 145).
+  'GET /api/v1/chat/status': { enabled: false, unread: 0, priority: 0, allowReveal: false },
   // Máy chủ chưa bật thông báo đẩy (quyết định 98).
   'GET /api/v1/push': { enabled: false, publicKey: null, devices: [] },
 })

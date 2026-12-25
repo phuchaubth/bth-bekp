@@ -2,6 +2,7 @@ using Consent.Api.Authorization;
 using Consent.Api.Infrastructure;
 using Consent.Application.ConsentForms;
 using Consent.Application.Kiosk;
+using Consent.Application.Chat;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Settings;
 using Consent.Domain.Authorization;
@@ -19,6 +20,7 @@ public sealed class SettingsController(
     EncounterSettingsService encounterSettings,
     DictationSettingsService dictationSettings,
     AssessmentSettingsService assessmentSettings,
+    ChatSettingsService chatSettings,
     FormInheritanceService formInheritance,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
@@ -116,6 +118,16 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateAssessmentSettings(UpdateAssessmentSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await assessmentSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chat nội bộ (quyết định 145): bật/tắt, số ngày lưu tin, tên miền email Teams. Mặc định tắt.</summary>
+    [HttpGet("chat")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<ChatSettingsDto> GetChat(CancellationToken cancellationToken) => chatSettings.GetAsync(cancellationToken);
+
+    [HttpPut("chat")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateChat(UpdateChatSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chatSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Các mẫu người bệnh tự làm trên kiosk (quyết định 24), theo thứ tự làm.</summary>
     [HttpGet("kiosk")]

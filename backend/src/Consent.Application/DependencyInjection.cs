@@ -62,6 +62,10 @@ public static class DependencyInjection
         services.AddScoped<NursingDelegationService>();
         services.AddScoped<TestAssignmentService>();
         services.AddScoped<Announcements.AnnouncementService>();
+        services.AddScoped<Chat.ChatSettingsService>();
+        services.AddSingleton<Chat.ChatPresence>();
+        services.AddSingleton<Chat.ChatRevealGuard>();
+        services.AddScoped<Chat.ChatService>();
         services.AddScoped<QcCatalogService>();
         services.AddScoped<QcBookService>();
         services.AddScoped<QcDashboardService>();

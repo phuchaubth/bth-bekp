@@ -7,10 +7,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Consent.Api.IntegrationTests.Infrastructure;
+using Consent.Application.Chat;
 using Consent.Application.Notifications;
 using Consent.Domain.Notifications;
 using Consent.Infrastructure.Push;
+using Consent.Persistence;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -335,6 +338,58 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
     private sealed record Message(string Title, string Body, string Url, string Topic);
 
     /// <summary>Một điện thoại giả lập có khóa thật để đọc được nội dung thông báo đã mã hóa.</summary>
+    [Fact]
+    public async Task Chat_NotifiesFirstUnreadOnly_PriorityPassesBusyAndRepeats()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
+        var nurse = await Demo("dieuduong.demo");
+        var doctor = await Demo("bacsi.demo");
+        var phones = new Dictionary<string, Phone> { ["doctor"] = await PhoneAsync(doctor, "doctor", "chat"), ["nurse"] = await PhoneAsync(nurse, "nurse", "chat") };
+        var doctorId = (await UserIdsAsync("bacsi.demo"))[0];
+        var id = (await OkAsync(HttpMethod.Post, $"/api/v1/chat/direct/{doctorId}", nurse)).GetProperty("id").GetGuid();
+        var path = $"/api/v1/chat/conversations/{id}";
+        async Task PostAsync(string token, string url, object body) =>
+            Assert.Equal(HttpStatusCode.NoContent, (await _client.SendJsonAsync(HttpMethod.Post, url, token, body)).Status);
+        Task SendAsync(bool priority = false) =>
+            PostAsync(nurse, $"{path}/messages", new { clientId = Guid.NewGuid(), text = "Nội dung riêng (giả lập)", priority });
+
+        // Hai tin liền nhau khi chưa đọc: chỉ báo một lần, không ghi người gửi, nội dung.
+        await SendAsync();
+        await SendAsync();
+        var first = (await ReceivedAsync(phones, 1))["doctor"].Single();
+        Assert.Equal(("Chat nội bộ", "Bạn có tin nhắn mới.", "/?chat=1"), (first.Title, first.Body, first.Url));
+
+        // Đang mở cuộc trò chuyện thì không báo đẩy. Đang Không làm phiền thì chỉ tin ưu tiên báo.
+        await OkAsync(HttpMethod.Get, $"{path}/messages", doctor);
+        await PostAsync(doctor, $"{path}/read", new { sequence = 2 });
+        await SendAsync();
+        await PostAsync(doctor, $"{path}/read", new { sequence = 3 });
+        _factory.Services.GetRequiredService<ChatPresence>().Seen(doctorId, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        await OkAsync(HttpMethod.Put, "/api/v1/chat/preferences/busy", doctor, new { hours = 1 });
+        await SendAsync();
+        await SendAsync(priority: true);
+        Assert.Equal("Bạn có tin nhắn ưu tiên chưa đọc.", (await ReceivedAsync(phones, 1))["doctor"].Single().Body);
+
+        // Nhắc lại tới khi đọc; quá 20 phút thì thôi.
+        async Task RemindAsync(int minutesAgo)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var sentAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo);
+            await scope.ServiceProvider.GetRequiredService<ConsentDbContext>().ChatMessages.Where(m => m.IsPriority)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.SentAtUtc, sentAt));
+            await scope.ServiceProvider.GetRequiredService<ChatService>().RemindPriorityAsync(CancellationToken.None);
+        }
+
+        await RemindAsync(0);
+        await RemindAsync(21);
+        await RemindAsync(3);
+        Assert.Single((await ReceivedAsync(phones, 1))["doctor"]);
+        await PostAsync(doctor, $"{path}/read", new { sequence = 5 });
+        await RemindAsync(3);
+        await ReceivedAsync(phones, 0);
+    }
+
     private async Task<Phone> PhoneAsync(string token, string id, params string[] topics)
     {
         var key = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);

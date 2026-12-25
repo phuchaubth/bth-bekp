@@ -22,7 +22,10 @@ public enum PushTopics
     /// <summary>Trình ký văn bản và việc sau họp: hồ sơ chờ xử lý, việc mới giao.</summary>
     Work = 8,
 
-    All = Critical | Meetings | Personnel | Work,
+    /// <summary>Chat nội bộ: có tin nhắn mới (không ghi người gửi, nội dung).</summary>
+    Chat = 16,
+
+    All = Critical | Meetings | Personnel | Work | Chat,
 }
 
 /// <summary>

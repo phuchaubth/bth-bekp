@@ -1,0 +1,332 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChatConversation, ChatMessage, ChatPerson, ChatThread } from '../../api/chat'
+import { Permissions } from '../../auth/permissions'
+import { adminSession, baseRoutes, session } from '../../test/fixtures'
+import { mockApi, noContent, type ApiCall } from '../../test/mockApi'
+import { renderApp } from '../../test/renderApp'
+import * as imageFile from '../announcements/imageFile'
+import { newClientId, readersOf, teamsLink } from './chatHelpers'
+
+// Dữ liệu giả lập cho test. Người đang đăng nhập là "Bác sĩ Demo" (u-bacsi).
+const nurse: ChatPerson = {
+  id: 'u-dd', fullName: 'Điều dưỡng Demo', title: 'Điều dưỡng', departmentName: 'Khoa A (giả lập)', teamsEmail: 'dd@benhvien.example', canChat: true, busyUntilUtc: null,
+}
+const conversation = (overrides: Partial<ChatConversation> = {}): ChatConversation => ({
+  id: 'c-1', kind: 'Direct', title: nurse.fullName, other: nurse, lastText: 'Chào bác sĩ', lastActivityAtUtc: '2026-12-25T02:00:00Z', unread: 2, hasPriority: false, canManage: false, ...overrides,
+})
+const msg = (sequence: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
+  id: `m-${sequence}`, sequence, senderId: 'u-dd', senderName: nurse.fullName, text: `Tin ${sequence}`, imageId: null, sentAtUtc: '2026-12-25T02:00:00Z', recalled: false, priority: false, forwarded: false, revealUntilUtc: null, ...overrides,
+})
+const thread = (messages: ChatMessage[], overrides: Partial<ChatThread> = {}): ChatThread => ({
+  version: 1, messages, hasMore: false, readers: [{ userId: 'u-dd', fullName: nurse.fullName, lastReadSequence: 2, fromSequence: 0 }], ...overrides,
+})
+const T = '/api/v1/chat/conversations/c-1/messages'
+
+const routes = (extra: Record<string, object | ((call: ApiCall) => unknown)> = {}) => ({
+  ...baseRoutes(session()),
+  'GET /api/v1/chat/status': { enabled: true, unread: 2, priority: 0, allowReveal: false },
+  'GET /api/v1/chat/conversations': [conversation()],
+  'GET /api/v1/chat/people': [nurse],
+  'GET /api/v1/chat/preferences': { busyUntilUtc: null, quickReplies: ['Đã nhận', 'Đang tới'] },
+  [`GET ${T}`]: thread([msg(1), msg(2, { senderId: 'u-bacsi', text: 'Vâng ạ' })]),
+  [`POST ${T}`]: () => noContent(),
+  'POST /api/v1/chat/conversations/c-1/read': () => noContent(),
+  ...extra,
+})
+const posted = (calls: ApiCall[], path: string) => calls.filter((c) => c.method === 'POST' && c.path === path).map((c) => c.body as Record<string, unknown>)
+const openThread = async (user: ReturnType<typeof userEvent.setup>, title = nurse.fullName) => {
+  await user.click(await screen.findByRole('button', { name: /^Chat nội bộ/ }))
+  await user.click(await screen.findByRole('button', { name: new RegExp(title) }))
+  return screen.findByRole('textbox', { name: 'Nhập tin nhắn' })
+}
+
+describe('Nút Chat', () => {
+  it('chỉ hiện khi đã bật; tài khoản đơn vị gửi mẫu không hỏi máy chủ', async () => {
+    const off = mockApi(baseRoutes(session()))
+    const view = renderApp('/')
+    await waitFor(() => expect(off.calls.some((c) => c.path === '/api/v1/chat/status')).toBe(true))
+    expect(screen.queryByRole('button', { name: /^Chat nội bộ/ })).not.toBeInTheDocument()
+    view.unmount()
+
+    const outside = mockApi({ ...routes(), ...baseRoutes(session({ permissions: [Permissions.SamplesRegister] })) })
+    renderApp('/tai-khoan')
+    await screen.findAllByText('Bác sĩ Demo')
+    expect(outside.calls.some((c) => c.path.startsWith('/api/v1/chat'))).toBe(false)
+  })
+
+  it('mở từ thông báo đẩy; tin ưu tiên đứng đầu', async () => {
+    mockApi(routes({ 'GET /api/v1/chat/conversations': [conversation(), conversation({ id: 'c-2', kind: 'Group', title: 'Nhóm gấp', other: null, hasPriority: true })] }))
+    renderApp('/?chat=1')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Không gửi tên, mã hay hình hồ sơ của người bệnh.')).toBeInTheDocument()
+    const rows = await within(dialog).findAllByRole('button', { name: /Chào bác sĩ/ })
+    expect(rows.map((r) => within(r).queryByText('Ưu tiên') !== null)).toEqual([true, false])
+  })
+})
+
+describe('Cuộc trò chuyện', () => {
+  it('đọc, trả lời bằng Enter, trả lời nhanh, tin ưu tiên', async () => {
+    const { calls } = mockApi(routes())
+    const user = userEvent.setup()
+    renderApp('/')
+    const input = await openThread(user)
+    expect(await screen.findByText('Tin 1')).toBeInTheDocument()
+    expect(screen.getByText('· Đã xem')).toBeInTheDocument()
+    await waitFor(() => expect(posted(calls, '/api/v1/chat/conversations/c-1/read')).toEqual([{ sequence: 2 }]))
+    expect(screen.getByRole('link', { name: `Mở Teams với ${nurse.fullName}` })).toHaveAttribute('href', teamsLink('dd@benhvien.example'))
+
+    fireEvent.change(input, { target: { value: 'Đang ghép dấu' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+    expect(posted(calls, T)).toHaveLength(0)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(input).toHaveValue(''))
+    await user.click(screen.getByRole('button', { name: 'Đã nhận' }))
+    fireEvent.change(input, { target: { value: 'Gấp' } })
+    await user.click(screen.getByRole('button', { name: 'Tin ưu tiên' }))
+    await user.click(screen.getByRole('button', { name: /Gửi ưu tiên/ }))
+    await waitFor(() => expect(posted(calls, T)).toHaveLength(3))
+    expect(posted(calls, T).map((b) => [b.text, b.priority])).toEqual([['Đang ghép dấu', false], ['Đã nhận', false], ['Gấp', true]])
+    // Gửi xong thì trở về tin thường.
+    expect(await screen.findByRole('button', { name: 'Tin ưu tiên' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('gửi lỗi thì giữ nội dung và mã tin, gửi lại không thành hai tin', async () => {
+    let fail = true
+    const { calls } = mockApi(routes({ [`POST ${T}`]: () => (fail ? new Response(null, { status: 503 }) : noContent()) }))
+    const user = userEvent.setup()
+    renderApp('/')
+    const input = await openThread(user)
+    fireEvent.change(input, { target: { value: 'Tin giữ lại' } })
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(posted(calls, T)).toHaveLength(1))
+    await waitFor(() => expect(input).toBeEnabled())
+    expect(input).toHaveValue('Tin giữ lại')
+    fail = false
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(input).toHaveValue(''))
+    const [first, second] = posted(calls, T)
+    expect(second.clientId).toBe(first.clientId)
+  })
+
+  it('thu hồi tin của mình, không có nút ở tin người khác; chuyển tiếp', async () => {
+    const recall = `${T}/m-2/recall`
+    const forward = `${T}/m-1/forward`
+    const { calls } = mockApi(
+      routes({
+        [`POST ${recall}`]: () => noContent(),
+        [`POST ${forward}`]: () => noContent(),
+        'GET /api/v1/chat/conversations': [conversation(), conversation({ id: 'c-2', kind: 'Group', title: 'Nhóm khác', other: null })],
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    await user.click((await screen.findAllByRole('button', { name: /^Thu hồi tin/ }))[0])
+    expect(screen.getAllByRole('button', { name: /^Thu hồi tin/ })).toHaveLength(1)
+    await user.click(await screen.findByRole('button', { name: 'Thu hồi' }))
+    await waitFor(() => expect(calls.some((c) => c.path === recall)).toBe(true))
+
+    await user.click(screen.getAllByRole('button', { name: /^Chuyển tiếp tin/ })[0])
+    await user.click(await screen.findByRole('radio', { name: 'Nhóm khác' }))
+    await user.click(screen.getByRole('button', { name: 'Chuyển tiếp' }))
+    await waitFor(() => expect(posted(calls, forward)).toEqual([{ clientId: expect.any(String), targetId: 'c-2' }]))
+  })
+
+  it('nhóm: đếm số người đã đọc, không tính người vào sau', () => {
+    const data = thread([], {
+      readers: [
+        { userId: 'a', fullName: 'A', lastReadSequence: 5, fromSequence: 0 },
+        { userId: 'b', fullName: 'B', lastReadSequence: 2, fromSequence: 0 },
+        { userId: 'c', fullName: 'C', lastReadSequence: 6, fromSequence: 6 },
+      ],
+    })
+    expect(readersOf(data, msg(5))).toEqual({ read: ['A'], unread: ['B'] })
+  })
+
+  it('mã tin là UUID khác nhau', () => {
+    const ids = [newClientId(), newClientId()]
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(ids[0]).not.toBe(ids[1])
+  })
+})
+
+describe('Che hình trước khi gửi', () => {
+  const drawn: { canvas: HTMLCanvasElement; ops: unknown[][] }[] = []
+  beforeEach(() => {
+    drawn.length = 0
+    // jsdom không vẽ được: ghi lại lệnh vẽ của từng khung.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      let entry = drawn.find((d) => d.canvas === this)
+      if (!entry) drawn.push((entry = { canvas: this, ops: [] }))
+      const { ops } = entry
+      return { drawImage: () => ops.push(['image']), fillRect: (...a: number[]) => ops.push(a) } as never
+    } as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 50 } as DOMRect)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('phải xem lại; vùng che được vẽ vào hình gửi đi', async () => {
+    const { calls } = mockApi(routes())
+    const source = document.createElement('canvas')
+    source.width = 200
+    source.height = 100
+    vi.spyOn(imageFile, 'openImage').mockResolvedValue(source)
+    const encode = vi.spyOn(imageFile, 'encodeCanvas').mockResolvedValue('data:image/jpeg;base64,AAAA')
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    fireEvent.change(screen.getByLabelText('Chọn hình để gửi'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+    const canvas = await screen.findByLabelText('Hình sắp gửi, kéo để che')
+    const drag = (x1: number, y1: number, x2: number, y2: number) => {
+      fireEvent(canvas, new MouseEvent('pointerdown', { bubbles: true, clientX: x1, clientY: y1 }))
+      fireEvent(canvas, new MouseEvent('pointerup', { bubbles: true, clientX: x2, clientY: y2 }))
+    }
+    Object.defineProperty(MouseEvent.prototype, 'isPrimary', { configurable: true, value: true })
+    drag(40, 30, 10, 10)
+    drag(5, 5, 5, 5)
+    drag(60, 10, 500, 20)
+    expect(await screen.findByText('Đã che 2 chỗ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Bỏ chỗ che vừa vẽ/ }))
+    expect(posted(calls, T)).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' }))
+    expect(await screen.findByAltText('Hình sắp gửi')).toBeInTheDocument()
+    const output = drawn.find((d) => d.canvas === encode.mock.calls[0][0])!
+    expect([output.canvas.width, output.canvas.height, output.ops]).toEqual([200, 100, [['image'], [20, 20, 60, 40]]])
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(posted(calls, T)[0]).toMatchObject({ text: null, image: 'data:image/jpeg;base64,AAAA', original: null }))
+    Reflect.deleteProperty(MouseEvent.prototype, 'isPrimary')
+  })
+
+  it('quản trị đã cho phép: chọn "Che, cho mở xem" thì gửi kèm hình gốc', async () => {
+    const { calls } = mockApi(routes({ 'GET /api/v1/chat/status': { enabled: true, unread: 0, priority: 0, allowReveal: true } }))
+    const source = document.createElement('canvas')
+    vi.spyOn(imageFile, 'openImage').mockResolvedValue(source)
+    vi.spyOn(imageFile, 'encodeCanvas').mockImplementation(async (c) => (c === source ? 'data:goc' : 'data:che'))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    fireEvent.change(screen.getByLabelText('Chọn hình để gửi'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+    const canvas = await screen.findByLabelText('Hình sắp gửi, kéo để che')
+    expect(screen.queryByRole('radiogroup', { name: 'Phần đã che' })).not.toBeInTheDocument()
+    Object.defineProperty(MouseEvent.prototype, 'isPrimary', { configurable: true, value: true })
+    fireEvent(canvas, new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }))
+    fireEvent(canvas, new MouseEvent('pointerup', { bubbles: true, clientX: 60, clientY: 30 }))
+    Reflect.deleteProperty(MouseEvent.prototype, 'isPrimary')
+    expect(await screen.findByRole('radio', { name: /^Che hẳn/ })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: /^Che, cho mở xem/ }))
+    await user.click(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' }))
+    expect(await screen.findByText('Cho mở phần che trong 7 ngày')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(posted(calls, T)[0]).toMatchObject({ image: 'data:che', original: 'data:goc' }))
+  })
+
+  it('mở phần che: sai mật khẩu thì báo, đúng thì hiện; chuyển cửa sổ thì che lại', async () => {
+    const reveal = `${T}/m-1/reveal`
+    const { calls } = mockApi(
+      routes({
+        [`GET ${T}`]: thread([msg(1, { revealUntilUtc: '2099-01-01T00:00:00Z' }), msg(2)]),
+        [`POST ${reveal}`]: (c) =>
+          (c.body as { password: string }).password === 'dung'
+            ? { image: 'data:image/png;base64,AAAA' }
+            : new Response(JSON.stringify({ title: 'Dữ liệu không hợp lệ.', errors: { password: ['Mật khẩu không đúng. Còn 4 lần thử.'] } }), {
+                status: 400,
+                headers: { 'content-type': 'application/problem+json' },
+              }),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    await user.click(await screen.findByRole('button', { name: /Mở phần che/ }))
+    const input = () => screen.getByLabelText('Mật khẩu đăng nhập của bạn')
+    await waitFor(() => expect(input()).toBeInTheDocument())
+    fireEvent.change(input(), { target: { value: 'sai' } })
+    await user.click(screen.getByRole('button', { name: 'Mở xem 30 giây' }))
+    expect(await screen.findByText('Mật khẩu không đúng. Còn 4 lần thử.')).toBeInTheDocument()
+    expect(input()).toHaveValue('')
+    fireEvent.change(input(), { target: { value: 'dung' } })
+    await user.click(screen.getByRole('button', { name: 'Mở xem 30 giây' }))
+    expect(await screen.findByRole('img', { name: 'Hình gốc' })).toBeInTheDocument()
+    expect(posted(calls, reveal)).toEqual([{ password: 'sai' }, { password: 'dung' }])
+    // Chuyển sang cửa sổ khác thì che lại ngay.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Hình gốc' })).not.toBeInTheDocument())
+    hidden.mockRestore()
+  })
+
+  it('từ chối file không phải hình', async () => {
+    await expect(imageFile.openImage(new File(['x'], 'a.pdf', { type: 'application/pdf' }))).rejects.toThrow('PNG, JPG')
+  })
+})
+
+describe('Nhóm và tùy chọn', () => {
+  it('tạo nhóm; người quản lý bớt người', async () => {
+    const group = conversation({ id: 'c-9', kind: 'Group', title: 'Nhóm thử', other: null, canManage: true })
+    let created = false
+    const { calls } = mockApi(
+      routes({
+        'GET /api/v1/chat/conversations': () => (created ? [group] : []),
+        'POST /api/v1/chat/groups': () => {
+          created = true
+          return { id: 'c-9' }
+        },
+        'GET /api/v1/chat/conversations/c-9/messages': thread([]),
+        'GET /api/v1/chat/conversations/c-9/members': [
+          { person: { ...nurse, id: 'u-bacsi', fullName: 'Bác sĩ Demo' }, isAdmin: true },
+          { person: nurse, isAdmin: false },
+        ],
+        'DELETE /api/v1/chat/groups/c-9/members/u-dd': () => noContent(),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/?chat=1')
+    await user.click(await screen.findByRole('button', { name: 'Tạo nhóm' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tên nhóm' }), { target: { value: ' Nhóm thử ' } })
+    await user.click(await screen.findByRole('button', { name: /Điều dưỡng Demo/ }))
+    await user.click(screen.getByRole('button', { name: 'Tạo nhóm (2 người)' }))
+    await waitFor(() => expect(posted(calls, '/api/v1/chat/groups')).toEqual([{ name: 'Nhóm thử', memberIds: ['u-dd'] }]))
+    await user.click(await screen.findByRole('button', { name: 'Thành viên' }))
+    await user.click(await screen.findByRole('button', { name: 'Bớt Điều dưỡng Demo' }))
+    await user.click(await screen.findByRole('button', { name: 'Bớt' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+
+  it('bật Không làm phiền, đổi câu trả lời nhanh', async () => {
+    const { calls } = mockApi(
+      routes({
+        'PUT /api/v1/chat/preferences/busy': { busyUntilUtc: '2099-01-01T00:00:00Z', quickReplies: ['Đã nhận'] },
+        'PUT /api/v1/chat/preferences/quick-replies': (c) => ({ busyUntilUtc: null, quickReplies: (c.body as { replies: string[] }).replies }),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/?chat=1')
+    await user.click(await screen.findByRole('button', { name: 'Không làm phiền, câu trả lời nhanh' }))
+    await user.click(await screen.findByRole('button', { name: '4 giờ' }))
+    expect(await screen.findByText(/Đang bật đến/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Câu trả lời nhanh 2'), { target: { value: 'Tới ngay' } })
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ hours: 4 }, { replies: ['Đã nhận', 'Tới ngay'] }]))
+  })
+})
+
+describe('Cấu hình Chat', () => {
+  it('bật, đặt số ngày và tên miền Teams', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings/chat': { enabled: false, retentionDays: 90, teamsDomain: null, allowReveal: false, updatedAtUtc: null },
+      'PUT /api/v1/settings/chat': (c) => ({ ...(c.body as object), updatedAtUtc: '2026-12-25T02:00:00Z' }),
+    })
+    const user = userEvent.setup()
+    renderApp('/quan-tri/cau-hinh')
+    await user.click(await screen.findByRole('switch', { name: 'Bật Chat nội bộ' }))
+    fireEvent.change(screen.getByLabelText('Tên miền email Teams'), { target: { value: 'benhvien.example' } })
+    const card = screen.getByLabelText('Tên miền email Teams').closest('.ant-card') as HTMLElement
+    await user.click(within(card).getByRole('button', { name: 'Lưu' }))
+    expect(await screen.findByText('Đã lưu: Chat nội bộ đang bật.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ enabled: true, retentionDays: 90, teamsDomain: 'benhvien.example', allowReveal: false })
+  })
+})

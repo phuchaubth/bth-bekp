@@ -100,6 +100,18 @@ public static class SettingKeys
     /// </summary>
     public const string AssessmentPediatricMonths = "OutpatientAssessments.PediatricMonths";
 
+    /// <summary>Chat nội bộ (quyết định 145): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
+    public const string ChatEnabled = "Chat.Enabled";
+
+    /// <summary>Số ngày lưu tin nhắn Chat nội bộ; chưa đặt là 90.</summary>
+    public const string ChatRetentionDays = "Chat.RetentionDays";
+
+    /// <summary>Tên miền email Teams của bệnh viện, cho nút "Mở Teams"; chưa đặt hoặc <c>-</c> là không có nút.</summary>
+    public const string ChatTeamsDomain = "Chat.TeamsDomain";
+
+    /// <summary>Chat nội bộ: cho người gửi chọn "Che, cho mở xem" (máy chủ giữ thêm hình gốc 7 ngày); chưa đặt là tắt.</summary>
+    public const string ChatAllowReveal = "Chat.AllowReveal";
+
     /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
@@ -221,7 +233,7 @@ public static class SettingKeys
         new HashSet<string>(
             [
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
-                DictationEnabled, AssessmentPediatricMonths,
+                DictationEnabled, AssessmentPediatricMonths, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 145,
+    icon: '💬',
+    title: 'Chat nội bộ',
+    items: [
+      'Nhắn tin riêng, theo nhóm hoặc theo khoa/phòng bằng nút Chat ở góc trên bên phải (khi bệnh viện đã bật).',
+      'Tin ưu tiên, câu trả lời nhanh, Không làm phiền; che thông tin trên hình trước khi gửi.',
+      'Không gửi tên, mã hay hình hồ sơ của người bệnh.',
+    ],
+  },
+  {
     id: 144,
     icon: '📢',
     title: 'Thông báo toàn hệ thống',

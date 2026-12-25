@@ -1305,7 +1305,7 @@ Trạng thái `status`: `Requested` (chờ nhận việc), `Drafting`, `InReview
 
 ## 6v. Thông báo đẩy về điện thoại (`/api/v1/push`, quyết định 98)
 
-Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hình). Mỗi người chỉ thấy, sửa, gỡ máy của chính mình. Loại thông báo `topics`: `critical` (kết quả nguy cấp, luôn có), `meetings` (phòng họp), `personnel` (nghỉ phép, làm thêm giờ, đổi trực), `work` (trình ký văn bản, việc sau họp). Nội dung thông báo không có tên, mã người bệnh, không có tên họp kín, không có trích yếu văn bản (chỉ mã TK-năm-số).
+Mọi tài khoản nhân viên đã đăng nhập (không phải kiosk, màn hình). Mỗi người chỉ thấy, sửa, gỡ máy của chính mình. Loại thông báo `topics`: `critical` (kết quả nguy cấp, luôn có), `meetings` (phòng họp), `personnel` (nghỉ phép, làm thêm giờ, đổi trực), `work` (trình ký văn bản, việc sau họp), `chat` (tin nhắn Chat nội bộ, quyết định 145). Nội dung thông báo không có tên, mã người bệnh, không có tên họp kín, không có trích yếu văn bản (chỉ mã TK-năm-số).
 
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
@@ -1424,6 +1424,33 @@ Audit: `OutpatientAssessments.Viewed`, `.Created`, `.Completed`, `.Reopened` (k�
 | DELETE | `/{id}` | `announcements.manage` | Xóa bản nháp; đã đăng → `422 announcements.published` |
 
 `kind`: `Update` hoặc `General`. `theme`: `blue`, `green`, `orange`, `red`, `purple`, `pink`. Mỗi phần tử `blocks` (tối đa 200): `{ type: "Paragraph" | "Heading" | "Bullet", align: "Left" | "Center", runs: [{ text, bold, italic, underline, color, size }] }` hoặc `{ type: "Image", align, imageId, width: "Small" | "Medium" | "Full" }`. `color`: `Red`, `Orange`, `Green`, `Blue`, `Purple`, `Pink`, `Gray`; `size`: `Small`, `Large`, `Huge`. Tổng chữ ≤ 10.000 ký tự, tối đa 10 hình. Tài khoản đơn vị gửi mẫu bị từ chối (`403 samples.unit_scope`).
+
+## 6z. Chat nội bộ (`/api/v1/chat`, quyết định 145)
+
+Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi mẫu, kiosk, màn hình bị từ chối. Chat đang tắt thì chỉ `GET /status` trả lời, còn lại bị từ chối với mã `chat.disabled`. Không phải thành viên cuộc trò chuyện → `404 chat.not_found`.
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/status` | `{ enabled, unread, priority, allowReveal }`: số tin chưa đọc, số tin ưu tiên chưa đọc, có cho mở phần che của hình không |
+| GET | `/people?search=` | Tìm nhân viên theo tên, khoa/phòng: `[{ id, fullName, title, departmentName, teamsEmail, canChat, busyUntilUtc }]` |
+| GET | `/conversations` | Cuộc trò chuyện của tôi và nhóm khoa/phòng |
+| POST | `/direct/{userId}` | Mở (tạo nếu chưa có) cuộc nhắn riêng → `{ id }` |
+| POST | `/groups` | `{ name, memberIds }`, tối đa 200 người → `{ id }` |
+| PUT | `/groups/{id}` | `{ name }`, người quản lý nhóm |
+| POST, DELETE | `/groups/{id}/members`, `/groups/{id}/members/{userId}` | Thêm `{ memberIds }`; bớt người, hoặc tự rời nhóm |
+| GET | `/conversations/{id}/members` | Thành viên |
+| GET | `/conversations/{id}/messages?take=&version=` | Tin mới nhất. `version` trùng phiên bản hiện tại → `messages: null`. Tin có `revealUntilUtc` khi còn mở được phần che. `readers[]` có `lastReadSequence`, `fromSequence` để đếm người đã đọc |
+| POST | `/conversations/{id}/messages` | `{ clientId, text?, image?, original?, priority }` → `204`. `original` là hình chưa che, chỉ nhận khi đã bật `allowReveal` (`422 chat.reveal_disabled`). Chữ ≤ 4.000 ký tự; hình PNG/JPG Base64 ≤ 1 MB nhận dạng từ nội dung. Trùng `clientId` thì không tạo tin thứ hai |
+| POST | `/conversations/{id}/messages/{messageId}/forward` | `{ clientId, targetId }`: người gọi phải thuộc cả hai cuộc |
+| POST | `/conversations/{id}/messages/{messageId}/recall` | Thu hồi tin của mình: xóa nội dung và hình |
+| POST | `/conversations/{id}/messages/{messageId}/reveal` | `{ password }` (mật khẩu của người gọi) → `{ image }` (data URL hình gốc). Sai → `400`; sai 5 lần → `422 chat.reveal_locked` trong 15 phút; hết hạn, đã thu hồi → `404` |
+| GET | `/conversations/{id}/messages/{messageId}/reveals` | Người gửi xem ai đã mở: `[{ fullName, count, lastAtUtc }]` |
+| POST | `/conversations/{id}/read` | `{ sequence }` |
+| GET | `/images/{id}` | Hình của tin, chỉ thành viên xem được tin đó |
+| GET | `/preferences` | `{ busyUntilUtc, quickReplies }` của tôi |
+| PUT | `/preferences/busy`, `/preferences/quick-replies` | `{ hours }` (1–24, `null` để tắt); `{ replies }` (tối đa 5 câu, `null` để dùng câu có sẵn) |
+
+Gửi và chuyển tiếp: tối đa 60 tin mỗi phút mỗi người (`429`). Cấu hình: `GET`, `PUT /api/v1/settings/chat` (`settings.manage`) `{ enabled, retentionDays, teamsDomain, allowReveal }`, `retentionDays` 7–365. Audit: `Chat.GroupCreated`, `.GroupRenamed`, `.MembersAdded`, `.MemberRemoved`, `.MemberLeft`, `.MessageRecalled`, `.ImageRevealed`, `.ImageRevealFailed`; không có nội dung tin.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

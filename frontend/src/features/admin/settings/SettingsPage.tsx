@@ -3,6 +3,7 @@ import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Row, Tag, Typ
 import { settingsApi, settingsKeys, useSystemSettings, type HospitalSettingsInput } from '../../../api/settings'
 import { PageHeader } from '../../../components/PageHeader'
 import { AssessmentSettingsCard } from './AssessmentSettingsCard'
+import { ChatSettingsCard } from './ChatSettingsCard'
 import { DictationSettingsCard } from './DictationSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
@@ -101,6 +102,7 @@ export function SettingsPage() {
         <Col xs={24} xl={12}>
           <EncounterSettingsCard />
           <DictationSettingsCard />
+          <ChatSettingsCard />
         </Col>
         <Col xs={24} xl={12}>
           <FormInheritanceCard />

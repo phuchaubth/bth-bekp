@@ -13,6 +13,7 @@ import { BORDER, SIDEBAR_BG, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissions'
 import { AnnouncementPopup } from '../../features/announcements/AnnouncementPopup'
+import { ChatLauncher } from '../../features/chat/ChatLauncher'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
@@ -195,6 +196,10 @@ export function AppLayout() {
             </Tooltip>
           )}
           {isDesktop && trail.length > 0 && <Breadcrumb aria-label="Vị trí" items={trailItems(trail, pathname, hasPermission(STAFF_ACCESS))} />}
+          {/* Quyết định 145: Chat nội bộ (quản trị bật mới có). */}
+          <div style={{ marginInlineStart: 'auto', flex: 'none' }}>
+            <ChatLauncher isDesktop={isDesktop} />
+          </div>
         </Header>
         {/* Quyết định 53: tài khoản có quyền bảo trì vẫn làm việc khi đang bảo trì, thấy dải báo này. */}
         <MaintenanceBanner />

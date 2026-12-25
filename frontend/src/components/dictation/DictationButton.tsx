@@ -146,6 +146,7 @@ export function DictationButton() {
       // Giữ con trỏ ở ô đang nhập khi bấm nút.
       onPointerDown={(event) => event.preventDefault()}
       onMouseDown={(event) => event.preventDefault()}
+      data-dictation-button=""
       style={{ position: 'fixed', right: 16, bottom: 16 + inset, zIndex: 1200 }}
     >
       <Tooltip title={reason ?? (listening ? 'Đang nghe… bấm để dừng' : 'Bấm rồi đọc tiếng Việt vào ô đang nhập')} placement="left">

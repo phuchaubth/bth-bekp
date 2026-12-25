@@ -2,6 +2,7 @@ using Consent.Application.Abstractions;
 using Consent.Domain.Announcements;
 using Consent.Domain.Attendance;
 using Consent.Domain.Auditing;
+using Consent.Domain.Chat;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.CriticalResults;
@@ -79,6 +80,21 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<AnnouncementRead> AnnouncementReads => Set<AnnouncementRead>();
 
     public DbSet<AnnouncementImage> AnnouncementImages => Set<AnnouncementImage>();
+
+    /// <summary>Chat nội bộ (quyết định 145).</summary>
+    public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+
+    public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
+
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    public DbSet<ChatImage> ChatImages => Set<ChatImage>();
+
+    public DbSet<ChatImageOriginal> ChatImageOriginals => Set<ChatImageOriginal>();
+
+    public DbSet<ChatImageReveal> ChatImageReveals => Set<ChatImageReveal>();
+
+    public DbSet<ChatPreference> ChatPreferences => Set<ChatPreference>();
 
     public DbSet<QcMeter> QcMeters => Set<QcMeter>();
 
@@ -294,6 +310,7 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
         ConsentSignatureConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         UserConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
         OutpatientAssessmentConfiguration.ConfigureEncryption(modelBuilder, encryptedBytes);
+        ChatConfiguration.ConfigureEncryption(modelBuilder, encrypted, encryptedBytes);
         modelBuilder.HasSequence<long>(ConsentFormNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(CriticalResultNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);
         modelBuilder.HasSequence<long>(AssetNumberGenerator.SequenceName).StartsAt(1).IncrementsBy(1);

@@ -8,7 +8,7 @@
 
 ## Mục lục
 
-1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện
+1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện, [Chat nội bộ](#chat)
 2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
@@ -323,6 +323,7 @@ Phần mềm gửi thông báo về điện thoại, máy tính của bạn kể
 | **Phòng họp** | Lời mời họp, đổi giờ, hủy họp; đặt phòng chờ duyệt (Phòng HCQT), kết quả duyệt, thu hồi phòng; biên bản chờ duyệt, cần sửa, đã duyệt |
 | **Nghỉ phép, làm thêm giờ, đổi trực** | Đơn chờ bạn duyệt; kết quả duyệt đơn của bạn; đề nghị đổi trực gửi tới bạn |
 | **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp |
+| **Tin nhắn Chat nội bộ** | Tin mới (chỉ báo khi chưa có tin nào chờ đọc trong cuộc trò chuyện đó) và tin ưu tiên. Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
 
 Thông báo **không có tên, mã người bệnh**; họp kín không hiện tên cuộc họp; trình ký chỉ ghi mã hồ sơ (TK-năm-số). Bạn tự thao tác thì không nhận thông báo của chính thao tác đó.
 
@@ -395,6 +396,52 @@ Lưu ý:
 - Việc nhận giọng nói do **trình duyệt** làm, thường qua dịch vụ của hãng trình duyệt (Google, Apple, Microsoft), nên máy cần Internet. Phần mềm không ghi âm, không lưu âm thanh. **Hạn chế đọc họ tên, mã người bệnh**; các thông tin đó nên gõ tay hoặc lấy từ HIS.
 - Không thấy nút micro ở ô nào cả: quản trị chưa bật, hoặc vừa bật thì tải lại trang.
 - Trên điện thoại, nút micro của **bàn phím** vẫn dùng được như trước, không phụ thuộc chức năng này.
+
+<a id="chat"></a>
+
+### 1.12. Chat nội bộ
+
+Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Chat** hiện ở góc trên bên phải mọi trang, kèm số tin chưa đọc (quyết định 145). Chỉ nhân viên bệnh viện dùng được; tài khoản đơn vị gửi mẫu, kiosk và màn hình treo không có.
+
+> **Không gửi tên, mã hay hình hồ sơ của người bệnh.** Việc khẩn cấp thì gọi điện; kết quả nguy cấp vẫn báo theo quy trình ở mục Kết quả nguy cấp. Chat không thay thế hai việc này.
+
+**Nhắn tin.** Bấm **Chat**, chọn cuộc trò chuyện có sẵn, hoặc bấm **Nhắn tin mới** rồi tìm theo tên hay khoa/phòng. Gõ tin, bấm **Gửi** (trên máy tính: Enter để gửi, Shift+Enter để xuống dòng). Tin mới tự hiện, không cần tải lại trang.
+
+- **Trả lời nhanh:** bấm một câu có sẵn phía trên ô nhập là gửi ngay.
+- **Tin ưu tiên:** bấm nút **!** rồi gửi. Tin có viền đỏ, đứng đầu danh sách của người nhận, chuông nhắc lại mỗi 2 phút trong 20 phút tới khi đọc. Chỉ dùng khi thật cần. Điện thoại chỉ kêu khi người nhận đã bật thông báo (mục 1.9) và đang có mạng.
+- **Đã xem:** nhắn riêng thì ghi *Đã xem*; trong nhóm thì ghi số người đã đọc, ví dụ *2/5 đã đọc*, bấm vào để xem tên.
+- **Chuyển tiếp:** gửi lại tin cho người hoặc nhóm khác. Người nhận thấy chữ *Tin chuyển tiếp*, không thấy ai viết tin gốc.
+- **Thu hồi:** xóa hẳn tin của mình, kể cả hình. Người đã đọc trước đó thì đã biết nội dung.
+- **Mở Teams:** nút này hiện cạnh tên người có email Teams của bệnh viện, dùng khi cần gọi hoặc gửi file.
+
+<img src="huong-dan-su-dung/chat-01-tin.png" alt="Cuộc trò chuyện trên điện thoại, có tin ưu tiên" width="300">
+
+*Hình 1.14. Cuộc trò chuyện trên điện thoại (giả lập): tin ưu tiên viền đỏ, các câu trả lời nhanh ở phía dưới.*
+
+**Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
+
+1. Kéo ngón tay hoặc chuột trên hình để che kín tên, ngày sinh, mã, số giấy tờ, mã vạch, khuôn mặt.
+2. Che nhầm thì bấm **Bỏ chỗ che vừa vẽ** hoặc **Bỏ che hết**.
+3. Bấm **Đã kiểm tra, dùng hình này**, rồi bấm **Gửi**.
+
+Chỗ che là màu đen đặc nằm luôn trong hình. Với kiểu che thông thường (**Che hẳn**), hình gốc không rời khỏi máy của bạn. Vị trí và giờ chụp lưu kèm trong hình cũng được bỏ. Phần mềm **không tự nhận ra** thông tin người bệnh: bạn phải tự xem kỹ.
+
+![Che thông tin trên hình trước khi gửi](huong-dan-su-dung/chat-02-che-hinh.png)
+
+*Hình 1.15. Che thông tin trước khi gửi (phiếu giả lập).*
+
+**Cho mở phần che.** Chỉ có khi quản trị đã cho phép. Che xong, chọn một trong hai:
+
+- **Che hẳn** (chọn sẵn): không ai mở lại được.
+- **Che, cho mở xem**: hình gốc được lưu mã hóa trên máy chủ 7 ngày, sau đó tự xóa. Chỉ chọn khi người nhận thật sự cần thông tin đó.
+
+Người nhận bấm **Mở phần che**, nhập **mật khẩu đăng nhập của chính mình**. Hình hiện 30 giây, có tên người xem chìm trên hình, rồi tự che lại; chuyển sang cửa sổ khác thì che lại ngay. Nhập sai 5 lần thì 15 phút sau mới thử lại được, tài khoản không bị khóa. Mỗi lần mở đều ghi nhật ký; người gửi bấm **Ai đã mở** để xem. Thu hồi tin thì hình gốc cũng bị xóa. Chuyển tiếp chỉ gửi hình đã che. Phần mềm không ngăn được việc chụp màn hình: không chụp, không gửi lại hình đã mở.
+
+**Nhóm.** Mỗi khoa/phòng có sẵn một nhóm, gồm những người đang thuộc khoa/phòng đó; người mới về khoa xem được tin còn lưu. Bấm **Tạo nhóm** để lập nhóm riêng (tối đa 200 người). Người tạo nhóm đổi tên, thêm, bớt người ở nút **Thành viên**; ai cũng tự rời nhóm được. Người vào nhóm riêng sau thì không xem được tin trước đó.
+
+**Không làm phiền.** Trong danh sách, bấm nút bánh răng rồi chọn 1, 4, 8 hoặc 24 giờ. Điện thoại không báo tin thường, đồng nghiệp thấy bạn đang bận trước khi nhắn. **Tin ưu tiên vẫn báo.** Cũng ở đây, bạn đổi được 5 câu trả lời nhanh của mình.
+
+**Lưu trữ.** Tin tự xóa sau số ngày quản trị đặt (mặc định 90 ngày). Chỉ người trong cuộc trò chuyện xem được; phần mềm không có màn hình để quản trị đọc tin của người khác.
 
 ---
 
@@ -1511,6 +1558,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 *Hình 8.8. **Khung chữ ký** (chưa có khung) và **Kiosk người bệnh tự làm phiếu** với ba mẫu theo thứ tự làm.*
 
 **Gắn phiếu với lượt tiếp nhận (HIS).** Bật công tắc **Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu**: người ký hoàn tất phải chọn lượt tiếp nhận (mục 2.11). Có hiệu lực ngay, không cần khởi động lại.
+
+**Chat nội bộ.** Công tắc **Bật Chat nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Chat** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Chat thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. Cách dùng: mục [Chat nội bộ](#chat).
 
 **Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 
