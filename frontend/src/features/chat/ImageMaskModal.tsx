@@ -1,15 +1,9 @@
 import { UndoOutlined } from '@ant-design/icons'
-import { App, Button, Flex, Modal, Radio, Typography } from 'antd'
+import { Alert, App, Button, Flex, Modal, Radio, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { errorMessage } from '../../utils/formErrors'
 import { encodeCanvas } from '../announcements/imageFile'
-
-interface Box {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import type { Box } from './privateText'
 
 /** Hình đã che và, khi người gửi cho mở phần che, hình gốc. */
 export interface MaskedImage {
@@ -20,12 +14,21 @@ export interface MaskedImage {
 /** Gửi hai hình trong một yêu cầu (máy chủ nhận tối đa 2 MB, Base64 dài thêm một phần ba) nên mỗi hình nhỏ hơn. */
 const PAIR_BYTES = 700 * 1024
 
-/** Chạm nhẹ thì không tính là che. */
+/** Chạm nhẹ thì không tính là che: chạm vào chỗ đã che là bỏ che chỗ đó. */
 const MIN_SIDE = 4
+
+/** Điểm có nằm trong chỗ che không, kể cả chỗ che nằm nghiêng. */
+function covers(box: Box, p: { x: number; y: number }): boolean {
+  const dx = p.x - box.x - box.width / 2
+  const dy = p.y - box.y - box.height / 2
+  const [c, s] = [Math.cos(box.angle ?? 0), Math.sin(box.angle ?? 0)]
+  return Math.abs(dx * c + dy * s) <= box.width / 2 && Math.abs(dy * c - dx * s) <= box.height / 2
+}
 
 /**
  * Bắt buộc xem lại hình trước khi gửi (quyết định 145): kéo để che kín tên, mã, mặt người bệnh. Vùng che là màu đặc vẽ thẳng vào hình
- * (không làm nhòe vì chữ nhòe có khi khôi phục được). Mặc định "Che hẳn": máy chủ chỉ nhận hình đã che. Quản trị đã cho phép và người gửi
+ * (không làm nhòe vì chữ nhòe có khi khôi phục được). Máy của người gửi tự tìm và che sẵn chỗ giống thông tin người bệnh (quyết định 153);
+ * chỉ là gợi ý, người gửi vẫn phải xem lại rồi bấm xác nhận. Mặc định "Che hẳn": máy chủ chỉ nhận hình đã che. Quản trị đã cho phép và người gửi
  * chọn "Che, cho mở xem" thì mới gửi kèm hình gốc.
  */
 export function ImageMaskModal({
@@ -40,12 +43,34 @@ export function ImageMaskModal({
   onCancel: () => void
 }) {
   const { message } = App.useApp()
-  const canvas = useRef<HTMLCanvasElement>(null)
+  // Hộp thoại dựng khung hình sau lần chạy effect đầu tiên: giữ bằng state để có khung là vẽ ngay, không đợi tới lúc kéo.
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
   const [boxes, setBoxes] = useState<Box[]>([])
   const [drawing, setDrawing] = useState<Box | null>(null)
   const [reveal, setReveal] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** Kết quả tự tìm: null là đang tìm. */
+  const [search, setSearch] = useState<{ count: number; complete: boolean } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    let stop: () => void = () => {}
+    const stopped = new Promise<void>((resolve) => (stop = resolve))
+    // Bộ đọc chữ chỉ tải khi có hình cần xem lại.
+    import('./findPrivate')
+      .then(({ findPrivate }) => findPrivate(source, stopped))
+      .catch(() => ({ boxes: [], complete: false }))
+      .then(({ boxes: found, complete }) => {
+        if (!active) return
+        setBoxes((all) => [...found, ...all])
+        setSearch({ count: found.length, complete })
+      })
+    return () => {
+      active = false
+      stop()
+    }
+  }, [source])
 
   const paint = useCallback(
     (target: HTMLCanvasElement, areas: Box[]) => {
@@ -53,13 +78,23 @@ export function ImageMaskModal({
       if (!context) return
       context.drawImage(source, 0, 0)
       context.fillStyle = '#000'
-      for (const box of areas) context.fillRect(box.x, box.y, box.width, box.height)
+      for (const box of areas) {
+        if (!box.angle) {
+          context.fillRect(box.x, box.y, box.width, box.height)
+          continue
+        }
+        context.save()
+        context.translate(box.x + box.width / 2, box.y + box.height / 2)
+        context.rotate(box.angle)
+        context.fillRect(-box.width / 2, -box.height / 2, box.width, box.height)
+        context.restore()
+      }
     },
     [source],
   )
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, drawing ? [...boxes, drawing] : boxes)
-  }, [paint, boxes, drawing])
+    if (canvas) paint(canvas, drawing ? [...boxes, drawing] : boxes)
+  }, [canvas, paint, boxes, drawing])
 
   /** Vị trí con trỏ theo điểm ảnh của hình, không ra ngoài hình. */
   const at = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -77,10 +112,13 @@ export function ImageMaskModal({
     return { x, y, width: Math.ceil(Math.max(s.x, p.x)) - x, height: Math.ceil(Math.max(s.y, p.y)) - y }
   }
   const finish = (e: PointerEvent<HTMLCanvasElement>) => {
-    const box = boxTo(at(e))
+    const point = at(e)
+    const box = boxTo(point)
     start.current = null
     setDrawing(null)
-    if (box && box.width >= MIN_SIDE && box.height >= MIN_SIDE) setBoxes((all) => [...all, box])
+    if (!box) return
+    if (box.width >= MIN_SIDE && box.height >= MIN_SIDE) setBoxes((all) => [...all, box])
+    else if (box.width < MIN_SIDE && box.height < MIN_SIDE) setBoxes((all) => all.filter((b) => !covers(b, point)))
   }
 
   const done = async () => {
@@ -113,14 +151,32 @@ export function ImageMaskModal({
       cancelText="Bỏ hình này"
       okText="Đã kiểm tra, dùng hình này"
       confirmLoading={saving}
+      okButtonProps={{ disabled: search === null }}
       onOk={() => void done()}
     >
       <Typography.Paragraph>
         Kéo trên hình để che kín <strong>tên, ngày sinh, mã, số giấy tờ, mã vạch, khuôn mặt</strong> của người bệnh.
       </Typography.Paragraph>
+      <Alert
+        style={{ marginBottom: 12 }}
+        showIcon
+        type={search ? 'warning' : 'info'}
+        role="status"
+        title={
+          search === null
+            ? 'Máy đang tìm chỗ cần che, có thể mất tới 25 giây. Trong lúc chờ, bạn vẫn che bằng tay được.'
+            : `${
+                !search.complete
+                  ? 'Máy chưa tìm xong.'
+                  : search.count > 0
+                    ? `Máy đã che sẵn ${search.count} chỗ.`
+                    : 'Máy không nhận ra chỗ nào.'
+              } Máy có thể bỏ sót, nhất là chữ viết tay, khuôn mặt, mã vạch: xem kỹ cả hình và che thêm.`
+        }
+      />
       <div className="chat-mask">
         <canvas
-          ref={canvas}
+          ref={setCanvas}
           width={source.width}
           height={source.height}
           aria-label="Hình sắp gửi, kéo để che"
@@ -146,7 +202,7 @@ export function ImageMaskModal({
         <Button disabled={boxes.length === 0} onClick={() => setBoxes([])}>
           Bỏ che hết
         </Button>
-        <Typography.Text type="secondary">Đã che {boxes.length} chỗ</Typography.Text>
+        <Typography.Text type="secondary">Đã che {boxes.length} chỗ. Chạm vào chỗ đã che để bỏ che chỗ đó.</Typography.Text>
       </Flex>
       {allowReveal && boxes.length > 0 && (
         <Radio.Group

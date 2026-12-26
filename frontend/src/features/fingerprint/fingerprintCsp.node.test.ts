@@ -7,7 +7,8 @@ import { FINGERPRINT_HELPER_ORIGIN } from './fingerprintOrigin'
 // CSP của trang web nằm ở hai nơi phải giống hệt nhau (nginx trong Docker, web.config khi IIS phục vụ). Kiosk Windows gọi chương
 // trình điểm chỉ trên chính máy kiosk (quyết định 130), nên connect-src thêm đúng địa chỉ đó; thiếu thì kiosk chỉ ký tay.
 const here = dirname(fileURLToPath(import.meta.url))
-const NGINX = readFileSync(join(here, '../../../nginx.conf'), 'utf8')
+// Bỏ thư mục nhan-chu (quyết định 153): CSP riêng, kiểm ở plugins/textReader.test.ts.
+const NGINX = readFileSync(join(here, '../../../nginx.conf'), 'utf8').replace(/location \/nhan-chu\/ \{[^}]*\}/, '')
 const IIS = readFileSync(join(here, '../../../../deploy/iis/web.frontend.config'), 'utf8')
 
 /** Giá trị CSP duy nhất trong tệp. */

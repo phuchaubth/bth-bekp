@@ -114,6 +114,8 @@ jobs:
           mkdir -p "$OUT/ConsentWeb"
           cp -r dist/. "$OUT/ConsentWeb/"
           cp ../deploy/iis/web.frontend.config "$OUT/ConsentWeb/web.config"
+          # Quyết định 153: thư mục bộ đọc chữ trong hình có Content-Security-Policy riêng.
+          cp ../deploy/iis/web.nhan-chu.config "$OUT/ConsentWeb/nhan-chu/web.config"
 
       - name: Script SQL, script cài đặt và thông tin phiên bản
         run: |

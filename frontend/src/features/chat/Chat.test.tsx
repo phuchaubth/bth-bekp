@@ -43,6 +43,13 @@ const openThread = async (user: ReturnType<typeof userEvent.setup>, title = nurs
   return screen.findByRole('textbox', { name: 'Nhập tin nhắn' })
 }
 
+/** Bộ đọc chữ cần trình duyệt thật: ở đây chỉ kiểm giao diện dùng kết quả của nó. */
+const findPrivate = vi.hoisted(() => vi.fn())
+vi.mock('./findPrivate', () => ({ findPrivate }))
+beforeEach(() => {
+  findPrivate.mockReset().mockResolvedValue({ boxes: [], complete: true })
+})
+
 const openThreadFromList = async () => {
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(nurse.fullName) }))
 }
@@ -193,7 +200,7 @@ describe('Che hình trước khi gửi', () => {
       let entry = drawn.find((d) => d.canvas === this)
       if (!entry) drawn.push((entry = { canvas: this, ops: [] }))
       const { ops } = entry
-      return { drawImage: () => ops.push(['image']), fillRect: (...a: number[]) => ops.push(a) } as never
+      return { drawImage: () => ops.push(['image']), fillRect: (...a: number[]) => ops.push(a), save: () => {}, restore: () => {}, translate: () => {}, rotate: () => {} } as never
     } as never)
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 50 } as DOMRect)
   })
@@ -219,9 +226,10 @@ describe('Che hình trước khi gửi', () => {
     drag(40, 30, 10, 10)
     drag(5, 5, 5, 5)
     drag(60, 10, 500, 20)
-    expect(await screen.findByText('Đã che 2 chỗ')).toBeInTheDocument()
+    expect(await screen.findByText(/^Đã che 2 chỗ/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Bỏ chỗ che vừa vẽ/ }))
     expect(posted(calls, T)).toHaveLength(0)
+    await screen.findByText(/Máy có thể bỏ sót/)
     await user.click(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' }))
     expect(await screen.findByAltText('Hình sắp gửi')).toBeInTheDocument()
     const output = drawn.find((d) => d.canvas === encode.mock.calls[0][0])!
@@ -229,6 +237,65 @@ describe('Che hình trước khi gửi', () => {
     await user.click(screen.getByRole('button', { name: /Gửi$/ }))
     await waitFor(() => expect(posted(calls, T)[0]).toMatchObject({ text: null, image: 'data:image/jpeg;base64,AAAA', original: null }))
     Reflect.deleteProperty(MouseEvent.prototype, 'isPrimary')
+  })
+
+  it('hình hiện ngay khi mở, chưa cần kéo', async () => {
+    findPrivate.mockReturnValue(new Promise(() => {}))
+    mockApi(routes())
+    vi.spyOn(imageFile, 'openImage').mockResolvedValue(document.createElement('canvas'))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    fireEvent.change(screen.getByLabelText('Chọn hình để gửi'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+    const canvas = await screen.findByLabelText('Hình sắp gửi, kéo để che')
+    await waitFor(() => expect(drawn.find((d) => d.canvas === canvas)?.ops).toEqual([['image']]))
+  })
+
+  it('máy che sẵn chỗ tìm được; chờ tìm xong mới dùng được hình, chạm vào chỗ che để bỏ', async () => {
+    let finish: (r: unknown) => void = () => {}
+    findPrivate.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    mockApi(routes())
+    const source = document.createElement('canvas')
+    source.width = 200
+    source.height = 100
+    vi.spyOn(imageFile, 'openImage').mockResolvedValue(source)
+    const encode = vi.spyOn(imageFile, 'encodeCanvas').mockResolvedValue('data:image/jpeg;base64,AAAA')
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    fireEvent.change(screen.getByLabelText('Chọn hình để gửi'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+    const canvas = await screen.findByLabelText('Hình sắp gửi, kéo để che')
+    expect(screen.getByText(/Máy đang tìm chỗ cần che/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' })).toBeDisabled()
+    finish({ boxes: [{ x: 10, y: 10, width: 60, height: 20 }, { x: 100, y: 50, width: 80, height: 20, angle: Math.PI / 2 }], complete: true })
+    expect(await screen.findByText(/Máy đã che sẵn 2 chỗ\. Máy có thể bỏ sót/)).toBeInTheDocument()
+    Object.defineProperty(MouseEvent.prototype, 'isPrimary', { configurable: true, value: true })
+    const tap = (x: number, y: number) => {
+      fireEvent(canvas, new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }))
+      fireEvent(canvas, new MouseEvent('pointerup', { bubbles: true, clientX: x, clientY: y }))
+    }
+    // Khung hiện nhỏ bằng nửa hình. Chỗ thứ hai nằm nghiêng 90 độ: cao 80, rộng 20 quanh điểm (140, 60).
+    tap(55, 30)
+    expect(screen.getByText(/^Đã che 2 chỗ/)).toBeInTheDocument()
+    tap(70, 45)
+    expect(screen.getByText(/^Đã che 1 chỗ/)).toBeInTheDocument()
+    Reflect.deleteProperty(MouseEvent.prototype, 'isPrimary')
+    await screen.findByText(/Máy có thể bỏ sót/)
+    await user.click(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' }))
+    expect(await screen.findByAltText('Hình sắp gửi')).toBeInTheDocument()
+    expect(drawn.find((d) => d.canvas === encode.mock.calls[0][0])!.ops).toEqual([['image'], [10, 10, 60, 20]])
+  })
+
+  it('máy không đọc được hình thì báo, vẫn tự che và gửi được', async () => {
+    findPrivate.mockRejectedValue(new Error('không chạy được'))
+    mockApi(routes())
+    vi.spyOn(imageFile, 'openImage').mockResolvedValue(document.createElement('canvas'))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    fireEvent.change(screen.getByLabelText('Chọn hình để gửi'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+    expect(await screen.findByText(/Máy chưa tìm xong\. Máy có thể bỏ sót/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' })).toBeEnabled()
   })
 
   it('quản trị đã cho phép: chọn "Che, cho mở xem" thì gửi kèm hình gốc', async () => {
@@ -248,6 +315,7 @@ describe('Che hình trước khi gửi', () => {
     Reflect.deleteProperty(MouseEvent.prototype, 'isPrimary')
     expect(await screen.findByRole('radio', { name: /^Che hẳn/ })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: /^Che, cho mở xem/ }))
+    await screen.findByText(/Máy có thể bỏ sót/)
     await user.click(screen.getByRole('button', { name: 'Đã kiểm tra, dùng hình này' }))
     expect(await screen.findByText('Cho mở phần che trong 7 ngày')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Gửi$/ }))

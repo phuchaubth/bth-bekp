@@ -427,11 +427,14 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 
 **Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
 
-1. Kéo ngón tay hoặc chuột trên hình để che kín tên, ngày sinh, mã, số giấy tờ, mã vạch, khuôn mặt.
-2. Che nhầm thì bấm **Bỏ chỗ che vừa vẽ** hoặc **Bỏ che hết**.
-3. Bấm **Đã kiểm tra, dùng hình này**, rồi bấm **Gửi**.
+1. Máy tự tìm và **che sẵn** những chỗ giống tên, ngày sinh, mã, số giấy tờ, địa chỉ, số điện thoại. Thường mất vài giây, lâu nhất 25 giây.
+2. **Xem kỹ cả hình.** Còn sót thì kéo ngón tay hoặc chuột trên hình để che thêm.
+3. Máy che nhầm thì chạm (bấm) vào chỗ đó để bỏ che. Có thể bấm **Bỏ chỗ che vừa vẽ** hoặc **Bỏ che hết**.
+4. Bấm **Đã kiểm tra, dùng hình này**, rồi bấm **Gửi**.
 
-Chỗ che là màu đen đặc nằm luôn trong hình. Với kiểu che thông thường (**Che hẳn**), hình gốc không rời khỏi máy của bạn. Vị trí và giờ chụp lưu kèm trong hình cũng được bỏ. Phần mềm **không tự nhận ra** thông tin người bệnh: bạn phải tự xem kỹ.
+Chỗ che là màu đen đặc nằm luôn trong hình. Với kiểu che thông thường (**Che hẳn**), hình gốc không rời khỏi máy của bạn. Vị trí và giờ chụp lưu kèm trong hình cũng được bỏ. Việc tìm chỗ cần che làm ngay trên máy của bạn, hình không gửi đi đâu để tìm.
+
+**Máy có thể bỏ sót**, nhất là hình mờ, tối, chụp nghiêng. Máy **không nhận ra chữ viết tay, khuôn mặt, mã vạch, mã QR**: những chỗ này bạn phải tự che.
 
 ![Che thông tin trên hình trước khi gửi](huong-dan-su-dung/chat-02-che-hinh.png)
 

@@ -2063,6 +2063,15 @@ Có migration `AddChatDutyAndEmergency`: thêm bảng `ChatEmergencyTeams`, `Cha
 - **Kiểm tra ở UAT:** duyệt một lịch trực thử có hai người trực hôm nay; tài khoản thứ ba gửi tin ưu tiên cho một người, không mở tin; sau khoảng 5 phút người kia nhận bản chuyển. Lập một nhóm cấp cứu thử, bấm gọi, các máy trong nhóm kêu.
 - **Quay về bản trước:** bản cũ không dùng các bảng, cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.72. Tự che thông tin trong hình gửi ở Trao đổi nội bộ (quyết định 153)
+
+Không có migration, không có cấu hình mới; máy chủ API không đổi. Giao diện có thêm thư mục `nhan-chu` (khoảng 5,5 MB): bộ đọc chữ chạy trên trình duyệt của người gửi, máy chủ chỉ phát file.
+
+- **`web.config` riêng:** `ConsentWeb\nhan-chu\web.config` cho phép bộ đọc chữ chạy WebAssembly trong luồng riêng của nó. `cap-nhat-moi-truong.ps1` chép file này mỗi lần cài; `web.config` chính vẫn giữ nguyên như trước. Cài bằng tay thì chép cả file này.
+- **Có proxy đứng trước IIS** mà proxy tự đặt `Content-Security-Policy`: chừa đường dẫn `/nhan-chu/`.
+- **Kiểm tra:** mở `https://<địa chỉ>/nhan-chu/worker.min.js` thấy nội dung file; gửi thử một hình phiếu giả lập, máy báo *Máy đã che sẵn … chỗ*.
+- **Luôn báo "Máy chưa tìm xong":** xem hai mục trên. Người dùng vẫn tự che và gửi được.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

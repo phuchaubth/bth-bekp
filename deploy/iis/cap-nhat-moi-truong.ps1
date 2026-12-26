@@ -578,6 +578,9 @@ function Invoke-CapNhat {
         # Giao diện chỉ dừng trong lúc chép file giao diện (vài giây).
         Stop-PoolCho $cfg.PoolWeb
         Copy-ThuMuc (Join-Path $giaiNen 'ConsentWeb') $thuMucWeb @('web.config')
+        # Quyết định 153: robocopy bỏ qua mọi web.config, kể cả của thư mục nhan-chu (Content-Security-Policy riêng của bộ đọc chữ).
+        $cauHinhNhanChu = Join-Path $giaiNen 'ConsentWeb\nhan-chu\web.config'
+        if (Test-Path -LiteralPath $cauHinhNhanChu) { Copy-Item -LiteralPath $cauHinhNhanChu -Destination (Join-Path $thuMucWeb 'nhan-chu\web.config') -Force }
         if (Copy-WebConfigLanDau (Join-Path $giaiNen 'ConsentWeb') $thuMucWeb $cfg.CongApi $cfg.MoiTruongAsp) {
             Write-Host "Cài lần đầu: đã chép web.config mẫu vào $thuMucWeb (chuyển tiếp /api tới cổng $($cfg.CongApi))"
         }

@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 153,
+    icon: '🖼️',
+    title: 'Gửi hình: máy che sẵn thông tin người bệnh',
+    items: [
+      'Chọn hình ở Trao đổi nội bộ, máy tự che sẵn tên, ngày sinh, mã, số giấy tờ nhận ra được.',
+      'Máy có thể bỏ sót, và không nhận ra chữ viết tay, khuôn mặt, mã vạch: xem kỹ cả hình, che thêm rồi mới gửi.',
+      'Sửa lỗi hình không hiện ngay, phải kéo mới thấy.',
+    ],
+  },
+  {
     id: 152,
     icon: '🚨',
     title: 'Trao đổi nội bộ: người đang trực, nhóm cấp cứu',
