@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 155,
+    icon: '🗂️',
+    title: 'Tài khoản HIS xếp dạng cây thư mục',
+    items: [
+      'Danh sách tài khoản xếp theo khoa/phòng, bảng quyền xếp theo phân hệ. Bấm thư mục để mở.',
+      'Khi tìm, các thư mục có kết quả tự mở.',
+    ],
+  },
+  {
     id: 154,
     icon: '💬',
     title: 'Trả lời một tin, tìm tin cũ, báo có bản mới',

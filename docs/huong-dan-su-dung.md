@@ -1748,9 +1748,10 @@ Hiện một hộp thông báo cho **mọi nhân viên đang dùng phần mềm*
 
 Xem tài khoản nào đang có trên HIS và mỗi tài khoản được làm gì (quyết định 149). Bấm **Quản trị → Tài khoản HIS**. Trang này **chỉ xem**: muốn khóa tài khoản hay đổi quyền thì làm trên HIS.
 
-1. Tìm theo tên tài khoản, họ tên, mã nhân viên hoặc khoa/phòng. Chọn **Đang dùng** hay **Đã khóa** nếu HIS có trạng thái.
-2. Bấm tên tài khoản. Phần mềm hỏi HIS, có thể mất nửa phút, rồi hiện từng nhóm quyền ở một thẻ (ví dụ màn hình, báo cáo, danh mục, khoa phòng, kho). Số trong ngoặc là số dòng.
-3. Gõ vào ô **Tìm trong tất cả các bảng quyền** để xem tài khoản có quyền đó không; số trên mỗi thẻ đổi theo.
+1. Tài khoản xếp trong thư mục theo **khoa/phòng**, số trong ngoặc là số tài khoản. Bấm một khoa/phòng để mở, bấm lần nữa để đóng. Tài khoản HIS chưa ghi khoa nằm ở thư mục cuối.
+2. Tìm theo tên tài khoản, họ tên, mã nhân viên hoặc khoa/phòng: thư mục có kết quả tự mở. Chọn **Đang dùng** hay **Đã khóa** nếu HIS có trạng thái.
+3. Bấm tên tài khoản. Phần mềm hỏi HIS, có thể mất nửa phút, rồi hiện từng nhóm quyền ở một thẻ (ví dụ màn hình, báo cáo, danh mục, khoa phòng, kho). Số trong ngoặc là số dòng. Quyền xếp trong thư mục theo **phân hệ**; bấm một màn hình để xem các nút bên trong (Lưu, Thêm…). Bảng không có phân hệ thì hiện dạng danh sách.
+4. Gõ vào ô **Tìm trong tất cả các bảng quyền** để xem tài khoản có quyền đó không; số trên mỗi thẻ đổi theo.
 
 - Mỗi lần xem quyền được ghi vào **Nhật ký hệ thống**: ai xem, xem tài khoản nào, lúc nào.
 - Cột mật khẩu của HIS không bao giờ được đọc ra.

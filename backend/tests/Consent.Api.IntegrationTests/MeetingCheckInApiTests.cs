@@ -200,7 +200,12 @@ public sealed class MeetingCheckInApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.True(current.GetProperty("hidden").GetBoolean());
         Assert.True(current.GetProperty("open").GetBoolean());
         Assert.Equal(4, current.GetProperty("expected").GetInt32());
-        Assert.Equal("Họp kín", live.GetProperty("today").EnumerateArray().Single().GetProperty("title").GetString());
+        // Danh sách chỉ có cuộc họp của hôm nay (giờ Việt Nam): test chạy sau 23:50 thì cuộc họp đã sang ngày hôm sau.
+        var vietnam = TimeSpan.FromHours(7);
+        var startsToday = start.ToOffset(vietnam).Date == start.AddMinutes(-10).ToOffset(vietnam).Date;
+        Assert.Equal(
+            startsToday ? ["Họp kín"] : Array.Empty<string?>(),
+            live.GetProperty("today").EnumerateArray().Select(m => m.GetProperty("title").GetString()));
         var step = current.GetProperty("step").GetInt64();
         var code = current.GetProperty("code").GetString()!;
         Assert.Equal(Hmac(MeetingQr.MeetingPayload(Guid.Parse(meetingId), step, 0)), code);

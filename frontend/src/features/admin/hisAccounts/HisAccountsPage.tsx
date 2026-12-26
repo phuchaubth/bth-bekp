@@ -1,11 +1,12 @@
 import { ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Drawer, Empty, Flex, Input, Segmented, Spin, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, Button, Card, Drawer, Empty, Flex, Input, Segmented, Spin, Table, Tabs, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { useHisAccountPermissions, useHisAccounts, type HisAccount, type HisPermissionTable } from '../../../api/hisAccounts'
 import { PageHeader } from '../../../components/PageHeader'
 import { errorMessage } from '../../../utils/formErrors'
 import { normalizeForSearch } from '../../../utils/text'
-import { matchingRows, viewOf } from './permissionTable'
+import { foldersOf, matchingRows, permissionTree, viewOf, withoutIndent, type TreeRow } from './permissionTable'
+import { TreeTable, type TreeColumn } from './TreeTable'
 
 type StatusFilter = 'all' | 'active' | 'locked'
 
@@ -33,20 +34,35 @@ export function HisAccountsPage() {
   }, [accounts.data, search, status])
   const knowsStatus = accounts.data?.some((a) => a.isActive !== null) ?? false
 
-  const columns: TableColumnsType<HisAccount> = [
+  const folders = useMemo(
+    () => foldersOf(items, (a) => a.department, '(Chưa ghi khoa/phòng)').map((f) => ({ ...f, named: f.items.some((a) => a.department?.trim()) })),
+    [items],
+  )
+  const rows = useMemo(
+    () =>
+      folders
+        .toSorted((a, b) => Number(b.named) - Number(a.named) || a.name.localeCompare(b.name, 'vi', { numeric: true }))
+        .map((f): TreeRow<HisAccount> => ({
+          key: `khoa:${f.named ? f.name : ''}`,
+          folder: f.name,
+          count: f.items.length,
+          children: f.items.map((item) => ({ key: `tk:${item.accountName}`, item })),
+        })),
+    [folders],
+  )
+
+  const columns: TreeColumn<HisAccount>[] = [
     {
       title: 'Tài khoản',
-      dataIndex: 'accountName',
-      render: (name: string, a) => (
+      render: (a) => (
         <Button type="link" style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }} onClick={() => setOpened(a)}>
-          {name}
+          {a.accountName}
         </Button>
       ),
     },
-    { title: 'Họ tên', dataIndex: 'fullName', render: (v: string | null) => v ?? '—' },
-    { title: 'Mã nhân viên', dataIndex: 'employeeCode', render: (v: string | null) => v ?? '—' },
-    { title: 'Khoa/phòng', dataIndex: 'department', render: (v: string | null) => v ?? '—' },
-    ...(knowsStatus ? [{ title: 'Trạng thái', dataIndex: 'isActive', render: (v: boolean | null) => <StatusTag active={v} /> }] : []),
+    { title: 'Họ tên', render: (a) => a.fullName ?? '—' },
+    { title: 'Mã nhân viên', render: (a) => a.employeeCode ?? '—' },
+    ...(knowsStatus ? [{ title: 'Trạng thái', render: (a: HisAccount) => <StatusTag active={a.isActive} /> }] : []),
   ]
 
   return (
@@ -88,15 +104,12 @@ export function HisAccountsPage() {
                 />
               )}
             </Flex>
-            <Table
-              rowKey="accountName"
-              size="small"
-              columns={columns}
-              dataSource={items}
-              loading={accounts.isPending}
-              pagination={{ ...pagination, showTotal: (total) => `${total} tài khoản` }}
-              scroll={{ x: 'max-content' }}
-            />
+            {accounts.data && (
+              <Typography.Text type="secondary">
+                {items.length} tài khoản, {folders.filter((f) => f.named).length} khoa/phòng. Bấm một khoa/phòng để mở.
+              </Typography.Text>
+            )}
+            <TreeTable rows={rows} columns={columns} search={search} loading={accounts.isPending} />
           </Flex>
         </Card>
       )}
@@ -152,7 +165,7 @@ function Permissions({ account }: { account: HisAccount }) {
           return {
             key: String(index),
             label: `${view.title} (${rows.length}${table.truncated ? '+' : ''})`,
-            children: <PermissionTable table={table} columns={view.columns} rows={rows} />,
+            children: <PermissionTable table={table} columns={view.columns} rows={rows} search={search} />,
           }
         })}
       />
@@ -160,23 +173,39 @@ function Permissions({ account }: { account: HisAccount }) {
   )
 }
 
-function PermissionTable({ table, columns, rows }: { table: HisPermissionTable; columns: number[]; rows: (string | null)[][] }) {
+interface PermissionTableProps {
+  table: HisPermissionTable
+  columns: number[]
+  rows: (string | null)[][]
+  search: string
+}
+
+function PermissionTable({ table, columns, rows, search }: PermissionTableProps) {
+  const tree = useMemo(() => permissionTree(table, columns, rows), [table, columns, rows])
   return (
     <Flex vertical gap={12}>
       {table.truncated && <Alert type="warning" showIcon title={`Bảng này quá dài, chỉ lấy ${table.rows.length} dòng đầu.`} />}
-      <Table
-        size="small"
-        rowKey="key"
-        columns={columns.map((i) => ({
-          title: table.columns[i],
-          key: String(i),
-          // Khoảng trắng đầu dòng là cấp cha, con của danh mục trên HIS.
-          render: (_: unknown, row: { cells: (string | null)[] }) => <span style={{ whiteSpace: 'pre-wrap' }}>{row.cells[i] ?? '—'}</span>,
-        }))}
-        dataSource={rows.map((cells, key) => ({ key, cells }))}
-        pagination={pagination}
-        scroll={{ x: 'max-content' }}
-      />
+      {tree ? (
+        <TreeTable
+          rows={tree.rows}
+          columns={tree.columns.map((i) => ({ title: table.columns[i], render: (cells: (string | null)[]) => withoutIndent(cells[i]) || '—' }))}
+          search={search}
+        />
+      ) : (
+        <Table
+          size="small"
+          rowKey="key"
+          columns={columns.map((i) => ({
+            title: table.columns[i],
+            key: String(i),
+            // Khoảng trắng đầu dòng là cấp cha, con của danh mục trên HIS.
+            render: (_: unknown, row: { cells: (string | null)[] }) => <span style={{ whiteSpace: 'pre-wrap' }}>{row.cells[i] ?? '—'}</span>,
+          }))}
+          dataSource={rows.map((cells, key) => ({ key, cells }))}
+          pagination={pagination}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
     </Flex>
   )
 }

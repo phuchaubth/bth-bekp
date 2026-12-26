@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { adminSession, baseRoutes } from '../../../test/fixtures'
 import { mockApi, problem } from '../../../test/mockApi'
 import { renderApp } from '../../../test/renderApp'
-import { matchingRows, viewOf } from './permissionTable'
+import { matchingRows, permissionTree, viewOf } from './permissionTable'
 
 const accounts = [
   { accountName: 'tk.mot', fullName: 'Người Dùng Một (giả lập)', employeeCode: 'NV01', department: 'Khoa A (giả lập)', isActive: true },
@@ -23,6 +23,17 @@ const tables = [
   },
 ]
 
+const moduleTable = {
+  columns: ['Nhom', 'NhomChucNang', 'Ma', 'TenQuyen'],
+  rows: [
+    ['Màn hình', null, 'X9', 'Xác nhận'],
+    ['Màn hình', 'Viện phí (giả lập)', 'X1', 'Thu tiền'],
+    ['Màn hình', 'Viện phí (giả lập)', 'X1', '      └─ Lưu'],
+    ['Màn hình', 'Viện phí (giả lập)', 'X1', '      └─ In'],
+  ],
+  truncated: false,
+}
+
 describe('Kiểm soát tài khoản HIS (quyết định 149)', () => {
   it('lọc tài khoản, bấm một tài khoản thì thấy từng bảng quyền và tìm được trong đó', async () => {
     const { calls } = mockApi({
@@ -33,7 +44,13 @@ describe('Kiểm soát tài khoản HIS (quyết định 149)', () => {
     renderApp('/quan-tri/tai-khoan-his')
     const user = userEvent.setup()
 
-    expect(await screen.findByRole('button', { name: 'tk.hai' })).toBeInTheDocument()
+    // Mỗi khoa/phòng là một thư mục, đóng sẵn; tài khoản chưa ghi khoa nằm ở thư mục cuối.
+    const noDepartment = await screen.findByText(/\(Chưa ghi khoa\/phòng\) \(1\)/)
+    expect(screen.getByText(/Khoa A \(giả lập\) \(1\)/).compareDocumentPosition(noDepartment)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByRole('button', { name: 'tk.hai' })).not.toBeInTheDocument()
+    await user.click(noDepartment)
+    expect(screen.getByRole('button', { name: 'tk.hai' })).toBeInTheDocument()
+    // Tìm thì tự mở khoa có kết quả.
     await user.type(screen.getByRole('searchbox', { name: 'Tìm tài khoản HIS' }), 'nguoi dung mot')
     expect(screen.queryByRole('button', { name: 'tk.hai' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'tk.mot' }))
@@ -47,6 +64,36 @@ describe('Kiểm soát tài khoản HIS (quyết định 149)', () => {
     await user.type(within(drawer).getByRole('searchbox', { name: 'Tìm quyền' }), 'thu tien')
     expect(within(drawer).getByRole('tab', { name: 'Màn hình (1+)' })).toBeInTheDocument()
     expect(within(drawer).queryByText('Duyệt hóa đơn (giả lập)')).not.toBeInTheDocument()
+  })
+
+  it('bảng quyền gom theo phân hệ, nút nằm dưới màn hình của nó; tìm nút thì vẫn thấy màn hình cha', async () => {
+    mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/his-accounts': accounts, 'POST /api/v1/his-accounts/permissions': [moduleTable] })
+    renderApp('/quan-tri/tai-khoan-his')
+    const user = userEvent.setup()
+    await user.click(await screen.findByText(/Khoa A/))
+    await user.click(screen.getByRole('button', { name: 'tk.mot' }))
+
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByText(/Viện phí \(giả lập\) \(3\)/))
+    expect(within(drawer).getByText('Thu tiền')).toBeInTheDocument()
+    expect(within(drawer).queryByText('Lưu')).not.toBeInTheDocument()
+    await user.click(within(drawer).getByText('Thu tiền'))
+    expect(within(drawer).getByText('Lưu')).toBeInTheDocument()
+
+    await user.type(within(drawer).getByRole('searchbox', { name: 'Tìm quyền' }), 'luu')
+    expect(within(drawer).getByText(/Viện phí \(giả lập\) \(1\)/)).toBeInTheDocument()
+    expect(within(drawer).getByText('Thu tiền')).toBeInTheDocument()
+    expect(within(drawer).getByText('Lưu')).toBeInTheDocument()
+    expect(within(drawer).queryByText('In')).not.toBeInTheDocument()
+  })
+
+  it('cây quyền: dòng không ghi phân hệ ở cuối, cột đầu không lặp lại thì để dạng danh sách', () => {
+    const tree = permissionTree(moduleTable, viewOf(moduleTable, 0).columns, moduleTable.rows)!
+    expect(tree.rows.map((r) => [r.folder, r.count])).toEqual([['Viện phí (giả lập)', 3], ['(Không ghi phân hệ)', 1]])
+    expect(tree.columns).toEqual([3, 2])
+    expect(permissionTree(tables[0], [1], tables[0].rows)).toBeNull()
+    const codes = { columns: ['Ma', 'Ten'], rows: [['1', 'a'], ['2', 'b'], ['3', 'c']], truncated: false }
+    expect(permissionTree(codes, [0, 1], codes.rows)).toBeNull()
   })
 
   it('HIS chưa cấu hình thì nói rõ', async () => {
