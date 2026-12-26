@@ -17,6 +17,7 @@ import { ChatLauncher } from '../../features/chat/ChatLauncher'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
+import { NewVersionBanner } from './NewVersionBanner'
 import { DictationButton } from '../dictation/DictationButton'
 import { ScreenWatermark } from './ScreenWatermark'
 import { Sidebar } from './Sidebar'
@@ -203,6 +204,8 @@ export function AppLayout() {
         </Header>
         {/* Quyết định 53: tài khoản có quyền bảo trì vẫn làm việc khi đang bảo trì, thấy dải báo này. */}
         <MaintenanceBanner />
+        {/* Quyết định 154: máy đang chạy giao diện của gói cũ. */}
+        <NewVersionBanner />
         {/* Quyết định 60: kết quả nguy cấp gửi đến khoa (dải đỏ chớp tắt, chuông), hồ sơ quá hạn báo của khoa báo. */}
         <CriticalAlertBanner />
         {/* Content là thẻ <main> duy nhất của trang (trước đây có thêm một <main> lồng bên trong). */}

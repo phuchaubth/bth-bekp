@@ -139,6 +139,23 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
         return items;
     }
 
+    public async Task<IReadOnlyList<ChatMessage>> ListMessagesByIdAsync(
+        Guid conversationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? []
+            : await db.ChatMessages.AsNoTracking()
+                .Where(m => m.ConversationId == conversationId && ids.Contains(m.Id))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+    public IAsyncEnumerable<ChatTextRow> ReadTextsAsync(Guid conversationId, long fromSequence, int take) =>
+        db.ChatMessages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.Sequence > fromSequence && m.RecalledAtUtc == null && m.Text != null)
+            .OrderByDescending(m => m.Sequence)
+            .Take(take)
+            .Select(m => new ChatTextRow(m.Id, m.Sequence, m.SenderId, m.SentAtUtc, m.Text!))
+            .AsAsyncEnumerable();
+
     public async Task<IReadOnlyList<ChatReaderDto>> ListReadersAsync(ChatConversation conversation, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(conversation);
@@ -187,7 +204,7 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             db.ChatMessages.Add(ChatMessage.Create(
                 conversationId, sequence, senderId, draft.ClientId, draft.Text, picture?.Id, draft.IsPriority, draft.IsForwarded,
                 draft.Original is null ? null : nowUtc + ChatImageOriginal.KeepFor, nowUtc,
-                draft.EscalatedFromId, draft.EscalationStep));
+                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await MarkReadAsync(conversationId, senderId, sequence, ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);

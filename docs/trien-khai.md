@@ -2072,6 +2072,16 @@ Không có migration, không có cấu hình mới; máy chủ API không đổi
 - **Kiểm tra:** mở `https://<địa chỉ>/nhan-chu/worker.min.js` thấy nội dung file; gửi thử một hình phiếu giả lập, máy báo *Máy đã che sẵn … chỗ*.
 - **Luôn báo "Máy chưa tìm xong":** xem hai mục trên. Người dùng vẫn tự che và gửi được.
 
+### 5.73. Trả lời trích dẫn, tìm tin cũ, báo có bản mới (quyết định 154)
+
+Có migration `AddChatReply`: thêm một cột cho phép trống ở `ChatMessages`; dữ liệu cũ giữ nguyên. Không có cấu hình mới.
+
+- **Báo có bản mới** đọc file `ConsentWeb\version.json` (có sẵn trong gói từ quyết định 67). Mở `https://<địa chỉ>/version.json` phải thấy đúng số gói vừa cài. Cài bằng tay thì chép cả file này.
+- **Có tác dụng từ lần cài kế tiếp:** máy đang mở giao diện của gói trước đó chưa có tính năng này, nên lần này vẫn phải nhấn **Ctrl+F5**, hoặc đóng hẳn ứng dụng trên điện thoại rồi mở lại.
+- **Dải báo không mất sau khi tải lại:** `index.html` và `version.json` trên máy chủ không cùng gói, hoặc proxy đứng trước giữ bản cũ. Chép lại thư mục `ConsentWeb`.
+- **Kiểm tra Trao đổi nội bộ ở UAT:** trả lời một tin, máy bên kia thấy đoạn trích; thu hồi tin gốc thì đoạn trích đổi thành *Tin nhắn đã thu hồi*. Tìm một từ không dấu, bấm kết quả thì tới đúng tin.
+- **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

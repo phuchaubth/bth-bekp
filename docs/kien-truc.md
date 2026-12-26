@@ -550,6 +550,9 @@ sequenceDiagram
 - **Người đang trực (quyết định 152):** `ChatDutyFinder` đọc lịch trực đã duyệt của hôm qua và hôm nay, `DutyShiftHours` đổi ký hiệu trực thành khoảng giờ; ký hiệu không rõ giờ thì bỏ qua, không đoán.
 - **Tự chuyển tin ưu tiên (quyết định 152):** `ChatEscalationWorker` chạy `ChatEscalator` mỗi 30 giây. Bản chuyển là tin trong cuộc nhắn riêng giữa người gửi và người được chuyển, trỏ về tin gốc bằng `EscalatedFromId`; `clientId` tính từ tin gốc và người nhận nên chạy lại không gửi trùng.
 - **Gọi nhóm cấp cứu (quyết định 152):** mỗi lần gọi là một cuộc trò chuyện `IsEmergency`, mã là `clientId` của lần gọi. Nơi cần hỗ trợ chỉ nằm trong tin (đã mã hóa), không có trong thông báo đẩy và nhật ký.
+- **Trả lời trích dẫn (quyết định 154):** `ChatMessage.ReplyToId` chỉ giữ mã tin gốc, không có khóa ngoại vì hai tin hết hạn lưu, bị xóa riêng. Đoạn trích lấy từ tin gốc lúc xem: thu hồi, xóa thì mất theo; tin gốc trước lúc người xem vào nhóm thì không trích.
+- **Tìm tin (quyết định 154):** chữ mã hóa nên không tìm bằng SQL; máy chủ giải mã từng tin người gọi được xem trong một cuộc trò chuyện rồi so chữ đã bỏ dấu (`ChatTextSearch`), không lập chỉ mục chữ thường. Dùng `POST` để từ cần tìm không nằm trên địa chỉ, không vào nhật ký truy cập.
+- **Báo có bản mới (quyết định 154):** `NewVersionBanner` so số gói đóng trong giao diện với `version.json` cạnh `index.html` trên máy chủ, 5 phút một lần và khi quay lại trang. Khác nhau thì hiện nút tải lại, không tự tải lại.
 
 ## 9. Cấu hình và bí mật
 

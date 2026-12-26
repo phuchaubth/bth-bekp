@@ -177,6 +177,9 @@ public sealed class ChatMessage : Entity
     /// <summary>Có khi tin này do phần mềm tự chuyển từ một tin ưu tiên chưa ai đọc (quyết định 152): mã tin gốc.</summary>
     public Guid? EscalatedFromId { get; private set; }
 
+    /// <summary>Tin này trả lời tin nào trong cùng cuộc trò chuyện (quyết định 154). Chỉ giữ mã: tin gốc thu hồi, xóa thì đoạn trích mất theo.</summary>
+    public Guid? ReplyToId { get; private set; }
+
     /// <summary>Có khi người gửi cho mở phần che của hình: tới lúc này thì hình gốc bị xóa.</summary>
     public DateTimeOffset? RevealUntilUtc { get; private set; }
 
@@ -186,7 +189,8 @@ public sealed class ChatMessage : Entity
 
     public static ChatMessage Create(
         Guid conversationId, long sequence, Guid senderId, Guid clientId, string? text, Guid? imageId, bool isPriority, bool isForwarded,
-        DateTimeOffset? revealUntilUtc, DateTimeOffset nowUtc, Guid? escalatedFromId = null, int escalationStep = 0)
+        DateTimeOffset? revealUntilUtc, DateTimeOffset nowUtc, Guid? escalatedFromId = null, int escalationStep = 0,
+        Guid? replyToId = null)
     {
         if (string.IsNullOrWhiteSpace(text) && imageId is null)
         {
@@ -206,6 +210,7 @@ public sealed class ChatMessage : Entity
             RevealUntilUtc = imageId is null ? null : revealUntilUtc,
             EscalatedFromId = escalatedFromId,
             EscalationStep = escalationStep,
+            ReplyToId = replyToId,
             SentAtUtc = nowUtc,
         };
     }

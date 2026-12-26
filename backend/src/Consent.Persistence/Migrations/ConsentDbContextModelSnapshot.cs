@@ -1633,6 +1633,9 @@ namespace Consent.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RecalledAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("ReplyToId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("RevealUntilUtc")
                         .HasColumnType("datetimeoffset");
 

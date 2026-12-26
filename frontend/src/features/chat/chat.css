@@ -86,3 +86,45 @@ body:has([data-dictation-button]) .chat-composer {
   padding: 0;
   font-size: 11px;
 }
+/* Đoạn trích của tin được trả lời (quyết định 154). */
+.chat-quote {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-inline-start: 3px solid #0d7c74;
+  border-radius: 4px;
+  background: rgba(13, 124, 116, 0.08);
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  text-align: start;
+}
+button.chat-quote {
+  cursor: pointer;
+}
+.chat-quote-text,
+.chat-found-clip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.chat-found-clip {
+  -webkit-line-clamp: 3;
+}
+.chat-found-full {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-row:disabled {
+  cursor: default;
+}
+/* Tin vừa tới từ kết quả tìm hoặc đoạn trích. */
+.chat-target .chat-bubble {
+  outline: 3px solid #f0a500;
+}

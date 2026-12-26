@@ -46,7 +46,22 @@ public sealed record ChatConversationDto(
 /// <param name="RevealUntilUtc">Có khi còn mở được phần che của hình (nhập lại mật khẩu).</param>
 public sealed record ChatMessageDto(
     Guid Id, long Sequence, Guid SenderId, string SenderName, string? Text, Guid? ImageId, DateTimeOffset SentAtUtc, bool Recalled,
-    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated);
+    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo);
+
+/// <summary>Đoạn trích của tin được trả lời (quyết định 154), lấy từ tin gốc lúc xem.</summary>
+/// <param name="Sequence"><c>null</c> khi tin gốc đã xóa hoặc người xem vào nhóm sau tin đó: không có tên người gửi, nội dung.</param>
+public sealed record ChatReplyDto(long? Sequence, string? SenderName, string Text);
+
+/// <param name="Text">Từ cần tìm; gửi trong thân yêu cầu để không nằm trong nhật ký truy cập của máy chủ web.</param>
+public sealed record SearchChatRequest(string? Text);
+
+/// <param name="MatchAt">Vị trí chữ tìm thấy trong <paramref name="Text"/>.</param>
+/// <param name="OpenTake">Cần tải mấy tin mới nhất thì tới tin này; <c>null</c> khi quá xa, màn hình không tải tới được.</param>
+public sealed record ChatFoundDto(Guid Id, long Sequence, string SenderName, DateTimeOffset SentAtUtc, string Text, int MatchAt, int? OpenTake);
+
+/// <param name="HasMore">Còn tin khác có từ này.</param>
+/// <param name="Complete"><c>false</c>: cuộc trò chuyện quá dài, chưa tìm tới các tin cũ nhất.</param>
+public sealed record ChatSearchDto(IReadOnlyList<ChatFoundDto> Items, bool HasMore, bool Complete);
 
 /// <summary>Một tin ưu tiên của mình đã tự chuyển tới đâu (quyết định 152).</summary>
 /// <param name="Step">1: người trực còn lại; 2: Trưởng khoa, hết bước.</param>
@@ -85,7 +100,8 @@ public sealed record ChatThreadDto(long Version, IReadOnlyList<ChatMessageDto>? 
 public sealed record ChatMemberDto(ChatPersonDto Person, bool IsAdmin);
 
 /// <param name="Original">Hình gốc chưa che, chỉ gửi khi người gửi chọn "Che, cho mở xem".</param>
-public sealed record SendChatMessageRequest(Guid ClientId, string? Text, string? Image, bool Priority = false, string? Original = null);
+public sealed record SendChatMessageRequest(Guid ClientId, string? Text, string? Image, bool Priority = false, string? Original = null,
+    Guid? ReplyToId = null);
 
 public sealed record RevealChatImageRequest(string? Password);
 
@@ -122,7 +138,9 @@ public sealed record ChatAppended(long Sequence, bool Duplicate);
 
 /// <summary>Nội dung cần ghi thành một tin.</summary>
 public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null,
-    Guid? EscalatedFromId = null, int EscalationStep = 0);
+    Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null);
+
+public sealed record ChatTextRow(Guid Id, long Sequence, Guid SenderId, DateTimeOffset SentAtUtc, string Text);
 
 public interface IChatRepository
 {
@@ -141,6 +159,12 @@ public interface IChatRepository
 
     /// <summary>Các tin mới nhất người này được xem, tin cũ trước.</summary>
     Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(Guid conversationId, long fromSequence, int take, CancellationToken cancellationToken);
+
+    /// <summary>Các tin theo mã trong cuộc trò chuyện này, kể cả tin đã thu hồi.</summary>
+    Task<IReadOnlyList<ChatMessage>> ListMessagesByIdAsync(Guid conversationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Tin có chữ, chưa thu hồi, mới nhất trước; đọc dần từng tin vì chữ mã hóa nên không tìm được bằng SQL.</summary>
+    IAsyncEnumerable<ChatTextRow> ReadTextsAsync(Guid conversationId, long fromSequence, int take);
 
     Task<IReadOnlyList<ChatReaderDto>> ListReadersAsync(ChatConversation conversation, CancellationToken cancellationToken);
 

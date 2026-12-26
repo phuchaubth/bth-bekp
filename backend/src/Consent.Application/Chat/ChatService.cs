@@ -34,6 +34,12 @@ public sealed partial class ChatService(
     public const int MaxTake = 1000;
     private const int MaxFound = 30;
     private const int MaxBusyHours = 24;
+    private const int MinSearch = 2;
+    private const int MaxSearch = 100;
+    public const int MaxSearchFound = 50;
+
+    /// <summary>Mỗi lần tìm đọc tối đa ngần này tin mới nhất, để một cuộc trò chuyện rất dài không giữ máy chủ lâu.</summary>
+    private const int MaxSearched = 20_000;
 
     /// <summary>Tin ưu tiên chưa đọc được nhắc lại mỗi khoảng này, tới hết <see cref="PriorityRepeatFor"/> hoặc tới khi đọc.</summary>
     public static readonly TimeSpan PriorityRepeatEvery = TimeSpan.FromMinutes(2);
@@ -169,14 +175,20 @@ public sealed partial class ChatService(
         var messages = await chat.ListMessagesAsync(id, access.FromSequence, wanted + 1, cancellationToken).ConfigureAwait(false);
         var hasMore = messages.Count > wanted;
         var shown = hasMore ? messages.Skip(1).ToList() : [.. messages];
-        var names = (await chat.ListPeopleAsync([.. shown.Select(m => m.SenderId).Distinct()], cancellationToken).ConfigureAwait(false))
+        // Tin gốc trước lúc người này vào nhóm thì không trích: họ không được xem tin đó.
+        var quoted = (await chat.ListMessagesByIdAsync(id, [.. shown.Select(m => m.ReplyToId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false))
+            .Where(m => m.Sequence > access.FromSequence)
+            .ToDictionary(m => m.Id);
+        var names = (await chat.ListPeopleAsync(
+                [.. shown.Concat(quoted.Values).Select(m => m.SenderId).Distinct()], cancellationToken).ConfigureAwait(false))
             .ToDictionary(p => p.Id, p => p.FullName);
         return new ChatThreadDto(
             access.Conversation.Version,
             [.. shown.Select(m => new ChatMessageDto(
                 m.Id, m.Sequence, m.SenderId, names.GetValueOrDefault(m.SenderId) ?? Unknown, m.Text, m.ImageId, m.SentAtUtc, m.RecalledAtUtc is not null,
                 m.IsPriority, m.IsForwarded, config.AllowReveal && m.RevealUntilUtc > clock.UtcNow ? m.RevealUntilUtc : null,
-                m.EscalatedFromId is not null))],
+                m.EscalatedFromId is not null,
+                m is { ReplyToId: { } replyTo, RecalledAtUtc: null } ? Quote(quoted.GetValueOrDefault(replyTo), names) : null))],
             hasMore && wanted < MaxTake,
             readers,
             escalations);
@@ -235,7 +247,75 @@ public sealed partial class ChatService(
             original = new ChatImageFile(parsed.Value.Content, parsed.Value.ContentType);
         }
 
-        return await DeliverAsync(id, me, new ChatDraft(request.ClientId, text, image, request.Priority, false, original), cancellationToken).ConfigureAwait(false);
+        if (request.ReplyToId is { } replyTo
+            && (await chat.FindAccessAsync(id, me, cancellationToken).ConfigureAwait(false) is not { } access
+                || await chat.FindMessageAsync(id, replyTo, cancellationToken).ConfigureAwait(false) is not { } source
+                || source.Sequence <= access.FromSequence))
+        {
+            return Result.Failure(Error.NotFound("chat.message_not_found", "Tin bạn đang trả lời không còn, hoặc đã thu hồi. Bỏ phần trả lời rồi gửi lại."));
+        }
+
+        return await DeliverAsync(
+            id, me, new ChatDraft(request.ClientId, text, image, request.Priority, false, original, ReplyToId: request.ReplyToId), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tìm chữ trong các tin còn lưu mà người này được xem của một cuộc trò chuyện (quyết định 154), không phân biệt hoa thường, dấu.
+    /// Chữ mã hóa trong CSDL nên giải mã rồi so từng tin, mới nhất trước.
+    /// </summary>
+    public async Task<Result<ChatSearchDto>> SearchAsync(Guid id, SearchChatRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (me, _, error) = await EnterAsync(cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var wanted = ChatTextSearch.Fold(ChatTextSearch.Compose((request.Text ?? string.Empty).Trim()));
+        if (wanted.Length is < MinSearch or > MaxSearch)
+        {
+            return Error.ValidationField("text", $"Nhập từ {MinSearch} đến {MaxSearch} ký tự để tìm.");
+        }
+
+        if (await chat.FindAccessAsync(id, me, cancellationToken).ConfigureAwait(false) is not { } access)
+        {
+            return NotFound;
+        }
+
+        List<(ChatTextRow Row, string Text, int At)> found = [];
+        var read = 0;
+        var complete = true;
+        await foreach (var row in chat.ReadTextsAsync(id, access.FromSequence, MaxSearched + 1).WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (++read > MaxSearched)
+            {
+                complete = false;
+                break;
+            }
+
+            var text = ChatTextSearch.Compose(row.Text);
+            var at = ChatTextSearch.Fold(text).IndexOf(wanted, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                continue;
+            }
+
+            found.Add((row, text, at));
+            if (found.Count > MaxSearchFound)
+            {
+                break;
+            }
+        }
+
+        var names = (await chat.ListPeopleAsync([.. found.Select(f => f.Row.SenderId).Distinct()], cancellationToken).ConfigureAwait(false))
+            .ToDictionary(p => p.Id, p => p.FullName);
+        return new ChatSearchDto(
+            [.. found.Take(MaxSearchFound).Select(f => new ChatFoundDto(
+                f.Row.Id, f.Row.Sequence, names.GetValueOrDefault(f.Row.SenderId) ?? Unknown, f.Row.SentAtUtc, f.Text, f.At,
+                access.Conversation.LastSequence - f.Row.Sequence is var newer and < MaxTake ? (int)newer + 1 : null))],
+            found.Count > MaxSearchFound,
+            complete);
     }
 
     /// <summary>Chuyển tiếp một tin mình đang xem được sang cuộc trò chuyện khác mình có tham gia. Không ghi tin gốc của ai; hình chỉ chuyển bản đã che.</summary>
@@ -707,6 +787,17 @@ public sealed partial class ChatService(
             : (access, me, null);
     }
 
+    private static ChatReplyDto Quote(ChatMessage? source, Dictionary<Guid, string> names) => source is null
+        ? new(null, null, "Tin gốc không còn")
+        : new(source.Sequence, names.GetValueOrDefault(source.SenderId) ?? Unknown,
+            Excerpt(source.Text, source.ImageId is not null, source.RecalledAtUtc is not null, 160));
+
+    private static string Excerpt(string? content, bool hasImage, bool recalled, int length)
+    {
+        var text = (recalled ? "Tin nhắn đã thu hồi" : content ?? (hasImage ? "[Hình ảnh]" : string.Empty)).ReplaceLineEndings(" ");
+        return text.Length > length ? text[..length] + "…" : text;
+    }
+
     private static string? Preview(ChatConversationRow row, Dictionary<Guid, ChatPerson> people, Guid me)
     {
         if (row.Last is not { } last)
@@ -714,9 +805,7 @@ public sealed partial class ChatService(
             return null;
         }
 
-        var text = last.Recalled ? "Tin nhắn đã thu hồi" : last.Text ?? (last.HasImage ? "[Hình ảnh]" : string.Empty);
-        text = text.ReplaceLineEndings(" ");
-        text = text.Length > 80 ? text[..80] + "…" : text;
+        var text = Excerpt(last.Text, last.HasImage, last.Recalled, 80);
         return last.SenderId == me ? "Bạn: " + text
             : row.Kind == ChatConversationKind.Direct ? text
             : $"{people.GetValueOrDefault(last.SenderId)?.FullName ?? Unknown}: {text}";

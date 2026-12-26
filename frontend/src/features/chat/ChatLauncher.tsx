@@ -1,4 +1,4 @@
-import { AlertOutlined, ArrowLeftOutlined, BankOutlined, MessageOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { AlertOutlined, ArrowLeftOutlined, BankOutlined, MessageOutlined, SearchOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Avatar, Badge, Button, Drawer, Empty, Flex, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router'
 import { chatApi, useChatConversations, useChatStatus, useChatTeams, type ChatConversation, type ChatKind, type ChatPerson } from '../../api/chat'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS } from '../../auth/permissions'
+import { NewVersionBanner } from '../../components/layout/NewVersionBanner'
 import { showAppBadge } from '../../utils/appBadge'
 import { errorMessage } from '../../utils/formErrors'
 import { playChime, useAlertChime } from '../critical/criticalUtils'
@@ -14,8 +15,9 @@ import { EmergencyCall } from './EmergencyCall'
 import { OnDutyList } from './OnDutyList'
 import { GroupInfo, NewGroup } from './ChatGroupViews'
 import { BusyTag, PeopleSearch, TeamsButton } from './ChatPeople'
+import { ChatSearch } from './ChatSearch'
 import { ChatThreadView } from './ChatThreadView'
-import { chatWhen } from './chatHelpers'
+import { chatWhen, type ChatJump } from './chatHelpers'
 import './chat.css'
 
 type View =
@@ -25,8 +27,9 @@ type View =
   | { name: 'mine' }
   | { name: 'duty' }
   | { name: 'emergency' }
-  | { name: 'thread'; id: string; kind: ChatKind; title: string; other?: ChatPerson | null }
+  | { name: 'thread'; id: string; kind: ChatKind; title: string; other?: ChatPerson | null; jumpTo?: ChatJump }
   | { name: 'info'; back: Extract<View, { name: 'thread' }> }
+  | { name: 'search'; back: Extract<View, { name: 'thread' }> }
 
 const TITLES = {
   list: 'Trao đổi nội bộ',
@@ -82,12 +85,12 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
     onError: (error) => message.error(errorMessage(error)),
   })
 
-  const currentId = view.name === 'thread' ? view.id : view.name === 'info' ? view.back.id : null
+  const currentId = view.name === 'thread' ? view.id : 'back' in view ? view.back.id : null
   const current = conversations.data?.find((c) => c.id === currentId)
   const other = view.name === 'thread' ? (current?.other ?? view.other) : null
   const title =
-    view.name === 'thread' ? (current?.title ?? view.title) : view.name === 'info' ? (current?.title ?? view.back.title) : TITLES[view.name]
-  const back = () => setView(view.name === 'info' ? view.back : { name: 'list' })
+    view.name === 'thread' ? (current?.title ?? view.title) : 'back' in view ? (current?.title ?? view.back.title) : TITLES[view.name]
+  const back = () => setView('back' in view ? view.back : { name: 'list' })
 
   return (
     <Drawer
@@ -104,17 +107,23 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
         </Flex>
       }
       extra={
-        view.name === 'thread' &&
-        (view.kind === 'Direct'
-          ? other && <TeamsButton person={other} />
-          : current && (
-              <Button size="small" onClick={() => setView({ name: 'info', back: view })}>
-                Thành viên
-              </Button>
-            ))
+        view.name === 'thread' && (
+          <Flex gap={4} align="center">
+            <Button type="text" size="small" icon={<SearchOutlined />} aria-label="Tìm tin trong cuộc trò chuyện" onClick={() => setView({ name: 'search', back: { ...view, jumpTo: undefined } })} />
+            {view.kind === 'Direct'
+              ? other && <TeamsButton person={other} />
+              : current && (
+                  <Button size="small" onClick={() => setView({ name: 'info', back: { ...view, jumpTo: undefined } })}>
+                    Thành viên
+                  </Button>
+                )}
+          </Flex>
+        )
       }
       styles={{ title: { minWidth: 0 }, body: { padding: 0, display: 'flex', flexDirection: 'column' }, header: { padding: '10px 16px' } }}
     >
+      {/* Khung này che mất dải báo của trang: điện thoại che hết, máy tính che nút Tải lại. */}
+      <NewVersionBanner />
       <Alert type="warning" banner showIcon={false} title="Không gửi tên, mã hay hình hồ sơ của người bệnh." style={{ padding: '6px 16px', fontSize: 12 }} />
       {view.name === 'list' && (
         <>
@@ -155,7 +164,8 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
       )}
       {view.name === 'person' && <PeopleSearch onPick={(p) => openDirect.mutate(p)} disabled={() => openDirect.isPending} />}
       {view.name === 'group' && <NewGroup onCreated={(id, name) => setView({ name: 'thread', id, kind: 'Group', title: name })} />}
-      {view.name === 'thread' && <ChatThreadView key={view.id} id={view.id} kind={view.kind} userId={user?.id} enterSends={isDesktop} />}
+      {view.name === 'thread' && <ChatThreadView key={view.id} id={view.id} kind={view.kind} userId={user?.id} enterSends={isDesktop} jumpTo={view.jumpTo} />}
+      {view.name === 'search' && <ChatSearch conversationId={view.back.id} onPick={(jumpTo) => setView({ ...view.back, jumpTo })} />}
       {view.name === 'info' && current && <GroupInfo conversation={current} userId={user?.id} onLeft={() => setView({ name: 'list' })} />}
       {view.name === 'info' && !current && conversations.data && <Empty description="Bạn không còn ở trong nhóm này" style={{ marginTop: 32 }} />}
     </Drawer>

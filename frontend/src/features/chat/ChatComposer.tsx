@@ -1,9 +1,9 @@
-import { CloseCircleFilled, ExclamationOutlined, PictureOutlined, SendOutlined, SmileOutlined } from '@ant-design/icons'
+import { CloseCircleFilled, CloseOutlined, ExclamationOutlined, PictureOutlined, SendOutlined, SmileOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Flex, Input, Popover, Tooltip, Typography } from 'antd'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
-import { useRef, useState } from 'react'
-import { CHAT_TEXT_MAX, chatApi, chatKeys, useChatPreference, useChatStatus } from '../../api/chat'
+import { useEffect, useRef, useState } from 'react'
+import { CHAT_TEXT_MAX, chatApi, chatKeys, useChatPreference, useChatStatus, type ChatMessage } from '../../api/chat'
 import { errorMessage } from '../../utils/formErrors'
 import { EmojiPicker } from '../announcements/EmojiPicker'
 import { IMAGE_ACCEPT, openImage } from '../announcements/imageFile'
@@ -11,7 +11,22 @@ import { newClientId } from './chatHelpers'
 import { ImageMaskModal, type MaskedImage } from './ImageMaskModal'
 
 /** Ô soạn tin: câu trả lời nhanh, chữ, biểu tượng, một hình (chọn hoặc dán, phải xem lại và che trước), tin ưu tiên. Máy tính: Enter gửi, Shift+Enter xuống dòng; điện thoại: bấm Gửi. */
-export function ChatComposer({ conversationId, direct, enterSends }: { conversationId: string; direct: boolean; enterSends: boolean }) {
+export function ChatComposer({
+  conversationId,
+  direct,
+  enterSends,
+  replyTo,
+  onReplyEnd,
+  onSent,
+}: {
+  conversationId: string
+  direct: boolean
+  enterSends: boolean
+  /** Tin đang trả lời: gửi xong hoặc bấm bỏ thì gọi `onReplyEnd`. */
+  replyTo: ChatMessage | null
+  onReplyEnd: () => void
+  onSent: () => void
+}) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
@@ -27,24 +42,30 @@ export function ChatComposer({ conversationId, direct, enterSends }: { conversat
   const input = useRef<TextAreaRef>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  const refresh = () => {
+  useEffect(() => {
+    if (replyTo) input.current?.focus()
+  }, [replyTo])
+
+  const sent = () => {
+    onReplyEnd()
+    onSent()
     void queryClient.invalidateQueries({ queryKey: chatKeys.thread(conversationId) })
     void queryClient.invalidateQueries({ queryKey: chatKeys.conversations })
   }
-  // Câu trả lời nhanh là một tin riêng, không đụng tới phần đang soạn.
+  // Câu trả lời nhanh là một tin riêng, không đụng tới chữ, hình đang soạn; đang trả lời một tin thì cũng trích tin đó.
   const quick = useMutation({
-    mutationFn: (reply: string) => chatApi.send(conversationId, { clientId: newClientId(), text: reply, image: null, original: null, priority: false }),
-    onSuccess: refresh,
+    mutationFn: (reply: string) => chatApi.send(conversationId, { clientId: newClientId(), text: reply, image: null, original: null, priority: false, replyToId: replyTo?.id ?? null }),
+    onSuccess: sent,
     onError: (error) => message.error(errorMessage(error)),
   })
   const send = useMutation({
-    mutationFn: () => chatApi.send(conversationId, { clientId: clientId.current, text: text.trim() || null, image: image?.image ?? null, original: image?.original ?? null, priority }),
+    mutationFn: () => chatApi.send(conversationId, { clientId: clientId.current, text: text.trim() || null, image: image?.image ?? null, original: image?.original ?? null, priority, replyToId: replyTo?.id ?? null }),
     onSuccess: () => {
       clientId.current = newClientId()
       setText('')
       setImage(null)
       setPriority(false)
-      refresh()
+      sent()
     },
     onError: (error) => message.error(errorMessage(error)),
     onSettled: () => window.setTimeout(() => input.current?.focus()),
@@ -94,6 +115,15 @@ export function ChatComposer({ conversationId, direct, enterSends }: { conversat
             </Button>
           ))}
         </div>
+      )}
+      {replyTo && (
+        <Flex align="center" gap={4} style={{ marginBottom: 8 }}>
+          <div className="chat-quote" role="status" style={{ flex: 1, minWidth: 0, margin: 0 }}>
+            <strong>Trả lời {replyTo.senderName}</strong>
+            <span className="chat-quote-text">{replyTo.text ?? '[Hình ảnh]'}</span>
+          </div>
+          <Button type="text" size="small" icon={<CloseOutlined />} aria-label="Bỏ trả lời" disabled={send.isPending} onClick={onReplyEnd} />
+        </Flex>
       )}
       {image && (
         <div style={{ position: 'relative', display: 'inline-block', marginBottom: 8 }}>

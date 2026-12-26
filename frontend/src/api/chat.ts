@@ -46,6 +46,27 @@ export interface ChatMessage {
   revealUntilUtc: string | null
   /** Phần mềm tự chuyển vì người nhận trước chưa đọc. */
   escalated: boolean
+  /** Có khi tin này trả lời một tin khác (quyết định 154). `sequence` là null: tin gốc không còn, hoặc gửi trước khi mình vào nhóm. */
+  replyTo?: { sequence: number | null; senderName: string | null; text: string } | null
+}
+
+/** Một tin tìm thấy: chữ tìm nằm ở vị trí `matchAt` của `text`. */
+export interface ChatFound {
+  id: string
+  sequence: number
+  senderName: string
+  sentAtUtc: string
+  text: string
+  matchAt: number
+  /** Cần tải mấy tin mới nhất thì tới tin này; `null`: quá xa, không tải tới được. */
+  openTake: number | null
+}
+
+export interface ChatSearch {
+  items: ChatFound[]
+  hasMore: boolean
+  /** Sai khi cuộc trò chuyện quá dài, chưa tìm tới các tin cũ nhất. */
+  complete: boolean
 }
 
 /** Tin ưu tiên của mình đã tự chuyển tới đâu (quyết định 152): bước 1 người trực còn lại, bước 2 Trưởng khoa, hết bước. */
@@ -128,6 +149,10 @@ const base = '/api/v1/chat'
 export const CHAT_TEXT_MAX = 4000
 export const CHAT_NAME_MAX = 100
 export const CHAT_PAGE = 50
+/** Máy chủ trả về tối đa ngần này tin mới nhất của một cuộc trò chuyện. */
+export const CHAT_MAX_TAKE = 1000
+export const CHAT_SEARCH_MIN = 2
+export const CHAT_SEARCH_MAX = 100
 export const TEAM_NAME_MAX = 60
 export const EMERGENCY_PLACE_MAX = 200
 
@@ -143,8 +168,9 @@ export const chatApi = {
   members: (id: string, signal?: AbortSignal) => apiRequest<ChatMember[]>(`${base}/conversations/${id}/members`, { signal }),
   thread: (id: string, take: number, version: number | undefined, signal?: AbortSignal) =>
     apiRequest<ChatThread>(`${base}/conversations/${id}/messages?take=${take}${version === undefined ? '' : `&version=${version}`}`, { signal }),
-  send: (id: string, body: { clientId: string; text: string | null; image: string | null; original: string | null; priority: boolean }) =>
+  send: (id: string, body: { clientId: string; text: string | null; image: string | null; original: string | null; priority: boolean; replyToId: string | null }) =>
     apiRequest<void>(`${base}/conversations/${id}/messages`, { method: 'POST', body }),
+  search: (id: string, text: string) => apiRequest<ChatSearch>(`${base}/conversations/${id}/search`, { method: 'POST', body: { text } }),
   forward: (id: string, messageId: string, body: { clientId: string; targetId: string }) =>
     apiRequest<void>(`${base}/conversations/${id}/messages/${messageId}/forward`, { method: 'POST', body }),
   preference: (signal?: AbortSignal) => apiRequest<ChatPreference>(`${base}/preferences`, { signal }),

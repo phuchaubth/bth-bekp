@@ -108,6 +108,15 @@ public sealed class ChatController(ChatService chat) : ControllerBase
     public async Task<IActionResult> Send(Guid id, SendChatMessageRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await chat.SendAsync(id, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Tìm chữ trong một cuộc trò chuyện (quyết định 154). Dùng POST để từ cần tìm không nằm trên địa chỉ, không vào nhật ký truy cập.</summary>
+    [HttpPost("conversations/{id:guid}/search")]
+    [EnableRateLimiting(RateLimitPolicies.Chat)]
+    public async Task<IActionResult> Search(Guid id, SearchChatRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return this.ToActionResult(await chat.SearchAsync(id, request, cancellationToken).ConfigureAwait(false));
+    }
+
     /// <summary>Chuyển tiếp một tin sang cuộc trò chuyện khác.</summary>
     [HttpPost("conversations/{id:guid}/messages/{messageId:guid}/forward")]
     [EnableRateLimiting(RateLimitPolicies.Chat)]

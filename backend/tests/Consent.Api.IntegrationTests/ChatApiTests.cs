@@ -341,6 +341,84 @@ public sealed class ChatApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reply_QuotesTheOriginal_FollowsRecall_HidesFromNewcomer()
+    {
+        var group = (await OkAsync(HttpMethod.Post, $"{Base}/groups", _nurse,
+            new { name = "Nhóm trích dẫn (giả lập)", memberIds = new[] { await PersonAsync(_nurse, "Bác sĩ Demo") } })).GetProperty("id").GetGuid();
+        await SendAsync(_nurse, group, "Máy số 2\nđang bảo trì (giả lập)");
+        var original = (await ThreadAsync(_doctor, group)).GetProperty("messages")[0].GetProperty("id").GetGuid();
+        Task<JsonElement> ReplyAsync(string token, Guid id, Guid to, string text) =>
+            OkAsync(HttpMethod.Post, $"{Base}/conversations/{id}/messages", token, new { clientId = Guid.NewGuid(), text, replyToId = to });
+        await ReplyAsync(_doctor, group, original, "Đã rõ");
+        await OkAsync(HttpMethod.Post, $"{Base}/groups/{group}/members", _nurse, new { memberIds = new[] { await PersonAsync(_nurse, "Tiếp đón Demo") } });
+        await ReplyAsync(_doctor, group, original, "Người mới vào nhóm");
+
+        var seen = (await ThreadAsync(_nurse, group)).GetProperty("messages");
+        Assert.Equal(JsonValueKind.Null, seen[0].GetProperty("replyTo").ValueKind);
+        Assert.Equal(
+            (1L, "Điều dưỡng Demo", "Máy số 2 đang bảo trì (giả lập)"),
+            (seen[1].GetProperty("replyTo").GetProperty("sequence").GetInt64(), seen[1].GetProperty("replyTo").GetProperty("senderName").GetString(),
+                seen[1].GetProperty("replyTo").GetProperty("text").GetString()));
+
+        // Người vào nhóm sau: không thấy đoạn trích, tên người gửi của tin trước đó, không trả lời được tin đó.
+        var newcomer = Assert.Single((await ThreadAsync(_clerk, group)).GetProperty("messages").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, newcomer.GetProperty("replyTo").GetProperty("sequence").ValueKind);
+        Assert.Equal(JsonValueKind.Null, newcomer.GetProperty("replyTo").GetProperty("senderName").ValueKind);
+        Assert.DoesNotContain("Máy số 2", newcomer.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.NotFound, "chat.message_not_found"), await FailAsync(
+            HttpMethod.Post, $"{Base}/conversations/{group}/messages", _clerk, new { clientId = Guid.NewGuid(), text = "x", replyToId = original }));
+
+        // Không trích được tin của cuộc trò chuyện khác.
+        var direct = await DirectAsync(_nurse, "Bác sĩ Demo");
+        Assert.Equal((HttpStatusCode.NotFound, "chat.message_not_found"), await FailAsync(
+            HttpMethod.Post, $"{Base}/conversations/{direct}/messages", _nurse, new { clientId = Guid.NewGuid(), text = "x", replyToId = original }));
+
+        // Thu hồi tin gốc: đoạn trích mất theo, không trả lời được nữa.
+        await OkAsync(HttpMethod.Post, $"{Base}/conversations/{group}/messages/{original}/recall", _nurse);
+        var after = await ThreadAsync(_doctor, group);
+        Assert.Equal("Tin nhắn đã thu hồi", after.GetProperty("messages")[1].GetProperty("replyTo").GetProperty("text").GetString());
+        Assert.DoesNotContain("Máy số 2", after.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.NotFound, "chat.message_not_found"), await FailAsync(
+            HttpMethod.Post, $"{Base}/conversations/{group}/messages", _doctor, new { clientId = Guid.NewGuid(), text = "x", replyToId = original }));
+    }
+
+    [Fact]
+    public async Task Search_IgnoresMarks_OnlyWhatThePersonMaySee()
+    {
+        var group = (await OkAsync(HttpMethod.Post, $"{Base}/groups", _nurse,
+            new { name = "Nhóm tìm tin (giả lập)", memberIds = new[] { await PersonAsync(_nurse, "Bác sĩ Demo") } })).GetProperty("id").GetGuid();
+        async Task<JsonElement> SearchAsync(string token, string text) =>
+            await OkAsync(HttpMethod.Post, $"{Base}/conversations/{group}/search", token, new { text });
+        static List<string?> Found(JsonElement result) => [.. result.GetProperty("items").EnumerateArray().Select(m => m.GetProperty("text").GetString())];
+
+        await SendAsync(_nurse, group, "Họp giao ban lúc 7 giờ");
+        await SendAsync(_doctor, group, "Dời giao ban sang 8 giờ 🐻");
+        await SendAsync(_doctor, group, "Giao ban đã thu hồi");
+        await SendAsync(_doctor, group, "Việc khác");
+        var recalled = (await ThreadAsync(_doctor, group)).GetProperty("messages")[2].GetProperty("id").GetGuid();
+        await OkAsync(HttpMethod.Post, $"{Base}/conversations/{group}/messages/{recalled}/recall", _doctor);
+
+        var result = await SearchAsync(_nurse, "  GIAO bán ");
+        Assert.Equal(["Dời giao ban sang 8 giờ 🐻", "Họp giao ban lúc 7 giờ"], Found(result));
+        Assert.Equal((false, true), (result.GetProperty("hasMore").GetBoolean(), result.GetProperty("complete").GetBoolean()));
+        var first = result.GetProperty("items")[0];
+        Assert.Equal(
+            (2L, 4, "Bác sĩ Demo", 3),
+            (first.GetProperty("sequence").GetInt64(), first.GetProperty("matchAt").GetInt32(), first.GetProperty("senderName").GetString(), first.GetProperty("openTake").GetInt32()));
+        Assert.Empty(Found(await SearchAsync(_nurse, "giao_ban")));
+
+        // Người vào nhóm sau không tìm ra tin cũ; người ngoài nhóm không tìm được gì.
+        var path = $"{Base}/conversations/{group}/search";
+        Assert.Equal(HttpStatusCode.NotFound, (await FailAsync(HttpMethod.Post, path, _clerk, new { text = "giao ban" })).Status);
+        await OkAsync(HttpMethod.Post, $"{Base}/groups/{group}/members", _nurse, new { memberIds = new[] { await PersonAsync(_nurse, "Tiếp đón Demo") } });
+        Assert.Empty(Found(await SearchAsync(_clerk, "giao ban")));
+        foreach (var text in new[] { null, " a ", new string('a', 101) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Post, path, _nurse, new { text })).Status);
+        }
+    }
+
+    [Fact]
     public async Task Reveal_NeedsOwnPassword_LoggedAndExpires()
     {
         var masked = Convert.ToBase64String(TestPng.Signature());

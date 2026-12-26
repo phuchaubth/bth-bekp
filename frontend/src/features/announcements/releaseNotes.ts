@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 154,
+    icon: '💬',
+    title: 'Trả lời một tin, tìm tin cũ, báo có bản mới',
+    items: [
+      'Trao đổi nội bộ: bấm Trả lời dưới một tin, người nhận thấy đoạn trích của tin đó.',
+      'Bấm nút kính lúp trong cuộc trò chuyện để tìm tin cũ, gõ không dấu cũng được.',
+      'Khi có bản mới, phần mềm hiện nút Tải lại. Lưu việc đang làm rồi mới bấm.',
+    ],
+  },
+  {
     id: 153,
     icon: '🖼️',
     title: 'Gửi hình: máy che sẵn thông tin người bệnh',

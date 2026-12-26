@@ -3,6 +3,12 @@ import type { ChatMessage, ChatPerson, ChatThread } from '../../api/chat'
 /** Địa chỉ mở Teams với một người; chỉ có email, không có nội dung nào của Chat. */
 export const teamsLink = (email: string) => `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(email)}`
 
+/** Tới tin có số `sequence`; tin đó nằm trong `take` tin mới nhất. */
+export interface ChatJump {
+  sequence: number
+  take: number
+}
+
 /** Mã của một lần gửi: gửi lại vì mất mạng thì máy chủ nhận ra, không thành hai tin. */
 export function newClientId(): string {
   // crypto.randomUUID chỉ có trên trang HTTPS; getRandomValues có ở mọi nơi.

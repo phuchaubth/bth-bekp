@@ -549,3 +549,94 @@ describe('Người đang trực, tự chuyển, nhóm cấp cứu (quyết đị
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
   }, 15_000)
 })
+
+describe('Trả lời, tìm tin (quyết định 154)', () => {
+  const scrolled = vi.fn()
+  beforeEach(() => {
+    scrolled.mockReset()
+    // jsdom không có scrollIntoView.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute('data-sequence'))
+    }
+  })
+
+  it('trả lời một tin: thấy tin đang trả lời, gửi kèm mã tin, gửi xong hoặc bấm bỏ thì hết', async () => {
+    const { calls } = mockApi(routes())
+    const user = userEvent.setup()
+    renderApp('/')
+    const box = await openThread(user)
+    await user.click(screen.getAllByRole('button', { name: /^Trả lời tin lúc/ })[0])
+    expect(screen.getByText(`Trả lời ${nurse.fullName}`)).toBeInTheDocument()
+    expect(box).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Bỏ trả lời' }))
+    fireEvent.change(box, { target: { value: 'Tin thường' } })
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(posted(calls, T)).toHaveLength(1))
+
+    await user.click(screen.getAllByRole('button', { name: /^Trả lời tin lúc/ })[0])
+    await waitFor(() => expect(box).toBeEnabled())
+    fireEvent.change(box, { target: { value: 'Đã rõ' } })
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(screen.queryByText(`Trả lời ${nurse.fullName}`)).not.toBeInTheDocument())
+
+    await user.click(screen.getAllByRole('button', { name: /^Trả lời tin lúc/ })[0])
+    await user.click(screen.getByRole('button', { name: 'Đã nhận' }))
+    await waitFor(() => expect(posted(calls, T)).toHaveLength(3))
+    expect(posted(calls, T).map((b) => [b.text, b.replyToId])).toEqual([['Tin thường', null], ['Đã rõ', 'm-1'], ['Đã nhận', 'm-1']])
+  }, 15_000)
+
+  it('bấm đoạn trích thì tới tin gốc; tin gốc không xem được thì không bấm được', async () => {
+    mockApi(
+      routes({
+        [`GET ${T}`]: thread([
+          msg(1),
+          msg(2, { replyTo: { sequence: 1, senderName: nurse.fullName, text: 'Tin 1' } }),
+          msg(3, { replyTo: { sequence: null, senderName: null, text: 'Tin gốc không còn' } }),
+        ]),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(screen.getByText('Tin gốc không còn').closest('button')).toBeNull()
+    await user.click(screen.getByRole('button', { name: `Tới tin được trả lời của ${nurse.fullName}` }))
+    expect(scrolled.mock.calls).toEqual([['1']])
+
+    // Gửi xong thì về tin mới nhất.
+    const log = screen.getByRole('log')
+    log.scrollTop = -500
+    expect(document.querySelector('.chat-target')).not.toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nhập tin nhắn' }), { target: { value: 'Đã xem' } })
+    await user.click(screen.getByRole('button', { name: /Gửi$/ }))
+    await waitFor(() => expect(log.scrollTop).toBe(0))
+    expect(document.querySelector('.chat-target')).toBeNull()
+  })
+
+  it('tìm tin cũ: từ tìm nằm trong thân yêu cầu, bấm kết quả thì tải thêm tới tin đó rồi cuộn tới', async () => {
+    const found = { id: 'm-20', sequence: 20, senderName: nurse.fullName, sentAtUtc: '2026-12-20T02:00:00Z', text: 'Dời giao ban', matchAt: 4, openTake: 81 }
+    const all = Array.from({ length: 100 }, (_, i) => msg(i + 1))
+    const { calls } = mockApi(
+      routes({
+        [`GET ${T}`]: (call: ApiCall) => thread(all.slice(-Number(new URLSearchParams(call.search).get('take')))),
+        'POST /api/v1/chat/conversations/c-1/search': { items: [found, { ...found, id: 'm-x', sequence: 2, openTake: null }], hasMore: false, complete: true },
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    await user.click(screen.getByRole('button', { name: 'Tìm tin trong cuộc trò chuyện' }))
+    const box = await screen.findByRole('searchbox', { name: 'Chữ cần tìm trong cuộc trò chuyện' })
+    await user.type(box, 'g{Enter}')
+    expect(posted(calls, '/api/v1/chat/conversations/c-1/search')).toHaveLength(0)
+    await user.type(box, 'iao{Enter}')
+    const rows = within(await screen.findByRole('region', { name: 'Kết quả tìm' }))
+    expect((await rows.findAllByText('giao'))[0].tagName).toBe('MARK')
+    expect(posted(calls, '/api/v1/chat/conversations/c-1/search')).toEqual([{ text: 'giao' }])
+    const [open, tooOld] = rows.getAllByRole('button')
+    expect(tooOld).toBeDisabled()
+    await user.click(open)
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith('20'))
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Tin 20').closest('.chat-target')).not.toBeNull()
+  }, 15_000)
+})

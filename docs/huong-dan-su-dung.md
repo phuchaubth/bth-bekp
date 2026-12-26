@@ -168,6 +168,8 @@ Trên điện thoại hoặc máy tính bảng, menu ẩn vào nút ☰ (**Mở 
 - màn hình hiện **mã QR** để quét: trạm điểm danh, màn hình phòng họp, trang chiếu mã điểm danh họp (watermark có thể làm khó quét mã);
 - trang **in** (tem nhãn tài sản, biên bản in A4).
 
+**Dòng "Phần mềm đã có bản mới"** (quyết định 154) hiện ở đầu trang khi bệnh viện vừa cài bản mới mà máy của bạn còn chạy bản cũ. **Lưu việc đang làm**, rồi bấm **Tải lại**. Phần mềm không tự tải lại để khỏi mất phần bạn đang nhập.
+
 ### 1.4. Trang Tổng quan
 
 Trang **Tổng quan** mở ra ngay sau khi đăng nhập. Muốn quay lại trang này, bấm **Tổng quan** trên menu hoặc bấm tên phần mềm ở góc trên bên trái.
@@ -411,6 +413,7 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 - **Trả lời nhanh:** bấm một câu có sẵn phía trên ô nhập là gửi ngay.
 - **Tin ưu tiên:** bấm nút **!** rồi gửi. Tin có viền đỏ, đứng đầu danh sách của người nhận, chuông nhắc lại mỗi 2 phút trong 20 phút tới khi đọc. Chỉ dùng khi thật cần. Điện thoại chỉ kêu khi người nhận đã bật thông báo (mục 1.9) và đang có mạng.
 - **Đã xem:** nhắn riêng thì ghi *Đã xem*; trong nhóm thì ghi số người đã đọc, ví dụ *2/5 đã đọc*, bấm vào để xem tên.
+- **Trả lời một tin:** bấm **Trả lời** dưới tin đó, gõ rồi gửi (hoặc bấm một câu trả lời nhanh). Người nhận thấy đoạn trích của tin bạn đang trả lời; bấm vào đoạn trích thì tới tin gốc. Đổi ý thì bấm **✕** ở dòng *Trả lời …*. Tin gốc bị thu hồi thì đoạn trích cũng mất.
 - **Chuyển tiếp:** gửi lại tin cho người hoặc nhóm khác. Người nhận thấy chữ *Tin chuyển tiếp*, không thấy ai viết tin gốc.
 - **Thu hồi:** xóa hẳn tin của mình, kể cả hình. Người đã đọc trước đó thì đã biết nội dung.
 - **Mở Teams:** nút này hiện cạnh tên người có email Teams của bệnh viện, dùng khi cần gọi hoặc gửi file.
@@ -418,6 +421,8 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 <img src="huong-dan-su-dung/chat-01-tin.png" alt="Cuộc trò chuyện trên điện thoại, có tin ưu tiên" width="300">
 
 *Hình 1.14. Cuộc trò chuyện trên điện thoại (giả lập): tin ưu tiên viền đỏ, các câu trả lời nhanh ở phía dưới.*
+
+**Tìm tin cũ** (quyết định 154). Mở cuộc trò chuyện, bấm nút **kính lúp** ở góc trên, gõ chữ cần tìm (không cần dấu), bấm **Tìm**. Bấm một kết quả thì tới đúng tin đó, tin được viền vàng. Chỉ tìm trong cuộc trò chuyện đang mở và các tin còn lưu; không tìm được chữ trong hình.
 
 **Nhắn người đang trực** (quyết định 152). Không cần nhớ tên: bấm **Nhắn người đang trực**, tìm khoa/phòng, bấm vào người đang trực. Danh sách lấy từ **lịch trực đã được duyệt**; khoa chưa có lịch duyệt thì không có trong danh sách.
 
