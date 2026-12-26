@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 151,
+    icon: '📱',
+    title: 'Số trên biểu tượng iPhone',
+    items: ['Đọc hết tin Trao đổi nội bộ thì số trên biểu tượng phần mềm mất.', 'Mở phần mềm là máy tự lấy phần nhận thông báo bản mới, không cần tắt, bật lại.'],
+  },
+  {
     id: 150,
     icon: '🔔',
     title: 'Trao đổi nội bộ: không sót tin',

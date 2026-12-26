@@ -20,12 +20,12 @@ function text(value, max) {
   return typeof value === 'string' ? value.slice(0, max) : ''
 }
 
-/** Số trên biểu tượng phần mềm (quyết định 150); máy không hỗ trợ thì bỏ qua. */
+/** Số trên biểu tượng phần mềm (quyết định 150), 0 thì xóa số; máy không hỗ trợ thì bỏ qua. */
 async function showBadge(count) {
   const nav = self.navigator
   if (!Number.isInteger(count) || count < 0 || !nav || !nav.setAppBadge) return
   try {
-    await (count > 0 ? nav.setAppBadge(count) : nav.clearAppBadge())
+    await nav.setAppBadge(count)
   } catch {
     // Chưa cho phép: chỉ là không có số.
   }
@@ -74,6 +74,11 @@ self.addEventListener('push', (event) => {
       ),
     ]),
   )
+})
+
+// Trang đang mở nhờ đặt lại số theo số tin còn chưa đọc: trên iPhone trang tự đặt không có tác dụng (quyết định 151).
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'badge') event.waitUntil(showBadge(event.data.count))
 })
 
 self.addEventListener('notificationclick', (event) => {

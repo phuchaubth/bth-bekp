@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { chatKeys } from '../../api/chat'
+import { updatePushWorker } from '../../utils/appBadge'
 import { playChime, unlockChime } from '../../features/critical/criticalUtils'
 
 /** Đường dẫn trong phần mềm (một dấu "/" ở đầu): không mở trang ngoài. */
@@ -16,6 +17,8 @@ export function isAppPath(path: unknown): path is string {
 export function usePushMessages() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+
+  useEffect(updatePushWorker, [])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return

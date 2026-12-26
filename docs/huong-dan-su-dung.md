@@ -339,7 +339,7 @@ Thông báo **không có tên, mã người bệnh**; họp kín không hiện t
 
 Lưu ý:
 
-- **Số trên biểu tượng phần mềm** ở màn hình chính là số tin Trao đổi nội bộ chưa đọc (quyết định 150); đọc hết trên điện thoại thì số mất. Đọc trên máy tính thì số trên điện thoại cập nhật khi mở phần mềm hoặc có tin mới. Cần đã cài lên màn hình chính và đã bật thông báo; iPhone cần iOS 16.4 trở lên. Điện thoại Android tùy hãng, nhiều máy chỉ hiện dấu chấm.
+- **Số trên biểu tượng phần mềm** ở màn hình chính là số tin Trao đổi nội bộ chưa đọc (quyết định 150); đọc hết trên điện thoại thì số mất. Đọc trên máy tính thì số trên điện thoại cập nhật khi mở phần mềm hoặc có tin mới. Cần đã cài lên màn hình chính và đã bật thông báo; iPhone cần iOS 16.4 trở lên. Điện thoại Android tùy hãng, nhiều máy chỉ hiện dấu chấm. iPhone vẫn không có số: kiểm tra **Cài đặt → Thông báo →** phần mềm, mục **Biểu tượng** đang bật; rồi vào **Tài khoản của tôi**, tắt và bật lại thông báo.
 - **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **BTH-DOP** (iPhone; điện thoại cài trước quyết định 121 có thể vẫn ghi **Phiếu đồng thuận**) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
 - Đang mở phần mềm trên máy tính thì phần mềm cũng kêu chuông (sau khi bạn đã bấm chuột một lần trên trang).
 - Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.

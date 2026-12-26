@@ -57,22 +57,28 @@ describe('Nút Chat', () => {
   })
 
   it('số trên biểu tượng phần mềm theo số tin chưa đọc; hết thì xóa, tắt thì xóa (quyết định 150)', async () => {
-    const badge = { setAppBadge: vi.fn(async () => undefined), clearAppBadge: vi.fn(async () => undefined) }
+    const badge = { setAppBadge: vi.fn(async () => undefined) }
+    const registration = { active: { postMessage: vi.fn() }, update: vi.fn(async () => undefined) }
+    const serviceWorker = Object.assign(new EventTarget(), { getRegistration: vi.fn(async () => registration) })
     Object.assign(navigator, badge)
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
     try {
       mockApi(routes())
       const view = renderApp('/')
       await waitFor(() => expect(badge.setAppBadge).toHaveBeenCalledWith(2))
-      expect(badge.clearAppBadge).not.toHaveBeenCalled()
+      // iPhone chỉ nhận số do service worker đặt; mỗi lần mở lấy service worker bản mới một lần (quyết định 151).
+      await waitFor(() => expect(registration.active.postMessage).toHaveBeenCalledWith({ type: 'badge', count: 2 }))
+      expect(registration.active.postMessage).not.toHaveBeenCalledWith({ type: 'badge', count: 0 })
+      expect(registration.update).toHaveBeenCalledTimes(1)
       view.unmount()
 
       mockApi(routes({ 'GET /api/v1/chat/status': { enabled: false, unread: 5, priority: 0, allowReveal: false } }))
       renderApp('/')
-      await waitFor(() => expect(badge.clearAppBadge).toHaveBeenCalled())
-      expect(badge.setAppBadge).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(registration.active.postMessage).toHaveBeenLastCalledWith({ type: 'badge', count: 0 }))
+      expect(badge.setAppBadge).toHaveBeenLastCalledWith(0)
     } finally {
       Reflect.deleteProperty(navigator, 'setAppBadge')
-      Reflect.deleteProperty(navigator, 'clearAppBadge')
+      Reflect.deleteProperty(navigator, 'serviceWorker')
     }
   })
 

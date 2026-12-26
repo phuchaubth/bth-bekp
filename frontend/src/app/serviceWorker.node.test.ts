@@ -41,8 +41,8 @@ function load(
 const payload = (data: unknown) => ({ data: { json: () => data } })
 
 describe('service worker thông báo đẩy (quyết định 98)', () => {
-  it('chỉ nghe install, activate, push, notificationclick: không có fetch, không có bộ nhớ đệm', () => {
-    expect(Object.keys(load().listeners).sort()).toEqual(['activate', 'install', 'notificationclick', 'push'])
+  it('chỉ nghe install, activate, push, message, notificationclick: không có fetch, không có bộ nhớ đệm', () => {
+    expect(Object.keys(load().listeners).sort()).toEqual(['activate', 'install', 'message', 'notificationclick', 'push'])
     expect(SOURCE).not.toMatch(/caches|fetch|importScripts|indexedDB/)
   })
 
@@ -85,7 +85,7 @@ describe('service worker thông báo đẩy (quyết định 98)', () => {
 
   it('tin nhắn: luôn là thông báo mới, đóng thông báo cũ cùng loại, hiện số trên biểu tượng (quyết định 150)', async () => {
     const [old, priority] = [{ data: { group: 'chat' }, close: vi.fn() }, { data: { group: 'chat-uu-tien' }, close: vi.fn() }]
-    const navigator = { setAppBadge: vi.fn(async () => undefined), clearAppBadge: vi.fn(async () => undefined) }
+    const navigator = { setAppBadge: vi.fn(async () => undefined) }
     const sw = load([], { shown: [old, priority, { data: null, close: vi.fn() }], navigator })
     const chat = { title: 'Trao đổi nội bộ', body: 'Bạn có tin nhắn mới.', url: '/?chat=1', tag: 'chat', topic: 'chat', urgent: false }
     await sw.dispatch('push', payload({ ...chat, badge: 3 }))
@@ -95,15 +95,25 @@ describe('service worker thông báo đẩy (quyết định 98)', () => {
     expect(navigator.setAppBadge).toHaveBeenCalledWith(3)
 
     await sw.dispatch('push', payload({ ...chat, badge: 0 }))
-    expect(navigator.clearAppBadge).toHaveBeenCalledTimes(1)
+    expect(navigator.setAppBadge).toHaveBeenLastCalledWith(0)
     // Loại khác không kèm số: giữ nguyên số đang hiện. Máy không hỗ trợ hoặc chưa cho phép thì vẫn hiện thông báo.
     await sw.dispatch('push', payload({ title: 'Đơn nghỉ phép', tag: 'leave-1', topic: 'personnel', badge: null }))
-    expect(navigator.setAppBadge).toHaveBeenCalledTimes(1)
+    expect(navigator.setAppBadge).toHaveBeenCalledTimes(2)
     navigator.setAppBadge.mockRejectedValueOnce(new Error('chưa cho phép'))
     await sw.dispatch('push', payload({ ...chat, badge: 4 }))
     const plain = load()
     await plain.dispatch('push', payload({ ...chat, badge: 4 }))
     expect(plain.showNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('trang đang mở nhờ đặt, xóa số trên biểu tượng; tin lạ thì bỏ qua (quyết định 151)', async () => {
+    const navigator = { setAppBadge: vi.fn(async () => undefined) }
+    const sw = load([], { navigator })
+    for (const data of [{ type: 'badge', count: 2 }, { type: 'badge', count: 0 }, { type: 'badge', count: -1 }, { type: 'badge', count: '5' }, { type: 'khac', count: 7 }, null]) {
+      await sw.dispatch('message', { data })
+    }
+    expect(navigator.setAppBadge.mock.calls).toEqual([[2], [0]])
+    expect(sw.showNotification).not.toHaveBeenCalled()
   })
 
   it('bấm thông báo: phần mềm đang mở thì đưa lên trước và chuyển màn hình; chưa mở thì mở đúng trang của phần mềm', async () => {
