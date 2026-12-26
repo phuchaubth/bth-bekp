@@ -1,11 +1,12 @@
 import { ArrowLeftOutlined, BankOutlined, MessageOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Avatar, Badge, Button, Drawer, Empty, Flex, Spin, Tag, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { chatApi, useChatConversations, useChatStatus, type ChatConversation, type ChatKind, type ChatPerson } from '../../api/chat'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS } from '../../auth/permissions'
+import { showAppBadge } from '../../utils/appBadge'
 import { errorMessage } from '../../utils/formErrors'
 import { playChime, useAlertChime } from '../critical/criticalUtils'
 import { ChatPreferences } from './ChatPreferences'
@@ -151,13 +152,19 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
  */
 export function ChatLauncher({ isDesktop }: { isDesktop: boolean }) {
   const { hasPermission } = useAuth()
-  const { data } = useChatStatus(hasPermission(STAFF_ACCESS))
+  const { data, dataUpdatedAt } = useChatStatus(hasPermission(STAFF_ACCESS))
   const [clicked, setClicked] = useState(false)
   const [params, setParams] = useSearchParams()
   const linked = params.has('chat')
 
   const urgent = data?.enabled ? data.priority : 0
   useAlertChime(Array.from({ length: urgent }, (_, i) => String(i)), urgent > 0, PRIORITY_REPEAT_S, playChime)
+
+  // Mỗi lần hỏi xong đều đặt lại: lúc phần mềm ẩn, thông báo đẩy có thể đã đổi số trên biểu tượng.
+  const unread = data && (data.enabled ? data.unread : 0)
+  useEffect(() => {
+    if (unread !== undefined) showAppBadge(unread)
+  }, [unread, dataUpdatedAt])
 
   if (!data?.enabled) return null
   const close = () => {

@@ -14,13 +14,17 @@ const ORIGIN = 'https://phieu.gia-lap.example'
 
 type Listener = (event: Record<string, unknown>) => void
 
-function load(windows: { url: string; postMessage: ReturnType<typeof vi.fn>; focus: ReturnType<typeof vi.fn> }[] = []) {
+function load(
+  windows: { url: string; postMessage: ReturnType<typeof vi.fn>; focus: ReturnType<typeof vi.fn> }[] = [],
+  { shown = [], navigator = {} }: { shown?: { data: unknown; close: () => void }[]; navigator?: object } = {},
+) {
   const listeners: Record<string, Listener> = {}
   const showNotification = vi.fn(async () => undefined)
   const openWindow = vi.fn(async () => null)
   const self = {
     location: { origin: ORIGIN },
-    registration: { showNotification },
+    navigator,
+    registration: { showNotification, getNotifications: vi.fn(async () => shown) },
     clients: { claim: vi.fn(async () => undefined), matchAll: vi.fn(async () => windows), openWindow },
     skipWaiting: vi.fn(),
     addEventListener: (type: string, listener: Listener) => (listeners[type] = listener),
@@ -77,6 +81,29 @@ describe('service worker thông báo đẩy (quyết định 98)', () => {
 
     await sw.dispatch('push', { data: { json: () => JSON.parse('{') } })
     expect(sw.showNotification).toHaveBeenLastCalledWith('Thông báo mới', expect.objectContaining({ data: { url: '/' } }))
+  })
+
+  it('tin nhắn: luôn là thông báo mới, đóng thông báo cũ cùng loại, hiện số trên biểu tượng (quyết định 150)', async () => {
+    const [old, priority] = [{ data: { group: 'chat' }, close: vi.fn() }, { data: { group: 'chat-uu-tien' }, close: vi.fn() }]
+    const navigator = { setAppBadge: vi.fn(async () => undefined), clearAppBadge: vi.fn(async () => undefined) }
+    const sw = load([], { shown: [old, priority, { data: null, close: vi.fn() }], navigator })
+    const chat = { title: 'Trao đổi nội bộ', body: 'Bạn có tin nhắn mới.', url: '/?chat=1', tag: 'chat', topic: 'chat', urgent: false }
+    await sw.dispatch('push', payload({ ...chat, badge: 3 }))
+    expect(sw.showNotification).toHaveBeenCalledWith('Trao đổi nội bộ', expect.objectContaining({ tag: undefined, data: { url: '/?chat=1', group: 'chat' } }))
+    expect(old.close).toHaveBeenCalled()
+    expect(priority.close).not.toHaveBeenCalled()
+    expect(navigator.setAppBadge).toHaveBeenCalledWith(3)
+
+    await sw.dispatch('push', payload({ ...chat, badge: 0 }))
+    expect(navigator.clearAppBadge).toHaveBeenCalledTimes(1)
+    // Loại khác không kèm số: giữ nguyên số đang hiện. Máy không hỗ trợ hoặc chưa cho phép thì vẫn hiện thông báo.
+    await sw.dispatch('push', payload({ title: 'Đơn nghỉ phép', tag: 'leave-1', topic: 'personnel', badge: null }))
+    expect(navigator.setAppBadge).toHaveBeenCalledTimes(1)
+    navigator.setAppBadge.mockRejectedValueOnce(new Error('chưa cho phép'))
+    await sw.dispatch('push', payload({ ...chat, badge: 4 }))
+    const plain = load()
+    await plain.dispatch('push', payload({ ...chat, badge: 4 }))
+    expect(plain.showNotification).toHaveBeenCalledTimes(1)
   })
 
   it('bấm thông báo: phần mềm đang mở thì đưa lên trước và chuyển màn hình; chưa mở thì mở đúng trang của phần mềm', async () => {

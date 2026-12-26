@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 150,
+    icon: '🔔',
+    title: 'Trao đổi nội bộ: không sót tin',
+    items: [
+      'Mỗi tin mới đều báo lên điện thoại đã bật thông báo, kể cả khi còn tin chưa đọc.',
+      'Biểu tượng phần mềm ở màn hình chính hiện số tin chưa đọc.',
+    ],
+  },
+  {
     id: 149,
     icon: '🔐',
     title: 'Kiểm soát tài khoản HIS',

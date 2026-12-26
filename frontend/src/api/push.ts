@@ -1,3 +1,4 @@
+import { showAppBadge } from '../utils/appBadge'
 import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from './http'
 
@@ -162,6 +163,7 @@ export async function disablePush(): Promise<void> {
 
 /** Khi đăng xuất: không để điện thoại tiếp tục nhận thông báo của tài khoản vừa đăng xuất. Không bao giờ ném lỗi. */
 export async function forgetPushOnLogout(): Promise<void> {
+  showAppBadge(0)
   try {
     await disablePush()
   } catch {

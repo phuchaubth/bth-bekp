@@ -323,7 +323,7 @@ Phần mềm gửi thông báo về điện thoại, máy tính của bạn kể
 | **Phòng họp** | Lời mời họp, đổi giờ, hủy họp; đặt phòng chờ duyệt (Phòng HCQT), kết quả duyệt, thu hồi phòng; biên bản chờ duyệt, cần sửa, đã duyệt |
 | **Nghỉ phép, làm thêm giờ, đổi trực** | Đơn chờ bạn duyệt; kết quả duyệt đơn của bạn; đề nghị đổi trực gửi tới bạn |
 | **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp |
-| **Tin nhắn Trao đổi nội bộ** | Tin mới (chỉ báo khi chưa có tin nào chờ đọc trong cuộc trò chuyện đó) và tin ưu tiên. Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
+| **Tin nhắn Trao đổi nội bộ** | Mỗi tin mới, kể cả khi còn tin chưa đọc (trừ khi bạn đang mở đúng cuộc trò chuyện đó, hoặc đang bật Không làm phiền: khi đó chỉ báo tin ưu tiên). Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
 
 Thông báo **không có tên, mã người bệnh**; họp kín không hiện tên cuộc họp; trình ký chỉ ghi mã hồ sơ (TK-năm-số). Bạn tự thao tác thì không nhận thông báo của chính thao tác đó.
 
@@ -339,6 +339,7 @@ Thông báo **không có tên, mã người bệnh**; họp kín không hiện t
 
 Lưu ý:
 
+- **Số trên biểu tượng phần mềm** ở màn hình chính là số tin Trao đổi nội bộ chưa đọc (quyết định 150); đọc hết trên điện thoại thì số mất. Đọc trên máy tính thì số trên điện thoại cập nhật khi mở phần mềm hoặc có tin mới. Cần đã cài lên màn hình chính và đã bật thông báo; iPhone cần iOS 16.4 trở lên. Điện thoại Android tùy hãng, nhiều máy chỉ hiện dấu chấm.
 - **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **BTH-DOP** (iPhone; điện thoại cài trước quyết định 121 có thể vẫn ghi **Phiếu đồng thuận**) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
 - Đang mở phần mềm trên máy tính thì phần mềm cũng kêu chuông (sau khi bạn đã bấm chuột một lần trên trang).
 - Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.

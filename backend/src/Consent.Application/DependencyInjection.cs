@@ -114,6 +114,7 @@ public static class DependencyInjection
         services.AddSingleton<Notifications.PushQueue>();
         services.AddScoped<Notifications.PushNotifier>();
         services.AddScoped<Notifications.PushAudience>();
+        services.AddScoped<Notifications.IPushBadgeSource, Chat.ChatPushBadge>();
         services.AddScoped<Notifications.PushDispatcher>();
         services.AddScoped<Notifications.PushSubscriptionService>();
 

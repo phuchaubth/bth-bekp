@@ -192,19 +192,10 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             return new ChatAppended(sequence, Duplicate: false);
         }, cancellationToken);
 
-    public async Task<IReadOnlyList<Guid>> ListCaughtUpAsync(
-        ChatConversation conversation, long sequence, Guid exceptUserId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Guid>> ListRecipientsAsync(ChatConversation conversation, Guid exceptUserId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(conversation);
-        // Tin trước đó do chính người này gửi hoặc đã thu hồi thì không tính là chưa đọc.
-        return await Participants(conversation)
-            .Where(u => u.Id != exceptUserId && !db.ChatMessages.Any(x => x.ConversationId == conversation.Id && x.Sequence < sequence
-                && x.SenderId != u.Id && x.RecalledAtUtc == null
-                && !db.ChatMembers.Any(m => m.ConversationId == conversation.Id && m.UserId == u.Id
-                    && (m.LastReadSequence >= x.Sequence || m.FromSequence >= x.Sequence))))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return await Participants(conversation).Where(u => u.Id != exceptUserId).Select(u => u.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public Task MarkReadAsync(Guid conversationId, Guid userId, long sequence, CancellationToken cancellationToken) =>

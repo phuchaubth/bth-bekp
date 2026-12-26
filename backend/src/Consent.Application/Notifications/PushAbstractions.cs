@@ -48,8 +48,15 @@ public sealed record PushTarget(string Endpoint, string P256dh, string Auth)
 /// thông báo mở <paramref name="Url"/> (đường dẫn trong phần mềm, bắt đầu bằng "/"), phải đăng nhập mới thấy chi tiết.
 /// </summary>
 /// <param name="Tag">Thông báo cùng tag thay thế nhau trên điện thoại (ví dụ cùng một cuộc họp).</param>
+/// <param name="Badge">Số hiện trên biểu tượng phần mềm (quyết định 150): số tin Trao đổi nội bộ chưa đọc của người nhận; <c>null</c> thì giữ nguyên.</param>
 /// <param name="Urgent">Kết quả nguy cấp: dịch vụ thông báo đánh thức điện thoại ngay.</param>
-public sealed record PushPayload(PushTopics Topic, string Title, string Body, string Url, string Tag, bool Urgent = false);
+public sealed record PushPayload(PushTopics Topic, string Title, string Body, string Url, string Tag, bool Urgent = false, int? Badge = null);
+
+/// <summary>Số tin chưa đọc của một tài khoản, để hiện trên biểu tượng phần mềm ở màn hình chính điện thoại (quyết định 150).</summary>
+public interface IPushBadgeSource
+{
+    Task<int> CountAsync(Guid userId, CancellationToken cancellationToken);
+}
 
 /// <summary>Gửi một thông báo cho các tài khoản (mọi trình duyệt đã bật của từng tài khoản có chọn loại này).</summary>
 public sealed record PushDispatch(IReadOnlyCollection<Guid> UserIds, PushPayload Payload);

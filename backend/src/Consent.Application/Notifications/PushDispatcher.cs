@@ -9,7 +9,7 @@ public sealed record PushDispatchResult(int Sent, int Removed, int Failed);
 /// Gửi một thông báo tới mọi trình duyệt của các tài khoản nhận có chọn loại đó (quyết định 98). Địa chỉ dịch vụ thông báo báo không còn
 /// (404, 410) thì bỏ ngay; lỗi tạm thời đếm số lần, quá <see cref="Domain.Notifications.PushSubscription.MaxFailures"/> lần liên tiếp thì bỏ.
 /// </summary>
-public sealed class PushDispatcher(IPushSubscriptionRepository subscriptions, IPushSender sender, IUnitOfWork unitOfWork)
+public sealed class PushDispatcher(IPushSubscriptionRepository subscriptions, IPushSender sender, IUnitOfWork unitOfWork, IPushBadgeSource badges)
 {
     /// <summary>Số yêu cầu gửi cùng lúc tới dịch vụ thông báo.</summary>
     public const int Parallelism = 8;
@@ -30,11 +30,12 @@ public sealed class PushDispatcher(IPushSubscriptionRepository subscriptions, IP
             return new PushDispatchResult(0, 0, 0);
         }
 
+        var payloads = await PayloadsAsync(dispatch.Payload, targets.Select(t => t.UserId), cancellationToken).ConfigureAwait(false);
         var statuses = new PushSendStatus[targets.Count];
         await Parallel.ForEachAsync(
                 Enumerable.Range(0, targets.Count),
                 new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken },
-                async (i, ct) => statuses[i] = await SendSafeAsync(targets[i], dispatch.Payload, ct).ConfigureAwait(false))
+                async (i, ct) => statuses[i] = await SendSafeAsync(targets[i], payloads[targets[i].UserId], ct).ConfigureAwait(false))
             .ConfigureAwait(false);
 
         int sent = 0, removed = 0, failed = 0;
@@ -77,6 +78,20 @@ public sealed class PushDispatcher(IPushSubscriptionRepository subscriptions, IP
         }
 
         return new PushDispatchResult(sent, removed, failed);
+    }
+
+    /// <summary>Nội dung gửi từng người: tin Trao đổi nội bộ kèm số tin chưa đọc của chính người đó, đếm ngay trước khi gửi.</summary>
+    private async Task<Dictionary<Guid, PushPayload>> PayloadsAsync(PushPayload payload, IEnumerable<Guid> userIds, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, PushPayload>();
+        foreach (var userId in userIds.Distinct())
+        {
+            result[userId] = payload.Topic == Domain.Notifications.PushTopics.Chat
+                ? payload with { Badge = await badges.CountAsync(userId, cancellationToken).ConfigureAwait(false) }
+                : payload;
+        }
+
+        return result;
     }
 
     private async Task<PushSendStatus> SendSafeAsync(

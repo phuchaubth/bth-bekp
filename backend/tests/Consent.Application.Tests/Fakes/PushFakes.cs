@@ -54,3 +54,10 @@ internal sealed class FakePushSender : IPushSender
         return Task.FromResult(Results.TryGetValue(target.Endpoint, out var status) ? status : PushSendStatus.Sent);
     }
 }
+
+internal sealed class FakePushBadges : IPushBadgeSource
+{
+    public Dictionary<Guid, int> Counts { get; } = [];
+
+    public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Counts[userId]);
+}

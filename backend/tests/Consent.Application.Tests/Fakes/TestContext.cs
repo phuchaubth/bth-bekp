@@ -163,7 +163,9 @@ internal sealed class AppTestContext
     public PushSubscriptionService CreatePushSubscriptionService() =>
         new(new InMemoryPushSubscriptionRepository(Store), PushSender, Store, CurrentUser, Clock);
 
-    public PushDispatcher CreatePushDispatcher() => new(new InMemoryPushSubscriptionRepository(Store), PushSender, Store);
+    public PushDispatcher CreatePushDispatcher() => new(new InMemoryPushSubscriptionRepository(Store), PushSender, Store, PushBadges);
+
+    public FakePushBadges PushBadges { get; } = new();
 
     /// <summary>Các thông báo đã xếp hàng chờ gửi (lấy ra khỏi hàng đợi).</summary>
     public List<PushDispatch> DrainPushQueue()

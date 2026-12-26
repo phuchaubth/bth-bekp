@@ -288,6 +288,25 @@ public sealed class PushNotificationTests
     }
 
     [Fact]
+    public async Task Dispatch_ChatCarriesEachRecipientsOwnUnreadCount()
+    {
+        var ctx = new AppTestContext();
+        var (first, second) = (ctx.AddUser("mot", SystemRoles.Nurse), ctx.AddUser("hai", SystemRoles.Nurse));
+        await SubscribeAs(ctx, first, "a", "chat", "meetings");
+        await SubscribeAs(ctx, second, "b", "chat");
+        ctx.PushBadges.Counts[first.Id] = 6;
+        ctx.PushBadges.Counts[second.Id] = 1;
+
+        await ctx.CreatePushDispatcher().DispatchAsync(new PushDispatch([first.Id, second.Id], Payload(PushTopics.Chat)), CancellationToken.None);
+        await ctx.CreatePushDispatcher().DispatchAsync(new PushDispatch([first.Id], Payload(PushTopics.Meetings)), CancellationToken.None);
+
+        Assert.Equal(
+            [(Endpoint("a"), 6), (Endpoint("b"), 1)],
+            ctx.PushSender.Sent.Where(s => s.Payload.Topic == PushTopics.Chat).Select(s => (s.Target.Endpoint, s.Payload.Badge ?? -1)).Order());
+        Assert.Null(ctx.PushSender.Sent.Single(s => s.Payload.Topic == PushTopics.Meetings).Payload.Badge);
+    }
+
+    [Fact]
     public async Task Dispatch_RemovesGoneBrowsers_CountsFailures_AndResetsOnSuccess()
     {
         var ctx = new AppTestContext();

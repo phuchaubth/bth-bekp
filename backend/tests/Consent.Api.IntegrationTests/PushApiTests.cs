@@ -335,11 +335,11 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
 
     private sealed record Phone(ECDiffieHellman Key, byte[] Auth, string Endpoint);
 
-    private sealed record Message(string Title, string Body, string Url, string Topic);
+    private sealed record Message(string Title, string Body, string Url, string Topic, int? Badge);
 
     /// <summary>Một điện thoại giả lập có khóa thật để đọc được nội dung thông báo đã mã hóa.</summary>
     [Fact]
-    public async Task Chat_NotifiesFirstUnreadOnly_PriorityPassesBusyAndRepeats()
+    public async Task Chat_NotifiesEveryMessageWithUnreadCount_PriorityPassesBusyAndRepeats()
     {
         var admin = await _client.LoginAsAdministratorAsync();
         await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
@@ -354,10 +354,12 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         Task SendAsync(bool priority = false) =>
             PostAsync(nurse, $"{path}/messages", new { clientId = Guid.NewGuid(), text = "Nội dung riêng (giả lập)", priority });
 
-        // Hai tin liền nhau khi chưa đọc: chỉ báo một lần, không ghi người gửi, nội dung.
-        await SendAsync();
+        // Tin nào cũng báo, kể cả khi còn tin chưa đọc, kèm số tin chưa đọc; không ghi người gửi, nội dung.
         await SendAsync();
         var first = (await ReceivedAsync(phones, 1))["doctor"].Single();
+        Assert.Equal(1, first.Badge);
+        await SendAsync();
+        Assert.Equal(2, (await ReceivedAsync(phones, 1))["doctor"].Single().Badge);
         Assert.Equal(("Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1"), (first.Title, first.Body, first.Url));
 
         // Đang mở cuộc trò chuyện thì không báo đẩy. Đang Không làm phiền thì chỉ tin ưu tiên báo.
@@ -369,7 +371,8 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         await OkAsync(HttpMethod.Put, "/api/v1/chat/preferences/busy", doctor, new { hours = 1 });
         await SendAsync();
         await SendAsync(priority: true);
-        Assert.Equal("Bạn có tin nhắn ưu tiên chưa đọc.", (await ReceivedAsync(phones, 1))["doctor"].Single().Body);
+        var urgent = (await ReceivedAsync(phones, 1))["doctor"].Single();
+        Assert.Equal(("Bạn có tin nhắn ưu tiên chưa đọc.", 2), (urgent.Body, urgent.Badge));
 
         // Nhắc lại tới khi đọc; quá 20 phút thì thôi.
         async Task RemindAsync(int minutesAgo)
@@ -422,7 +425,8 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         return new Message(
-            root.GetProperty("title").GetString()!, root.GetProperty("body").GetString()!, root.GetProperty("url").GetString()!, root.GetProperty("topic").GetString()!);
+            root.GetProperty("title").GetString()!, root.GetProperty("body").GetString()!, root.GetProperty("url").GetString()!, root.GetProperty("topic").GetString()!,
+            root.GetProperty("badge") is { ValueKind: JsonValueKind.Number } badge ? badge.GetInt32() : null);
     }
 
     /// <summary>Giải mã aes128gcm (RFC 8291, RFC 8188) như trình duyệt.</summary>

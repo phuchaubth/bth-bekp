@@ -138,6 +138,7 @@ public sealed class WebPushSender : IPushSender, IDisposable
                 tag = Truncate(payload.Tag, 64),
                 topic = PushSubscriptionService.TopicList(payload.Topic).FirstOrDefault() ?? "critical",
                 urgent = payload.Urgent,
+                badge = payload.Badge,
             },
             Json);
     }

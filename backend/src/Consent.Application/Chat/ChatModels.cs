@@ -128,8 +128,8 @@ public interface IChatRepository
 
     void Add(ChatPreference preference);
 
-    /// <summary>Người đang ở trong cuộc trò chuyện, chưa kể người gửi, đã đọc hết các tin trước <paramref name="sequence"/>.</summary>
-    Task<IReadOnlyList<Guid>> ListCaughtUpAsync(ChatConversation conversation, long sequence, Guid exceptUserId, CancellationToken cancellationToken);
+    /// <summary>Người đang ở trong cuộc trò chuyện, chưa kể người gửi.</summary>
+    Task<IReadOnlyList<Guid>> ListRecipientsAsync(ChatConversation conversation, Guid exceptUserId, CancellationToken cancellationToken);
 
     Task MarkReadAsync(Guid conversationId, Guid userId, long sequence, CancellationToken cancellationToken);
 

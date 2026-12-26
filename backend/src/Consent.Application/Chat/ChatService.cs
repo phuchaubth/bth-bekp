@@ -285,10 +285,9 @@ public sealed class ChatService(
         var sent = await chat.AppendAsync(id, me, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false);
         if (!sent.Duplicate && push.IsEnabled)
         {
-            // Chỉ báo người đã đọc hết các tin trước: chưa mở xem thì không kêu liên tục theo từng tin. Không ghi người gửi, nội dung.
-            // Tin ưu tiên thì báo mọi người, kể cả người đang bật Không làm phiền.
-            var recipients = await chat.ListCaughtUpAsync(
-                access.Conversation, draft.IsPriority ? 0 : sent.Sequence, me, cancellationToken).ConfigureAwait(false);
+            // Tin nào cũng báo, kể cả khi còn tin chưa đọc (quyết định 150); đang mở đúng cuộc trò chuyện thì thôi. Không ghi người gửi,
+            // nội dung. Tin ưu tiên thì báo cả người đang bật Không làm phiền.
+            var recipients = await chat.ListRecipientsAsync(access.Conversation, me, cancellationToken).ConfigureAwait(false);
             recipients = [.. recipients.Where(r => !presence.IsViewing(r, id, clock.UtcNow))];
             if (!draft.IsPriority)
             {

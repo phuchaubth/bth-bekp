@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import { chatKeys } from '../../api/chat'
 import { playChime, unlockChime } from '../../features/critical/criticalUtils'
 
 /** Đường dẫn trong phần mềm (một dấu "/" ở đầu): không mở trang ngoài. */
@@ -21,10 +22,11 @@ export function usePushMessages() {
     const container = navigator.serviceWorker
     const onMessage = (event: MessageEvent) => {
       if (event.origin && event.origin !== window.location.origin) return
-      const data = event.data as { type?: unknown; path?: unknown } | null
+      const data = event.data as { type?: unknown; path?: unknown; topic?: unknown } | null
       if (data?.type === 'push') {
         playChime()
-        void queryClient.invalidateQueries()
+        // Tin nhắn đến nhiều: chỉ tải lại phần Trao đổi nội bộ, không tải lại cả trang đang làm.
+        void queryClient.invalidateQueries(data.topic === 'chat' ? { queryKey: chatKeys.all } : undefined)
       } else if (data?.type === 'open' && isAppPath(data.path)) {
         void navigate(data.path)
       }

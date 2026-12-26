@@ -244,6 +244,8 @@ public sealed class WebPushTests
         Assert.Equal(WebPushSender.BodyMaxLength, json.RootElement.GetProperty("body").GetString()!.Length);
         Assert.Equal("/", json.RootElement.GetProperty("url").GetString());
         Assert.Equal("meetings", json.RootElement.GetProperty("topic").GetString());
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("badge").ValueKind);
+        Assert.Equal(7, JsonDocument.Parse(WebPushSender.Serialize(payload with { Badge = 7 })).RootElement.GetProperty("badge").GetInt32());
         Assert.Equal("/", JsonDocument.Parse(WebPushSender.Serialize(payload with { Url = "//attacker.example.org" })).RootElement.GetProperty("url").GetString());
         Assert.Equal("/phong-hop", JsonDocument.Parse(WebPushSender.Serialize(payload with { Url = "/phong-hop" })).RootElement.GetProperty("url").GetString());
     }

@@ -20,6 +20,28 @@ function text(value, max) {
   return typeof value === 'string' ? value.slice(0, max) : ''
 }
 
+/** Số trên biểu tượng phần mềm (quyết định 150); máy không hỗ trợ thì bỏ qua. */
+async function showBadge(count) {
+  const nav = self.navigator
+  if (!Number.isInteger(count) || count < 0 || !nav || !nav.setAppBadge) return
+  try {
+    await (count > 0 ? nav.setAppBadge(count) : nav.clearAppBadge())
+  } catch {
+    // Chưa cho phép: chỉ là không có số.
+  }
+}
+
+/**
+ * Tin Trao đổi nội bộ: hiện như thông báo mới rồi đóng thông báo cũ cùng loại. Không dựa vào tag vì iPhone không hỗ trợ renotify, thông
+ * báo thay thế có thể không kêu.
+ */
+async function showChat(title, options) {
+  const group = options.tag
+  const old = (await self.registration.getNotifications()).filter((n) => n.data && n.data.group === group)
+  await self.registration.showNotification(title, { ...options, tag: undefined, renotify: false, data: { ...options.data, group } })
+  old.forEach((n) => n.close())
+}
+
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -44,7 +66,8 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(title, options),
+      data.topic === 'chat' && options.tag ? showChat(title, options) : self.registration.showNotification(title, options),
+      showBadge(data.badge),
       // Phần mềm đang mở: báo cho trang để phát chuông trong phần mềm và tải lại số liệu.
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) =>
         windows.forEach((client) => client.postMessage({ type: 'push', urgent, topic: text(data.topic, 20) })),

@@ -56,6 +56,26 @@ describe('Nút Chat', () => {
     expect(outside.calls.some((c) => c.path.startsWith('/api/v1/chat'))).toBe(false)
   })
 
+  it('số trên biểu tượng phần mềm theo số tin chưa đọc; hết thì xóa, tắt thì xóa (quyết định 150)', async () => {
+    const badge = { setAppBadge: vi.fn(async () => undefined), clearAppBadge: vi.fn(async () => undefined) }
+    Object.assign(navigator, badge)
+    try {
+      mockApi(routes())
+      const view = renderApp('/')
+      await waitFor(() => expect(badge.setAppBadge).toHaveBeenCalledWith(2))
+      expect(badge.clearAppBadge).not.toHaveBeenCalled()
+      view.unmount()
+
+      mockApi(routes({ 'GET /api/v1/chat/status': { enabled: false, unread: 5, priority: 0, allowReveal: false } }))
+      renderApp('/')
+      await waitFor(() => expect(badge.clearAppBadge).toHaveBeenCalled())
+      expect(badge.setAppBadge).toHaveBeenCalledTimes(1)
+    } finally {
+      Reflect.deleteProperty(navigator, 'setAppBadge')
+      Reflect.deleteProperty(navigator, 'clearAppBadge')
+    }
+  })
+
   it('mở từ thông báo đẩy; tin ưu tiên đứng đầu', async () => {
     mockApi(routes({ 'GET /api/v1/chat/conversations': [conversation(), conversation({ id: 'c-2', kind: 'Group', title: 'Nhóm gấp', other: null, hasPriority: true })] }))
     renderApp('/?chat=1')
