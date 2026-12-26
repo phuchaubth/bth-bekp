@@ -66,6 +66,8 @@ public static class DependencyInjection
         services.AddSingleton<Chat.ChatPresence>();
         services.AddSingleton<Chat.ChatRevealGuard>();
         services.AddScoped<Chat.ChatService>();
+        services.AddScoped<Chat.ChatDutyFinder>();
+        services.AddScoped<Chat.ChatEscalator>();
         services.AddScoped<HisAccounts.HisAccountService>();
         services.AddScoped<QcCatalogService>();
         services.AddScoped<QcBookService>();

@@ -6,6 +6,7 @@ import { CHAT_PAGE, chatApi, chatKeys, useChatImage, useChatThread, type ChatKin
 import { errorMessage } from '../../utils/formErrors'
 import { ChatComposer } from './ChatComposer'
 import { chatDay, chatTime, readersOf } from './chatHelpers'
+import { EscalationNote } from './EscalationNote'
 import { ForwardModal } from './ForwardModal'
 import { RevealedBy, RevealModal } from './RevealModal'
 
@@ -116,6 +117,11 @@ export function ChatThreadView({ id, kind, userId, enterSends }: { id: string; k
                     ) : (
                       <>
                         {m.priority && <Tag color="error">Ưu tiên</Tag>}
+                        {m.escalated && (
+                          <Typography.Text type="secondary" italic style={{ display: 'block', fontSize: 11 }}>
+                            Tự chuyển cho bạn: người nhận trước chưa đọc
+                          </Typography.Text>
+                        )}
                         {m.forwarded && (
                           <Typography.Text type="secondary" italic style={{ display: 'block', fontSize: 11 }}>
                             Tin chuyển tiếp
@@ -134,6 +140,7 @@ export function ChatThreadView({ id, kind, userId, enterSends }: { id: string; k
                       </>
                     )}
                   </div>
+                  <EscalationNote escalation={thread.data?.escalations.find((e) => e.messageId === m.id)} />
                   <Flex align="center" gap={8} className="chat-meta">
                     <span>{chatTime(m.sentAtUtc)}</span>
                     {mine && !m.recalled && thread.data && <SeenStatus thread={thread.data} message={m} kind={kind} latest={m === lastMine} />}
@@ -164,7 +171,7 @@ export function ChatThreadView({ id, kind, userId, enterSends }: { id: string; k
       </div>
       {revealing && <RevealModal conversationId={id} messageId={revealing.id} onClose={() => setRevealing(null)} />}
       {forwarding && <ForwardModal conversationId={id} message={forwarding} onClose={() => setForwarding(null)} />}
-      <ChatComposer conversationId={id} enterSends={enterSends} />
+      <ChatComposer conversationId={id} direct={kind === 'Direct'} enterSends={enterSends} />
     </>
   )
 }

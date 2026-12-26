@@ -339,7 +339,7 @@ Thông báo **không có tên, mã người bệnh**; họp kín không hiện t
 
 Lưu ý:
 
-- **Số trên biểu tượng phần mềm** ở màn hình chính là số tin Trao đổi nội bộ chưa đọc (quyết định 150); đọc hết trên điện thoại thì số mất. Đọc trên máy tính thì số trên điện thoại cập nhật khi mở phần mềm hoặc có tin mới. Cần đã cài lên màn hình chính và đã bật thông báo; iPhone cần iOS 16.4 trở lên. Điện thoại Android tùy hãng, nhiều máy chỉ hiện dấu chấm. iPhone vẫn không có số: kiểm tra **Cài đặt → Thông báo →** phần mềm, mục **Biểu tượng** đang bật; rồi vào **Tài khoản của tôi**, tắt và bật lại thông báo.
+- **Số trên biểu tượng phần mềm** ở màn hình chính là số tin Trao đổi nội bộ chưa đọc (quyết định 150); đọc hết trên điện thoại thì số mất. Đọc trên máy tính thì số trên điện thoại cập nhật khi mở phần mềm hoặc có tin mới. Cần đã cài lên màn hình chính và đã bật thông báo; iPhone cần iOS 16.4 trở lên. Điện thoại **Android**: trình duyệt không cho phần mềm đặt số, máy tự hiện số, dấu chấm hoặc không hiện gì tùy hãng; tin vẫn báo bình thường và số đúng nằm trên nút **Trao đổi**. iPhone vẫn không có số: kiểm tra **Cài đặt → Thông báo →** phần mềm, mục **Biểu tượng** đang bật; rồi vào **Tài khoản của tôi**, tắt và bật lại thông báo.
 - **Không nghe chuông:** tắt chế độ im lặng, **Không làm phiền** / **Tập trung** của điện thoại; kiểm tra **Cài đặt → Thông báo** của điện thoại cho phép ứng dụng **BTH-DOP** (iPhone; điện thoại cài trước quyết định 121 có thể vẫn ghi **Phiếu đồng thuận**) hoặc Chrome (Android) phát âm thanh. Âm chuông là âm thông báo của điện thoại, phần mềm không đổi được.
 - Đang mở phần mềm trên máy tính thì phần mềm cũng kêu chuông (sau khi bạn đã bấm chuột một lần trên trang).
 - Trình duyệt báo **đang chặn thông báo**: mở cài đặt trang (biểu tượng ổ khóa cạnh địa chỉ) hoặc **Cài đặt → Thông báo** của điện thoại, cho phép lại rồi bấm **Bật thông báo**.
@@ -418,6 +418,12 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 <img src="huong-dan-su-dung/chat-01-tin.png" alt="Cuộc trò chuyện trên điện thoại, có tin ưu tiên" width="300">
 
 *Hình 1.14. Cuộc trò chuyện trên điện thoại (giả lập): tin ưu tiên viền đỏ, các câu trả lời nhanh ở phía dưới.*
+
+**Nhắn người đang trực** (quyết định 152). Không cần nhớ tên: bấm **Nhắn người đang trực**, tìm khoa/phòng, bấm vào người đang trực. Danh sách lấy từ **lịch trực đã được duyệt**; khoa chưa có lịch duyệt thì không có trong danh sách.
+
+**Tin ưu tiên tự chuyển.** Tin ưu tiên **nhắn riêng** mà sau 5 phút người nhận chưa đọc thì phần mềm tự gửi cho những người khác đang trực; thêm 5 phút vẫn chưa ai đọc thì gửi cho Trưởng khoa. Có một người đọc là dừng. Dưới tin của bạn ghi đã chuyển cho ai, ai đã xem; ghi *Hãy gọi điện thoại* nghĩa là không còn ai để chuyển. Người được chuyển trả lời thẳng cho bạn. Tin thường và tin trong nhóm không tự chuyển.
+
+**Gọi nhóm cấp cứu.** Bấm **Gọi nhóm cấp cứu** (nút đỏ, có khi quản trị đã lập nhóm), chọn nhóm, ghi nơi cần hỗ trợ (khoa, phòng, giường; không ghi tên người bệnh), bấm **Gọi nhóm cấp cứu** rồi **Gọi ngay**. Mọi người trong nhóm nhận thông báo, trả lời trong cuộc trò chuyện của lần gọi đó. **Vẫn gọi điện thoại, báo động theo quy trình của bệnh viện:** máy tắt hoặc mất mạng thì không nhận được tin.
 
 **Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
 
@@ -1560,7 +1566,7 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 **Gắn phiếu với lượt tiếp nhận (HIS).** Bật công tắc **Bắt buộc chọn lượt tiếp nhận khi ký hoàn tất phiếu**: người ký hoàn tất phải chọn lượt tiếp nhận (mục 2.11). Có hiệu lực ngay, không cần khởi động lại.
 
-**Trao đổi nội bộ.** Công tắc **Bật Trao đổi nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Trao đổi nội bộ** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Trao đổi nội bộ thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. Cách dùng: mục [Trao đổi nội bộ](#chat).
+**Trao đổi nội bộ.** Công tắc **Bật Trao đổi nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Trao đổi nội bộ** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Trao đổi nội bộ thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. **Ca trực ngày, đêm bắt đầu lúc** (mặc định 07:00 và 19:00): để biết ai đang trực theo lịch trực đã duyệt. **Tự chuyển tin ưu tiên chưa đọc sau (phút)**: mặc định 5, nhập 0 là không chuyển. **Nhóm cấp cứu** (hiện khi Trao đổi nội bộ đang bật): bấm **Thêm nhóm cấp cứu**, đặt tên, chọn người; tối đa 10 nhóm. Cách dùng: mục [Trao đổi nội bộ](#chat).
 
 **Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 

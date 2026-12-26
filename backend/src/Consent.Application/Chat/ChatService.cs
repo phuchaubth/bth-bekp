@@ -14,7 +14,7 @@ namespace Consent.Application.Chat;
 /// cầu đều kiểm tra người gọi đang ở trong cuộc trò chuyện; quản trị hệ thống không có đường đọc tin của người khác. Nội dung mã hóa
 /// trong CSDL, không ghi vào nhật ký, không có trong thông báo đẩy.
 /// </summary>
-public sealed class ChatService(
+public sealed partial class ChatService(
     IChatRepository chat,
     IDepartmentRepository departments,
     IUserRepository users,
@@ -27,7 +27,8 @@ public sealed class ChatService(
     ChatSettingsService settings,
     PushNotifier push,
     ChatPresence presence,
-    ChatRevealGuard revealGuard)
+    ChatRevealGuard revealGuard,
+    ChatDutyFinder duty)
 {
     public const int DefaultTake = 50;
     public const int MaxTake = 1000;
@@ -64,12 +65,12 @@ public sealed class ChatService(
         var config = await settings.GetAsync(cancellationToken).ConfigureAwait(false);
         if (!config.Enabled)
         {
-            return new ChatStatusDto(false, 0, 0, false);
+            return new ChatStatusDto(false, 0, 0, false, 0);
         }
 
         await chat.EnsureDepartmentsAsync(me, clock.UtcNow, cancellationToken).ConfigureAwait(false);
         var (total, priority) = await chat.CountUnreadAsync(me, clock.UtcNow - PriorityRepeatFor, cancellationToken).ConfigureAwait(false);
-        return new ChatStatusDto(true, total, priority, config.AllowReveal);
+        return new ChatStatusDto(true, total, priority, config.AllowReveal, config.EscalateMinutes);
     }
 
     public async Task<Result<IReadOnlyList<ChatConversationDto>>> ListAsync(CancellationToken cancellationToken)
@@ -104,7 +105,8 @@ public sealed class ChatService(
                 row.LastActivityAtUtc,
                 row.Unread,
                 row.HasPriority,
-                row.IsAdmin);
+                row.IsAdmin,
+                row.IsEmergency);
         })]);
     }
 
@@ -154,9 +156,13 @@ public sealed class ChatService(
         presence.Seen(me, id, clock.UtcNow);
         var readers = await chat.ListReadersAsync(access.Conversation, cancellationToken).ConfigureAwait(false);
         readers = [.. readers.Where(r => r.UserId != me)];
+        // Gửi kèm mọi lần: người được chuyển đọc tin thì cuộc trò chuyện này không đổi phiên bản.
+        var escalations = access.Conversation.Kind == ChatConversationKind.Direct
+            ? await chat.ListEscalationsAsync(id, me, cancellationToken).ConfigureAwait(false)
+            : [];
         if (knownVersion == access.Conversation.Version)
         {
-            return new ChatThreadDto(access.Conversation.Version, null, false, readers);
+            return new ChatThreadDto(access.Conversation.Version, null, false, readers, escalations);
         }
 
         var wanted = Math.Clamp(take ?? DefaultTake, 1, MaxTake);
@@ -169,9 +175,11 @@ public sealed class ChatService(
             access.Conversation.Version,
             [.. shown.Select(m => new ChatMessageDto(
                 m.Id, m.Sequence, m.SenderId, names.GetValueOrDefault(m.SenderId) ?? Unknown, m.Text, m.ImageId, m.SentAtUtc, m.RecalledAtUtc is not null,
-                m.IsPriority, m.IsForwarded, config.AllowReveal && m.RevealUntilUtc > clock.UtcNow ? m.RevealUntilUtc : null))],
+                m.IsPriority, m.IsForwarded, config.AllowReveal && m.RevealUntilUtc > clock.UtcNow ? m.RevealUntilUtc : null,
+                m.EscalatedFromId is not null))],
             hasMore && wanted < MaxTake,
-            readers);
+            readers,
+            escalations);
     }
 
     public async Task<Result> SendAsync(Guid id, SendChatMessageRequest request, CancellationToken cancellationToken)
@@ -389,6 +397,12 @@ public sealed class ChatService(
             || !await chat.RecallAsync(id, messageId, me, clock.UtcNow, cancellationToken).ConfigureAwait(false))
         {
             return Result.Failure(Error.NotFound("chat.message_not_found", "Không tìm thấy tin nhắn của bạn, hoặc tin đã thu hồi."));
+        }
+
+        // Các bản phần mềm đã tự chuyển cũng mất nội dung.
+        foreach (var copy in await chat.ListCopiesAsync(messageId, cancellationToken).ConfigureAwait(false))
+        {
+            await chat.RecallAsync(copy.ConversationId, copy.MessageId, me, clock.UtcNow, cancellationToken).ConfigureAwait(false);
         }
 
         Audit("Chat.MessageRecalled", id, new { messageId });
@@ -643,7 +657,7 @@ public sealed class ChatService(
     // Không ghi người gửi, nội dung: màn hình khóa điện thoại ai cũng đọc được.
     private static readonly PushPayload NormalPush = new(PushTopics.Chat, "Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", "chat");
 
-    private static readonly PushPayload PriorityPush =
+    internal static readonly PushPayload PriorityPush =
         new(PushTopics.Chat, "Trao đổi nội bộ: tin ưu tiên", "Bạn có tin nhắn ưu tiên chưa đọc.", "/?chat=1", "chat-uu-tien", Urgent: true);
 
     private ChatPreferenceDto ToDto(ChatPreference? p) => new(
@@ -716,11 +730,13 @@ public sealed class ChatService(
         p.BusyUntilUtc > clock.UtcNow ? p.BusyUntilUtc : null);
 
     /// <summary>Nhật ký chỉ có mã cuộc trò chuyện, mã người, mã tin; không có nội dung, tên nhóm.</summary>
-    private void Audit(string action, Guid conversationId, object? details) => auditLogs.Add(AuditLog.Create(
+    private void Audit(string action, Guid conversationId, object? details) => Audit(action, nameof(ChatConversation), conversationId, details);
+
+    private void Audit(string action, string entityName, Guid entityId, object? details) => auditLogs.Add(AuditLog.Create(
         clock.UtcNow,
         action,
         new AuditActor(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId),
-        nameof(ChatConversation),
-        conversationId.ToString(),
+        entityName,
+        entityId.ToString(),
         details is null ? null : JsonSerializer.Serialize(details)));
 }

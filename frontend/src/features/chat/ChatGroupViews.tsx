@@ -6,7 +6,7 @@ import { CHAT_NAME_MAX, chatApi, chatKeys, useChatMembers, type ChatConversation
 import { errorMessage } from '../../utils/formErrors'
 import { PeopleSearch, PersonLine, TeamsButton } from './ChatPeople'
 
-function PickPeople({ chosen, onChange, taken }: { chosen: ChatPerson[]; onChange: (people: ChatPerson[]) => void; taken?: string[] }) {
+export function PickPeople({ chosen, onChange, taken }: { chosen: ChatPerson[]; onChange: (people: ChatPerson[]) => void; taken?: string[] }) {
   const has = (p: ChatPerson) => chosen.some((c) => c.id === p.id)
   return (
     <>

@@ -96,6 +96,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
 
     public DbSet<ChatPreference> ChatPreferences => Set<ChatPreference>();
 
+    /// <summary>Nhóm cấp cứu (quyết định 152).</summary>
+    public DbSet<ChatEmergencyTeam> ChatEmergencyTeams => Set<ChatEmergencyTeam>();
+
     public DbSet<QcMeter> QcMeters => Set<QcMeter>();
 
     public DbSet<QcLot> QcLots => Set<QcLot>();

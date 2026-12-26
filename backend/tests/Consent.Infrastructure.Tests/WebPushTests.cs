@@ -183,6 +183,18 @@ public sealed class WebPushTests
         Assert.Equal("normal", Assert.Single(handler.Requests).Urgency);
     }
 
+    /// <summary>Tin nhắn thường không rung dài, nhưng phải tới ngay cả khi điện thoại Android đang ngủ (quyết định 152).</summary>
+    [Fact]
+    public async Task Send_ChatIsHighUrgency_EvenWhenNotUrgent()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        using var sender = Create(handler);
+
+        await sender.SendAsync(Target(), Payload() with { Topic = PushTopics.Chat }, CancellationToken.None);
+
+        Assert.Equal("high", Assert.Single(handler.Requests).Urgency);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Created, PushSendStatus.Sent)]
     [InlineData(HttpStatusCode.NotFound, PushSendStatus.Gone)]

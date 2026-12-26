@@ -1,15 +1,17 @@
-import { ArrowLeftOutlined, BankOutlined, MessageOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { AlertOutlined, ArrowLeftOutlined, BankOutlined, MessageOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, App, Avatar, Badge, Button, Drawer, Empty, Flex, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { chatApi, useChatConversations, useChatStatus, type ChatConversation, type ChatKind, type ChatPerson } from '../../api/chat'
+import { chatApi, useChatConversations, useChatStatus, useChatTeams, type ChatConversation, type ChatKind, type ChatPerson } from '../../api/chat'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS } from '../../auth/permissions'
 import { showAppBadge } from '../../utils/appBadge'
 import { errorMessage } from '../../utils/formErrors'
 import { playChime, useAlertChime } from '../critical/criticalUtils'
 import { ChatPreferences } from './ChatPreferences'
+import { EmergencyCall } from './EmergencyCall'
+import { OnDutyList } from './OnDutyList'
 import { GroupInfo, NewGroup } from './ChatGroupViews'
 import { BusyTag, PeopleSearch, TeamsButton } from './ChatPeople'
 import { ChatThreadView } from './ChatThreadView'
@@ -21,8 +23,19 @@ type View =
   | { name: 'person' }
   | { name: 'group' }
   | { name: 'mine' }
+  | { name: 'duty' }
+  | { name: 'emergency' }
   | { name: 'thread'; id: string; kind: ChatKind; title: string; other?: ChatPerson | null }
   | { name: 'info'; back: Extract<View, { name: 'thread' }> }
+
+const TITLES = {
+  list: 'Trao đổi nội bộ',
+  person: 'Nhắn cho ai?',
+  group: 'Tạo nhóm',
+  mine: 'Tùy chọn của tôi',
+  duty: 'Người đang trực',
+  emergency: 'Gọi nhóm cấp cứu',
+}
 
 /** Chuông tin ưu tiên khi đang mở phần mềm: kêu ngay, nhắc lại mỗi 2 phút như trên điện thoại. */
 const PRIORITY_REPEAT_S = 120
@@ -37,7 +50,7 @@ function ConversationList({ items, onOpen }: { items: ChatConversation[]; onOpen
       {items.length === 0 && <Empty description="Chưa có cuộc trò chuyện nào" style={{ marginTop: 32 }} />}
       {sorted.map((c) => (
         <button key={c.id} type="button" className={c.hasPriority ? 'chat-row chat-row-priority' : 'chat-row'} onClick={() => onOpen(c)}>
-          <Avatar icon={ICONS[c.kind]} style={{ flex: 'none', background: c.kind === 'Direct' ? undefined : '#0d7c74' }} />
+          <Avatar icon={c.isEmergency ? <AlertOutlined /> : ICONS[c.kind]} style={{ flex: 'none', background: c.isEmergency ? '#cf1322' : c.kind === 'Direct' ? undefined : '#0d7c74' }} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="chat-clip" style={{ display: 'block', fontWeight: 600 }}>
               {c.hasPriority && <Tag color="error">Ưu tiên</Tag>}
@@ -62,6 +75,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
   const { message } = App.useApp()
   const [view, setView] = useState<View>({ name: 'list' })
   const conversations = useChatConversations()
+  const teams = useChatTeams().data ?? []
   const openDirect = useMutation({
     mutationFn: (person: ChatPerson) => chatApi.openDirect(person.id),
     onSuccess: ({ id }, person) => setView({ name: 'thread', id, kind: 'Direct', title: person.fullName, other: person }),
@@ -72,15 +86,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
   const current = conversations.data?.find((c) => c.id === currentId)
   const other = view.name === 'thread' ? (current?.other ?? view.other) : null
   const title =
-    view.name === 'list'
-      ? 'Trao đổi nội bộ'
-      : view.name === 'person'
-        ? 'Nhắn cho ai?'
-        : view.name === 'group'
-          ? 'Tạo nhóm'
-          : view.name === 'mine'
-            ? 'Tùy chọn của tôi'
-          : (current?.title ?? (view.name === 'thread' ? view.title : view.back.title))
+    view.name === 'thread' ? (current?.title ?? view.title) : view.name === 'info' ? (current?.title ?? view.back.title) : TITLES[view.name]
   const back = () => setView(view.name === 'info' ? view.back : { name: 'list' })
 
   return (
@@ -92,7 +98,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
       // Máy tính: vẫn làm việc được ở trang bên cạnh khi đang mở Chat.
       mask={!isDesktop}
       title={
-        <Flex align="center" gap={8} style={{ minWidth: 0 }}>
+        <Flex align="center" gap={8}>
           {view.name !== 'list' && <Button type="text" size="small" icon={<ArrowLeftOutlined />} aria-label="Quay lại" onClick={back} />}
           <span className="chat-clip">{title}</span>
         </Flex>
@@ -107,12 +113,20 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
               </Button>
             ))
       }
-      styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' }, header: { padding: '10px 16px' } }}
+      styles={{ title: { minWidth: 0 }, body: { padding: 0, display: 'flex', flexDirection: 'column' }, header: { padding: '10px 16px' } }}
     >
       <Alert type="warning" banner showIcon={false} title="Không gửi tên, mã hay hình hồ sơ của người bệnh." style={{ padding: '6px 16px', fontSize: 12 }} />
       {view.name === 'list' && (
         <>
-          <Flex gap={8} style={{ padding: '12px 16px', borderBottom: '1px solid #e1e6ec' }}>
+          <Flex wrap gap={8} style={{ padding: '12px 16px', borderBottom: '1px solid #e1e6ec' }}>
+            {teams.length > 0 && (
+              <Button danger type="primary" block icon={<AlertOutlined />} onClick={() => setView({ name: 'emergency' })}>
+                Gọi nhóm cấp cứu
+              </Button>
+            )}
+            <Button block onClick={() => setView({ name: 'duty' })}>
+              Nhắn người đang trực
+            </Button>
             <Button type="primary" style={{ flex: 1 }} onClick={() => setView({ name: 'person' })}>
               Nhắn tin mới
             </Button>
@@ -132,6 +146,8 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
         </>
       )}
       {view.name === 'mine' && <ChatPreferences />}
+      {view.name === 'duty' && <OnDutyList userId={user?.id} busy={openDirect.isPending} onPick={(p) => openDirect.mutate(p)} />}
+      {view.name === 'emergency' && <EmergencyCall teams={teams} onCalled={(id, name) => setView({ name: 'thread', id, kind: 'Group', title: name })} />}
       {other?.busyUntilUtc && (
         <div style={{ padding: '6px 16px' }}>
           <BusyTag until={other.busyUntilUtc} />

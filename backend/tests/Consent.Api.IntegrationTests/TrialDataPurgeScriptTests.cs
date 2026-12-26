@@ -37,6 +37,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "Announcements", "AnnouncementReads", "AnnouncementImages",
         // Chat nội bộ (quyết định 145): tin nhắn của nhân viên, tự xóa theo số ngày lưu.
         "ChatConversations", "ChatMembers", "ChatMessages", "ChatImages", "ChatImageOriginals", "ChatImageReveals", "ChatPreferences",
+        // Nhóm cấp cứu (quyết định 152): danh sách do quản trị lập.
+        "ChatEmergencyTeams", "ChatEmergencyTeamMembers",
         // Sổ nội kiểm đường huyết (quyết định 57): danh mục máy, lô và sổ đã xác nhận không phải dữ liệu chạy thử của phiếu.
         "QcMeters", "QcLots", "QcBooks", "QcRuns", "QcDayReviews",
         // Kết quả nguy cấp (quyết định 60): danh mục và hồ sơ là sổ điện tử thay sổ giấy ST01, ST02, sổ Vi sinh; chạy thử ở môi
@@ -142,6 +144,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'ChatImages', COUNT(*) FROM dbo.ChatImages UNION ALL
         SELECT 'ChatImageOriginals', COUNT(*) FROM dbo.ChatImageOriginals UNION ALL
         SELECT 'ChatImageReveals', COUNT(*) FROM dbo.ChatImageReveals UNION ALL
+        SELECT 'ChatEmergencyTeams', COUNT(*) FROM dbo.ChatEmergencyTeams UNION ALL
+        SELECT 'ChatEmergencyTeamMembers', COUNT(*) FROM dbo.ChatEmergencyTeamMembers UNION ALL
         SELECT 'ChatPreferences', COUNT(*) FROM dbo.ChatPreferences UNION ALL
         SELECT 'QcMeters', COUNT(*) FROM dbo.QcMeters UNION ALL
         SELECT 'QcLots', COUNT(*) FROM dbo.QcLots UNION ALL

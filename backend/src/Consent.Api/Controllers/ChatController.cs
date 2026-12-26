@@ -1,5 +1,7 @@
+using Consent.Api.Authorization;
 using Consent.Api.Infrastructure;
 using Consent.Application.Chat;
+using Consent.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -23,6 +25,43 @@ public sealed class ChatController(ChatService chat) : ControllerBase
     [HttpGet("people")]
     public async Task<IActionResult> People([FromQuery] string? search, CancellationToken cancellationToken) =>
         this.ToActionResult(await chat.SearchPeopleAsync(search, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Ai đang trực lúc này, theo các lịch trực đã duyệt (quyết định 152).</summary>
+    [HttpGet("on-duty")]
+    public async Task<IActionResult> OnDuty(CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.OnDutyAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Các nhóm cấp cứu gọi được.</summary>
+    [HttpGet("emergency-teams")]
+    public async Task<IActionResult> EmergencyTeams(CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.EmergencyTeamsAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Gọi nhóm cấp cứu: mở cuộc trò chuyện riêng của lần gọi này, báo mọi người trong nhóm.</summary>
+    [HttpPost("emergency-teams/{id:guid}/call")]
+    [EnableRateLimiting(RateLimitPolicies.Chat)]
+    public async Task<IActionResult> CallEmergency(Guid id, CallChatEmergencyRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.CallEmergencyAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Quản trị: các nhóm cấp cứu với người trong nhóm.</summary>
+    [HttpGet("emergency-teams/manage")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> ManageEmergencyTeams(CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.EmergencyTeamDetailsAsync(cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("emergency-teams")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> CreateEmergencyTeam(SaveChatEmergencyTeamRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.SaveEmergencyTeamAsync(null, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPut("emergency-teams/{id:guid}")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateEmergencyTeam(Guid id, SaveChatEmergencyTeamRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.SaveEmergencyTeamAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpDelete("emergency-teams/{id:guid}")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> DeleteEmergencyTeam(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chat.DeleteEmergencyTeamAsync(id, cancellationToken).ConfigureAwait(false));
 
     [HttpGet("conversations")]
     public async Task<IActionResult> List(CancellationToken cancellationToken) =>

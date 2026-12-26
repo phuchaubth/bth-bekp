@@ -1,6 +1,6 @@
 import { CloseCircleFilled, ExclamationOutlined, PictureOutlined, SendOutlined, SmileOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Flex, Input, Popover, Tooltip } from 'antd'
+import { App, Button, Flex, Input, Popover, Tooltip, Typography } from 'antd'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
 import { useRef, useState } from 'react'
 import { CHAT_TEXT_MAX, chatApi, chatKeys, useChatPreference, useChatStatus } from '../../api/chat'
@@ -11,7 +11,7 @@ import { newClientId } from './chatHelpers'
 import { ImageMaskModal, type MaskedImage } from './ImageMaskModal'
 
 /** Ô soạn tin: câu trả lời nhanh, chữ, biểu tượng, một hình (chọn hoặc dán, phải xem lại và che trước), tin ưu tiên. Máy tính: Enter gửi, Shift+Enter xuống dòng; điện thoại: bấm Gửi. */
-export function ChatComposer({ conversationId, enterSends }: { conversationId: string; enterSends: boolean }) {
+export function ChatComposer({ conversationId, direct, enterSends }: { conversationId: string; direct: boolean; enterSends: boolean }) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
@@ -19,7 +19,9 @@ export function ChatComposer({ conversationId, enterSends }: { conversationId: s
   const [reviewing, setReviewing] = useState<HTMLCanvasElement | null>(null)
   const [priority, setPriority] = useState(false)
   const [picking, setPicking] = useState(false)
-  const allowReveal = useChatStatus(true).data?.allowReveal ?? false
+  const status = useChatStatus(true).data
+  const allowReveal = status?.allowReveal ?? false
+  const escalateMinutes = direct ? (status?.escalateMinutes ?? 0) : 0
   const quickReplies = useChatPreference().data?.quickReplies ?? []
   const clientId = useRef(newClientId())
   const input = useRef<TextAreaRef>(null)
@@ -107,6 +109,11 @@ export function ChatComposer({ conversationId, enterSends }: { conversationId: s
             style={{ position: 'absolute', top: 0, insetInlineEnd: 0, background: 'rgba(255,255,255,0.85)' }}
           />
         </div>
+      )}
+      {priority && escalateMinutes > 0 && (
+        <Typography.Paragraph type="secondary" style={{ margin: '0 0 6px', fontSize: 12 }}>
+          Sau {escalateMinutes} phút chưa đọc, tin tự chuyển cho người trực còn lại, rồi Trưởng khoa.
+        </Typography.Paragraph>
       )}
       <Input.TextArea
         ref={input}

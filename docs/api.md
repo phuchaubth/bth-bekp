@@ -1435,15 +1435,20 @@ Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi
 
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
-| GET | `/status` | `{ enabled, unread, priority, allowReveal }`: số tin chưa đọc, số tin ưu tiên chưa đọc, có cho mở phần che của hình không |
+| GET | `/status` | `{ enabled, unread, priority, allowReveal, escalateMinutes }`: số tin chưa đọc, số tin ưu tiên chưa đọc, có cho mở phần che của hình không |
 | GET | `/people?search=` | Tìm nhân viên theo tên, khoa/phòng: `[{ id, fullName, title, departmentName, teamsEmail, canChat, busyUntilUtc }]` |
+| GET | `/on-duty` | Ai đang trực theo lịch trực đã duyệt: `[{ title, isHospital, people: [{ person, untilUtc }] }]` |
+| GET | `/emergency-teams` | Nhóm cấp cứu gọi được: `[{ id, name, memberCount }]` |
+| POST | `/emergency-teams/{id}/call` | `{ clientId, place }` → `{ id }` cuộc trò chuyện của lần gọi. Trùng `clientId` của chính mình thì trả lại lần gọi đó; của người khác → `409 chat.emergency_sent` |
+| GET, POST | `/emergency-teams/manage`, `/emergency-teams` | `settings.manage`: nhóm kèm người trong nhóm; lập nhóm `{ name, memberIds }` (tối đa 10 nhóm) |
+| PUT, DELETE | `/emergency-teams/{id}` | `settings.manage`: sửa, xóa nhóm |
 | GET | `/conversations` | Cuộc trò chuyện của tôi và nhóm khoa/phòng |
 | POST | `/direct/{userId}` | Mở (tạo nếu chưa có) cuộc nhắn riêng → `{ id }` |
 | POST | `/groups` | `{ name, memberIds }`, tối đa 200 người → `{ id }` |
 | PUT | `/groups/{id}` | `{ name }`, người quản lý nhóm |
 | POST, DELETE | `/groups/{id}/members`, `/groups/{id}/members/{userId}` | Thêm `{ memberIds }`; bớt người, hoặc tự rời nhóm |
 | GET | `/conversations/{id}/members` | Thành viên |
-| GET | `/conversations/{id}/messages?take=&version=` | Tin mới nhất. `version` trùng phiên bản hiện tại → `messages: null`. Tin có `revealUntilUtc` khi còn mở được phần che. `readers[]` có `lastReadSequence`, `fromSequence` để đếm người đã đọc |
+| GET | `/conversations/{id}/messages?take=&version=` | Tin mới nhất. `version` trùng phiên bản hiện tại → `messages: null`. Tin có `revealUntilUtc` khi còn mở được phần che. `readers[]` có `lastReadSequence`, `fromSequence` để đếm người đã đọc. `escalations[]` (chỉ tin của người gọi): `{ messageId, step, people: [{ fullName, step, read }] }`, tin ưu tiên đã tự chuyển cho ai; `escalated` ở tin là bản tự chuyển |
 | POST | `/conversations/{id}/messages` | `{ clientId, text?, image?, original?, priority }` → `204`. `original` là hình chưa che, chỉ nhận khi đã bật `allowReveal` (`422 chat.reveal_disabled`). Chữ ≤ 4.000 ký tự; hình PNG/JPG Base64 ≤ 1 MB nhận dạng từ nội dung. Trùng `clientId` thì không tạo tin thứ hai |
 | POST | `/conversations/{id}/messages/{messageId}/forward` | `{ clientId, targetId }`: người gọi phải thuộc cả hai cuộc |
 | POST | `/conversations/{id}/messages/{messageId}/recall` | Thu hồi tin của mình: xóa nội dung và hình |
@@ -1454,7 +1459,7 @@ Mọi tài khoản nhân viên đã đăng nhập; tài khoản đơn vị gửi
 | GET | `/preferences` | `{ busyUntilUtc, quickReplies }` của tôi |
 | PUT | `/preferences/busy`, `/preferences/quick-replies` | `{ hours }` (1–24, `null` để tắt); `{ replies }` (tối đa 5 câu, `null` để dùng câu có sẵn) |
 
-Gửi và chuyển tiếp: tối đa 60 tin mỗi phút mỗi người (`429`). Cấu hình: `GET`, `PUT /api/v1/settings/chat` (`settings.manage`) `{ enabled, retentionDays, teamsDomain, allowReveal }`, `retentionDays` 7–365. Audit: `Chat.GroupCreated`, `.GroupRenamed`, `.MembersAdded`, `.MemberRemoved`, `.MemberLeft`, `.MessageRecalled`, `.ImageRevealed`, `.ImageRevealFailed`; không có nội dung tin.
+Gửi và chuyển tiếp: tối đa 60 tin mỗi phút mỗi người (`429`). Cấu hình: `GET`, `PUT /api/v1/settings/chat` (`settings.manage`) `{ enabled, retentionDays, teamsDomain, allowReveal, dayShiftStart, nightShiftStart, escalateMinutes }`, `retentionDays` 7–365, `escalateMinutes` 0–30 (0 là không chuyển), giờ dạng `HH:mm`. Audit: `Chat.GroupCreated`, `.GroupRenamed`, `.MembersAdded`, `.MemberRemoved`, `.MemberLeft`, `.MessageRecalled`, `.ImageRevealed`, `.ImageRevealFailed`, `.MessageEscalated`, `.EmergencyCalled`, `.EmergencyTeamSaved`, `.EmergencyTeamDeleted`; không có nội dung tin.
 
 ## 6z1. Tài khoản HIS (`/api/v1/his-accounts`, quyết định 149)
 

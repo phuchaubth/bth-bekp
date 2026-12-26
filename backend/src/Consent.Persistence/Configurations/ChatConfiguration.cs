@@ -10,7 +10,8 @@ namespace Consent.Persistence.Configurations;
 internal sealed class ChatConfiguration
     : IEntityTypeConfiguration<ChatConversation>, IEntityTypeConfiguration<ChatMember>, IEntityTypeConfiguration<ChatMessage>,
         IEntityTypeConfiguration<ChatImage>, IEntityTypeConfiguration<ChatPreference>,
-        IEntityTypeConfiguration<ChatImageOriginal>, IEntityTypeConfiguration<ChatImageReveal>
+        IEntityTypeConfiguration<ChatImageOriginal>, IEntityTypeConfiguration<ChatImageReveal>,
+        IEntityTypeConfiguration<ChatEmergencyTeam>, IEntityTypeConfiguration<ChatEmergencyTeamMember>
 {
     public static void ConfigureEncryption(ModelBuilder modelBuilder, EncryptedStringConverter text, EncryptedBytesConverter bytes)
     {
@@ -56,6 +57,23 @@ internal sealed class ChatConfiguration
         builder.HasIndex(m => new { m.ConversationId, m.Sequence }).IsUnique();
         builder.HasIndex(m => new { m.SenderId, m.ClientId }).IsUnique();
         builder.HasIndex(m => m.SentAtUtc);
+        // Mã tin gốc của bản tự chuyển (quyết định 152): không đặt khóa ngoại vì tin gốc và bản chuyển hết hạn lưu, bị xóa riêng.
+        builder.HasIndex(m => m.EscalatedFromId).HasFilter("[EscalatedFromId] IS NOT NULL");
+    }
+
+    public void Configure(EntityTypeBuilder<ChatEmergencyTeam> builder)
+    {
+        builder.ToTable("ChatEmergencyTeams");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Name).HasMaxLength(ChatEmergencyTeam.NameMaxLength).IsRequired();
+        builder.HasMany(t => t.Members).WithOne().HasForeignKey(m => m.TeamId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<ChatEmergencyTeamMember> builder)
+    {
+        builder.ToTable("ChatEmergencyTeamMembers");
+        builder.HasKey(m => new { m.TeamId, m.UserId });
     }
 
     public void Configure(EntityTypeBuilder<ChatPreference> builder)

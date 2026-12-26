@@ -3,12 +3,16 @@ import { Alert, App, Button, Card, Form, Input, InputNumber, Switch, Typography 
 import { chatApi, chatKeys } from '../../../api/chat'
 import { applyServerFieldErrors, errorMessage } from '../../../utils/formErrors'
 import { formatDateTime } from '../../../utils/format'
+import { EmergencyTeams } from '../../chat/EmergencyTeams'
 
 interface Values {
   enabled: boolean
   retentionDays: number | null
   teamsDomain: string | null
   allowReveal: boolean
+  dayShiftStart: string
+  nightShiftStart: string
+  escalateMinutes: number | null
 }
 
 /** Bật/tắt Trao đổi nội bộ, số ngày lưu tin, tên miền email Teams (quyết định 145). */
@@ -65,6 +69,30 @@ export function ChatSettingsCard() {
           >
             <Switch />
           </Form.Item>
+          <Form.Item
+            name="dayShiftStart"
+            label="Ca trực ngày bắt đầu lúc"
+            extra="Từ 05:00 đến 09:59. Dùng để biết ai đang trực theo lịch trực đã duyệt; cũng là giờ đổi người trực 24 giờ."
+            rules={[{ required: true, message: 'Nhập giờ bắt đầu ca ngày.' }]}
+          >
+            <Input type="time" style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item
+            name="nightShiftStart"
+            label="Ca trực đêm bắt đầu lúc"
+            extra="Từ 16:00 đến 22:59."
+            rules={[{ required: true, message: 'Nhập giờ bắt đầu ca đêm.' }]}
+          >
+            <Input type="time" style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item
+            name="escalateMinutes"
+            label="Tự chuyển tin ưu tiên chưa đọc sau (phút)"
+            extra="Tin ưu tiên nhắn riêng: chuyển cho người trực còn lại, chờ thêm từng ấy phút nữa thì chuyển cho Trưởng khoa. Nhập 0 là không chuyển."
+            rules={[{ required: true, message: 'Nhập số phút.' }]}
+          >
+            <InputNumber min={0} max={30} precision={0} style={{ width: 120 }} />
+          </Form.Item>
           <Button type="primary" htmlType="submit" loading={save.isPending}>
             Lưu
           </Button>
@@ -75,6 +103,7 @@ export function ChatSettingsCard() {
           )}
         </Form>
       )}
+      {settings.data?.enabled && <EmergencyTeams />}
     </Card>
   )
 }

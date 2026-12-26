@@ -26,6 +26,7 @@ builder.Services.AddApiServices(builder.Configuration);
 builder.Services.AddHostedService<PushWorker>();
 builder.Services.AddHostedService<ChatRetentionWorker>();
 builder.Services.AddHostedService<ChatPriorityWorker>();
+builder.Services.AddHostedService<ChatEscalationWorker>();
 
 // HIS giả lập sinh dữ liệu không có thật (mã người bệnh, đợt khám, thẻ BHYT): không bao giờ chạy ở Production.
 builder.Services.AddOptions<HisGatewayOptions>()

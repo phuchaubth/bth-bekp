@@ -541,11 +541,14 @@ sequenceDiagram
 
 - **Không thêm thành phần:** giao diện hỏi máy chủ định kỳ (đang mở cuộc trò chuyện 3 giây, số chưa đọc 15 giây), không dùng WebSocket, hợp với IIS và ARR hiện có. Mỗi cuộc trò chuyện có số phiên bản: không có gì mới thì máy chủ trả về rất ngắn.
 - **Ai đọc được:** mọi lệnh kiểm tra người gọi là thành viên; không phải thành viên thì `404`. Nhóm khoa/phòng theo khoa/phòng của tài khoản tại lúc gọi. Không có API cho quản trị đọc tin.
-- **Lưu trữ:** chữ, hình, tên nhóm, câu trả lời nhanh mã hóa cột như dữ liệu phiếu. Thu hồi và hết hạn là xóa hẳn nội dung và hình. Nhật ký chỉ ghi việc lập, đổi tên, thêm, bớt, rời nhóm và thu hồi tin; không có nội dung.
+- **Lưu trữ:** chữ, hình, câu trả lời nhanh mã hóa cột (tên nhóm lưu chữ thường) như dữ liệu phiếu. Thu hồi và hết hạn là xóa hẳn nội dung và hình. Nhật ký chỉ ghi việc lập, đổi tên, thêm, bớt, rời nhóm và thu hồi tin; không có nội dung.
 - **Gửi lại an toàn:** mỗi tin có `clientId` do giao diện tạo; mạng lỗi gửi lại không thành hai tin.
 - **Che hình:** `ImageMaskModal` vẽ vùng che màu đặc lên khung canvas rồi mới nén JPG gửi đi; với kiểu *Che hẳn* máy chủ không nhận hình gốc; thông tin ẩn trong file (vị trí, giờ chụp) không còn vì chỉ lấy điểm ảnh. Không làm nhòe, vì chữ nhòe có khi khôi phục được.
 - **Mở phần che:** mặc định không có hình gốc trên máy chủ. Khi công tắc `Chat.AllowReveal` bật và người gửi chọn, hình gốc (cũng vẽ lại qua canvas nên không có thông tin ẩn) lưu ở `ChatImageOriginals`, tách khỏi đường tải hình thường. `POST …/reveal` kiểm tra thành viên, mật khẩu của người gọi, ghi nhật ký xong mới trả hình. `ChatRevealGuard` đếm lần sai trong bộ nhớ, tính trước khi kiểm tra mật khẩu nên gửi dồn cùng lúc không vượt được 5 lần; không khóa tài khoản. Giao diện chỉ giữ hình trong bộ nhớ của hộp thoại, 30 giây.
-- **Thông báo đẩy:** tin thường chỉ báo khi người nhận chưa có tin nào chờ đọc trong cuộc đó, không báo người đang bật Không làm phiền hoặc đang xem. Tin ưu tiên luôn báo; `ChatPriorityWorker` nhắc mỗi 2 phút, tối đa 20 phút, dừng khi đã đọc hoặc thu hồi.
+- **Thông báo đẩy:** tin nào cũng báo (quyết định 150), trừ người đang bật Không làm phiền hoặc đang xem. Tin ưu tiên luôn báo; `ChatPriorityWorker` nhắc mỗi 2 phút, tối đa 20 phút, dừng khi đã đọc hoặc thu hồi.
+- **Người đang trực (quyết định 152):** `ChatDutyFinder` đọc lịch trực đã duyệt của hôm qua và hôm nay, `DutyShiftHours` đổi ký hiệu trực thành khoảng giờ; ký hiệu không rõ giờ thì bỏ qua, không đoán.
+- **Tự chuyển tin ưu tiên (quyết định 152):** `ChatEscalationWorker` chạy `ChatEscalator` mỗi 30 giây. Bản chuyển là tin trong cuộc nhắn riêng giữa người gửi và người được chuyển, trỏ về tin gốc bằng `EscalatedFromId`; `clientId` tính từ tin gốc và người nhận nên chạy lại không gửi trùng.
+- **Gọi nhóm cấp cứu (quyết định 152):** mỗi lần gọi là một cuộc trò chuyện `IsEmergency`, mã là `clientId` của lần gọi. Nơi cần hỗ trợ chỉ nằm trong tin (đã mã hóa), không có trong thông báo đẩy và nhật ký.
 
 ## 9. Cấu hình và bí mật
 

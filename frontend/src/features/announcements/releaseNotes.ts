@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 152,
+    icon: '🚨',
+    title: 'Trao đổi nội bộ: người đang trực, nhóm cấp cứu',
+    items: [
+      'Nhắn người đang trực: chọn khoa là thấy ai đang trực, không cần nhớ tên.',
+      'Tin ưu tiên nhắn riêng chưa ai đọc thì tự chuyển cho người trực còn lại, rồi Trưởng khoa; người gửi thấy tin đã chuyển cho ai.',
+      'Gọi nhóm cấp cứu bằng một nút, khi quản trị đã lập nhóm. Vẫn gọi điện thoại theo quy trình.',
+    ],
+  },
+  {
     id: 151,
     icon: '📱',
     title: 'Số trên biểu tượng iPhone',

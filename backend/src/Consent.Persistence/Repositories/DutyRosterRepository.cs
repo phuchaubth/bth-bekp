@@ -46,16 +46,20 @@ internal sealed class DutyRosterRepository(ConsentDbContext db) : IDutyRosterRep
         ArgumentNullException.ThrowIfNull(userIds);
         return userIds.Count == 0
             ? []
-            : await db.DutyRosterEntries.AsNoTracking()
-                .Where(e => userIds.Contains(e.UserId) && e.Date >= from && e.Date <= to)
-                .Join(
-                    db.DutyRosters.Where(r => r.Status == DutyRosterStatus.Approved),
-                    e => e.RosterId,
-                    r => r.Id,
-                    (e, r) => new DutyRosterDay(r.Id, r.Kind, r.DepartmentId, r.Title, e.UserId, e.Date, e.Code, r.ApprovedAtUtc))
+            : await ApprovedDays(db.DutyRosterEntries.Where(e => userIds.Contains(e.UserId) && e.Date >= from && e.Date <= to))
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyList<DutyRosterDay>> ListApprovedDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await ApprovedDays(db.DutyRosterEntries.Where(e => e.Date >= from && e.Date <= to)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    private IQueryable<DutyRosterDay> ApprovedDays(IQueryable<DutyRosterEntry> entries) =>
+        entries.AsNoTracking().Join(
+            db.DutyRosters.Where(r => r.Status == DutyRosterStatus.Approved),
+            e => e.RosterId,
+            r => r.Id,
+            (e, r) => new DutyRosterDay(r.Id, r.Kind, r.DepartmentId, r.Title, e.UserId, e.Date, e.Code, r.ApprovedAtUtc));
 
     public void Add(DutyRoster roster) => db.DutyRosters.Add(roster);
 

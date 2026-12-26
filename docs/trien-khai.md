@@ -2009,7 +2009,7 @@ Có migration `AddAnnouncements` (thêm 3 bảng `Announcements`, `AnnouncementR
 
 ### 5.67. Trao đổi nội bộ (quyết định 145)
 
-Có migration `AddChat` (thêm 7 bảng `ChatConversations`, `ChatMembers`, `ChatMessages`, `ChatImages`, `ChatImageOriginals`, `ChatImageReveals`, `ChatPreferences`; máy đang nhận mọi loại thông báo đẩy thì nhận thêm loại Trao đổi nội bộ). Nội dung tin, hình, tên nhóm mã hóa bằng khóa `DataProtection:FieldEncryptionKey` đang dùng, không có khóa mới. **Mặc định tắt**: cài xong không có gì thay đổi với người dùng.
+Có migration `AddChat` (thêm 7 bảng `ChatConversations`, `ChatMembers`, `ChatMessages`, `ChatImages`, `ChatImageOriginals`, `ChatImageReveals`, `ChatPreferences`; máy đang nhận mọi loại thông báo đẩy thì nhận thêm loại Trao đổi nội bộ). Nội dung tin, hình mã hóa (tên nhóm thì không) bằng khóa `DataProtection:FieldEncryptionKey` đang dùng, không có khóa mới. **Mặc định tắt**: cài xong không có gì thay đổi với người dùng.
 
 - **Bật thử ở UAT trước:** *Quản trị → Cấu hình hệ thống → Trao đổi nội bộ*, bật công tắc, đặt số ngày lưu, điền tên miền email Teams (nếu dùng), bấm **Lưu**. PROD để tắt tới khi bệnh viện đồng ý.
 - **Kiểm tra:** hai tài khoản nhân viên nhắn qua lại; tin hiện sau vài giây. Gửi một hình thử, che một chỗ, máy bên kia thấy chỗ che màu đen. Tài khoản đơn vị gửi mẫu và kiosk không có nút Chat.
@@ -2052,6 +2052,16 @@ Không có migration của phần mềm. Chưa làm các bước dưới thì tr
 5. **Kiểm tra:** mở trang *Tài khoản HIS*, chọn một tài khoản, so với kết quả chạy thủ tục trong SSMS.
 
 Báo *không đọc được*: xem nhật ký `PatientInfoApi`, có mã lỗi SQL (`229` thiếu quyền, `2812` sai tên thủ tục, `208` sai tên bảng, `-2` quá thời gian). Gỡ: xóa cả các biến trên rồi khởi động lại `PatientInfoApi`.
+
+### 5.71. Trao đổi nội bộ, đợt 2 (quyết định 152)
+
+Có migration `AddChatDutyAndEmergency`: thêm bảng `ChatEmergencyTeams`, `ChatEmergencyTeamMembers`, ba cột ở `ChatMessages`, một cột ở `ChatConversations`; dữ liệu cũ giữ nguyên. Trao đổi nội bộ đang tắt thì không có gì thay đổi với người dùng.
+
+- **Cấu hình:** *Quản trị → Cấu hình hệ thống → Trao đổi nội bộ*: giờ bắt đầu ca ngày, ca đêm (mặc định 07:00, 19:00), số phút chờ trước khi tự chuyển (mặc định 5, 0 là tắt), các nhóm cấp cứu.
+- **Điều kiện để thấy người đang trực:** khoa có lịch trực tháng đã được duyệt trên phần mềm; khoa không có Trưởng khoa trên phần mềm thì không có người nhận ở bước cuối.
+- **Tự chuyển** do máy chủ làm, mỗi 30 giây kiểm một lần; máy chủ dừng quá 2 giờ thì không chuyển tin cũ nữa.
+- **Kiểm tra ở UAT:** duyệt một lịch trực thử có hai người trực hôm nay; tài khoản thứ ba gửi tin ưu tiên cho một người, không mở tin; sau khoảng 5 phút người kia nhận bản chuyển. Lập một nhóm cấp cứu thử, bấm gọi, các máy trong nhóm kêu.
+- **Quay về bản trước:** bản cũ không dùng các bảng, cột này nên chạy bình thường; không cần gỡ migration.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

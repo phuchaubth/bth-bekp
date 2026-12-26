@@ -3,6 +3,7 @@ using System.Text.Json;
 using Consent.Api.Infrastructure;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Consent.Application.Chat;
+using Consent.Domain.Attendance;
 using Consent.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -440,5 +441,178 @@ public sealed class ChatApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(["Tới ngay", "Gọi lại"], saved.GetProperty("quickReplies").EnumerateArray().Select(r => r.GetString()));
         Assert.Equal(5, (await OkAsync(HttpMethod.Get, $"{Base}/preferences", _nurse)).GetProperty("quickReplies").GetArrayLength());
         Assert.Equal(5, (await OkAsync(HttpMethod.Put, $"{Base}/preferences/quick-replies", _doctor, new { })).GetProperty("quickReplies").GetArrayLength());
+    }
+
+    /// <summary>Lịch trực đã duyệt của khoa điều dưỡng demo, trực 24 giờ hôm qua và hôm nay: giờ nào chạy test cũng đang trực.</summary>
+    private async Task RosterAsync(params string[] userNames)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+        var staff = await db.Users.Where(u => userNames.Contains(u.UserName)).Select(u => u.Id).ToListAsync();
+        Assert.Equal(userNames.Length, staff.Count);
+        var department = (await db.Users.SingleAsync(u => u.UserName == userNames[0])).DepartmentId!.Value;
+        var actor = new AttendanceActor(staff[0], "Người lập (giả lập)");
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        foreach (var month in new[] { today.AddDays(-1), today }.GroupBy(d => (d.Year, d.Month)))
+        {
+            var roster = DutyRoster.CreateForDepartment(department, month.Key.Year, month.Key.Month, staff, now);
+            foreach (var (user, day) in staff.SelectMany(u => month.Select(d => (u, d))))
+            {
+                roster.SetEntry(user, day, "T", actor, now);
+            }
+
+            roster.Submit(actor, now);
+            roster.Approve(actor, now);
+            db.DutyRosters.Add(roster);
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Như đã qua thêm từng ấy phút kể từ lúc gửi, lúc chuyển; rồi chạy tiến trình tự chuyển.</summary>
+    private async Task AfterAsync(int minutes)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE dbo.ChatMessages SET SentAtUtc = DATEADD(minute, -{minutes}, SentAtUtc), EscalatedAtUtc = DATEADD(minute, -{minutes}, EscalatedAtUtc)");
+        await scope.ServiceProvider.GetRequiredService<ChatEscalator>().RunAsync(CancellationToken.None);
+    }
+
+    private async Task<(int Step, string[] People)?> EscalationAsync(string token, Guid id)
+    {
+        var items = (await ThreadAsync(token, id)).GetProperty("escalations").EnumerateArray().ToList();
+        return items.Count == 0 ? null : (items[0].GetProperty("step").GetInt32(),
+            [.. items[0].GetProperty("people").EnumerateArray().Select(p => $"{p.GetProperty("fullName").GetString()}:{p.GetProperty("step").GetInt32()}:{p.GetProperty("read").GetBoolean()}")]);
+    }
+
+    private Task<JsonElement> UrgentAsync(string token, Guid id, string text) =>
+        OkAsync(HttpMethod.Post, $"{Base}/conversations/{id}/messages", token, new { clientId = Guid.NewGuid(), text, priority = true });
+
+    [Fact]
+    public async Task OnDuty_FromApprovedRoster_UnreadPriorityMovesOn_StopsWhenRead()
+    {
+        Assert.Empty((await OkAsync(HttpMethod.Get, $"{Base}/on-duty", _clerk)).EnumerateArray());
+        await RosterAsync("dieuduong.demo", "bacsi.demo");
+        var group = (await OkAsync(HttpMethod.Get, $"{Base}/on-duty", _clerk)).EnumerateArray().Single();
+        Assert.False(group.GetProperty("isHospital").GetBoolean());
+        Assert.Equal(
+            ["Bác sĩ Demo", "Điều dưỡng Demo"],
+            group.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("person").GetProperty("fullName").GetString()!).Order(StringComparer.Ordinal));
+
+        // Tin thường không bao giờ chuyển; tin ưu tiên chưa đủ 5 phút thì chưa chuyển.
+        var id = await DirectAsync(_clerk, "Điều dưỡng Demo");
+        await SendAsync(_clerk, id, "Tin thường (giả lập)");
+        await UrgentAsync(_clerk, id, "Cần người hỗ trợ (giả lập)");
+        await AfterAsync(4);
+        Assert.Null(await EscalationAsync(_clerk, id));
+
+        // Đủ 5 phút: chuyển cho người trực còn lại, chạy lại không chuyển trùng. Người nhận đầu không thấy tin đã chuyển cho ai.
+        await AfterAsync(2);
+        await AfterAsync(0);
+        var moved = await EscalationAsync(_clerk, id);
+        Assert.Equal(1, moved!.Value.Step);
+        Assert.Equal(["Bác sĩ Demo:1:False"], moved.Value.People);
+        Assert.Null(await EscalationAsync(_nurse, id));
+        var copyId = await DirectAsync(_doctor, "Tiếp đón Demo");
+        var copy = Assert.Single((await ThreadAsync(_doctor, copyId)).GetProperty("messages").EnumerateArray());
+        Assert.Equal(("Cần người hỗ trợ (giả lập)", true, true),
+            (copy.GetProperty("text").GetString(), copy.GetProperty("priority").GetBoolean(), copy.GetProperty("escalated").GetBoolean()));
+
+        // Thêm 5 phút vẫn chưa ai đọc: tới Trưởng khoa, rồi hết bước. Bản chuyển không tự chuyển tiếp.
+        await AfterAsync(6);
+        await AfterAsync(6);
+        moved = await EscalationAsync(_clerk, id);
+        Assert.Equal(2, moved!.Value.Step);
+        Assert.Equal(["Bác sĩ Demo:1:False", "Trưởng khoa Demo:2:False"], moved.Value.People);
+
+        // Thu hồi tin gốc thì bản đã chuyển cũng mất nội dung.
+        var original = (await ThreadAsync(_clerk, id)).GetProperty("messages").EnumerateArray().Last().GetProperty("id").GetGuid();
+        await OkAsync(HttpMethod.Post, $"{Base}/conversations/{id}/messages/{original}/recall", _clerk);
+        Assert.Equal([null], Texts(await ThreadAsync(_doctor, copyId)));
+
+        // Người được chuyển đã đọc thì dừng, không tới Trưởng khoa; người nhận đầu đọc rồi thì không chuyển.
+        await UrgentAsync(_clerk, id, "Lần hai (giả lập)");
+        await AfterAsync(6);
+        await OkAsync(HttpMethod.Post, $"{Base}/conversations/{copyId}/read", _doctor, new { sequence = 99 });
+        await AfterAsync(6);
+        moved = await EscalationAsync(_clerk, id);
+        Assert.Equal(1, moved!.Value.Step);
+        Assert.Equal(["Bác sĩ Demo:1:True"], moved.Value.People);
+        await UrgentAsync(_clerk, id, "Lần ba (giả lập)");
+        await OkAsync(HttpMethod.Post, $"{Base}/conversations/{id}/read", _nurse, new { sequence = 99 });
+        await AfterAsync(6);
+        Assert.Single((await ThreadAsync(_clerk, id)).GetProperty("escalations").EnumerateArray());
+
+        // Không ai khác trực, không có Trưởng khoa: người gửi biết là không chuyển được cho ai. Đặt 0 phút là tắt.
+        var other = await DirectAsync(_nurse, "Tiếp đón Demo");
+        await UrgentAsync(_nurse, other, "Không có ai (giả lập)");
+        await AfterAsync(6);
+        moved = await EscalationAsync(_nurse, other);
+        Assert.Equal(2, moved!.Value.Step);
+        Assert.Empty(moved.Value.People);
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, new { enabled = true, retentionDays = 90, escalateMinutes = 0 });
+        await UrgentAsync(_nurse, other, "Đã tắt (giả lập)");
+        await AfterAsync(6);
+        Assert.Single((await ThreadAsync(_nurse, other)).GetProperty("escalations").EnumerateArray());
+        foreach (var bad in new object[]
+        {
+            new { enabled = true, retentionDays = 90, escalateMinutes = 31 }, new { enabled = true, retentionDays = 90, dayShiftStart = "19:00" },
+            new { enabled = true, retentionDays = 90, nightShiftStart = "7:00" },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, bad)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task Emergency_AdminManagesTeams_AnyStaffCalls_OncePerPress()
+    {
+        var teams = $"{Base}/emergency-teams";
+        var doctor = await PersonAsync(_clerk, "Bác sĩ Demo");
+        var nurse = await PersonAsync(_clerk, "Điều dưỡng Demo");
+        var body = new { name = "Cấp cứu nội viện (giả lập)", memberIds = new[] { doctor, nurse } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await FailAsync(HttpMethod.Post, teams, _nurse, body)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await FailAsync(HttpMethod.Get, $"{teams}/manage", _nurse)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Post, teams, _admin, new { name = "A", memberIds = Array.Empty<Guid>() })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Post, teams, _admin, new { name = "A", memberIds = new[] { Guid.NewGuid() } })).Status);
+        var team = (await OkAsync(HttpMethod.Post, teams, _admin, body)).GetProperty("id").GetGuid();
+        Assert.Equal(2, (await OkAsync(HttpMethod.Get, teams, _clerk)).EnumerateArray().Single().GetProperty("memberCount").GetInt32());
+
+        // Người ngoài nhóm gọi được; bấm lại cùng mã thì vẫn một lần gọi, một tin.
+        Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Post, $"{teams}/{team}/call", _clerk, new { clientId = Guid.NewGuid(), place = " " })).Status);
+        var call = new { clientId = Guid.NewGuid(), place = "Phòng 101 (giả lập)" };
+        var id = (await OkAsync(HttpMethod.Post, $"{teams}/{team}/call", _clerk, call)).GetProperty("id").GetGuid();
+        Assert.Equal(id, (await OkAsync(HttpMethod.Post, $"{teams}/{team}/call", _clerk, call)).GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.Conflict, (await FailAsync(HttpMethod.Post, $"{teams}/{team}/call", _admin, call)).Status);
+        Assert.Equal(["GỌI CẤP CỨU. Nơi cần hỗ trợ: Phòng 101 (giả lập)"], Texts(await ThreadAsync(_doctor, id)));
+        Assert.Equal(1, (await OkAsync(HttpMethod.Get, $"{Base}/status", _nurse)).GetProperty("priority").GetInt32());
+        Assert.True((await OkAsync(HttpMethod.Get, $"{Base}/conversations", _doctor)).EnumerateArray()
+            .Single(c => c.GetProperty("id").GetGuid() == id).GetProperty("isEmergency").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await FailAsync(HttpMethod.Get, $"{Base}/conversations/{id}/messages", _admin)).Status);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var audits = await scope.ServiceProvider.GetRequiredService<ConsentDbContext>().AuditLogs.Where(a => a.Action == "Chat.EmergencyCalled").ToListAsync();
+            Assert.Equal("tiepdon.demo", Assert.Single(audits).UserName);
+            Assert.DoesNotContain("101", audits[0].Details!, StringComparison.Ordinal);
+        }
+
+        // Sửa, xóa nhóm không đụng tới lần đã gọi; hết hạn lưu thì cả cuộc trò chuyện của lần gọi bị xóa.
+        await OkAsync(HttpMethod.Put, $"{teams}/{team}", _admin, new { name = "Nhóm mới (giả lập)", memberIds = new[] { doctor } });
+        var detail = (await OkAsync(HttpMethod.Get, $"{teams}/manage", _admin)).EnumerateArray().Single();
+        Assert.Equal(("Nhóm mới (giả lập)", 1), (detail.GetProperty("name").GetString(), detail.GetProperty("members").GetArrayLength()));
+        await OkAsync(HttpMethod.Delete, $"{teams}/{team}", _admin);
+        Assert.Equal(HttpStatusCode.NotFound, (await FailAsync(HttpMethod.Post, $"{teams}/{team}/call", _clerk, new { clientId = Guid.NewGuid(), place = "x" })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendJsonAsync(HttpMethod.Post, $"{Base}/conversations/{id}/read", _nurse, new { sequence = 1 })).Status);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+            await db.Database.ExecuteSqlAsync($"UPDATE dbo.ChatConversations SET LastActivityAtUtc = DATEADD(day, -100, LastActivityAtUtc) WHERE Id = {id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE dbo.ChatMessages SET SentAtUtc = DATEADD(day, -100, SentAtUtc) WHERE ConversationId = {id}");
+            await scope.ServiceProvider.GetRequiredService<ChatService>().PurgeExpiredAsync(CancellationToken.None);
+            Assert.False(await db.ChatConversations.AnyAsync(c => c.Id == id));
+        }
     }
 }

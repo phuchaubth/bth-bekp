@@ -10,8 +10,9 @@ public sealed record ChatPerson(Guid Id, string FullName, string? Title, string?
 public sealed record ChatPersonDto(Guid Id, string FullName, string? Title, string? DepartmentName, string? TeamsEmail, bool CanChat, DateTimeOffset? BusyUntilUtc);
 
 /// <param name="AllowReveal">Người gửi được chọn "Che, cho mở xem".</param>
+/// <param name="EscalateMinutes">Tin ưu tiên nhắn riêng chưa đọc sau mấy phút thì tự chuyển; 0 là không chuyển.</param>
 /// <param name="Priority">Số tin ưu tiên chưa đọc gửi trong khoảng thời gian còn nhắc lại: phần mềm đang mở thì kêu chuông.</param>
-public sealed record ChatStatusDto(bool Enabled, int Unread, int Priority, bool AllowReveal);
+public sealed record ChatStatusDto(bool Enabled, int Unread, int Priority, bool AllowReveal, int EscalateMinutes);
 
 public sealed record ChatPreview(Guid SenderId, string? Text, bool HasImage, bool Recalled);
 
@@ -26,7 +27,8 @@ public sealed record ChatConversationRow(
     DateTimeOffset LastActivityAtUtc,
     int Unread,
     bool HasPriority,
-    bool IsAdmin);
+    bool IsAdmin,
+    bool IsEmergency);
 
 public sealed record ChatConversationDto(
     Guid Id,
@@ -37,18 +39,48 @@ public sealed record ChatConversationDto(
     DateTimeOffset LastActivityAtUtc,
     int Unread,
     bool HasPriority,
-    bool CanManage);
+    bool CanManage,
+    bool IsEmergency);
 
+/// <param name="Escalated">Tin do phần mềm tự chuyển vì người nhận trước chưa đọc.</param>
 /// <param name="RevealUntilUtc">Có khi còn mở được phần che của hình (nhập lại mật khẩu).</param>
 public sealed record ChatMessageDto(
     Guid Id, long Sequence, Guid SenderId, string SenderName, string? Text, Guid? ImageId, DateTimeOffset SentAtUtc, bool Recalled,
-    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc);
+    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated);
+
+/// <summary>Một tin ưu tiên của mình đã tự chuyển tới đâu (quyết định 152).</summary>
+/// <param name="Step">1: người trực còn lại; 2: Trưởng khoa, hết bước.</param>
+public sealed record ChatEscalationDto(Guid MessageId, int Step, IReadOnlyList<ChatEscalatedPersonDto> People);
+
+public sealed record ChatEscalatedPersonDto(string FullName, int Step, bool Read);
+
+/// <summary>Tin ưu tiên nhắn riêng chưa ai đọc, còn bước để chuyển.</summary>
+public sealed record ChatUnreadPriority(Guid MessageId, Guid SenderId, Guid RecipientId, int Step, DateTimeOffset WaitingSinceUtc);
+
+/// <summary>Người đang trực theo một lịch trực đã duyệt.</summary>
+public sealed record ChatOnDuty(Guid RosterId, Guid? DepartmentId, string? Title, Guid UserId, DateTimeOffset UntilUtc);
+
+public sealed record ChatDutyPersonDto(ChatPersonDto Person, DateTimeOffset UntilUtc);
+
+/// <param name="Title">Tên khoa/phòng, hoặc tên lịch trực toàn viện.</param>
+public sealed record ChatDutyGroupDto(string Title, bool IsHospital, IReadOnlyList<ChatDutyPersonDto> People);
+
+public sealed record ChatEmergencyTeamDto(Guid Id, string Name, int MemberCount);
+
+/// <summary>Nhóm cấp cứu với người trong nhóm, cho trang cấu hình.</summary>
+public sealed record ChatEmergencyTeamDetailDto(Guid Id, string Name, IReadOnlyList<ChatPersonDto> Members);
+
+public sealed record SaveChatEmergencyTeamRequest(string? Name, IReadOnlyList<Guid>? MemberIds);
+
+/// <param name="Place">Nơi cần hỗ trợ: gửi trong tin nhắn (mã hóa), không có trong thông báo đẩy.</param>
+public sealed record CallChatEmergencyRequest(Guid ClientId, string? Place);
 
 /// <param name="FromSequence">Người vào nhóm sau tin số này: không tính vào số người đã đọc của các tin trước đó.</param>
 public sealed record ChatReaderDto(Guid UserId, string FullName, long LastReadSequence, long FromSequence);
 
 /// <param name="Messages"><c>null</c> khi không có gì mới so với phiên bản máy trạm đang giữ.</param>
-public sealed record ChatThreadDto(long Version, IReadOnlyList<ChatMessageDto>? Messages, bool HasMore, IReadOnlyList<ChatReaderDto> Readers);
+public sealed record ChatThreadDto(long Version, IReadOnlyList<ChatMessageDto>? Messages, bool HasMore, IReadOnlyList<ChatReaderDto> Readers,
+    IReadOnlyList<ChatEscalationDto> Escalations);
 
 public sealed record ChatMemberDto(ChatPersonDto Person, bool IsAdmin);
 
@@ -89,7 +121,8 @@ public sealed record ChatAccess(ChatConversation Conversation, bool IsAdmin, lon
 public sealed record ChatAppended(long Sequence, bool Duplicate);
 
 /// <summary>Nội dung cần ghi thành một tin.</summary>
-public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null);
+public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null,
+    Guid? EscalatedFromId = null, int EscalationStep = 0);
 
 public interface IChatRepository
 {
@@ -120,6 +153,33 @@ public interface IChatRepository
 
     /// <summary>Người đang có tin ưu tiên chưa đọc gửi trong khoảng này.</summary>
     Task<IReadOnlyList<Guid>> ListWaitingPriorityAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+
+    /// <summary>Tin chưa thu hồi theo mã, không xét cuộc trò chuyện: chỉ cho tiến trình nền.</summary>
+    Task<ChatMessage?> FindMessageByIdAsync(Guid messageId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tin ưu tiên nhắn riêng gửi trong khoảng này mà người nhận chưa đọc, chưa ai đọc bản chuyển, còn bước để chuyển.
+    /// </summary>
+    Task<IReadOnlyList<ChatUnreadPriority>> ListUnreadPriorityAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+
+    /// <summary>Ghi tin đã chuyển tới bước này.</summary>
+    Task SetEscalationStepAsync(Guid messageId, int step, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Các tin của người này trong cuộc trò chuyện đã tự chuyển (mới nhất trước, tối đa 20 tin).</summary>
+    Task<IReadOnlyList<ChatEscalationDto>> ListEscalationsAsync(Guid conversationId, Guid senderId, CancellationToken cancellationToken);
+
+    /// <summary>Các bản tự chuyển chưa thu hồi của một tin.</summary>
+    Task<IReadOnlyList<(Guid ConversationId, Guid MessageId, Guid RecipientId)>> ListCopiesAsync(Guid messageId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ChatEmergencyTeam>> ListTeamsAsync(CancellationToken cancellationToken);
+
+    Task<ChatEmergencyTeam?> GetTeamAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> ExistsAsync(Guid conversationId, CancellationToken cancellationToken);
+
+    void Add(ChatEmergencyTeam team);
+
+    void Remove(ChatEmergencyTeam team);
 
     Task<ChatPreference?> FindPreferenceAsync(Guid userId, CancellationToken cancellationToken);
 

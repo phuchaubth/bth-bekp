@@ -27,6 +27,8 @@ export interface ChatConversation {
   /** Có tin ưu tiên chưa đọc. */
   hasPriority: boolean
   canManage: boolean
+  /** Mở ra từ một lần gọi nhóm cấp cứu. */
+  isEmergency: boolean
 }
 
 export interface ChatMessage {
@@ -42,6 +44,42 @@ export interface ChatMessage {
   forwarded: boolean
   /** Có khi mở được phần che của hình: tới lúc này thì hình gốc bị xóa. */
   revealUntilUtc: string | null
+  /** Phần mềm tự chuyển vì người nhận trước chưa đọc. */
+  escalated: boolean
+}
+
+/** Tin ưu tiên của mình đã tự chuyển tới đâu (quyết định 152): bước 1 người trực còn lại, bước 2 Trưởng khoa, hết bước. */
+export interface ChatEscalation {
+  messageId: string
+  step: number
+  people: { fullName: string; step: number; read: boolean }[]
+}
+
+export interface ChatDutyGroup {
+  title: string
+  isHospital: boolean
+  people: { person: ChatPerson; untilUtc: string }[]
+}
+
+export interface ChatEmergencyTeam {
+  id: string
+  name: string
+  memberCount: number
+}
+
+export interface ChatEmergencyTeamDetail {
+  id: string
+  name: string
+  members: ChatPerson[]
+}
+
+export interface ChatStatus {
+  enabled: boolean
+  unread: number
+  priority: number
+  allowReveal: boolean
+  /** 0: không tự chuyển tin ưu tiên. */
+  escalateMinutes: number
 }
 
 export interface ChatReader {
@@ -63,6 +101,7 @@ export interface ChatThread {
   messages: ChatMessage[] | null
   hasMore: boolean
   readers: ChatReader[]
+  escalations: ChatEscalation[]
 }
 
 export interface ChatMember {
@@ -76,6 +115,11 @@ export interface ChatSettings {
   teamsDomain: string | null
   /** Cho người gửi chọn "Che, cho mở xem". */
   allowReveal: boolean
+  /** Giờ bắt đầu ca trực ngày, đêm: "07:00". */
+  dayShiftStart: string
+  nightShiftStart: string
+  /** Tin ưu tiên chưa đọc sau mấy phút thì tự chuyển; 0 là không chuyển. */
+  escalateMinutes: number
   updatedAtUtc: string | null
 }
 
@@ -84,9 +128,11 @@ const base = '/api/v1/chat'
 export const CHAT_TEXT_MAX = 4000
 export const CHAT_NAME_MAX = 100
 export const CHAT_PAGE = 50
+export const TEAM_NAME_MAX = 60
+export const EMERGENCY_PLACE_MAX = 200
 
 export const chatApi = {
-  status: (signal?: AbortSignal) => apiRequest<{ enabled: boolean; unread: number; priority: number; allowReveal: boolean }>(`${base}/status`, { signal }),
+  status: (signal?: AbortSignal) => apiRequest<ChatStatus>(`${base}/status`, { signal }),
   people: (search: string, signal?: AbortSignal) => apiRequest<ChatPerson[]>(`${base}/people?search=${encodeURIComponent(search)}`, { signal }),
   conversations: (signal?: AbortSignal) => apiRequest<ChatConversation[]>(`${base}/conversations`, { signal }),
   openDirect: (userId: string) => apiRequest<{ id: string }>(`${base}/direct/${userId}`, { method: 'POST' }),
@@ -114,7 +160,15 @@ export const chatApi = {
     apiRequest<{ fullName: string; count: number; lastAtUtc: string }[]>(`${base}/conversations/${id}/messages/${messageId}/reveals`, { signal }),
   image: (id: string, signal?: AbortSignal) => apiBlob(`${base}/images/${id}`, signal),
   settings: (signal?: AbortSignal) => apiRequest<ChatSettings>('/api/v1/settings/chat', { signal }),
-  updateSettings: (body: { enabled: boolean; retentionDays: number | null; teamsDomain: string | null; allowReveal: boolean }) =>
+  onDuty: (signal?: AbortSignal) => apiRequest<ChatDutyGroup[]>(`${base}/on-duty`, { signal }),
+  emergencyTeams: (signal?: AbortSignal) => apiRequest<ChatEmergencyTeam[]>(`${base}/emergency-teams`, { signal }),
+  callEmergency: (teamId: string, body: { clientId: string; place: string }) =>
+    apiRequest<{ id: string }>(`${base}/emergency-teams/${teamId}/call`, { method: 'POST', body }),
+  manageTeams: (signal?: AbortSignal) => apiRequest<ChatEmergencyTeamDetail[]>(`${base}/emergency-teams/manage`, { signal }),
+  saveTeam: (id: string | null, body: { name: string; memberIds: string[] }) =>
+    apiRequest<{ id: string }>(`${base}/emergency-teams${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body }),
+  deleteTeam: (id: string) => apiRequest<void>(`${base}/emergency-teams/${id}`, { method: 'DELETE' }),
+  updateSettings: (body: Omit<ChatSettings, 'updatedAtUtc' | 'retentionDays' | 'escalateMinutes'> & { retentionDays: number | null; escalateMinutes: number | null }) =>
     apiRequest<ChatSettings>('/api/v1/settings/chat', { method: 'PUT', body }),
 }
 
@@ -127,6 +181,9 @@ export const chatKeys = {
   threadPage: (id: string, take: number) => ['chat', 'thread', id, take] as const,
   members: (id: string) => ['chat', 'members', id] as const,
   preference: ['chat', 'preference'] as const,
+  onDuty: ['chat', 'on-duty'] as const,
+  teams: ['chat', 'teams'] as const,
+  manageTeams: ['chat', 'teams', 'manage'] as const,
   reveals: (messageId: string) => ['chat', 'reveals', messageId] as const,
   image: (id: string) => ['chat-image', id] as const,
   settings: ['settings', 'chat'] as const,
@@ -155,6 +212,14 @@ export function useChatPeople(search: string) {
   return useQuery({ queryKey: chatKeys.people(search), queryFn: ({ signal }) => chatApi.people(search, signal), placeholderData: (previous) => previous })
 }
 
+export function useChatOnDuty() {
+  return useQuery({ queryKey: chatKeys.onDuty, queryFn: ({ signal }) => chatApi.onDuty(signal), refetchInterval: 60_000 })
+}
+
+export function useChatTeams() {
+  return useQuery({ queryKey: chatKeys.teams, queryFn: ({ signal }) => chatApi.emergencyTeams(signal) })
+}
+
 export function useChatMembers(id: string) {
   return useQuery({ queryKey: chatKeys.members(id), queryFn: ({ signal }) => chatApi.members(id, signal) })
 }
@@ -171,7 +236,7 @@ export function useChatThread(id: string, take: number) {
     queryFn: async ({ signal }) => {
       const held = queryClient.getQueryData<ChatThread>(chatKeys.threadPage(id, take))
       const next = await chatApi.thread(id, take, held?.version, signal)
-      return next.messages === null && held ? { ...held, readers: next.readers } : next
+      return next.messages === null && held ? { ...held, readers: next.readers, escalations: next.escalations } : next
     },
     placeholderData: (previous) => previous,
     refetchInterval: CHAT_THREAD_MS,

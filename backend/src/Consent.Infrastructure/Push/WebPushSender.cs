@@ -97,7 +97,7 @@ public sealed class WebPushSender : IPushSender, IDisposable
         request.Content.Headers.ContentEncoding.Add("aes128gcm");
         request.Headers.TryAddWithoutValidation("Authorization", $"vapid t={token}, k={PublicKey}");
         request.Headers.TryAddWithoutValidation("TTL", ((int)TimeToLive.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        request.Headers.TryAddWithoutValidation("Urgency", payload.Urgent ? "high" : "normal");
+        request.Headers.TryAddWithoutValidation("Urgency", payload.Urgent || payload.Topic == PushTopics.Chat ? "high" : "normal");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));

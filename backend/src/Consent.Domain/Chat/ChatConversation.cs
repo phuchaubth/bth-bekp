@@ -42,6 +42,9 @@ public sealed class ChatConversation : Entity
 
     public Guid? DepartmentId { get; private set; }
 
+    /// <summary>Mở ra từ một lần gọi nhóm cấp cứu (quyết định 152); hết hạn lưu tin thì xóa cả cuộc trò chuyện.</summary>
+    public bool IsEmergency { get; private set; }
+
     public long LastSequence { get; private set; }
 
     public long Version { get; private set; }
@@ -55,6 +58,17 @@ public sealed class ChatConversation : Entity
         {
             Kind = ChatConversationKind.Group,
             Name = RequireName(name),
+            CreatedAtUtc = nowUtc,
+            LastActivityAtUtc = nowUtc,
+        };
+
+    /// <summary>Cuộc trò chuyện của một lần gọi nhóm cấp cứu. Mã do máy người gọi sinh: bấm hai lần, mất mạng gửi lại thì vẫn là một.</summary>
+    public static ChatConversation CreateEmergency(Guid id, string name, DateTimeOffset nowUtc) =>
+        new(id)
+        {
+            Kind = ChatConversationKind.Group,
+            Name = RequireName(name),
+            IsEmergency = true,
             CreatedAtUtc = nowUtc,
             LastActivityAtUtc = nowUtc,
         };
@@ -125,6 +139,9 @@ public sealed class ChatMessage : Entity
 {
     public const int TextMaxLength = 4000;
 
+    /// <summary>Bước tự chuyển cuối cùng: Trưởng khoa.</summary>
+    public const int LastEscalationStep = 2;
+
     private ChatMessage(Guid id)
         : base(id)
     {
@@ -150,6 +167,16 @@ public sealed class ChatMessage : Entity
     /// <summary>Tin chuyển tiếp từ cuộc trò chuyện khác (không ghi của ai).</summary>
     public bool IsForwarded { get; private set; }
 
+    /// <summary>
+    /// Tin gốc: đã tự chuyển tới bước nào (0 chưa, 1 người trực còn lại, 2 Trưởng khoa, hết bước). Bản chuyển: do bước nào tạo ra.
+    /// </summary>
+    public int EscalationStep { get; private set; }
+
+    public DateTimeOffset? EscalatedAtUtc { get; private set; }
+
+    /// <summary>Có khi tin này do phần mềm tự chuyển từ một tin ưu tiên chưa ai đọc (quyết định 152): mã tin gốc.</summary>
+    public Guid? EscalatedFromId { get; private set; }
+
     /// <summary>Có khi người gửi cho mở phần che của hình: tới lúc này thì hình gốc bị xóa.</summary>
     public DateTimeOffset? RevealUntilUtc { get; private set; }
 
@@ -159,7 +186,7 @@ public sealed class ChatMessage : Entity
 
     public static ChatMessage Create(
         Guid conversationId, long sequence, Guid senderId, Guid clientId, string? text, Guid? imageId, bool isPriority, bool isForwarded,
-        DateTimeOffset? revealUntilUtc, DateTimeOffset nowUtc)
+        DateTimeOffset? revealUntilUtc, DateTimeOffset nowUtc, Guid? escalatedFromId = null, int escalationStep = 0)
     {
         if (string.IsNullOrWhiteSpace(text) && imageId is null)
         {
@@ -177,6 +204,8 @@ public sealed class ChatMessage : Entity
             IsPriority = isPriority,
             IsForwarded = isForwarded,
             RevealUntilUtc = imageId is null ? null : revealUntilUtc,
+            EscalatedFromId = escalatedFromId,
+            EscalationStep = escalationStep,
             SentAtUtc = nowUtc,
         };
     }

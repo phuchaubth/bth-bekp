@@ -27,6 +27,9 @@ public interface IDutyRosterRepository
     Task<IReadOnlyList<DutyRosterDay>> ListApprovedDaysAsync(
         IReadOnlyCollection<Guid> userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    /// <summary>Mọi ô của các lịch trực đã duyệt trong khoảng ngày (cả hai đầu), để biết ai đang trực.</summary>
+    Task<IReadOnlyList<DutyRosterDay>> ListApprovedDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
     void Add(DutyRoster roster);
 
     void Remove(DutyRoster roster);

@@ -79,3 +79,38 @@ internal sealed partial class ChatPriorityWorker(IServiceScopeFactory scopes, IL
     [LoggerMessage(EventId = 14503, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: nhắc lại tin ưu tiên không thành công, sẽ làm lại.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 }
+
+/// <summary>Tự chuyển tin ưu tiên chưa ai đọc cho người trực còn lại, rồi Trưởng khoa (quyết định 152).</summary>
+internal sealed partial class ChatEscalationWorker(IServiceScopeFactory scopes, ILogger<ChatEscalationWorker> logger) : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(Interval);
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                try
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    await scope.ServiceProvider.GetRequiredService<ChatEscalator>().RunAsync(stoppingToken).ConfigureAwait(false);
+                }
+#pragma warning disable CA1031 // Lỗi một lần (mất kết nối CSDL…) không được làm dừng việc chuyển; lượt sau làm lại.
+                catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+                {
+                    LogFailed(logger, ex);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Dịch vụ đang dừng.
+        }
+    }
+
+    [LoggerMessage(EventId = 14504, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: tự chuyển tin ưu tiên không thành công, sẽ làm lại.")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+}

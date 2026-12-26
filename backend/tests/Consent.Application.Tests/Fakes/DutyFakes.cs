@@ -44,6 +44,9 @@ internal sealed class InMemoryDutyRosterRepository(InMemoryStore store) : IDutyR
                     .Select(e => new DutyRosterDay(r.Id, r.Kind, r.DepartmentId, r.Title, e.UserId, e.Date, e.Code, r.ApprovedAtUtc))),
         ]);
 
+    public Task<IReadOnlyList<DutyRosterDay>> ListApprovedDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        ListApprovedDaysAsync([.. store.DutyRosters.SelectMany(r => r.Entries).Select(e => e.UserId).Distinct()], from, to, cancellationToken);
+
     public void Add(DutyRoster roster) => store.DutyRosters.Add(roster);
 
     public void Remove(DutyRoster roster) => store.DutyRosters.Remove(roster);

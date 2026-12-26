@@ -115,6 +115,14 @@ public static class SettingKeys
     /// <summary>Chat nội bộ: cho người gửi chọn "Che, cho mở xem" (máy chủ giữ thêm hình gốc 7 ngày); chưa đặt là tắt.</summary>
     public const string ChatAllowReveal = "Chat.AllowReveal";
 
+    /// <summary>Giờ bắt đầu ca trực ngày, ca trực đêm (quyết định 152), dạng <c>HH:mm</c>; chưa đặt là 07:00 và 19:00.</summary>
+    public const string ChatDayShiftStart = "Chat.DayShiftStart";
+
+    public const string ChatNightShiftStart = "Chat.NightShiftStart";
+
+    /// <summary>Tin ưu tiên chưa đọc sau mấy phút thì tự chuyển (quyết định 152); 0 là không chuyển, chưa đặt là 5.</summary>
+    public const string ChatEscalateMinutes = "Chat.EscalateMinutes";
+
     /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
@@ -237,6 +245,7 @@ public static class SettingKeys
             [
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
                 DictationEnabled, AssessmentPediatricMonths, AssessmentInheritanceDays, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
+                ChatDayShiftStart, ChatNightShiftStart, ChatEscalateMinutes,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

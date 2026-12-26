@@ -1433,6 +1433,9 @@ namespace Consent.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(65)");
 
+                    b.Property<bool>("IsEmergency")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1462,6 +1465,34 @@ namespace Consent.Persistence.Migrations
                         .HasFilter("[DirectKey] IS NOT NULL");
 
                     b.ToTable("ChatConversations", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Chat.ChatEmergencyTeam", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ChatEmergencyTeams", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.Chat.ChatEmergencyTeamMember", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TeamId", "UserId");
+
+                    b.ToTable("ChatEmergencyTeamMembers", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.Chat.ChatImage", b =>
@@ -1581,6 +1612,15 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("EscalatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("EscalatedFromId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("EscalationStep")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1611,6 +1651,9 @@ namespace Consent.Persistence.Migrations
                         .HasColumnName("TextEncrypted");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EscalatedFromId")
+                        .HasFilter("[EscalatedFromId] IS NOT NULL");
 
                     b.HasIndex("SentAtUtc");
 
@@ -7547,6 +7590,15 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.Chat.ChatEmergencyTeamMember", b =>
+                {
+                    b.HasOne("Consent.Domain.Chat.ChatEmergencyTeam", null)
+                        .WithMany("Members")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.Chat.ChatImage", b =>
                 {
                     b.HasOne("Consent.Domain.Chat.ChatConversation", null)
@@ -8539,6 +8591,11 @@ namespace Consent.Persistence.Migrations
             modelBuilder.Entity("Consent.Domain.Attendance.DutySwapRequest", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Consent.Domain.Chat.ChatEmergencyTeam", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Consent.Domain.ConsentForms.ConsentForm", b =>
