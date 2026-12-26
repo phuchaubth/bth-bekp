@@ -82,6 +82,8 @@ export interface TemplateBlock {
   /** Khối `computed`: công thức (hiện có `bmi`) và các trường đầu vào theo thứ tự (bmi: cân nặng kg, chiều cao cm). */
   formula?: string
   inputs?: string[]
+  /** Câu hỏi chọn một do người ký chọn khi ký (quyết định 105): nhân viên không điền; màn hình ký hiện các lựa chọn. */
+  signerChoice?: boolean
 }
 
 export interface TemplateSection {
@@ -125,6 +127,91 @@ export interface TemplateDefinition {
   /** Ghi chú in cuối PDF, sau khối chữ ký, chữ nhỏ nghiêng ("Hướng dẫn thực hiện phiếu" của bản giấy QĐ-VHTT-BM02). */
   footnote?: string
   signatures?: TemplateSignatures
+  /** Tên phần in phía trên các dòng thông tin người bệnh (ví dụ "PHẦN I. ĐĂNG KÝ THÔNG TIN"). */
+  patientTitle?: string
+  /** Ngôn ngữ của định nghĩa: bỏ trống/`vi` tiếng Việt, `en` tiếng Anh (quyết định 104). */
+  language?: FormLanguage
+  /**
+   * Bản tiếng Anh cùng cấu trúc (quyết định 104): người lập phiếu chọn xem tiếng Việt hay tiếng Anh, dữ liệu dùng chung;
+   * PDF in cả hai bản, trừ khi `languageBy` chọn một bản theo câu trả lời.
+   */
+  english?: TemplateDefinition
+  /**
+   * Chọn ngôn ngữ theo một câu trả lời (quyết định 107), ví dụ quốc tịch: giá trị trong `english` thì màn hình chuyển sang
+   * tiếng Anh và PDF chỉ in bản tiếng Anh; giá trị khác thì tiếng Việt, PDF chỉ in bản tiếng Việt.
+   */
+  languageBy?: TemplateLanguageBy
+}
+
+export interface TemplateLanguageBy {
+  key: string
+  english: string[]
+}
+
+export type FormLanguage = 'vi' | 'en'
+
+/** Ngôn ngữ theo câu trả lời chọn ngôn ngữ (quyết định 107); null khi mẫu không chọn theo câu trả lời hoặc chưa trả lời. */
+export function languageFromAnswer(definition: TemplateDefinition, values: Record<string, unknown> | undefined): FormLanguage | null {
+  const by = definition.languageBy
+  const answer = by && definition.english ? values?.[by.key] : undefined
+  if (!by || typeof answer !== 'string' || answer === '') {
+    return null
+  }
+  return by.english.includes(answer) ? 'en' : 'vi'
+}
+
+const shownVersions = new WeakMap<TemplateDefinition, Partial<Record<FormLanguage, TemplateDefinition>>>()
+
+/**
+ * Định nghĩa hiển thị theo ngôn ngữ đã chọn: bản tiếng Anh nếu mẫu có, không thì bản tiếng Việt. Quyết định 112: ở câu chọn
+ * ngôn ngữ (`languageBy`, ví dụ quốc tịch) mỗi lựa chọn ghi bằng ngôn ngữ mà nó dẫn tới, ở cả hai bản ("Việt Nam",
+ * "Other, specify"). Chỉ màn hình (form); PDF in nguyên chữ của từng bản như mẫu. Kết quả được giữ lại theo định nghĩa để
+ * mỗi lần vẽ lại trả cùng một đối tượng.
+ */
+export function inLanguage(definition: TemplateDefinition, language: FormLanguage): TemplateDefinition {
+  const english = definition.english
+  const version = language === 'en' && english ? english : definition
+  const by = definition.languageBy
+  if (!by || !english) {
+    return version
+  }
+  const cached = shownVersions.get(definition)?.[language]
+  if (cached) {
+    return cached
+  }
+  const labels = (source: TemplateDefinition) =>
+    new Map(
+      source.sections
+        .flatMap((section) => section.blocks)
+        .find((block) => block.key === by.key)
+        ?.options?.map((option) => [option.value, option.label]),
+    )
+  const vietnameseLabels = labels(definition)
+  const englishLabels = labels(english)
+  const isLanguageChoice = (block: TemplateBlock) => block.type === 'choice' && block.key === by.key && !!block.options
+  const shown: TemplateDefinition = {
+    ...version,
+    sections: version.sections.map((section) =>
+      section.blocks.some(isLanguageChoice)
+        ? {
+            ...section,
+            blocks: section.blocks.map((block) =>
+              isLanguageChoice(block)
+                ? {
+                    ...block,
+                    options: block.options!.map((option) => ({
+                      ...option,
+                      label: (by.english.includes(option.value) ? englishLabels : vietnameseLabels).get(option.value) ?? option.label,
+                    })),
+                  }
+                : block,
+            ),
+          }
+        : section,
+    ),
+  }
+  shownVersions.set(definition, { ...shownVersions.get(definition), [language]: shown })
+  return shown
 }
 
 /** Một mục trên dòng thông tin người bệnh: thông tin hồ sơ (`patient`) hoặc trường của phiếu (`field`). Chỉ ảnh hưởng PDF. */

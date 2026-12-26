@@ -7,6 +7,7 @@ import {
   consentFormsApi,
   decisionLabels,
   encountersSwitchedOff,
+  fingerprintText,
   signerRoleLabels,
   useEncounterList,
   type ConsentFormDetail,
@@ -15,11 +16,14 @@ import {
   type EncounterSource,
   type StaffSignatureInput,
 } from '../../api/consentForms'
+import { useFeatures } from '../../api/features'
 import { useAuth } from '../../auth/authContext'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { useSignatureSpecimen } from '../../api/account'
 import { SpecimenImage } from '../account/SignatureSpecimen'
+import { FingerprintStatus } from '../fingerprint/FingerprintStatus'
+import { isWindowsDesktop } from '../fingerprint/fingerprintHelper'
 import { SignatureFrameBox } from '../signing/SignatureFrame'
 import { SignaturePad, type SignaturePadHandle } from '../signing/SignaturePad'
 import { SIGNING_PATH, signingSession } from '../signing/signingSession'
@@ -45,6 +49,15 @@ const decisionChoices = (form: ConsentFormDetail) =>
   )}`
 
 /**
+ * Dòng "Máy đọc vân tay" trong hộp chuyển máy sang chế độ ký (quyết định 132): chỉ hiện khi máy chủ đã bật điểm chỉ ở chế độ ký và
+ * máy đang dùng là máy tính Windows. Chỉ để nhân viên biết máy này điểm chỉ được chưa; bắt đầu ký không phụ thuộc kết quả kiểm tra.
+ */
+function SigningFingerprintStatus() {
+  const { signingFingerprint } = useFeatures()
+  return signingFingerprint && isWindowsDesktop() ? <FingerprintStatus enabled place="staffPc" /> : null
+}
+
+/**
  * Chuyển máy sang chế độ ký: lấy token phiên ký, đóng phiên đăng nhập của nhân viên trên máy này rồi mở màn hình ký.
  * Người bệnh cầm máy không làm được gì khác; nhân viên đăng nhập lại để thoát.
  */
@@ -62,7 +75,14 @@ export function StartSigningModal({ form, onClose }: { form: ConsentFormDetail; 
     setError(null)
     try {
       const session = await consentFormsApi.startSigning(form.id)
-      signingSession.set({ token: session.token, expiresAtUtc: session.expiresAtUtc, form, staffUserName: user?.userName ?? '' })
+      signingSession.set({
+        token: session.token,
+        expiresAtUtc: session.expiresAtUtc,
+        form,
+        staffUserName: user?.userName ?? '',
+        // Câu đồng ý lấy dấu vân tay (quyết định 132): máy chủ chỉ gửi khi phiên ký này điểm chỉ được; giữ trong bộ nhớ như token.
+        fingerprint: session.fingerprint ?? null,
+      })
       // Đóng phiên nhân viên trước; trong lúc có phiên ký, mọi trang cần đăng nhập đều chuyển về màn hình ký.
       await logout()
       // Thông báo dành cho nhân viên không hiện tiếp trên màn hình của người bệnh.
@@ -97,6 +117,7 @@ export function StartSigningModal({ form, onClose }: { form: ConsentFormDetail; 
         Android) để người bệnh không thoát ra ngoài trình duyệt.{' '}
         Điện thoại cầm dọc vẫn ký được; xoay ngang thì khung ký rộng hơn.
       </Typography.Paragraph>
+      <SigningFingerprintStatus />
       {error && <Alert type="error" showIcon title={error} />}
     </Modal>
   )
@@ -137,6 +158,8 @@ export function StartBundleSigningModal({
         form: forms[0],
         bundle: { bundleId, forms },
         staffUserName: user?.userName ?? '',
+        // Câu đồng ý lấy dấu vân tay (quyết định 132): máy chủ chỉ gửi khi mọi phiếu của phiên ký do chính người bệnh ký.
+        fingerprint: session.fingerprint ?? null,
       })
       await logout()
       message.destroy()
@@ -165,6 +188,7 @@ export function StartBundleSigningModal({
         <Typography.Text strong>Phiên đăng nhập của bạn trên máy này sẽ được đóng.</Typography.Text> Sau khi ký xong, bạn
         đăng nhập lại để thoát chế độ ký và xác nhận các phiếu.
       </Typography.Paragraph>
+      <SigningFingerprintStatus />
       {error && <Alert type="error" showIcon title={error} />}
     </Modal>
   )
@@ -284,8 +308,8 @@ export function StaffSignModal({
             </Typography.Paragraph>
           ) : (
             <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-              Tài khoản chưa có chữ ký mẫu: ký vào khung dưới. Đăng ký chữ ký mẫu ở{' '}
-              <Link to="/tai-khoan">Tài khoản của tôi</Link> để lần sau không phải ký lại.
+              Tài khoản chưa có chữ ký mẫu: ký vào khung dưới. Ký hoặc tải ảnh chữ ký mẫu ở{' '}
+              <Link to="/tai-khoan">Tài khoản của tôi</Link> để lần sau bấm ký là xong, không phải vẽ lại.
             </Typography.Paragraph>
           )}
           <SignaturePad ref={pad} onInkChange={setHasInk} disabled={loading} maxFrameHeight="30vh" />
@@ -357,13 +381,13 @@ export function FormHistory({ form }: { form: ConsentFormDetail }) {
   }
   for (const signature of form.signatures) {
     events.push(
-      signature.method === 'Handwritten'
+      signature.method === 'Handwritten' || signature.method === 'Fingerprint'
         ? {
             at: signature.signedAtUtc,
             color: 'blue',
-            text: `${signature.signerName} (${signerRoleLabels[signature.role].toLowerCase()}) ký tay trên điện thoại${
-              form.decision ? ` – ${decisionLabels[form.decision]}` : ''
-            }`,
+            text: `${signature.signerName} (${signerRoleLabels[signature.role].toLowerCase()}) ${
+              signature.method === 'Fingerprint' ? fingerprintText(signature) : 'ký tay trên điện thoại'
+            }${form.decision ? ` – ${decisionLabels[form.decision]}` : ''}`,
             statement: signature.statement,
           }
         : {

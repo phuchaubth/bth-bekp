@@ -25,6 +25,9 @@ public sealed class RateLimitingOptions
     /// </summary>
     public int RemoteSigningPermitLimit { get; set; } = 30;
 
+    /// <summary>Số tin nhắn Chat nội bộ tối đa của mỗi người dùng trong một cửa sổ thời gian (quyết định 145).</summary>
+    public int ChatPermitLimit { get; set; } = 60;
+
     public int WindowSeconds { get; set; } = 60;
 }
 
@@ -34,6 +37,7 @@ internal static class RateLimitPolicies
     public const string Refresh = "refresh";
     public const string Export = "export";
     public const string RemoteSigning = "remote-signing";
+    public const string Chat = "chat";
 
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -46,6 +50,7 @@ internal static class RateLimitPolicies
             limiter.AddPolicy(Auth, context => FixedWindowByIp(context, options.AuthPermitLimit, window));
             limiter.AddPolicy(Refresh, context => FixedWindowByIp(context, options.RefreshPermitLimit, window));
             limiter.AddPolicy(Export, context => FixedWindowByUser(context, options.ExportPermitLimit, window));
+            limiter.AddPolicy(Chat, context => FixedWindowByUser(context, options.ChatPermitLimit, window));
             limiter.AddPolicy(RemoteSigning, context => FixedWindowByIp(context, options.RemoteSigningPermitLimit, window));
             limiter.OnRejected = async (rejected, cancellationToken) =>
             {

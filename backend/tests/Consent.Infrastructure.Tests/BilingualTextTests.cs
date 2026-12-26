@@ -38,7 +38,7 @@ public class BilingualTextTests
     [InlineData("Cân nặng (kg)")]
     [InlineData("Ông (bà)")]
     [InlineData("Chỉ số (BMI)")]
-    [InlineData("Email: ctxh_bth@bth.org.vn")]
+    [InlineData("Email: ctxh@benhvien.example")]
     [InlineData("Wong – Baker")]
     [InlineData("Ngoặc chưa đóng (Yes")]
     public void VietnameseOrNeutralText_StaysBlack(string text) => Assert.Equal(string.Empty, English(text));
@@ -84,7 +84,7 @@ public class BilingualTextTests
 
     [Theory]
     [InlineData("Người bệnh/người đại diện chọn ý kiến")]
-    [InlineData("Website bệnh viện: https://bth.org.vn")]
+    [InlineData("Website bệnh viện: https://benhvien.example")]
     [InlineData("Mã số: QT-KNGT/BM02")]
     [InlineData("Quan hệ: Vợ/Chồng")]
     [InlineData("Mạch, lần/phút")]

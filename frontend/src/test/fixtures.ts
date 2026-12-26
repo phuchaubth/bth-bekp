@@ -3,8 +3,11 @@ import type { AuthResponse, CurrentUser } from '../api/auth'
 import { Permissions } from '../auth/permissions'
 import { noContent, problem } from './mockApi'
 
-/** Dữ liệu giả lập dùng trong test giao diện (không phải dữ liệu thật). */
-export const allPermissions = Object.values(Permissions)
+/**
+ * Dữ liệu giả lập dùng trong test giao diện (không phải dữ liệu thật). Như máy chủ: "toàn quyền" của Quản trị hệ thống không gồm quyền
+ * của tài khoản đơn vị gửi mẫu (quyết định 118), quyền chỉ thuộc vai trò Đơn vị gửi mẫu CLS.
+ */
+export const allPermissions = Object.values(Permissions).filter((p) => p !== Permissions.SamplesRegister)
 
 export const doctorPermissions = [
   Permissions.PatientsRead,
@@ -62,6 +65,16 @@ export const baseRoutes = (refresh: object | (() => Response)) => ({
   'GET /health': healthy,
   // Mặc định như máy chủ: chưa kết nối HIS, chưa tích hợp SmartCA.
   'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false },
+  // Môi trường chạy thật: không có nhãn môi trường kiểm thử (quyết định 50).
+  'GET /api/v1/environment': { label: null },
+  // Không bảo trì (quyết định 53).
+  'GET /api/v1/maintenance': { enabled: false, reason: null, expectedEndAtUtc: null },
+  // Không có thông báo toàn hệ thống (quyết định 144).
+  'GET /api/v1/announcements/active': [],
+  // Chat nội bộ đang tắt (quyết định 145).
+  'GET /api/v1/chat/status': { enabled: false, unread: 0, priority: 0, allowReveal: false },
+  // Máy chủ chưa bật thông báo đẩy (quyết định 98).
+  'GET /api/v1/push': { enabled: false, publicKey: null, devices: [] },
 })
 
 export const departments: Department[] = [

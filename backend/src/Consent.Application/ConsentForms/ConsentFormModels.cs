@@ -1,12 +1,28 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Kiosk;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.Patients;
 using FluentValidation;
 
 namespace Consent.Application.ConsentForms;
 
+/// <summary>
+/// Phiếu đang chờ ký đang chờ ai (quyết định 117): người bệnh chưa ký, hay người bệnh đã ký xong và chờ bệnh viện ký xác nhận
+/// (bước xác nhận trung gian hoặc xác nhận cuối, khi đó chọn lượt tiếp nhận nếu bệnh viện bật gắn lượt tiếp nhận).
+/// </summary>
+public enum ConsentSigningStage
+{
+    /// <summary>Đang chờ ký, người bệnh (người đại diện) chưa ký.</summary>
+    AwaitingPatient,
+
+    /// <summary>Đang chờ ký, người bệnh đã ký xong, bệnh viện chưa ký xác nhận hoàn tất.</summary>
+    AwaitingHospital,
+}
+
 /// <summary>Tham số tìm kiếm phiếu từ query string (ngày theo giờ Việt Nam).</summary>
+/// <param name="Stage">Chỉ phiếu đang chờ ký ở giai đoạn này (quyết định 117); bỏ trống là không lọc.</param>
 public sealed record ConsentFormQuery(
     ConsentFormStatus? Status = null,
     Guid? TemplateId = null,
@@ -16,7 +32,8 @@ public sealed record ConsentFormQuery(
     DateOnly? To = null,
     string? Keyword = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    ConsentSigningStage? Stage = null);
 
 /// <summary>
 /// Truy vấn đã chuẩn hóa cho repository. <see cref="ScopeAll"/> = xem toàn viện; ngược lại chỉ phiếu của các khoa
@@ -35,8 +52,12 @@ public sealed record ConsentFormSearch(
     int PageSize,
     bool ScopeAll,
     IReadOnlyList<Guid> ScopeDepartmentIds,
-    Guid? ScopeUserId);
+    Guid? ScopeUserId,
+    ConsentSigningStage? Stage = null);
 
+/// <param name="AwaitingHospital">
+/// Phiếu đang chờ ký mà người bệnh đã ký xong, chờ bệnh viện ký xác nhận (quyết định 117): danh sách hiện nút Xác nhận.
+/// </param>
 public sealed record ConsentFormListItemDto(
     Guid Id,
     string FormNo,
@@ -52,7 +73,8 @@ public sealed record ConsentFormListItemDto(
     string DepartmentName,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    bool AwaitingHospital = false);
 
 /// <summary>Thông tin người bệnh in trên phiếu (lấy từ hồ sơ khi đang nháp, "đóng băng" khi trình ký).</summary>
 public sealed record ConsentPatientInfo(
@@ -87,7 +109,9 @@ public sealed record ConsentFormActions(
     bool CanRevoke,
     bool CanReplace);
 
-/// <summary>Một chữ ký trên phiếu (không kèm ảnh: ảnh chữ ký chỉ có trong PDF).</summary>
+/// <summary>Một chữ ký trên phiếu (không kèm ảnh: ảnh chữ ký và ảnh điểm chỉ chỉ có trong PDF).</summary>
+/// <param name="Finger">Ngón tay đã điểm chỉ (quyết định 130); null với chữ ký tay và xác nhận bằng tài khoản.</param>
+/// <param name="FingerprintConsentVersion">Phiên bản câu đồng ý lấy dấu vân tay người bệnh đã đồng ý; null nếu không điểm chỉ.</param>
 public sealed record ConsentSignatureDto(
     ConsentSignerRole Role,
     ConsentSignatureMethod Method,
@@ -95,7 +119,9 @@ public sealed record ConsentSignatureDto(
     string? SignerTitle,
     DateTimeOffset SignedAtUtc,
     string? StepKey = null,
-    string? Statement = null);
+    string? Statement = null,
+    FingerPosition? Finger = null,
+    string? FingerprintConsentVersion = null);
 
 /// <summary>
 /// Một bước xác nhận trung gian theo định nghĩa mẫu và trạng thái của nó. <paramref name="IsNext"/>: bước đang chờ
@@ -131,12 +157,29 @@ public sealed record EncounterFormDto(Guid Id, string FormNo, string TemplateNam
 /// <summary>Dòng đọc từ CSDL: phiếu đã gắn vào lượt tiếp nhận <paramref name="EncounterNo"/>.</summary>
 public sealed record EncounterFormRecord(string EncounterNo, Guid Id, string FormNo, string TemplateName, ConsentFormStatus Status);
 
+/// <summary>Lượt tiếp nhận đã gắn vào một phiếu hoàn tất: số tiếp nhận và thời gian tiếp nhận (giờ bệnh viện).</summary>
+public sealed record LinkedEncounter(string EncounterNo, DateTimeOffset ReceivedAt);
+
+/// <summary>Mã người bệnh, họ tên và năm sinh trên HIS của một lượt gợi ý theo họ tên (quyết định 126), để đối chiếu.</summary>
+public sealed record EncounterHisPatientDto(string? PatientCode, string FullName, int BirthYear);
+
 /// <summary>Một lượt tiếp nhận để chọn khi ký hoàn tất, kèm các phiếu đã gắn vào lượt đó.</summary>
+/// <param name="HisPatient">Chỉ có khi danh sách là gợi ý theo họ tên (<see cref="EncounterListDto.SuggestedByName"/>).</param>
 public sealed record EncounterOptionDto(
-    string EncounterNo, DateTimeOffset ReceivedAt, string? Place, string? ReceivedBy, IReadOnlyList<EncounterFormDto> Forms);
+    string EncounterNo,
+    DateTimeOffset ReceivedAt,
+    string? Place,
+    string? ReceivedBy,
+    IReadOnlyList<EncounterFormDto> Forms,
+    EncounterHisPatientDto? HisPatient = null);
 
 /// <summary>Danh sách lượt tiếp nhận của người bệnh trong khoảng ngày, mới nhất trước.</summary>
-public sealed record EncounterListDto(DateOnly From, DateOnly To, IReadOnlyList<EncounterOptionDto> Items);
+/// <param name="SuggestedByName">
+/// Tra theo mã người bệnh và số CCCD không thấy lượt nào; các lượt là gợi ý theo họ tên kèm năm sinh trong hồ sơ (quyết định
+/// 126), nhân viên phải đối chiếu trước khi chọn.
+/// </param>
+public sealed record EncounterListDto(
+    DateOnly From, DateOnly To, IReadOnlyList<EncounterOptionDto> Items, bool SuggestedByName = false);
 
 /// <summary>Tham chiếu tới một phiếu khác (phiếu bị thay thế / phiếu thay thế).</summary>
 public sealed record ConsentFormRef(Guid Id, string FormNo);
@@ -192,13 +235,57 @@ public sealed record CancelConsentFormRequest(string? Reason);
 public sealed record RevokeConsentFormRequest(string? Reason);
 
 /// <summary>Phiên ký vừa mở: token chỉ dùng để người bệnh ký đúng phiếu này, hết hạn sau ít phút.</summary>
-public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc);
+/// <param name="Fingerprint">
+/// Câu đồng ý lấy dấu vân tay (quyết định 132): chỉ có khi máy chủ đã bật điểm chỉ cho chế độ ký và phiếu do chính người bệnh
+/// ký; rỗng thì màn hình ký chỉ có ký tay.
+/// </param>
+public sealed record SigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc, FingerprintConsentDto? Fingerprint = null);
+
+/// <summary>
+/// Câu đồng ý lấy dấu vân tay gửi kèm phiên ký mở trên máy của nhân viên (quyết định 132), cùng dạng và cùng nội dung với khối
+/// điểm chỉ trong cấu hình kiosk (<see cref="FingerprintConsentTexts"/>). Màn hình ký hiện câu này trên bước đồng ý riêng và gửi
+/// lại <paramref name="ConsentVersion"/> khi người bệnh điểm chỉ.
+/// </summary>
+public sealed record FingerprintConsentDto(string ConsentVersion, string ConsentTitle, IReadOnlyList<string> ConsentParagraphs)
+{
+    /// <summary>Câu đồng ý đang dùng.</summary>
+    public static FingerprintConsentDto Current
+    {
+        get
+        {
+            var consent = FingerprintConsentTexts.Current;
+            return new FingerprintConsentDto(consent.Version, consent.Title, consent.Paragraphs);
+        }
+    }
+}
+
+/// <summary>
+/// Điểm chỉ thay chữ ký trong phiên ký mở trên máy của nhân viên (quyết định 132), cùng dạng với kiosk: ảnh PNG xám Base64 (có
+/// thể kèm tiền tố <c>data:image/png;base64,</c>), ngón tay đã dùng và phiên bản câu đồng ý người bệnh đã đọc.
+/// </summary>
+/// <param name="Finger">
+/// Tên ngón tay, là chuỗi JSON đúng từng chữ (phân biệt hoa thường) một trong mười tên của <see cref="FingerPosition"/>, ví dụ
+/// <c>RightIndex</c>; giá trị khác, kể cả số hay sai kiểu, nhận lỗi của trường <c>fingerprint.finger</c>.
+/// </param>
+public sealed record FingerprintSignatureRequest(
+    string? Image,
+    [property: JsonConverter(typeof(JsonValueTextConverter))] string? Finger,
+    string? ConsentVersion);
 
 /// <summary>
 /// Chữ ký tay của người bệnh/người đại diện: quyết định (bắt buộc, trừ mẫu chỉ ký xác nhận) và ảnh PNG của khung ký (Base64).
 /// </summary>
 /// <param name="Statement">Lời xác nhận của người ký (khi mẫu có ô này), ví dụ "Tôi đã nghe, hiểu và đồng ý".</param>
-public sealed record PatientSignatureRequest(ConsentDecision? Decision, string? Image, string? Statement = null);
+/// <param name="Choices">Lựa chọn của người ký cho các câu "người ký chọn khi ký" của mẫu (khóa là tên trường; quyết định 105).</param>
+/// <param name="Fingerprint">
+/// Người bệnh điểm chỉ thay chữ ký (quyết định 132). Có điểm chỉ thì không gửi <paramref name="Image"/> (chữ ký tay).
+/// </param>
+public sealed record PatientSignatureRequest(
+    ConsentDecision? Decision,
+    string? Image,
+    string? Statement = null,
+    IReadOnlyDictionary<string, string>? Choices = null,
+    FingerprintSignatureRequest? Fingerprint = null);
 
 /// <summary>Kết quả ký: <paramref name="Decision"/> rỗng khi mẫu không hỏi Đồng ý/Từ chối.</summary>
 public sealed record PatientSignatureResultDto(ConsentDecision? Decision, DateTimeOffset SignedAtUtc);
@@ -211,6 +298,9 @@ public sealed record CreateConsentFormBundleRequest(Guid PatientId, IReadOnlyLis
 /// <summary>Một phiếu trong bộ phiếu, kèm thao tác người dùng hiện tại được làm với phiếu đó.</summary>
 /// <param name="RequiresDecision">Mẫu hỏi Đồng ý/Không đồng ý khi người bệnh ký.</param>
 /// <param name="NextStepLabel">Bước xác nhận đang chờ (sau khi người bệnh ký), ví dụ "Điều dưỡng khoa".</param>
+/// <param name="PatientSignatureMethod">
+/// Người bệnh/người đại diện đã ký tay hay điểm chỉ (quyết định 130, 132); rỗng khi chưa ký.
+/// </param>
 public sealed record ConsentFormBundleItemDto(
     Guid Id,
     string FormNo,
@@ -221,7 +311,8 @@ public sealed record ConsentFormBundleItemDto(
     bool PatientSigned,
     bool RequiresDecision,
     string? NextStepLabel,
-    ConsentFormActions Actions);
+    ConsentFormActions Actions,
+    ConsentSignatureMethod? PatientSignatureMethod = null);
 
 /// <summary>
 /// Bộ phiếu của một người bệnh. <paramref name="CanStartSigning"/>: mở được một phiên ký cho mọi phiếu đang chờ người bệnh
@@ -239,16 +330,27 @@ public sealed record ConsentFormBundleDto(
     KioskIdentityMethod? KioskIdentity = null);
 
 /// <summary>Phiên ký cho cả bộ: một token cho mọi phiếu đang chờ người bệnh ký trong bộ.</summary>
-public sealed record BundleSigningSessionDto(string Token, DateTimeOffset ExpiresAtUtc, IReadOnlyList<Guid> FormIds);
+/// <param name="Fingerprint">
+/// Câu đồng ý lấy dấu vân tay (quyết định 132): chỉ có khi máy chủ đã bật điểm chỉ cho chế độ ký và mọi phiếu của phiên do
+/// chính người bệnh ký.
+/// </param>
+public sealed record BundleSigningSessionDto(
+    string Token, DateTimeOffset ExpiresAtUtc, IReadOnlyList<Guid> FormIds, FingerprintConsentDto? Fingerprint = null);
 
 /// <summary>
 /// Người bệnh ký một lần cho cả bộ (phương án b): một ảnh chữ ký và một lời xác nhận dùng cho mọi phiếu trong phiên ký;
 /// quyết định Đồng ý/Không đồng ý riêng cho từng phiếu có hỏi (khóa là mã phiếu).
 /// </summary>
+/// <param name="Choices">Lựa chọn của người ký theo từng phiếu (khóa là mã phiếu, rồi tên trường; quyết định 105).</param>
+/// <param name="Fingerprint">
+/// Người bệnh điểm chỉ một lần cho cả bộ thay chữ ký (quyết định 132). Có điểm chỉ thì không gửi <paramref name="Image"/>.
+/// </param>
 public sealed record BundlePatientSignatureRequest(
     string? Image,
     string? Statement,
-    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions);
+    IReadOnlyDictionary<Guid, ConsentDecision>? Decisions,
+    IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string>>? Choices = null,
+    FingerprintSignatureRequest? Fingerprint = null);
 
 public sealed record BundleSignedFormDto(Guid Id, string FormNo, ConsentDecision? Decision);
 
@@ -316,9 +418,14 @@ public sealed class PatientSignatureRequestValidator : AbstractValidator<Patient
             .IsInEnum().WithMessage("Quyết định không hợp lệ.");
         RuleFor(x => x.Statement)
             .MaximumLength(ConsentSignature.StatementMaxLength).WithMessage($"Lời xác nhận tối đa {ConsentSignature.StatementMaxLength} ký tự.");
+        // Ký tay thì phải có ảnh chữ ký; điểm chỉ (quyết định 132) thì không gửi kèm ảnh chữ ký (ảnh điểm chỉ kiểm tra riêng).
         RuleFor(x => x.Image)
             .NotEmpty().WithMessage("Chưa có chữ ký.")
-            .MaximumLength(MaxImageLength).WithMessage($"Ảnh chữ ký quá lớn (tối đa {SignatureImage.MaxBytes / 1024} KB).");
+            .MaximumLength(MaxImageLength).WithMessage($"Ảnh chữ ký quá lớn (tối đa {SignatureImage.MaxBytes / 1024} KB).")
+            .When(x => x.Fingerprint is null);
+        RuleFor(x => x.Image)
+            .Empty().WithMessage(FingerprintSigning.BothSentMessage)
+            .When(x => x.Fingerprint is not null);
     }
 }
 

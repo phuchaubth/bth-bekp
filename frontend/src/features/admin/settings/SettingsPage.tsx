@@ -2,10 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Row, Tag, Typography } from 'antd'
 import { settingsApi, settingsKeys, useSystemSettings, type HospitalSettingsInput } from '../../../api/settings'
 import { PageHeader } from '../../../components/PageHeader'
+import { AssessmentInheritanceCard, AssessmentSettingsCard } from './AssessmentSettingsCard'
+import { ChatSettingsCard } from './ChatSettingsCard'
+import { DictationSettingsCard } from './DictationSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
 import { KioskSettingsCard } from './KioskSettingsCard'
 import { LogoCard } from './LogoCard'
+import { NetworkAccessCard } from './NetworkAccessCard'
+import { RemoteAccessRequestsCard } from './RemoteAccessRequestsCard'
 import { SignatureFrameCard } from './SignatureFrameCard'
 import { applyServerFieldErrors, errorMessage } from '../../../utils/formErrors'
 import { formatDateTime } from '../../../utils/format'
@@ -96,9 +101,19 @@ export function SettingsPage() {
         </Col>
         <Col xs={24} xl={12}>
           <EncounterSettingsCard />
+          <DictationSettingsCard />
+          <ChatSettingsCard />
         </Col>
         <Col xs={24} xl={12}>
           <FormInheritanceCard />
+          <AssessmentSettingsCard />
+          <AssessmentInheritanceCard />
+        </Col>
+        <Col xs={24} xl={12}>
+          <NetworkAccessCard />
+        </Col>
+        <Col xs={24}>
+          <RemoteAccessRequestsCard />
         </Col>
         <Col xs={24} xl={12}>
           <Card title="Cấu hình triển khai (chỉ đọc)" loading={settings.isPending}>

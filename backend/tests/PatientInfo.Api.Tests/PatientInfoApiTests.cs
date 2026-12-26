@@ -26,8 +26,20 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
         "SoTheBHYT AS HealthInsuranceNumber " +
         "FROM dbo.BenhNhan WHERE MaBN = @PatientCode OR SoCCCD = @CitizenId";
 
-    /// <summary>Lượt tiếp nhận (quyết định 25): bảng tiếp nhận nối bảng người bệnh để tra được theo cả mã y tế lẫn CCCD.</summary>
-    private const string EncounterQuery =
+    /// <summary>
+    /// Lượt tiếp nhận (quyết định 25): bảng tiếp nhận nối bảng người bệnh để tra được theo mã y tế, CCCD, hoặc họ tên kèm năm sinh
+    /// (quyết định 126: so họ tên không phân biệt hoa thường, dấu bằng COLLATE; API lọc lại chặt hơn).
+    /// </summary>
+    public const string EncounterQuery =
+        "SELECT t.SoTiepNhan AS EncounterNo, t.ThoiGian AS ReceivedAt, t.NoiTiepNhan AS Place, t.NguoiTiepNhan AS ReceivedBy, " +
+        "b.MaBN AS PatientCode, b.HoTen AS FullName, YEAR(b.NgaySinh) AS BirthYear " +
+        "FROM dbo.TiepNhan t JOIN dbo.BenhNhan b ON b.MaBN = t.MaBN " +
+        "WHERE (b.MaBN = @PatientCode OR b.SoCCCD = @CitizenId " +
+        "OR (b.HoTen COLLATE Latin1_General_CI_AI = @FullName AND YEAR(b.NgaySinh) = @BirthYear)) " +
+        "AND t.ThoiGian >= @From AND t.ThoiGian < @To";
+
+    /// <summary>Câu truy vấn lượt tiếp nhận trước quyết định 126 (chưa tra theo họ tên).</summary>
+    public const string EncounterQueryWithoutName =
         "SELECT t.SoTiepNhan AS EncounterNo, t.ThoiGian AS ReceivedAt, t.NoiTiepNhan AS Place, t.NguoiTiepNhan AS ReceivedBy " +
         "FROM dbo.TiepNhan t JOIN dbo.BenhNhan b ON b.MaBN = t.MaBN " +
         "WHERE (b.MaBN = @PatientCode OR b.SoCCCD = @CitizenId) AND t.ThoiGian >= @From AND t.ThoiGian < @To";
@@ -45,6 +57,11 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
     /// <summary>Danh mục khoa/phòng (quyết định 42): chỉ khoa/phòng đang hoạt động.</summary>
     private const string DepartmentQuery =
         "SELECT MaKhoa AS Code, TenKhoa AS Name FROM dbo.KhoaPhong WHERE HoatDong = 1";
+
+    /// <summary>Y lệnh điều trị của một người bệnh (quyết định 135), để bác sĩ chọn làm hướng xử trí kết quả nguy cấp.</summary>
+    public const string TreatmentOrderQuery =
+        "SELECT MaYLenh AS OrderId, ThoiGian AS OrderedAt, NoiDung AS Content, BacSi AS OrderedBy FROM dbo.YLenh " +
+        "WHERE MaBN = @PatientCode AND ThoiGian >= @From AND ThoiGian < @To";
 
     private static readonly string SqlServerImage =
         Environment.GetEnvironmentVariable("CONSENT_TEST_SQL_IMAGE") is { Length: > 0 } image ? image : "mcr.microsoft.com/mssql/server:2025-latest";
@@ -80,7 +97,11 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                     NgayCapCCCD nvarchar(10), SoCMND nvarchar(12), DiaChiHienTai nvarchar(300));
                 INSERT INTO dbo.BenhNhan VALUES
                     (N'BN-GL-001', N'Lê Văn Thử (giả lập)', '1970-02-03', N'Nam', N'079070000123', N'0900000123', N'Số 1 Đường Giả Lập', N'Kinh', N'gd479079070000123', N'01/06/2021', N'070123456', N'Số 2 Đường Hiện Tại'),
-                    (N'BN-GL-002', N'Trần Thị Mẫu (giả lập)', '1985-03-12', N'Nữ', N'001085000009', NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+                    (N'BN-GL-002', N'Trần Thị Mẫu (giả lập)', '1985-03-12', N'Nữ', N'001085000009', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+                    (N'BN-GL-003', N'PHẠM THỊ GỢI Ý (GIẢ LẬP)', '1988-04-05', N'Nữ', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+                    (N'BN-GL-004', N'PHAM THI GOI Y (GIA LAP)', '1988-09-09', N'Nữ', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+                    (N'BN-GL-005', N'Phạm Thị Gợi Ý (giả lập)', '1990-04-05', N'Nữ', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+                    (N'BN-GL-006', N'Phạm Thị Gợi Y (giả lập)', '1988-04-05', N'Nữ', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
                 CREATE TABLE dbo.TiepNhan (SoTiepNhan nvarchar(30) PRIMARY KEY, MaBN nvarchar(20), ThoiGian datetime,
                     NoiTiepNhan nvarchar(200), NguoiTiepNhan nvarchar(200));
                 INSERT INTO dbo.TiepNhan VALUES
@@ -88,7 +109,12 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                     (N'TN-GL-0002', N'BN-GL-001', '2026-11-11T07:30:00', N'Phòng khám 1', N'Người tiếp đón B (giả lập)'),
                     (N'TN-GL-0003', N'BN-GL-001', '2026-11-11T23:59:00', N'Phòng khám 3', NULL),
                     (N'TN-GL-0004', N'BN-GL-001', '2026-11-12T00:00:00', N'Phòng khám 2', NULL),
-                    (N'TN-GL-0005', N'BN-GL-002', '2026-11-11T08:00:00', N'Phòng khám 1', N'Người tiếp đón B (giả lập)');
+                    (N'TN-GL-0005', N'BN-GL-002', '2026-11-11T08:00:00', N'Phòng khám 1', N'Người tiếp đón B (giả lập)'),
+                    (N'TN-GL-0006', N'BN-GL-003', '2026-11-20T10:00:00', N'Phòng khám 6', NULL),
+                    (N'TN-GL-0007', N'BN-GL-004', '2026-11-20T11:00:00', N'Phòng khám 7', NULL),
+                    (N'TN-GL-0008', N'BN-GL-005', '2026-11-20T12:00:00', N'Phòng khám 8', NULL),
+                    (N'TN-GL-0009', N'BN-GL-006', '2026-11-20T13:00:00', N'Phòng khám 9', NULL),
+                    (N'TN-GL-0010', N'BN-GL-003', '2026-11-21T08:00:00', N'Phòng khám 6', NULL);
                 CREATE TABLE dbo.ChoNhapVien (Id int IDENTITY PRIMARY KEY, MaKhoa nvarchar(20), ThoiGian datetime);
                 INSERT INTO dbo.ChoNhapVien (MaKhoa, ThoiGian) VALUES
                     (N'NOIA', '2026-11-11T08:00:00'), (N'NOIA', '2026-11-11T23:59:00'), (N'NGOAIB', '2026-11-11T09:00:00'),
@@ -97,13 +123,48 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                 INSERT INTO dbo.ChiDinhCLS (LoaiChiDinh, ThoiGian) VALUES
                     (N'xray', '2026-11-11T10:00:00'), (N'xray', '2026-11-11T11:00:00'), (N'mri', '2026-11-11T12:00:00'),
                     (N'xray', '2026-11-10T10:00:00');
+                CREATE TABLE dbo.YLenh (MaYLenh nvarchar(30), MaBN nvarchar(20), ThoiGian datetime, NoiDung nvarchar(600), BacSi nvarchar(200));
+                INSERT INTO dbo.YLenh VALUES
+                    (N'YL-GL-0002', N'BN-GL-001', '2026-11-11T10:20:00', N' Theo dõi điện tim (giả lập) ', NULL),
+                    (N'YL-GL-0001', N'BN-GL-001', '2026-11-11T10:12:00', N'Calci gluconat 10% (giả lập)', N'BS Ra Y Lệnh (giả lập)'),
+                    (N'YL-GL-0003', N'BN-GL-001', '2026-11-11T23:59:00', N'Y lệnh cuối ngày (giả lập)', NULL),
+                    (N'YL-GL-0004', N'BN-GL-001', '2026-11-12T00:00:00', N'Y lệnh hôm sau (giả lập)', NULL),
+                    (N'YL-GL-0005', N'BN-GL-001', '2026-11-11T11:00:00', NULL, NULL),
+                    (N'YL-GL-0006', N'BN-GL-002', '2026-11-11T10:15:00', N'Y lệnh của người bệnh khác (giả lập)', NULL);
                 CREATE TABLE dbo.KhoaPhong (MaKhoa nvarchar(20) PRIMARY KEY, TenKhoa nvarchar(200), HoatDong bit);
                 INSERT INTO dbo.KhoaPhong VALUES
                     (N'K01', N'Khoa Khám bệnh (giả lập)', 1), (N'K02', N' Khoa Nội tổng hợp (giả lập) ', 1),
                     (N'K99', N'Khoa đã giải thể (giả lập)', 0), (N' k03 ', NULL, 1);
+                CREATE TABLE dbo.TaiKhoan (TenDangNhap nvarchar(50) PRIMARY KEY, HoTen nvarchar(200), MaNV nvarchar(20), Khoa nvarchar(100),
+                    HoatDong bit, MatKhau nvarchar(100));
+                INSERT INTO dbo.TaiKhoan VALUES
+                    (N'tk.mot', N' Người Dùng Một (giả lập) ', N'NV01', N'Khoa A (giả lập)', 1, N'bi-mat-gia-lap'),
+                    (N'tk.hai', N'Người Dùng Hai (giả lập)', NULL, NULL, 0, N'bi-mat-gia-lap');
                 """,
                 source);
             await setup.ExecuteNonQueryAsync();
+            await using var procedure = new SqlCommand(
+                """
+                CREATE PROCEDURE dbo.XemQuyenGiaLap @Ten nvarchar(100) AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT N'Tài khoản' AS Nhom, TenDangNhap, HoTen, MatKhau, CAST('2026-01-05' AS datetime) AS NgayTao, CAST(NULL AS datetime) AS NgayHet
+                        FROM dbo.TaiKhoan WHERE TenDangNhap = @Ten;
+                    SELECT N'Màn hình' AS Nhom, N'  Màn hình con (giả lập)' AS TenQuyen, N'X' AS QUYEN WHERE @Ten = N'tk.mot';
+                END
+                """,
+                source);
+            await procedure.ExecuteNonQueryAsync();
+            await using var grant = new SqlCommand(
+                """
+                CREATE LOGIN doc_tai_khoan WITH PASSWORD = 'Gia-lap-chi-de-kiem-thu-01';
+                CREATE USER doc_tai_khoan FOR LOGIN doc_tai_khoan;
+                GRANT SELECT ON dbo.TaiKhoan (TenDangNhap, HoTen, MaNV, Khoa, HoatDong) TO doc_tai_khoan;
+                GRANT EXECUTE ON dbo.XemQuyenGiaLap TO doc_tai_khoan;
+                DENY INSERT, UPDATE, DELETE, ALTER TO doc_tai_khoan;
+                """,
+                source);
+            await grant.ExecuteNonQueryAsync();
         }
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
@@ -115,6 +176,12 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
             ["PatientInfo:EncounterQuery"] = EncounterQuery,
             ["PatientInfo:DailyStatisticsQuery"] = DailyStatisticsQuery,
             ["PatientInfo:DepartmentQuery"] = DepartmentQuery,
+            ["PatientInfo:TreatmentOrderQuery"] = TreatmentOrderQuery,
+            ["PatientInfo:HisAccountConnectionString"] =
+                new SqlConnectionStringBuilder(connectionString) { UserID = "doc_tai_khoan", Password = "Gia-lap-chi-de-kiem-thu-01" }.ConnectionString,
+            ["PatientInfo:HisAccountQuery"] =
+                "SELECT TenDangNhap AS AccountName, HoTen AS FullName, MaNV AS EmployeeCode, Khoa AS Department, HoatDong AS IsActive FROM dbo.TaiKhoan",
+            ["PatientInfo:HisAccountPermissionProcedure"] = "dbo.XemQuyenGiaLap",
             ["PatientInfo:ApiKeys:0"] = ApiKey,
         });
         var app = _app = PatientInfoProgram.Build(builder);
@@ -219,6 +286,57 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
         Assert.Equal("Phòng khám 1", items[1].GetProperty("place").GetString());
         Assert.Equal("Người tiếp đón B (giả lập)", items[1].GetProperty("receivedBy").GetString());
         Assert.Equal(JsonValueKind.Null, items[0].GetProperty("receivedBy").ValueKind);
+        // Tra theo mã hoặc CCCD: trả kèm mã người bệnh trên HIS của lượt (quyết định 127), không trả họ tên, năm sinh dù câu truy vấn
+        // có các cột này (chỉ dùng khi tra theo họ tên).
+        Assert.All(items, i => Assert.Equal(
+            ("BN-GL-001", JsonValueKind.Null, JsonValueKind.Null),
+            (i.GetProperty("patientCode").GetString(), i.GetProperty("fullName").ValueKind, i.GetProperty("birthYear").ValueKind)));
+    }
+
+    [Fact]
+    public async Task Encounters_ByNameAndBirthYear_KeepOnlyTheSameNameAndYear_WithTheHisPatient()
+    {
+        // Họ tên gửi lên viết thường, khoảng trắng thừa, Unicode tổ hợp. Câu truy vấn trả cả bốn người cùng họ tên (bỏ dấu); API chỉ
+        // giữ người cùng năm sinh 1988 và cùng họ tên: chữ in hoa có dấu, hoặc HIS lưu không dấu; "Gợi Y" khác "Gợi Ý" thì bỏ.
+        var (status, body) = await SearchEncountersAsync(new
+        {
+            fullName = "  phạm   thị gợi ý (giả lập) ".Normalize(System.Text.NormalizationForm.FormD),
+            birthYear = 1988,
+            from = "2026-11-20",
+            to = "2026-11-20",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(
+            [("TN-GL-0007", "BN-GL-004", "PHAM THI GOI Y (GIA LAP)", 1988), ("TN-GL-0006", "BN-GL-003", "PHẠM THỊ GỢI Ý (GIẢ LẬP)", 1988)],
+            items.Select(i => (i.GetProperty("encounterNo").GetString(), i.GetProperty("patientCode").GetString(),
+                i.GetProperty("fullName").GetString(), i.GetProperty("birthYear").GetInt32())).ToList());
+        Assert.Equal(("2026-11-20T11:00:00", "Phòng khám 7"), (items[0].GetProperty("receivedAt").GetString(), items[0].GetProperty("place").GetString()));
+    }
+
+    [Fact]
+    public async Task Encounters_ByName_ValidateTheNameAndBirthYear()
+    {
+        var day = "2026-11-20";
+        // Đúng một trong ba: mã, CCCD, hoặc họ tên; họ tên đi kèm năm sinh 1900–2100; năm sinh chỉ dùng khi tra theo họ tên.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { patientCode = "BN-GL-003", fullName = "Người Giả Lập", birthYear = 1988, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "Người Giả Lập", from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { patientCode = "BN-GL-003", birthYear = 1988, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "  ", birthYear = 1988, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "Người Giả Lập", birthYear = 1899, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "Người Giả Lập", birthYear = 2101, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "123 456", birthYear = 1988, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "Người " + new string('X', 95), birthYear = 1988, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SearchEncountersAsync(new { fullName = "Người Giả Lập", birthYear = 1988, from = day })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SearchEncountersAsync(new { fullName = "Người " + new string('X', 94), birthYear = 1900, from = day, to = day })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SearchEncountersAsync(new { fullName = "Người Giả Lập", birthYear = 2100, from = day, to = day })).Status);
+
+        // Họ tên như câu lệnh SQL chỉ là tham số: không có lượt nào, bảng vẫn còn.
+        var (status, body) = await SearchEncountersAsync(new { fullName = "x' OR 1=1; DROP TABLE dbo.TiepNhan --", birthYear = 1988, from = day, to = day });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Empty(body.GetProperty("items").EnumerateArray());
+        Assert.Equal(2, (await SearchEncountersAsync(new { fullName = "Phạm Thị Gợi Ý (giả lập)", birthYear = 1988, from = day, to = day })).Body.GetProperty("items").GetArrayLength());
     }
 
     [Fact]
@@ -229,6 +347,11 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
 
         Assert.Equal(HttpStatusCode.OK, byIdStatus);
         Assert.Equal(["TN-GL-0005"], byId.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("encounterNo").GetString()).ToList());
+        // Tra theo CCCD: kèm mã người bệnh trên HIS của lượt (quyết định 127: BTH-DOP điền cho hồ sơ chưa có mã), không kèm họ tên.
+        var byIdItem = byId.GetProperty("items")[0];
+        Assert.Equal(
+            ("BN-GL-002", JsonValueKind.Null, JsonValueKind.Null),
+            (byIdItem.GetProperty("patientCode").GetString(), byIdItem.GetProperty("fullName").ValueKind, byIdItem.GetProperty("birthYear").ValueKind));
         Assert.Equal(HttpStatusCode.OK, rangeStatus);
         Assert.Equal(
             ["TN-GL-0004", "TN-GL-0003", "TN-GL-0002", "TN-GL-0001"],
@@ -415,6 +538,73 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
     }
 
     [Fact]
+    public async Task Encounters_ByName_WithAQueryThatDoesNotUseTheName_AreNotImplemented_ByCodeStillWorks()
+    {
+        // Bệnh viện chưa sửa PatientInfo__EncounterQuery theo quyết định 126: tra theo họ tên báo 501, tra theo mã vẫn chạy.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PatientInfo:ConnectionString"] = _connectionString,
+            ["PatientInfo:Query"] = "SELECT MaBN AS PatientCode FROM dbo.BenhNhan WHERE MaBN = @PatientCode",
+            ["PatientInfo:EncounterQuery"] = PatientInfoApiFixture.EncounterQueryWithoutName,
+            ["PatientInfo:ApiKeys:0"] = ApiKey,
+        });
+        await using var app = PatientInfoProgram.Build(builder);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+
+        async Task<HttpStatusCode> SearchAsync(object body)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/encounters/search") { Content = JsonContent.Create(body) };
+            request.Headers.Add("X-Api-Key", ApiKey);
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.NotImplemented, await SearchAsync(new { fullName = "Phạm Thị Gợi Ý (giả lập)", birthYear = 1988, from = "2026-11-20", to = "2026-11-20" }));
+        Assert.Equal(HttpStatusCode.OK, await SearchAsync(new { patientCode = "BN-GL-003", from = "2026-11-20", to = "2026-11-20" }));
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task Encounters_ByName_WithABroadQuery_StillKeepOnlyTheSameNameAndBirthYear()
+    {
+        // Câu truy vấn viết rộng (LIKE, không lọc năm sinh): API vẫn lọc lại, không trả lượt của người khác họ tên hay năm sinh.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PatientInfo:ConnectionString"] = _connectionString,
+            ["PatientInfo:Query"] = "SELECT MaBN AS PatientCode FROM dbo.BenhNhan WHERE MaBN = @PatientCode",
+            ["PatientInfo:EncounterQuery"] =
+                "SELECT t.SoTiepNhan AS EncounterNo, t.ThoiGian AS ReceivedAt, b.MaBN AS PatientCode, b.HoTen AS FullName, b.NgaySinh AS DateOfBirth " +
+                "FROM dbo.TiepNhan t JOIN dbo.BenhNhan b ON b.MaBN = t.MaBN " +
+                "WHERE (b.MaBN = @PatientCode OR b.SoCCCD = @CitizenId OR (@BirthYear IS NOT NULL " +
+                "AND b.HoTen COLLATE Latin1_General_CI_AI LIKE N'%' + LEFT(@FullName, 3) + N'%')) AND t.ThoiGian >= @From AND t.ThoiGian < @To",
+            ["PatientInfo:ApiKeys:0"] = ApiKey,
+        });
+        await using var app = PatientInfoProgram.Build(builder);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/encounters/search")
+        {
+            Content = JsonContent.Create(new { fullName = "Phạm Thị Gợi Ý (giả lập)", birthYear = 1988, from = "2026-11-20", to = "2026-11-21" }),
+        };
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await client.SendAsync(request);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            [("TN-GL-0010", 1988), ("TN-GL-0007", 1988), ("TN-GL-0006", 1988)],
+            body.RootElement.GetProperty("items").EnumerateArray()
+                .Select(i => (i.GetProperty("encounterNo").GetString(), i.GetProperty("birthYear").GetInt32())).ToList());
+        await app.StopAsync();
+    }
+
+    [Fact]
     public async Task Encounters_WithoutAConfiguredQuery_AreNotImplemented()
     {
         // Bệnh viện chưa đặt PatientInfo__EncounterQuery: tra người bệnh vẫn chạy, tra lượt tiếp nhận báo 501.
@@ -439,6 +629,172 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
 
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
         await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task TreatmentOrders_OfThePatient_OldestFirst_EndOfDayIncluded_NextMidnightExcluded()
+    {
+        var (status, body) = await TreatmentOrdersAsync(new { patientCode = " BN-GL-001 ", from = "2026-11-11", to = "2026-11-11" });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var items = body.GetProperty("items").EnumerateArray()
+            .Select(i => (
+                i.GetProperty("orderId").GetString(), i.GetProperty("orderedAt").GetString(), i.GetProperty("content").GetString(),
+                i.GetProperty("orderedBy").GetString()))
+            .ToList();
+
+        // Dòng thiếu nội dung bị bỏ; không có y lệnh của người bệnh khác hay của ngày hôm sau.
+        Assert.Equal(
+            [
+                ("YL-GL-0001", "2026-11-11T10:12:00", "Calci gluconat 10% (giả lập)", "BS Ra Y Lệnh (giả lập)"),
+                ("YL-GL-0002", "2026-11-11T10:20:00", "Theo dõi điện tim (giả lập)", null),
+                ("YL-GL-0003", "2026-11-11T23:59:00", "Y lệnh cuối ngày (giả lập)", null),
+            ],
+            items);
+
+        var (_, twoDays) = await TreatmentOrdersAsync(new { patientCode = "BN-GL-001", from = "2026-11-11", to = "2026-11-12" });
+        Assert.Equal(4, twoDays.GetProperty("items").GetArrayLength());
+        var (_, nobody) = await TreatmentOrdersAsync(new { patientCode = "KHONG-CO", from = "2026-11-11", to = "2026-11-11" });
+        Assert.Equal(0, nobody.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task TreatmentOrders_ValidateInput_TreatValuesAsParametersOnly_AndRequireAValidApiKey()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await TreatmentOrdersAsync(new { from = "2026-11-11", to = "2026-11-11" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TreatmentOrdersAsync(new { patientCode = new string('1', 51), from = "2026-11-11", to = "2026-11-11" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TreatmentOrdersAsync(new { patientCode = "BN-GL-001", from = "2026-11-11" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TreatmentOrdersAsync(new { patientCode = "BN-GL-001", from = "2026-11-12", to = "2026-11-11" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TreatmentOrdersAsync(new { patientCode = "BN-GL-001", from = "2026-10-01", to = "2026-11-11" })).Status);
+
+        var (status, injected) = await TreatmentOrdersAsync(new { patientCode = "x' OR 1=1 --", from = "2026-11-11", to = "2026-11-11" });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(0, injected.GetProperty("items").GetArrayLength());
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/treatment-orders/search")
+        {
+            Content = JsonContent.Create(new { patientCode = "BN-GL-001", from = "2026-11-11", to = "2026-11-11" }),
+        };
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.DoesNotContain("YL-GL", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HisAccounts_AreListed_WithoutTheirPasswords()
+    {
+        var (status, body) = await HisAccountsAsync(HttpMethod.Get, "/api/v1/his-accounts", null);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var items = body.GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("accountName").GetString()!);
+        Assert.Equal(["tk.hai", "tk.mot"], items.Keys.Order());
+        Assert.Equal("Người Dùng Một (giả lập)", items["tk.mot"].GetProperty("fullName").GetString());
+        Assert.Equal("NV01", items["tk.mot"].GetProperty("employeeCode").GetString());
+        Assert.True(items["tk.mot"].GetProperty("isActive").GetBoolean());
+        Assert.False(items["tk.hai"].GetProperty("isActive").GetBoolean());
+        Assert.DoesNotContain("bi-mat", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HisAccountPermissions_ReturnEveryTableOfTheProcedure_AsIs_WithoutSecretColumns()
+    {
+        var (status, body) = await HisAccountsAsync(HttpMethod.Post, "/api/v1/his-accounts/permissions", new { accountName = " tk.mot " });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var tables = body.GetProperty("tables").EnumerateArray().ToList();
+        Assert.Equal(2, tables.Count);
+        Assert.Equal(["Nhom", "TenDangNhap", "HoTen", "NgayTao", "NgayHet"], tables[0].GetProperty("columns").EnumerateArray().Select(c => c.GetString()!));
+        Assert.Equal(
+            ["Tài khoản", "tk.mot", " Người Dùng Một (giả lập)", "05/01/2026", null],
+            tables[0].GetProperty("rows")[0].EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal("  Màn hình con (giả lập)", tables[1].GetProperty("rows")[0][1].GetString());
+        Assert.False(tables[1].GetProperty("truncated").GetBoolean());
+        Assert.DoesNotContain("bi-mat", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HisAccountPermissions_ValidateInput_TreatTheNameAsAParameterOnly_AndRequireAValidApiKey()
+    {
+        const string path = "/api/v1/his-accounts/permissions";
+        Assert.Equal(HttpStatusCode.BadRequest, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = " " })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = new string('a', 101) })).Status);
+
+        var (status, injected) = await HisAccountsAsync(HttpMethod.Post, path, new { accountName = "x'; DROP TABLE dbo.TaiKhoan --" });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.All(injected.GetProperty("tables").EnumerateArray(), t => Assert.Equal(0, t.GetProperty("rows").GetArrayLength()));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await HisAccountsAsync(HttpMethod.Get, "/api/v1/his-accounts", null, "sai-khoa")).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await HisAccountsAsync(HttpMethod.Post, path, new { accountName = "tk.mot" }, "sai-khoa")).Status);
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> HisAccountsAsync(HttpMethod method, string path, object? body, string key = ApiKey)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.Add("X-Api-Key", key);
+        using var response = await _client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+    }
+
+    [Theory]
+    [InlineData("PASSWORD")]
+    [InlineData("MatKhau")]
+    [InlineData("MAT_KHAU")]
+    [InlineData("PwdHash")]
+    public void HisAccountSecretColumns_AreRecognised(string column) => Assert.True(HisAccountRepository.IsSecretColumn(column));
+
+    [Theory]
+    [InlineData(null, null, null, true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "dbo.XemQuyen", true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "[dbo].[XemQuyen]", true)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", null, false)]
+    [InlineData(null, "SELECT a AS AccountName FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "DELETE FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "SELECT 1; DELETE FROM b", "dbo.XemQuyen", false)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "dbo.XemQuyen; DROP TABLE b", false)]
+    [InlineData("Server=x", "SELECT a AS AccountName FROM b", "EXEC dbo.XemQuyen", false)]
+    public void HisAccountSettings_AreAllOrNothing_AndTheProcedureIsOnlyAName(string? connection, string? query, string? procedure, bool valid) =>
+        Assert.Equal(valid, new PatientInfoOptions
+        {
+            HisAccountConnectionString = connection, HisAccountQuery = query, HisAccountPermissionProcedure = procedure,
+        }.HasValidHisAccounts);
+
+    [Theory]
+    [InlineData("/api/v1/treatment-orders/search")]
+    [InlineData("/api/v1/his-accounts/permissions")]
+    public async Task OptionalFeatures_WithoutTheirSettings_AreNotImplemented(string path)
+    {
+        // Phòng CNTT chưa đặt PatientInfo__TreatmentOrderQuery: bác sĩ kết thúc kèm lý do không chọn được y lệnh.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PatientInfo:ConnectionString"] = "Server=khong-dung.gia-lap.local;Database=BenhVienGiaLap",
+            ["PatientInfo:Query"] = "SELECT MaBN AS PatientCode FROM dbo.BenhNhan WHERE MaBN = @PatientCode",
+            ["PatientInfo:ApiKeys:0"] = ApiKey,
+        });
+        await using var app = PatientInfoProgram.Build(builder);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = JsonContent.Create(new { patientCode = "BN-GL-001", from = "2026-11-11", to = "2026-11-11", accountName = "tk.mot" }),
+        };
+        request.Headers.Add("X-Api-Key", ApiKey);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+        await app.StopAsync();
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> TreatmentOrdersAsync(object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/treatment-orders/search") { Content = JsonContent.Create(body) };
+        request.Headers.Add("X-Api-Key", ApiKey);
+        using var response = await _client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
     }
 
     private async Task<(HttpStatusCode Status, JsonElement Body)> SearchEncountersAsync(object body)

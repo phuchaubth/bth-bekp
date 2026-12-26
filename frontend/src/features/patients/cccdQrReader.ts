@@ -1,5 +1,6 @@
-import { BrowserQRCodeReader } from '@zxing/browser'
-import { DecodeHintType, type Result } from '@zxing/library'
+import { BrowserQRCodeReader, HTMLCanvasElementLuminanceSource } from '@zxing/browser'
+import { BinaryBitmap, DecodeHintType, GlobalHistogramBinarizer, type Result } from '@zxing/library'
+import { decodeHidingFinders } from './qrFinderRetry'
 
 /** Nghỉ giữa hai lần đọc. Thư viện mặc định nghỉ 500 ms, mỗi giây chỉ thử khoảng 2 khung hình nên camera chậm nhận mã. */
 export const SCAN_INTERVAL_MS = 100
@@ -29,7 +30,13 @@ export function zoomRegion(width: number, height: number): { x: number; y: numbe
  * - đọc luân phiên cả khung hình (mã to hoặc lệch khỏi giữa, như mã trên VNeID) và vùng giữa khung hình phóng to (mã nhỏ trên
  *   thẻ);
  * - bật chế độ dò kỹ (`TRY_HARDER`: dò mọi dòng ảnh để không bỏ sót ô định vị nhỏ);
- * - thử khoảng 7 khung hình mỗi giây thay vì 2.
+ * - thử khoảng 7 khung hình mỗi giây thay vì 2;
+ * - không đọc được thì che lần lượt từng ô định vị đã chọn rồi đọc lại (quyết định 84): mã QR điểm danh có logo bệnh viện ở
+ *   giữa, logo có vòng lồng nhau làm thư viện nhận nhầm là ô định vị (xem `decodeHidingFinders`);
+ * - vẫn không đọc được thì tách đen trắng lại theo ngưỡng chung của cả ảnh (`GlobalHistogramBinarizer`): ảnh mờ, tương phản
+ *   thấp hoặc lóa nhẹ, cách tách theo từng vùng nhỏ mặc định làm vỡ ô của mã, cách này đọc được (quyết định 109).
+ *
+ * Trang Điểm danh trên điện thoại dùng chung bộ đọc này để quét mã QR tại khoa.
  */
 export class CccdQrReader extends BrowserQRCodeReader {
   #zoomNext = false
@@ -39,11 +46,24 @@ export class CccdQrReader extends BrowserQRCodeReader {
     super(new Map([[DecodeHintType.TRY_HARDER, true]]), { delayBetweenScanAttempts: SCAN_INTERVAL_MS })
   }
 
+  /** Thư viện gọi hàm này với ảnh đen trắng của mỗi khung hình (cả khung hoặc vùng giữa phóng to). */
+  override decodeBitmap(binaryBitmap: BinaryBitmap): Result {
+    try {
+      return super.decodeBitmap(binaryBitmap)
+    } catch (error) {
+      const retried = decodeHidingFinders(binaryBitmap, this.hints)
+      if (retried) {
+        return retried
+      }
+      throw error
+    }
+  }
+
   /** Thư viện gọi hàm này với mỗi khung hình camera (đã vẽ lên `canvas`). */
   override decodeFromCanvas(canvas: HTMLCanvasElement): Result {
     this.#zoomNext = !this.#zoomNext
     if (!this.#zoomNext) {
-      return super.decodeFromCanvas(canvas)
+      return this.#decodeBothWays(canvas)
     }
     const region = zoomRegion(canvas.width, canvas.height)
     const zoom = (this.#zoomCanvas ??= document.createElement('canvas'))
@@ -53,9 +73,22 @@ export class CccdQrReader extends BrowserQRCodeReader {
     }
     const context = zoom.getContext('2d', { willReadFrequently: true })
     if (!context) {
-      return super.decodeFromCanvas(canvas)
+      return this.#decodeBothWays(canvas)
     }
     context.drawImage(canvas, region.x, region.y, region.side, region.side, 0, 0, region.size, region.size)
-    return super.decodeFromCanvas(zoom)
+    return this.#decodeBothWays(zoom)
+  }
+
+  /** Đọc với cách tách đen trắng mặc định; không được thì tách theo ngưỡng chung của cả ảnh. */
+  #decodeBothWays(canvas: HTMLCanvasElement): Result {
+    try {
+      return super.decodeFromCanvas(canvas)
+    } catch (error) {
+      try {
+        return this.decodeBitmap(new BinaryBitmap(new GlobalHistogramBinarizer(new HTMLCanvasElementLuminanceSource(canvas))))
+      } catch {
+        throw error
+      }
+    }
   }
 }

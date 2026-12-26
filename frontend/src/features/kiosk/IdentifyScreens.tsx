@@ -1,17 +1,33 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
 import type { Gender } from '../../api/patients'
 import { kioskApi, type KioskConfig, type KioskIdentity, type KioskIdentityRequest } from '../../api/kiosk'
+import { useCameraChoice } from '../patients/cameraChoice'
 import { cameraBlocked, cameraErrorName, canUseCamera, hasCamera } from '../patients/cameraSupport'
 import { citizenIdMismatch, isValidCitizenId } from '../patients/cccd'
 import { isUnreliableName, parseCccdQr } from '../patients/cccdQrParser'
-import { birthDateError, dateDigitsToIso, DATE_DIGITS, displayDate, formatDateDigits } from './kioskDates'
+import {
+  birthDateError,
+  dateDigitsToIso,
+  DATE_DIGITS,
+  displayDate,
+  formatDateDigits,
+  formatTypedDate,
+  TYPED_DATE_PLACEHOLDER,
+} from './kioskDates'
+import { closeDeviceKeyboard, isEnterKey, PRIVATE_INPUT, useDeviceKeyboard, useTypedDate } from './kioskKeyboard'
 import { NumberPad, TextKeyboard } from './KioskKeyboards'
 import { KioskFooter } from './KioskLayout'
-import { kioskErrorMessage } from './kioskSession'
+import { useKioskPhoto } from './kioskPhoto'
+import { abortWith, kioskErrorMessage, KioskVisitContext } from './kioskSession'
+import { tidyText } from './vietnameseInput'
 
 export type IdentifyMethod = 'scan' | 'lookup' | 'manual'
 
 const PHONE_PATTERN = /^(0|\+84)[0-9]{9,10}$/
+/** Số điện thoại dài nhất PHONE_PATTERN nhận: +84 và 10 chữ số (bàn phím điện thoại của máy gõ được dấu +). */
+const PHONE_MAX_LENGTH = 13
+const NAME_MAX_LENGTH = 200
+const ADDRESS_MAX_LENGTH = 500
 const genderLabels: Record<Gender, string> = { Male: 'Nam', Female: 'Nữ' }
 
 /** Nhóm 4 chữ số cho dễ đọc: 0790 7000 0123. */
@@ -28,6 +44,9 @@ const UNREADABLE_NAME =
 const QrCameraView = lazy(() => import('../patients/QrCameraView'))
 
 /** Camera của kiosk: đang dò, đang mở, đang chạy, không có (chỉ dùng máy quét) hoặc không mở được (kèm lý do). */
+const PHOTO_NOT_FOUND =
+  'Chưa đọc được mã QR trong ảnh. Ông/bà đưa mã QR vào giữa khung vuông, gần camera hơn một chút, giữ yên rồi chụp lại.'
+
 type KioskCamera = { state: 'checking' | 'starting' | 'on' | 'none' } | { state: 'failed'; reason: string }
 
 /** Lý do ngắn khi camera kiosk không mở được, để bộ phận CNTT biết cần chỉnh gì; người bệnh dùng máy quét. */
@@ -50,15 +69,26 @@ function kioskCameraReason(error: unknown): string {
 function useIdentify(onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Quyết định 129: kiosk về trang đầu cho người sau (hay nhân viên đăng xuất máy) thì hủy ngay yêu cầu đang chạy (theo tín hiệu của
+  // lượt người bệnh) và bỏ kết quả của nó; màn hình đóng lại cũng hủy. Kết quả tới muộn không được hiện thông tin của người trước.
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  const visitSignal = useContext(KioskVisitContext)
   /** `refuse`: lý do không dùng được kết quả nhận diện (hiện cho người bệnh), hoặc null nếu dùng được. */
   const identify = async (request: KioskIdentityRequest, refuse?: (identity: KioskIdentity) => string | null) => {
     if (busy) {
       return
     }
+    const controller = new AbortController()
+    pending.current = controller
+    const unlink = abortWith(controller, visitSignal())
     setBusy(true)
     setError(null)
     try {
-      const identity = await kioskApi.identify(request)
+      const identity = await kioskApi.identify(request, controller.signal)
+      if (controller.signal.aborted) {
+        return
+      }
       const reason = refuse?.(identity) ?? null
       if (reason) {
         setError(reason)
@@ -67,8 +97,13 @@ function useIdentify(onIdentified: (request: KioskIdentityRequest, identity: Kio
       }
       onIdentified(request, identity)
     } catch (failure) {
+      if (controller.signal.aborted) {
+        return
+      }
       setError(kioskErrorMessage(failure))
       setBusy(false)
+    } finally {
+      unlink()
     }
   }
   return { busy, error, setError, identify }
@@ -154,23 +189,47 @@ export function StartScreen({ config, onChoose }: { config: KioskConfig; onChoos
  * Quét mã QR trên CCCD. Máy quét gắn dưới màn hình gõ nội dung như bàn phím rồi nhấn Enter vào một ô ẩn luôn giữ con trỏ.
  * Kiosk có camera thì hiện thêm khung hình camera và đọc mã từ camera; máy quét vẫn dùng được cùng lúc. Không có camera,
  * trình duyệt chặn camera, hoặc camera không mở được thì chỉ dùng máy quét. Chỉ đọc chữ trong mã QR, không lưu ảnh thẻ.
+ * Kiosk là máy tính bảng (có camera trước và sau) thì dùng camera nhân viên đã chọn trong hộp dành cho nhân viên (quyết định
+ * 123); người bệnh không đổi camera.
  */
 export function ScanScreen({
   onIdentified,
   onBack,
+  photoAfterSeconds,
+  paused = false,
 }: {
+  /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (cấu hình kiosk, quyết định 108). */
+  photoAfterSeconds?: number
   onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void
   onBack: () => void
+  /**
+   * Hộp dành cho nhân viên đang mở (quyết định 123): ô nhận mã của máy quét không giành con trỏ khỏi hộp (hộp cũng giữ
+   * con trỏ bàn phím, hai bên giành nhau liên tục), đóng hộp thì ô lấy lại con trỏ để máy quét dùng ngay.
+   */
+  paused?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [raw, setRaw] = useState('')
   const [camera, setCamera] = useState<KioskCamera>(() => ({ state: canUseCamera() ? 'checking' : 'none' }))
   const { busy, error, setError, identify } = useIdentify(onIdentified)
-  const refocus = () => window.setTimeout(() => input.current?.focus(), 0)
+  const cameraChoice = useCameraChoice('kiosk')
+  const pausedRef = useRef(paused)
+  const refocus = () =>
+    window.setTimeout(() => {
+      if (!pausedRef.current) {
+        input.current?.focus()
+      }
+    }, 0)
   const cameraShown = camera.state === 'checking' || camera.state === 'starting' || camera.state === 'on'
 
   useEffect(() => {
-    input.current?.focus()
+    pausedRef.current = paused
+    if (!paused) {
+      input.current?.focus()
+    }
+  }, [paused])
+
+  useEffect(() => {
     if (!canUseCamera()) {
       return undefined
     }
@@ -186,6 +245,13 @@ export function ScanScreen({
       active = false
     }
   }, [])
+
+  const photo = useKioskPhoto({
+    cameraOn: camera.state === 'on',
+    afterSeconds: photoAfterSeconds,
+    onText: (text) => submit(text, 'camera'),
+    onNotFound: () => setError(PHOTO_NOT_FOUND),
+  })
 
   const submit = (text: string, source: 'scanner' | 'camera') => {
     // Camera đọc liên tục: bỏ qua mã đọc được trong lúc đang lấy thông tin.
@@ -231,13 +297,29 @@ export function ScanScreen({
               <Suspense fallback={null}>
                 <QrCameraView
                   facingMode="user"
-                  onStarted={() => setCamera({ state: 'on' })}
-                  onError={(failure) => setCamera({ state: 'failed', reason: kioskCameraReason(failure) })}
+                  deviceId={cameraChoice.deviceId}
+                  onStarted={(track, video) => {
+                    photo.attach(track, video)
+                    setCamera({ state: 'on' })
+                    cameraChoice.started(track)
+                  }}
+                  onError={(failure) => {
+                    // Camera nhân viên đã chọn không mở được: mở camera mặc định của kiosk, không báo lỗi.
+                    if (!cameraChoice.fallBack(failure)) {
+                      setCamera({ state: 'failed', reason: kioskCameraReason(failure) })
+                    }
+                  }}
                   onDetected={(text) => submit(text, 'camera')}
                 />
               </Suspense>
             )}
             <span className="kiosk-camera-target" aria-hidden="true" />
+            {typeof photo.phase === 'number' && (
+              <div className="kiosk-photo-countdown" role="status" aria-live="assertive">
+                <span>{photo.phase}</span>
+                Giữ yên thẻ trước camera
+              </div>
+            )}
           </div>
         ) : (
           <div className="kiosk-illustration">
@@ -283,6 +365,19 @@ export function ScanScreen({
           <div className="kiosk-status" role="status">
             {busy ? 'Đang lấy thông tin…' : camera.state === 'on' || !cameraShown ? 'Đang chờ quét thẻ…' : 'Đang mở camera…'}
           </div>
+        )}
+        {photo.offered && (
+          <button
+            type="button"
+            className="kiosk-photo-link"
+            disabled={busy || photo.phase !== 'idle'}
+            onClick={() => {
+              setError(null)
+              photo.start()
+            }}
+          >
+            {photo.phase === 'reading' ? 'Đang đọc ảnh…' : 'Quét mãi chưa được? Chạm để chụp ảnh mã QR'}
+          </button>
         )}
         {camera.state === 'failed' && (
           <p className="kiosk-hint">Camera của kiosk chưa dùng được ({camera.reason}). Mời ông/bà dùng máy quét bên dưới màn hình.</p>
@@ -330,21 +425,33 @@ export function LookupScreen({
   onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void
   onBack: () => void
 }) {
+  const device = useDeviceKeyboard()
   const [kind, setKind] = useState<'patientCode' | 'citizenId'>('citizenId')
   const [code, setCode] = useState('')
   const [dob, setDob] = useState('')
   const [active, setActive] = useState<'code' | 'dob'>('code')
   const { busy, error, setError, identify } = useIdentify(onIdentified)
   const maxCodeLength = kind === 'citizenId' ? 12 : PATIENT_CODE_MAX_LENGTH
+  const codeInput = useRef<HTMLInputElement>(null)
+  const dobInput = useRef<HTMLInputElement>(null)
+  const typedDob = useTypedDate(dobInput, dob, setDob)
 
   const switchKind = (next: 'patientCode' | 'citizenId') => {
     setKind(next)
     setCode('')
     setActive('code')
     setError(null)
+    // Bàn phím của máy: chạm chọn loại mã thì mở bàn phím ở ô mã luôn.
+    if (device) {
+      codeInput.current?.focus()
+    }
   }
 
   const submit = () => {
+    // Bàn phím của máy che nửa dưới màn hình: đóng lại để người bệnh thấy lỗi, nút đang lấy thông tin.
+    if (device) {
+      closeDeviceKeyboard()
+    }
     const value = code.trim()
     if (!value) {
       setError(kind === 'citizenId' ? 'Vui lòng nhập số CCCD.' : 'Vui lòng nhập mã y tế.')
@@ -385,26 +492,45 @@ export function LookupScreen({
         </div>
         <div className="kiosk-field">
           <label htmlFor="kiosk-code">{codeLabel}</label>
+          {/* Bàn phím của máy: ô giữ đúng các chữ số đã gõ (không chèn dấu cách nhóm số), để con trỏ không nhảy khi sửa. */}
           <input
             id="kiosk-code"
+            ref={codeInput}
             className={`kiosk-input large${active === 'code' ? ' active' : ''}`}
-            inputMode="none"
-            autoComplete="off"
-            value={kind === 'citizenId' ? groupDigits(code) : code}
+            inputMode={device ? 'numeric' : 'none'}
+            {...PRIVATE_INPUT}
+            autoFocus={device}
+            enterKeyHint={device ? 'next' : undefined}
+            value={kind === 'citizenId' && !device ? groupDigits(code) : code}
             onFocus={() => setActive('code')}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, maxCodeLength))}
+            onKeyDown={(e) => {
+              if (device && isEnterKey(e)) {
+                e.preventDefault()
+                dobInput.current?.focus()
+              }
+            }}
           />
         </div>
         <div className="kiosk-field">
           <label htmlFor="kiosk-dob">Ngày sinh (ngày/tháng/năm)</label>
           <input
             id="kiosk-dob"
+            ref={dobInput}
             className={`kiosk-input large${active === 'dob' ? ' active' : ''}`}
-            inputMode="none"
-            autoComplete="off"
-            value={formatDateDigits(dob)}
+            inputMode={device ? 'numeric' : 'none'}
+            {...PRIVATE_INPUT}
+            enterKeyHint={device ? 'go' : undefined}
+            placeholder={device ? TYPED_DATE_PLACEHOLDER : undefined}
+            value={device ? formatTypedDate(dob) : formatDateDigits(dob)}
             onFocus={() => setActive('dob')}
-            onChange={(e) => setDob(e.target.value.replace(/\D/g, '').slice(0, DATE_DIGITS))}
+            onChange={device ? typedDob : (e) => setDob(e.target.value.replace(/\D/g, '').slice(0, DATE_DIGITS))}
+            onKeyDown={(e) => {
+              if (device && isEnterKey(e)) {
+                e.preventDefault()
+                submit()
+              }
+            }}
           />
           <span className="kiosk-hint">Để bảo vệ thông tin của ông/bà, máy chỉ hiện thông tin khi ngày sinh khớp với hồ sơ.</span>
         </div>
@@ -413,21 +539,23 @@ export function LookupScreen({
             {error}
           </div>
         )}
-        <div className="kiosk-bottom">
-          {active === 'code' ? (
-            <NumberPad
-              onDigit={(digit) => setCode((value) => (value + digit).slice(0, maxCodeLength))}
-              onBackspace={() => setCode((value) => value.slice(0, -1))}
-              extraKey={{ label: 'Ô tiếp', onPress: () => setActive('dob') }}
-            />
-          ) : (
-            <NumberPad
-              onDigit={(digit) => setDob((value) => (value + digit).slice(0, DATE_DIGITS))}
-              onBackspace={() => setDob((value) => value.slice(0, -1))}
-              extraKey={{ label: 'Xóa hết', onPress: () => setDob('') }}
-            />
-          )}
-        </div>
+        {!device && (
+          <div className="kiosk-bottom">
+            {active === 'code' ? (
+              <NumberPad
+                onDigit={(digit) => setCode((value) => (value + digit).slice(0, maxCodeLength))}
+                onBackspace={() => setCode((value) => value.slice(0, -1))}
+                extraKey={{ label: 'Ô tiếp', onPress: () => setActive('dob') }}
+              />
+            ) : (
+              <NumberPad
+                onDigit={(digit) => setDob((value) => (value + digit).slice(0, DATE_DIGITS))}
+                onBackspace={() => setDob((value) => value.slice(0, -1))}
+                extraKey={{ label: 'Xóa hết', onPress: () => setDob('') }}
+              />
+            )}
+          </div>
+        )}
       </main>
       <KioskFooter>
         <button type="button" className="kiosk-btn" onClick={onBack}>
@@ -454,6 +582,7 @@ export function ManualScreen({
   onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void
   onBack: () => void
 }) {
+  const device = useDeviceKeyboard()
   const self = initial?.method === 'SelfReported' ? initial.selfReport : null
   const [fullName, setFullName] = useState(self?.fullName ?? '')
   const [dob, setDob] = useState(self && initial ? initial.dateOfBirth.split('-').reverse().join('') : '')
@@ -463,15 +592,25 @@ export function ManualScreen({
   const [address, setAddress] = useState(self?.currentAddress ?? '')
   const [active, setActive] = useState<ManualField>('fullName')
   const { busy, error, setError, identify } = useIdentify(onIdentified)
+  const dobInput = useRef<HTMLInputElement>(null)
+  const typedDob = useTypedDate(dobInput, dob, setDob)
   const order: ManualField[] = ['fullName', 'dob', 'phone', 'citizenId', 'address']
-  const next = () => setActive(order[Math.min(order.indexOf(active) + 1, order.length - 1)])
+  const after = (field: ManualField) => order[Math.min(order.indexOf(field) + 1, order.length - 1)]
+  const next = () => setActive(after(active))
+  // Bàn phím của máy: họ tên, địa chỉ chuẩn hóa khi xong ô (viết hoa chữ đầu mỗi từ như bàn phím của kiosk).
+  const name = device ? tidyText(fullName, true) : fullName.trim()
+  const place = device ? tidyText(address, true) : address.trim()
 
   const submit = () => {
+    // Bàn phím của máy che nửa dưới màn hình: đóng lại để người bệnh thấy lỗi, nút đang kiểm tra.
+    if (device) {
+      closeDeviceKeyboard()
+    }
     const fail = (message: string, field?: ManualField) => {
       setError(message)
       if (field) setActive(field)
     }
-    if (!fullName.trim()) return fail('Vui lòng nhập họ và tên.', 'fullName')
+    if (!name) return fail('Vui lòng nhập họ và tên.', 'fullName')
     const dobError = birthDateError(dob)
     if (dobError) return fail(dobError, 'dob')
     if (!gender) return fail('Vui lòng chọn giới tính.')
@@ -481,38 +620,61 @@ export function ManualScreen({
       const mismatch = citizenIdMismatch(citizenId, Number(iso.slice(0, 4)), gender)
       if (mismatch) return fail(mismatch, 'citizenId')
     }
-    if (!address.trim()) return fail('Vui lòng nhập chỗ ở hiện nay.', 'address')
+    if (!place) return fail('Vui lòng nhập chỗ ở hiện nay.', 'address')
     void identify({
       method: 'SelfReported',
       dateOfBirth: iso,
       citizenId: citizenId || null,
-      selfReport: { fullName: fullName.trim(), gender, phoneNumber: phone, currentAddress: address.trim() },
+      selfReport: { fullName: name, gender, phoneNumber: phone, currentAddress: place },
     })
   }
 
-  const field = (id: ManualField, label: string, value: string, display = value, required = true, wide = false) => (
-    <div className={`kiosk-field${wide ? ' wide' : ''}`}>
-      <label htmlFor={`kiosk-${id}`}>
-        {label} {required ? <span className="kiosk-required">*</span> : <span className="kiosk-hint">(nếu có)</span>}
-      </label>
-      <input
-        id={`kiosk-${id}`}
-        className={`kiosk-input${active === id ? ' active' : ''}`}
-        inputMode="none"
-        autoComplete="off"
-        value={display}
-        onFocus={() => setActive(id)}
-        onChange={(e) => {
-          const text = e.target.value
-          if (id === 'fullName') setFullName(text)
-          else if (id === 'address') setAddress(text)
-          else if (id === 'dob') setDob(text.replace(/\D/g, '').slice(0, DATE_DIGITS))
-          else if (id === 'phone') setPhone(text.replace(/[^\d+]/g, '').slice(0, 12))
-          else setCitizenId(text.replace(/\D/g, '').slice(0, 12))
-        }}
-      />
-    </div>
-  )
+  const field = (id: ManualField, label: string, value: string, display = value, required = true, wide = false) => {
+    const words = id === 'fullName' || id === 'address'
+    return (
+      <div className={`kiosk-field${wide ? ' wide' : ''}`}>
+        <label htmlFor={`kiosk-${id}`}>
+          {label} {required ? <span className="kiosk-required">*</span> : <span className="kiosk-hint">(nếu có)</span>}
+        </label>
+        {/* Bàn phím của máy: chữ cho họ tên, địa chỉ; bàn phím điện thoại cho số điện thoại; bàn phím số cho ngày sinh, CCCD.
+            Phím Tiếp của máy sang ô sau; ở ô cuối (địa chỉ) là Xong, như nút Tiếp tục. */}
+        <input
+          id={`kiosk-${id}`}
+          ref={id === 'dob' ? dobInput : undefined}
+          className={`kiosk-input${active === id ? ' active' : ''}`}
+          inputMode={!device ? 'none' : words ? 'text' : id === 'phone' ? 'tel' : 'numeric'}
+          {...PRIVATE_INPUT}
+          autoCapitalize={device && words ? 'words' : undefined}
+          autoFocus={device && id === 'fullName'}
+          enterKeyHint={device ? (id === 'address' ? 'done' : 'next') : undefined}
+          maxLength={device && words ? (id === 'fullName' ? NAME_MAX_LENGTH : ADDRESS_MAX_LENGTH) : undefined}
+          placeholder={device && id === 'dob' ? TYPED_DATE_PLACEHOLDER : undefined}
+          value={display}
+          onFocus={() => setActive(id)}
+          onBlur={() => {
+            if (device && id === 'fullName') setFullName((text) => tidyText(text, true))
+            else if (device && id === 'address') setAddress((text) => tidyText(text, true))
+          }}
+          onChange={(e) => {
+            const text = e.target.value
+            if (id === 'fullName') setFullName(text)
+            else if (id === 'address') setAddress(text)
+            else if (id === 'dob' && device) typedDob(e)
+            else if (id === 'dob') setDob(text.replace(/\D/g, '').slice(0, DATE_DIGITS))
+            else if (id === 'phone') setPhone(text.replace(/[^\d+]/g, '').slice(0, PHONE_MAX_LENGTH))
+            else setCitizenId(text.replace(/\D/g, '').slice(0, 12))
+          }}
+          onKeyDown={(e) => {
+            if (device && isEnterKey(e)) {
+              e.preventDefault()
+              if (id === 'address') submit()
+              else document.getElementById(`kiosk-${after(id)}`)?.focus()
+            }
+          }}
+        />
+      </div>
+    )
+  }
 
   const digits = (setter: (update: (value: string) => string) => void, max: number) => (
     <NumberPad
@@ -533,7 +695,7 @@ export function ManualScreen({
         </div>
         <div className="kiosk-grid-2">
           {field('fullName', 'Họ và tên', fullName, fullName, true, true)}
-          {field('dob', 'Ngày sinh', dob, formatDateDigits(dob))}
+          {field('dob', 'Ngày sinh', dob, device ? formatTypedDate(dob) : formatDateDigits(dob))}
           <div className="kiosk-field">
             <span className="label" id="kiosk-gender">
               Giới tính <span className="kiosk-required">*</span>
@@ -555,7 +717,7 @@ export function ManualScreen({
             </div>
           </div>
           {field('phone', 'Số điện thoại', phone)}
-          {field('citizenId', 'Số CCCD', citizenId, groupDigits(citizenId), false)}
+          {field('citizenId', 'Số CCCD', citizenId, device ? citizenId : groupDigits(citizenId), false)}
           {field('address', 'Chỗ ở hiện nay', address, address, true, true)}
         </div>
         <p className="kiosk-hint">Nhân viên tiếp đón sẽ đối chiếu lại thông tin khi ông/bà đến quầy.</p>
@@ -564,24 +726,26 @@ export function ManualScreen({
             {error}
           </div>
         )}
-        <div className="kiosk-bottom">
-          {active === 'fullName' || active === 'address' ? (
-            <TextKeyboard
-              value={active === 'fullName' ? fullName : address}
-              onChange={active === 'fullName' ? setFullName : setAddress}
-              capitalizeWords
-              maxLength={active === 'fullName' ? 200 : 500}
-              doneLabel={active === 'address' ? 'Xong' : 'Ô tiếp ›'}
-              onDone={active === 'address' ? submit : next}
-            />
-          ) : active === 'dob' ? (
-            digits(setDob, DATE_DIGITS)
-          ) : active === 'phone' ? (
-            digits(setPhone, 11)
-          ) : (
-            digits(setCitizenId, 12)
-          )}
-        </div>
+        {!device && (
+          <div className="kiosk-bottom">
+            {active === 'fullName' || active === 'address' ? (
+              <TextKeyboard
+                value={active === 'fullName' ? fullName : address}
+                onChange={active === 'fullName' ? setFullName : setAddress}
+                capitalizeWords
+                maxLength={active === 'fullName' ? NAME_MAX_LENGTH : ADDRESS_MAX_LENGTH}
+                doneLabel={active === 'address' ? 'Xong' : 'Ô tiếp ›'}
+                onDone={active === 'address' ? submit : next}
+              />
+            ) : active === 'dob' ? (
+              digits(setDob, DATE_DIGITS)
+            ) : active === 'phone' ? (
+              digits(setPhone, 11)
+            ) : (
+              digits(setCitizenId, 12)
+            )}
+          </div>
+        )}
       </main>
       <KioskFooter>
         <button type="button" className="kiosk-btn" onClick={onBack}>
@@ -609,9 +773,13 @@ export function ConfirmScreen({
   onConfirm: () => void
   onReject: () => void
 }) {
+  const device = useDeviceKeyboard()
   const [error, setError] = useState<string | null>(null)
   const needsPhone = identity.missingFields.includes('phoneNumber')
   const confirm = () => {
+    if (device) {
+      closeDeviceKeyboard()
+    }
     if (needsPhone && !PHONE_PATTERN.test(phone)) {
       setError('Vui lòng nhập số điện thoại (ví dụ 0912345678).')
       return
@@ -661,14 +829,23 @@ export function ConfirmScreen({
               Số điện thoại để bệnh viện liên hệ <span className="kiosk-required">*</span>
             </label>
             <span className="kiosk-hint">Hồ sơ chưa có số điện thoại, ông/bà nhập giúp.</span>
+            {/* Bàn phím của máy: không tự mở (người bệnh đọc thông tin trước); phím Xong của máy chỉ đóng bàn phím, người bệnh
+                vẫn tự bấm "Đúng, tiếp tục" để xác nhận là thông tin của mình. */}
             <input
               id="kiosk-phone"
               className="kiosk-input large active"
-              inputMode="none"
-              autoComplete="off"
+              inputMode={device ? 'tel' : 'none'}
+              {...PRIVATE_INPUT}
+              enterKeyHint={device ? 'done' : undefined}
               placeholder="Ví dụ 0912 345 678"
               value={phone}
-              onChange={(e) => onPhoneChange(e.target.value.replace(/[^\d+]/g, '').slice(0, 12))}
+              onChange={(e) => onPhoneChange(e.target.value.replace(/[^\d+]/g, '').slice(0, PHONE_MAX_LENGTH))}
+              onKeyDown={(e) => {
+                if (device && isEnterKey(e)) {
+                  e.preventDefault()
+                  closeDeviceKeyboard()
+                }
+              }}
             />
           </div>
         )}
@@ -677,7 +854,7 @@ export function ConfirmScreen({
             {error}
           </div>
         )}
-        {needsPhone && (
+        {needsPhone && !device && (
           <div className="kiosk-bottom">
             <NumberPad
               onDigit={(digit) => onPhoneChange((phone + digit).slice(0, 11))}

@@ -14,12 +14,18 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm } from '../consents/DynamicForm'
+import { FingerprintCaptureStep, FingerprintConsentStep } from '../fingerprint/FingerprintSteps'
+import { languageFromAnswer, type FormLanguage } from '../../api/consentTemplates'
+import { SignerChoices } from './SignerChoices'
+import { missingSignerChoices } from './signerChoiceBlocks'
 import { relationshipLabels } from '../patients/labels'
+import { FingerprintOffer } from './FingerprintOffer'
 import { endedHint, readyHint, signedHint } from './kioskText'
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad'
 import type { SigningSession } from './signingSession'
 import { StaffUnlock } from './StaffUnlock'
 import { StatementBox } from './StatementBox'
+import { useSigningFingerprint } from './useSigningFingerprint'
 
 type Stage = 'signing' | 'signed' | 'ended'
 
@@ -42,7 +48,9 @@ const asksDecision = (form: ConsentFormDetail) => form.definition.signatures?.de
 
 /**
  * Ký cả bộ trên điện thoại (quyết định 23, phương án b): người bệnh xem lần lượt các phiếu (chạm để mở nội dung), chọn
- * Đồng ý/Không đồng ý ở phiếu có hỏi, ghi một lời xác nhận và ký một lần; chữ ký và lời xác nhận dùng cho mọi phiếu.
+ * Đồng ý/Không đồng ý ở phiếu có hỏi, ghi một lời xác nhận và ký một lần; chữ ký và lời xác nhận dùng cho mọi phiếu. Trên máy
+ * tính Windows của bệnh viện có máy đọc vân tay, người bệnh tự ký có thêm nút "Điểm chỉ thay chữ ký": một dấu điểm chỉ cho mọi
+ * phiếu (quyết định 132).
  */
 export function BundleKiosk({
   session,
@@ -55,13 +63,28 @@ export function BundleKiosk({
   const first = forms[0]
   const pad = useRef<SignaturePadHandle>(null)
   const [decisions, setDecisions] = useState<Record<string, ConsentDecision>>({})
+  const [choices, setChoices] = useState<Record<string, Record<string, string>>>({})
   const [statement, setStatement] = useState('')
   const [hasInk, setHasInk] = useState(false)
   const [stage, setStage] = useState<Stage>(() => (Date.parse(session.expiresAtUtc) <= Date.now() ? 'ended' : 'signing'))
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [signedAt, setSignedAt] = useState<string | null>(null)
+  const [signedByFingerprint, setSignedByFingerprint] = useState(false)
   const [unlockOpen, setUnlockOpen] = useState(false)
+  // Điểm chỉ thay chữ ký (quyết định 132): chỉ mời trên máy tính Windows của bệnh viện có máy đọc sẵn sàng, khi mọi phiếu do chính
+  // người bệnh ký.
+  // Các ref (tiêu đề của bước, thông báo lỗi) tách riêng khỏi phần trạng thái đọc lúc dựng màn hình.
+  const { headingRef, errorRef, errorAlertRef, ...fingerprint } = useSigningFingerprint({
+    session,
+    forms,
+    active: stage === 'signing',
+    busy: submitting,
+    error,
+    setError,
+    onPadReset: () => setHasInk(false),
+  })
+  const byFingerprint = fingerprint.step === 'capture'
   const narrow = Grid.useBreakpoint().sm === false
   const cardSize = narrow ? 'small' : 'medium'
   const remote = !!session.remote
@@ -72,28 +95,44 @@ export function BundleKiosk({
   const needsStatement = !!statementConfig?.required
   const asking = forms.filter(asksDecision)
   const missingDecisions = asking.filter((form) => !decisions[form.id]).length
-  const ready = missingDecisions === 0 && hasInk && (!needsStatement || statement.trim().length > 0)
+  const missingChoices = forms.reduce((sum, form) => sum + missingSignerChoices(form.definition, choices[form.id] ?? {}), 0)
+  // Ở bước lấy dấu, dấu vân tay vừa lấy thay cho nét ký; ý kiến, câu người ký chọn và lời xác nhận vẫn như khi ký tay.
+  const marked = byFingerprint ? fingerprint.image !== null : hasInk
+  const ready = missingDecisions === 0 && missingChoices === 0 && marked && (!needsStatement || statement.trim().length > 0)
+  const signatureTitle = `Chữ ký của ${signerLabel} cho cả ${forms.length} phiếu`
 
   const submit = async () => {
-    if (!ready || !pad.current) {
+    // Gửi đúng một trong hai: dấu điểm chỉ (đang ở bước lấy dấu), hoặc ảnh chữ ký tay.
+    const mark = fingerprint.payload()
+    if (!ready || (!mark && !pad.current)) {
       return
     }
     setSubmitting(true)
     setError(null)
     try {
       const result = await consentFormsApi.signBundleAsPatient(session.token, {
-        image: pad.current.toPngBase64(),
+        ...(mark ? { fingerprint: mark } : { image: pad.current?.toPngBase64() ?? '' }),
         statement: statementConfig && statement.trim() ? statement.trim() : undefined,
         decisions: Object.fromEntries(asking.map((form) => [form.id, decisions[form.id]])),
+        choices: Object.keys(choices).length > 0 ? choices : undefined,
       })
       setSignedAt(result.signedAtUtc)
+      setSignedByFingerprint(mark !== null)
       setStage('signed')
+      fingerprint.clear()
       session.onSigned?.()
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 409)) {
+      const ended = e instanceof ApiError && (e.status === 401 || e.status === 409)
+      if (ended) {
         setStage('ended')
+        fingerprint.clear()
       }
-      setError(errorMessage(e))
+      if (mark && !ended) {
+        // Máy chủ không nhận dấu điểm chỉ: lấy dấu lại, hoặc thôi điểm chỉ và về ký tay.
+        fingerprint.submitFailed(e)
+      } else {
+        setError(errorMessage(e))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -124,8 +163,8 @@ export function BundleKiosk({
           <Card>
             <Result
               status="success"
-              title={`Đã ký xong ${forms.length} phiếu`}
-              subTitle={`Ký lúc ${formatDateTime(signedAt)}. ${signedHint(remote)}`}
+              title={signedByFingerprint ? `Đã điểm chỉ xong ${forms.length} phiếu` : `Đã ký xong ${forms.length} phiếu`}
+              subTitle={`${signedByFingerprint ? 'Điểm chỉ' : 'Ký'} lúc ${formatDateTime(signedAt)}. ${signedHint(remote)}`}
             />
           </Card>
         ) : stage === 'ended' ? (
@@ -135,6 +174,19 @@ export function BundleKiosk({
             title="Phiên ký đã kết thúc"
             description={error ?? endedHint(remote)}
           />
+        ) : fingerprint.step === 'consent' && fingerprint.consent ? (
+          // Đồng ý lấy dấu vân tay trên một màn hình riêng, như kiosk: tạm đóng danh sách phiếu và khối ký.
+          <Card size={cardSize}>
+            <FingerprintConsentStep
+              look="signing"
+              consent={fingerprint.consent}
+              headingRef={headingRef}
+              error={error}
+              errorRef={errorRef}
+              onAgree={fingerprint.agree}
+              onHandwrite={() => fingerprint.handwrite()}
+            />
+          </Card>
         ) : (
           <>
             <Card title={`Các phiếu cần ký (${forms.length})`} size={cardSize}>
@@ -148,13 +200,29 @@ export function BundleKiosk({
                     signerLabel={signerLabel}
                     decision={decisions[form.id]}
                     onDecision={(value) => setDecisions((current) => ({ ...current, [form.id]: value }))}
+                    choices={choices[form.id] ?? {}}
+                    onChoice={(key, value) =>
+                      setChoices((current) => ({ ...current, [form.id]: { ...current[form.id], [key]: value } }))
+                    }
                     disabled={submitting}
                   />
                 ))}
               </Flex>
             </Card>
 
-            <Card title={`Chữ ký của ${signerLabel} cho cả ${forms.length} phiếu`} size={cardSize}>
+            <Card
+              title={
+                // Quay về khung ký tay sau một bước điểm chỉ: con trỏ (trình đọc màn hình) về tiêu đề của khối ký.
+                fingerprint.stepped && !byFingerprint ? (
+                  <span ref={headingRef} tabIndex={-1}>
+                    {signatureTitle}
+                  </span>
+                ) : (
+                  signatureTitle
+                )
+              }
+              size={cardSize}
+            >
               <Flex vertical gap={16}>
                 <Typography.Text>
                   Người ký:{' '}
@@ -167,17 +235,52 @@ export function BundleKiosk({
                 {statementConfig && (
                   <StatementBox config={statementConfig} value={statement} onChange={setStatement} disabled={submitting} />
                 )}
-                <SignaturePad ref={pad} onInkChange={setHasInk} disabled={submitting} />
-                <Typography.Text type="secondary">
-                  Chữ ký và lời xác nhận này được dùng cho cả {forms.length} phiếu ở trên.
-                </Typography.Text>
-                {error && <Alert type="error" showIcon title={error} />}
-                <Button type="primary" size="large" block loading={submitting} disabled={!ready} onClick={() => void submit()}>
-                  Xác nhận chữ ký cho cả {forms.length} phiếu
-                </Button>
+                {byFingerprint ? (
+                  <FingerprintCaptureStep
+                    look="signing"
+                    count={forms.length}
+                    finger={fingerprint.finger}
+                    image={fingerprint.image}
+                    capturing={fingerprint.capturing}
+                    saving={submitting}
+                    ready={ready}
+                    picking={fingerprint.picking}
+                    error={error}
+                    headingRef={headingRef}
+                    errorRef={errorRef}
+                    onCapture={() => void fingerprint.take()}
+                    onTogglePicker={fingerprint.togglePicker}
+                    onFinger={fingerprint.chooseFinger}
+                    onHandwrite={() => fingerprint.handwrite()}
+                    onSubmit={() => void submit()}
+                  />
+                ) : (
+                  <>
+                    <SignaturePad ref={pad} onInkChange={setHasInk} disabled={submitting} />
+                    {fingerprint.slot !== 'none' && (
+                      <FingerprintOffer offered={fingerprint.slot === 'offered'} disabled={submitting} onStart={fingerprint.start} />
+                    )}
+                    <Typography.Text type="secondary">
+                      Chữ ký và lời xác nhận này được dùng cho cả {forms.length} phiếu ở trên.
+                    </Typography.Text>
+                    {error && <Alert ref={errorAlertRef} type="error" showIcon title={error} />}
+                    <Button type="primary" size="large" block loading={submitting} disabled={!ready} onClick={() => void submit()}>
+                      Xác nhận chữ ký cho cả {forms.length} phiếu
+                    </Button>
+                  </>
+                )}
                 {!ready && (
                   <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
-                    {readyHint(missingDecisions > 0 ? `chọn ý kiến cho ${missingDecisions} phiếu còn thiếu` : null, needsStatement)}
+                    {readyHint(
+                      [
+                        missingDecisions > 0 ? `chọn ý kiến cho ${missingDecisions} phiếu còn thiếu` : null,
+                        missingChoices > 0 ? `chọn ${missingChoices} câu trả lời còn thiếu` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || null,
+                      needsStatement,
+                      byFingerprint,
+                    )}
                   </Typography.Text>
                 )}
               </Flex>
@@ -205,6 +308,8 @@ function BundleFormItem({
   signerLabel,
   decision,
   onDecision,
+  choices,
+  onChoice,
   disabled,
 }: {
   index: number
@@ -212,9 +317,13 @@ function BundleFormItem({
   signerLabel: string
   decision: ConsentDecision | undefined
   onDecision: (value: ConsentDecision) => void
+  choices: Record<string, string>
+  onChoice: (key: string, value: string) => void
   disabled: boolean
 }) {
   const [previewForm] = Form.useForm<FormData>()
+  // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch) thì mở theo câu trả lời đã có.
+  const [language, setLanguage] = useState<FormLanguage>(() => languageFromAnswer(form.definition, form.data) ?? 'vi')
   const labels = form.definition.signatures
   const agreeLabel = labels?.agreeLabel ?? decisionLabels.Agreed
   const refuseLabel = labels?.refuseLabel ?? decisionLabels.Refused
@@ -238,11 +347,26 @@ function BundleFormItem({
               label: 'Xem nội dung phiếu',
               children: (
                 <ConfigProvider theme={{ token: { colorTextDisabled: 'rgba(0, 0, 0, 0.82)' } }}>
-                  <DynamicForm definition={form.definition} form={previewForm} initialValues={form.data} disabled />
+                  <DynamicForm
+                    definition={form.definition}
+                    form={previewForm}
+                    initialValues={form.data}
+                    disabled
+                    language={language}
+                    onLanguageChange={setLanguage}
+                  />
                 </ConfigProvider>
               ),
             },
           ]}
+        />
+        <SignerChoices
+          definition={form.definition}
+          language={language}
+          values={choices}
+          onChange={onChoice}
+          disabled={disabled}
+          context={form.templateName}
         />
         {asksDecision(form) && (
           <div>

@@ -1,4 +1,5 @@
 import { Tooltip, Typography } from 'antd'
+import type { CSSProperties } from 'react'
 
 export interface BarSeries {
   name: string
@@ -15,6 +16,19 @@ interface BarChartProps {
   title: string
   /** Số nhãn tối đa hiển thị trên trục hoành (bỏ bớt khi quá nhiều ngày). */
   maxLabels?: number
+}
+
+/** Ẩn khỏi màn hình nhưng trình đọc màn hình vẫn đọc (kiểu "visually hidden" thông dụng). */
+const VISUALLY_HIDDEN: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  border: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
 }
 
 /**
@@ -85,29 +99,32 @@ export function BarChart({ labels, series, height = 200, title, maxLabels = 16 }
           ))}
         </svg>
       </div>
-      <table style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Nhãn</th>
-            {series.map((s) => (
-              <th key={s.name} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {labels.map((label, i) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
+      {/* Ẩn khỏi màn hình bằng khung div 1 px: bảng (<table>) không co nhỏ hơn nội dung nên tự ẩn thì vẫn kéo dài trang. */}
+      <div style={VISUALLY_HIDDEN}>
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Nhãn</th>
               {series.map((s) => (
-                <td key={s.name}>{s.values[i] ?? 0}</td>
+                <th key={s.name} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {labels.map((label, i) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {series.map((s) => (
+                  <td key={s.name}>{s.values[i] ?? 0}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Consent.Application.Abstractions;
 using Consent.Application.Common;
+using Consent.Application.Maintenance;
+using Consent.Application.Settings;
 using Consent.Domain.Auditing;
 using Consent.Domain.Identity;
 using Consent.Shared;
@@ -26,8 +28,17 @@ public sealed class AuthService(
     IRequestContext requestContext,
     IOptions<AuthOptions> options,
     IValidator<LoginRequest> loginValidator,
-    IValidator<ChangePasswordRequest> changePasswordValidator)
+    IValidator<ChangePasswordRequest> changePasswordValidator,
+    MaintenanceService maintenance,
+    NetworkAccessService network)
 {
+    /// <summary>Đang bảo trì (quyết định 53): đúng mật khẩu nhưng tài khoản không có quyền bảo trì.</summary>
+    public const string MaintenanceLoginMessage =
+        "Hệ thống đang bảo trì. Trong lúc bảo trì chỉ tài khoản có quyền bảo trì hệ thống đăng nhập được.";
+
+    /// <summary>Đang bảo trì: làm mới phiên của tài khoản không có quyền bảo trì.</summary>
+    public const string MaintenanceStateMessage = "Hệ thống đang bảo trì. Vui lòng quay lại sau.";
+
     /// <summary>Giới hạn độ dài refresh token nhận từ client (token thật dài 43 ký tự).</summary>
     private const int MaxRefreshTokenLength = 200;
 
@@ -47,11 +58,24 @@ public sealed class AuthService(
         var userName = User.NormalizeUserName(request.UserName);
         var user = await users.GetByUserNameAsync(userName, cancellationToken).ConfigureAwait(false);
 
-        if (user is null)
+        // Giới hạn truy cập theo mạng (quyết định 80): từ ngoài mạng bệnh viện chỉ tài khoản được dùng từ ngoài mới đăng nhập. Tài khoản
+        // khác (kể cả không tồn tại) không được kiểm tra mật khẩu, không bị tính lần sai (người ngoài không khóa được tài khoản của nhân
+        // viên), nhận cùng một câu báo như khi sai mật khẩu từ ngoài: người dò từ Internet không biết tài khoản nào có thật.
+        var outside = await network.IsOutsideAsync(cancellationToken).ConfigureAwait(false);
+        if (outside && !await CanUseFromOutsideAsync(user, cancellationToken).ConfigureAwait(false))
+        {
+            passwordHasher.Verify(GetDummyPasswordHash(), request.Password);
+            AddAudit(AuditActions.LoginFailed, user?.Id, user?.UserName ?? userName, new { reason = "outside_network" });
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result<AuthSession>.Failure(NetworkAccessService.Blocked(NetworkAccessService.LoginBlockedMessage));
+        }
+
+        // Tài khoản đã xóa (quyết định 51) đăng nhập như tài khoản không tồn tại.
+        if (user is null || user.IsDeleted)
         {
             // Vẫn băm mật khẩu để thời gian phản hồi không tiết lộ tài khoản có tồn tại hay không.
             passwordHasher.Verify(GetDummyPasswordHash(), request.Password);
-            AddAudit(AuditActions.LoginFailed, null, userName, new { reason = "unknown_user" });
+            AddAudit(AuditActions.LoginFailed, user?.Id, userName, new { reason = user is null ? "unknown_user" : "deleted_user" });
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result<AuthSession>.Failure(AuthErrors.InvalidCredentials);
         }
@@ -73,8 +97,13 @@ public sealed class AuthService(
                 user.UserName,
                 new { reason = "invalid_password" });
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (lockedNow)
+            {
+                return Result<AuthSession>.Failure(AuthErrors.LockedOut(user.LockoutEndUtc!.Value - now));
+            }
+
             return Result<AuthSession>.Failure(
-                lockedNow ? AuthErrors.LockedOut(user.LockoutEndUtc!.Value - now) : AuthErrors.InvalidCredentials);
+                outside ? NetworkAccessService.Blocked(NetworkAccessService.LoginBlockedMessage) : AuthErrors.InvalidCredentials);
         }
 
         // Chỉ báo "tài khoản bị khóa" khi đã đúng mật khẩu, tránh lộ trạng thái tài khoản cho người đoán mật khẩu.
@@ -83,6 +112,14 @@ public sealed class AuthService(
             AddAudit(AuditActions.LoginFailed, user.Id, user.UserName, new { reason = "inactive" });
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result<AuthSession>.Failure(AuthErrors.Inactive);
+        }
+
+        // Như tài khoản ngưng sử dụng: chỉ báo đang bảo trì khi đã đúng mật khẩu.
+        if (await BlockedByMaintenanceAsync(user, MaintenanceLoginMessage, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            AddAudit(AuditActions.LoginFailed, user.Id, user.UserName, new { reason = "maintenance" });
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result<AuthSession>.Failure(blocked);
         }
 
         if (verification == PasswordVerification.SuccessRehashNeeded)
@@ -130,6 +167,20 @@ public sealed class AuthService(
                 .ConfigureAwait(false);
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result<AuthSession>.Failure(user is { IsActive: false } ? AuthErrors.Inactive : AuthErrors.RefreshInvalid);
+        }
+
+        // Ra ngoài mạng bệnh viện khi đang giới hạn truy cập theo mạng (quyết định 80): như bảo trì, không cấp phiên mới nhưng không
+        // thu hồi (vào lại mạng bệnh viện là làm tiếp).
+        if (await network.IsOutsideAsync(cancellationToken).ConfigureAwait(false)
+            && !await CanUseFromOutsideAsync(user, cancellationToken).ConfigureAwait(false))
+        {
+            return Result<AuthSession>.Failure(NetworkAccessService.Blocked(NetworkAccessService.BlockedMessage));
+        }
+
+        // Đang bảo trì: không cấp phiên mới nhưng cũng không thu hồi, không xoay vòng refresh token (tắt bảo trì là làm tiếp).
+        if (await BlockedByMaintenanceAsync(user, MaintenanceStateMessage, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            return Result<AuthSession>.Failure(blocked);
         }
 
         var (session, newToken) = await CreateSessionAsync(user, stored.FamilyId, now, cancellationToken).ConfigureAwait(false);
@@ -239,6 +290,60 @@ public sealed class AuthService(
         AddAudit(AuditActions.RefreshTokenReuseDetected, stored.UserId, owner?.UserName, new { familyId = stored.FamilyId });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Result<AuthSession>.Failure(AuthErrors.RefreshInvalid);
+    }
+
+    /// <summary>
+    /// Đang bảo trì mà tài khoản không có quyền bảo trì (người còn phải đổi mật khẩu chưa có quyền nào): lỗi 503 kèm lý do và giờ
+    /// dự kiến xong; ngược lại <c>null</c>.
+    /// </summary>
+    private async Task<Error?> BlockedByMaintenanceAsync(User user, string message, CancellationToken cancellationToken)
+    {
+        var state = await maintenance.GetStateAsync(cancellationToken).ConfigureAwait(false);
+        if (!state.Enabled)
+        {
+            return null;
+        }
+
+        var permissions = await GetPermissionsAsync(user, cancellationToken).ConfigureAwait(false);
+        return MaintenanceService.CanEnterDuringMaintenance(permissions) ? null : MaintenanceService.Blocked(state, message);
+    }
+
+    /// <summary>
+    /// Tài khoản (còn dùng) có quyền dùng phần mềm từ ngoài mạng bệnh viện. Người còn phải đổi mật khẩu chưa có quyền nào nên lần đăng
+    /// nhập đầu phải ở trong bệnh viện. Riêng tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện, không có máy nào trong
+    /// mạng bệnh viện: đăng nhập và đổi mật khẩu tạm từ ngoài được (vai trò của tài khoản có sẵn quyền dùng từ ngoài, cố định), lúc đó
+    /// vẫn chưa có quyền nào và chỉ gọi được endpoint của phiên đăng nhập.
+    /// </summary>
+    private async Task<bool> CanAccessRemotelyAsync(User? user, CancellationToken cancellationToken)
+    {
+        if (user is not { IsDeleted: false })
+        {
+            return false;
+        }
+
+        var userRoles = await roles.GetByIdsAsync(user.RoleIds, cancellationToken).ConfigureAwait(false);
+        return userRoles.Any(r => r.IsSampleUnit)
+            || (!user.MustChangePassword && NetworkAccessService.CanAccessRemotely(PermissionResolver.Resolve(userRoles)));
+    }
+
+    /// <summary>
+    /// Tài khoản dùng được từ máy đang ở ngoài mạng bệnh viện: có quyền dùng từ ngoài, hoặc có yêu cầu đã duyệt còn hạn cho đúng địa
+    /// chỉ máy này (quyết định 92).
+    /// </summary>
+    private async Task<bool> CanUseFromOutsideAsync(User? user, CancellationToken cancellationToken) =>
+        await CanAccessRemotelyAsync(user, cancellationToken).ConfigureAwait(false)
+        || (user is { IsDeleted: false } && await network.HasGrantAsync(user.Id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Quyền sẽ có trong access token: người còn phải đổi mật khẩu chưa có quyền nào.</summary>
+    private async Task<IReadOnlyList<string>> GetPermissionsAsync(User user, CancellationToken cancellationToken)
+    {
+        if (user.MustChangePassword)
+        {
+            return [];
+        }
+
+        var userRoles = await roles.GetByIdsAsync(user.RoleIds, cancellationToken).ConfigureAwait(false);
+        return PermissionResolver.Resolve(userRoles);
     }
 
     private async Task<(AuthSession Session, RefreshToken Token)> CreateSessionAsync(

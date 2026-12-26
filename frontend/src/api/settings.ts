@@ -57,7 +57,12 @@ export const settingsApi = {
 export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
+  dictation: ['settings', 'dictation'] as const,
+  assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
+  networkAccess: ['settings', 'network-access'] as const,
+  remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
+  remoteAccessPending: ['settings', 'remote-access-requests', 'pending-count'] as const,
 }
 
 /** Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa, 0 là tắt. */
@@ -98,6 +103,134 @@ export const encounterSettingsApi = {
     apiRequest<EncounterSettings>('/api/v1/settings/encounters', { method: 'PUT', body: { enabled } }),
 }
 
+export interface AssessmentSettings {
+  /** Số tháng tuổi phân nhóm: nhỏ hơn số này là bệnh nhi (quyết định 141; mặc định 192). */
+  pediatricMonths: number
+  /** Phiếu lần trước cũ hơn số ngày này thì không điền sẵn, trừ dị ứng "Có" (quyết định 147; mặc định 365, 0 là không kế thừa). */
+  inheritanceDays: number
+  updatedAtUtc: string | null
+}
+
+/** Giới hạn của máy chủ (AssessmentSettingsService). */
+export const PEDIATRIC_MONTHS_MIN = 12
+export const PEDIATRIC_MONTHS_MAX = 252
+export const ASSESSMENT_INHERITANCE_DAYS_MAX = 3650
+
+export const assessmentSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { signal }),
+  /** Bỏ `inheritanceDays` thì máy chủ giữ số đang đặt. */
+  update: (input: { pediatricMonths: number; inheritanceDays?: number }) =>
+    apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { method: 'PUT', body: input }),
+}
+
+export function useAssessmentSettings() {
+  return useQuery({ queryKey: settingsKeys.assessments, queryFn: ({ signal }) => assessmentSettingsApi.get(signal) })
+}
+
+export interface DictationSettings {
+  /** Đang cho nhập liệu bằng giọng nói (quyết định 136; mặc định tắt). */
+  enabled: boolean
+  updatedAtUtc: string | null
+}
+
+export const dictationSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<DictationSettings>('/api/v1/settings/dictation', { signal }),
+  update: (enabled: boolean) =>
+    apiRequest<DictationSettings>('/api/v1/settings/dictation', { method: 'PUT', body: { enabled } }),
+}
+
+export function useDictationSettings() {
+  return useQuery({ queryKey: settingsKeys.dictation, queryFn: ({ signal }) => dictationSettingsApi.get(signal) })
+}
+
 export function useEncounterSettings() {
   return useQuery({ queryKey: settingsKeys.encounters, queryFn: ({ signal }) => encounterSettingsApi.get(signal) })
+}
+
+/**
+ * Truy cập theo mạng (quyết định 80): các dải địa chỉ mạng của bệnh viện; khi bật, tài khoản không có quyền dùng từ ngoài chỉ dùng
+ * được trên máy có địa chỉ trong các dải này.
+ */
+export interface NetworkAccessSettings {
+  enabled: boolean
+  /** Mỗi phần tử một dải (192.168.0.0/16) hoặc một máy (10.10.5.7). */
+  networks: string[]
+  updatedAtUtc: string | null
+  updatedBy: string | null
+  /** Địa chỉ máy đang mở trang, theo máy chủ (sau reverse proxy). */
+  clientAddress: string | null
+  /** Địa chỉ đó thuộc các dải đã lưu. */
+  clientInside: boolean
+}
+
+export interface NetworkAccessInput {
+  enabled: boolean
+  networks: string[]
+}
+
+export const networkAccessApi = {
+  get: (signal?: AbortSignal) => apiRequest<NetworkAccessSettings>('/api/v1/settings/network-access', { signal }),
+  update: (input: NetworkAccessInput) =>
+    apiRequest<NetworkAccessSettings>('/api/v1/settings/network-access', { method: 'PUT', body: input }),
+}
+
+export function useNetworkAccessSettings() {
+  return useQuery({ queryKey: settingsKeys.networkAccess, queryFn: ({ signal }) => networkAccessApi.get(signal) })
+}
+
+/** Yêu cầu dùng phần mềm từ ngoài mạng bệnh viện (quyết định 92). */
+export type RemoteAccessStatus = 'Pending' | 'Approved' | 'Rejected' | 'Revoked' | 'Expired'
+
+export interface RemoteAccessRequestItem {
+  id: string
+  /** "Họ tên (tên đăng nhập)" của người gửi. */
+  requesterName: string
+  /** Địa chỉ máy người gửi, máy chủ ghi lúc gửi. */
+  ipAddress: string
+  reason: string
+  requestedAtUtc: string
+  status: RemoteAccessStatus
+  decidedByName: string | null
+  decidedAtUtc: string | null
+  decisionNote: string | null
+  validUntilUtc: string | null
+}
+
+export interface RemoteAccessRequestList {
+  pending: RemoteAccessRequestItem[]
+  active: RemoteAccessRequestItem[]
+  history: RemoteAccessRequestItem[]
+}
+
+export const remoteAccessApi = {
+  /** Gửi ở trang đăng nhập (chưa đăng nhập). Máy chủ trả lời như nhau dù tên đăng nhập, mật khẩu đúng hay sai. */
+  submit: (input: { userName: string; password: string; reason: string }) =>
+    apiRequest<{ clientAddress: string }>('/api/v1/auth/remote-access-requests', { method: 'POST', body: input, auth: false }),
+  list: (signal?: AbortSignal) => apiRequest<RemoteAccessRequestList>('/api/v1/settings/remote-access-requests', { signal }),
+  pendingCount: (signal?: AbortSignal) =>
+    apiRequest<{ count: number }>('/api/v1/settings/remote-access-requests/pending-count', { signal }),
+  approve: (id: string, hours: number) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/approve`, { method: 'POST', body: { hours } }),
+  reject: (id: string, note: string | null) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/reject`, { method: 'POST', body: { note } }),
+  revoke: (id: string, note: string | null) =>
+    apiRequest<RemoteAccessRequestItem>(`/api/v1/settings/remote-access-requests/${id}/revoke`, { method: 'POST', body: { note } }),
+}
+
+export function useRemoteAccessRequests() {
+  return useQuery({
+    queryKey: settingsKeys.remoteAccessRequests,
+    queryFn: ({ signal }) => remoteAccessApi.list(signal),
+    refetchInterval: 30_000,
+  })
+}
+
+/** Số yêu cầu chờ duyệt, hiện trên menu Cấu hình hệ thống của quản trị. */
+export function useRemoteAccessPendingCount(enabled: boolean) {
+  return useQuery({
+    queryKey: settingsKeys.remoteAccessPending,
+    queryFn: ({ signal }) => remoteAccessApi.pendingCount(signal),
+    enabled,
+    refetchInterval: 60_000,
+  })
 }

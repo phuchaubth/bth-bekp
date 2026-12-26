@@ -1,0 +1,51 @@
+/* Nội dung thông báo toàn hệ thống (quyết định 144): dùng chung cho hộp thông báo, phần xem trước và khung soạn. */
+.announcement-content {
+  font-size: medium;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.announcement-content p {
+  margin: 0 0 8px;
+}
+.announcement-content h3 {
+  margin: 14px 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.announcement-content > :first-child {
+  margin-top: 0;
+}
+.announcement-content ul {
+  margin: 0 0 8px;
+  padding-inline-start: 24px;
+}
+.announcement-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.announcement-editor {
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.announcement-editor [role='toolbar'] {
+  padding: 4px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+.announcement-editor-input {
+  min-height: 220px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 12px;
+  background: #fff;
+}
+.announcement-editor-input:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: -2px;
+}
+.announcement-editor-input img {
+  cursor: pointer;
+}

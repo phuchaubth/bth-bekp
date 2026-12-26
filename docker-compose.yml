@@ -56,6 +56,9 @@ services:
   web:
     build:
       context: ./frontend
+      # Hướng dẫn sử dụng cho trang Hỗ trợ (quyết định 79), xem frontend/Dockerfile.
+      additional_contexts:
+        docs: ./docs
     ports:
       - "${WEB_PORT:-8080}:8080"
     depends_on:

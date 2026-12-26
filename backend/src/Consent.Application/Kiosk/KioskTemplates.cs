@@ -30,6 +30,25 @@ internal static class KioskTemplates
 
     public static string FormatCodes(IEnumerable<string> codes) => string.Join(',', codes);
 
+    /// <summary>Mặc định số giây quét chưa được thì hiện nút chụp ảnh mã QR trên kiosk (quyết định 108).</summary>
+    public const int DefaultPhotoAfterSeconds = 8;
+
+    public const int MaxPhotoAfterSeconds = 60;
+
+    /// <summary>Số giây đã lưu; chưa đặt hoặc giá trị hỏng thì dùng mặc định.</summary>
+    public static int ParsePhotoAfterSeconds(string? stored) =>
+        int.TryParse(stored, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+            && seconds <= MaxPhotoAfterSeconds
+            ? seconds
+            : DefaultPhotoAfterSeconds;
+
+    /// <summary>Số giây quét chưa được thì hiện nút chụp ảnh mã QR trên kiosk.</summary>
+    public static async Task<int> ReadPhotoAfterSecondsAsync(ISystemSettingRepository settings, CancellationToken cancellationToken)
+    {
+        var stored = await settings.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        return ParsePhotoAfterSeconds(stored.FirstOrDefault(s => s.Key == SettingKeys.KioskPhotoAfterSeconds)?.Value);
+    }
+
     /// <summary>Mã mẫu đang cấu hình cho kiosk (theo thứ tự).</summary>
     public static async Task<IReadOnlyList<string>> ReadCodesAsync(ISystemSettingRepository settings, CancellationToken cancellationToken)
     {

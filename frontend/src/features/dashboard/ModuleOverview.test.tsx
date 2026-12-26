@@ -1,0 +1,206 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import dayjs from 'dayjs'
+import { describe, expect, it } from 'vitest'
+import { filterNavItems, flattenNavItems, navItems } from '../../app/navigation'
+import { Permissions, hasAnyPermission } from '../../auth/permissions'
+import { adminSession, baseRoutes, session } from '../../test/fixtures'
+import { mockApi, problem, type ApiCall } from '../../test/mockApi'
+import { renderApp } from '../../test/renderApp'
+import { OVERVIEW_SECTIONS } from './overviewSections'
+
+// Dữ liệu giả lập.
+const today = dayjs().format('YYYY-MM-DD')
+const month = dayjs().format('YYYY-MM')
+const total = (totalCount: number) => ({ items: [], page: 1, pageSize: 1, totalCount, totalPages: totalCount })
+const param = (call: ApiCall, name: string) => new URLSearchParams(call.search).get(name)
+
+const routes = {
+  'GET /api/v1/dashboard': {
+    drafts: 3,
+    pendingSignature: 2,
+    completedToday: 5,
+    revokedLast30Days: 1,
+    awaitingMyConfirmation: { total: 0, items: [] },
+    myOpenForms: { total: 0, items: [] },
+    last14Days: [],
+  },
+  'GET /api/v1/outpatient-assessments': (call: ApiCall) =>
+    total(param(call, 'from') ? (param(call, 'status') === 'Completed' ? 6 : 9) : 4),
+  'GET /api/v1/sample-registrations': (call: ApiCall) =>
+    total(param(call, 'state') === 'Pending' ? 7 : param(call, 'state') === 'Expired' ? 1 : 8),
+  'GET /api/v1/nursing-reports/dashboard': {
+    from: today,
+    to: today,
+    reportingCount: 12,
+    days: [{ date: today, submitted: 10, values: { currentPatients: 345 }, patientChange: null, beds: null, bedPatients: null, issueDepartments: 2, incidents: 0 }],
+    departments: [],
+    checks: [],
+  },
+  'GET /api/v1/qc/dashboard': {
+    month,
+    today,
+    totals: {
+      departments: 2,
+      meters: 3,
+      figures: { requiredDays: 60, recordedDays: 55, missingDays: 5, lateDays: 0, failedDays: 4, repeatPassedDays: 3, repeatFailedDays: 0, notRepeatedDays: 1, reviewedDays: 40, daysToReview: 15 },
+      books: { open: 3, returned: 0, submitted: 0, confirmed: 0, notOpened: 0 },
+    },
+    departments: [],
+    trend: [],
+    alerts: { currentMonth: month, lots: [], lotShortages: [], metersWithoutBook: [], pendingBooks: [] },
+  },
+  'GET /api/v1/critical-results/alerts': {
+    serverTimeUtc: new Date().toISOString(),
+    settings: { warnMinutes: 5, pollSeconds: 15, soundEnabled: false, soundRepeatSeconds: 10, flashEnabled: false, flashPeriodMs: 1000 },
+    receivingDepartmentNames: ['Toàn viện'],
+    awaitingAcknowledgement: [],
+    awaitingAction: [],
+    recentlyCompleted: [],
+    todayReceived: 11,
+    todayActedOnTime: 9,
+    todayActed: 10,
+    awaitingNotification: 2,
+    overdueNotification: 1,
+  },
+  'GET /api/v1/equipment/dashboard': {
+    assets: 1250,
+    repairsOpen: 6,
+    repairsOverdue: 2,
+    maintenanceOverdue: 3,
+    inspections: { overdue: 4, due: 0, dueSoon: 0, failed: 0, missing: 0, active: 9, warnDays: 60, dueDays: 30 },
+  },
+  'GET /api/v1/attendance/dashboard': {
+    totals: { staff: 100, required: 90, present: 80, late: 5, early: 0, excused: 4, missing: 6, notDueYet: 0, rate: 93 },
+  },
+  'GET /api/v1/leave/requests/counts': { awaitingMe: 3 },
+  'GET /api/v1/leave/me': { balance: { remainingDays: 7.5 }, requests: [], canRequest: true },
+  'GET /api/v1/overtime/requests/pending': [{}, {}],
+  'GET /api/v1/duty/counts': { swapsToAnswer: 1, swapsToApprove: 2, rostersToApprove: 1 },
+  'GET /api/v1/meetings/counts': {
+    pendingInvitations: 2, today: 1, changed: 0, substitutesToDecide: 0, roomsRejected: 0, roomRequests: 5,
+    tasksToDo: 3, tasksToConfirm: 0, minutesToApprove: 0, attendanceToLock: 0,
+  },
+  'GET /api/v1/documents/summary': { todo: 4, canAssign: false, canIssue: false, canSeeAll: false },
+}
+
+const card = (label: string) => screen.findByRole('group', { name: `Tổng quan ${label}` })
+const cardNames = () => screen.getAllByRole('group', { name: /^Tổng quan / }).map((c) => c.getAttribute('aria-label')!.replace('Tổng quan ', ''))
+const value = (box: HTMLElement, label: string) => within(box).getByText(label).closest('.ant-statistic')!.querySelector('.ant-statistic-content')
+const expectFigures = async (label: string, figures: Record<string, string>) => {
+  const box = await card(label)
+  for (const [name, text] of Object.entries(figures)) {
+    await waitFor(() => expect(value(box, name)).toHaveTextContent(new RegExp(`^${text}$`)))
+  }
+}
+
+describe('Tổng quan các chức năng (quyết định 143)', () => {
+  it('mọi chức năng trên menu đều có trên trang Tổng quan, đúng thứ tự menu', () => {
+    // Thêm nhóm menu mới mà chưa có số liệu tổng quan thì test này báo để bổ sung.
+    const modules = navItems.filter((item) => item.section !== 'system' && item.path !== '/').map((item) => item.path)
+
+    expect(OVERVIEW_SECTIONS.map((s) => s.navPath)).toEqual(modules)
+  })
+
+  it('quyền nào thấy thẻ thì cũng thấy chức năng đó trên menu và mở được một trang từ thẻ', () => {
+    for (const section of OVERVIEW_SECTIONS) {
+      for (const permission of [section.permission].flat()) {
+        const visible = filterNavItems(navItems, (p) => p === permission)
+        const pages = flattenNavItems(visible).map((item) => item.path)
+
+        expect(visible.map((item) => item.path), `${section.navPath} ${permission}`).toContain(section.navPath)
+        expect(section.links.some((path) => pages.includes(path)), `${section.navPath} ${permission}`).toBe(true)
+      }
+    }
+  })
+
+  it('tài khoản đủ quyền thấy số liệu của mọi chức năng', async () => {
+    mockApi({ ...baseRoutes(adminSession()), ...routes })
+    renderApp('/')
+
+    await expectFigures('Phiếu đồng thuận', { 'Phiếu nháp': '3', 'Chờ ký': '2', 'Hoàn tất hôm nay': '5', 'Thu hồi 30 ngày qua': '1' })
+    await expectFigures('Nhận định ngoại trú', { 'Phiếu nháp': '4', 'Lập hôm nay': '9', 'Lập hôm nay, đã hoàn tất': '6' })
+    await expectFigures('Gửi mẫu CLS', { 'Chờ nhận mẫu': '7', 'Quá hạn nhận mẫu': '1', 'Phiếu lập hôm nay': '8' })
+    await expectFigures('Báo cáo điều dưỡng', { 'Khoa đã gửi hôm nay': '10/12', 'Số NB hiện tại': '345', 'Khoa có nội dung không ổn': '2' })
+    await expectFigures('Nội kiểm đường huyết', { 'Ngày đã ghi / phải ghi': '55/60', 'Ngày không đạt': '4', 'Không đạt chưa chạy lại': '1', 'Ngày chờ xem xét': '15' })
+    await expectFigures('Kết quả nguy cấp', { 'Chờ khoa xác nhận nhận': '0', 'Đã báo hôm nay': '11', 'Chưa báo khoa điều trị': '2', 'Quá hạn báo': '1' })
+    await expectFigures('Trang thiết bị', { 'Tài sản': '1\\.250', 'Sửa chữa quá hạn': '2', 'Bảo trì quá hạn': '3', 'Kiểm định, bảo hiểm hết hạn': '4' })
+    await expectFigures('Chấm công, nghỉ phép', {
+      'Đã vào / phải điểm danh': '80/90',
+      'Tỉ lệ có mặt': '93%',
+      'Đơn nghỉ phép chờ tôi duyệt': '3',
+      'Làm thêm giờ chờ tôi duyệt': '2',
+      'Việc lịch trực chờ tôi': '4',
+    })
+    await expectFigures('Phòng họp', { 'Cuộc họp hôm nay': '1', 'Lời mời chưa trả lời': '2', 'Việc sau họp cần làm': '3', 'Đặt phòng chờ duyệt': '5' })
+    await expectFigures('Trình ký văn bản', { 'Hồ sơ chờ tôi xử lý': '4' })
+    expect(within(await card('Trang thiết bị')).getByRole('link')).toHaveAttribute('href', '/thiet-bi/dashboard')
+  })
+
+  it('chỉ hiện chức năng tài khoản có quyền, không gọi API của chức năng khác', async () => {
+    const { calls } = mockApi({ ...baseRoutes(session({ permissions: [Permissions.EquipmentReport] })), ...routes })
+    renderApp('/')
+
+    await expectFigures('Trang thiết bị', { 'Phiếu sửa chữa đang mở': '6' })
+    // Phòng họp: mọi nhân viên đều có trên menu (quyết định 95).
+    expect(cardNames()).toEqual(['Trang thiết bị', 'Phòng họp'])
+    expect(within(await card('Phòng họp')).queryByText('Đặt phòng chờ duyệt')).not.toBeInTheDocument()
+    const others = /\/(dashboard|outpatient-assessments|sample-registrations|nursing-reports|qc|critical-results|attendance|leave|overtime|duty|documents)(\/|$)/
+    expect(calls.map((c) => c.path).filter((p) => others.test(p) && p !== '/api/v1/equipment/dashboard')).toEqual([])
+  })
+
+  it('trong một thẻ cũng chỉ hiện và chỉ tải phần đúng quyền', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.LeaveRequest, Permissions.CriticalRecord] })),
+      ...routes,
+    })
+    renderApp('/')
+
+    await expectFigures('Chấm công, nghỉ phép', { 'Phép năm còn lại của tôi': '7,5( ngày)?' })
+    const attendance = await card('Chấm công, nghỉ phép')
+    expect(within(attendance).queryByText('Tỉ lệ có mặt')).not.toBeInTheDocument()
+    expect(within(attendance).queryByText(/chờ tôi/)).not.toBeInTheDocument()
+    expect(within(attendance).getByRole('link')).toHaveAttribute('href', '/nghi-phep/don-cua-toi')
+    // Khoa báo: chỉ việc báo của khoa mình.
+    await expectFigures('Kết quả nguy cấp', { 'Chưa báo khoa điều trị': '2' })
+    expect(within(await card('Kết quả nguy cấp')).queryByText('Chờ xử trí')).not.toBeInTheDocument()
+    expect(calls.some((c) => /attendance\/dashboard|requests\/counts|overtime|duty/.test(c.path))).toBe(false)
+    expect(calls.filter((c) => c.path.endsWith('/critical-results/alerts')).every((c) => c.search === '')).toBe(true)
+  })
+
+  it('người chấm công của khoa: điểm danh khoa mình; người lập báo cáo điều dưỡng: khoa mình đã gửi chưa', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.AttendanceDepartment, Permissions.NursingReportsSubmit] })),
+      ...routes,
+      'GET /api/v1/nursing-reports/daily': { status: 'Draft', isReportingDepartment: true },
+    })
+    renderApp('/')
+
+    await expectFigures('Chấm công, nghỉ phép', { 'Đi trễ': '5', 'Chưa điểm danh': '6' })
+    expect(await screen.findByText('Điểm danh hôm nay: Khoa Nội tổng hợp.')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/api/v1/attendance/dashboard')!.search).toBe(`?departmentId=d-noi&date=${today}`)
+    await expectFigures('Báo cáo điều dưỡng', { 'Khoa Nội tổng hợp': 'Đang nháp' })
+    expect(within(await card('Báo cáo điều dưỡng')).getByRole('link')).toHaveAttribute('href', '/dieu-duong/bao-cao-khoa')
+    expect(calls.some((c) => c.path === '/api/v1/nursing-reports/dashboard')).toBe(false)
+  })
+
+  it('một chức năng lỗi thì chỉ thẻ đó báo lỗi, các thẻ khác vẫn có số', async () => {
+    mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.EquipmentReport, Permissions.DocumentsUse] })),
+      ...routes,
+      'GET /api/v1/equipment/dashboard': () => problem(500, 'Máy chủ gặp lỗi (giả lập).'),
+    })
+    renderApp('/')
+
+    await expectFigures('Trình ký văn bản', { 'Hồ sơ chờ tôi xử lý': '4' })
+    const equipment = await card('Trang thiết bị')
+    expect(await within(equipment).findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('Máy chủ gặp lỗi (giả lập).')
+    expect(value(equipment, 'Tài sản')).toHaveTextContent('—')
+    expect(within(await card('Trình ký văn bản')).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) không có thẻ nào', () => {
+    const sampleUnit = (p: string) => p === Permissions.SamplesRegister
+
+    expect(OVERVIEW_SECTIONS.filter((s) => hasAnyPermission(s.permission, sampleUnit))).toEqual([])
+  })
+})

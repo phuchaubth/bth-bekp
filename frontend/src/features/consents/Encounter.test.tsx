@@ -176,6 +176,9 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
     for (const column of ['Thời gian tiếp nhận', 'Nơi tiếp nhận', 'Các phiếu đã gắn vào']) {
       expect(within(encounters).getByRole('columnheader', { name: column })).toBeInTheDocument()
     }
+    // Thấy lượt theo mã người bệnh: không phải gợi ý theo họ tên (quyết định 126).
+    expect(within(encounters).queryByRole('columnheader', { name: 'Người bệnh trên HIS' })).not.toBeInTheDocument()
+    expect(within(encounters).queryByText('Gợi ý theo họ tên và năm sinh')).not.toBeInTheDocument()
     const radios = await within(encounters).findAllByRole('radio')
     expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
       'Chọn lượt tiếp nhận TN-0002',
@@ -204,6 +207,72 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
     })
     // Trang phiếu hiện lượt tiếp nhận như chân trang PDF.
     expect(await screen.findByText(/^Số tiếp nhận: TN-0002 · .* · Phòng khám 3 · Người tiếp nhận: Người tiếp đón B$/)).toBeInTheDocument()
+  })
+
+  it('theo mã và CCCD không thấy lượt nào: cảnh báo đây là gợi ý theo họ tên, năm sinh, kèm người bệnh trên HIS để đối chiếu', async () => {
+    let current = form('f-1')
+    const suggested: EncounterList = {
+      from: '2026-11-15',
+      to: '2026-11-15',
+      suggestedByName: true,
+      items: [
+        {
+          encounterNo: 'TN-0700',
+          receivedAt: '2026-11-15T11:20:00+07:00',
+          place: 'Phòng khám 7',
+          receivedBy: null,
+          forms: [],
+          hisPatient: { patientCode: 'BN000700', fullName: 'PHẠM THỊ DUNG', birthYear: 1988 },
+        },
+        {
+          encounterNo: 'TN-0701',
+          receivedAt: '2026-11-15T08:05:00+07:00',
+          place: 'Khoa Cấp cứu',
+          receivedBy: null,
+          forms: [],
+          hisPatient: { patientCode: null, fullName: 'PHAM THI DUNG', birthYear: 1988 },
+        },
+      ],
+    }
+    const { calls } = mockApi({
+      ...baseRoutes(staff()),
+      'GET /api/v1/features': withPatientSource,
+      'GET /api/v1/consent-forms/f-1': () => current,
+      'GET /api/v1/consent-forms/f-1/encounters': suggested,
+      'POST /api/v1/consent-forms/f-1/complete': () =>
+        (current = {
+          ...completed('f-1'),
+          encounter: { encounterNo: 'TN-0700', receivedAt: '2026-11-15T11:20:00+07:00', place: 'Phòng khám 7', receivedBy: null },
+        }),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Ký xác nhận và hoàn tất phiếu/ })
+    const encounters = within(dialog).getByRole('region', { name: 'Lượt tiếp nhận' })
+
+    expect(await within(encounters).findByText('Gợi ý theo họ tên và năm sinh')).toBeInTheDocument()
+    expect(within(encounters).getByText(/có thể là của người khác: đối chiếu mã người bệnh trên HIS/)).toBeInTheDocument()
+    expect(within(encounters).getByRole('columnheader', { name: 'Người bệnh trên HIS' })).toBeInTheDocument()
+    const first = within(encounters).getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0700' }).closest('tr')!
+    expect(within(first).getByText('PHẠM THỊ DUNG')).toBeInTheDocument()
+    expect(within(first).getByText('Mã: BN000700 · Năm sinh 1988')).toBeInTheDocument()
+    const second = within(encounters).getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0701' }).closest('tr')!
+    expect(within(second).getByText('Chưa có mã · Năm sinh 1988')).toBeInTheDocument()
+    // Không tự chọn sẵn: nhân viên đối chiếu rồi tự chọn.
+    expect(within(encounters).getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true)
+
+    await user.click(within(first).getByText('Phòng khám 7'))
+    staffSigns(dialog)
+    await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+
+    expect(await screen.findByText(/Đã xác nhận và hoàn tất phiếu, gắn vào lượt tiếp nhận TN-0700/)).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({
+      image: 'QU5IX0NIVV9LWQ==',
+      encounterNo: 'TN-0700',
+      encounterDate: '2026-11-15',
+    })
   })
 
   it('chọn ngày khác: tra từ ngày đến ngày, lượt đã chọn phải chọn lại', async () => {
@@ -387,6 +456,7 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
       templateCode: 'QT-KNGT-BM02',
       templateName: form(id).templateName,
       patientSigned: true,
+      patientSignatureMethod: 'Handwritten',
       requiresDecision: false,
       nextStepLabel: itemActions.canConfirmStep ? 'Người tư vấn' : null,
       actions: itemActions,

@@ -2,7 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const statistic = (title: string) => screen.getByText(title).closest('.ant-statistic')
+// Ô số liệu theo tiêu đề (chữ "Chờ ký" còn có ở thẻ trạng thái trong bảng phiếu).
+const statistic = (title: string) =>
+  [...document.querySelectorAll('.ant-statistic')].find((s) => s.querySelector('.ant-statistic-title')?.textContent === title)
 import type { AuditLogEntry, Dashboard, ExportColumn, ExportJob, ReportSummary } from '../../api/reports'
 import { Permissions } from '../../auth/permissions'
 import { adminSession, baseRoutes, departments, session } from '../../test/fixtures'
@@ -104,6 +106,19 @@ const auditEntries: AuditLogEntry[] = [
     correlationId: null,
     details: null,
   },
+  {
+    // Script xóa dữ liệu chạy thử chạy trên máy chủ (quyết định 52): tài khoản Windows, không gắn đối tượng.
+    id: 'a-3',
+    occurredAtUtc: '2026-11-12T00:30:00Z',
+    action: 'Maintenance.TrialDataPurged',
+    entityType: null,
+    entityId: null,
+    userId: null,
+    userName: 'BV\\quantri',
+    ipAddress: null,
+    correlationId: null,
+    details: '{"keepPatients":false,"restartFormNumbers":false,"deleted":[{"table":"ConsentForms","rows":12}]}',
+  },
 ]
 
 const reporterSession = () =>
@@ -123,11 +138,63 @@ describe('Tổng quan (màn hình 2)', () => {
     renderApp('/')
 
     expect(await screen.findByText('Chờ tôi xác nhận (1)')).toBeInTheDocument()
+    expect(statistic('Phiếu nháp')).toHaveTextContent('3')
+    expect(statistic('Chờ ký')).toHaveTextContent('2')
     expect(statistic('Hoàn tất hôm nay')).toHaveTextContent('5')
     expect(statistic('Thu hồi 30 ngày qua')).toHaveTextContent('1')
     expect(screen.getByRole('link', { name: 'PDT-2026-000010' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
     expect(screen.getByText('Bạn không có phiếu nháp hay chờ ký nào.')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /14 ngày gần nhất/ })).toBeInTheDocument()
+
+    // Quyết định 73: phiếu chờ tôi xác nhận dạng bảng; tài khoản một khoa thì không có cột Khoa. (Biểu đồ cũng có bảng ẩn
+    // cho trình đọc màn hình nên tìm bảng qua số phiếu.)
+    const table = screen.getByRole('link', { name: 'PDT-2026-000010' }).closest('table')!
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Số phiếu',
+      'Người bệnh',
+      'Mẫu phiếu',
+      'Người bệnh ký lúc',
+    ])
+    const row = within(table).getByRole('link', { name: 'PDT-2026-000010' }).closest('tr')!
+    expect(row).toHaveTextContent('Nguyễn Văn An (giả lập)')
+    expect(row).toHaveTextContent('TN-01 – Phiếu đánh giá nguy cơ té ngã')
+    // Bảng số liệu của biểu đồ cho trình đọc màn hình nằm trong khung 1 px (bảng không co nhỏ hơn nội dung nên phải có khung,
+    // nếu không trang bị kéo dài thêm một khoảng trống dưới chân trang).
+    const chartTable = screen.getByRole('table', { name: /14 ngày gần nhất/ })
+    expect(chartTable.parentElement).toHaveStyle({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' })
+    // Tổng 14 ngày cạnh tiêu đề biểu đồ: 0 + 1 + … + 13 phiếu lập, 0 + 0 + 1 + 1 + … + 6 + 6 hoàn tất.
+    expect(screen.getByText('91 phiếu lập · 42 hoàn tất')).toBeInTheDocument()
+    // Chỉ có 1 phiếu chờ, đã hiện đủ: không cần liên kết "Xem tất cả".
+    expect(screen.queryByRole('link', { name: /Xem tất cả/ })).not.toBeInTheDocument()
+  })
+
+  it('nhiều phiếu hơn số hiện trên trang: có liên kết Xem tất cả về danh sách phiếu', async () => {
+    mockApi({
+      ...baseRoutes(session()),
+      'GET /api/v1/dashboard': { ...dashboard, awaitingMyConfirmation: { ...dashboard.awaitingMyConfirmation, total: 12 } },
+    })
+    renderApp('/')
+
+    expect(await screen.findByText('Chờ tôi xác nhận (12)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/phieu-dong-thuan')
+  })
+
+  it('tài khoản toàn viện (không gắn khoa): bảng phiếu chờ xác nhận có cột Khoa', async () => {
+    mockApi({ ...baseRoutes(reporterSession()), 'GET /api/v1/dashboard': dashboard })
+    renderApp('/')
+
+    const table = (await screen.findByRole('link', { name: 'PDT-2026-000010' })).closest('table')!
+    expect(within(table).getByRole('columnheader', { name: 'Khoa' })).toBeInTheDocument()
+  })
+
+  it('tài khoản không xem được phiếu: không có số liệu phiếu, vẫn có trạng thái hệ thống', async () => {
+    const { calls } = mockApi(baseRoutes(session({ permissions: [Permissions.NursingReportsSubmit] })))
+    renderApp('/')
+
+    expect(await screen.findByText('Trạng thái hệ thống')).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu nháp')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/v1/dashboard')).toBe(false)
   })
 
   // Quyết định 41: tài khoản thuộc nhiều khoa.
@@ -141,6 +208,10 @@ describe('Tổng quan (màn hình 2)', () => {
 
     expect(await screen.findByText(/Xin chào Bác sĩ Demo – Khoa Nội tổng hợp, Khoa Khám bệnh\./)).toBeInTheDocument()
     expect(screen.getByText('Khoa Nội tổng hợp và 1 khoa khác')).toHaveAttribute('title', 'Khoa Nội tổng hợp, Khoa Khám bệnh')
+    // Nhiều khoa: bảng phiếu chờ xác nhận có cột Khoa.
+    const table = (await screen.findByRole('link', { name: 'PDT-2026-000010' })).closest('table')!
+    expect(within(table).getByRole('columnheader', { name: 'Khoa' })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'PDT-2026-000010' }).closest('tr')).toHaveTextContent('Khoa Nội tổng hợp')
   })
 })
 
@@ -333,15 +404,17 @@ describe('Nhật ký hệ thống (màn hình 15)', () => {
   it('liệt kê bản ghi với tên hành động tiếng Việt, lọc theo hành động và xem chi tiết', { timeout: 15_000 }, async () => {
     const { calls } = mockApi({
       ...baseRoutes(adminSession()),
-      'GET /api/v1/audit-logs': { items: auditEntries, page: 1, pageSize: 50, totalCount: 2, totalPages: 1 },
+      'GET /api/v1/audit-logs': { items: auditEntries, page: 1, pageSize: 50, totalCount: 3, totalPages: 1 },
     })
     renderApp('/nhat-ky')
     const user = userEvent.setup()
 
     expect(await screen.findByText('Xuất dữ liệu phiếu')).toBeInTheDocument()
     expect(screen.getByText('Xem phiếu')).toBeInTheDocument()
+    expect(screen.getByText('Xóa dữ liệu chạy thử')).toBeInTheDocument()
+    expect(screen.getByText('BV\\quantri')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'f-1' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
-    expect(screen.getByText('Tổng 2 bản ghi')).toBeInTheDocument()
+    expect(screen.getByText('Tổng 3 bản ghi')).toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: 'Mở rộng dòng' })[0])
     expect(await screen.findByText(/"rows": 42/)).toBeInTheDocument()

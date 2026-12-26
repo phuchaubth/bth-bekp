@@ -225,6 +225,7 @@ describe('Kiosk người bệnh tự làm phiếu (quyết định 24)', () => {
           { id: 't-cu', code: 'CU-01', name: 'Mẫu cũ', problems: ['Mẫu đang ngừng sử dụng.'] },
         ],
         updatedAtUtc: '2026-11-15T02:00:00Z',
+        photoAfterSeconds: 8,
       },
       'GET /api/v1/consent-templates': [
         template('t-bm02', 'QT-KNGT-BM02', 'Giấy đồng thuận BHYT'),
@@ -240,14 +241,36 @@ describe('Kiosk người bệnh tự làm phiếu (quyết định 24)', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText('CU-01: Mẫu đang ngừng sử dụng.')).toBeInTheDocument()
-    const save = screen.getByRole('button', { name: 'Lưu mẫu kiosk' })
+    const save = screen.getByRole('button', { name: 'Lưu cấu hình kiosk' })
     expect(save).toBeDisabled()
 
     await user.click(screen.getByRole('combobox', { name: 'Mẫu dùng trên kiosk' }))
     await user.click(await screen.findByTitle('TTNB-NGOAITRU – Phiếu thông tin người bệnh'))
     await user.click(save)
 
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: ['t-bm02', 't-cu', 't-ttnb'] }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: ['t-bm02', 't-cu', 't-ttnb'], photoAfterSeconds: 8 }),
+    )
+  })
+
+  it('đổi số giây hiện nút chụp ảnh mã QR trên kiosk (quyết định 108)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/kiosk': { templates: [], updatedAtUtc: null, photoAfterSeconds: 8 },
+      'GET /api/v1/consent-templates': [],
+      'PUT /api/v1/settings/kiosk': { templates: [], updatedAtUtc: '2026-11-15T03:00:00Z', photoAfterSeconds: 5 },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const seconds = await screen.findByRole('spinbutton', { name: 'Số giây hiện nút chụp ảnh mã QR' })
+    await waitFor(() => expect(seconds).toHaveValue('8'))
+    await user.clear(seconds)
+    await user.type(seconds, '5')
+    await user.click(screen.getByRole('button', { name: 'Lưu cấu hình kiosk' }))
+
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ templateIds: [], photoAfterSeconds: 5 }))
   })
 })
 
@@ -290,6 +313,35 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
     ])
   })
 
+  it('nhập liệu bằng giọng nói (quyết định 136): mặc định tắt, có cảnh báo âm thanh; bật thì nút micro có ngay trên máy này', async () => {
+    let enabled = false
+    setMicrophone()
+    const { calls } = mockApi({
+      ...routes,
+      'GET /api/v1/settings/dictation': () => ({ enabled, updatedAtUtc: null }),
+      'GET /api/v1/features/dictation': () => ({ enabled }),
+      'PUT /api/v1/settings/dictation': (call) => {
+        enabled = (call.body as { enabled: boolean }).enabled
+        return { enabled, updatedAtUtc: '2026-12-22T03:00:00Z' }
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const toggle = await screen.findByRole('switch', { name: 'Cho nhập liệu bằng giọng nói' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/có thể đi qua dịch vụ của hãng trình duyệt/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Tên bệnh viện'))
+    expect(screen.queryByRole('button', { name: /giọng nói/ })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByText('Đã bật nhập liệu bằng giọng nói.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/dictation')?.body).toEqual({ enabled: true })
+    await user.click(screen.getByLabelText('Tên bệnh viện'))
+    expect(await screen.findByRole('button', { name: 'Nhập bằng giọng nói (tiếng Việt)' })).toBeEnabled()
+    clearMicrophone()
+  })
+
   it('chưa cấu hình API thông tin người bệnh: công tắc bị khóa, có hướng dẫn', async () => {
     mockApi({ ...routes, 'GET /api/v1/settings/encounters': { enabled: false, available: false, updatedAtUtc: null } })
     renderApp('/quan-tri/cau-hinh')
@@ -329,3 +381,80 @@ describe('Kế thừa phiếu lần trước (quyết định 27)', () => {
     expect(screen.getByText(/Đổi lần cuối/)).toBeInTheDocument()
   })
 })
+
+describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết định 141)', () => {
+  it('đổi số tháng phân nhóm rồi lưu; bỏ trống thì không lưu được', async () => {
+    let pediatricMonths = 192
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/outpatient-assessments': () => ({ pediatricMonths, inheritanceDays: 365, updatedAtUtc: null }),
+      'PUT /api/v1/settings/outpatient-assessments': (call) => {
+        pediatricMonths = (call.body as { pediatricMonths: number }).pediatricMonths
+        return { pediatricMonths, inheritanceDays: 365, updatedAtUtc: '2026-12-24T10:00:00Z' }
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const input = await screen.findByRole('spinbutton', { name: 'Số tháng tuổi phân nhóm bệnh nhi' })
+    expect(input).toHaveValue('192')
+    const save = within(input.closest('.ant-card') as HTMLElement).getByRole('button', { name: 'Lưu' })
+    expect(save).toBeDisabled()
+
+    await user.clear(input)
+    expect(save).toBeDisabled()
+    await user.type(input, '180')
+    expect(screen.getByText(/bệnh nhi < 15 tuổi/)).toBeInTheDocument()
+    await user.click(save)
+
+    expect(await screen.findByText('Đã lưu: dưới 180 tháng là bệnh nhi.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/outpatient-assessments')!.body).toEqual({
+      pediatricMonths: 180,
+    })
+  })
+
+  it('đổi số ngày kế thừa phiếu lần trước rồi lưu (quyết định 147)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/outpatient-assessments': { pediatricMonths: 192, inheritanceDays: 365, updatedAtUtc: null },
+      'PUT /api/v1/settings/outpatient-assessments': { pediatricMonths: 192, inheritanceDays: 180, updatedAtUtc: '2026-12-25T10:00:00Z' },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const input = await screen.findByRole('spinbutton', { name: 'Số ngày kế thừa phiếu nhận định' })
+    expect(input).toHaveValue('365')
+    const save = within(input.closest('.ant-card') as HTMLElement).getByRole('button', { name: 'Lưu' })
+    await user.clear(input)
+    expect(save).toBeDisabled()
+    await user.type(input, '180')
+    await user.click(save)
+
+    expect(await screen.findByText('Đã lưu: kế thừa phiếu trong 180 ngày.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/outpatient-assessments')!.body).toEqual({
+      pediatricMonths: 192,
+      inheritanceDays: 180,
+    })
+  })
+})
+
+/** Trình duyệt giả có nhận giọng nói và có một micro (jsdom không có). */
+function setMicrophone() {
+  class Recognizer {
+    start() {}
+    stop() {}
+    abort() {}
+  }
+  Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, writable: true, value: Recognizer })
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { enumerateDevices: async () => [{ kind: 'audioinput' }], addEventListener() {}, removeEventListener() {} },
+  })
+}
+
+function clearMicrophone() {
+  Reflect.deleteProperty(window, 'webkitSpeechRecognition')
+  Reflect.deleteProperty(navigator, 'mediaDevices')
+}

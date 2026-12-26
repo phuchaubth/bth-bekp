@@ -89,6 +89,9 @@
   border: 0;
   border-radius: calc(var(--k) * 20);
   background: var(--brand);
+  /* Nhân viên giữ logo 3 giây để mở hộp dành cho nhân viên. Đầu ngón nhích quá khoảng 8dp (1,3 mm) thì Chrome, Samsung Internet
+     trên Android coi là kéo trang và huỷ lượt chạm (pointercancel): không cho kéo, thu phóng trang bắt đầu từ logo. */
+  touch-action: none;
 }
 
 .kiosk-logo svg {
@@ -531,6 +534,36 @@
   border-color: var(--danger);
 }
 
+/*
+ * Quyết định 128: kiosk là điện thoại, máy tính bảng thì người bệnh gõ bằng bàn phím của máy. Chữ trong ô ít nhất 16px: iPhone
+ * tự phóng to trang khi chạm vào ô có chữ nhỏ hơn và không thu nhỏ lại. Safari chỉ hiểu -webkit-user-select (khung kiosk tắt
+ * chọn chữ): ô nhập phải chọn được chữ.
+ */
+.kiosk.device-keyboard .kiosk-input {
+  font-size: max(16px, calc(var(--k) * 34));
+  -webkit-user-select: text;
+}
+
+.kiosk.device-keyboard .kiosk-input.large {
+  font-size: max(16px, calc(var(--k) * 44));
+}
+
+/* Ô mã (số thẻ BHYT) hiện chữ hoa ngay khi gõ; giá trị được viết hoa khi xong câu (không sửa lúc bộ gõ đang ghép chữ). */
+.kiosk.device-keyboard .kiosk-input.code {
+  text-transform: uppercase;
+}
+
+/*
+ * Điện thoại, máy tính bảng mở kiosk trong trình duyệt: thanh địa chỉ chiếm một phần màn hình, 100vh cao hơn phần nhìn thấy nên
+ * chân trang (nút Tiếp tục) bị che. 100dvh là phần nhìn thấy; bàn phím của máy mở không làm đổi 100dvh (trình duyệt chỉ cuộn
+ * tới ô đang nhập). --k vẫn tính theo 100vh để chữ, nút không co giãn theo thanh địa chỉ hay bàn phím.
+ */
+@supports (height: 100dvh) {
+  .kiosk.device-keyboard {
+    height: 100dvh;
+  }
+}
+
 .kiosk-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -683,6 +716,11 @@
 .kiosk-keypad button.fn {
   background: #eef4f4;
   font-size: calc(var(--k) * 28);
+}
+
+/* Phím ký hiệu của ô số: "/" (huyết áp 120/80), "," (số thập phân 37,5). */
+.kiosk-keypad button.symbol {
+  background: #f6fafa;
 }
 
 /* Trả lời và ký */
@@ -849,6 +887,79 @@
   text-transform: uppercase;
 }
 
+/* Điểm chỉ thay chữ ký (quyết định 130): câu đồng ý (đánh số như Phụ lục A), ảnh dấu vân tay, chọn ngón tay */
+.kiosk-consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 20);
+  margin: 0;
+  padding-left: calc(var(--k) * 40);
+  font-size: calc(var(--k) * 28);
+  line-height: 1.45;
+}
+
+.kiosk-fingerprint-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--k) * 10);
+  margin: 0;
+}
+
+.kiosk-fingerprint-preview img {
+  height: calc(var(--k) * 320);
+  width: auto;
+  border: 1px solid var(--line-soft);
+  background: #fff;
+}
+
+.kiosk-fingerprint-preview figcaption {
+  font-size: calc(var(--k) * 24);
+  color: var(--ink-2);
+}
+
+.kiosk-fingerprint-empty {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--k) * 320);
+  padding: 0 calc(var(--k) * 24);
+  color: var(--muted);
+  font-size: calc(var(--k) * 26);
+  text-align: center;
+}
+
+.kiosk-fingerprint-actions {
+  display: flex;
+  gap: calc(var(--k) * 20);
+}
+
+.kiosk-fingerprint-actions .kiosk-btn {
+  flex: 1;
+}
+
+.kiosk-finger-picker {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 16);
+}
+
+.kiosk-finger-row {
+  display: grid;
+  grid-template-columns: calc(var(--k) * 130) repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: calc(var(--k) * 12);
+}
+
+.kiosk-finger-hand {
+  font-size: calc(var(--k) * 26);
+  font-weight: 700;
+}
+
+.kiosk-finger-row .kiosk-choice {
+  padding: calc(var(--k) * 8);
+  font-size: calc(var(--k) * 26);
+}
+
 /* Hoàn tất */
 .kiosk-done {
   align-items: center;
@@ -953,4 +1064,41 @@
   justify-content: center;
   gap: calc(var(--k) * 24);
   text-align: center;
+}
+
+/* Quyết định 108: chụp ảnh mã QR trên kiosk. Nút nhỏ dạng chữ, chỉ hiện khi quét lâu chưa được; đếm ngược trên khung camera. */
+.kiosk-photo-link {
+  align-self: center;
+  padding: calc(var(--k) * 10) calc(var(--k) * 18);
+  border: none;
+  background: none;
+  color: var(--brand-dark);
+  font-size: calc(var(--k) * 26);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--k) * 6);
+  cursor: pointer;
+}
+
+.kiosk-photo-link:disabled {
+  color: #5b7472;
+  text-decoration: none;
+  cursor: default;
+}
+
+.kiosk-photo-countdown {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--k) * 12);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: calc(var(--k) * 28);
+}
+
+.kiosk-photo-countdown span {
+  font-size: calc(var(--k) * 72);
+  font-weight: 700;
+  line-height: 1;
 }

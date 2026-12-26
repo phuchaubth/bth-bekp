@@ -1,5 +1,6 @@
 using System.Globalization;
 using Consent.Application.NursingReports;
+using Consent.Infrastructure.Exports;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
@@ -10,6 +11,7 @@ namespace Consent.Infrastructure.Pdf;
 /// <summary>
 /// In PDF "Báo cáo công tác điều dưỡng" của khoa và "Tổng kết báo cáo Phòng Điều dưỡng hằng ngày" theo bố cục bản giấy bệnh
 /// viện gửi (quyết định 31): bảng kẻ ô, mục in đậm, phần tick có ô ☒/☐. Dùng chung phông nhúng với PDF phiếu đồng thuận.
+/// Báo cáo khoa in theo mẫu của báo cáo (Lâm sàng, Khám bệnh, Điều trị ban ngày; quyết định 131).
 /// </summary>
 internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRenderer
 {
@@ -40,7 +42,8 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
     internal static Document BuildReport(NursingReportPdfDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var pdf = NewDocument($"{NursingReportForm.Title} – {document.DepartmentName} – {document.ReportDate:dd/MM/yyyy}");
+        var form = document.Form ?? NursingReportForm.Definition;
+        var pdf = NewDocument($"{form.Title} – {document.DepartmentName} – {document.ReportDate:dd/MM/yyyy}");
         var section = AddSection(pdf, document.StatusLine);
 
         var head = AddHeadTable(section);
@@ -50,17 +53,17 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
         left.AddFormattedText(document.DepartmentName, TextFormat.Bold);
         var right = head.Rows[0].Cells[1].AddParagraph();
         right.Format.Alignment = ParagraphAlignment.Right;
-        right.AddFormattedText(NursingReportForm.Category, TextFormat.Bold);
+        right.AddFormattedText(form.Category, TextFormat.Bold);
 
-        AddTitle(section, NursingReportForm.Title, document.ReportDate, boldDate: true, dateSize: 8);
+        AddTitle(section, form.Title, document.ReportDate, boldDate: true, dateSize: 8);
         AddHeading(section, "PHẦN SỐ LIỆU");
-        AddFigures(section, document.Figures);
+        AddFigures(section, form, document.Figures, document.Wards ?? []);
         AddHeading(section, "PHẦN TICK");
-        AddChecks(section, document.Figures);
+        AddChecks(section, form, document.Figures);
         AddHeading(section, "PHẦN BÁO CÁO (NHẬP THÊM)");
         var notes = section.AddParagraph();
         notes.Format.Font.Size = TableFontSize;
-        notes.AddText(NursingReportForm.NotesLabel + " ");
+        notes.AddText(form.NotesLabel + " ");
         AddMultiline(notes, document.Notes ?? string.Empty);
         return pdf;
     }
@@ -84,17 +87,23 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
         AddHeading(section, "A. Số liệu người bệnh nội trú");
         AddInpatientTable(section, summary);
 
+        // Bảng B–E ngắn, số dòng cố định: in liền trên một trang. Bảng F dài tùy phần khoa nhập thêm nên được tách trang; phần
+        // nhập thêm dài được chia thành nhiều dòng bảng để tách được (một dòng bảng không tách sang trang sau).
         AddHeading(section, "B. Số liệu khoa khám bệnh");
-        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Outpatient.Select(l => (l.Label, Number(l.Value))));
+        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Outpatient.Select(l => (l.Label, Number(l.Value))), keepTogether: true);
+        AddReporters(section, summary.Reporters.Outpatient);
 
         AddHeading(section, "C. Số liệu PTTT");
-        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Procedures.Select(l => (l.Label, Number(l.Value))));
+        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Procedures.Select(l => (l.Label, Number(l.Value))), keepTogether: true);
+        AddReporters(section, summary.Reporters.Procedures);
 
         AddHeading(section, "D. Số liệu CĐHA");
-        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Imaging.Select(l => (l.Label, Number(l.Value))));
+        AddLineTable(section, "NỘI DUNG", "SỐ LIỆU", summary.Imaging.Select(l => (l.Label, Number(l.Value))), keepTogether: true);
+        AddReporters(section, summary.Reporters.Imaging);
 
         AddHeading(section, "E. Tình hình trong ngày");
-        AddLineTable(section, "NỘI DUNG", "PHẦN BÁO CÁO", summary.Situation.Select(c => (c.Label, c.Text ?? string.Empty)));
+        AddLineTable(section, "NỘI DUNG", "PHẦN BÁO CÁO", summary.Situation.Select(c => (c.Label, c.Text ?? string.Empty)), keepTogether: true);
+        AddReporters(section, summary.Reporters.Situation);
 
         AddHeading(section, "F. Báo cáo cụ thể sự cố (nếu có)");
         AddLineTable(
@@ -103,10 +112,45 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
             "NỘI DUNG BÁO CÁO SỰ CỐ",
             summary.Incidents.Count == 0
                 ? [(string.Empty, "Không có.")]
-                : summary.Incidents.Select(i => (i.DepartmentName, i.Text)),
+                : NursingIncidentRows.For(summary.Incidents),
             centerFirstColumn: true);
+        AddReporters(section, summary.Reporters.Incidents);
+
+        AddSignature(section);
         return pdf;
     }
+
+    /// <summary>Dòng "Người báo cáo: …" dưới mỗi mục B–F (quyết định 44); mục chưa có số liệu ghi "chưa có".</summary>
+    private static void AddReporters(Section section, string? reporters)
+    {
+        var line = section.AddParagraph();
+        line.Format.Font.Size = TableFontSize;
+        line.Format.SpaceBefore = Unit.FromMillimeter(1);
+        line.AddFormattedText($"{NursingReportForm.ReporterHeader}: ", TextFormat.Bold);
+        line.AddFormattedText(reporters ?? "chưa có", TextFormat.Italic);
+    }
+
+    /// <summary>Chỗ Phòng Điều dưỡng ký cuối bảng tổng hợp (quyết định 44): nửa phải trang, chừa chỗ ký, không tách trang.</summary>
+    private static void AddSignature(Section section)
+    {
+        var table = section.AddTable();
+        table.AddColumn(Unit.FromMillimeter(ContentWidthMm / 2));
+        table.AddColumn(Unit.FromMillimeter(ContentWidthMm / 2));
+        var row = table.AddRow();
+        row.TopPadding = Unit.FromMillimeter(6);
+        var title = row.Cells[1].AddParagraph();
+        title.Format.Alignment = ParagraphAlignment.Center;
+        title.Format.Font.Size = 11;
+        title.AddFormattedText(NursingReportForm.SignatureTitle, TextFormat.Bold);
+        var hint = row.Cells[1].AddParagraph();
+        hint.Format.Alignment = ParagraphAlignment.Center;
+        hint.Format.Font.Size = TableFontSize;
+        hint.Format.SpaceAfter = Unit.FromMillimeter(SignatureSpaceMm);
+        hint.AddFormattedText(NursingReportForm.SignatureHint, TextFormat.Italic);
+    }
+
+    /// <summary>Khoảng trống để ký và ghi họ tên dưới chỗ ký của Phòng Điều dưỡng.</summary>
+    internal const double SignatureSpaceMm = 22;
 
     private static byte[] Render(Document document)
     {
@@ -207,11 +251,15 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
         return table;
     }
 
-    /// <summary>Phần số liệu: bảng hai cột (dòng – số), dòng tiêu đề mục in đậm.</summary>
-    private static void AddFigures(Section section, NursingReportFigures figures)
+    /// <summary>
+    /// Phần số liệu: bảng hai cột (dòng – số), dòng tiêu đề mục in đậm. Bảng theo khoa của mục (mẫu Khám bệnh) in sau các dòng
+    /// của mục: dòng tên bảng in đậm, rồi mỗi khoa một dòng.
+    /// </summary>
+    private static void AddFigures(
+        Section section, NursingReportFormDto form, NursingReportFigures figures, IReadOnlyList<NursingReportWardDto> wards)
     {
         var table = AddGrid(section, 125, ContentWidthMm - 125);
-        foreach (var block in NursingReportForm.Sections)
+        foreach (var block in form.Sections)
         {
             var title = table.AddRow();
             title.KeepWith = Math.Min(1, block.Items.Count);
@@ -231,13 +279,27 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
                 row.Cells[0].AddParagraph(item.Label);
                 row.Cells[1].AddParagraph(Number(figures.Value(item.Key)));
             }
+
+            foreach (var wardTable in block.WardTables ?? [])
+            {
+                var heading = table.AddRow();
+                heading.KeepWith = Math.Min(1, wards.Count);
+                heading.Cells[0].MergeRight = 1;
+                heading.Cells[0].AddParagraph().AddFormattedText(wardTable.Title, TextFormat.Bold);
+                foreach (var ward in wards)
+                {
+                    var row = table.AddRow();
+                    row.Cells[0].AddParagraph(ward.Name);
+                    row.Cells[1].AddParagraph(Number(ward.Value(wardTable.Key)));
+                }
+            }
         }
     }
 
     /// <summary>Phần tick: mỗi dòng hai ô "Có sự cố/ Không ổn" và "Không có sự cố/ Ổn", ô đã chọn có dấu X.</summary>
-    private static void AddChecks(Section section, NursingReportFigures figures)
+    private static void AddChecks(Section section, NursingReportFormDto form, NursingReportFigures figures)
     {
-        foreach (var check in NursingReportForm.Checks)
+        foreach (var check in form.Checks)
         {
             var line = section.AddParagraph();
             line.Format.Font.Size = TableFontSize;
@@ -247,10 +309,10 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
             line.AddText(check.Label);
             line.AddTab();
             AddBox(line, figures.Check(check.Key) == NursingReportForm.CheckIssue);
-            line.AddText(NursingReportForm.IssueLabel);
+            line.AddText(form.IssueLabel);
             line.AddTab();
             AddBox(line, figures.Check(check.Key) == NursingReportForm.CheckOk);
-            line.AddText(NursingReportForm.OkLabel);
+            line.AddText(form.OkLabel);
         }
     }
 
@@ -263,15 +325,37 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
         box.Color = Colors.Black;
     }
 
-    /// <summary>Bảng A: một dòng mỗi khoa, cột số theo bản giấy, dòng "Tổng" in đậm.</summary>
+    /// <summary>Cột mã khoa (tên viết tắt) và cột người báo cáo của bảng A; các cột số chia đều phần còn lại (quyết định 44).</summary>
+    internal const double CodeColumnMm = 16;
+
+    internal const double ReporterColumnMm = 24;
+
+    /// <summary>
+    /// Cỡ chữ đầu các cột số của bảng A và khoảng cách chữ tới viền ô của các cột này (các bảng khác 1 mm): 16 cột số (quyết định
+    /// 54) mỗi cột còn 8,75 mm, chữ dài nhất ("Chuyển", "(Không") vẫn nằm gọn trong ô.
+    /// </summary>
+    internal const double NumberHeaderFontSize = 6.5;
+
+    internal const double NumberColumnPaddingMm = 0.4;
+
+    /// <summary>
+    /// Bảng A: một dòng mỗi khoa (mã khoa), cột số theo bản giấy, cột người báo cáo cuối cùng (quyết định 44), dòng "Tổng" in
+    /// đậm.
+    /// </summary>
     private static void AddInpatientTable(Section section, NursingSummaryDto summary)
     {
         var numberColumns = summary.Columns.Count;
-        const double numberWidth = 11.2;
-        var widths = new List<double> { ContentWidthMm - (numberColumns * numberWidth) };
+        var numberWidth = (ContentWidthMm - CodeColumnMm - ReporterColumnMm) / numberColumns;
+        var widths = new List<double> { CodeColumnMm };
         widths.AddRange(Enumerable.Repeat(numberWidth, numberColumns));
+        widths.Add(ReporterColumnMm);
         var table = AddGrid(section, [.. widths]);
         table.Format.Font.Size = 8;
+        for (var i = 1; i <= numberColumns; i++)
+        {
+            table.Columns[i].LeftPadding = Unit.FromMillimeter(NumberColumnPaddingMm);
+            table.Columns[i].RightPadding = Unit.FromMillimeter(NumberColumnPaddingMm);
+        }
 
         var header = table.AddRow();
         header.HeadingFormat = true;
@@ -282,19 +366,23 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
         for (var i = 0; i < numberColumns; i++)
         {
             var cell = header.Cells[i + 1].AddParagraph(summary.Columns[i].Header);
-            cell.Format.Font.Size = 7.5;
+            cell.Format.Font.Size = NumberHeaderFontSize;
         }
+
+        header.Cells[numberColumns + 1].AddParagraph(NursingReportForm.ReporterHeader).Format.Font.Size = 7.5;
 
         foreach (var department in summary.Rows)
         {
             var row = table.AddRow();
             row.VerticalAlignment = VerticalAlignment.Center;
-            row.Cells[0].AddParagraph(department.DepartmentName);
+            row.Cells[0].AddParagraph(department.DepartmentCode);
             for (var i = 0; i < numberColumns; i++)
             {
                 var cell = row.Cells[i + 1].AddParagraph(Number(department.Cells[summary.Columns[i].Key]));
                 cell.Format.Alignment = ParagraphAlignment.Right;
             }
+
+            row.Cells[numberColumns + 1].AddParagraph(department.SubmittedBy ?? string.Empty).Format.Font.Size = 7.5;
         }
 
         var total = table.AddRow();
@@ -308,8 +396,16 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
     }
 
     /// <summary>Bảng hai cột "nội dung – số liệu/báo cáo" của mục B–F, dòng tiêu đề in đậm, canh giữa.</summary>
+    /// <summary>
+    /// Bảng hai cột của mục B–F. <paramref name="keepTogether"/>: cả bảng in trên một trang (dòng tiêu đề giữ với mọi dòng sau).
+    /// </summary>
     private static void AddLineTable(
-        Section section, string firstHeader, string secondHeader, IEnumerable<(string Label, string Value)> lines, bool centerFirstColumn = false)
+        Section section,
+        string firstHeader,
+        string secondHeader,
+        IEnumerable<(string Label, string Value)> lines,
+        bool centerFirstColumn = false,
+        bool keepTogether = false)
     {
         var table = AddGrid(section, 63, ContentWidthMm - 63);
         var header = table.AddRow();
@@ -328,6 +424,11 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
 
             row.Cells[0].AddParagraph(label);
             AddMultiline(row.Cells[1].AddParagraph(), value);
+        }
+
+        if (keepTogether)
+        {
+            header.KeepWith = table.Rows.Count - 1;
         }
     }
 

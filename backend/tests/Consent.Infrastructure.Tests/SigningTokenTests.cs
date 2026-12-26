@@ -47,7 +47,29 @@ public sealed class SigningTokenTests
         Assert.Equal(sessionId.ToString(), claims.FindFirst(AppClaimTypes.SigningSession)?.Value);
         Assert.Null(claims.FindFirst(AppClaimTypes.Permission));
         Assert.Null(claims.FindFirst(ClaimTypes.Role));
+        // Không nói gì thì không phải phiên mở trên máy của nhân viên: không có claim, nên không điểm chỉ được (quyết định 132).
+        Assert.Null(claims.FindFirst(AppClaimTypes.SigningOnDevice));
         Assert.InRange(token.ExpiresAtUtc - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(29), TimeSpan.FromMinutes(31));
+    }
+
+    /// <summary>
+    /// Quyết định 132: token phiên ký nhân viên mở trên máy của mình mang claim <c>sign_device</c> = <c>true</c> (tên claim là
+    /// giao ước với token đang lưu hành nên viết tay ở đây); token phiên ký mở bằng mã QR không có claim này.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SigningToken_SaysWhetherTheSessionWasOpenedOnTheStaffDevice(bool onDevice)
+    {
+        var service = new JwtTokenService(Microsoft.Extensions.Options.Options.Create(Options), new FixedClock());
+        Guid[] formIds = [Guid.NewGuid(), Guid.NewGuid()];
+        var token = service.CreateSigningToken(new SigningTokenClaims(Guid.NewGuid(), "tiepdon.demo", formIds, Guid.NewGuid(), onDevice));
+
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(token.Value, ValidationFor(Options.SigningAudience));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(onDevice ? ["true"] : [], result.ClaimsIdentity.FindAll("sign_device").Select(c => c.Value));
+        Assert.Equal(2, result.ClaimsIdentity.FindAll(AppClaimTypes.SigningForm).Count());
     }
 
     [Fact]

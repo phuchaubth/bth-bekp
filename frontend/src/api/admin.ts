@@ -50,7 +50,7 @@ export interface Role {
   isSystem: boolean
   isAdministrator: boolean
   permissions: string[]
-  /** Quyền cố định, không sửa được trên ma trận (Quản trị hệ thống, Kiosk). */
+  /** Quyền cố định, không sửa được trên ma trận (Quản trị hệ thống, Kiosk, Đơn vị gửi mẫu CLS). */
   isLocked?: boolean
 }
 
@@ -76,6 +76,8 @@ export interface UserListItem {
   lastLoginAtUtc: string | null
   /** Tài khoản kiosk đang tạm khóa tra cứu (người bệnh nhập sai ngày sinh nhiều lần); Mở khóa để tra cứu lại ngay. */
   isKioskLookupLocked?: boolean
+  /** Đơn vị gửi mẫu của tài khoản đơn vị (quyết định 118). */
+  sampleUnitName?: string | null
 }
 
 export interface UserDetail {
@@ -98,6 +100,9 @@ export interface UserDetail {
   mustChangePassword: boolean
   lastLoginAtUtc: string | null
   createdAtUtc: string
+  /** Đơn vị gửi mẫu của tài khoản đơn vị (quyết định 118). */
+  sampleUnitId?: string | null
+  sampleUnitName?: string | null
 }
 
 export interface UserQuery {
@@ -119,6 +124,8 @@ export interface UserProfileInput {
   additionalDepartmentIds?: string[]
   smartCaUserId?: string | null
   roleIds: string[]
+  /** Đơn vị gửi mẫu: bắt buộc với tài khoản có vai trò Đơn vị gửi mẫu CLS, tài khoản khác để trống (quyết định 118). */
+  sampleUnitId?: string | null
 }
 
 export interface CreateUserInput extends UserProfileInput {
@@ -164,6 +171,8 @@ export const adminApi = {
     apiRequest<UserDetail>(`/api/v1/users/${id}`, { method: 'PUT', body: input }),
   lockUser: (id: string) => apiRequest<void>(`/api/v1/users/${id}/lock`, { method: 'POST' }),
   unlockUser: (id: string) => apiRequest<void>(`/api/v1/users/${id}/unlock`, { method: 'POST' }),
+  /** Xóa tài khoản đã ngưng sử dụng (quyết định 51). */
+  deleteUser: (id: string) => apiRequest<void>(`/api/v1/users/${id}`, { method: 'DELETE' }),
   resetPassword: (id: string, newPassword: string) =>
     apiRequest<void>(`/api/v1/users/${id}/reset-password`, { method: 'POST', body: { newPassword } }),
 }

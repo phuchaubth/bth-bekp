@@ -4,7 +4,9 @@ using System.Text.Json.Serialization.Metadata;
 using Consent.Api.Authorization;
 using Consent.Application.Abstractions;
 using Consent.Application.Auth;
+using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Kiosk;
 using Consent.Application.Patients;
 using Consent.Infrastructure.Security;
 using Consent.Persistence;
@@ -27,6 +29,8 @@ internal static class ApiServiceCollectionExtensions
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpContextAccessor();
+        // Phiên bản bản đang chạy (quyết định 67): đọc version.json cạnh Consent.Api.dll một lần lúc khởi động.
+        services.AddSingleton(AppVersion.Load(AppContext.BaseDirectory));
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
 
@@ -46,6 +50,18 @@ internal static class ApiServiceCollectionExtensions
         services.AddOptions<HisOptions>()
             .Bind(configuration.GetSection(HisOptions.SectionName))
             .Validate(o => o.TimeoutSeconds is > 0 and <= 60, "His:TimeoutSeconds phải trong khoảng 1–60 giây.")
+            .ValidateOnStart();
+
+        // Quyết định 130: điểm chỉ trên kiosk, mặc định tắt (Kiosk__Fingerprint__Enabled=true để bật). Chỉ nhận true hoặc false
+        // (không phân biệt hoa thường); giá trị khác (ví dụ 1) làm API dừng ngay khi khởi động, không đợi kiosk tải cấu hình.
+        services.AddOptions<KioskFingerprintOptions>()
+            .Bind(configuration.GetSection(KioskFingerprintOptions.SectionName))
+            .ValidateOnStart();
+
+        // Quyết định 132: điểm chỉ ở chế độ ký trên máy của nhân viên, công tắc riêng và cũng mặc định tắt
+        // (SigningMode__Fingerprint__Enabled=true để bật); giá trị được đọc và kiểm tra khi khởi động như công tắc của kiosk.
+        services.AddOptions<SigningModeFingerprintOptions>()
+            .Bind(configuration.GetSection(SigningModeFingerprintOptions.SectionName))
             .ValidateOnStart();
 
         services.AddControllers()
@@ -120,6 +136,12 @@ internal static class ApiServiceCollectionExtensions
         app.UseRouting();
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();
+        // Chế độ bảo trì (quyết định 53): sau xác thực (biết quyền trong token), trước phân quyền.
+        app.UseMiddleware<MaintenanceModeMiddleware>();
+        // Giới hạn truy cập theo mạng (quyết định 80): sau xác thực (biết quyền trong token), trước phân quyền.
+        app.UseMiddleware<NetworkAccessMiddleware>();
+        // Tài khoản đơn vị gửi mẫu (quyết định 118) chỉ gọi được endpoint gắn [AllowSampleUnit]: sau xác thực, trước phân quyền.
+        app.UseMiddleware<SampleUnitAccessMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
 
@@ -135,14 +157,14 @@ internal static class ApiServiceCollectionExtensions
         {
             Predicate = _ => false,
             ResponseWriter = WriteHealthResponseAsync,
-        }).AllowAnonymous();
+        }).AllowAnonymous().WithMetadata(new AllowDuringMaintenanceAttribute());
 
         // Readiness: kiểm tra kết nối SQL Server.
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains(ReadyTag),
             ResponseWriter = WriteHealthResponseAsync,
-        }).AllowAnonymous();
+        }).AllowAnonymous().WithMetadata(new AllowDuringMaintenanceAttribute());
 
         return app;
     }

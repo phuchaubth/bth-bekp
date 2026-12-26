@@ -12,7 +12,7 @@ public sealed record PermissionDto(string Code, string Name, string Group)
     }
 }
 
-/// <param name="IsLocked">Quyền cố định, không sửa được trên ma trận phân quyền (Quản trị hệ thống, Kiosk).</param>
+/// <param name="IsLocked">Quyền cố định, không sửa được trên ma trận phân quyền (Quản trị hệ thống, Kiosk, Đơn vị gửi mẫu CLS).</param>
 public sealed record RoleDto(
     Guid Id,
     string Code,
@@ -27,11 +27,11 @@ public sealed record RoleDto(
     {
         ArgumentNullException.ThrowIfNull(role);
         IReadOnlyList<string> permissions = role.IsAdministrator
-            ? [.. PermissionCatalog.AllCodes.Order(StringComparer.Ordinal)]
+            ? [.. PermissionCatalog.AdministratorCodes.Order(StringComparer.Ordinal)]
             : [.. role.PermissionCodes.Order(StringComparer.Ordinal)];
         return new RoleDto(
             role.Id, role.Code, role.Name, role.Description, role.IsSystem, role.IsAdministrator, permissions,
-            role.IsAdministrator || role.IsKiosk);
+            role.IsAdministrator || role.IsKiosk || role.IsSampleUnit);
     }
 }
 

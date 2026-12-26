@@ -10,6 +10,8 @@ import {
   type UserProfileInput,
 } from '../../../api/admin'
 import { useFeatures } from '../../../api/features'
+import { useSampleUnits } from '../../../api/sampleRegistrations'
+import { SAMPLE_UNIT_ROLE_CODE } from '../../../auth/permissions'
 import { applyServerFieldErrors, errorMessage } from '../../../utils/formErrors'
 import { passwordHint, passwordRules } from '../../../utils/passwordRules'
 
@@ -35,6 +37,12 @@ export function UserFormModal({ userId, onClose }: Props) {
   const departments = useDepartments(true)
   const { smartCa } = useFeatures()
   const primaryDepartmentId = Form.useWatch('departmentId', form)
+  // Quyết định 118: tài khoản đơn vị gửi mẫu (người ngoài bệnh viện) chỉ có vai trò Đơn vị gửi mẫu CLS, gắn với một đơn vị gửi mẫu,
+  // không thuộc khoa/phòng nào.
+  const selectedRoleIds = Form.useWatch('roleIds', form)
+  const sampleUnitRoleId = roles.data?.find((r) => r.code === SAMPLE_UNIT_ROLE_CODE)?.id
+  const isSampleUnit = !!sampleUnitRoleId && (selectedRoleIds ?? detail.data?.roles.map((r) => r.id) ?? []).includes(sampleUnitRoleId)
+  const sampleUnits = useSampleUnits(isSampleUnit)
 
   const save = useMutation({
     mutationFn: (values: UserFormValues) => {
@@ -43,8 +51,9 @@ export function UserFormModal({ userId, onClose }: Props) {
         email: values.email || null,
         phoneNumber: values.phoneNumber || null,
         title: values.title || null,
-        departmentId: values.departmentId ?? null,
-        additionalDepartmentIds: values.departmentId ? (values.additionalDepartmentIds ?? []) : [],
+        departmentId: isSampleUnit ? null : (values.departmentId ?? null),
+        additionalDepartmentIds: !isSampleUnit && values.departmentId ? (values.additionalDepartmentIds ?? []) : [],
+        sampleUnitId: isSampleUnit ? (values.sampleUnitId ?? null) : null,
         // Chưa tích hợp SmartCA thì ô bị ẩn: giữ nguyên giá trị đã lưu (nếu có), không xóa mất.
         smartCaUserId: smartCa ? values.smartCaUserId || null : (detail.data?.smartCaUserId ?? null),
         roleIds: values.roleIds,
@@ -90,6 +99,7 @@ export function UserFormModal({ userId, onClose }: Props) {
         additionalDepartmentIds: (detail.data.additionalDepartments ?? []).map((d) => d.id),
         smartCaUserId: detail.data.smartCaUserId,
         roleIds: detail.data.roles.map((r) => r.id),
+        sampleUnitId: detail.data.sampleUnitId,
       }
     : { roleIds: [] }
 
@@ -152,54 +162,87 @@ export function UserFormModal({ userId, onClose }: Props) {
                 <Input placeholder="Ví dụ: Điều dưỡng" />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                label="Khoa/phòng chính"
-                name="departmentId"
-                extra="Khoa mặc định khi lập phiếu, lập báo cáo điều dưỡng."
-              >
-                <Select
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="Chọn khoa/phòng"
-                  options={primaryOptions}
-                  onChange={(departmentId?: string) => {
-                    // Khoa chính không nằm trong danh sách khoa khác; bỏ khoa chính thì bỏ luôn các khoa khác.
-                    const others = (form.getFieldValue('additionalDepartmentIds') as string[] | undefined) ?? []
-                    form.setFieldValue('additionalDepartmentIds', departmentId ? others.filter((id) => id !== departmentId) : [])
-                  }}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24}>
-              <Form.Item
-                label="Khoa/phòng khác"
-                name="additionalDepartmentIds"
-                extra="Tài khoản làm việc ở nhiều khoa: thấy phiếu, báo cáo của khoa chính và các khoa này. Người cần xem toàn viện thì gán vai trò có quyền Xem dữ liệu toàn viện."
-                rules={[
-                  {
-                    type: 'array',
-                    max: MAX_OTHER_DEPARTMENTS,
-                    message: `Một tài khoản có tối đa ${MAX_OTHER_DEPARTMENTS} khoa/phòng khác.`,
-                  },
-                ]}
-              >
-                <Select
-                  mode="multiple"
-                  allowClear
-                  optionFilterProp="label"
-                  disabled={!primaryDepartmentId}
-                  placeholder={primaryDepartmentId ? 'Chọn thêm khoa/phòng (nếu có)' : 'Chọn khoa/phòng chính trước'}
-                  options={otherOptions}
-                />
-              </Form.Item>
-            </Col>
+            {isSampleUnit && (
+              <Col xs={24} md={12}>
+                <Form.Item
+                  label="Đơn vị gửi mẫu"
+                  name="sampleUnitId"
+                  extra="Tài khoản chỉ thấy, lập phiếu đăng ký của đơn vị này; không thuộc khoa/phòng nào của bệnh viện."
+                  rules={[{ required: true, message: 'Chọn đơn vị gửi mẫu của tài khoản.' }]}
+                >
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="Chọn đơn vị gửi mẫu"
+                    loading={sampleUnits.isPending}
+                    notFoundContent={sampleUnits.isError ? errorMessage(sampleUnits.error) : 'Chưa có đơn vị gửi mẫu: thêm ở Gửi mẫu CLS → Đơn vị gửi mẫu.'}
+                    options={(sampleUnits.data ?? [])
+                      .filter((u) => u.isActive || u.id === detail.data?.sampleUnitId)
+                      .map((u) => ({ value: u.id, label: `${u.code} – ${u.name}${u.isActive ? '' : ' (ngưng dùng)'}`, disabled: !u.isActive }))}
+                  />
+                </Form.Item>
+              </Col>
+            )}
+            {!isSampleUnit && (
+              <>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    label="Khoa/phòng chính"
+                    name="departmentId"
+                    extra="Khoa mặc định khi lập phiếu, lập báo cáo điều dưỡng."
+                  >
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn khoa/phòng"
+                      options={primaryOptions}
+                      onChange={(departmentId?: string) => {
+                        // Khoa chính không nằm trong danh sách khoa khác; bỏ khoa chính thì bỏ luôn các khoa khác.
+                        const others = (form.getFieldValue('additionalDepartmentIds') as string[] | undefined) ?? []
+                        form.setFieldValue('additionalDepartmentIds', departmentId ? others.filter((id) => id !== departmentId) : [])
+                      }}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24}>
+                  <Form.Item
+                    label="Khoa/phòng khác"
+                    name="additionalDepartmentIds"
+                    extra="Tài khoản làm việc ở nhiều khoa: thấy phiếu, báo cáo của khoa chính và các khoa này. Người cần xem toàn viện thì gán vai trò có quyền Xem dữ liệu toàn viện."
+                    rules={[
+                      {
+                        type: 'array',
+                        max: MAX_OTHER_DEPARTMENTS,
+                        message: `Một tài khoản có tối đa ${MAX_OTHER_DEPARTMENTS} khoa/phòng khác.`,
+                      },
+                    ]}
+                  >
+                    <Select
+                      mode="multiple"
+                      allowClear
+                      optionFilterProp="label"
+                      disabled={!primaryDepartmentId}
+                      placeholder={primaryDepartmentId ? 'Chọn thêm khoa/phòng (nếu có)' : 'Chọn khoa/phòng chính trước'}
+                      options={otherOptions}
+                    />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
             <Col xs={24}>
               <Form.Item
                 label="Vai trò"
                 name="roleIds"
-                rules={[{ required: true, type: 'array', min: 1, message: 'Vui lòng chọn ít nhất một vai trò.' }]}
+                rules={[
+                  { required: true, type: 'array', min: 1, message: 'Vui lòng chọn ít nhất một vai trò.' },
+                  {
+                    validator: (_, value?: string[]) =>
+                      sampleUnitRoleId && value && value.length > 1 && value.includes(sampleUnitRoleId)
+                        ? Promise.reject(new Error('Tài khoản đơn vị gửi mẫu chỉ có vai trò Đơn vị gửi mẫu CLS, không gán thêm vai trò khác.'))
+                        : Promise.resolve(),
+                  },
+                ]}
               >
                 <Select
                   mode="multiple"

@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace PatientInfo.Api;
 
 /// <summary>Cấu hình của API thông tin người bệnh (mục <c>PatientInfo</c>). Bí mật chỉ đặt bằng biến môi trường.</summary>
-public sealed class PatientInfoOptions
+public sealed partial class PatientInfoOptions
 {
     public const string SectionName = "PatientInfo";
 
@@ -27,7 +29,11 @@ public sealed class PatientInfoOptions
     /// tham số <c>@PatientCode</c>, <c>@CitizenId</c> (tham số không dùng thì là NULL), <c>@From</c> (đầu ngày bắt đầu) và
     /// <c>@To</c> (đầu ngày <b>sau</b> ngày kết thúc: lọc <c>ThoiGian &gt;= @From AND ThoiGian &lt; @To</c>). Tên cột kết quả:
     /// EncounterNo (số tiếp nhận), ReceivedAt (thời gian tiếp nhận, giờ bệnh viện), Place (nơi tiếp nhận), ReceivedBy (người
-    /// tiếp nhận). Để trống thì API không có chức năng tra lượt tiếp nhận.
+    /// tiếp nhận), PatientCode (mã người bệnh trên HIS: trả cho mọi cách tra từ quyết định 127, để điền mã y tế cho hồ sơ chưa có
+    /// mã). Để trống thì API không có chức năng tra lượt tiếp nhận.
+    /// Tùy chọn (quyết định 126): câu dùng thêm <c>@FullName</c> và <c>@BirthYear</c> (NULL khi tra theo mã hoặc CCCD) thì tra
+    /// được theo họ tên kèm năm sinh, để gợi ý lượt khi theo mã và CCCD không thấy; khi đó trả thêm cột FullName và BirthYear
+    /// (hoặc DateOfBirth), dòng không có họ tên, năm sinh khớp thì bị bỏ.
     /// </summary>
     public string? EncounterQuery { get; set; }
 
@@ -47,6 +53,41 @@ public sealed class PatientInfoOptions
     /// không có chức năng này.
     /// </summary>
     public string? DepartmentQuery { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 135): câu SELECT trả về <b>các y lệnh điều trị</b> của một người bệnh trong khoảng thời gian, để bác sĩ
+    /// chọn làm hướng xử trí kết quả nguy cấp. Nhận tham số <c>@PatientCode</c>, <c>@From</c> (đầu ngày bắt đầu) và <c>@To</c> (đầu
+    /// ngày <b>sau</b> ngày kết thúc: lọc <c>ThoiGian &gt;= @From AND ThoiGian &lt; @To</c>). Tên cột kết quả: OrderId (mã y lệnh
+    /// trên HIS, không trùng, tối đa 100 ký tự), OrderedAt (giờ ra y lệnh, giờ bệnh viện), Content (nội dung y lệnh), OrderedBy
+    /// (người ra y lệnh, có thể bỏ). Để trống thì API không có chức năng này.
+    /// </summary>
+    public string? TreatmentOrderQuery { get; set; }
+
+    /// <summary>Độ dài tối đa của tên tài khoản HIS.</summary>
+    public const int MaxHisAccountNameLength = 100;
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): chuỗi kết nối <b>riêng</b> để đọc tài khoản HIS, biến môi trường
+    /// <c>PatientInfo__HisAccountConnectionString</c>. Tài khoản SQL này chỉ có SELECT các cột cần của bảng tài khoản và EXECUTE đúng
+    /// thủ tục xem quyền; tài khoản đọc thông tin người bệnh (<see cref="ConnectionString"/>) vẫn bị cấm EXECUTE.
+    /// </summary>
+    public string? HisAccountConnectionString { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): câu SELECT trả về <b>danh sách tài khoản HIS</b>, không tham số. Tên cột kết quả: AccountName (tên
+    /// đăng nhập, bắt buộc), FullName, EmployeeCode, Department, IsActive (1 đang dùng, 0 đã khóa). Không lấy cột mật khẩu.
+    /// </summary>
+    public string? HisAccountQuery { get; set; }
+
+    /// <summary>
+    /// Tùy chọn (quyết định 149): tên thủ tục trên HIS trả về quyền của một tài khoản, tham số đầu tiên là tên
+    /// đăng nhập, ví dụ
+    /// <c>dbo.THU_TUC_XEM_QUYEN</c>. Thủ tục chỉ được đọc, không được ghi.
+    /// </summary>
+    public string? HisAccountPermissionProcedure { get; set; }
+
+    /// <summary>Thời gian chờ tối đa khi đọc tài khoản HIS (giây). ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR.</summary>
+    public int HisAccountTimeoutSeconds { get; set; } = 25;
 
     /// <summary>
     /// Các khóa API được phép gọi (mỗi phần mềm một khóa, đổi khóa không gián đoạn bằng cách thêm khóa mới rồi bỏ khóa cũ):
@@ -82,13 +123,21 @@ public sealed class PatientInfoOptions
 
     public bool HasEncounterQuery => !string.IsNullOrWhiteSpace(EncounterQuery);
 
-    /// <summary>Câu truy vấn lượt tiếp nhận (nếu đặt): một câu SELECT, dùng @From, @To và @PatientCode/@CitizenId.</summary>
+    /// <summary>
+    /// Câu truy vấn lượt tiếp nhận (nếu đặt): một câu SELECT, dùng @From, @To và @PatientCode/@CitizenId; dùng @FullName thì
+    /// phải dùng cả @BirthYear (không tra theo họ tên mà không lọc năm sinh).
+    /// </summary>
     public bool HasValidEncounterQuery =>
         !HasEncounterQuery
         || (IsSingleSelect(EncounterQuery, out var query)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase)
-            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase)));
+            && (query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase) || query.Contains("@CitizenId", StringComparison.OrdinalIgnoreCase))
+            && (!query.Contains("@FullName", StringComparison.OrdinalIgnoreCase) || query.Contains("@BirthYear", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Câu truy vấn lượt tiếp nhận có tra theo họ tên kèm năm sinh (quyết định 126).</summary>
+    public bool SupportsNameSearch =>
+        HasEncounterQuery && EncounterQuery!.Contains("@FullName", StringComparison.OrdinalIgnoreCase);
 
     public bool HasDailyStatisticsQuery => !string.IsNullOrWhiteSpace(DailyStatisticsQuery);
 
@@ -99,10 +148,35 @@ public sealed class PatientInfoOptions
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
 
+    public bool HasTreatmentOrderQuery => !string.IsNullOrWhiteSpace(TreatmentOrderQuery);
+
+    /// <summary>Câu truy vấn y lệnh điều trị (nếu đặt): một câu SELECT dùng @PatientCode, @From và @To.</summary>
+    public bool HasValidTreatmentOrderQuery =>
+        !HasTreatmentOrderQuery
+        || (IsSingleSelect(TreatmentOrderQuery, out var query)
+            && query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase)
+            && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
+            && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
+
     public bool HasDepartmentQuery => !string.IsNullOrWhiteSpace(DepartmentQuery);
 
     /// <summary>Câu truy vấn danh mục khoa/phòng (nếu đặt): một câu SELECT, không cần tham số.</summary>
     public bool HasValidDepartmentQuery => !HasDepartmentQuery || IsSingleSelect(DepartmentQuery, out _);
+
+    public bool HasHisAccounts =>
+        !string.IsNullOrWhiteSpace(HisAccountConnectionString)
+        && !string.IsNullOrWhiteSpace(HisAccountQuery)
+        && !string.IsNullOrWhiteSpace(HisAccountPermissionProcedure);
+
+    /// <summary>Tài khoản HIS: không đặt gì, hoặc đặt đủ ba mục, câu SELECT hợp lệ và tên thủ tục chỉ gồm tên.</summary>
+    public bool HasValidHisAccounts =>
+        (string.IsNullOrWhiteSpace(HisAccountConnectionString)
+            && string.IsNullOrWhiteSpace(HisAccountQuery)
+            && string.IsNullOrWhiteSpace(HisAccountPermissionProcedure))
+        || (HasHisAccounts && IsSingleSelect(HisAccountQuery, out _) && ProcedureName().IsMatch(HisAccountPermissionProcedure!.Trim()));
+
+    [GeneratedRegex(@"^(?:(?:\[\w+\]|\w+)\.){0,2}(?:\[\w+\]|\w+)\z")]
+    private static partial Regex ProcedureName();
 
     private static bool IsSingleSelect(string? value, out string query)
     {

@@ -5,6 +5,21 @@ import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, noContent } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { SIGNATURE_INK, strokeWidth } from '../signing/signatureStyle'
+import { grayToPngBase64, readPhotoAsGray, type GrayImage } from './signaturePhoto'
+
+// jsdom không giải mã được ảnh: giả lập phần đọc ảnh và xuất PNG, giữ nguyên phần tách nét ký (test riêng ở signaturePhoto.test).
+vi.mock('./signaturePhoto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./signaturePhoto')>()),
+  readPhotoAsGray: vi.fn(),
+  grayToPngBase64: vi.fn(),
+}))
+
+/** Ảnh chụp giả lập: giấy xám nhạt, một nét ký ngang đậm. */
+function fakePhoto(withInk = true): GrayImage {
+  const pixels = new Uint8ClampedArray(200 * 100).fill(225)
+  if (withInk) for (let y = 48; y < 52; y++) for (let x = 30; x < 170; x++) pixels[y * 200 + x] = 40
+  return { width: 200, height: 100, pixels }
+}
 
 /** jsdom không vẽ được canvas: giả lập phần vẽ và ảnh xuất ra của khung ký. */
 function mockCanvas() {
@@ -97,5 +112,61 @@ describe('Tài khoản của tôi: chữ ký mẫu', () => {
     expect(strokeWidth(343)).toBe(5)
     expect(strokeWidth(600)).toBe(5)
     expect(strokeWidth(1080)).toBe(9)
+  })
+
+  it('tải ảnh chụp chữ ký: xem trước đã xóa nền, chỉnh độ đậm, xoay; lưu ảnh đã xử lý làm chữ ký mẫu', async () => {
+    vi.mocked(readPhotoAsGray).mockResolvedValue(fakePhoto())
+    vi.mocked(grayToPngBase64).mockImplementation((image, tint) => `${tint ? 'XEM' : 'LUU'}-${image.width}x${image.height}`)
+    let saved = false
+    const { calls } = mockApi({
+      ...baseRoutes(session()),
+      'GET /api/v1/account/signature-specimen': () =>
+        saved ? new Response('PNG-gia-lap', { headers: { 'Content-Type': 'image/png' } }) : new Response(null, { status: 404 }),
+      'PUT /api/v1/account/signature-specimen': () => {
+        saved = true
+        return { updatedAtUtc: '2026-12-10T08:00:00Z' }
+      },
+    })
+    renderApp('/tai-khoan')
+    const user = userEvent.setup({ applyAccept: false })
+
+    await user.click(await screen.findByRole('button', { name: /Tải ảnh chữ ký/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Tải ảnh chữ ký' })
+    const save = within(dialog).getByRole('button', { name: 'Lưu chữ ký mẫu' })
+    expect(save).toBeDisabled()
+
+    // File không phải ảnh: báo lỗi, không đọc.
+    await user.upload(within(dialog).getByLabelText('Chọn ảnh chữ ký'), new File(['x'], 'chu-ky.pdf', { type: 'application/pdf' }))
+    expect(await within(dialog).findByText('Chỉ nhận ảnh JPG, PNG hoặc WebP.')).toBeInTheDocument()
+    expect(readPhotoAsGray).not.toHaveBeenCalled()
+
+    const file = new File(['anh-gia-lap'], 'chu-ky.jpg', { type: 'image/jpeg' })
+    await user.upload(within(dialog).getByLabelText('Chọn ảnh chữ ký'), file)
+    // Xem trước: đã cắt sát nét ký (140 × 4 cộng lề 8) và tô mực xanh.
+    expect(await within(dialog).findByRole('img', { name: 'Xem trước chữ ký mẫu' })).toHaveAttribute('src', 'data:image/png;base64,XEM-156x20')
+    expect(readPhotoAsGray).toHaveBeenLastCalledWith(file, 0)
+    expect(within(dialog).getByRole('slider', { name: 'Độ đậm nét' })).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: /Xoay ảnh/ }))
+    await waitFor(() => expect(readPhotoAsGray).toHaveBeenLastCalledWith(file, 90))
+
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu chữ ký mẫu' }))
+    expect(await screen.findByRole('img', { name: 'Chữ ký mẫu của bạn' })).toHaveAttribute('src', 'blob:chu-ky-mau')
+    // Gửi ảnh đã xử lý (xám, không tô màu), không gửi ảnh gốc.
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ image: 'LUU-156x20' })
+  })
+
+  it('ảnh không tách được chữ ký: báo cách chụp lại, không cho lưu', async () => {
+    vi.mocked(readPhotoAsGray).mockResolvedValue(fakePhoto(false))
+    vi.mocked(grayToPngBase64).mockReturnValue('KHONG-DUNG')
+    mockApi({ ...baseRoutes(session()), 'GET /api/v1/account/signature-specimen': () => new Response(null, { status: 404 }) })
+    renderApp('/tai-khoan')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Tải ảnh chữ ký/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Tải ảnh chữ ký' })
+    await user.upload(within(dialog).getByLabelText('Chọn ảnh chữ ký'), new File(['x'], 'trang.png', { type: 'image/png' }))
+    expect(await within(dialog).findByText(/Không tách được chữ ký khỏi nền/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Lưu chữ ký mẫu' })).toBeDisabled()
   })
 })

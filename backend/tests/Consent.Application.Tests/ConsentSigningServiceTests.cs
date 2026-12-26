@@ -33,11 +33,12 @@ public sealed class ConsentSigningServiceTests
         Guid formId,
         ConsentDecision? decision = ConsentDecision.Agreed,
         string? image = null,
-        string? statement = "Tôi đã nghe, hiểu và đồng ý")
+        string? statement = "Tôi đã nghe, hiểu và đồng ý",
+        IReadOnlyDictionary<string, string>? choices = null)
     {
         Assert.True((await s.Signing.StartSigningAsync(formId, CancellationToken.None)).IsSuccess);
         var staffLogsInAgain = s.UseSigningToken();
-        var result = await s.Signing.SignAsPatientAsync(formId, new(decision, image ?? SignaturePng, statement), CancellationToken.None);
+        var result = await s.Signing.SignAsPatientAsync(formId, new(decision, image ?? SignaturePng, statement, choices), CancellationToken.None);
         staffLogsInAgain();
         return result;
     }
@@ -132,6 +133,41 @@ public sealed class ConsentSigningServiceTests
         var submitted = await s.Service.SubmitAsync(form.Id, CancellationToken.None);
         Assert.True(submitted.IsSuccess, submitted.Error?.Message);
         return (s, submitted.Value);
+    }
+
+    /// <summary>
+    /// Quyết định 105: "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" của QT-KNGT-BM03 do người ký chọn khi ký. Nhân
+    /// viên trình ký không cần (và không ghi được) câu này; người ký phải chọn một lựa chọn của mẫu; lựa chọn in lên PDF.
+    /// </summary>
+    [Fact]
+    public async Task SignerChoice_IsChosenWhenSigning_AndPrinted()
+    {
+        var staffData = new JsonObject
+        {
+            ["ethnicity"] = "Kinh",
+            ["nationality"] = "vietnam",
+            ["religion"] = "none",
+            ["permanentAddress"] = "Số 9 Đường Thử Nghiệm",
+            ["contactPhone"] = "0900000125",
+            ["examType"] = "insurance",
+        };
+        var (s, form) = await PendingHospitalForm("QT-KNGT-BM03", staffData);
+        Assert.False(form.Data.ContainsKey("examType"));
+
+        var missing = await PatientSigns(s, form.Id, decision: null);
+        var unknown = await PatientSigns(s, form.Id, decision: null, choices: new Dictionary<string, string> { ["examType"] = "vip" });
+        var signed = await PatientSigns(
+            s, form.Id, decision: null, choices: new Dictionary<string, string> { ["examType"] = "onDemand", ["ethnicity"] = "Hoa" });
+        await s.Service.GetPdfAsync(form.Id, CancellationToken.None);
+
+        Assert.Equal("consent_forms.signer_choice_required", missing.Error!.Code);
+        Assert.True(missing.Error.FieldErrors!.ContainsKey("examType"));
+        Assert.True(unknown.Error!.FieldErrors!.ContainsKey("examType"));
+        Assert.True(signed.IsSuccess, signed.Error?.Message);
+        var data = s.Ctx.Pdf.Last!.Data;
+        Assert.Equal("onDemand", data["examType"]!.GetValue<string>());
+        // Chỉ nhận câu người ký chọn; nội dung nhân viên đã trình ký giữ nguyên.
+        Assert.Equal("Kinh", data["ethnicity"]!.GetValue<string>());
     }
 
     [Fact]

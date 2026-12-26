@@ -2,6 +2,8 @@ using Consent.Api.Authorization;
 using Consent.Api.Infrastructure;
 using Consent.Application.ConsentForms;
 using Consent.Application.Kiosk;
+using Consent.Application.Chat;
+using Consent.Application.OutpatientAssessments;
 using Consent.Application.Settings;
 using Consent.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,8 +18,61 @@ public sealed class SettingsController(
     SettingsService settings,
     KioskSettingsService kioskSettings,
     EncounterSettingsService encounterSettings,
-    FormInheritanceService formInheritance) : ControllerBase
+    DictationSettingsService dictationSettings,
+    AssessmentSettingsService assessmentSettings,
+    ChatSettingsService chatSettings,
+    FormInheritanceService formInheritance,
+    NetworkAccessService networkAccess,
+    RemoteAccessRequestService remoteAccess) : ControllerBase
 {
+    /// <summary>
+    /// Truy cập theo mạng (quyết định 80): các dải địa chỉ mạng của bệnh viện, đang giới hạn hay không, địa chỉ máy đang mở trang (máy
+    /// chủ thấy) và địa chỉ đó có thuộc các dải không.
+    /// </summary>
+    [HttpGet("network-access")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<NetworkAccessSettingsDto> GetNetworkAccess(CancellationToken cancellationToken) =>
+        networkAccess.GetSettingsAsync(cancellationToken);
+
+    /// <summary>
+    /// Lưu các dải và bật/tắt giới hạn, có hiệu lực ngay. Bật (hoặc sửa dải khi đang bật) phải làm trên máy có địa chỉ thuộc các dải
+    /// vừa nhập.
+    /// </summary>
+    [HttpPut("network-access")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateNetworkAccess(UpdateNetworkAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await networkAccess.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Yêu cầu dùng từ ngoài mạng bệnh viện (quyết định 92): chờ duyệt, đang được dùng, đã xử lý gần đây.</summary>
+    [HttpGet("remote-access-requests")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<RemoteAccessRequestListDto> ListRemoteAccessRequests(CancellationToken cancellationToken) =>
+        remoteAccess.ListAsync(cancellationToken);
+
+    /// <summary>Số yêu cầu dùng từ ngoài đang chờ duyệt (số trên menu Cấu hình hệ thống).</summary>
+    [HttpGet("remote-access-requests/pending-count")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> CountRemoteAccessRequests(CancellationToken cancellationToken) =>
+        Ok(new { count = await remoteAccess.CountPendingAsync(cancellationToken).ConfigureAwait(false) });
+
+    /// <summary>Duyệt: tài khoản đó dùng được từ địa chỉ đã gửi trong số giờ đã chọn (1–720).</summary>
+    [HttpPost("remote-access-requests/{id:guid}/approve")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> ApproveRemoteAccessRequest(Guid id, ApproveRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.ApproveAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Không duyệt yêu cầu đang chờ.</summary>
+    [HttpPost("remote-access-requests/{id:guid}/reject")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> RejectRemoteAccessRequest(Guid id, DecideRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.RejectAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Thu hồi yêu cầu đã duyệt còn hạn, có hiệu lực ngay.</summary>
+    [HttpPost("remote-access-requests/{id:guid}/revoke")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> RevokeRemoteAccessRequest(Guid id, DecideRemoteAccessRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await remoteAccess.RevokeAsync(id, request, cancellationToken).ConfigureAwait(false));
+
     /// <summary>Kế thừa phiếu lần trước (quyết định 27): số ngày được kế thừa (0 = tắt).</summary>
     [HttpGet("form-inheritance")]
     [HasPermission(Permissions.SettingsManage)]
@@ -40,6 +95,39 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateEncounters(UpdateEncounterSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await encounterSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Nhập liệu bằng giọng nói tiếng Việt (quyết định 136): đang bật hay tắt. Mặc định tắt.</summary>
+    [HttpGet("dictation")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<DictationSettingsDto> GetDictation(CancellationToken cancellationToken) => dictationSettings.GetAsync(cancellationToken);
+
+    /// <summary>Bật/tắt nhập liệu bằng giọng nói; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang.</summary>
+    [HttpPut("dictation")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateDictation(UpdateDictationSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await dictationSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Phiếu nhận định ngoại trú (quyết định 141): số tháng tuổi phân nhóm bệnh nhi và người lớn.</summary>
+    [HttpGet("outpatient-assessments")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<AssessmentSettingsDto> GetAssessmentSettings(CancellationToken cancellationToken) =>
+        assessmentSettings.GetAsync(cancellationToken);
+
+    /// <summary>Đặt số tháng tuổi phân nhóm (12–252) và số ngày kế thừa phiếu lần trước (0–3650, bỏ trống thì giữ nguyên).</summary>
+    [HttpPut("outpatient-assessments")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateAssessmentSettings(UpdateAssessmentSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await assessmentSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chat nội bộ (quyết định 145): bật/tắt, số ngày lưu tin, tên miền email Teams. Mặc định tắt.</summary>
+    [HttpGet("chat")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<ChatSettingsDto> GetChat(CancellationToken cancellationToken) => chatSettings.GetAsync(cancellationToken);
+
+    [HttpPut("chat")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateChat(UpdateChatSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await chatSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Các mẫu người bệnh tự làm trên kiosk (quyết định 24), theo thứ tự làm.</summary>
     [HttpGet("kiosk")]

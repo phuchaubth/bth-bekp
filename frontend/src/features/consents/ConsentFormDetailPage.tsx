@@ -9,14 +9,16 @@ import {
   SendOutlined,
   StopOutlined,
 } from '@ant-design/icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Spin, Typography } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   consentFormKeys,
   consentFormsApi,
   decisionLabels,
+  fingerprintText,
+  isPatientSignature,
   useConsentForm,
   useConsentFormBundle,
   type ConsentFormBundle,
@@ -45,6 +47,7 @@ import { EncounterSummary } from './EncounterPicker'
 import { RemoteSigningModal } from './RemoteSigningModal'
 import { FormHistory, RevokeFormModal, StaffSignModal, StartSigningModal } from './SigningActions'
 import { BRAND } from '../../app/theme'
+import { PdfModal } from '../nursing/NursingReportFields'
 
 /**
  * Màn hình 8 (và bước soạn nội dung của màn hình 5): chi tiết phiếu, soạn phiếu nháp, trình ký, chuyển sang chế độ ký
@@ -214,7 +217,15 @@ export function ConsentFormDetailPage() {
         )}
         <FormHistory form={form} />
       </Flex>
-      <PdfPreviewModal form={form} open={pdfOpen} onClose={() => setPdfOpen(false)} />
+      {/* PDF trong trang; trình duyệt điện thoại (Chrome, Samsung Internet trên Android) không hiện được thì nhắc Tải PDF (quyết định 124). */}
+      <PdfModal
+        open={pdfOpen}
+        title={`PDF phiếu ${form.formNo}`}
+        fileName={`${form.formNo}.pdf`}
+        queryKey={['consent-form-pdf', form.id, form.updatedAtUtc]}
+        load={() => consentFormsApi.pdf(form.id)}
+        onClose={() => setPdfOpen(false)}
+      />
       {cancelOpen && <CancelFormModal form={form} onClose={() => setCancelOpen(false)} />}
       {signingOpen && <StartSigningModal form={form} onClose={() => setSigningOpen(false)} />}
       {remoteOpen && (
@@ -370,7 +381,8 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
 
 /** Bước tiếp theo của phiếu đang chờ ký / trạng thái cuối. */
 function StatusNotice({ form }: { form: ConsentFormDetail }) {
-  const patientSignature = form.signatures.find((s) => s.method === 'Handwritten')
+  // Người bệnh (hoặc người đại diện) ký tay, hay người bệnh điểm chỉ (quyết định 130, 132), đều là đã ký.
+  const patientSignature = form.signatures.find(isPatientSignature)
   const pendingStep = form.steps.find((step) => step.isNext)
   if (form.status === 'PendingSignature' && !patientSignature) {
     return (
@@ -389,9 +401,9 @@ function StatusNotice({ form }: { form: ConsentFormDetail }) {
         type="success"
         showIcon
         style={{ marginTop: 12 }}
-        title={`${patientSignature.signerName} đã ký lúc ${formatDateTime(patientSignature.signedAtUtc)}${
-          form.decision ? ` (${decisionLabels[form.decision]})` : ''
-        }`}
+        title={`${patientSignature.signerName} ${
+          patientSignature.method === 'Fingerprint' ? `đã ${fingerprintText(patientSignature)}` : 'đã ký'
+        } lúc ${formatDateTime(patientSignature.signedAtUtc)}${form.decision ? ` (${decisionLabels[form.decision]})` : ''}`}
         description={
           <>
             <SignatureProgress form={form} />
@@ -561,54 +573,6 @@ function ReadOnlyContent({ form }: { form: ConsentFormDetail }) {
     <Card title="Nội dung phiếu">
       <DynamicForm definition={form.definition} form={antForm} initialValues={form.data} disabled />
     </Card>
-  )
-}
-
-/** Đường dẫn tạm cho dữ liệu nhị phân; tự thu hồi khi dữ liệu đổi hoặc component bị gỡ. */
-function useObjectUrl(blob: Blob | undefined): string | null {
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
-  useEffect(() => () => {
-    if (url) {
-      URL.revokeObjectURL(url)
-    }
-  }, [url])
-  return url
-}
-
-/** Tải PDF có xác thực (chỉ khi mở) rồi hiển thị trong khung xem. */
-function PdfPreviewModal({ form, open, onClose }: { form: ConsentFormDetail; open: boolean; onClose: () => void }) {
-  const pdf = useQuery({
-    queryKey: ['consent-form-pdf', form.id, form.updatedAtUtc],
-    queryFn: () => consentFormsApi.pdf(form.id),
-    enabled: open,
-    gcTime: 0,
-  })
-  const url = useObjectUrl(open ? pdf.data : undefined)
-  const error = pdf.isError ? errorMessage(pdf.error) : null
-
-  return (
-    <Modal
-      open={open}
-      onCancel={onClose}
-      title={`PDF phiếu ${form.formNo}`}
-      width="min(1000px, 96vw)"
-      footer={
-        url && (
-          <a href={url} download={`${form.formNo}.pdf`}>
-            <Button icon={<FilePdfOutlined />}>Tải PDF</Button>
-          </a>
-        )
-      }
-      destroyOnHidden
-    >
-      {error ? (
-        <Alert type="error" showIcon title={error} />
-      ) : url ? (
-        <iframe title={`PDF phiếu ${form.formNo}`} src={url} style={{ width: '100%', height: '75vh', border: 0 }} />
-      ) : (
-        <Spin style={{ display: 'block', padding: 48 }} />
-      )}
-    </Modal>
   )
 }
 

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Consent.Application.Abstractions;
+using Consent.Domain.Authorization;
 using Consent.Infrastructure.Security;
 
 namespace Consent.Api.Infrastructure;
@@ -26,11 +27,16 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentU
 
     public bool HasPermission(string permission) => Principal?.HasClaim(AppClaimTypes.Permission, permission) == true;
 
+    public bool IsStaff =>
+        Principal is { } principal && PermissionCatalog.IsStaff(principal.FindAll(AppClaimTypes.Permission).Select(claim => claim.Value));
+
     public bool IsInRole(string roleCode) => Principal?.HasClaim(AppClaimTypes.Role, roleCode) == true;
 
     public IReadOnlyList<Guid> SigningFormIds => ParseIds(AppClaimTypes.SigningForm);
 
     public Guid? SigningSessionId => Guid.TryParse(Principal?.FindFirstValue(AppClaimTypes.SigningSession), out var id) ? id : null;
+
+    public bool IsSigningOnDevice => Principal?.HasClaim(AppClaimTypes.SigningOnDevice, "true") == true;
 
     private List<Guid> ParseIds(string claimType) =>
         Principal?.FindAll(claimType)

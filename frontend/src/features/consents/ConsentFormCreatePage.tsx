@@ -224,7 +224,11 @@ export function ConsentFormCreatePage() {
   )
 }
 
-function PatientPicker({ onPick }: { onPick: (id: string) => void }) {
+/**
+ * Chọn người bệnh: lấy từ hệ thống bệnh viện (khi đã cấu hình) hoặc tìm hồ sơ đã có. Dùng chung cho lập phiếu đồng thuận và lập
+ * phiếu nhận định ban đầu ngoại trú (quyết định 137, <paramref name="intakeNext"/> để trống: không có nút tiếp nhận mới).
+ */
+export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (id: string) => void; intakeNext?: string | null }) {
   const { hasPermission } = useAuth()
   const { patientSource } = useFeatures()
   const [keyword, setKeyword] = useState('')
@@ -265,8 +269,8 @@ function PatientPicker({ onPick }: { onPick: (id: string) => void }) {
           onSearch={(value) => setKeyword(value.trim())}
           style={{ width: 380, maxWidth: '100%' }}
         />
-        {canManage && (
-          <Link to="/nguoi-benh/tiep-nhan?tiepTheo=lap-phieu">
+        {canManage && intakeNext && (
+          <Link to={`/nguoi-benh/tiep-nhan?tiepTheo=${intakeNext}`}>
             <Button icon={<UserAddOutlined />}>Tiếp nhận người bệnh mới</Button>
           </Link>
         )}

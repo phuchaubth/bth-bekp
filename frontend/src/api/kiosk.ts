@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ConsentDecision, KioskIdentityMethod } from './consentForms'
+import type { ConsentDecision, FingerPosition, KioskIdentityMethod } from './consentForms'
 import type { TemplateDefinition, TemplateStatement } from './consentTemplates'
 import { apiRequest } from './http'
 import type { Gender } from './patients'
@@ -19,6 +19,17 @@ export interface KioskConfig {
   ready: boolean
   templates: KioskTemplate[]
   statement: TemplateStatement | null
+  /** Quét chưa được sau số giây này thì hiện nút chụp ảnh mã QR (quyết định 108); 0 là hiện ngay. */
+  photoAfterSeconds?: number
+  /** Điểm chỉ thay chữ ký (quyết định 130); `null` hoặc không có khi máy chủ chưa bật. */
+  fingerprint?: KioskFingerprintConfig | null
+}
+
+/** Câu đồng ý lấy dấu vân tay người bệnh đọc trước khi điểm chỉ, có phiên bản để máy chủ biết người bệnh đã đồng ý câu nào. */
+export interface KioskFingerprintConfig {
+  consentVersion: string
+  consentTitle: string
+  consentParagraphs: string[]
 }
 
 /** Thông tin đọc từ mã QR trên CCCD (máy kiosk tách trường trước khi gửi). */
@@ -85,15 +96,27 @@ export interface KioskFormAnswers {
   decision: ConsentDecision | null
 }
 
-export interface KioskSubmitRequest {
+interface KioskSubmitBase {
   identity: KioskIdentityRequest
   phoneNumber: string | null
   forms: KioskFormAnswers[]
   statement: string
-  image: string
   /** Người bệnh chọn "không thay đổi so với lần trước": máy chủ lấy câu chưa trả lời lại theo phiếu lần trước. */
   keepPrevious?: boolean
 }
+
+/** Dấu vân tay điểm chỉ thay chữ ký (quyết định 130). */
+export interface KioskFingerprintSubmit {
+  /** Ảnh PNG xám 8 bit của máy đọc, Base64. */
+  image: string
+  finger: FingerPosition
+  /** Phiên bản câu đồng ý người bệnh vừa bấm "Tôi đồng ý". */
+  consentVersion: string
+}
+
+/** Một lần lưu gửi đúng một trong hai: ảnh chữ ký tay (`image`) hoặc dấu điểm chỉ (`fingerprint`). */
+export type KioskSubmitRequest = KioskSubmitBase &
+  ({ image: string; fingerprint?: never } | { fingerprint: KioskFingerprintSubmit; image?: never })
 
 export interface KioskSubmittedForm {
   id: string
@@ -110,12 +133,32 @@ export interface KioskSubmitResult {
   signedAtUtc: string
 }
 
+/**
+ * Kiosk chờ máy chủ tối đa 40 giây khi lấy thông tin, lưu phiếu (quyết định 129). Bình thường máy chủ trả lời trong vài giây; CSDL bị
+ * khóa hay không trả lời thì máy chủ báo lỗi sau khoảng 30–35 giây, cộng thời gian tra HIS (tối đa `His__TimeoutSeconds`, mặc định 5
+ * giây, giữ dưới 10 giây); qua ARR thì ARR trả 502 sau thời gian chờ của ARR (mặc định 30 giây). Quá 40 giây chưa có trả lời là
+ * đường mạng giữa kiosk và máy chủ có vấn đề: thôi chờ, báo người bệnh. Yêu cầu bắt đầu bằng một lần chạm nút thì hết hạn trước lúc
+ * kiosk hiện đếm ngược về trang đầu (50 giây sau lần chạm cuối); quét thẻ bằng camera không tính là chạm, nên kiosk có thể về trang
+ * đầu trước.
+ */
+export const KIOSK_REQUEST_TIMEOUT_MS = 40_000
+
 export const kioskApi = {
   config: (signal?: AbortSignal) => apiRequest<KioskConfig>('/api/v1/kiosk/config', { signal }),
-  identify: (request: KioskIdentityRequest) =>
-    apiRequest<KioskIdentity>('/api/v1/kiosk/identify', { method: 'POST', body: request }),
-  submit: (request: KioskSubmitRequest) =>
-    apiRequest<KioskSubmitResult>('/api/v1/kiosk/submit', { method: 'POST', body: request }),
+  identify: (request: KioskIdentityRequest, signal?: AbortSignal) =>
+    apiRequest<KioskIdentity>('/api/v1/kiosk/identify', {
+      method: 'POST',
+      body: request,
+      signal,
+      timeoutMs: KIOSK_REQUEST_TIMEOUT_MS,
+    }),
+  submit: (request: KioskSubmitRequest, signal?: AbortSignal) =>
+    apiRequest<KioskSubmitResult>('/api/v1/kiosk/submit', {
+      method: 'POST',
+      body: request,
+      signal,
+      timeoutMs: KIOSK_REQUEST_TIMEOUT_MS,
+    }),
 }
 
 export const kioskKeys = { config: ['kiosk', 'config'] as const, settings: ['settings', 'kiosk'] as const }
@@ -135,12 +178,14 @@ export interface KioskTemplateSetting {
 export interface KioskSettings {
   templates: KioskTemplateSetting[]
   updatedAtUtc: string | null
+  /** Số giây quét chưa được thì hiện nút chụp ảnh mã QR trên kiosk (0–60, mặc định 8). */
+  photoAfterSeconds: number
 }
 
 export const kioskSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<KioskSettings>('/api/v1/settings/kiosk', { signal }),
-  update: (templateIds: string[]) =>
-    apiRequest<KioskSettings>('/api/v1/settings/kiosk', { method: 'PUT', body: { templateIds } }),
+  update: (templateIds: string[], photoAfterSeconds?: number) =>
+    apiRequest<KioskSettings>('/api/v1/settings/kiosk', { method: 'PUT', body: { templateIds, photoAfterSeconds } }),
 }
 
 export function useKioskSettings() {

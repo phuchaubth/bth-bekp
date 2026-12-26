@@ -1,0 +1,129 @@
+import type { AnnouncementBlock, AnnouncementContent } from './announcementTypes'
+
+/**
+ * Nội dung cập nhật viết cho người dùng phần mềm, mới nhất trước (quyết định 144). `id` là số quyết định trong docs/KE_HOACH_TRIEN_KHAI.md.
+ * Làm tính năng mới thì thêm một mục ở đây: nút "Tạo thông báo cập nhật" tự lấy các mục chưa thông báo để soạn sẵn (test
+ * releaseNotes.node.test.ts báo lỗi khi quên).
+ */
+export interface ReleaseNote {
+  id: number
+  icon: string
+  title: string
+  items: string[]
+}
+
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  {
+    id: 152,
+    icon: '🚨',
+    title: 'Trao đổi nội bộ: người đang trực, nhóm cấp cứu',
+    items: [
+      'Nhắn người đang trực: chọn khoa là thấy ai đang trực, không cần nhớ tên.',
+      'Tin ưu tiên nhắn riêng chưa ai đọc thì tự chuyển cho người trực còn lại, rồi Trưởng khoa; người gửi thấy tin đã chuyển cho ai.',
+      'Gọi nhóm cấp cứu bằng một nút, khi quản trị đã lập nhóm. Vẫn gọi điện thoại theo quy trình.',
+    ],
+  },
+  {
+    id: 151,
+    icon: '📱',
+    title: 'Số trên biểu tượng iPhone',
+    items: ['Đọc hết tin Trao đổi nội bộ thì số trên biểu tượng phần mềm mất.', 'Mở phần mềm là máy tự lấy phần nhận thông báo bản mới, không cần tắt, bật lại.'],
+  },
+  {
+    id: 150,
+    icon: '🔔',
+    title: 'Trao đổi nội bộ: không sót tin',
+    items: [
+      'Mỗi tin mới đều báo lên điện thoại đã bật thông báo, kể cả khi còn tin chưa đọc.',
+      'Biểu tượng phần mềm ở màn hình chính hiện số tin chưa đọc.',
+    ],
+  },
+  {
+    id: 149,
+    icon: '🔐',
+    title: 'Kiểm soát tài khoản HIS',
+    items: ['Người được cấp quyền xem danh sách tài khoản HIS và quyền của từng tài khoản (chỉ xem), sau khi phòng CNTT cấu hình.'],
+  },
+  {
+    id: 148,
+    icon: '💬',
+    title: 'Chat đổi tên thành “Trao đổi nội bộ”',
+    items: ['Nút và cách dùng giữ nguyên, chỉ đổi tên. Trên điện thoại nút ghi là “Trao đổi”.'],
+  },
+  {
+    id: 147,
+    icon: '📋',
+    title: 'Phiếu nhận định ngoại trú: giới hạn kế thừa phiếu cũ',
+    items: [
+      'Phiếu mới chỉ điền sẵn theo phiếu lần trước còn trong số ngày bệnh viện đặt (mặc định 365). Dị ứng “Có” luôn được điền sẵn.',
+      'Bệnh nhi không điền sẵn chiều cao: đo lại mỗi lần khám.',
+    ],
+  },
+  {
+    id: 146,
+    icon: '📝',
+    title: 'Phiếu nhận định ngoại trú: chọn sẵn “Không”',
+    items: [
+      'Phiếu lập mới chọn sẵn “Không” ở các câu Có/Không. Vẫn phải hỏi người bệnh từng câu, câu nào có thì đổi thành “Có”.',
+      'Riêng câu Trạng thái tinh thần để trống, điều dưỡng tự chọn.',
+    ],
+  },
+  {
+    id: 145,
+    icon: '💬',
+    title: 'Trao đổi nội bộ',
+    items: [
+      'Nhắn tin riêng, theo nhóm hoặc theo khoa/phòng bằng nút Trao đổi nội bộ ở góc trên bên phải (khi bệnh viện đã bật).',
+      'Tin ưu tiên, câu trả lời nhanh, Không làm phiền; che thông tin trên hình trước khi gửi.',
+      'Không gửi tên, mã hay hình hồ sơ của người bệnh.',
+    ],
+  },
+  {
+    id: 144,
+    icon: '📢',
+    title: 'Thông báo toàn hệ thống',
+    items: [
+      'Phần mềm hiện hộp thông báo khi có cập nhật hoặc tin mới của bệnh viện.',
+      'Bấm "Đã hiểu" thì không hiện lại; bấm "Để sau" thì lần mở sau hiện lại.',
+    ],
+  },
+  {
+    id: 143,
+    icon: '📊',
+    title: 'Trang Tổng quan mới',
+    items: ['Trang Tổng quan gom số liệu của các chức năng vào một chỗ.', 'Mỗi người chỉ thấy phần của chức năng mình được cấp quyền.'],
+  },
+  {
+    id: 142,
+    icon: '📄',
+    title: 'Xuất PDF phiếu nhận định ngoại trú',
+    items: ['Xuất nhiều phiếu nhận định ngoại trú ra thư mục trên máy, như phiếu đồng thuận.'],
+  },
+  {
+    id: 141,
+    icon: '🖨️',
+    title: 'Bản in phiếu nhận định ngoại trú giống mẫu giấy',
+    items: ['Phần mềm tự xếp nhóm bệnh nhi hoặc người lớn theo số tháng tuổi và chỉ in phần của nhóm đó.'],
+  },
+]
+
+/** Mục chưa thông báo. Chưa thông báo cập nhật lần nào thì lấy 3 mục mới nhất. */
+export function newNotes(announcedThrough: number | null): readonly ReleaseNote[] {
+  return announcedThrough === null ? RELEASE_NOTES.slice(0, 3) : RELEASE_NOTES.filter((note) => note.id > announcedThrough)
+}
+
+/** Soạn sẵn thông báo cập nhật từ các mục đã chọn; người quản lý xem, sửa rồi mới đăng. */
+export function composeUpdate(notes: readonly ReleaseNote[], packageNumber: number | null): AnnouncementContent {
+  const blocks: AnnouncementBlock[] = [
+    { type: 'Paragraph', runs: [{ text: 'Phần mềm vừa được cập nhật. Những điểm mới:' }] },
+    ...notes.flatMap((note): AnnouncementBlock[] => [
+      { type: 'Heading', runs: [{ text: `${note.icon} ${note.title}`, color: 'Blue' }] },
+      ...note.items.map((text): AnnouncementBlock => ({ type: 'Bullet', runs: [{ text }] })),
+    ]),
+    {
+      type: 'Paragraph',
+      runs: [{ text: 'Chưa thấy tính năng mới? ' }, { text: 'Nhấn Ctrl+F5', bold: true }, { text: ' (điện thoại: đóng phần mềm rồi mở lại).' }],
+    },
+  ]
+  return { title: `Cập nhật phần mềm${packageNumber === null ? '' : ` – gói ${packageNumber}`}`, icon: '🚀', theme: 'blue', blocks }
+}

@@ -17,7 +17,7 @@ namespace Consent.Application.Tests;
 /// Kiosk người bệnh tự làm phiếu (quyết định 24): nhận diện an toàn (ngày sinh phải khớp, sai 5 lần khóa 5 phút), nộp và ký
 /// một lần cho cả bộ, tài khoản kiosk quyền tối thiểu, nhân viên được nhắc đối chiếu.
 /// </summary>
-public sealed class KioskServiceTests
+public sealed partial class KioskServiceTests
 {
     private const string Statement = "Tôi đã nghe, hiểu và đồng ý";
 
@@ -89,11 +89,15 @@ public sealed class KioskServiceTests
             new(identity, phone, Answers(), Statement, SignaturePng);
     }
 
-    private static async Task<Kiosk> NewKiosk(bool configure = true)
+    /// <summary>
+    /// Kiosk của Khoa Khám bệnh với ba mẫu BM02, TTNB, TUVAN; <paramref name="adjustTtnb"/> chỉnh định nghĩa mẫu TTNB cho kịch
+    /// bản test (ví dụ bỏ ô lời xác nhận).
+    /// </summary>
+    private static async Task<Kiosk> NewKiosk(bool configure = true, Action<JsonObject>? adjustTtnb = null)
     {
         var s = ConsentScenario.Create();
         var bm02 = s.AddHospitalTemplate("QT-KNGT-BM02");
-        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU");
+        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU", adjustTtnb);
         var tuvan = s.AddHospitalTemplate("TUVAN-CONGTT");
         if (configure)
         {
@@ -246,6 +250,30 @@ public sealed class KioskServiceTests
         var cleared = await settings.UpdateAsync(new([]), CancellationToken.None);
         Assert.Empty(cleared.Value.Templates);
         Assert.DoesNotContain(k.Store.SystemSettings, s => s.Key == Domain.Settings.SettingKeys.KioskTemplateCodes);
+    }
+
+    /// <summary>Quyết định 108: số giây quét chưa được thì hiện nút chụp ảnh mã QR, quản trị đổi được (0–60, mặc định 8).</summary>
+    [Fact]
+    public async Task Settings_PhotoAfterSeconds_DefaultsTo8_IsSaved_AndReachesTheKiosk()
+    {
+        var k = await NewKiosk();
+        var settings = k.S.Ctx.CreateKioskSettingsService();
+        Assert.Equal(8, (await settings.GetAsync(CancellationToken.None)).PhotoAfterSeconds);
+        Assert.Equal(8, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        var codes = (await settings.GetAsync(CancellationToken.None)).Templates.Select(t => t.Id).ToList();
+        var saved = await settings.UpdateAsync(new(codes, 3), CancellationToken.None);
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal(3, saved.Value.PhotoAfterSeconds);
+        Assert.Equal(3, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        // Bỏ trống thì giữ nguyên; ngoài 0–60 thì từ chối.
+        Assert.Equal(3, (await settings.UpdateAsync(new(codes), CancellationToken.None)).Value.PhotoAfterSeconds);
+        var tooLong = await settings.UpdateAsync(new(codes, 61), CancellationToken.None);
+        Assert.Equal(ErrorType.Validation, tooLong.Error?.Type);
+        Assert.True(tooLong.Error!.FieldErrors!.ContainsKey("photoAfterSeconds"));
+        Assert.False((await settings.UpdateAsync(new(codes, -1), CancellationToken.None)).IsSuccess);
+        Assert.Equal(0, (await settings.UpdateAsync(new(codes, 0), CancellationToken.None)).Value.PhotoAfterSeconds);
     }
 
     [Fact]
