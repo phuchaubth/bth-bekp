@@ -2100,6 +2100,13 @@ Có migration `AddUserAvatarCode`: thêm cột `AvatarCode` cho phép trống �
 - **Kiểm tra ở UAT:** chọn hình bằng một tài khoản, đăng nhập tài khoản khác mở Trao đổi nội bộ thì thấy hình đó.
 - **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.76. Giao diện theo dịp lễ (quyết định 159)
+
+Không migration. **Mặc định tắt**: bật ở **Quản trị → Cấu hình hệ thống → Giao diện theo dịp lễ, kỷ niệm**, nhập ngày thành lập bệnh viện nếu muốn có dịp kỷ niệm. Ngày tính theo giờ của máy chủ đổi sang UTC+7. Bảng âm lịch có đến năm 2050.
+
+- **Kiểm tra ở UAT:** bấm **Xem thử** từng dịp (chỉ đổi trên máy đang mở), rồi bật và lưu.
+- **Quay về giao diện thường:** tắt công tắc rồi lưu; máy đang mở đổi lại trong vòng 30 phút hoặc khi tải lại trang.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

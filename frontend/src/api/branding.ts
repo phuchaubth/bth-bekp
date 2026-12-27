@@ -55,7 +55,39 @@ export function fetchLogo(signal?: AbortSignal): Promise<BrandLogo | null> {
   return fetchImageInfo(LOGO, signal)
 }
 
-export const brandingKeys = { signatureFrame: ['branding', 'signature-frame'] as const, logo: ['branding', 'logo'] as const }
+/** Dịp lễ, kỷ niệm đang diễn ra (quyết định 159); `code` null là giao diện thường. */
+export interface FestiveNow {
+  code: string | null
+  /** Số năm, chỉ có với dịp kỷ niệm thành lập bệnh viện. */
+  years: number | null
+}
+
+/** Không tải được thì dùng giao diện thường, không bao giờ chặn việc đang làm. */
+async function fetchFestive(signal?: AbortSignal): Promise<FestiveNow> {
+  try {
+    const response = await fetch('/api/v1/branding/festive', { signal, headers: { Accept: 'application/json' } })
+    return response.ok ? ((await response.json()) as FestiveNow) : { code: null, years: null }
+  } catch {
+    return { code: null, years: null }
+  }
+}
+
+export const brandingKeys = {
+  signatureFrame: ['branding', 'signature-frame'] as const,
+  logo: ['branding', 'logo'] as const,
+  festive: ['branding', 'festive'] as const,
+}
+
+/** Hỏi lại mỗi 30 phút: máy mở qua đêm tự đổi khi vào dịp hoặc hết dịp. */
+export function useFestiveNow() {
+  return useQuery({
+    queryKey: brandingKeys.festive,
+    queryFn: ({ signal }) => fetchFestive(signal),
+    staleTime: 5 * 60_000,
+    refetchInterval: 30 * 60_000,
+    retry: false,
+  })
+}
 
 export function useLogo() {
   return useQuery({

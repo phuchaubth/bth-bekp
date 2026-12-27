@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 159,
+    icon: '🎉',
+    title: 'Giao diện theo dịp lễ, kỷ niệm',
+    items: [
+      'Đến Tết, Giáng sinh, Ngày Thầy thuốc, kỷ niệm thành lập bệnh viện… menu, trang Tổng quan và trang đăng nhập tự đổi màu, thêm hình.',
+      'Quản trị bật, chọn dịp và xem thử ở Cấu hình hệ thống. Màn hình ký, kiosk và màu cảnh báo không đổi.',
+    ],
+  },
+  {
     id: 158,
     icon: '💜',
     title: 'Nút Trao đổi nội bộ dễ thấy hơn',

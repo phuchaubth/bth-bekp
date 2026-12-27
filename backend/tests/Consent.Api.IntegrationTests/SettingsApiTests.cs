@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.SqlClient;
@@ -47,7 +49,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.True(invalid.GetProperty("errors").TryGetProperty("name", out _));
         Assert.Equal(HttpStatusCode.OK, savedStatus);
         Assert.Equal("BỆNH VIỆN GIẢ LẬP SPRINT 6", saved.GetProperty("hospital").GetProperty("name").GetString());
-        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, saved.GetProperty("hospital").GetProperty("updatedAtUtc").ValueKind);
+        Assert.NotEqual(JsonValueKind.Null, saved.GetProperty("hospital").GetProperty("updatedAtUtc").ValueKind);
 
         // Bản xem trước PDF của một phiếu mới dùng tên vừa lưu.
         var (_, patients) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/patients?keyword=001085000001", nurse);
@@ -151,6 +153,35 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FestiveTheme_IsOffByDefault_OnlyAdministratorsChangeIt_LoginPageReadsIt()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+        using var anonymous = _factory.CreateHttpsClient();
+
+        var before = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/branding/festive");
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/festive", nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", nurse, new { enabled = true });
+        // Ngày thành lập giả lập: đúng hôm nay của 20 năm trước, nên dịp kỷ niệm đang diễn ra dù test chạy ngày nào.
+        var founded = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddYears(-20).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var (onStatus, on) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = true, foundingDate = founded });
+        var after = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/branding/festive");
+        var (badStatus, _) = await _client.SendJsonAsync(
+            HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = true, occasions = new[] { new { code = "la", enabled = true, daysBefore = 1, daysAfter = 1 } } });
+        var (offStatus, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = false });
+
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("code").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.OK, onStatus);
+        Assert.Equal(12, on.GetProperty("occasions").GetArrayLength());
+        Assert.Equal("thanh-lap", after.GetProperty("code").GetString());
+        Assert.Equal(20, after.GetProperty("years").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, badStatus);
+        Assert.Equal(HttpStatusCode.OK, offStatus);
+    }
+
+    [Fact]
     public async Task Logo_IsManagedByAdministrators_ServedAsImage_AndPrintedOnPdfs()
     {
         var admin = await _client.LoginAsAdministratorAsync();
@@ -213,7 +244,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         var (deletedStatus, deleted) = await _client.SendJsonAsync(HttpMethod.Delete, "/api/v1/settings/logo", admin);
         Assert.Equal(HttpStatusCode.OK, deletedStatus);
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, deleted.GetProperty("logo").ValueKind);
+        Assert.Equal(JsonValueKind.Null, deleted.GetProperty("logo").ValueKind);
         using var missing = new HttpRequestMessage(HttpMethod.Get, "/api/v1/settings/logo");
         missing.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(missing)).StatusCode);
@@ -239,7 +270,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, nurseStatus);
         Assert.Equal(HttpStatusCode.OK, savedStatus);
         Assert.Equal(64, saved.GetProperty("signatureFrame").GetProperty("width").GetInt32());
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, saved.GetProperty("logo").ValueKind);
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("logo").ValueKind);
 
         // Điện thoại đang ở chế độ ký và kiosk tải được khung mà không cần đăng nhập.
         using (var info = await anonymous.GetAsync("/api/v1/branding/signature-frame"))
@@ -259,7 +290,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         var (deletedStatus, deleted) = await _client.SendJsonAsync(HttpMethod.Delete, "/api/v1/settings/signature-frame", admin);
         Assert.Equal(HttpStatusCode.OK, deletedStatus);
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, deleted.GetProperty("signatureFrame").ValueKind);
+        Assert.Equal(JsonValueKind.Null, deleted.GetProperty("signatureFrame").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/branding/signature-frame/image")).StatusCode);
     }
 

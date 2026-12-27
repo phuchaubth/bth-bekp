@@ -15,6 +15,7 @@ import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../../auth/permissi
 import { AnnouncementPopup } from '../../features/announcements/AnnouncementPopup'
 import { ChatLauncher } from '../../features/chat/ChatLauncher'
 import { CriticalAlertBanner } from '../../features/critical/CriticalAlertBanner'
+import { useFestive } from '../../features/festive/festivePreview'
 import { BrandMark } from './BrandMark'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { NewVersionBanner } from './NewVersionBanner'
@@ -133,6 +134,7 @@ export function AppLayout() {
         : undefined,
     [meetingCounts, dutyCounts, overtimePending, remotePending, docSummary],
   )
+  const sidebarBg = useFestive()?.theme.sidebar ?? SIDEBAR_BG
   const trail = navTrail(visibleItems, pathname)
 
   const onNavigate = (path: string) => {
@@ -144,7 +146,7 @@ export function AppLayout() {
     <Layout hasSider={isDesktop} style={{ minHeight: '100vh' }}>
       {isDesktop && (
         // Cột tối kéo hết chiều cao trang (cả khi trang dài, khi in); menu bên trong bám màn hình khi cuộn.
-        <Sider width={SIDER_WIDTH} collapsedWidth={SIDER_COLLAPSED_WIDTH} collapsible collapsed={collapsed} trigger={null}>
+        <Sider width={SIDER_WIDTH} collapsedWidth={SIDER_COLLAPSED_WIDTH} collapsible collapsed={collapsed} trigger={null} style={{ background: sidebarBg }}>
           <div style={{ position: 'sticky', top: 0, height: '100vh' }}>
             <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} badges={badges} />
           </div>
@@ -157,7 +159,7 @@ export function AppLayout() {
           onClose={() => setDrawerOpen(false)}
           size={280}
           closable={false}
-          styles={{ body: { padding: 0, background: SIDEBAR_BG } }}
+          styles={{ body: { padding: 0, background: sidebarBg } }}
         >
           <Sidebar items={visibleItems} pathname={pathname} onNavigate={onNavigate} onClose={() => setDrawerOpen(false)} badges={badges} />
         </Drawer>

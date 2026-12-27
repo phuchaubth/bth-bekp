@@ -10,6 +10,7 @@ import { Permissions } from '../../auth/permissions'
 import { BarChart } from '../../components/BarChart'
 import { formatDateTime } from '../../utils/format'
 import { FormStatusTag } from '../consents/FormStatusTag'
+import { FestiveBanner } from '../festive/FestiveDecor'
 import { InspectionReminder } from '../equipment/InspectionReminder'
 import { MeetingReminder } from '../meetings/MeetingReminder'
 import { ModuleOverview } from './ModuleOverview'
@@ -37,6 +38,7 @@ export function DashboardPage() {
 
   return (
     <Flex vertical gap={16}>
+      <FestiveBanner />
       <div>
         <Typography.Title level={3} style={{ margin: 0 }}>
           Tổng quan

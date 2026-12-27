@@ -21,6 +21,7 @@ public sealed class SettingsController(
     DictationSettingsService dictationSettings,
     AssessmentSettingsService assessmentSettings,
     ChatSettingsService chatSettings,
+    FestiveThemeService festiveThemes,
     FormInheritanceService formInheritance,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
@@ -128,6 +129,16 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateChat(UpdateChatSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await chatSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Giao diện theo dịp lễ, kỷ niệm (quyết định 159): bật/tắt, từng dịp và số ngày trước/sau, ngày thành lập bệnh viện.</summary>
+    [HttpGet("festive")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<FestiveSettingsDto> GetFestive(CancellationToken cancellationToken) => festiveThemes.GetAsync(cancellationToken);
+
+    [HttpPut("festive")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateFestive(UpdateFestiveSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await festiveThemes.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Các mẫu người bệnh tự làm trên kiosk (quyết định 24), theo thứ tự làm.</summary>
     [HttpGet("kiosk")]

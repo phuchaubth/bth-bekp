@@ -1,0 +1,67 @@
+/* Giao diện theo dịp lễ (quyết định 159). Hình trang trí không nhận bấm, không che nội dung. */
+.festive-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  color: #ffffff;
+}
+
+.festive-banner strong {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.festive-art {
+  flex: none;
+  display: block;
+}
+
+.festive-line {
+  display: flex;
+  justify-content: space-around;
+  overflow: hidden;
+  height: 24px;
+  pointer-events: none;
+}
+
+.festive-fall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.festive-fall > svg {
+  position: absolute;
+  top: -48px;
+  opacity: 0.85;
+  animation: festive-fall linear infinite;
+}
+
+@keyframes festive-fall {
+  to {
+    transform: translate(40px, calc(100vh + 96px)) rotate(320deg);
+  }
+}
+
+/* Máy đặt giảm chuyển động: hình đứng yên rải trên nền. */
+@media (prefers-reduced-motion: reduce) {
+  .festive-fall > svg {
+    animation: none;
+    top: var(--festive-rest);
+  }
+}
+
+@media print {
+  .festive-banner {
+    display: none;
+  }
+}

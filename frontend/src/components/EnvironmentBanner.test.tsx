@@ -62,7 +62,7 @@ describe('Dải báo môi trường kiểm thử', () => {
     // Chỉ còn dữ liệu không thuộc phiên nào: nhãn môi trường, logo (quyết định 61), và trạng thái bảo trì trang đăng nhập vừa
     // hỏi (quyết định 53).
     const keys = queryClient.getQueryCache().getAll().map((query) => query.queryKey.join('/'))
-    expect(keys.sort()).toEqual(['branding/logo', 'environment', 'maintenance/status'])
+    expect(keys.sort()).toEqual(['branding/festive', 'branding/logo', 'environment', 'maintenance/status'])
     expect(calls.filter((call) => call.path === '/api/v1/environment')).toHaveLength(1)
   })
 

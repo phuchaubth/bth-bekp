@@ -58,6 +58,7 @@ export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
   dictation: ['settings', 'dictation'] as const,
+  festive: ['settings', 'festive'] as const,
   assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
   networkAccess: ['settings', 'network-access'] as const,
@@ -137,6 +138,41 @@ export const dictationSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<DictationSettings>('/api/v1/settings/dictation', { signal }),
   update: (enabled: boolean) =>
     apiRequest<DictationSettings>('/api/v1/settings/dictation', { method: 'PUT', body: { enabled } }),
+}
+
+export interface FestiveOccasion {
+  code: string
+  name: string
+  enabled: boolean
+  daysBefore: number
+  daysAfter: number
+  /** Ngày chính và khoảng ngày của lần đang hoặc sắp tới; null khi chưa đặt ngày thành lập. */
+  date: string | null
+  from: string | null
+  to: string | null
+}
+
+/** Giao diện theo dịp lễ, kỷ niệm (quyết định 159; mặc định tắt). */
+export interface FestiveSettings {
+  enabled: boolean
+  foundingDate: string | null
+  occasions: FestiveOccasion[]
+  updatedAtUtc: string | null
+}
+
+export interface FestiveSettingsInput {
+  enabled: boolean
+  foundingDate: string | null
+  occasions: Pick<FestiveOccasion, 'code' | 'enabled' | 'daysBefore' | 'daysAfter'>[]
+}
+
+export const festiveSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<FestiveSettings>('/api/v1/settings/festive', { signal }),
+  update: (body: FestiveSettingsInput) => apiRequest<FestiveSettings>('/api/v1/settings/festive', { method: 'PUT', body }),
+}
+
+export function useFestiveSettings() {
+  return useQuery({ queryKey: settingsKeys.festive, queryFn: ({ signal }) => festiveSettingsApi.get(signal) })
 }
 
 export function useDictationSettings() {

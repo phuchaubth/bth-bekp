@@ -11,6 +11,9 @@ import { useAuth } from '../auth/authContext'
 import { BrandMark } from '../components/layout/BrandMark'
 import { FullPageSpinner } from '../auth/guards'
 import { RemoteAccessRequestModal } from './RemoteAccessRequestModal'
+import { FestiveFall } from '../features/festive/FestiveDecor'
+import { useFestive } from '../features/festive/festivePreview'
+import { festiveBackground } from '../features/festive/festiveThemes'
 import { safeRedirectPath } from '../auth/paths'
 import { errorMessage } from '../utils/formErrors'
 
@@ -30,6 +33,7 @@ export function LoginPage() {
   const { notice } = useMaintenanceState()
   // Ngoài mạng bệnh viện (quyết định 80): lý do phiên vừa đóng hoặc lần đăng nhập vừa bị từ chối.
   const outsideNotice = useNetworkAccessNotice()
+  const festive = useFestive()
   const [form] = Form.useForm<LoginValues>()
   const [requesting, setRequesting] = useState(false)
 
@@ -60,9 +64,15 @@ export function LoginPage() {
       align="center"
       justify="center"
       // Cùng màu xanh ngọc của giao diện chính (nền đậm dần về màu chủ đạo).
-      style={{ minHeight: '100vh', padding: 16, background: `linear-gradient(135deg, #073b37 0%, ${BRAND} 100%)` }}
+      style={{
+        position: 'relative',
+        minHeight: '100vh',
+        padding: 16,
+        background: festive ? festiveBackground(festive.theme) : `linear-gradient(135deg, #073b37 0%, ${BRAND} 100%)`,
+      }}
     >
-      <Card style={{ width: '100%', maxWidth: 400 }}>
+      {festive && <FestiveFall theme={festive.theme} />}
+      <Card style={{ position: 'relative', width: '100%', maxWidth: 400 }}>
         <Flex vertical align="center" gap={4} style={{ marginBottom: 24 }}>
           <BrandMark size={48} />
           <Typography.Title level={3} style={{ margin: '8px 0 0', textAlign: 'center' }}>
@@ -75,6 +85,11 @@ export function LoginPage() {
           <Typography.Text strong style={{ textAlign: 'center', fontSize: 12, letterSpacing: 0.3, textTransform: 'uppercase', color: BRAND }}>
             {APP_TAGLINE}
           </Typography.Text>
+          {festive && (
+            <Typography.Text strong style={{ marginTop: 12, textAlign: 'center', color: festive.theme.sidebar }}>
+              {festive.greeting}
+            </Typography.Text>
+          )}
           <Typography.Text type="secondary" style={{ marginTop: 12 }}>
             Đăng nhập bằng tài khoản được cấp
           </Typography.Text>

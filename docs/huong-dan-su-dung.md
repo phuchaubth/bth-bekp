@@ -1591,6 +1591,17 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 **Tự báo kết quả nguy cấp** (quyết định 156), cùng thẻ này, **mặc định tắt**. Đặt số phút chờ giữa các bước (mặc định 3), giờ hành chánh (mặc định 07:00–17:00), và **tên lịch trực lãnh đạo**: ghi đúng tên lịch trực toàn viện mà Phòng KHTH lập và duyệt hằng tháng. Tháng nào chưa duyệt lịch này thì ngoài giờ không có lãnh đạo để báo, chỉ còn khoa cận lâm sàng được nhắc gọi điện.
 
+**Giao diện theo dịp lễ, kỷ niệm** (quyết định 159), **mặc định tắt**. Bật thì đến dịp, menu bên trái, trang Tổng quan và trang đăng nhập tự đổi màu, thêm hình và lời chào; hết dịp tự về như thường. Màn hình ký, kiosk, phiếu in và màu cảnh báo không đổi.
+
+- **Ngày thành lập bệnh viện:** nhập thì có dịp kỷ niệm thành lập, lời chào ghi số năm.
+- **Từng dịp:** bật hoặc tắt; **Trước**, **Sau** là số ngày đổi giao diện trước và sau ngày chính (0 đến 30). Tết Nguyên đán, Trung thu tự tính theo âm lịch.
+- **Xem thử:** chỉ đổi trên máy đang mở; bấm **Thôi xem thử** hoặc tải lại trang là hết.
+- Sửa xong bấm **Lưu giao diện dịp lễ**. Máy khác đổi trong vòng 30 phút, hoặc ngay khi tải lại trang.
+
+![Giao diện theo dịp lễ](huong-dan-su-dung/giao-dien-dip-le.png)
+
+*Hình 8.8b. Đang xem thử Tết Nguyên đán (dữ liệu giả lập).*
+
 **Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 
 - Công tắc chỉ bật được khi phòng CNTT đã cấu hình kết nối hệ thống thông tin người bệnh. Chưa cấu hình thì công tắc bị mờ và có khung thông báo.

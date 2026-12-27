@@ -137,6 +137,15 @@ public static class SettingKeys
     /// <summary>Tên lịch trực toàn viện của trực lãnh đạo: ngoài giờ thì bước cuối báo người trực trên lịch này; chưa đặt là "Trực lãnh đạo".</summary>
     public const string ChatLeaderRoster = "Chat.LeaderRoster";
 
+    /// <summary>Giao diện theo dịp lễ (quyết định 159): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
+    public const string FestiveEnabled = "Festive.Enabled";
+
+    /// <summary>Từng dịp: <c>mã:bật (1/0):số ngày trước:số ngày sau</c>, nối bằng dấu phẩy; dịp không có trong danh sách theo mặc định.</summary>
+    public const string FestiveOccasions = "Festive.Occasions";
+
+    /// <summary>Ngày thành lập bệnh viện, dạng <c>yyyy-MM-dd</c>; chưa đặt hoặc <c>-</c> là chưa có dịp kỷ niệm thành lập.</summary>
+    public const string FestiveFoundingDate = "Festive.FoundingDate";
+
     /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
@@ -261,6 +270,7 @@ public static class SettingKeys
                 DictationEnabled, AssessmentPediatricMonths, AssessmentInheritanceDays, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
                 ChatDayShiftStart, ChatNightShiftStart, ChatEscalateMinutes,
                 ChatCriticalEnabled, ChatCriticalMinutes, ChatOfficeStart, ChatOfficeEnd, ChatLeaderRoster,
+                FestiveEnabled, FestiveOccasions, FestiveFoundingDate,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

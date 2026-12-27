@@ -361,6 +361,8 @@ internal sealed class AppTestContext
     public EncounterSettingsService CreateEncounterSettingsService() => new(
         new InMemorySystemSettingRepository(Store), EncounterSource, Store, Clock);
 
+    public FestiveThemeService CreateFestiveThemeService() => new(new InMemorySystemSettingRepository(Store), Store, Clock);
+
     public DictationSettingsService CreateDictationSettingsService() => new(new InMemorySystemSettingRepository(Store), Store, Clock);
 
     public StubDailyStatisticsSource DailyStatistics { get; } = new();

@@ -1,5 +1,5 @@
 import { CloseOutlined, ExperimentOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons'
-import { Badge, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
+import { Badge, Button, ConfigProvider, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
@@ -9,6 +9,9 @@ import { APP_NAME, APP_TAGLINE } from '../../app/product'
 import { SIDEBAR_BG } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS, isSampleUnitAccount } from '../../auth/permissions'
+import { FestiveLine } from '../../features/festive/FestiveDecor'
+import { useFestive } from '../../features/festive/festivePreview'
+import type { FestiveTheme } from '../../features/festive/festiveThemes'
 import { PersonAvatar } from '../PersonAvatar'
 import { departmentSummary } from './accountLabels'
 import { BrandMark } from './BrandMark'
@@ -16,6 +19,16 @@ import { BrandMark } from './BrandMark'
 /** Chữ phụ trên nền xanh đậm: đạt 7:1. */
 const ON_DARK_SECONDARY = '#9fb3c8'
 const ON_DARK_DIVIDER = '1px solid #1f3b5c'
+/** Trên nền màu dịp lễ (quyết định 159). */
+const FESTIVE_DIVIDER = '1px solid rgba(255, 255, 255, 0.18)'
+
+const festiveMenu = (theme: FestiveTheme) => ({
+  darkItemBg: theme.sidebar,
+  darkPopupBg: theme.sidebar,
+  darkSubMenuItemBg: theme.sidebarDeep,
+  darkItemHoverBg: theme.selected,
+  darkItemSelectedBg: theme.selected,
+})
 
 type MenuItem = NonNullable<MenuProps['items']>[number]
 
@@ -125,10 +138,12 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
     },
   }
 
+  const festive = useFestive()?.theme
+  const divider = festive ? FESTIVE_DIVIDER : ON_DARK_DIVIDER
   const avatar = <PersonAvatar userId={user?.id} name={user?.fullName} background="#24476f" />
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: SIDEBAR_BG }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: festive?.sidebar ?? SIDEBAR_BG }}>
       <div
         style={{
           display: 'flex',
@@ -137,7 +152,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
           gap: 4,
           minHeight: 64,
           padding: collapsed ? '10px 0' : '10px 8px 10px 16px',
-          borderBottom: ON_DARK_DIVIDER,
+          borderBottom: divider,
         }}
       >
         <Link
@@ -170,17 +185,21 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
         aria-label="Điều hướng chính"
         style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '8px 0 12px', scrollbarColor: '#2c4a6b transparent' }}
       >
-        <Menu
-          mode="inline"
-          theme="dark"
-          selectedKeys={[selectedNavKey(items, pathname)]}
-          openKeys={collapsed ? popupKeys : openKeys}
-          onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ pathname, keys }))}
-          items={toMenuItems(items, collapsed, badges)}
-          onClick={({ key }) => onNavigate(key)}
-          style={{ borderInlineEnd: 0 }}
-        />
+        {/* Quyết định 159: dịp lễ đổi màu menu; ngoài dịp thì theo giao diện chung. */}
+        <ConfigProvider theme={festive && { components: { Menu: festiveMenu(festive) } }}>
+          <Menu
+            mode="inline"
+            theme="dark"
+            selectedKeys={[selectedNavKey(items, pathname)]}
+            openKeys={collapsed ? popupKeys : openKeys}
+            onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ pathname, keys }))}
+            items={toMenuItems(items, collapsed, badges)}
+            onClick={({ key }) => onNavigate(key)}
+            style={{ borderInlineEnd: 0 }}
+          />
+        </ConfigProvider>
       </nav>
+      <FestiveLine collapsed={collapsed} />
       <div
         style={{
           display: 'flex',
@@ -188,7 +207,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
           alignItems: 'center',
           gap: 4,
           padding: collapsed ? '10px 0 12px' : '10px 8px 12px',
-          borderTop: ON_DARK_DIVIDER,
+          borderTop: divider,
         }}
       >
         <Dropdown menu={accountMenu} trigger={['click']} placement="topLeft">
