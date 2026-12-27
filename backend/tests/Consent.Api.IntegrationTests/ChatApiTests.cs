@@ -2,8 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Consent.Api.Infrastructure;
 using Consent.Api.IntegrationTests.Infrastructure;
+using Consent.Application.Abstractions;
 using Consent.Application.Chat;
 using Consent.Domain.Attendance;
+using Consent.Domain.Identity;
 using Consent.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -642,6 +644,225 @@ public sealed class ChatApiTests(SqlServerFixture sql) : IAsyncLifetime
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, bad)).Status);
         }
+    }
+
+    /// <summary>Như <see cref="AfterAsync"/>, cho tiến trình báo kết quả nguy cấp.</summary>
+    private async Task CriticalAfterAsync(int minutes)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+             UPDATE dbo.CriticalNotifications SET RecordedAtUtc = DATEADD(minute, -{minutes}, RecordedAtUtc);
+             UPDATE dbo.CriticalEscalations SET AtUtc = DATEADD(minute, -{minutes}, AtUtc), RemindedAtUtc = DATEADD(minute, -{minutes}, RemindedAtUtc);
+             """);
+        await scope.ServiceProvider.GetRequiredService<CriticalChatAlerts>().RunAsync(CancellationToken.None);
+    }
+
+    /// <summary>Tin tự gửi mà người này đang thấy trong các cuộc trò chuyện: chữ, có ưu tiên không, trạng thái.</summary>
+    private async Task<List<(string Text, bool Priority, string? State)>> CriticalSeenAsync(string token)
+    {
+        var seen = new List<(string, bool, string?)>();
+        foreach (var conversation in (await OkAsync(HttpMethod.Get, $"{Base}/conversations", token)).EnumerateArray())
+        {
+            foreach (var m in (await ThreadAsync(token, conversation.GetProperty("id").GetGuid())).GetProperty("messages").EnumerateArray())
+            {
+                if (m.GetProperty("critical") is { ValueKind: JsonValueKind.Object } critical)
+                {
+                    seen.Add((m.GetProperty("text").GetString()!, m.GetProperty("priority").GetBoolean(), critical.GetProperty("state").GetString()));
+                }
+            }
+        }
+
+        return seen;
+    }
+
+    [Fact]
+    public async Task CriticalResult_GoesToTheWard_MovesOnUntilConfirmed_NeverShowsThePatient()
+    {
+        const string Critical = "/api/v1/critical-results";
+        const string Patient = "Người Bệnh Giả Lập";
+        var lab = await TokenAsync("ktv.demo");
+        var head = await TokenAsync("truongkhoa.demo");
+        var director = await TokenAsync("lanhdao.demo");
+        Guid sending, receiving;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+            (sending, receiving) = ((await db.Departments.SingleAsync(d => d.Code == "HSH")).Id, (await db.Departments.SingleAsync(d => d.Code == "NOI")).Id);
+            // Hôm nay là ngày lễ: lúc nào chạy test cũng là ngoài giờ hành chánh. Trực lãnh đạo 24 giờ hôm qua và hôm nay.
+            var now = DateTimeOffset.UtcNow;
+            var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+            db.AttendanceHolidays.AddRange(new[] { today, today.AddDays(1) }.Select(d => AttendanceHoliday.Create(d, "Ngày lễ (giả lập)", now)));
+            var leader = (await db.Users.SingleAsync(u => u.UserName == "lanhdao.demo")).Id;
+            var actor = new AttendanceActor(leader, "Người lập (giả lập)");
+            foreach (var month in new[] { today.AddDays(-1), today }.GroupBy(d => (d.Year, d.Month)))
+            {
+                var roster = DutyRoster.CreateHospitalWide("TRỰC LÃNH ĐẠO", month.Key.Year, month.Key.Month, now);
+                roster.AddMember(leader, now);
+                foreach (var day in month)
+                {
+                    roster.SetEntry(leader, day, "T", actor, now);
+                }
+
+                roster.Approve(actor, now);
+                db.DutyRosters.Add(roster);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await RosterAsync("dieuduong.demo");
+        var test = (await OkAsync(HttpMethod.Get, $"{Critical}/tests", lab)).EnumerateArray().First(t => !t.GetProperty("textResult").GetBoolean());
+        async Task<Guid> ReportAsync()
+        {
+            var at = DateTimeOffset.UtcNow.AddMinutes(-1);
+            return (await OkAsync(HttpMethod.Post, Critical, lab, new
+            {
+                sendingDepartmentId = sending,
+                testId = test.GetProperty("id").GetGuid(),
+                patient = new { code = "NB-GL-0156", fullName = Patient, dateOfBirth = "1960-01-02", gender = "Female", address = "Ấp Mẫu (giả lập)", source = "Manual" },
+                value = "6,9",
+                unit = "mmol/L",
+                orderDate = at.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                resultAtUtc = at,
+                urgent = false,
+                notification = new { receivingDepartmentId = receiving, method = "App" },
+            })).GetProperty("id").GetGuid();
+        }
+
+        // Mặc định tắt: không gửi gì.
+        var ignored = await ReportAsync();
+        await CriticalAfterAsync(0);
+        Assert.Empty(await CriticalSeenAsync(_nurse));
+        await OkAsync(HttpMethod.Post, $"{Critical}/{ignored}/acknowledge", _nurse);
+
+        object Settings(object? minutes = null) => new { enabled = true, retentionDays = 90, escalateMinutes = 1, criticalEnabled = true, criticalMinutes = minutes ?? 3 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await FailAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, Settings(0))).Status);
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, Settings());
+        // Trang cấu hình bản cũ không gửi các mục mới thì không làm tắt.
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, new { enabled = true, retentionDays = 90, escalateMinutes = 1 });
+        Assert.True((await OkAsync(HttpMethod.Get, "/api/v1/settings/chat", _admin)).GetProperty("criticalEnabled").GetBoolean());
+
+        // Vừa báo: nhóm khoa nhận có tin ngay, chỉ một tin dù chạy lại; chưa nhắn riêng ai.
+        var id = await ReportAsync();
+        await CriticalAfterAsync(0);
+        await CriticalAfterAsync(2);
+        Assert.Equal(("Waiting", true), Assert.Single(await CriticalSeenAsync(_doctor)) is var first ? (first.State, first.Priority) : default);
+        Assert.Single(await CriticalSeenAsync(_nurse));
+
+        // Đọc tin mà chưa xác nhận thì vẫn chuyển: người đang trực, rồi Trưởng khoa. Tin tự gửi không bị tự chuyển lần nữa như tin thường.
+        await CriticalAfterAsync(2);
+        await AfterAsync(3);
+        Assert.Equal((2, 1, 1), ((await CriticalSeenAsync(_nurse)).Count, (await CriticalSeenAsync(_doctor)).Count, (await CriticalSeenAsync(head)).Count));
+        await CriticalAfterAsync(4);
+        Assert.Equal((2, 0), ((await CriticalSeenAsync(head)).Count, (await CriticalSeenAsync(director)).Count));
+
+        // Hết Trưởng khoa: ngoài giờ thì trực lãnh đạo, và nhóm khoa cận lâm sàng được nhắc gọi điện. Sau đó chỉ nhắc, không thêm tin.
+        await CriticalAfterAsync(4);
+        await CriticalAfterAsync(4);
+        await CriticalAfterAsync(4);
+        Assert.Contains("chỉ đạo", Assert.Single(await CriticalSeenAsync(director)).Text, StringComparison.Ordinal);
+        Assert.Contains((await CriticalSeenAsync(lab)), m => m.Text.Contains("GỌI ĐIỆN NGAY", StringComparison.Ordinal) && m.Text.Contains("Lãnh đạo Demo", StringComparison.Ordinal));
+        var steps = (await OkAsync(HttpMethod.Get, $"{Critical}/{id}", lab)).GetProperty("notifications")[0].GetProperty("escalations").EnumerateArray()
+            .Select(e => $"{e.GetProperty("step").GetString()}:{e.GetProperty("recipients").GetString()}");
+        Assert.Equal(["Department:", "OnDuty:Điều dưỡng Demo", "Head:Trưởng khoa Demo", "Leadership:Lãnh đạo Demo"], steps);
+
+        // Không thu hồi được; không tin nào có tên, mã người bệnh, giá trị.
+        var labThread = (await OkAsync(HttpMethod.Get, $"{Base}/conversations", lab)).EnumerateArray().First(c => c.GetProperty("kind").GetString() == "Direct").GetProperty("id").GetGuid();
+        var own = (await ThreadAsync(lab, labThread)).GetProperty("messages")[0].GetProperty("id").GetGuid();
+        Assert.Equal("chat.critical_message", (await FailAsync(HttpMethod.Post, $"{Base}/conversations/{labThread}/messages/{own}/recall", lab)).Code);
+        foreach (var token in new[] { _nurse, head, director, lab })
+        {
+            Assert.All(await CriticalSeenAsync(token), m =>
+            {
+                Assert.DoesNotContain(Patient, m.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("0156", m.Text, StringComparison.Ordinal);
+                Assert.DoesNotContain("6,9", m.Text, StringComparison.Ordinal);
+            });
+        }
+
+        // QLCL thấy hồ sơ phải báo tới lãnh đạo trong danh sách của dashboard.
+        var late = (await OkAsync(HttpMethod.Get, $"{Critical}/dashboard", await TokenAsync("qlcl.demo"))).GetProperty("late").EnumerateArray();
+        Assert.Contains(late, l => l.GetProperty("id").GetGuid() == id && l.GetProperty("miss").GetString()!.Contains("lãnh đạo", StringComparison.Ordinal));
+
+        // Khoa xác nhận: mọi tin thôi ưu tiên, ghi ai nhận; không chuyển nữa.
+        await OkAsync(HttpMethod.Post, $"{Critical}/{id}/acknowledge", _nurse);
+        await CriticalAfterAsync(4);
+        foreach (var token in new[] { _nurse, head, director, lab })
+        {
+            Assert.All(await CriticalSeenAsync(token), m => Assert.Equal((false, "Received"), (m.Priority, m.State)));
+        }
+
+        // Trả lại: dừng ngay, tin ghi đã trả lại. Lần báo ghi quá 2 giờ thì thôi chuyển.
+        var wrong = await ReportAsync();
+        await CriticalAfterAsync(0);
+        await OkAsync(HttpMethod.Post, $"{Critical}/{wrong}/reject", _nurse, new { reason = "Không phải khoa tôi (giả lập)" });
+        await CriticalAfterAsync(4);
+        Assert.Equal((false, "Returned"), (await CriticalSeenAsync(_doctor))[^1] is var last ? (last.Priority, last.State) : default);
+        var before = (await CriticalSeenAsync(head)).Count;
+        await ReportAsync();
+        await CriticalAfterAsync(0);
+        await CriticalAfterAsync(121);
+        Assert.Equal(before + 1, (await CriticalSeenAsync(head)).Count);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
+
+    [Fact]
+    public async Task CriticalResult_InOfficeHours_EndsAtThePlanningOffice()
+    {
+        var lab = await TokenAsync("ktv.demo");
+        Guid sending, receiving;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ConsentDbContext>();
+            (sending, receiving) = ((await db.Departments.SingleAsync(d => d.Code == "HSH")).Id, (await db.Departments.SingleAsync(d => d.Code == "NOI")).Id);
+            var office = await db.Roles.SingleAsync(r => r.Code == SystemRoles.DutyOffice);
+            (await db.Users.Include(u => u.Roles).SingleAsync(u => u.UserName == "mauphieu.demo")).SetRoles([office.Id]);
+            await db.SaveChangesAsync();
+        }
+
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", _admin, new { enabled = true, retentionDays = 90, criticalEnabled = true });
+        var test = (await OkAsync(HttpMethod.Get, "/api/v1/critical-results/tests", lab)).EnumerateArray().First(t => !t.GetProperty("textResult").GetBoolean());
+        var at = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var id = (await OkAsync(HttpMethod.Post, "/api/v1/critical-results", lab, new
+        {
+            sendingDepartmentId = sending,
+            testId = test.GetProperty("id").GetGuid(),
+            patient = new { code = "NB-GL-0157", fullName = "Người Bệnh Giả Lập", dateOfBirth = "1960-01-02", gender = "Female", address = "Ấp Mẫu (giả lập)", source = "Manual" },
+            value = "6,9",
+            unit = "mmol/L",
+            orderDate = at.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            resultAtUtc = at,
+            urgent = false,
+            notification = new { receivingDepartmentId = receiving, method = "App" },
+        })).GetProperty("id").GetGuid();
+
+        // 10 giờ sáng thứ Hai tới, giờ Việt Nam: chạy test ngày nào cũng là giờ hành chánh. Tiến trình nền thật thấy lần báo ở tương lai nên không chuyển.
+        var monday = at.ToOffset(TimeSpan.FromHours(7)).Date.AddDays(1);
+        while (monday.DayOfWeek != DayOfWeek.Monday)
+        {
+            monday = monday.AddDays(1);
+        }
+
+        var morning = new DateTimeOffset(monday.AddHours(10), TimeSpan.FromHours(7)).ToUniversalTime();
+        for (var minute = 0; minute <= 16; minute += 4)
+        {
+            using var scope = _factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ConsentDbContext>().Database.ExecuteSqlAsync(
+                $"UPDATE dbo.CriticalNotifications SET RecordedAtUtc = {morning} WHERE ResultId = {id}");
+            await ActivatorUtilities.CreateInstance<CriticalChatAlerts>(scope.ServiceProvider, new FixedClock(morning.AddMinutes(minute))).RunAsync(CancellationToken.None);
+        }
+
+        var steps = (await OkAsync(HttpMethod.Get, $"/api/v1/critical-results/{id}", lab)).GetProperty("notifications")[0].GetProperty("escalations").EnumerateArray()
+            .Select(e => (e.GetProperty("step").GetString(), e.GetProperty("recipients").GetString())).ToList();
+        // Không ai trực trên lịch đã duyệt: từ nhóm khoa qua ngay Trưởng khoa. Quản trị hệ thống không bị nhắn dù có mọi quyền.
+        Assert.Equal(["Department", "Head", "Leadership"], steps.Select(s => s.Item1));
+        Assert.Equal((await OkAsync(HttpMethod.Get, "/api/v1/auth/me", await TokenAsync("mauphieu.demo"))).GetProperty("fullName").GetString(), steps[^1].Item2);
     }
 
     [Fact]

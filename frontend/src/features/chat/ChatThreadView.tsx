@@ -6,6 +6,7 @@ import { CHAT_MAX_TAKE, CHAT_PAGE, chatApi, chatKeys, useChatImage, useChatThrea
 import { errorMessage } from '../../utils/formErrors'
 import { ChatComposer } from './ChatComposer'
 import { chatDay, chatTime, readersOf, type ChatJump } from './chatHelpers'
+import { CriticalNote } from './CriticalNote'
 import { EscalationNote } from './EscalationNote'
 import { ForwardModal } from './ForwardModal'
 import { RevealedBy, RevealModal } from './RevealModal'
@@ -89,12 +90,15 @@ export function ChatThreadView({
   userId,
   enterSends,
   jumpTo,
+  onLeave,
 }: {
   id: string
   kind: ChatKind
   userId: string | undefined
   enterSends: boolean
   jumpTo?: ChatJump
+  /** Mở trang khác từ một tin: điện thoại phải đóng khung này mới thấy trang. */
+  onLeave: () => void
 }) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -221,6 +225,7 @@ export function ChatThreadView({
                           </Flex>
                         )}
                         {m.text && <div>{m.text}</div>}
+                        {m.critical && <CriticalNote critical={m.critical} onLeave={onLeave} />}
                       </>
                     )}
                   </div>
@@ -238,7 +243,7 @@ export function ChatThreadView({
                         Chuyển tiếp
                       </Button>
                     )}
-                    {mine && !m.recalled && (
+                    {mine && !m.recalled && !m.critical && (
                       <Popconfirm
                         title="Thu hồi tin nhắn này?"
                         description="Nội dung và hình bị xóa hẳn, không lấy lại được."

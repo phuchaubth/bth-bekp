@@ -33,6 +33,15 @@ internal sealed class InMemoryCriticalResultRepository(InMemoryStore store) : IC
             .Where(r => r.ReceivingDepartmentId is { } receiving && (departmentIds is null || departmentIds.Contains(receiving)))
             .Where(r => OpenOrSince(r, closedSinceUtc))]);
 
+    public Task<IReadOnlyList<CriticalResult>> ListAwaitingAcknowledgementAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Tiến trình nền thử bằng SQL Server thật.");
+
+    public Task<bool> RecordEscalationAsync(CriticalEscalation escalation, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Tiến trình nền thử bằng SQL Server thật.");
+
+    public Task<bool> MarkRemindedAsync(Guid notificationId, DateTimeOffset? previousUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Tiến trình nền thử bằng SQL Server thật.");
+
     public Task<IReadOnlyList<CriticalResult>> ListByResultTimeAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CriticalResult>>([.. store.CriticalResults.Where(r => r.ResultAtUtc >= fromUtc && r.ResultAtUtc < toUtc)]);
 

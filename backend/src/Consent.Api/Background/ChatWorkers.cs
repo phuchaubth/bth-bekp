@@ -114,3 +114,40 @@ internal sealed partial class ChatEscalationWorker(IServiceScopeFactory scopes, 
     [LoggerMessage(EventId = 14504, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: tự chuyển tin ưu tiên không thành công, sẽ làm lại.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 }
+
+/// <summary>
+/// Báo kết quả nguy cấp qua Trao đổi nội bộ, tự chuyển khi khoa chưa nhận (quyết định 156): chạy ngay khi hồ sơ đổi bước, và mỗi 15 giây.
+/// </summary>
+internal sealed partial class CriticalChatWorker(IServiceScopeFactory scopes, CriticalChatSignal signal, ILogger<CriticalChatWorker> logger) : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            while (true)
+            {
+                await signal.WaitAsync(Interval, stoppingToken).ConfigureAwait(false);
+                try
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    await scope.ServiceProvider.GetRequiredService<CriticalChatAlerts>().RunAsync(stoppingToken).ConfigureAwait(false);
+                }
+#pragma warning disable CA1031 // Lỗi một lần (mất kết nối CSDL…) không được làm dừng việc báo; lượt sau làm lại.
+                catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+                {
+                    LogFailed(logger, ex);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Dịch vụ đang dừng.
+        }
+    }
+
+    [LoggerMessage(EventId = 14505, Level = LogLevel.Warning, Message = "Trao đổi nội bộ: báo kết quả nguy cấp không thành công, sẽ làm lại.")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+}

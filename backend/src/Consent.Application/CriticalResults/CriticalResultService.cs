@@ -1,4 +1,5 @@
 using Consent.Application.Abstractions;
+using Consent.Application.Chat;
 using Consent.Application.ConsentForms;
 using Consent.Application.Notifications;
 using Consent.Application.Patients;
@@ -30,7 +31,8 @@ public sealed class CriticalResultService(
     CriticalSettingsService settings,
     PatientSourceService patientSource,
     PushNotifier push,
-    ITreatmentOrderSource treatmentOrders)
+    ITreatmentOrderSource treatmentOrders,
+    CriticalChatSignal chatAlerts)
 {
     /// <summary>Dải cảnh báo, màn hình theo dõi: tối đa bấy nhiêu hồ sơ vừa hoàn tất.</summary>
     public const int RecentLimit = 10;
@@ -160,6 +162,7 @@ public sealed class CriticalResultService(
 
         critical.Add(result);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        chatAlerts.Raise();
         await PushChangeAsync(result, null, all, cancellationToken).ConfigureAwait(false);
         return ToDto(result, all);
     }
@@ -616,6 +619,7 @@ public sealed class CriticalResultService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        chatAlerts.Raise();
         await PushChangeAsync(result, before, all, cancellationToken).ConfigureAwait(false);
         return ToDto(result, all);
     }
@@ -770,7 +774,8 @@ public sealed class CriticalResultService(
                 n.CalledAtUtc,
                 n.CallRecordedByName,
                 n.CallRecordedAtUtc,
-                n.CallPending))],
+                n.CallPending,
+                [.. n.Escalations.OrderBy(e => e.Step).Select(e => new CriticalEscalationDto(e.Step, e.AtUtc, e.Recipients))]))],
             can,
             CriticalResultItemDto.ListFrom(r),
             r.DoctorReceivedByName,

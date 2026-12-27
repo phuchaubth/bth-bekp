@@ -133,8 +133,20 @@ internal sealed class CriticalNotificationConfiguration : IEntityTypeConfigurati
         builder.Property(n => n.CallRecordedByName).HasMaxLength(CriticalResult.ActorNameMaxLength);
         builder.HasIndex(n => new { n.ResultId, n.AttemptNo }).IsUnique();
         builder.HasOne<Department>().WithMany().HasForeignKey(n => n.ReceivingDepartmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(n => n.Escalations).WithOne().HasForeignKey(e => e.NotificationId).OnDelete(DeleteBehavior.Cascade);
         builder.Ignore(n => n.IsRejected);
         builder.Ignore(n => n.CallPending);
         builder.HasRowVersion();
+    }
+}
+
+internal sealed class CriticalEscalationConfiguration : IEntityTypeConfiguration<CriticalEscalation>
+{
+    public void Configure(EntityTypeBuilder<CriticalEscalation> builder)
+    {
+        builder.ToTable("CriticalEscalations");
+        builder.HasKey(e => new { e.NotificationId, e.Step });
+        builder.Property(e => e.Step).HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Recipients).HasMaxLength(CriticalEscalation.RecipientsMaxLength);
     }
 }

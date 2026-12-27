@@ -14,6 +14,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 156,
+    icon: '🩸',
+    title: 'Kết quả nguy cấp tự báo qua Trao đổi nội bộ',
+    items: [
+      'Khi quản trị bật: có kết quả nguy cấp thì nhóm của khoa nhận có tin ưu tiên ngay, bấm Mở hồ sơ để xem.',
+      'Đọc tin chưa phải là đã nhận: phải bấm xác nhận đã nhận trong hồ sơ.',
+      'Khoa chưa nhận thì phần mềm tự báo người đang trực, Trưởng khoa, rồi Phòng KHTH hoặc trực lãnh đạo.',
+      'Vẫn gọi điện báo theo quy trình như trước.',
+    ],
+  },
+  {
     id: 155,
     icon: '🗂️',
     title: 'Tài khoản HIS xếp dạng cây thư mục',

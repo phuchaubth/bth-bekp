@@ -1,11 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Consent.Application.Abstractions;
-using Consent.Application.Auth;
-using Consent.Domain.Identity;
 using Consent.Application.Notifications;
 using Consent.Domain.Auditing;
-using Consent.Domain.Authorization;
 using Consent.Domain.Chat;
 
 namespace Consent.Application.Chat;
@@ -18,12 +15,12 @@ namespace Consent.Application.Chat;
 public sealed class ChatEscalator(
     IChatRepository chat,
     IUserRepository users,
-    IRoleRepository roles,
     IAuditLogRepository auditLogs,
     IUnitOfWork unitOfWork,
     IClock clock,
     ChatSettingsService settings,
     ChatDutyFinder duty,
+    ChatStaffFinder staff,
     PushNotifier push)
 {
     private const int OnDutyStep = 1;
@@ -87,7 +84,7 @@ public sealed class ChatEscalator(
 
         if (step == HeadStep)
         {
-            targets = await StaffAsync(await HeadsAsync(departments, cancellationToken).ConfigureAwait(false), done, cancellationToken).ConfigureAwait(false);
+            targets = await StaffAsync(await staff.HeadsAsync(departments, cancellationToken).ConfigureAwait(false), done, cancellationToken).ConfigureAwait(false);
         }
 
         var delivered = new List<Guid>();
@@ -132,30 +129,8 @@ public sealed class ChatEscalator(
         return !(await chat.AppendAsync(conversationId, message.SenderId, draft, clock.UtcNow, cancellationToken).ConfigureAwait(false)).Duplicate;
     }
 
-    private async Task<List<Guid>> StaffAsync(IEnumerable<Guid> ids, HashSet<Guid> except, CancellationToken cancellationToken)
-    {
-        var wanted = ids.Where(id => !except.Contains(id)).Distinct().ToList();
-        return [.. (await chat.ListPeopleAsync(wanted, cancellationToken).ConfigureAwait(false)).Where(p => p.CanChat).Select(p => p.Id)];
-    }
-
-    /// <summary>Trưởng khoa: người duyệt làm thêm giờ của khoa/phòng, như quyết định 81d; không tính quản trị hệ thống có quyền này mặc nhiên.</summary>
-    private async Task<IEnumerable<Guid>> HeadsAsync(HashSet<Guid> departments, CancellationToken cancellationToken)
-    {
-        if (departments.Count == 0)
-        {
-            return [];
-        }
-
-        var roleIds = (await roles.ListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(r => r.Code != SystemRoles.Administrator && PermissionResolver.Resolve([r]).Contains(Permissions.OvertimeApprove))
-            .Select(r => r.Id)
-            .ToList();
-        return roleIds.Count == 0
-            ? []
-            : (await users.ListActiveInRolesAsync(roleIds, cancellationToken).ConfigureAwait(false))
-                .Where(u => u.DepartmentIds.Any(departments.Contains))
-                .Select(u => u.Id);
-    }
+    private async Task<List<Guid>> StaffAsync(IEnumerable<Guid> ids, HashSet<Guid> except, CancellationToken cancellationToken) =>
+        [.. (await staff.ReachableAsync(ids, except, cancellationToken).ConfigureAwait(false)).Select(p => p.Id)];
 
     private static Guid ClientIdOf(Guid messageId, Guid target) =>
         new(SHA256.HashData([.. messageId.ToByteArray(), .. target.ToByteArray()]).AsSpan(0, 16));

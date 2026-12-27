@@ -100,6 +100,11 @@ public sealed class CriticalNotification : Entity, IAuditableEntity
     /// <summary>Giờ hệ thống lúc ghi cuộc gọi xác nhận.</summary>
     public DateTimeOffset? CallRecordedAtUtc { get; private set; }
 
+    private readonly List<CriticalEscalation> _escalations = [];
+
+    /// <summary>Các bước đã tự báo qua Trao đổi nội bộ (quyết định 156).</summary>
+    public IReadOnlyList<CriticalEscalation> Escalations => _escalations;
+
     public bool IsRejected => RejectedAtUtc is not null;
 
     /// <summary>Đã báo trên phần mềm, khoa báo chưa ghi cuộc gọi xác nhận người nhận thông tin (lần báo chưa bị trả lại).</summary>

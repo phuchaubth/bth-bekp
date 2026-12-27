@@ -59,6 +59,7 @@ internal sealed class ChatConfiguration
         builder.HasIndex(m => m.SentAtUtc);
         // Mã tin gốc của bản tự chuyển (quyết định 152): không đặt khóa ngoại vì tin gốc và bản chuyển hết hạn lưu, bị xóa riêng.
         builder.HasIndex(m => m.EscalatedFromId).HasFilter("[EscalatedFromId] IS NOT NULL");
+        builder.HasIndex(m => m.CriticalNotificationId).HasFilter("[CriticalNotificationId] IS NOT NULL");
     }
 
     public void Configure(EntityTypeBuilder<ChatEmergencyTeam> builder)

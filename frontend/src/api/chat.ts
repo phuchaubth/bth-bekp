@@ -48,6 +48,16 @@ export interface ChatMessage {
   escalated: boolean
   /** Có khi tin này trả lời một tin khác (quyết định 154). `sequence` là null: tin gốc không còn, hoặc gửi trước khi mình vào nhóm. */
   replyTo?: { sequence: number | null; senderName: string | null; text: string } | null
+  /** Có khi phần mềm tự gửi tin này cho một kết quả nguy cấp (quyết định 156). */
+  critical?: ChatCritical | null
+}
+
+export interface ChatCritical {
+  resultId: string
+  state: 'Waiting' | 'Received' | 'Returned' | 'Cancelled'
+  /** Người đã nhận, trả lại hoặc hủy. */
+  by: string | null
+  atUtc: string | null
 }
 
 /** Một tin tìm thấy: chữ tìm nằm ở vị trí `matchAt` của `text`. */
@@ -141,6 +151,13 @@ export interface ChatSettings {
   nightShiftStart: string
   /** Tin ưu tiên chưa đọc sau mấy phút thì tự chuyển; 0 là không chuyển. */
   escalateMinutes: number
+  /** Tự báo kết quả nguy cấp vào nhóm khoa nhận, rồi chuyển dần khi khoa chưa nhận (quyết định 156). */
+  criticalEnabled: boolean
+  criticalMinutes: number
+  officeStart: string
+  officeEnd: string
+  /** Tên lịch trực toàn viện của trực lãnh đạo. */
+  leaderRoster: string
   updatedAtUtc: string | null
 }
 
@@ -194,7 +211,7 @@ export const chatApi = {
   saveTeam: (id: string | null, body: { name: string; memberIds: string[] }) =>
     apiRequest<{ id: string }>(`${base}/emergency-teams${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body }),
   deleteTeam: (id: string) => apiRequest<void>(`${base}/emergency-teams/${id}`, { method: 'DELETE' }),
-  updateSettings: (body: Omit<ChatSettings, 'updatedAtUtc' | 'retentionDays' | 'escalateMinutes'> & { retentionDays: number | null; escalateMinutes: number | null }) =>
+  updateSettings: (body: Omit<ChatSettings, 'updatedAtUtc' | 'retentionDays' | 'escalateMinutes' | 'criticalMinutes'> & { retentionDays: number | null; escalateMinutes: number | null; criticalMinutes: number | null }) =>
     apiRequest<ChatSettings>('/api/v1/settings/chat', { method: 'PUT', body }),
 }
 

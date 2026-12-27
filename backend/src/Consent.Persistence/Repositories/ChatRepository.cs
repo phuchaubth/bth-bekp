@@ -1,6 +1,7 @@
 using Consent.Application.Chat;
 using Consent.Domain.Authorization;
 using Consent.Domain.Chat;
+using Consent.Domain.CriticalResults;
 using Consent.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,13 +23,10 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             .ConfigureAwait(false);
         foreach (var departmentId in missing)
         {
-            var id = Guid.CreateVersion7();
-            // Nhiều người cùng khoa mở lần đầu cùng lúc: có khóa nên chỉ tạo một nhóm. Tin khoa gửi trước lần mở đầu tiên tính là chưa đọc.
+            await CreateDepartmentAsync(departmentId, nowUtc, cancellationToken).ConfigureAwait(false);
+            // Tin khoa gửi trước lần mở đầu tiên tính là chưa đọc.
             await db.Database.ExecuteSqlAsync(
                 $"""
-                 INSERT INTO dbo.ChatConversations (Id, Kind, IsEmergency, DepartmentId, LastSequence, Version, CreatedAtUtc, LastActivityAtUtc)
-                 SELECT {id}, {DepartmentKind}, 0, {departmentId}, 0, 0, {nowUtc}, {nowUtc}
-                 WHERE NOT EXISTS (SELECT 1 FROM dbo.ChatConversations WITH (UPDLOCK, HOLDLOCK) WHERE DepartmentId = {departmentId});
                  INSERT INTO dbo.ChatMembers (ConversationId, UserId, IsAdmin, JoinedAtUtc, FromSequence, LastReadSequence)
                  SELECT c.Id, {userId}, 0, {nowUtc}, 0, 0 FROM dbo.ChatConversations c
                  WHERE c.DepartmentId = {departmentId} AND NOT EXISTS (
@@ -36,6 +34,73 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
                  """,
                 cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Nhiều người cùng khoa mở lần đầu cùng lúc: có khóa nên chỉ tạo một nhóm.</summary>
+    private Task<int> CreateDepartmentAsync(Guid departmentId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        var id = Guid.CreateVersion7();
+        return db.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO dbo.ChatConversations (Id, Kind, IsEmergency, DepartmentId, LastSequence, Version, CreatedAtUtc, LastActivityAtUtc)
+             SELECT {id}, {DepartmentKind}, 0, {departmentId}, 0, 0, {nowUtc}, {nowUtc}
+             WHERE NOT EXISTS (SELECT 1 FROM dbo.ChatConversations WITH (UPDLOCK, HOLDLOCK) WHERE DepartmentId = {departmentId});
+             """,
+            cancellationToken);
+    }
+
+    public async Task<Guid> GetOrCreateDepartmentAsync(Guid departmentId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        await CreateDepartmentAsync(departmentId, nowUtc, cancellationToken).ConfigureAwait(false);
+        return await db.ChatConversations.Where(c => c.DepartmentId == departmentId).Select(c => c.Id).SingleAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SettleCriticalAsync(CancellationToken cancellationToken)
+    {
+        var settled = await db.ChatMessages.AsNoTracking()
+            .Where(m => m.IsPriority && m.CriticalNotificationId != null
+                && !db.CriticalResults.Any(r => r.Status == CriticalResultStatus.AwaitingAcknowledgement
+                    && r.Notifications.Any(n => n.Id == m.CriticalNotificationId && n.RejectedAtUtc == null)))
+            .Select(m => new { m.Id, m.ConversationId })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var message in settled)
+        {
+            // Cuộc trò chuyện trước, tin sau: cùng thứ tự khóa với lúc gửi tin.
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                 SET XACT_ABORT ON;
+                 BEGIN TRANSACTION;
+                 UPDATE dbo.ChatConversations SET Version += 1 WHERE Id = {message.ConversationId};
+                 UPDATE dbo.ChatMessages SET IsPriority = 0 WHERE Id = {message.Id};
+                 COMMIT;
+                 """,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(
+        IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken)
+    {
+        if (notificationIds.Count == 0)
+        {
+            return new Dictionary<Guid, ChatCriticalDto>();
+        }
+
+        var results = await db.CriticalResults.AsNoTracking()
+            .Where(r => r.Notifications.Any(n => notificationIds.Contains(n.Id)))
+            .Include(r => r.Notifications)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return results
+            .SelectMany(r => r.Notifications.Where(n => notificationIds.Contains(n.Id)).Select(n => (n.Id, Dto: r switch
+            {
+                _ when n.IsRejected => new ChatCriticalDto(r.Id, ChatCriticalState.Returned, n.RejectedByName, n.RejectedAtUtc),
+                { IsCancelled: true } => new ChatCriticalDto(r.Id, ChatCriticalState.Cancelled, r.CancelledByName, r.CancelledAtUtc),
+                { AcknowledgedAtUtc: not null } => new ChatCriticalDto(r.Id, ChatCriticalState.Received, r.AcknowledgedByName, r.AcknowledgedAtUtc),
+                _ => new ChatCriticalDto(r.Id, ChatCriticalState.Waiting, null, null),
+            })))
+            .ToDictionary(x => x.Id, x => x.Dto);
     }
 
     public async Task<(int Total, int Priority)> CountUnreadAsync(Guid userId, DateTimeOffset prioritySinceUtc, CancellationToken cancellationToken)
@@ -204,7 +269,7 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             db.ChatMessages.Add(ChatMessage.Create(
                 conversationId, sequence, senderId, draft.ClientId, draft.Text, picture?.Id, draft.IsPriority, draft.IsForwarded,
                 draft.Original is null ? null : nowUtc + ChatImageOriginal.KeepFor, nowUtc,
-                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId));
+                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId, draft.CriticalNotificationId));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await MarkReadAsync(conversationId, senderId, sequence, ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -249,7 +314,9 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
     public async Task<IReadOnlyList<Guid>> ListWaitingPriorityAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
     {
         var messages = await db.ChatMessages.AsNoTracking()
-            .Where(m => m.SentAtUtc > fromUtc && m.SentAtUtc <= toUtc && m.IsPriority && m.RecalledAtUtc == null)
+            .Where(m => m.SentAtUtc > fromUtc && m.SentAtUtc <= toUtc && m.IsPriority && m.RecalledAtUtc == null
+                // Tin kết quả nguy cấp có bước chuyển và nhắc riêng (quyết định 156).
+                && m.CriticalNotificationId == null)
             .Select(m => new { m.ConversationId, m.Sequence, m.SenderId })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -273,7 +340,7 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
         DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
         await db.ChatMessages.AsNoTracking()
             .Where(m => m.SentAtUtc > fromUtc && m.SentAtUtc <= toUtc && m.IsPriority && m.RecalledAtUtc == null
-                && m.EscalatedFromId == null && m.EscalationStep < ChatMessage.LastEscalationStep
+                && m.EscalatedFromId == null && m.CriticalNotificationId == null && m.EscalationStep < ChatMessage.LastEscalationStep
                 && db.ChatConversations.Any(c => c.Id == m.ConversationId && c.Kind == ChatConversationKind.Direct))
             .Join(
                 db.ChatMembers, m => m.ConversationId, r => r.ConversationId, (m, r) => new { Message = m, Recipient = r })

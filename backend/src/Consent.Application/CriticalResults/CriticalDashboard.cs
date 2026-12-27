@@ -199,6 +199,12 @@ public static class CriticalDashboardBuilder
             }
         }
 
+        // Khoa nhận trễ tới mức phải báo lãnh đạo (quyết định 156): luôn có trong danh sách để QLCL xem lại, kể cả khi còn trong hạn.
+        if (r.Notifications.Any(n => n.Escalations.Any(e => e.Step == CriticalEscalationStep.Leadership)))
+        {
+            parts.Add("Khoa chưa nhận, đã báo tới lãnh đạo");
+        }
+
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 

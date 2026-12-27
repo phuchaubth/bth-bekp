@@ -123,6 +123,20 @@ public static class SettingKeys
     /// <summary>Tin ưu tiên chưa đọc sau mấy phút thì tự chuyển (quyết định 152); 0 là không chuyển, chưa đặt là 5.</summary>
     public const string ChatEscalateMinutes = "Chat.EscalateMinutes";
 
+    /// <summary>Tự báo kết quả nguy cấp qua Trao đổi nội bộ (quyết định 156): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
+    public const string ChatCriticalEnabled = "Chat.CriticalEnabled";
+
+    /// <summary>Khoa chưa nhận kết quả nguy cấp sau mấy phút thì chuyển bước kế tiếp; chưa đặt là 3.</summary>
+    public const string ChatCriticalMinutes = "Chat.CriticalMinutes";
+
+    /// <summary>Giờ hành chánh, dạng <c>HH:mm</c>: trong giờ thì bước cuối báo Phòng KHTH; chưa đặt là 07:00 và 17:00.</summary>
+    public const string ChatOfficeStart = "Chat.OfficeStart";
+
+    public const string ChatOfficeEnd = "Chat.OfficeEnd";
+
+    /// <summary>Tên lịch trực toàn viện của trực lãnh đạo: ngoài giờ thì bước cuối báo người trực trên lịch này; chưa đặt là "Trực lãnh đạo".</summary>
+    public const string ChatLeaderRoster = "Chat.LeaderRoster";
+
     /// <summary>
     /// Khóa lưu trữ của ảnh khung chữ ký: ảnh nền thiết kế của bệnh viện hiện quanh khung ký trên màn hình (điện thoại, kiosk,
     /// máy tính). Chỉ để hiển thị, không in vào ảnh chữ ký hay PDF. File nằm trong kho tài liệu.
@@ -246,6 +260,7 @@ public static class SettingKeys
                 HospitalParentAgency, HospitalName, HospitalPlace, LogoStorageKey, LogoContentType, KioskTemplateCodes, KioskPhotoAfterSeconds, EncountersEnabled,
                 DictationEnabled, AssessmentPediatricMonths, AssessmentInheritanceDays, ChatEnabled, ChatRetentionDays, ChatTeamsDomain, ChatAllowReveal,
                 ChatDayShiftStart, ChatNightShiftStart, ChatEscalateMinutes,
+                ChatCriticalEnabled, ChatCriticalMinutes, ChatOfficeStart, ChatOfficeEnd, ChatLeaderRoster,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,

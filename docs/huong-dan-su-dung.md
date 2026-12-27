@@ -428,6 +428,8 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 
 **Tin ưu tiên tự chuyển.** Tin ưu tiên **nhắn riêng** mà sau 5 phút người nhận chưa đọc thì phần mềm tự gửi cho những người khác đang trực; thêm 5 phút vẫn chưa ai đọc thì gửi cho Trưởng khoa. Có một người đọc là dừng. Dưới tin của bạn ghi đã chuyển cho ai, ai đã xem; ghi *Hãy gọi điện thoại* nghĩa là không còn ai để chuyển. Người được chuyển trả lời thẳng cho bạn. Tin thường và tin trong nhóm không tự chuyển.
 
+**Kết quả nguy cấp tự báo** (quyết định 156, khi quản trị đã bật). Khoa cận lâm sàng vừa báo thì nhóm của khoa nhận có tin ưu tiên *KẾT QUẢ NGUY CẤP*. Bấm **Mở hồ sơ** rồi bấm xác nhận đã nhận trong hồ sơ. **Đọc tin chưa phải là đã nhận.** Trả lời *Đã nhận* trong cuộc trò chuyện cũng chưa tính. Dưới tin ghi *Khoa chưa xác nhận trong hồ sơ*; khi đã nhận thì ghi ai nhận, lúc nào. Khoa chưa nhận thì cứ sau 3 phút phần mềm tự báo tiếp: người đang trực của khoa, Trưởng khoa, rồi Phòng KHTH (giờ hành chánh) hoặc trực lãnh đạo (ngoài giờ), đồng thời nhắc khoa cận lâm sàng gọi điện lại. Không phải người bệnh của khoa mình thì mở hồ sơ và trả lại, phần mềm dừng báo. Tin không có tên người bệnh và kết quả; người không có quyền thì không thấy nút **Mở hồ sơ**. **Vẫn gọi điện theo quy trình.**
+
 **Gọi nhóm cấp cứu.** Bấm **Gọi nhóm cấp cứu** (nút đỏ, có khi quản trị đã lập nhóm), chọn nhóm, ghi nơi cần hỗ trợ (khoa, phòng, giường; không ghi tên người bệnh), bấm **Gọi nhóm cấp cứu** rồi **Gọi ngay**. Mọi người trong nhóm nhận thông báo, trả lời trong cuộc trò chuyện của lần gọi đó. **Vẫn gọi điện thoại, báo động theo quy trình của bệnh viện:** máy tắt hoặc mất mạng thì không nhận được tin.
 
 **Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
@@ -1576,6 +1578,8 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 
 **Trao đổi nội bộ.** Công tắc **Bật Trao đổi nội bộ** (quyết định 145), **mặc định tắt**. Bật thì nhân viên thấy nút **Trao đổi nội bộ** trong vòng 5 phút (tải lại trang thì thấy ngay). **Tự xóa tin sau (ngày)**: 7 đến 365, mặc định 90; giảm số ngày thì tin cũ hơn bị xóa hẳn. **Tên miền email Teams**: điền thì có nút **Mở Teams** cạnh người có email thuộc tên miền đó. Tắt Trao đổi nội bộ thì không ai nhắn hay đọc được, tin còn hạn vẫn giữ để dùng khi bật lại. **Cho mở phần che của hình** (mặc định tắt): bật thì người gửi được chọn *Che, cho mở xem*, hình gốc có thể có thông tin người bệnh và nằm trên máy chủ 7 ngày; máy chủ thật chỉ bật khi lãnh đạo bệnh viện và pháp chế đồng ý. **Ca trực ngày, đêm bắt đầu lúc** (mặc định 07:00 và 19:00): để biết ai đang trực theo lịch trực đã duyệt. **Tự chuyển tin ưu tiên chưa đọc sau (phút)**: mặc định 5, nhập 0 là không chuyển. **Nhóm cấp cứu** (hiện khi Trao đổi nội bộ đang bật): bấm **Thêm nhóm cấp cứu**, đặt tên, chọn người; tối đa 10 nhóm. Cách dùng: mục [Trao đổi nội bộ](#chat).
 
+**Tự báo kết quả nguy cấp** (quyết định 156), cùng thẻ này, **mặc định tắt**. Đặt số phút chờ giữa các bước (mặc định 3), giờ hành chánh (mặc định 07:00–17:00), và **tên lịch trực lãnh đạo**: ghi đúng tên lịch trực toàn viện mà Phòng KHTH lập và duyệt hằng tháng. Tháng nào chưa duyệt lịch này thì ngoài giờ không có lãnh đạo để báo, chỉ còn khoa cận lâm sàng được nhắc gọi điện.
+
 **Nhập liệu bằng giọng nói (tiếng Việt).** Công tắc **Cho nhập liệu bằng giọng nói** (quyết định 136), **mặc định tắt**. Bật thì nhân viên có nút micro ở các ô nhập chữ (mục 1.11). Âm thanh do trình duyệt nhận dạng, có thể đi qua dịch vụ của hãng trình duyệt: **chỉ bật khi bệnh viện đã đồng ý**. Tắt lại lúc nào cũng được; máy đang mở phần mềm thấy thay đổi sau khi tải lại trang. Mọi lần bật, tắt được ghi nhật ký hệ thống.
 
 - Công tắc chỉ bật được khi phòng CNTT đã cấu hình kết nối hệ thống thông tin người bệnh. Chưa cấu hình thì công tắc bị mờ và có khung thông báo.
@@ -2438,6 +2442,8 @@ Bấm **Kết quả nguy cấp** → **Gửi đến khoa tôi**. Trang có ba c�
 - **Chờ khoa xác nhận** (đỏ). Mỗi thẻ ghi người bệnh, kết quả, khoảng nguy cấp, khoa báo, người báo, giờ có kết quả, giờ báo, người nghe máy. Thẻ có đồng hồ **BS xử trí** đếm ngược. Khoa báo đã báo trên phần mềm, chưa gọi: thẻ có nhãn **Chưa gọi xác nhận** và dòng *Báo trên phần mềm: khoa báo sẽ gọi sau để ghi người nhận thông tin*.
 - **Chờ bác sĩ xử trí** (cam). Hồ sơ quá hạn có dòng nhắc: nhắc lại và báo trực tiếp bác sĩ.
 - **Vừa xong**: hồ sơ hoàn tất hoặc đã hủy trong 24 giờ.
+
+Khi quản trị đã bật tự báo qua Trao đổi nội bộ (quyết định 156), nhóm của khoa cũng có tin ngay lúc khoa báo lưu hồ sơ; xem mục 1.12. Các lần phần mềm tự báo hiện trong diễn tiến của hồ sơ. Hồ sơ phải báo tới lãnh đạo có trong danh sách của Dashboard, kể cả khi còn trong hạn.
 
 Người nghe máy làm như sau:
 

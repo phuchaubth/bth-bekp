@@ -13,6 +13,11 @@ interface Values {
   dayShiftStart: string
   nightShiftStart: string
   escalateMinutes: number | null
+  criticalEnabled: boolean
+  criticalMinutes: number | null
+  officeStart: string
+  officeEnd: string
+  leaderRoster: string
 }
 
 /** Bật/tắt Trao đổi nội bộ, số ngày lưu tin, tên miền email Teams (quyết định 145). */
@@ -92,6 +97,35 @@ export function ChatSettingsCard() {
             rules={[{ required: true, message: 'Nhập số phút.' }]}
           >
             <InputNumber min={0} max={30} precision={0} style={{ width: 120 }} />
+          </Form.Item>
+          <Form.Item
+            name="criticalEnabled"
+            label="Tự báo kết quả nguy cấp"
+            valuePropName="checked"
+            extra="Có kết quả nguy cấp thì tự gửi tin vào nhóm của khoa nhận. Khoa chưa bấm đã nhận thì tự chuyển: người đang trực, Trưởng khoa, rồi Phòng KHTH (giờ hành chánh) hoặc trực lãnh đạo (ngoài giờ) cùng người đã báo. Vẫn gọi điện theo quy trình."
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            name="criticalMinutes"
+            label="Khoa chưa nhận thì chuyển bước sau mỗi (phút)"
+            rules={[{ required: true, message: 'Nhập số phút.' }]}
+          >
+            <InputNumber min={1} max={30} precision={0} style={{ width: 120 }} />
+          </Form.Item>
+          <Form.Item name="officeStart" label="Giờ hành chánh bắt đầu lúc" extra="Thứ Hai đến thứ Sáu, trừ ngày lễ trong danh mục chấm công." rules={[{ required: true, message: 'Nhập giờ bắt đầu.' }]}>
+            <Input type="time" style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item name="officeEnd" label="Giờ hành chánh hết lúc" rules={[{ required: true, message: 'Nhập giờ kết thúc.' }]}>
+            <Input type="time" style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item
+            name="leaderRoster"
+            label="Tên lịch trực lãnh đạo"
+            extra="Ghi đúng tên lịch trực toàn viện mà Phòng KHTH lập và duyệt hằng tháng."
+            rules={[{ required: true, whitespace: true, message: 'Nhập tên lịch trực.' }]}
+          >
+            <Input maxLength={100} style={{ maxWidth: 320 }} />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={save.isPending}>
             Lưu

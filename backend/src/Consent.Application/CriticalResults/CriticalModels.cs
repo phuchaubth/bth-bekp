@@ -40,6 +40,15 @@ public interface ICriticalResultRepository
 
     /// <summary>Hồ sơ có kết quả trong khoảng [<paramref name="fromUtc"/>, <paramref name="toUtc"/>), kèm các lần báo.</summary>
     Task<IReadOnlyList<CriticalResult>> ListByResultTimeAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+
+    /// <summary>Hồ sơ mọi khoa đang chờ khoa nhận xác nhận, chỉ để đọc: cho tiến trình nền (quyết định 156).</summary>
+    Task<IReadOnlyList<CriticalResult>> ListAwaitingAcknowledgementAsync(CancellationToken cancellationToken);
+
+    /// <summary>Ghi một bước đã tự báo; <c>false</c> khi bước này đã ghi rồi.</summary>
+    Task<bool> RecordEscalationAsync(CriticalEscalation escalation, CancellationToken cancellationToken);
+
+    /// <summary>Ghi giờ nhắc lại của bước cuối; <c>false</c> khi lượt khác vừa nhắc (giờ nhắc trước không còn là <paramref name="previousUtc"/>).</summary>
+    Task<bool> MarkRemindedAsync(Guid notificationId, DateTimeOffset? previousUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Số hồ sơ <c>KQNC-{năm}-{số thứ tự}</c>, không trùng kể cả khi ghi đồng thời.</summary>
@@ -194,7 +203,11 @@ public sealed record CriticalNotificationDto(
     DateTimeOffset? CalledAtUtc,
     string? CallRecordedByName,
     DateTimeOffset? CallRecordedAtUtc,
-    bool CallPending);
+    bool CallPending,
+    IReadOnlyList<CriticalEscalationDto> Escalations);
+
+/// <summary>Một bước phần mềm đã tự báo qua Trao đổi nội bộ khi khoa chưa xác nhận (quyết định 156).</summary>
+public sealed record CriticalEscalationDto(CriticalEscalationStep Step, DateTimeOffset AtUtc, string? Recipients);
 
 /// <summary>Người đang xem làm được gì với hồ sơ (giao diện ẩn nút; máy chủ vẫn kiểm tra).</summary>
 /// <param name="ConfirmCall">Ghi cuộc gọi xác nhận người nhận (khoa báo, hồ sơ chưa gọi xác nhận).</param>

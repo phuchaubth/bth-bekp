@@ -2082,6 +2082,17 @@ Có migration `AddChatReply`: thêm một cột cho phép trống ở `ChatMessa
 - **Kiểm tra Trao đổi nội bộ ở UAT:** trả lời một tin, máy bên kia thấy đoạn trích; thu hồi tin gốc thì đoạn trích đổi thành *Tin nhắn đã thu hồi*. Tìm một từ không dấu, bấm kết quả thì tới đúng tin.
 - **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.74. Kết quả nguy cấp tự báo qua Trao đổi nội bộ (quyết định 156)
+
+Có migration `AddCriticalChatAlerts`: thêm bảng `CriticalEscalations` và một cột cho phép trống ở `ChatMessages`; dữ liệu cũ giữ nguyên. **Mặc định tắt**: cài xong chưa có gì thay đổi.
+
+- **Bật:** *Quản trị → Cấu hình hệ thống → Trao đổi nội bộ → Tự báo kết quả nguy cấp*. Trao đổi nội bộ phải đang bật. Bật ở UAT trước.
+- **Điều kiện để báo đủ người:** khoa nhận có lịch trực tháng đã duyệt; khoa có Trưởng khoa trên phần mềm; Phòng KHTH có tài khoản giữ quyền duyệt lịch trực; lịch trực **toàn viện** của lãnh đạo đã duyệt, tên trùng ô *Tên lịch trực lãnh đạo* (không phân biệt dấu, chữ hoa). Thiếu người ở bước nào thì qua ngay bước sau.
+- **Giờ hành chánh** tính thứ Hai đến thứ Sáu, trừ ngày lễ trong danh mục chấm công: nhập ngày lễ đầy đủ.
+- **Giới hạn:** chuyển và nhắc trong 2 giờ từ lúc báo. Máy tắt, mất mạng thì không nhận được tin: vẫn gọi điện theo quy trình.
+- **Kiểm tra ở UAT:** ghi một kết quả nguy cấp giả lập, không bấm nhận; lần lượt sau 3 phút người trực, Trưởng khoa, rồi KHTH hoặc trực lãnh đạo có tin. Bấm xác nhận đã nhận thì mọi tin ghi người nhận và thôi báo.
+- **Quay về bản trước:** bản cũ không dùng bảng, cột này nên chạy bình thường; không cần gỡ migration.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

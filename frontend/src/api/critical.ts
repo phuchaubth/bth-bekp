@@ -226,6 +226,8 @@ export interface CriticalNotification {
   callRecordedAtUtc: string | null
   /** Đã báo trên phần mềm, chưa gọi xác nhận, lần báo chưa bị trả lại. */
   callPending: boolean
+  /** Các bước phần mềm đã tự báo qua Trao đổi nội bộ khi khoa chưa xác nhận (quyết định 156). */
+  escalations?: { step: 'Department' | 'OnDuty' | 'Head' | 'Leadership'; atUtc: string; recipients: string | null }[]
 }
 
 /** Người đang xem làm được gì (giao diện ẩn nút; máy chủ vẫn kiểm tra). */

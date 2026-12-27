@@ -416,18 +416,19 @@ describe('Cấu hình Chat', () => {
   it('bật, đặt số ngày và tên miền Teams', async () => {
     const { calls } = mockApi({
       ...baseRoutes(adminSession()),
-      'GET /api/v1/settings/chat': { enabled: false, retentionDays: 90, teamsDomain: null, allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5, updatedAtUtc: null },
+      'GET /api/v1/settings/chat': { enabled: false, retentionDays: 90, teamsDomain: null, allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5, criticalEnabled: false, criticalMinutes: 3, officeStart: '07:00', officeEnd: '17:00', leaderRoster: 'Trực lãnh đạo', updatedAtUtc: null },
       'GET /api/v1/chat/emergency-teams/manage': [],
       'PUT /api/v1/settings/chat': (c) => ({ ...(c.body as object), updatedAtUtc: '2026-12-25T02:00:00Z' }),
     })
     const user = userEvent.setup()
     renderApp('/quan-tri/cau-hinh')
     await user.click(await screen.findByRole('switch', { name: 'Bật Trao đổi nội bộ' }))
+    await user.click(screen.getByRole('switch', { name: 'Tự báo kết quả nguy cấp' }))
     fireEvent.change(screen.getByLabelText('Tên miền email Teams'), { target: { value: 'benhvien.example' } })
     const card = screen.getByLabelText('Tên miền email Teams').closest('.ant-card') as HTMLElement
     await user.click(within(card).getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByText('Đã lưu: Trao đổi nội bộ đang bật.')).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ enabled: true, retentionDays: 90, teamsDomain: 'benhvien.example', allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5 })
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ enabled: true, retentionDays: 90, teamsDomain: 'benhvien.example', allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5, criticalEnabled: true, criticalMinutes: 3, officeStart: '07:00', officeEnd: '17:00', leaderRoster: 'Trực lãnh đạo' })
   })
 })
 
@@ -523,7 +524,7 @@ describe('Người đang trực, tự chuyển, nhóm cấp cứu (quyết đị
   it('quản trị lập, sửa, xóa nhóm cấp cứu', async () => {
     const { calls } = mockApi({
       ...baseRoutes(adminSession()),
-      'GET /api/v1/settings/chat': { enabled: true, retentionDays: 90, teamsDomain: null, allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5, updatedAtUtc: null },
+      'GET /api/v1/settings/chat': { enabled: true, retentionDays: 90, teamsDomain: null, allowReveal: false, dayShiftStart: '07:00', nightShiftStart: '19:00', escalateMinutes: 5, criticalEnabled: false, criticalMinutes: 3, officeStart: '07:00', officeEnd: '17:00', leaderRoster: 'Trực lãnh đạo', updatedAtUtc: null },
       'GET /api/v1/chat/emergency-teams/manage': [{ id: 't-1', name: 'Nhóm một', members: [nurse] }],
       'GET /api/v1/chat/people': [nurse, { ...nurse, id: 'u-2', fullName: 'Bác sĩ Hai Demo' }],
       'POST /api/v1/chat/emergency-teams': { id: 't-2' },
@@ -639,4 +640,29 @@ describe('Trả lời, tìm tin (quyết định 154)', () => {
     expect(scrolled).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Tin 20').closest('.chat-target')).not.toBeNull()
   }, 15_000)
+})
+
+describe('Kết quả nguy cấp trong Trao đổi nội bộ (quyết định 156)', () => {
+  const alarm = (state: 'Waiting' | 'Received', sequence: number) =>
+    msg(sequence, { senderId: 'u-bacsi', priority: state === 'Waiting', text: `KẾT QUẢ NGUY CẤP ${sequence}`, critical: { resultId: 'r-1', state, by: state === 'Received' ? 'Điều dưỡng Một Demo' : null, atUtc: state === 'Received' ? '2026-12-25T02:05:00Z' : null } })
+
+  it('hiện khoa đã nhận hay chưa, không cho thu hồi; người không xem được hồ sơ thì không có nút mở', async () => {
+    mockApi(routes({ [`GET ${T}`]: thread([alarm('Received', 1), alarm('Waiting', 2)]) }))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(await screen.findByText('Đã nhận: Điều dưỡng Một Demo, 09:05')).toBeInTheDocument()
+    expect(screen.getByText('Khoa chưa xác nhận trong hồ sơ. Trả lời ở đây chưa tính là đã nhận.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Thu hồi/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mở hồ sơ' })).not.toBeInTheDocument()
+  })
+
+  it('người có quyền bấm Mở hồ sơ thì tới đúng hồ sơ', async () => {
+    const { calls } = mockApi(routes({ 'POST /api/v1/auth/refresh': session({ permissions: [Permissions.CriticalReceive] }), [`GET ${T}`]: thread([alarm('Waiting', 1)]) }))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    await user.click(await screen.findByRole('button', { name: 'Mở hồ sơ' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/critical-results/r-1')).toBe(true))
+  })
 })

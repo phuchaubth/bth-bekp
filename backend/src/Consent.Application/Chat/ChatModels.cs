@@ -46,7 +46,19 @@ public sealed record ChatConversationDto(
 /// <param name="RevealUntilUtc">Có khi còn mở được phần che của hình (nhập lại mật khẩu).</param>
 public sealed record ChatMessageDto(
     Guid Id, long Sequence, Guid SenderId, string SenderName, string? Text, Guid? ImageId, DateTimeOffset SentAtUtc, bool Recalled,
-    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo);
+    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo, ChatCriticalDto? Critical);
+
+/// <summary>Lần báo kết quả nguy cấp của một tin tự gửi (quyết định 156) đang tới đâu, lấy từ hồ sơ lúc xem.</summary>
+public enum ChatCriticalState
+{
+    Waiting,
+    Received,
+    Returned,
+    Cancelled,
+}
+
+/// <param name="By">Người đã nhận, trả lại hoặc hủy.</param>
+public sealed record ChatCriticalDto(Guid ResultId, ChatCriticalState State, string? By, DateTimeOffset? AtUtc);
 
 /// <summary>Đoạn trích của tin được trả lời (quyết định 154), lấy từ tin gốc lúc xem.</summary>
 /// <param name="Sequence"><c>null</c> khi tin gốc đã xóa hoặc người xem vào nhóm sau tin đó: không có tên người gửi, nội dung.</param>
@@ -138,7 +150,7 @@ public sealed record ChatAppended(long Sequence, bool Duplicate);
 
 /// <summary>Nội dung cần ghi thành một tin.</summary>
 public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null,
-    Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null);
+    Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null, Guid? CriticalNotificationId = null);
 
 public sealed record ChatTextRow(Guid Id, long Sequence, Guid SenderId, DateTimeOffset SentAtUtc, string Text);
 
@@ -156,6 +168,15 @@ public interface IChatRepository
     Task<ChatAccess?> FindAccessAsync(Guid conversationId, Guid userId, CancellationToken cancellationToken);
 
     Task<Guid> GetOrCreateDirectAsync(Guid userId, Guid otherId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Nhóm có sẵn của khoa/phòng; chưa ai trong khoa mở lần nào thì tạo.</summary>
+    Task<Guid> GetOrCreateDepartmentAsync(Guid departmentId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Tin kết quả nguy cấp mà khoa đã nhận, đã trả lại hoặc hồ sơ đã hủy: thôi ưu tiên, màn hình đang mở tải lại.</summary>
+    Task SettleCriticalAsync(CancellationToken cancellationToken);
+
+    /// <summary>Trạng thái các lần báo kết quả nguy cấp, theo mã lần báo.</summary>
+    Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken);
 
     /// <summary>Các tin mới nhất người này được xem, tin cũ trước.</summary>
     Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(Guid conversationId, long fromSequence, int take, CancellationToken cancellationToken);

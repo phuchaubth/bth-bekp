@@ -697,7 +697,10 @@ internal sealed class AppTestContext
         CreateCriticalSettingsService(),
         CreatePatientSourceService(),
         CreatePushNotifier(),
-        TreatmentOrders);
+        TreatmentOrders,
+        CriticalChat);
+
+    public Consent.Application.Chat.CriticalChatSignal CriticalChat { get; } = new();
 
     public StubTreatmentOrderSource TreatmentOrders { get; } = new();
 

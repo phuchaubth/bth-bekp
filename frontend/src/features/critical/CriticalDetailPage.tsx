@@ -46,6 +46,14 @@ const byApp = (n: CriticalNotification) => n.method === 'App' || n.calledAtUtc !
  * Diễn biến hồ sơ theo thời gian: ghi kết quả, các lần báo (kể cả bị trả lại), cuộc gọi xác nhận người nhận khi đã báo trên phần
  * mềm, xác nhận, xử trí, hủy.
  */
+/** Phần mềm tự báo qua Trao đổi nội bộ (quyết định 156). */
+const ESCALATION_LABELS = {
+  Department: 'Tự gửi tin vào nhóm của khoa nhận',
+  OnDuty: 'Khoa chưa nhận: tự báo người đang trực',
+  Head: 'Khoa chưa nhận: tự báo Trưởng khoa',
+  Leadership: 'Khoa chưa nhận: tự báo Phòng KHTH hoặc trực lãnh đạo, và khoa báo',
+}
+
 function eventsOf(r: CriticalResult): TimelineEvent[] {
   const events: TimelineEvent[] = [
     {
@@ -72,6 +80,15 @@ function eventsOf(r: CriticalResult): TimelineEvent[] {
         who: `${n.callRecordedByName} · ghi lúc ${dateTimeOf(n.callRecordedAtUtc)}`,
         text: readBackText(n),
         color: 'blue',
+      })
+    }
+    for (const e of n.escalations ?? []) {
+      events.push({
+        at: e.atUtc,
+        title: ESCALATION_LABELS[e.step],
+        who: e.recipients,
+        text: e.step === 'Leadership' && !e.recipients ? 'Không tìm được ai để báo.' : undefined,
+        color: e.step === 'Department' ? 'blue' : 'orange',
       })
     }
     if (n.rejectedAtUtc) {

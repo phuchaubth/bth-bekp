@@ -61,11 +61,38 @@ internal sealed class CriticalResultRepository(ConsentDbContext db) : ICriticalR
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<CriticalResult>> ListAwaitingAcknowledgementAsync(CancellationToken cancellationToken) =>
+        await Results().AsNoTracking()
+            .Where(r => r.Status == CriticalResultStatus.AwaitingAcknowledgement)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<bool> RecordEscalationAsync(CriticalEscalation escalation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(escalation);
+        var step = escalation.Step.ToString();
+        return await db.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO dbo.CriticalEscalations (NotificationId, Step, AtUtc, Recipients)
+             SELECT {escalation.NotificationId}, {step}, {escalation.AtUtc}, {escalation.Recipients}
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM dbo.CriticalEscalations WITH (UPDLOCK, HOLDLOCK) WHERE NotificationId = {escalation.NotificationId} AND Step = {step});
+             """,
+            cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    public async Task<bool> MarkRemindedAsync(
+        Guid notificationId, DateTimeOffset? previousUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        await db.Set<CriticalEscalation>()
+            .Where(e => e.NotificationId == notificationId && e.Step == CriticalEscalationStep.Leadership && e.RemindedAtUtc == previousUtc)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.RemindedAtUtc, (DateTimeOffset?)nowUtc), cancellationToken)
+            .ConfigureAwait(false) > 0;
+
     private static IQueryable<CriticalResult> OpenOrSince(IQueryable<CriticalResult> query, DateTimeOffset closedSinceUtc) =>
         query.Where(r =>
             (r.Status != CriticalResultStatus.Completed && r.Status != CriticalResultStatus.Cancelled) || r.UpdatedAtUtc >= closedSinceUtc);
 
-    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).Include(r => r.AdditionalItems).Include(r => r.Orders).AsSplitQuery();
+    private IQueryable<CriticalResult> Results() => db.CriticalResults.Include(r => r.Notifications).ThenInclude(n => n.Escalations).Include(r => r.AdditionalItems).Include(r => r.Orders).AsSplitQuery();
 }
 
 /// <summary>Số hồ sơ <c>KQNC-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>

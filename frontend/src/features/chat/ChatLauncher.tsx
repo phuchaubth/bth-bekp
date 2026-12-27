@@ -164,7 +164,7 @@ function ChatPanel({ isDesktop, onClose }: { isDesktop: boolean; onClose: () => 
       )}
       {view.name === 'person' && <PeopleSearch onPick={(p) => openDirect.mutate(p)} disabled={() => openDirect.isPending} />}
       {view.name === 'group' && <NewGroup onCreated={(id, name) => setView({ name: 'thread', id, kind: 'Group', title: name })} />}
-      {view.name === 'thread' && <ChatThreadView key={view.id} id={view.id} kind={view.kind} userId={user?.id} enterSends={isDesktop} jumpTo={view.jumpTo} />}
+      {view.name === 'thread' && <ChatThreadView key={view.id} id={view.id} kind={view.kind} userId={user?.id} enterSends={isDesktop} jumpTo={view.jumpTo} onLeave={isDesktop ? () => undefined : onClose} />}
       {view.name === 'search' && <ChatSearch conversationId={view.back.id} onPick={(jumpTo) => setView({ ...view.back, jumpTo })} />}
       {view.name === 'info' && current && <GroupInfo conversation={current} userId={user?.id} onLeft={() => setView({ name: 'list' })} />}
       {view.name === 'info' && !current && conversations.data && <Empty description="Bạn không còn ở trong nhóm này" style={{ marginTop: 32 }} />}

@@ -1612,6 +1612,9 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CriticalNotificationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("EscalatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -1654,6 +1657,9 @@ namespace Consent.Persistence.Migrations
                         .HasColumnName("TextEncrypted");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CriticalNotificationId")
+                        .HasFilter("[CriticalNotificationId] IS NOT NULL");
 
                     b.HasIndex("EscalatedFromId")
                         .HasFilter("[EscalatedFromId] IS NOT NULL");
@@ -2093,6 +2099,30 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ConsentTemplateVersions", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalEscalation", b =>
+                {
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Step")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("AtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Recipients")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset?>("RemindedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("NotificationId", "Step");
+
+                    b.ToTable("CriticalEscalations", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalNotification", b =>
@@ -7736,6 +7766,15 @@ namespace Consent.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalEscalation", b =>
+                {
+                    b.HasOne("Consent.Domain.CriticalResults.CriticalNotification", null)
+                        .WithMany("Escalations")
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalNotification", b =>
                 {
                     b.HasOne("Consent.Domain.Departments.Department", null)
@@ -8609,6 +8648,11 @@ namespace Consent.Persistence.Migrations
             modelBuilder.Entity("Consent.Domain.ConsentTemplates.ConsentTemplate", b =>
                 {
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalNotification", b =>
+                {
+                    b.Navigation("Escalations");
                 });
 
             modelBuilder.Entity("Consent.Domain.CriticalResults.CriticalResult", b =>
