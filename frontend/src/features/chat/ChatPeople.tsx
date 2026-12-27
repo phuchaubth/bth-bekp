@@ -1,7 +1,8 @@
-import { SearchOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, Avatar, Button, Empty, Flex, Input, Spin, Tag, Typography } from 'antd'
+import { SearchOutlined } from '@ant-design/icons'
+import { Alert, Button, Empty, Flex, Input, Spin, Tag, Typography } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { useChatPeople, type ChatPerson } from '../../api/chat'
+import { PersonAvatar } from '../../components/PersonAvatar'
 import { errorMessage } from '../../utils/formErrors'
 import { useDebouncedValue } from '../overtime/overtimeHelpers'
 import { chatTime, describePerson, teamsLink } from './chatHelpers'
@@ -23,7 +24,7 @@ export function BusyTag({ until }: { until: string | null }) {
 export function PersonLine({ person, extra }: { person: ChatPerson; extra?: ReactNode }) {
   return (
     <>
-      <Avatar icon={<UserOutlined />} style={{ flex: 'none' }} />
+      <PersonAvatar userId={person.id} name={person.fullName} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span className="chat-clip" style={{ display: 'block', fontWeight: 600 }}>
           {person.fullName}

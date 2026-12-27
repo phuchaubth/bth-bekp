@@ -2093,6 +2093,13 @@ Có migration `AddCriticalChatAlerts`: thêm bảng `CriticalEscalations` và m�
 - **Kiểm tra ở UAT:** ghi một kết quả nguy cấp giả lập, không bấm nhận; lần lượt sau 3 phút người trực, Trưởng khoa, rồi KHTH hoặc trực lãnh đạo có tin. Bấm xác nhận đã nhận thì mọi tin ghi người nhận và thôi báo.
 - **Quay về bản trước:** bản cũ không dùng bảng, cột này nên chạy bình thường; không cần gỡ migration.
 
+### 5.75. Hình đại diện (quyết định 157)
+
+Có migration `AddUserAvatarCode`: thêm cột `AvatarCode` cho phép trống ở bảng `Users`; dữ liệu cũ giữ nguyên. Không có gì phải cấu hình. Hình vẽ nằm trong giao diện, không lưu ảnh trên máy chủ, không tốn dung lượng.
+
+- **Kiểm tra ở UAT:** chọn hình bằng một tài khoản, đăng nhập tài khoản khác mở Trao đổi nội bộ thì thấy hình đó.
+- **Quay về bản trước:** bản cũ không dùng cột này nên chạy bình thường; không cần gỡ migration.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

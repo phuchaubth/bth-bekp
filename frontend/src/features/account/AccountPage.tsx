@@ -4,6 +4,7 @@ import { useSampleContext } from '../../api/sampleRegistrations'
 import { useAuth } from '../../auth/authContext'
 import { isSampleUnitAccount } from '../../auth/permissions'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { AvatarCard } from './AvatarCard'
 import { PushSettings } from './PushSettings'
 import { SignatureSpecimenCard } from './SignatureSpecimen'
 
@@ -56,6 +57,11 @@ export function AccountPage() {
         </Col>
         {!isSampleUnit && (
           <>
+            <Col xs={24} lg={12}>
+              <Card title="Hình đại diện">
+                <AvatarCard user={user} />
+              </Card>
+            </Col>
             <Col xs={24} lg={12}>
               <Card title="Chữ ký mẫu">
                 <SignatureSpecimenCard />

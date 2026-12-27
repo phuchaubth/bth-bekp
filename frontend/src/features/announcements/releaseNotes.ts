@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 157,
+    icon: '🙂',
+    title: 'Hình đại diện vui nhộn',
+    items: [
+      'Bấm tên mình ở cuối menu, chọn Tài khoản của tôi, bấm Chọn hình. Có 70 hình vẽ: nhân viên y tế, nam, nữ, 12 con giáp, thú vui. Không bắt buộc.',
+      'Hình hiện trong Trao đổi nội bộ và ở cuối menu. Chưa chọn thì hiện chữ viết tắt của tên, mỗi người một màu.',
+      'Chỉ có hình vẽ sẵn: phần mềm không nhận và không lưu ảnh người thật.',
+    ],
+  },
+  {
     id: 156,
     icon: '🩸',
     title: 'Kết quả nguy cấp tự báo qua Trao đổi nội bộ',

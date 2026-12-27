@@ -23,6 +23,13 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
             .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.UserName == normalizedUserName, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ListAvatarsAsync(CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking()
+            .Where(u => u.AvatarCode != null && u.DeletedAtUtc == null)
+            .Select(u => new { u.Id, u.AvatarCode })
+            .ToDictionaryAsync(u => u.Id, u => u.AvatarCode!, cancellationToken)
+            .ConfigureAwait(false);
+
     /// <summary>Có người dùng thuộc khoa (khoa chính hoặc khoa/phòng khác).</summary>
     public Task<bool> AnyInDepartmentAsync(Guid departmentId, CancellationToken cancellationToken) =>
         db.Users.AnyAsync(

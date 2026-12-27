@@ -33,6 +33,7 @@ public static class DependencyInjection
 
         services.AddScoped<AuthService>();
         services.AddScoped<SignatureSpecimenService>();
+        services.AddScoped<Users.AvatarService>();
         services.AddScoped<DepartmentService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<RoleService>();

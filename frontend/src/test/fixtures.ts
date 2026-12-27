@@ -73,6 +73,8 @@ export const baseRoutes = (refresh: object | (() => Response)) => ({
   'GET /api/v1/announcements/active': [],
   // Chat nội bộ đang tắt (quyết định 145).
   'GET /api/v1/chat/status': { enabled: false, unread: 0, priority: 0, allowReveal: false },
+  // Chưa ai chọn hình đại diện (quyết định 157).
+  'GET /api/v1/avatars': {},
   // Máy chủ chưa bật thông báo đẩy (quyết định 98).
   'GET /api/v1/push': { enabled: false, publicKey: null, devices: [] },
 })

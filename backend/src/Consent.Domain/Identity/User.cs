@@ -10,6 +10,7 @@ public sealed class User : Entity, IAuditableEntity
     public const int FullNameMaxLength = 200;
     public const int EmailMaxLength = 256;
     public const int PhoneNumberMaxLength = 20;
+    public const int AvatarCodeMaxLength = 10;
     public const int TitleMaxLength = 100;
     public const int SmartCaUserIdMaxLength = 50;
     public const int PasswordHashMaxLength = 500;
@@ -213,6 +214,27 @@ public sealed class User : Entity, IAuditableEntity
     {
         SignatureSpecimenPng = null;
         SignatureSpecimenUpdatedAtUtc = null;
+    }
+
+    /// <summary>Hình vẽ sẵn người dùng chọn làm hình đại diện (quyết định 157), ví dụ <c>nam-01</c>; chưa chọn thì null. Không lưu ảnh.</summary>
+    public string? AvatarCode { get; private set; }
+
+    /// <summary>Chỉ kiểm dạng mã; bộ hình nằm ở giao diện (<c>avatars.tsx</c>), mã giao diện không biết thì hiện chữ viết tắt.</summary>
+    public static bool IsAvatarCode(string code)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        return code.Split('-') is [{ Length: >= 2 and <= 5 } group, { Length: 2 } number]
+            && group.All(char.IsAsciiLetterLower) && number.All(char.IsAsciiDigit);
+    }
+
+    public void SetAvatar(string? code)
+    {
+        if (code is not null && !IsAvatarCode(code))
+        {
+            throw new DomainException("Hình đại diện không có trong danh sách.");
+        }
+
+        AvatarCode = code;
     }
 
     public void SetPassword(string passwordHash, bool mustChangePassword)

@@ -331,6 +331,10 @@ internal sealed class InMemoryUserRepository(InMemoryStore store) : IUserReposit
     public Task<User?> GetByUserNameAsync(string normalizedUserName, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Find(u => u.UserName == normalizedUserName));
 
+    public Task<IReadOnlyDictionary<Guid, string>> ListAvatarsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            store.Users.Where(u => u.AvatarCode is not null && !u.IsDeleted).ToDictionary(u => u.Id, u => u.AvatarCode!));
+
     public Task<bool> AnyInDepartmentAsync(Guid departmentId, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Exists(u => u.DepartmentIds.Contains(departmentId)));
 

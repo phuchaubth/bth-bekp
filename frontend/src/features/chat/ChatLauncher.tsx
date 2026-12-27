@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router'
 import { chatApi, useChatConversations, useChatStatus, useChatTeams, type ChatConversation, type ChatKind, type ChatPerson } from '../../api/chat'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS } from '../../auth/permissions'
+import { PersonAvatar } from '../../components/PersonAvatar'
 import { NewVersionBanner } from '../../components/layout/NewVersionBanner'
 import { showAppBadge } from '../../utils/appBadge'
 import { errorMessage } from '../../utils/formErrors'
@@ -53,7 +54,11 @@ function ConversationList({ items, onOpen }: { items: ChatConversation[]; onOpen
       {items.length === 0 && <Empty description="Chưa có cuộc trò chuyện nào" style={{ marginTop: 32 }} />}
       {sorted.map((c) => (
         <button key={c.id} type="button" className={c.hasPriority ? 'chat-row chat-row-priority' : 'chat-row'} onClick={() => onOpen(c)}>
-          <Avatar icon={c.isEmergency ? <AlertOutlined /> : ICONS[c.kind]} style={{ flex: 'none', background: c.isEmergency ? '#cf1322' : c.kind === 'Direct' ? undefined : '#0d7c74' }} />
+          {c.other ? (
+            <PersonAvatar userId={c.other.id} name={c.other.fullName} />
+          ) : (
+            <Avatar size={32} icon={c.isEmergency ? <AlertOutlined /> : ICONS[c.kind]} style={{ flex: 'none', background: c.isEmergency ? '#cf1322' : c.kind === 'Direct' ? undefined : '#0d7c74' }} />
+          )}
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="chat-clip" style={{ display: 'block', fontWeight: 600 }}>
               {c.hasPriority && <Tag color="error">Ưu tiên</Tag>}

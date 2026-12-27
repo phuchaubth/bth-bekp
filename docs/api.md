@@ -73,6 +73,8 @@ Ví dụ lỗi kiểm tra dữ liệu:
 | GET | `/api/v1/account/signature-specimen` | Đã đăng nhập | Ảnh PNG chữ ký mẫu **của chính mình**, mực xanh như khi in lên phiếu (`Cache-Control: no-store`); chưa có → `404` |
 | PUT | `/api/v1/account/signature-specimen` | Đã đăng nhập | `{ image }` PNG Base64 vẽ trong khung ký; kiểm tra và chuẩn hóa như chữ ký trên phiếu (thiếu/sai → `400` trường `image`, khung trống → `422 consent_forms.signature_blank`); lưu mã hóa (cột `Users.SignatureSpecimenEncrypted`) → `{ updatedAtUtc }`. `auth/me` có `hasSignatureSpecimen`. Khi xác nhận phiếu (`confirm-step`, `complete`) gửi `{ "useSpecimen": true }` thay cho `image` để ký bằng chữ ký mẫu; chưa có chữ ký mẫu → `400` trường `image`. Nhật ký ghi nguồn chữ ký (`signature`: `specimen`/`drawn`) |
 | DELETE | `/api/v1/account/signature-specimen` | Đã đăng nhập | Xóa chữ ký mẫu → `204` |
+| GET | `/api/v1/avatars` | Nhân viên | Hình đại diện vẽ sẵn (quyết định 157): `{ "<mã tài khoản>": "<mã hình>" }`, chỉ gồm người đã chọn. Kiosk, màn hình, đơn vị gửi mẫu → `403` |
+| PUT | `/api/v1/avatars/mine` | Nhân viên | `{ avatar }` mã hình dạng `yte-01`, `nam-01`, `giap-01`, hoặc `null` để bỏ → `204`; sai dạng → `400` trường `avatar`. Không nhận ảnh |
 
 `POST /api/v1/auth/login`
 

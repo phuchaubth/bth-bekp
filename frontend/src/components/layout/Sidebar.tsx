@@ -1,5 +1,5 @@
 import { CloseOutlined, ExperimentOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons'
-import { Avatar, Badge, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
+import { Badge, Button, Dropdown, Menu, Tooltip, type MenuProps } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
@@ -9,7 +9,8 @@ import { APP_NAME, APP_TAGLINE } from '../../app/product'
 import { SIDEBAR_BG } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { STAFF_ACCESS, isSampleUnitAccount } from '../../auth/permissions'
-import { departmentSummary, nameInitials } from './accountLabels'
+import { PersonAvatar } from '../PersonAvatar'
+import { departmentSummary } from './accountLabels'
 import { BrandMark } from './BrandMark'
 
 /** Chữ phụ trên nền xanh đậm: đạt 7:1. */
@@ -124,11 +125,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
     },
   }
 
-  const avatar = (
-    <Avatar size={32} style={{ flex: 'none', background: '#24476f', color: '#ffffff', fontSize: 12, fontWeight: 600 }} icon={user?.fullName ? undefined : <UserOutlined />}>
-      {nameInitials(user?.fullName)}
-    </Avatar>
-  )
+  const avatar = <PersonAvatar userId={user?.id} name={user?.fullName} background="#24476f" />
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: SIDEBAR_BG }}>

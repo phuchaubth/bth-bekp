@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Divider, Flex, Image, Popconfirm, Popover, Spin, Tag, Typography } from 'antd'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { CHAT_MAX_TAKE, CHAT_PAGE, chatApi, chatKeys, useChatImage, useChatThread, type ChatKind, type ChatMessage, type ChatThread } from '../../api/chat'
+import { PersonAvatar } from '../../components/PersonAvatar'
 import { errorMessage } from '../../utils/formErrors'
 import { ChatComposer } from './ChatComposer'
 import { chatDay, chatTime, readersOf, type ChatJump } from './chatHelpers'
@@ -195,7 +196,12 @@ export function ChatThreadView({
                   data-sequence={m.sequence}
                   className={[mine && 'chat-mine', m.priority && !m.recalled && 'chat-priority', m.sequence === target?.sequence && 'chat-target'].filter(Boolean).join(' ')}
                 >
-                  {showName && <Typography.Text style={{ fontSize: 12, fontWeight: 600 }}>{m.senderName}</Typography.Text>}
+                  {showName && (
+                    <Flex align="center" gap={6} style={{ marginBottom: 2 }}>
+                      <PersonAvatar userId={m.senderId} name={m.senderName} size={24} />
+                      <Typography.Text style={{ fontSize: 12, fontWeight: 600 }}>{m.senderName}</Typography.Text>
+                    </Flex>
+                  )}
                   <div className="chat-bubble">
                     {m.recalled ? (
                       <Typography.Text type="secondary" italic>

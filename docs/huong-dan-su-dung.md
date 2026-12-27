@@ -203,9 +203,10 @@ Trang có:
 
 ### 1.5. Tài khoản của tôi và chữ ký mẫu
 
-Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản của tôi**. Trang có bốn phần:
+Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản của tôi**. Trang có năm phần:
 
 - **Thông tin tài khoản**: họ tên, tên đăng nhập, chức danh, khoa/phòng chính (và các khoa/phòng khác nếu bạn làm ở nhiều khoa), vai trò.
+- **Hình đại diện**: hình vẽ hiện cạnh tên bạn (xem cuối mục này).
 - **Chữ ký mẫu**: chữ ký của bạn, dùng khi ký xác nhận phiếu.
 - **Thông báo trên điện thoại**: bật thông báo có chuông, chọn loại nhận (mục 1.9).
 - **Đổi mật khẩu**: đổi mật khẩu như mục 1.2.
@@ -238,6 +239,16 @@ Hoặc tải ảnh chụp chữ ký (nhanh hơn nếu vẽ bằng chuột khó):
 Chỉ tải ảnh chữ ký của chính bạn: chữ ký mẫu là chữ ký của tài khoản đang đăng nhập. Ảnh gốc không gửi lên máy chủ, chỉ gửi ảnh chữ ký đã xử lý; máy chủ kiểm tra lại như chữ ký vẽ trong khung. Ảnh tải lên thay chữ ký mẫu cũ (vẽ hay ảnh đều thay được nhau).
 
 Khi đã có chữ ký mẫu (vẽ hay tải ảnh), mỗi lần ký xác nhận phiếu bạn chỉ cần bấm nút xác nhận, không phải ký lại (xem mục 2.10). Muốn bỏ chữ ký mẫu, bấm **Xóa** rồi xác nhận. Phiếu đã ký giữ nguyên chữ ký đã ký.
+
+**Hình đại diện** (quyết định 157, không bắt buộc): trong phần **Hình đại diện**, bấm **Chọn hình**, rồi bấm một trong 70 hình vẽ: nhân viên y tế (bác sĩ, điều dưỡng, kỹ thuật viên, dược sĩ, cấp cứu, tiếp đón, chăm sóc khách hàng, CNTT, bảo vệ, hộ lý, hành chính), nam, nữ, 12 con giáp, thú vui. Phần mềm lưu ngay. Muốn đổi thì bấm **Đổi hình**; muốn bỏ thì bấm **Dùng chữ viết tắt**.
+
+<img src="huong-dan-su-dung/hinh-dai-dien.png" alt="Hộp chọn hình đại diện trên điện thoại" width="300">
+
+*Hình 1.8c. Bấm một hình vẽ để chọn.*
+
+Hình hiện ở Trao đổi nội bộ (danh sách trò chuyện, tìm người, người đang trực, tin trong nhóm) và cuối menu. Máy của người khác đang mở sẵn phần mềm thấy hình mới sau vài phút. Chưa chọn thì hiện chữ viết tắt của tên, mỗi người một màu.
+
+Phần mềm chỉ có hình vẽ sẵn, **không tải lên, không chụp ảnh người thật** để tránh lưu dữ liệu cá nhân nhạy cảm.
 
 ### 1.6. Đăng xuất
 

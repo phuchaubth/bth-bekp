@@ -666,3 +666,22 @@ describe('Kết quả nguy cấp trong Trao đổi nội bộ (quyết định 1
     await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/critical-results/r-1')).toBe(true))
   })
 })
+
+describe('Hình đại diện trong Trao đổi nội bộ (quyết định 157)', () => {
+  it('đã chọn thì hiện hình, chưa chọn hoặc mã lạ thì chữ viết tắt', async () => {
+    const group = conversation({ id: 'c-1', kind: 'Group', title: 'Nhóm thử', other: null })
+    mockApi(
+      routes({
+        'GET /api/v1/chat/conversations': [conversation({ id: 'c-2' }), group],
+        'GET /api/v1/avatars': { 'u-dd': 'nu-02', 'u-2': 'nam-99' },
+        [`GET ${T}`]: thread([msg(1), msg(2, { senderId: 'u-2', senderName: 'Trần Thị Mẫu' })]),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user, 'Nhóm thử')
+    const log = await screen.findByRole('log')
+    await waitFor(() => expect(log.querySelectorAll('[data-avatar="nu-02"]')).toHaveLength(1))
+    expect(within(log).getByText('TM')).toBeInTheDocument()
+  })
+})

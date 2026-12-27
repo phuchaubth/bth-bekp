@@ -43,6 +43,9 @@ public interface IUserRepository
     /// <summary>Người dùng đang hoạt động có ít nhất một vai trò trong <paramref name="roleIds"/>, kèm khoa của từng người.</summary>
     Task<IReadOnlyList<User>> ListActiveInRolesAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken);
 
+    /// <summary>Hình đại diện của những người đã chọn (quyết định 157), không tính tài khoản đã xóa.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListAvatarsAsync(CancellationToken cancellationToken);
+
     void Add(User user);
 }
 
