@@ -215,7 +215,9 @@ export function ChatLauncher({ isDesktop }: { isDesktop: boolean }) {
     <>
       <Badge count={data.unread} size="small" style={{ pointerEvents: 'none' }}>
         <Button
-          danger={urgent > 0}
+          // Nền tím để không lẫn với các nút xanh của trang; có tin ưu tiên thì đỏ (quyết định 158).
+          color={urgent > 0 ? 'danger' : 'purple'}
+          variant="solid"
           icon={<MessageOutlined />}
           aria-label={data.unread > 0 ? `Trao đổi nội bộ, ${data.unread} tin chưa đọc` : 'Trao đổi nội bộ'}
           aria-expanded={open}

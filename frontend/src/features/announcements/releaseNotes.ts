@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 158,
+    icon: '💜',
+    title: 'Nút Trao đổi nội bộ dễ thấy hơn',
+    items: ['Nút ở góc trên bên phải có nền tím. Có tin ưu tiên chưa đọc thì nút chuyển nền đỏ.'],
+  },
+  {
     id: 157,
     icon: '🙂',
     title: 'Hình đại diện vui nhộn',

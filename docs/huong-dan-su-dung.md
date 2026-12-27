@@ -415,7 +415,7 @@ Lưu ý:
 
 ### 1.12. Trao đổi nội bộ
 
-Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đổi nội bộ** (trên điện thoại ghi là **Trao đổi**) hiện ở góc trên bên phải mọi trang, kèm số tin chưa đọc (quyết định 145). Chỉ nhân viên bệnh viện dùng được; tài khoản đơn vị gửi mẫu, kiosk và màn hình treo không có.
+Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đổi nội bộ** (trên điện thoại ghi là **Trao đổi**) hiện ở góc trên bên phải mọi trang, nền tím, kèm số tin chưa đọc (quyết định 145). Có tin ưu tiên chưa đọc thì nút chuyển nền đỏ. Chỉ nhân viên bệnh viện dùng được; tài khoản đơn vị gửi mẫu, kiosk và màn hình treo không có.
 
 > **Không gửi tên, mã hay hình hồ sơ của người bệnh.** Việc khẩn cấp thì gọi điện; kết quả nguy cấp vẫn báo theo quy trình ở mục Kết quả nguy cấp. Trao đổi nội bộ không thay thế hai việc này.
 

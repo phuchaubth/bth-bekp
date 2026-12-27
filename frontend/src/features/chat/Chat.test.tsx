@@ -685,3 +685,14 @@ describe('Hình đại diện trong Trao đổi nội bộ (quyết định 157)
     expect(within(log).getByText('TM')).toBeInTheDocument()
   })
 })
+
+describe('Nút Trao đổi nội bộ (quyết định 158)', () => {
+  it.each([
+    [0, 'ant-btn-color-purple'],
+    [1, 'ant-btn-color-dangerous'],
+  ])('%i tin ưu tiên: nền đặc, màu %s', async (priority, color) => {
+    mockApi(routes({ 'GET /api/v1/chat/status': { enabled: true, unread: 2, priority, allowReveal: false, escalateMinutes: 5 } }))
+    renderApp('/')
+    expect(await screen.findByRole('button', { name: /^Trao đổi nội bộ/ })).toHaveClass('ant-btn-variant-solid', color)
+  })
+})
