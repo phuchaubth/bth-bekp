@@ -21,7 +21,60 @@ import {
   saveErrorMessage,
   saveOutcomeUnknown,
 } from './kioskSession'
-import { appendChar, applyTone, backspace, tidyText } from './vietnameseInput'
+import { appendChar, applyTone, backspace, startsSentence, tidyText, typeTelex } from './vietnameseInput'
+
+describe('typeTelex (gõ Telex trên bàn phím kiosk, quyết định 161)', () => {
+  const type = (keys: string) => [...keys].reduce((text, key) => (key === ' ' ? appendChar(text, key) : typeTelex(text, key)), '')
+
+  it.each([
+    ['nguyeenx', 'nguyễn'],
+    ['nguyeexn', 'nguyễn'],
+    ['nguwowif', 'người'],
+    ['nguoiwf', 'người'],
+    ['nuwocs', 'nước'],
+    ['uowngw', 'uongw'],
+    ['dduongwf', 'đường'],
+    ['nuowcs', 'nước'],
+    ['toasn', 'toán'],
+    ['hoafng', 'hoàng'],
+    ['hoaf', 'hòa'],
+    ['muaw', 'mưa'],
+    ['quawnj', 'quặn'],
+    ['quangw', 'quăng'],
+    ['quys', 'quý'],
+    ['gif', 'gì'],
+    ['giuwowngf', 'giường'],
+    ['nhw', 'như'],
+    ['thuyr', 'thủy'],
+    ['hoawcj', 'hoặc'],
+    ['taams', 'tấm'],
+    ['tasam', 'tấm'],
+    ['ddaafu', 'đầu'],
+    ['DDawks', 'Đắk'],
+    ['Trans', 'Trán'],
+    ['tasz', 'ta'],
+    ['ass', 'as'],
+    ['aaa', 'aa'],
+    ['ddd', 'dd'],
+    ['aww', 'aw'],
+    ['suwts', 'sứt'],
+    ['x', 'x'],
+    ['w', 'w'],
+    ['trs', 'trs'],
+    ['Phamj Thij Dung', 'Phạm Thị Dung'],
+  ])('%s → %s', (keys, expected) => {
+    expect(type(keys)).toBe(expected)
+  })
+
+  it('chữ có số hoặc ký hiệu giữ nguyên (số nhà 5A/3, 12as)', () => {
+    expect(type('12as')).toBe('12as')
+    expect(typeTelex('5A/a', 's')).toBe('5A/as')
+  })
+
+  it('tự viết hoa đầu câu', () => {
+    expect(['', 'Đau đầu. ', 'Đau. b', 'Đau '].map(startsSentence)).toEqual([true, true, false, false])
+  })
+})
 
 describe('applyTone (gõ dấu trên bàn phím kiosk)', () => {
   it.each([

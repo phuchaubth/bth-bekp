@@ -637,90 +637,142 @@
   color: #9b1c1c;
 }
 
-/* Bàn phím màn hình */
+/* Bàn phím màn hình, xếp và tô màu như bàn phím điện thoại (quyết định 161) */
 .kiosk-keyboard {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--k) * 10);
-  padding: calc(var(--k) * 18);
+  gap: calc(var(--k) * 16);
+  padding: calc(var(--k) * 18) calc(var(--k) * 12) calc(var(--k) * 22);
   border-radius: calc(var(--k) * 24);
-  background: #e3ecec;
+  background: #d3d7de;
+  user-select: none;
+  touch-action: manipulation;
 }
 
+/* Một hàng rộng 20 nửa phím: hàng giữa thụt vào nửa phím như điện thoại. */
 .kiosk-keyboard-row {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: calc(var(--k) * 8);
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 0;
+}
+
+.kiosk-keyboard-accents {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
 .kiosk-key {
-  height: calc(var(--k) * 76);
+  height: calc(var(--k) * 88);
+  margin: 0 calc(var(--k) * 5);
+  padding: 0;
   border: 0;
-  border-radius: calc(var(--k) * 14);
+  border-radius: calc(var(--k) * 12);
   background: #fff;
-  box-shadow: 0 calc(var(--k) * 3) 0 #b9caca;
-  font-size: calc(var(--k) * 30);
+  box-shadow: 0 calc(var(--k) * 2) 0 #898c93;
+  color: #111;
+  font-size: calc(var(--k) * 44);
 }
 
-.kiosk-key.vn {
+.kiosk-key:active,
+.kiosk-keypad button:active {
+  background: #a9b0bb;
+}
+
+.kiosk-keyboard-accents .kiosk-key {
+  height: calc(var(--k) * 64);
+  background: transparent;
+  box-shadow: none;
   color: var(--brand-dark);
+  font-size: calc(var(--k) * 34);
   font-weight: 700;
 }
 
-.kiosk-key.tone {
-  background: #cfe9e5;
-  box-shadow: 0 calc(var(--k) * 3) 0 #9fc3c0;
-  color: var(--brand-dark);
+.kiosk-keyboard-accents .kiosk-key.tone {
+  margin: 0 calc(var(--k) * 3);
+  background: #eef1f5;
   font-size: calc(var(--k) * 21);
-  font-weight: 700;
+}
+
+.kiosk-keyboard-accents .kiosk-key:active {
+  background: #a9b0bb;
 }
 
 .kiosk-key.fn {
-  background: #cfdcdc;
-  box-shadow: 0 calc(var(--k) * 3) 0 #a9bcbc;
-  font-size: calc(var(--k) * 22);
+  background: #aab1bd;
+  font-size: calc(var(--k) * 28);
   font-weight: 600;
 }
 
+.kiosk-key.shift[aria-pressed='true'] {
+  background: #fff;
+}
+
+.kiosk-key.shift[aria-pressed='true'] .kiosk-key-icon {
+  fill: currentcolor;
+}
+
+.kiosk-key-icon {
+  display: block;
+  width: calc(var(--k) * 42);
+  height: calc(var(--k) * 42);
+  margin: 0 auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .kiosk-key.space {
-  color: var(--muted);
-  font-size: calc(var(--k) * 22);
-  font-weight: 600;
+  color: #4b5563;
+  font-size: calc(var(--k) * 26);
 }
 
 .kiosk-key.go {
   background: var(--brand);
-  box-shadow: 0 calc(var(--k) * 3) 0 var(--brand-dark);
   color: #fff;
-  font-size: calc(var(--k) * 24);
+  font-size: calc(var(--k) * 27);
   font-weight: 700;
+}
+
+.kiosk-key.go:active {
+  background: var(--brand-dark);
 }
 
 .kiosk-keypad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(var(--k) * 16);
+  gap: calc(var(--k) * 12);
   align-self: center;
   width: min(100%, calc(var(--k) * 800));
+  margin: 0 auto;
+  padding: calc(var(--k) * 16);
+  border-radius: calc(var(--k) * 24);
+  background: #d3d7de;
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .kiosk-keypad button {
   height: calc(var(--k) * 100);
-  border: calc(var(--k) * 3) solid var(--line);
-  border-radius: calc(var(--k) * 22);
+  border: 0;
+  border-radius: calc(var(--k) * 12);
   background: #fff;
-  font-size: calc(var(--k) * 42);
-  font-weight: 600;
+  box-shadow: 0 calc(var(--k) * 2) 0 #898c93;
+  color: #111;
+  font-size: calc(var(--k) * 46);
+  font-weight: 500;
 }
 
 .kiosk-keypad button.fn {
-  background: #eef4f4;
+  background: #aab1bd;
   font-size: calc(var(--k) * 28);
+  font-weight: 600;
 }
 
 /* Phím ký hiệu của ô số: "/" (huyết áp 120/80), "," (số thập phân 37,5). */
 .kiosk-keypad button.symbol {
-  background: #f6fafa;
+  background: #aab1bd;
 }
 
 /* Trả lời và ký */

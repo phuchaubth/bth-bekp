@@ -1030,7 +1030,7 @@ describe('điểm chỉ thay chữ ký: đồng ý, lấy dấu, xác nhận cho
     expect(await screen.findByRole('img', { name: 'Dấu vân tay vừa lấy' })).toBeInTheDocument()
     expect(statementControls().filter((control) => control.matches(':disabled'))).toEqual([])
     await user.click(within(screen.getByRole('group', { name: 'Bàn phím tiếng Việt' })).getByRole('button', { name: 'c' }))
-    expect(screen.getByRole('textbox', { name: 'Lời xác nhận tự nhập' })).toHaveValue('c')
+    expect(screen.getByRole('textbox', { name: 'Lời xác nhận tự nhập' })).toHaveValue('C')
   })
 
   it('đang chờ ngón tay: chỉ còn “Ký tay thay” bấm được; bấm thì thôi lấy dấu (hủy yêu cầu), về khung ký tay', async () => {

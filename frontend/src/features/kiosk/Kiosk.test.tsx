@@ -220,7 +220,7 @@ describe('Kiosk người bệnh tự làm phiếu', () => {
     for (const key of ['k', 'i', 'n', 'h']) {
       await user.click(within(keyboard).getByRole('button', { name: key }))
     }
-    expect(screen.getByRole('textbox', { name: /Dân tộc/ })).toHaveValue('kinh')
+    expect(screen.getByRole('textbox', { name: /Dân tộc/ })).toHaveValue('Kinh')
     await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
 
     // Câu 3: trường chỉ nhận số dùng bàn phím số.
@@ -249,7 +249,7 @@ describe('Kiosk người bệnh tự làm phiếu', () => {
     expect(submit.image).toBe('S0lPU0tfS1k=')
     expect(submit.forms).toEqual([
       { templateId: 't-bm02', data: { careScheme: 'nonInsurance' }, decision: null },
-      { templateId: 't-ttnb', data: { ethnicity: 'kinh', familyPhone: '0900000111' }, decision: null },
+      { templateId: 't-ttnb', data: { ethnicity: 'Kinh', familyPhone: '0900000111' }, decision: null },
       { templateId: 't-tuvan', data: {}, decision: 'Agreed' },
     ])
   })

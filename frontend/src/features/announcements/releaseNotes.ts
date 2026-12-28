@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 161,
+    icon: '⌨️',
+    title: 'Bàn phím kiosk giống bàn phím điện thoại',
+    items: [
+      'Kiosk màn hình lớn: hàng chữ so le, phím viết hoa, phím 123, phím xóa như điện thoại; gõ được Telex.',
+      'Người bệnh không quen Telex vẫn gõ chữ rồi chạm phím dấu ở hàng trên cùng.',
+    ],
+  },
+  {
     id: 160,
     icon: '🪪',
     title: 'Quét căn cước chỉ lấy thông tin trên thẻ',
