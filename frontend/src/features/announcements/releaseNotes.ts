@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 162,
+    icon: '🔎',
+    title: 'Tìm người bệnh mới tiếp nhận nhanh hơn',
+    items: [
+      'Lập phiếu nhận định, phiếu đồng thuận: gõ mã người bệnh hoặc đủ 12 số CCCD ở ô tìm. Chưa có hồ sơ thì phần mềm tự lấy từ HIS.',
+      'Kiểm tra thông tin, bấm Lưu và chọn người bệnh là hiện lượt tiếp nhận.',
+    ],
+  },
+  {
     id: 161,
     icon: '⌨️',
     title: 'Bàn phím kiosk giống bàn phím điện thoại',

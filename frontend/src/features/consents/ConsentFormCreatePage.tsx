@@ -1,13 +1,21 @@
 import { FileAddOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Empty, Flex, Form, Input, Select, Spin, Steps, Table, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { consentFormKeys, consentFormsApi } from '../../api/consentForms'
 import { useAvailableTemplates } from '../../api/consentTemplates'
 import { useFeatures } from '../../api/features'
-import { usePatient, usePatients, type PatientListItem, type PatientSourceLookupResult, type SourcePatient } from '../../api/patients'
+import {
+  patientKeys,
+  patientsApi,
+  usePatient,
+  usePatients,
+  type PatientListItem,
+  type PatientSourceLookupResult,
+  type SourcePatient,
+} from '../../api/patients'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -16,6 +24,7 @@ import { formatDate } from '../../utils/format'
 import { departmentPatientsHint, genderLabels } from '../patients/labels'
 import { QuickPatientModal } from '../patients/QuickPatientModal'
 import { SourceLookup } from '../patients/SourceLookup'
+import { sourceNotices, sourceQueryOf } from '../patients/sourceQuery'
 
 const BUNDLE_SELECTION_KEY = 'consent.bundleTemplates.'
 
@@ -235,6 +244,16 @@ export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (i
   const [toSave, setToSave] = useState<SourcePatient | null>(null)
   const results = usePatients({ keyword, page: 1, pageSize: 8 })
   const canManage = hasPermission(Permissions.PatientsManage)
+  const queryClient = useQueryClient()
+  const [sourceState, setSourceState] = useState<{ pending: boolean; notice: string | null }>({ pending: false, notice: null })
+  const searchNo = useRef(0)
+  // Đã chọn người bệnh khác (ô tìm đóng lại) thì bỏ kết quả về trễ.
+  useEffect(
+    () => () => {
+      searchNo.current = -1
+    },
+    [],
+  )
 
   // Lấy từ hệ thống bệnh viện: đã có hồ sơ thì chọn luôn; chưa có thì lưu nhanh (chỉ nhập phần còn thiếu) rồi chọn.
   const onSourceFound = (result: PatientSourceLookupResult) => {
@@ -242,6 +261,44 @@ export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (i
       onPick(result.existingPatient.id)
     } else {
       setToSave(result.patient)
+    }
+  }
+
+  // Quyết định 162: gõ đúng mã người bệnh hoặc đủ số CCCD mà phần mềm chưa có hồ sơ (người vừa tiếp nhận trên HIS) thì tự lấy từ
+  // hệ thống bệnh viện, không phải gõ lại ở ô trên.
+  const search = async (value: string) => {
+    const next = value.trim()
+    const current = ++searchNo.current
+    const latest = () => current === searchNo.current
+    setKeyword(next)
+    setSourceState({ pending: false, notice: null })
+    const source = patientSource && canManage ? sourceQueryOf(next) : null
+    if (!source) {
+      return
+    }
+    try {
+      const query = { keyword: next, page: 1, pageSize: 8 }
+      const local = await queryClient.fetchQuery({
+        queryKey: patientKeys.list(query),
+        queryFn: ({ signal }) => patientsApi.search(query, signal),
+      })
+      if (!latest() || local.items.length > 0) {
+        return
+      }
+      setSourceState({ pending: true, notice: null })
+      const result = await patientsApi.lookupSource(source)
+      if (!latest()) {
+        return
+      }
+      const found = result.status === 'Found' && result.patient
+      setSourceState({ pending: false, notice: found ? null : (sourceNotices[result.status] ?? null) })
+      if (found) {
+        onSourceFound(result)
+      }
+    } catch (error) {
+      if (latest()) {
+        setSourceState({ pending: false, notice: errorMessage(error) })
+      }
     }
   }
 
@@ -266,7 +323,8 @@ export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (i
         <Input.Search
           allowClear
           placeholder="Tìm theo họ tên, mã người bệnh hoặc số CCCD"
-          onSearch={(value) => setKeyword(value.trim())}
+          onSearch={(value) => void search(value)}
+          loading={sourceState.pending}
           style={{ width: 380, maxWidth: '100%' }}
         />
         {canManage && intakeNext && (
@@ -275,10 +333,16 @@ export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (i
           </Link>
         )}
       </Flex>
+      {sourceState.pending && (
+        <Typography.Text type="secondary" role="status">
+          Phần mềm chưa có hồ sơ, đang lấy từ hệ thống bệnh viện…
+        </Typography.Text>
+      )}
+      {sourceState.notice && <Alert type="warning" showIcon title={sourceState.notice} />}
       <Table<PatientListItem>
         rowKey="id"
         size="small"
-        loading={results.isFetching}
+        loading={results.isFetching || sourceState.pending}
         dataSource={results.data?.items}
         pagination={false}
         scroll={{ x: 640 }}

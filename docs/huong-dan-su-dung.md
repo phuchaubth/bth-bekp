@@ -592,7 +592,7 @@ Thêm người đại diện:
 
 1. Bấm **Phiếu đồng thuận** → **Lập phiếu**. (Hoặc mở hồ sơ người bệnh, bấm **Lập phiếu**: người bệnh được chọn sẵn.)
 2. Ở phần **1. Người bệnh**, chọn người bệnh:
-   - gõ họ tên, mã người bệnh hoặc số CCCD vào ô tìm, rồi bấm **Chọn** ở dòng đúng người;
+   - gõ họ tên, mã người bệnh hoặc số CCCD vào ô tìm, rồi bấm **Chọn** ở dòng đúng người. Gõ đúng mã người bệnh hoặc đủ 12 số CCCD mà phần mềm chưa có hồ sơ thì phần mềm tự lấy từ hệ thống bệnh viện (khi đã kết nối);
    - hoặc dùng **Lấy từ hệ thống bệnh viện** (khi bệnh viện đã kết nối): nhập mã người bệnh hoặc số CCCD, bấm **Lấy thông tin**. Người đã có hồ sơ được chọn ngay. Người chưa có hồ sơ: hộp **Lưu hồ sơ người bệnh** mở ra với thông tin điền sẵn; nhập phần còn thiếu rồi bấm **Lưu và chọn người bệnh**;
    - hoặc bấm **Tiếp nhận người bệnh mới** để thêm người bệnh như mục 2.2. Lưu xong (nút **Lưu và lập phiếu**), phần mềm quay lại trang lập phiếu.
 3. Ở phần **2. Mẫu phiếu**, kiểm tra **Khoa của phiếu**. Mặc định là khoa của bạn. Chọn khoa đang điều trị người bệnh: nhân viên khoa đó (ví dụ điều dưỡng khoa) sẽ thấy phiếu để xác nhận. Bạn vẫn thấy phiếu mình lập.
@@ -4243,7 +4243,7 @@ Mở menu **Nhận định ngoại trú**. Danh sách hiện phiếu của khoa/
 ### 19.2. Lập phiếu cho một lượt tiếp nhận
 
 1. Bấm **Lập phiếu nhận định**.
-2. **Chọn người bệnh**: gõ **đúng mã người bệnh** hoặc **đủ 12 số CCCD** vào ô tìm rồi bấm Enter, đối chiếu họ tên, ngày sinh và bấm **Chọn**. (Gõ họ tên chỉ tìm được người bệnh đã có phiếu ở khoa/phòng bạn.) Người bệnh mới tiếp nhận, phần mềm chưa có hồ sơ: nhập mã người bệnh hoặc số CCCD ở phần **Lấy từ hệ thống bệnh viện** rồi bấm **Lấy thông tin** (như mục 2.2).
+2. **Chọn người bệnh**: gõ **đúng mã người bệnh** hoặc **đủ 12 số CCCD** vào ô tìm rồi bấm Enter, đối chiếu họ tên, ngày sinh và bấm **Chọn**. (Gõ họ tên chỉ tìm được người bệnh đã có phiếu ở khoa/phòng bạn.) Người bệnh mới tiếp nhận, phần mềm chưa có hồ sơ: phần mềm **tự lấy từ HIS** và mở hộp **Lưu hồ sơ người bệnh**; kiểm tra, nhập phần còn thiếu rồi bấm **Lưu và chọn người bệnh**. (Ô **Lấy từ hệ thống bệnh viện** ở trên vẫn dùng được như trước.)
 3. **Chọn khoa/phòng** nếu tài khoản của bạn thuộc nhiều khoa/phòng.
 4. **Chọn lượt tiếp nhận**: phần mềm đọc từ HIS các lượt tiếp nhận **hôm nay** của người bệnh. Chọn đúng lượt (xem giờ tiếp nhận, nơi tiếp nhận) rồi bấm **Lập phiếu**.
 

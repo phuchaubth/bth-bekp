@@ -355,6 +355,50 @@ describe('Lập phiếu: lấy người bệnh từ hệ thống bệnh viện',
     expect(await screen.findByRole('button', { name: 'Lập phiếu CK-01' })).toBeInTheDocument()
   })
 
+  const searchBox = () => screen.findByPlaceholderText('Tìm theo họ tên, mã người bệnh hoặc số CCCD')
+
+  it('ô tìm hồ sơ: gõ mã chưa có hồ sơ thì tự lấy từ hệ thống bệnh viện (quyết định 162)', async () => {
+    const { calls } = mockApi(routes({ status: 'Found', patient: source, existingPatient: null }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), ' BN000125 {Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'Lưu hồ sơ người bệnh' })
+    expect(within(dialog).getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung')
+    expect(calls.filter((c) => c.path === '/api/v1/patients/lookup-source').map((c) => c.body)).toEqual([{ patientCode: 'BN000125' }])
+  })
+
+  it('ô tìm hồ sơ: đủ 12 số thì tra theo CCCD; hệ thống bệnh viện không có thì báo rõ; họ tên không tra', async () => {
+    const { calls } = mockApi(routes({ status: 'NotFound', patient: null, existingPatient: null }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+    const lookups = () => calls.filter((c) => c.path === '/api/v1/patients/lookup-source').map((c) => c.body)
+
+    await user.type(await searchBox(), 'Dung{Enter}')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('Dung'))).toBe(true))
+    expect(lookups()).toEqual([])
+
+    await user.clear(await searchBox())
+    await user.type(await searchBox(), '036188000125{Enter}')
+    expect(await screen.findByText(/Không tìm thấy người bệnh trong hệ thống bệnh viện/)).toBeInTheDocument()
+    expect(lookups()).toEqual([{ citizenId: '036188000125' }])
+  })
+
+  it('ô tìm hồ sơ: đã có hồ sơ thì hiện trong danh sách, không tra hệ thống bệnh viện', async () => {
+    const listed = { id: 'p-1', patientCode: 'BN000125', fullName: 'Phạm Thị Dung', dateOfBirth: '1988-04-05', gender: 'Female', citizenIdMasked: '0361******25' }
+    const { calls } = mockApi({
+      ...routes({ status: 'Found', patient: source, existingPatient: null }),
+      'GET /api/v1/patients': page([listed]),
+    })
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), 'BN000125{Enter}')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('BN000125'))).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Chọn Phạm Thị Dung' })).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/v1/patients/lookup-source')).toBe(false)
+  })
+
   it('chưa có hồ sơ: điền sẵn, chỉ nhập phần thiếu, lưu rồi chọn ngay để lập phiếu', async () => {
     const { calls } = mockApi({
       ...routes({ status: 'Found', patient: source, existingPatient: null }),

@@ -304,6 +304,27 @@ describe('Phiếu nhận định: danh sách và phân quyền', () => {
 })
 
 describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () => {
+  it('gõ mã người bệnh mới tiếp nhận ở ô tìm: lấy từ HIS rồi hiện lượt tiếp nhận (quyết định 162)', async () => {
+    const { calls } = mockApi(
+      routes(
+        {
+          'GET /api/v1/features': { his: false, smartCa: false, patientSource: true },
+          'GET /api/v1/patients': paged([]),
+          'POST /api/v1/patients/lookup-source': { status: 'Found', patient, existingPatient: patient },
+          [`GET ${BASE}/encounters`]: encounters(),
+        },
+        session({ permissions: [Permissions.AssessmentsRead, Permissions.AssessmentsRecord, Permissions.PatientsRead, Permissions.PatientsManage] }),
+      ),
+    )
+    renderApp('/nhan-dinh-ngoai-tru/lap-phieu')
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByPlaceholderText('Tìm theo họ tên, mã người bệnh hoặc số CCCD'), 'BN000125{Enter}')
+    const section = await screen.findByRole('region', { name: 'Lượt tiếp nhận' })
+    expect(within(section).getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0002' })).toBeEnabled()
+    expect(calls.find((c) => c.path === '/api/v1/patients/lookup-source')!.body).toEqual({ patientCode: 'BN000125' })
+  })
+
   it('chọn lượt tiếp nhận trong ngày rồi lập; lượt đã có phiếu thì không chọn được mà mở phiếu đã có', async () => {
     const { calls } = mockApi(
       routes({
