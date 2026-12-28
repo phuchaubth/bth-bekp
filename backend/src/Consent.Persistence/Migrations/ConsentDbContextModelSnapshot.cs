@@ -6195,6 +6195,11 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid?>("InheritedFromId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset?>("LastExportedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -6272,7 +6277,7 @@ namespace Consent.Persistence.Migrations
 
                     b.HasIndex("DepartmentId", "CreatedAtUtc");
 
-                    b.HasIndex("PatientId", "EncounterNo")
+                    b.HasIndex("PatientId", "EncounterNo", "Kind")
                         .IsUnique()
                         .HasFilter("[EncounterNo] IS NOT NULL");
 

@@ -13,7 +13,8 @@ public sealed record OutpatientAssessmentSearch(
     OutpatientAssessmentStatus? Status,
     DateTimeOffset? FromUtc,
     DateTimeOffset? ToUtc,
-    string? Keyword);
+    string? Keyword,
+    OutpatientAssessmentKind? Kind = null);
 
 /// <summary>Một dòng danh sách: phiếu kèm họ tên, mã, ngày sinh người bệnh và tên khoa.</summary>
 public sealed record OutpatientAssessmentRow(
@@ -27,11 +28,11 @@ public interface IOutpatientAssessmentRepository
 
     Task<OutpatientAssessment?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Phiếu của người bệnh đã gắn các lượt tiếp nhận này (mỗi lượt tối đa một phiếu).</summary>
+    /// <summary>Phiếu loại <paramref name="kind"/> của người bệnh đã gắn các lượt tiếp nhận này (mỗi lượt tối đa một phiếu mỗi loại).</summary>
     Task<IReadOnlyList<OutpatientAssessment>> ListByEncountersAsync(
-        Guid patientId, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken);
+        Guid patientId, OutpatientAssessmentKind kind, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken);
 
-    /// <summary>Phiếu đã hoàn tất gần nhất của người bệnh (ở mọi khoa), để điền sẵn các mục ít thay đổi.</summary>
+    /// <summary>Phiếu điều dưỡng đã hoàn tất gần nhất của người bệnh (ở mọi khoa), để điền sẵn các mục ít thay đổi.</summary>
     Task<OutpatientAssessment?> FindLatestCompletedAsync(Guid patientId, CancellationToken cancellationToken);
 
     /// <summary>Danh sách mới lập trước; từ khóa khớp số phiếu, mã người bệnh hoặc họ tên (đủ mọi chữ, không phân biệt dấu).</summary>
@@ -40,7 +41,7 @@ public interface IOutpatientAssessmentRepository
 
     /// <summary>
     /// Phiếu hoàn tất trong khoảng thời gian, trong phạm vi khoa, theo thứ tự hoàn tất, để xuất PDF ra thư mục (quyết định 142). Phiếu ký
-    /// lại sau lần xuất gần nhất tính là chưa xuất. Mã mẫu, tên mẫu và mã nhận dạng PDF do tầng Application điền.
+    /// lại sau lần xuất gần nhất tính là chưa xuất. Tên mẫu và mã nhận dạng PDF do tầng Application điền.
     /// </summary>
     Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken);
 
@@ -55,10 +56,10 @@ public interface IOutpatientAssessmentRepository
         IReadOnlyCollection<Guid> ids, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken);
 }
 
-/// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, không trùng kể cả khi lập đồng thời.</summary>
+/// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c> (bác sĩ: <c>NDBS-…</c>, cùng dãy số thứ tự), không trùng kể cả khi lập đồng thời.</summary>
 public interface IOutpatientAssessmentNumberGenerator
 {
-    Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken);
+    Task<string> NextAsync(OutpatientAssessmentKind kind, DateTimeOffset nowUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Bộ lọc danh sách trên API.</summary>
@@ -67,6 +68,9 @@ public sealed class OutpatientAssessmentQuery
     public string? Keyword { get; set; }
 
     public OutpatientAssessmentStatus? Status { get; set; }
+
+    /// <summary>Phiếu của điều dưỡng hay của bác sĩ; bỏ trống là cả hai.</summary>
+    public OutpatientAssessmentKind? Kind { get; set; }
 
     public Guid? DepartmentId { get; set; }
 
@@ -83,6 +87,7 @@ public sealed class OutpatientAssessmentQuery
 public sealed record OutpatientAssessmentListItemDto(
     Guid Id,
     string Number,
+    OutpatientAssessmentKind Kind,
     OutpatientAssessmentStatus Status,
     Guid PatientId,
     string PatientName,
@@ -96,10 +101,10 @@ public sealed record OutpatientAssessmentListItemDto(
     string? CompletedByName,
     DateTimeOffset? CompletedAtUtc);
 
-/// <summary>Việc tài khoản làm được với phân hệ (giao diện chỉ hiện nút hợp lệ; API vẫn kiểm tra lại).</summary>
-public sealed record OutpatientAssessmentContextDto(bool CanRecord, bool CanRead, bool EncountersRequired);
+/// <summary>Việc tài khoản làm được với phân hệ: lập phiếu điều dưỡng, xem, lập phiếu bác sĩ (giao diện chỉ hiện nút hợp lệ; API vẫn kiểm tra lại).</summary>
+public sealed record OutpatientAssessmentContextDto(bool CanRecord, bool CanRead, bool EncountersRequired, bool CanRecordDoctor);
 
-/// <summary>Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định.</summary>
+/// <summary>Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định cùng loại.</summary>
 public sealed record AssessmentEncounterDto(
     string EncounterNo,
     DateTimeOffset ReceivedAt,
@@ -127,7 +132,12 @@ public static class AssessmentEncounterStatus
 }
 
 public sealed record CreateOutpatientAssessmentRequest(
-    Guid PatientId, Guid? DepartmentId, string? EncounterNo, DateOnly? EncounterDate, string? NoEncounterReason);
+    Guid PatientId,
+    Guid? DepartmentId,
+    string? EncounterNo,
+    DateOnly? EncounterDate,
+    string? NoEncounterReason,
+    OutpatientAssessmentKind Kind = OutpatientAssessmentKind.Nurse);
 
 public sealed record SaveOutpatientAssessmentRequest(JsonObject? Data);
 
@@ -142,6 +152,21 @@ public sealed record ReopenOutpatientAssessmentRequest(string? Reason);
 /// <summary>Phiếu lần trước đã dùng để điền sẵn và các mục đã điền (khóa trường), để điều dưỡng kiểm tra lại.</summary>
 public sealed record AssessmentInheritedDto(Guid Id, string Number, DateTimeOffset CompletedAtUtc, IReadOnlyList<string> Keys);
 
+/// <summary>
+/// Phiếu điều dưỡng cùng lượt tiếp nhận, để bác sĩ đối chiếu trên phiếu nháp của mình (quyết định 165). <see cref="Id"/> chỉ có khi tài
+/// khoản xem được phiếu đó; <see cref="SuggestedLevel"/> là mức nguy cơ dinh dưỡng suy ra từ phiếu đã ký, trống khi điều dưỡng chưa ký
+/// hoặc phiếu xếp nhóm tuổi khác.
+/// </summary>
+public sealed record AssessmentNurseFormDto(
+    Guid? Id,
+    string Number,
+    OutpatientAssessmentStatus Status,
+    string? CompletedByName,
+    DateTimeOffset? CompletedAtUtc,
+    int? Score,
+    string? Bmi,
+    string? SuggestedLevel);
+
 /// <summary>Căn cứ xếp nhóm sàng lọc dinh dưỡng của phiếu nháp: số tháng tuổi lúc lập phiếu và số tháng phân nhóm đang đặt.</summary>
 public sealed record AssessmentAgeGroupDto(int AgeMonths, int PediatricMonths);
 
@@ -150,6 +175,7 @@ public sealed record AssessmentActionsDto(bool CanEdit, bool CanComplete, bool C
 public sealed record OutpatientAssessmentDetailDto(
     Guid Id,
     string Number,
+    OutpatientAssessmentKind Kind,
     OutpatientAssessmentStatus Status,
     int DefinitionVersion,
     TemplateDefinition Definition,
@@ -164,6 +190,7 @@ public sealed record OutpatientAssessmentDetailDto(
     string? EncounterReceivedBy,
     string? NoEncounterReason,
     AssessmentInheritedDto? Inherited,
+    AssessmentNurseFormDto? NurseForm,
     AssessmentAgeGroupDto? AgeGroup,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,

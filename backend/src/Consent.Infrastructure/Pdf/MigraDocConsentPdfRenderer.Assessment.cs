@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.OutpatientAssessments;
+using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Patients;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
@@ -13,7 +14,7 @@ namespace Consent.Infrastructure.Pdf;
 /// <summary>
 /// Bản in phiếu sàng lọc và nhận định ban đầu ngoại trú (QT-KNGT/BM10, quyết định 141), trình bày như bản giấy của bệnh viện:
 /// cùng khổ lề, thứ tự mục, bảng, ô đánh dấu. Chữ trên phiếu là chữ của bản giấy nên nằm ở đây; câu trả lời lấy theo khóa của nội
-/// dung phiếu (<see cref="OutpatientAssessmentDefinitions"/>). Ban hành lần mới có bố cục khác thì thêm bố cục theo phiên bản.
+/// dung phiếu (<see cref="OutpatientAssessmentDefinitions"/>). Phiếu dành cho bác sĩ (quyết định 165): phần riêng ở file Doctor. Ban hành lần mới có bố cục khác thì thêm bố cục theo phiên bản.
 /// </summary>
 internal sealed partial class MigraDocConsentPdfRenderer
 {
@@ -67,28 +68,39 @@ internal sealed partial class MigraDocConsentPdfRenderer
         AddFooter(section, document, AssessmentWidthMm);
     }
 
-    private sealed class AssessmentLayout(Section section, ConsentPdfDocument document, double fontSize)
+    private sealed partial class AssessmentLayout(Section section, ConsentPdfDocument document, double fontSize)
     {
         /// <summary>Màu tiếng Anh, màu kẻ bảng của bản giấy.</summary>
         private static readonly Color Blue = new(0x02, 0x41, 0x82);
         private static readonly Color Line = new(0xA6, 0xA6, 0xA6);
 
-        /// <summary>Chỗ in chữ ký điều dưỡng (kể cả khung): chữ ký không đẩy phiếu sang trang thứ ba.</summary>
+        /// <summary>Chỗ in chữ ký điều dưỡng, bác sĩ (kể cả khung): chữ ký không đẩy phiếu sang trang thứ ba.</summary>
         private const double SignatureHeightMm = 18;
         private const double SignatureWidthMm = 48;
 
         private readonly JsonObject data = document.Data;
 
+        private bool IsDoctor => document.AssessmentKind == OutpatientAssessmentKind.Doctor;
+
         public void Add()
         {
             AddHead();
             AddPatientBlock();
+            if (IsDoctor)
+            {
+                AddDoctorNutrition();
+                AddDietCounseling();
+                AddDoctorEducation();
+                AddStaffSignature();
+                return;
+            }
+
             AddFallRisk();
             AddInfection();
             AddEvaluation();
             AddNutrition();
             AddEducation();
-            AddNurseSignature();
+            AddStaffSignature();
         }
 
         // ----- Đầu phiếu, thông tin người bệnh -----
@@ -112,14 +124,15 @@ internal sealed partial class MigraDocConsentPdfRenderer
             var title = row.Cells[1].AddParagraph();
             title.Format.Alignment = ParagraphAlignment.Center;
             title.Format.Font.Size = 11.5;
-            title.AddFormattedText("PHIẾU SÀNG LỌC VÀ NHẬN ĐỊNH BAN ĐẦU NGOẠI TRÚ\n(Dành cho điều dưỡng)", TextFormat.Bold);
+            title.AddFormattedText(
+                $"PHIẾU SÀNG LỌC VÀ NHẬN ĐỊNH BAN ĐẦU NGOẠI TRÚ\n(Dành cho {(IsDoctor ? "bác sĩ" : "điều dưỡng")})", TextFormat.Bold);
             var when = row.Cells[1].AddParagraph("Thực hiện khi người bệnh KHÔNG CÓ dấu hiệu bất thường cần cấp cứu");
             when.Format.Alignment = ParagraphAlignment.Center;
             when.Format.Font.Size = 9.5;
             var english = row.Cells[1].AddParagraph();
             english.Format.Alignment = ParagraphAlignment.Center;
             english.Format.Font.Size = 11;
-            English(english, "OUTPATIENT SCREENING AND INITIAL ASSESSMENT FORM\n(For nurses) ", bold: true);
+            English(english, $"OUTPATIENT SCREENING AND INITIAL ASSESSMENT FORM\n(For {(IsDoctor ? "doctors" : "nurses")}) ", bold: true);
             English(english, "Apply when the patient shows NO emergency warning signs").Size = 9.5;
 
             if (document.Definition.DocumentControl is { } control)
@@ -550,7 +563,7 @@ internal sealed partial class MigraDocConsentPdfRenderer
             Option(row.Cells[2].AddParagraph(), Has(key, "provided"), done, doneEnglish);
         }
 
-        private void AddNurseSignature()
+        private void AddStaffSignature()
         {
             var signed = document.HospitalConfirmation;
             var table = AddTable([80, 100], bordered: false);
@@ -569,7 +582,7 @@ internal sealed partial class MigraDocConsentPdfRenderer
             date.AddText($" {Part("yyyy", "20....")}");
 
             var cell = table.AddRow().Cells[1];
-            Centered(cell, "Điều dưỡng thực hiện ", "(Nurse in charge)", bold: true);
+            Centered(cell, IsDoctor ? "Bác sĩ thực hiện " : "Điều dưỡng thực hiện ", IsDoctor ? "(Physician in charge)" : "(Nurse in charge)", bold: true);
             Centered(cell, "(Ký, ghi rõ họ tên) ", "(Signature and Full Name)");
             if (signed is null)
             {
@@ -615,6 +628,11 @@ internal sealed partial class MigraDocConsentPdfRenderer
         private void AddHeading(string vietnamese, string english)
         {
             var heading = section.AddParagraph();
+            if (IsDoctor)
+            {
+                heading.Format.Shading.Color = DoctorBand;
+            }
+
             heading.Format.Alignment = ParagraphAlignment.Center;
             heading.Format.SpaceBefore = Unit.FromPoint(5);
             heading.Format.SpaceAfter = Unit.FromPoint(1);

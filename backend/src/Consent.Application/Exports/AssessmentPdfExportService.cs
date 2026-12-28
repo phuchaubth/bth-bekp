@@ -135,8 +135,7 @@ public sealed class AssessmentPdfExportService(
 
     private static PdfExportRecord WithTemplate(PdfExportRecord record) => record with
     {
-        TemplateCode = OutpatientAssessmentDefinitions.Code,
-        TemplateName = OutpatientAssessmentDefinitions.Name,
+        TemplateName = OutpatientAssessmentDefinitions.NameOf(record.TemplateCode),
         SignedPdfSha256 = IdentityOf(record.FormId, record.CompletedAtUtc),
     };
 }

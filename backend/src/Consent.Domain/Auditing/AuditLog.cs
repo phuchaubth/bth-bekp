@@ -209,10 +209,10 @@ public static class AuditActions
     /// </summary>
     public const string OutpatientAssessmentViewed = "OutpatientAssessments.Viewed";
 
-    /// <summary>Lập phiếu nhận định; chi tiết ghi số phiếu, số tiếp nhận hoặc lý do chưa gắn, phiếu lần trước đã kế thừa.</summary>
+    /// <summary>Lập phiếu nhận định; chi tiết ghi số phiếu, loại phiếu (điều dưỡng, bác sĩ), số tiếp nhận hoặc lý do chưa gắn, phiếu lần trước đã kế thừa.</summary>
     public const string OutpatientAssessmentCreated = "OutpatientAssessments.Created";
 
-    /// <summary>Điều dưỡng ký hoàn tất phiếu nhận định; chi tiết ghi số phiếu và nguồn chữ ký (chữ ký mẫu hay ký tay).</summary>
+    /// <summary>Điều dưỡng, bác sĩ ký hoàn tất phiếu nhận định của mình; chi tiết ghi số phiếu và nguồn chữ ký (chữ ký mẫu hay ký tay).</summary>
     public const string OutpatientAssessmentCompleted = "OutpatientAssessments.Completed";
 
     /// <summary>Mở lại phiếu nhận định đã hoàn tất; chi tiết ghi số phiếu, lý do, người và giờ đã ký.</summary>

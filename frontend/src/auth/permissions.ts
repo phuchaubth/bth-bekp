@@ -112,6 +112,8 @@ export const Permissions = {
   DocumentsMonitor: 'documents.monitor',
   /** Điều dưỡng lập, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú (quyết định 137); gồm cả quyền xem. */
   AssessmentsRecord: 'assessments.record',
+  /** Bác sĩ lập, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ (quyết định 165); gồm cả quyền xem. */
+  AssessmentsRecordDoctor: 'assessments.record_doctor',
   /** Xem, in phiếu nhận định ban đầu ngoại trú (bác sĩ, trưởng khoa). */
   AssessmentsRead: 'assessments.read',
   /** Đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118): lập, sửa, thu hồi phiếu đăng ký người bệnh của đơn vị mình, in, xuất danh sách. */

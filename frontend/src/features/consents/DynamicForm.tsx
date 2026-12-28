@@ -17,6 +17,11 @@ interface Props {
   errors?: Record<string, string[]>
   /** Gọi khi người dùng sửa trường (ví dụ để bỏ lỗi máy chủ của trường vừa sửa). */
   onValuesChange?: (changed: FormData) => void
+  /**
+   * Ẩn đoạn chữ chưa thỏa `visibleWhen` (phiếu nhận định dành cho bác sĩ, quyết định 165). Phiếu đồng thuận không bật: bản in của
+   * phiếu đồng thuận in mọi đoạn, màn hình phải hiện đủ như bản in.
+   */
+  conditionalText?: boolean
   /** Ngôn ngữ hiển thị (mẫu có bản tiếng Anh); bỏ trống thì biểu mẫu tự giữ lựa chọn của người dùng. */
   language?: FormLanguage
   onLanguageChange?: (language: FormLanguage) => void
@@ -76,6 +81,7 @@ export function DynamicForm({
   language: controlledLanguage,
   onLanguageChange,
   autoChosen,
+  conditionalText = false,
 }: Props) {
   // Quyết định 107: mẫu chọn ngôn ngữ theo câu trả lời (quốc tịch): mở phiếu đã có câu trả lời thì hiện theo câu trả lời.
   const [ownLanguage, setOwnLanguage] = useState<FormLanguage>(() => languageFromAnswer(definition, initialValues) ?? 'vi')
@@ -134,6 +140,10 @@ export function DynamicForm({
           {section.blocks.map((block, b) => {
             const key = block.key ?? `${s}-${b}`
             if (block.type === 'paragraph') {
+              const when = conditionalText ? block.visibleWhen : undefined
+              if (when && !(visible.has(when.field) && when.in?.includes(String(values?.[when.field])))) {
+                return null
+              }
               return (
                 <Typography.Paragraph key={key} style={{ textAlign: 'justify' }} strong={block.heading}>
                   <Bilingual text={block.text} />

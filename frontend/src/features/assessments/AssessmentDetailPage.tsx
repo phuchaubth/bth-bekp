@@ -1,6 +1,6 @@
-import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, FilePdfOutlined, SaveOutlined, SignatureOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, FileAddOutlined, FilePdfOutlined, SaveOutlined, SignatureOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Result, Space, Spin, Typography } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Result, Space, Spin, Typography, type FormInstance } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { FormData } from '../../api/consentForms'
@@ -12,6 +12,8 @@ import {
   type AssessmentDetail,
   type AssessmentSignature,
 } from '../../api/outpatientAssessments'
+import { useAuth } from '../../auth/authContext'
+import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
@@ -19,13 +21,24 @@ import { DynamicForm } from '../consents/DynamicForm'
 import { StaffSignModal } from '../consents/SigningActions'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
-import { ASSESSMENT_LIST_PATH } from './assessmentAccess'
-import { MISSING_ANSWER, NUTRITION_GROUP_KEY, REASON_MAX, REASON_MIN, inheritedLabels, missingRequired } from './assessmentLogic'
+import { ASSESSMENT_LIST_PATH, assessmentCreatePath, assessmentDetailPath } from './assessmentAccess'
+import {
+  MISSING_ANSWER,
+  NUTRITION_GROUP_KEY,
+  NUTRITION_LEVEL_KEYS,
+  REASON_MAX,
+  REASON_MIN,
+  assessmentKindLabels,
+  inheritedLabels,
+  missingRequired,
+  optionLabel,
+} from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
 
 /**
  * Phiếu nhận định ban đầu ngoại trú (quyết định 137). Phiếu nháp: điều dưỡng nhập, lưu nháp, ký hoàn tất bằng tài khoản đang đăng
- * nhập (chữ ký mẫu đã lưu hoặc ký tay). Phiếu đã hoàn tất: khóa, xem và in; cần sửa thì mở lại kèm lý do rồi ký lại.
+ * nhập (chữ ký mẫu đã lưu hoặc ký tay). Phiếu dành cho bác sĩ (quyết định 165) dùng cùng trang, bác sĩ nhập và ký. Phiếu đã hoàn
+ * tất: khóa, xem và in; cần sửa thì mở lại kèm lý do rồi ký lại.
  */
 export function AssessmentDetailPage() {
   const { id = '' } = useParams()
@@ -62,6 +75,8 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   const { message } = App.useApp()
   const { actions } = assessment
   const draft = assessment.status === 'Draft'
+  const doctor = assessment.kind === 'Doctor'
+  const { hasPermission } = useAuth()
 
   const store = (updated: AssessmentDetail) => {
     queryClient.setQueryData(assessmentKeys.detail(assessment.id), updated)
@@ -146,7 +161,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   return (
     <>
       <PageHeader
-        title={`Phiếu nhận định ${assessment.number}`}
+        title={`Phiếu nhận định ${doctor ? 'của bác sĩ ' : ''}${assessment.number}`}
         extra={
           <Space wrap>
             <Link to={ASSESSMENT_LIST_PATH}>
@@ -155,6 +170,11 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             <Button icon={<FilePdfOutlined />} onClick={() => setPdfOpen(true)}>
               {draft ? 'Xem trước PDF' : 'Xem PDF'}
             </Button>
+            {!doctor && hasPermission(Permissions.AssessmentsRecordDoctor) && (
+              <Link to={assessmentCreatePath('Doctor', assessment.patient.id)}>
+                <Button icon={<FileAddOutlined />}>Lập phiếu bác sĩ</Button>
+              </Link>
+            )}
             {actions.canDelete && (
               <Popconfirm
                 title={`Xóa phiếu nháp ${assessment.number}?`}
@@ -183,6 +203,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             <Descriptions.Item label="Trạng thái">
               <AssessmentStatusTag status={assessment.status} />
             </Descriptions.Item>
+            <Descriptions.Item label="Loại phiếu">Dành cho {assessmentKindLabels[assessment.kind].toLowerCase()}</Descriptions.Item>
             <Descriptions.Item label="Người bệnh">
               <Typography.Text strong>{assessment.patient.fullName}</Typography.Text>
             </Descriptions.Item>
@@ -202,7 +223,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
               {assessment.createdByName}, {formatDateTime(assessment.createdAtUtc)}
             </Descriptions.Item>
             {assessment.completedAtUtc && (
-              <Descriptions.Item label="Điều dưỡng ký hoàn tất">
+              <Descriptions.Item label={`${assessmentKindLabels[assessment.kind]} ký hoàn tất`}>
                 {assessment.completedByName}
                 {assessment.completedByTitle ? ` (${assessment.completedByTitle})` : ''}, {formatDateTime(assessment.completedAtUtc)}
               </Descriptions.Item>
@@ -223,7 +244,18 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             description={`Kiểm tra lại với người bệnh và sửa nếu đã thay đổi: ${inheritedNames.join('; ')}. Các mục còn lại phải nhận định lại lần này.`}
           />
         )}
-        {actions.canEdit && !assessment.reopenedAtUtc && (
+        {draft && doctor && (
+          <NurseFormAlert assessment={assessment} form={antForm} disabled={!actions.canEdit || busy} onUse={(key) => clearErrors([key])} />
+        )}
+        {actions.canEdit && doctor && !assessment.reopenedAtUtc && (
+          <Alert
+            type="info"
+            showIcon
+            title="Tư vấn chế độ ăn và giáo dục sức khỏe được chọn sẵn “Không cần thiết”"
+            description="Mục nào cần tư vấn thì đổi thành “Cần thiết”."
+          />
+        )}
+        {actions.canEdit && !doctor && !assessment.reopenedAtUtc && (
           <Alert
             type="info"
             showIcon
@@ -256,6 +288,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             <Alert type="error" showIcon style={{ marginBottom: 16 }} title={`Còn ${missing} mục chưa đạt yêu cầu; xem các ô được đánh dấu đỏ.`} />
           )}
           <DynamicForm
+            conditionalText
             definition={assessment.definition}
             form={antForm}
             initialValues={assessment.data}
@@ -286,7 +319,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
       {signing && (
         <StaffSignModal
           title={`Ký hoàn tất phiếu ${assessment.number}`}
-          description="Bạn ký với tư cách điều dưỡng thực hiện: họ tên, chức danh của tài khoản đang đăng nhập và thời điểm ký được ghi trên phiếu. Sau khi ký, phiếu được khóa; cần sửa thì mở lại kèm lý do."
+          description={`Bạn ký với tư cách ${doctor ? 'bác sĩ' : 'điều dưỡng'} thực hiện: họ tên, chức danh của tài khoản đang đăng nhập và thời điểm ký được ghi trên phiếu. Sau khi ký, phiếu được khóa; cần sửa thì mở lại kèm lý do.`}
           okText="Ký hoàn tất"
           loading={complete.isPending}
           onSign={(signature) => complete.mutate(signature)}
@@ -303,6 +336,80 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
         onClose={() => setPdfOpen(false)}
       />
     </>
+  )
+}
+
+/**
+ * Phiếu điều dưỡng cùng lượt tiếp nhận (quyết định 165): bác sĩ thấy điểm dinh dưỡng, BMI và mức nguy cơ suy ra; đang chọn mức khác, hoặc
+ * điều dưỡng ký sau khi phiếu bác sĩ đã lập, thì bấm nút để dùng mức đó. Phần mềm không tự đổi câu trả lời của bác sĩ.
+ */
+function NurseFormAlert({
+  assessment,
+  form,
+  disabled,
+  onUse,
+}: {
+  assessment: AssessmentDetail
+  form: FormInstance<FormData>
+  disabled: boolean
+  onUse: (key: string) => void
+}) {
+  const nurse = assessment.nurseForm
+  const levelKey = NUTRITION_LEVEL_KEYS[assessment.data[NUTRITION_GROUP_KEY] === 'pediatric' ? 'pediatric' : 'adult']
+  const chosen: unknown = Form.useWatch((values: FormData) => values[levelKey], { form, preserve: true })
+  const link = nurse?.id ? <Link to={assessmentDetailPath(nurse.id)}>{nurse.number}</Link> : nurse?.number
+
+  if (!nurse?.suggestedLevel) {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title="Chưa có mức nguy cơ dinh dưỡng từ phiếu điều dưỡng"
+        description={
+          !nurse ? (
+            'Lượt tiếp nhận này chưa có phiếu nhận định của điều dưỡng. Bác sĩ tự chọn mức nguy cơ.'
+          ) : nurse.status === 'Draft' ? (
+            <>Phiếu điều dưỡng {link} chưa ký hoàn tất. Bác sĩ tự chọn mức nguy cơ, hoặc mở lại trang này sau khi điều dưỡng ký.</>
+          ) : (
+            <>Phiếu điều dưỡng {link} xếp nhóm tuổi khác. Bác sĩ tự chọn mức nguy cơ.</>
+          )
+        }
+      />
+    )
+  }
+
+  const suggested = nurse.suggestedLevel
+  const figures = [
+    nurse.score !== null && (levelKey === NUTRITION_LEVEL_KEYS.pediatric ? `${nurse.score} yếu tố nguy cơ PNST` : `${nurse.score} điểm dinh dưỡng`),
+    nurse.bmi && `BMI ${nurse.bmi}`,
+  ].filter(Boolean)
+  const same = chosen === suggested
+  return (
+    <Alert
+      type={same ? 'info' : 'warning'}
+      showIcon
+      title={`Theo phiếu điều dưỡng: ${optionLabel(assessment.definition, levelKey, suggested)}`}
+      description={
+        <>
+          Phiếu {link}, {nurse.completedByName} ký {formatDateTime(nurse.completedAtUtc)}: {figures.join(', ')}.{' '}
+          {same ? 'Bác sĩ xem lại và đổi mức nếu cần.' : 'Mức đang chọn trên phiếu này khác mức theo phiếu điều dưỡng.'}
+        </>
+      }
+      action={
+        !same &&
+        !disabled && (
+          <Button
+            size="small"
+            onClick={() => {
+              form.setFieldValue(levelKey, suggested)
+              onUse(levelKey)
+            }}
+          >
+            Dùng mức này
+          </Button>
+        )
+      }
+    />
   )
 }
 

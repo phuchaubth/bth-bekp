@@ -7,6 +7,7 @@ exports[`Quyền đọc hướng dẫn (quyết định 122) > ma trận quyền
   "announcements.manage": "giới thiệu, 1, 8 (trừ 8.1 8.2 8.3 8.4 8.5 8.7 8.8 8.10), 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
   "assessments.read": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 19, 20",
   "assessments.record": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 19, 20",
+  "assessments.record_doctor": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 19, 20",
   "attendance.department": "giới thiệu, 1, 10 (trừ 10.1 10.3), 15 (trừ 15.1 15.3 15.4 15.5 15.8 15.9 15.11), 16 (trừ 16.4 16.5 16.6), 20",
   "attendance.manage": "giới thiệu, 1, 10 (trừ 10.1 10.3), 15 (trừ 15.1 15.5 15.9), 16 (trừ 16.4 16.5 16.6), 20",
   "attendance.overview": "giới thiệu, 1, 10 (trừ 10.1 10.3), 15 (trừ 15.1 15.2 15.3 15.4 15.5 15.8 15.9), 16 (trừ 16.4 16.5 16.6), 20",

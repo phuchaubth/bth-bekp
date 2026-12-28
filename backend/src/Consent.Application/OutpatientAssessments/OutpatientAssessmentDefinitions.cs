@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Consent.Application.ConsentTemplates;
+using Consent.Domain.OutpatientAssessments;
 
 namespace Consent.Application.OutpatientAssessments;
 
 /// <summary>
-/// Nội dung phiếu sàng lọc và nhận định ban đầu ngoại trú dành cho điều dưỡng (QT-KNGT/BM10, quyết định 137), chuyển từ bản giấy
+/// Nội dung phiếu sàng lọc và nhận định ban đầu ngoại trú dành cho điều dưỡng (QT-KNGT/BM10, quyết định 137) và dành cho bác sĩ
+/// (quyết định 165, <see cref="DoctorAssessmentDefinition"/>), chuyển từ bản giấy
 /// sang cùng định dạng với mẫu phiếu đồng thuận (<see cref="TemplateDefinition"/>) để dùng lại màn hình nhập liệu, phần kiểm tra
 /// dữ liệu và phần in PDF. Nội dung nằm trong gói cài (mỗi phiên bản một file), bệnh viện ban hành lần mới thì thêm phiên bản;
 /// phiếu đã lập giữ phiên bản lúc lập.
@@ -15,11 +17,27 @@ public static class OutpatientAssessmentDefinitions
     /// <summary>Mã biểu mẫu (in ở chân trang PDF, dùng cho tên file).</summary>
     public const string Code = "QT-KNGT-BM10";
 
+    /// <summary>
+    /// Mã của phiếu dành cho bác sĩ: hai bản giấy cùng mã QT-KNGT/BM10, thêm "BS" để file và thư mục xuất PDF của hai phiếu cùng lượt
+    /// không trùng tên.
+    /// </summary>
+    public const string DoctorCode = "QT-KNGT-BM10-BS";
+
     /// <summary>Tên phiếu trên danh sách xuất PDF (tên trên bản in lấy từ nội dung phiếu).</summary>
     public const string Name = "Phiếu sàng lọc và nhận định ban đầu ngoại trú";
 
-    /// <summary>Phiên bản dùng cho phiếu lập mới.</summary>
+    public const string DoctorName = "Phiếu sàng lọc và nhận định ban đầu ngoại trú (dành cho bác sĩ)";
+
+    /// <summary>Phiên bản dùng cho phiếu lập mới (mỗi loại phiếu đánh số riêng).</summary>
     public const int CurrentVersion = 1;
+    public const int DoctorCurrentVersion = 1;
+
+    public static string CodeOf(OutpatientAssessmentKind kind) => kind == OutpatientAssessmentKind.Doctor ? DoctorCode : Code;
+
+    public static string NameOf(string code) => code == DoctorCode ? DoctorName : Name;
+
+    public static int CurrentVersionOf(OutpatientAssessmentKind kind) =>
+        kind == OutpatientAssessmentKind.Doctor ? DoctorCurrentVersion : CurrentVersion;
 
     /// <summary>Nhóm sàng lọc dinh dưỡng; máy chủ tự xếp theo số tháng tuổi (<see cref="AssessmentSettingsService"/>).</summary>
     public const string NutritionGroupKey = "nutritionGroup";
@@ -81,11 +99,12 @@ public static class OutpatientAssessmentDefinitions
         }
     }
 
-    private static readonly ConcurrentDictionary<int, TemplateDefinition> Cache = new();
+    private static readonly ConcurrentDictionary<(OutpatientAssessmentKind Kind, int Version), TemplateDefinition> Cache = new();
 
     public static TemplateDefinition Current => Get(CurrentVersion);
 
-    public static TemplateDefinition Get(int version) => Cache.GetOrAdd(version, Load);
+    public static TemplateDefinition Get(int version, OutpatientAssessmentKind kind = OutpatientAssessmentKind.Nurse) =>
+        Cache.GetOrAdd((kind, version), key => Load(CodeOf(key.Kind), key.Version));
 
     /// <summary>
     /// Câu trả lời điền sẵn từ phiếu lần trước (<paramref name="previous"/> là câu trả lời đang hiển thị của phiếu đó): các mục
@@ -150,9 +169,9 @@ public static class OutpatientAssessmentDefinitions
         };
     }
 
-    private static TemplateDefinition Load(int version)
+    private static TemplateDefinition Load(string code, int version)
     {
-        var name = $"OutpatientAssessments.Definitions.{Code}-v{version}.json";
+        var name = $"OutpatientAssessments.Definitions.{code}-v{version}.json";
         using var stream = typeof(OutpatientAssessmentDefinitions).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Thiếu nội dung phiếu nhận định {name}.");
         using var reader = new StreamReader(stream);

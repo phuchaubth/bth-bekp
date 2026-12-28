@@ -22,6 +22,17 @@ public sealed class OutpatientAssessmentTests
             null, Nurse, "Điều dưỡng A (giả lập)", Now);
 
     [Fact]
+    public void Phieu_mac_dinh_cua_dieu_duong_chon_duoc_phieu_bac_si_loai_la_bi_tu_choi()
+    {
+        OutpatientAssessment Create(OutpatientAssessmentKind kind) =>
+            OutpatientAssessment.Create("N1", Patient, Department, 1, "{}", null, null, null, Nurse, "Người lập (giả lập)", Now, kind);
+
+        Assert.Equal(OutpatientAssessmentKind.Nurse, default);
+        Assert.Equal(OutpatientAssessmentKind.Doctor, Create(OutpatientAssessmentKind.Doctor).Kind);
+        Assert.Throws<DomainException>(() => Create((OutpatientAssessmentKind)9));
+    }
+
+    [Fact]
     public void Phieu_moi_la_nhap_gan_luot_tiep_nhan()
     {
         var assessment = Draft();

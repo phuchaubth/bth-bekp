@@ -1374,7 +1374,7 @@ Lưu ý:
 - Trước khi ghi, phần mềm kiểm tra file tải về đúng là PDF đã ký của phiếu (so mã băm SHA-256 của PDF đã ký lưu trên máy chủ, ghi kèm trong file). Nhờ vậy file đã xuất trước đây, dù có watermark của người khác, lúc khác, hay xuất bằng bản phần mềm trước quyết định 115 (chưa có watermark), vẫn được nhận là **Đã có trong thư mục** và không ghi thêm bản mới. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
 - **Phiếu nhận định ngoại trú** (quyết định 142): tài khoản có thêm quyền xem phiếu nhận định (phần 19) thấy nút chọn **Phiếu đồng thuận** / **Phiếu nhận định ngoại trú** ở đầu trang. Cách xuất giống phiếu đồng thuận, chỉ khác:
-  - thư mục con là `QT-KNGT-BM10`; không có ô lọc **Mẫu phiếu**; chỉ hiện phiếu nhận định của khoa/phòng mình (toàn viện khi có quyền xem mọi khoa);
+  - thư mục con là `QT-KNGT-BM10`, phiếu dành cho bác sĩ là `QT-KNGT-BM10-BS`; không có ô lọc **Mẫu phiếu**; chỉ hiện phiếu nhận định của khoa/phòng mình (toàn viện khi có quyền xem mọi khoa);
   - phiếu **mở lại rồi ký lại** sau khi đã xuất thì trở về **Chưa xuất**, cột **Đã xuất** ghi **Ký lại, cần xuất lại**. Xuất lại vào cùng thư mục thì file mới thêm **_2** vào tên, file cũ không bị ghi đè: bỏ file cũ bằng tay;
   - mỗi file xuất ghi nhật ký hệ thống (**Xuất PDF phiếu nhận định ra thư mục**).
 - Khung xanh đầu trang nhắc *"PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB."* (quyết định 130): phiếu người bệnh điểm chỉ tại kiosk có ảnh vân tay trong ô ký, và file xuất ra không mã hóa, như phiếu ký tay.
@@ -4238,17 +4238,18 @@ Phiếu **Sàng lọc và nhận định ban đầu người bệnh ngoại trú
 Ai dùng được:
 
 - **Điều dưỡng** (quyền *Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú*): lập, nhập, ký hoàn tất, mở lại phiếu của khoa/phòng mình.
-- **Bác sĩ, Trưởng khoa** (quyền *Xem, in phiếu nhận định ban đầu ngoại trú*): xem và in phiếu của khoa/phòng mình.
-- Vai trò do bệnh viện tự tạo: quản trị cấp hai quyền trên ở **Quản trị → Vai trò** (mục 8.3).
+- **Bác sĩ** (quyền *Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ*): lập và ký **phiếu dành cho bác sĩ** (mục 19.7), xem và in phiếu của điều dưỡng.
+- **Trưởng khoa** (quyền *Xem, in phiếu nhận định ban đầu ngoại trú*): xem và in phiếu của khoa/phòng mình.
+- Vai trò do bệnh viện tự tạo: quản trị cấp các quyền trên ở **Quản trị → Vai trò** (mục 8.3).
 
 Menu: **Nhận định ngoại trú**.
 
 ### 19.1. Danh sách phiếu
 
-Mở menu **Nhận định ngoại trú**. Danh sách hiện phiếu của khoa/phòng bạn, phiếu mới nhất ở trên: số phiếu (dạng `NDNT-2026-000001`), người bệnh, lượt tiếp nhận, trạng thái (**Nháp**, **Đã hoàn tất**), người lập, người ký.
+Mở menu **Nhận định ngoại trú**. Danh sách hiện phiếu của khoa/phòng bạn, phiếu mới nhất ở trên: số phiếu (dạng `NDNT-2026-000001`, phiếu bác sĩ `NDBS-2026-000001`), người bệnh, lượt tiếp nhận, loại phiếu (**Điều dưỡng**, **Bác sĩ**), trạng thái (**Nháp**, **Đã hoàn tất**), người lập, người ký.
 
 - Ô tìm: gõ số phiếu, họ tên, mã người bệnh hoặc số lượt tiếp nhận rồi bấm Enter.
-- Lọc theo trạng thái và theo ngày lập.
+- Lọc theo loại phiếu, trạng thái và theo ngày lập.
 - Bấm số phiếu để mở phiếu.
 
 ### 19.2. Lập phiếu cho một lượt tiếp nhận
@@ -4328,6 +4329,21 @@ Phiếu này chỉ có chữ ký của điều dưỡng thực hiện; người 
 - **Mở lại để sửa**: phiếu đã hoàn tất mà cần sửa thì điều dưỡng của khoa/phòng bấm **Mở lại để sửa** và ghi **lý do** (5 đến 500 ký tự). Phiếu về trạng thái Nháp, chữ ký cũ bị bỏ; sửa xong phải **Ký hoàn tất** lại. Người mở lại, thời điểm và lý do được lưu cùng phiếu và ghi nhật ký hệ thống.
 
 Mọi lần xem, lập, sửa, ký, mở lại, xóa, in phiếu đều được ghi **Nhật ký hệ thống**.
+
+### 19.7. Phiếu dành cho bác sĩ
+
+Bác sĩ lập phiếu này **trước khi khám** (quyết định 165). Mỗi lượt tiếp nhận có một phiếu của bác sĩ, riêng với phiếu của điều dưỡng.
+
+1. Bấm **Lập phiếu bác sĩ** ở trang danh sách, hoặc mở phiếu của điều dưỡng rồi bấm **Lập phiếu bác sĩ** (người bệnh được chọn sẵn).
+2. Chọn người bệnh, lượt tiếp nhận rồi bấm **Lập phiếu** như mục 19.2.
+3. **Mức độ nguy cơ suy dinh dưỡng**: điều dưỡng đã ký phiếu của lượt này thì phần mềm chọn sẵn mức theo tổng điểm và BMI (bệnh nhi: theo số yếu tố nguy cơ PNST). Bác sĩ xem lại, đổi được. Giải pháp dinh dưỡng của mức đang chọn hiện ngay bên dưới.
+4. **Tư vấn chế độ ăn** và **Nhu cầu giáo dục sức khỏe khác** chọn sẵn *Không cần thiết*. Mục nào cần thì đổi thành *Cần thiết*, chọn chế độ ăn hoặc ghi rõ nội dung khác.
+5. Bấm **Ký hoàn tất** như mục 19.5. Phiếu khóa sau khi ký; cần sửa thì **Mở lại để sửa** kèm lý do.
+
+- Điều dưỡng **chưa lập hoặc chưa ký**: có khung nhắc màu vàng, bác sĩ tự chọn mức nguy cơ rồi ký bình thường.
+- Điều dưỡng ký **sau khi** bác sĩ đã lập phiếu nháp: mở lại phiếu nháp thì thấy mức theo phiếu điều dưỡng, bấm **Dùng mức này** để lấy. Phần mềm không tự đổi mức bác sĩ đã chọn.
+- Trẻ sơ sinh dưới 28 ngày tuổi dùng biểu mẫu riêng DD-05 (chưa có trên phần mềm).
+- Bác sĩ không sửa được phiếu của điều dưỡng và ngược lại.
 
 ---
 

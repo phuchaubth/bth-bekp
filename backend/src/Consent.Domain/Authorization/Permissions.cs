@@ -51,6 +51,11 @@ public static class Permissions
     /// </summary>
     public const string AssessmentsRecord = "assessments.record";
 
+    /// <summary>
+    /// Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu sàng lọc và nhận định ban đầu ngoại trú dành cho bác sĩ của khoa mình (quyết định 165).
+    /// </summary>
+    public const string AssessmentsRecordDoctor = "assessments.record_doctor";
+
     /// <summary>Xem, in phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (toàn viện khi có <see cref="ScopeAllDepartments"/>).</summary>
     public const string AssessmentsRead = "assessments.read";
 
@@ -338,6 +343,7 @@ public static class PermissionCatalog
         new(Permissions.NursingReportsRead, "Xem báo cáo điều dưỡng mọi khoa và bảng tổng hợp", NursingGroup),
         new(Permissions.NursingReportsManage, "Phòng Điều dưỡng: mở lại báo cáo, cài khoa báo cáo, số liệu HIS", NursingGroup),
         new(Permissions.AssessmentsRecord, "Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
+        new(Permissions.AssessmentsRecordDoctor, "Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ", AssessmentGroup),
         new(Permissions.AssessmentsRead, "Xem, in phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
         new(Permissions.ScopeAllDepartments, "Xem dữ liệu toàn viện", ScopeGroup),
         new(Permissions.TestingManage, "Phân công kiểm thử, xem và xử lý báo cáo kiểm thử", TestingGroup),

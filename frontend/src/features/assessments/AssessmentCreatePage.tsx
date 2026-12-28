@@ -1,6 +1,6 @@
 import { FileAddOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, DatePicker, Descriptions, Flex, Form, Grid, Input, Select, Spin, Steps, Table, Typography } from 'antd'
+import { Alert, App, Button, Card, DatePicker, Descriptions, Flex, Form, Grid, Input, Segmented, Select, Spin, Steps, Table, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -11,6 +11,7 @@ import {
   assessmentsApi,
   useAssessmentEncounters,
   type AssessmentEncounter,
+  type AssessmentKind,
   type CreateAssessmentInput,
 } from '../../api/outpatientAssessments'
 import { usePatient } from '../../api/patients'
@@ -21,20 +22,23 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { PatientPicker } from '../consents/ConsentFormCreatePage'
 import { genderLabels } from '../patients/labels'
-import { assessmentDetailPath } from './assessmentAccess'
-import { REASON_MAX, REASON_MIN } from './assessmentLogic'
+import { assessmentCreatePath, assessmentDetailPath, createKindOf } from './assessmentAccess'
+import { REASON_MAX, REASON_MIN, assessmentKindLabels } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
 
 /**
  * Lập phiếu nhận định ban đầu ngoại trú (quyết định 137): chọn người bệnh → chọn lượt tiếp nhận trong ngày của người bệnh trên
  * HIS (mỗi lượt một phiếu; lượt đã có phiếu thì mở phiếu đó) → phần mềm lập phiếu nháp, điền sẵn các mục ít thay đổi theo phiếu
- * lần trước. Không lấy được lượt tiếp nhận từ HIS thì lập kèm lý do; bệnh viện tắt gắn lượt tiếp nhận thì lập thẳng.
+ * lần trước. Phiếu dành cho bác sĩ (quyết định 165) lập cùng cách, mỗi lượt một phiếu bác sĩ. Không lấy được lượt tiếp nhận từ HIS thì lập kèm lý do; bệnh viện tắt gắn lượt tiếp nhận thì lập thẳng.
  */
 export function AssessmentCreatePage() {
   const [params] = useSearchParams()
   const [patientId, setPatientId] = useState(params.get('patientId') ?? '')
   const patient = usePatient(patientId)
   const { user, hasPermission } = useAuth()
+  const canNurse = hasPermission(Permissions.AssessmentsRecord)
+  const canDoctor = hasPermission(Permissions.AssessmentsRecordDoctor)
+  const kind = createKindOf(params, canNurse, canDoctor)
   const scopeAll = hasPermission(Permissions.ScopeAllDepartments)
   const allDepartments = useDepartments(false)
   const own = accountDepartments(user)
@@ -44,7 +48,7 @@ export function AssessmentCreatePage() {
   const [date, setDate] = useState<string | null>(null)
   const [encounterNo, setEncounterNo] = useState<string | null>(null)
   const [reason, setReason] = useState('')
-  const encounters = useAssessmentEncounters(patientId, date)
+  const encounters = useAssessmentEncounters(patientId, date, kind)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
@@ -85,11 +89,28 @@ export function AssessmentCreatePage() {
       encounterNo: status === 'found' ? encounterNo : null,
       encounterDate: status === 'found' ? (encounters.data?.date ?? date) : null,
       noEncounterReason: status === 'unavailable' ? trimmedReason : null,
+      kind,
     })
 
   return (
     <>
-      <PageHeader title="Lập phiếu nhận định ban đầu ngoại trú" />
+      <PageHeader
+        title={kind === 'Doctor' ? 'Lập phiếu nhận định ban đầu ngoại trú (dành cho bác sĩ)' : 'Lập phiếu nhận định ban đầu ngoại trú'}
+        extra={
+          canNurse &&
+          canDoctor && (
+            <Segmented<AssessmentKind>
+              aria-label="Loại phiếu"
+              value={kind}
+              onChange={(next) => {
+                setEncounterNo(null)
+                navigate(assessmentCreatePath(next, patientId || undefined), { replace: true })
+              }}
+              options={(['Nurse', 'Doctor'] as const).map((value) => ({ value, label: assessmentKindLabels[value] }))}
+            />
+          )
+        }
+      />
       <Steps
         current={!patientId ? 0 : ready ? 2 : 1}
         items={[{ title: 'Người bệnh' }, { title: 'Lượt tiếp nhận' }, { title: 'Nhận định và ký' }]}
@@ -209,6 +230,7 @@ export function AssessmentCreatePage() {
             </Flex>
           ) : (
             <EncounterTable
+              kind={kind}
               items={encounters.data.items}
               date={encounters.data.date}
               isToday={date === null}
@@ -236,6 +258,7 @@ export function AssessmentCreatePage() {
 
 /** Các lượt tiếp nhận trong ngày của người bệnh; lượt đã có phiếu nhận định thì không chọn được, mở phiếu đã có. */
 function EncounterTable({
+  kind,
   items,
   date,
   isToday,
@@ -246,6 +269,7 @@ function EncounterTable({
   onDateChange,
   onReload,
 }: {
+  kind: AssessmentKind
   items: AssessmentEncounter[]
   date: string
   isToday: boolean
@@ -290,7 +314,7 @@ function EncounterTable({
         </Flex>
       </Flex>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-        Chọn lượt tiếp nhận mà phiếu thuộc về. Mỗi lượt tiếp nhận chỉ một phiếu nhận định.
+        Chọn lượt tiếp nhận mà phiếu thuộc về. Mỗi lượt tiếp nhận chỉ một phiếu của {kind === 'Doctor' ? 'bác sĩ' : 'điều dưỡng'}.
       </Typography.Paragraph>
       {suggestedByName && (
         <Alert
@@ -347,7 +371,7 @@ function EncounterTable({
                 { title: 'Giờ tiếp nhận', dataIndex: 'receivedAt', width: 150, render: (at: string) => formatDateTime(at) },
                 { title: 'Nơi tiếp nhận', dataIndex: 'place', render: (place: string | null) => place ?? '—' },
                 {
-                  title: 'Phiếu nhận định',
+                  title: kind === 'Doctor' ? 'Phiếu bác sĩ' : 'Phiếu điều dưỡng',
                   key: 'assessment',
                   width: 250,
                   render: (_, item) => existing(item) ?? <Typography.Text type="secondary">Chưa có</Typography.Text>,

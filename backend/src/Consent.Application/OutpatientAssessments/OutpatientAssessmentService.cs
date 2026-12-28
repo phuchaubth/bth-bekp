@@ -26,6 +26,9 @@ namespace Consent.Application.OutpatientAssessments;
 /// chưa có dữ liệu kế thừa thì chọn sẵn "Không".</item>
 /// <item>Điều dưỡng lưu nháp, ký hoàn tất (tài khoản đang đăng nhập, kèm chữ ký mẫu đã lưu hoặc ký tay trên màn hình); hoàn tất
 /// thì khóa, cần sửa thì mở lại kèm lý do rồi ký lại. Không có chữ ký người bệnh.</item>
+/// <item>Bác sĩ (<see cref="Permissions.AssessmentsRecordDoctor"/>) lập phiếu dành cho bác sĩ trước khi khám (quyết định 165) cùng cách
+/// lập, ký, mở lại; mỗi lượt một phiếu bác sĩ. Mức nguy cơ dinh dưỡng điền sẵn theo phiếu điều dưỡng đã ký cùng lượt, bác sĩ xem và sửa
+/// được; điều dưỡng chưa ký thì bác sĩ tự chọn. Điều dưỡng không sửa được phiếu bác sĩ và ngược lại.</item>
 /// <item>Xem, in (<see cref="Permissions.AssessmentsRead"/>) theo khoa của tài khoản, toàn viện khi có
 /// <see cref="Permissions.ScopeAllDepartments"/>. Xem chi tiết, in, lập, ký, mở lại, xóa đều ghi nhật ký.</item>
 /// </list>
@@ -63,9 +66,12 @@ public sealed class OutpatientAssessmentService(
     internal static readonly Error NoReadPermission = Error.Forbidden(
         "assessments.forbidden", "Tài khoản không có quyền xem phiếu nhận định ban đầu ngoại trú.");
 
-    private bool CanRecord => currentUser.HasPermission(Permissions.AssessmentsRecord);
+    private bool CanRecord(OutpatientAssessmentKind kind) => currentUser.HasPermission(
+        kind == OutpatientAssessmentKind.Doctor ? Permissions.AssessmentsRecordDoctor : Permissions.AssessmentsRecord);
 
-    internal bool CanRead => CanRecord || currentUser.HasPermission(Permissions.AssessmentsRead);
+    private bool CanRecordAny => CanRecord(OutpatientAssessmentKind.Nurse) || CanRecord(OutpatientAssessmentKind.Doctor);
+
+    internal bool CanRead => CanRecordAny || currentUser.HasPermission(Permissions.AssessmentsRead);
 
     internal bool ScopeAll => currentUser.HasPermission(Permissions.ScopeAllDepartments);
 
@@ -81,7 +87,10 @@ public sealed class OutpatientAssessmentService(
         }
 
         return new OutpatientAssessmentContextDto(
-            CanRecord, CanRead, await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false));
+            CanRecord(OutpatientAssessmentKind.Nurse),
+            CanRead,
+            await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false),
+            CanRecord(OutpatientAssessmentKind.Doctor));
     }
 
     public async Task<Result<PagedResult<OutpatientAssessmentListItemDto>>> SearchAsync(
@@ -114,7 +123,7 @@ public sealed class OutpatientAssessmentService(
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
         var found = await assessments.SearchAsync(
-            new OutpatientAssessmentSearch(scope, query.Status, StartOf(query.From), StartOf(query.To?.AddDays(1)), keyword),
+            new OutpatientAssessmentSearch(scope, query.Status, StartOf(query.From), StartOf(query.To?.AddDays(1)), keyword, query.Kind),
             page,
             pageSize,
             cancellationToken).ConfigureAwait(false);
@@ -123,12 +132,13 @@ public sealed class OutpatientAssessmentService(
     }
 
     /// <summary>
-    /// Lượt tiếp nhận của người bệnh trong ngày (mặc định hôm nay) để chọn khi lập phiếu; lượt đã có phiếu nhận định thì kèm số
+    /// Lượt tiếp nhận của người bệnh trong ngày (mặc định hôm nay) để chọn khi lập phiếu; lượt đã có phiếu nhận định cùng loại thì kèm số
     /// phiếu (kèm mã phiếu khi tài khoản xem được phiếu đó).
     /// </summary>
-    public async Task<Result<AssessmentEncounterListDto>> ListEncountersAsync(Guid patientId, DateOnly? date, CancellationToken cancellationToken)
+    public async Task<Result<AssessmentEncounterListDto>> ListEncountersAsync(
+        Guid patientId, DateOnly? date, OutpatientAssessmentKind kind, CancellationToken cancellationToken)
     {
-        if (!CanRecord)
+        if (!CanRecord(kind))
         {
             return NoRecordPermission;
         }
@@ -169,7 +179,7 @@ public sealed class OutpatientAssessmentService(
         }
 
         var existing = await assessments
-            .ListByEncountersAsync(patientId, [.. listed.Value.Items.Select(e => e.EncounterNo)], cancellationToken)
+            .ListByEncountersAsync(patientId, kind, [.. listed.Value.Items.Select(e => e.EncounterNo)], cancellationToken)
             .ConfigureAwait(false);
         List<AssessmentEncounterDto> items =
         [
@@ -208,7 +218,8 @@ public sealed class OutpatientAssessmentService(
         CreateOutpatientAssessmentRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!CanRecord || currentUser.UserId is not { } userId)
+        var kind = request.Kind;
+        if (!CanRecord(kind) || currentUser.UserId is not { } userId)
         {
             return NoRecordPermission;
         }
@@ -255,24 +266,39 @@ public sealed class OutpatientAssessmentService(
 
         var (encounter, reason) = resolved.Value;
         if (encounter is not null
-            && (await assessments.ListByEncountersAsync(patient.Id, [encounter.Number], cancellationToken).ConfigureAwait(false))
+            && (await assessments.ListByEncountersAsync(patient.Id, kind, [encounter.Number], cancellationToken).ConfigureAwait(false))
                 .FirstOrDefault() is { } existing)
         {
             return Error.Conflict(
                 "assessments.encounter_taken",
-                $"Lượt tiếp nhận {encounter.Number} đã có phiếu nhận định {existing.Number}; mỗi lượt tiếp nhận chỉ một phiếu.") with
+                $"Lượt tiếp nhận {encounter.Number} đã có phiếu nhận định {existing.Number}; mỗi lượt tiếp nhận chỉ một phiếu của {(kind == OutpatientAssessmentKind.Doctor ? "bác sĩ" : "điều dưỡng")}.") with
             {
                 Metadata = new Dictionary<string, object?> { ["assessmentId"] = InScope(existing) ? existing.Id : null },
             };
         }
 
         var now = Now;
-        var definition = OutpatientAssessmentDefinitions.Current;
+        var definitionVersion = OutpatientAssessmentDefinitions.CurrentVersionOf(kind);
+        var definition = OutpatientAssessmentDefinitions.Get(definitionVersion, kind);
         var data = new JsonObject();
-        OutpatientAssessmentDefinitions.ApplyNoDefaults(definition, data);
         var ageGroup = await AgeGroupAsync(patient.DateOfBirth, now, cancellationToken).ConfigureAwait(false);
         ApplyAgeGroup(data, ageGroup);
-        var previous = await assessments.FindLatestCompletedAsync(patient.Id, cancellationToken).ConfigureAwait(false);
+        OutpatientAssessment? previous = null;
+        if (kind == OutpatientAssessmentKind.Doctor)
+        {
+            DoctorAssessmentDefinition.ApplyDefaults(data);
+            var nurseForm = await FindNurseFormAsync(patient.Id, encounter?.Number, now, cancellationToken).ConfigureAwait(false);
+            if (nurseForm is not null && SuggestLevel(nurseForm, IsPediatric(ageGroup)) is { } level)
+            {
+                data[DoctorAssessmentDefinition.LevelKey(IsPediatric(ageGroup))] = level;
+            }
+        }
+        else
+        {
+            OutpatientAssessmentDefinitions.ApplyNoDefaults(definition, data);
+            previous = await assessments.FindLatestCompletedAsync(patient.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         IReadOnlyList<string> inheritedKeys = [];
         if (previous is not null)
         {
@@ -287,22 +313,23 @@ public sealed class OutpatientAssessmentService(
 
         var normalized = FormDataEvaluator.Evaluate(definition, data, keepHidden: true).Data;
         var assessment = OutpatientAssessment.Create(
-            await numbers.NextAsync(now, cancellationToken).ConfigureAwait(false),
+            await numbers.NextAsync(kind, now, cancellationToken).ConfigureAwait(false),
             patient.Id,
             department.Id,
-            OutpatientAssessmentDefinitions.CurrentVersion,
+            definitionVersion,
             normalized.ToJsonString(),
             encounter,
             reason,
             inheritedKeys.Count > 0 ? previous!.Id : null,
             userId,
             user.FullName,
-            now);
+            now,
+            kind);
         assessments.Add(assessment);
         AddAudit(
             AuditActions.OutpatientAssessmentCreated,
             assessment.Id,
-            new { number = assessment.Number, encounter = encounter?.Number, noEncounterReason = reason, inheritedFrom = inheritedKeys.Count > 0 ? previous!.Number : null });
+            new { number = assessment.Number, kind = kind.ToString(), encounter = encounter?.Number, noEncounterReason = reason, inheritedFrom = inheritedKeys.Count > 0 ? previous!.Number : null });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
     }
@@ -339,7 +366,7 @@ public sealed class OutpatientAssessmentService(
     }
 
     /// <summary>
-    /// Điều dưỡng ký hoàn tất: nội dung phải đầy đủ, hợp lệ; ghi họ tên, chức danh của tài khoản đang đăng nhập, thời điểm và ảnh
+    /// Điều dưỡng (bác sĩ với phiếu của bác sĩ) ký hoàn tất: nội dung phải đầy đủ, hợp lệ; ghi họ tên, chức danh của tài khoản đang đăng nhập, thời điểm và ảnh
     /// chữ ký (chữ ký mẫu đã lưu, hoặc ký tay trên màn hình khi tài khoản chưa có chữ ký mẫu hay chọn ký tay).
     /// </summary>
     public async Task<Result<OutpatientAssessmentDetailDto>> CompleteAsync(
@@ -506,7 +533,7 @@ public sealed class OutpatientAssessmentService(
         return new ConsentPdfDocument(
             await settings.ResolveHospitalAsync(cancellationToken).ConfigureAwait(false),
             department?.Name ?? string.Empty,
-            OutpatientAssessmentDefinitions.Code,
+            OutpatientAssessmentDefinitions.CodeOf(assessment.Kind),
             assessment.DefinitionVersion,
             assessment.Number,
             definition,
@@ -522,6 +549,7 @@ public sealed class OutpatientAssessmentService(
             SignatureFrame = await settings.ResolveSignatureFrameAsync(cancellationToken).ConfigureAwait(false),
             Encounter = assessment.Encounter,
             StaffOnly = true,
+            AssessmentKind = assessment.Kind,
             PediatricYears = await PediatricYearsAsync(assessment, cancellationToken).ConfigureAwait(false),
         };
     }
@@ -530,7 +558,7 @@ public sealed class OutpatientAssessmentService(
         "assessments.invalid_status", "Phiếu đã hoàn tất, không sửa được. Cần sửa thì mở lại phiếu (ghi lý do).");
 
     private static TemplateDefinition Definition(OutpatientAssessment assessment) =>
-        OutpatientAssessmentDefinitions.Get(assessment.DefinitionVersion);
+        OutpatientAssessmentDefinitions.Get(assessment.DefinitionVersion, assessment.Kind);
 
     /// <summary>Câu trả lời đang hiển thị của một phiếu (bỏ trường ẩn), theo đúng phiên bản nội dung của phiếu đó.</summary>
     private static JsonObject VisibleData(OutpatientAssessment assessment) =>
@@ -585,7 +613,7 @@ public sealed class OutpatientAssessmentService(
     private bool InScope(OutpatientAssessment assessment) => ScopeAll || currentUser.DepartmentIds.Contains(assessment.DepartmentId);
 
     private bool CanDelete(OutpatientAssessment assessment) =>
-        CanRecord && InScope(assessment) && assessment is { IsCompleted: false, ReopenedAtUtc: null };
+        CanRecord(assessment.Kind) && InScope(assessment) && assessment is { IsCompleted: false, ReopenedAtUtc: null };
 
     /// <summary>Phiếu trong phạm vi xem của tài khoản; ngoài phạm vi thì báo như không có.</summary>
     internal async Task<Result<OutpatientAssessment>> LoadAsync(Guid id, CancellationToken cancellationToken)
@@ -601,13 +629,19 @@ public sealed class OutpatientAssessmentService(
 
     private async Task<Result<(OutpatientAssessment Assessment, Guid UserId)>> LoadForRecordAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (!CanRecord || currentUser.UserId is not { } userId)
+        if (!CanRecordAny || currentUser.UserId is not { } userId)
         {
             return NoRecordPermission;
         }
 
         var loaded = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
-        return loaded.IsFailure ? loaded.Error! : (loaded.Value, userId);
+        if (loaded.IsFailure)
+        {
+            return loaded.Error!;
+        }
+
+        // Điều dưỡng không sửa, ký phiếu bác sĩ và ngược lại.
+        return CanRecord(loaded.Value.Kind) ? (loaded.Value, userId) : NoRecordPermission;
     }
 
     /// <summary>
@@ -677,7 +711,7 @@ public sealed class OutpatientAssessmentService(
         var evaluation = FormDataEvaluator.Evaluate(
             definition, await CurrentDataAsync(assessment, cancellationToken).ConfigureAwait(false), keepHidden: !assessment.IsCompleted);
         var department = await departments.GetByIdAsync(assessment.DepartmentId, cancellationToken).ConfigureAwait(false);
-        var canRecord = CanRecord && InScope(assessment);
+        var canRecord = CanRecord(assessment.Kind) && InScope(assessment);
         var patient = await PatientInfoAsync(assessment, cancellationToken).ConfigureAwait(false);
         var ageGroup = assessment.IsCompleted
             ? null
@@ -688,6 +722,7 @@ public sealed class OutpatientAssessmentService(
         return new OutpatientAssessmentDetailDto(
             assessment.Id,
             assessment.Number,
+            assessment.Kind,
             assessment.Status,
             assessment.DefinitionVersion,
             OutpatientAssessmentDefinitions.WithPediatricYears(
@@ -703,6 +738,7 @@ public sealed class OutpatientAssessmentService(
             assessment.EncounterReceivedBy,
             assessment.NoEncounterReason,
             await InheritedAsync(assessment, cancellationToken).ConfigureAwait(false),
+            ageGroup is null ? null : await NurseFormAsync(assessment, IsPediatric(ageGroup), cancellationToken).ConfigureAwait(false),
             ageGroup,
             assessment.CreatedByName,
             assessment.CreatedAtUtc,
@@ -744,10 +780,68 @@ public sealed class OutpatientAssessmentService(
         return keys.Count == 0 ? null : new AssessmentInheritedDto(previous.Id, previous.Number, completedAt, keys);
     }
 
+    /// <summary>
+    /// Phiếu điều dưỡng của cùng lượt tiếp nhận (nháp hoặc đã ký, ở mọi khoa). Phiếu bác sĩ không gắn lượt (HIS lỗi, bệnh viện tắt gắn
+    /// lượt) thì lấy phiếu điều dưỡng người bệnh vừa ký trong ngày lập phiếu.
+    /// </summary>
+    private async Task<OutpatientAssessment?> FindNurseFormAsync(
+        Guid patientId, string? encounterNo, DateTimeOffset createdAtUtc, CancellationToken cancellationToken)
+    {
+        if (encounterNo is not null)
+        {
+            return (await assessments.ListByEncountersAsync(patientId, OutpatientAssessmentKind.Nurse, [encounterNo], cancellationToken)
+                .ConfigureAwait(false)).FirstOrDefault();
+        }
+
+        var latest = await assessments.FindLatestCompletedAsync(patientId, cancellationToken).ConfigureAwait(false);
+        return latest?.CompletedAtUtc is { } completedAt && DayOf(completedAt) == DayOf(createdAtUtc) ? latest : null;
+    }
+
+    private static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(ConsentFormService.VietnamOffset).DateTime);
+
+    /// <summary>Mức nguy cơ dinh dưỡng theo phiếu điều dưỡng đã ký; <c>null</c> khi chưa ký hoặc phiếu xếp nhóm tuổi khác.</summary>
+    private static string? SuggestLevel(OutpatientAssessment nurseForm, bool pediatric)
+    {
+        if (!nurseForm.IsCompleted)
+        {
+            return null;
+        }
+
+        var evaluation = FormDataEvaluator.Evaluate(Definition(nurseForm), FormDataEvaluator.ParseData(nurseForm.DataJson));
+        return DoctorAssessmentDefinition.SuggestLevel(evaluation.Data, evaluation.Scores, pediatric);
+    }
+
+    /// <summary>Phiếu điều dưỡng để bác sĩ đối chiếu khi phiếu bác sĩ còn nháp.</summary>
+    private async Task<AssessmentNurseFormDto?> NurseFormAsync(
+        OutpatientAssessment assessment, bool pediatric, CancellationToken cancellationToken)
+    {
+        if (assessment.Kind != OutpatientAssessmentKind.Doctor
+            || await FindNurseFormAsync(assessment.PatientId, assessment.EncounterNo, assessment.CreatedAtUtc, cancellationToken)
+                .ConfigureAwait(false) is not { } nurse)
+        {
+            return null;
+        }
+
+        var level = SuggestLevel(nurse, pediatric);
+        var evaluation = level is null
+            ? null
+            : FormDataEvaluator.Evaluate(Definition(nurse), FormDataEvaluator.ParseData(nurse.DataJson));
+        return new AssessmentNurseFormDto(
+            InScope(nurse) ? nurse.Id : null,
+            nurse.Number,
+            nurse.Status,
+            nurse.CompletedByName,
+            nurse.CompletedAtUtc,
+            evaluation is null ? null : DoctorAssessmentDefinition.NurseScore(evaluation.Scores, pediatric),
+            evaluation is null || pediatric ? null : evaluation.Data[DoctorAssessmentDefinition.NurseBmiKey]?.ToString(),
+            level);
+    }
+
     private static OutpatientAssessmentListItemDto ToListItem(OutpatientAssessmentRow row) =>
         new(
             row.Assessment.Id,
             row.Assessment.Number,
+            row.Assessment.Kind,
             row.Assessment.Status,
             row.Assessment.PatientId,
             row.PatientName,

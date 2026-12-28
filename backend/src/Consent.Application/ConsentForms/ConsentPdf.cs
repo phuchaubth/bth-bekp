@@ -57,6 +57,9 @@ public sealed record ConsentPdfDocument(
     /// </summary>
     public bool StaffOnly { get; init; }
 
+    /// <summary>Loại phiếu nhận định khi <see cref="StaffOnly"/>: của điều dưỡng hay của bác sĩ (quyết định 165).</summary>
+    public Consent.Domain.OutpatientAssessments.OutpatientAssessmentKind AssessmentKind { get; init; }
+
     /// <summary>Số tuổi ghi ở phần bệnh nhi của phiếu nhận định ngoại trú ("&lt; 16 tuổi"), theo tham số (quyết định 141).</summary>
     public int PediatricYears { get; init; } = OutpatientAssessments.OutpatientAssessmentDefinitions.PaperPediatricYears;
 }

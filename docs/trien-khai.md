@@ -2114,6 +2114,13 @@ Có migration `AddPatientDeactivation`: thêm hai cột cho phép trống ở b�
 - **Kiểm tra ở UAT:** tạo hồ sơ giả lập, ngưng sử dụng, tìm lại không thấy; đánh dấu **Hiện cả hồ sơ ngưng sử dụng** thì thấy và mở lại được. Hồ sơ đã có phiếu thì phần mềm không cho xóa.
 - **Quay về bản trước:** bản cũ không biết hai cột này nên hồ sơ đã ngưng dùng lại như thường; không cần gỡ migration. Hồ sơ đã xóa thì không có lại.
 
+### 5.78. Phiếu nhận định ngoại trú dành cho bác sĩ (quyết định 165)
+
+- **Migration `AddDoctorAssessments`:** thêm cột `Kind` ở bảng `OutpatientAssessments` (phiếu đã có là `Nurse`), chỉ mục duy nhất theo người bệnh, lượt tiếp nhận và loại phiếu, cấp quyền mới `assessments.record_doctor` cho vai trò hệ thống **Bác sĩ**. Vai trò bệnh viện tự tạo cho bác sĩ, và **Trưởng khoa** nếu cũng lập phiếu: quản trị cấp ở **Quản trị → Vai trò và quyền**. Tài khoản đang mở phải đăng nhập lại mới có quyền mới.
+- Không có cấu hình thêm. Số tháng phân nhóm bệnh nhi (mục 5.63) dùng chung cho hai phiếu.
+- **Lùi CSDL về trước migration này** không làm được khi một lượt đã có cả hai phiếu (lệnh dừng, không xóa phiếu); dùng bản sao lưu trước khi cài.
+- **Kiểm tra sau khi cài:** điều dưỡng lập và ký một phiếu; bác sĩ cùng khoa mở phiếu đó → **Lập phiếu bác sĩ** → mức nguy cơ đã chọn sẵn → **Ký hoàn tất** → **Xem PDF**.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

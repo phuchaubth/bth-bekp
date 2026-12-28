@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 165,
+    icon: '🥗',
+    title: 'Phiếu nhận định ngoại trú dành cho bác sĩ',
+    items: [
+      'Bác sĩ vào Nhận định ngoại trú, bấm Lập phiếu bác sĩ, chọn người bệnh và lượt tiếp nhận.',
+      'Mức nguy cơ dinh dưỡng điền sẵn theo phiếu điều dưỡng đã ký; bác sĩ xem lại và đổi được.',
+      'Tư vấn chế độ ăn, giáo dục sức khỏe chọn sẵn “Không cần thiết”; ký hoàn tất như phiếu điều dưỡng.',
+    ],
+  },
+  {
     id: 164,
     icon: '🗂️',
     title: 'Ngưng sử dụng, xóa hồ sơ người bệnh',

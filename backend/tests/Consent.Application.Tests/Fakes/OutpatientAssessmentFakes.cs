@@ -16,13 +16,13 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
         Task.FromResult(store.OutpatientAssessments.Find(a => a.Id == id));
 
     public Task<IReadOnlyList<OutpatientAssessment>> ListByEncountersAsync(
-        Guid patientId, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken) =>
+        Guid patientId, OutpatientAssessmentKind kind, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<OutpatientAssessment>>([.. store.OutpatientAssessments
-            .Where(a => a.PatientId == patientId && a.EncounterNo is not null && encounterNumbers.Contains(a.EncounterNo))]);
+            .Where(a => a.PatientId == patientId && a.Kind == kind && a.EncounterNo is not null && encounterNumbers.Contains(a.EncounterNo))]);
 
     public Task<OutpatientAssessment?> FindLatestCompletedAsync(Guid patientId, CancellationToken cancellationToken) =>
         Task.FromResult(store.OutpatientAssessments
-            .Where(a => a.PatientId == patientId && a.IsCompleted)
+            .Where(a => a.PatientId == patientId && a.Kind == OutpatientAssessmentKind.Nurse && a.IsCompleted)
             .OrderByDescending(a => a.CompletedAtUtc)
             .FirstOrDefault());
 
@@ -33,6 +33,7 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
         var rows = store.OutpatientAssessments
             .Where(a => search.DepartmentIds is null || search.DepartmentIds.Contains(a.DepartmentId))
             .Where(a => search.Status is null || a.Status == search.Status)
+            .Where(a => search.Kind is null || a.Kind == search.Kind)
             .Where(a => search.FromUtc is null || a.CreatedAtUtc >= search.FromUtc)
             .Where(a => search.ToUtc is null || a.CreatedAtUtc < search.ToUtc)
             .Select(a =>
@@ -80,7 +81,7 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
         var patient = store.Patients.Single(p => p.Id == a.PatientId);
         var department = store.Departments.Single(d => d.Id == a.DepartmentId);
         return new PdfExportRecord(
-            a.Id, a.Number, patient.FullName, patient.PatientCode, string.Empty, string.Empty, department.Code, department.Name,
+            a.Id, a.Number, patient.FullName, patient.PatientCode, OutpatientAssessmentDefinitions.CodeOf(a.Kind), string.Empty, department.Code, department.Name,
             a.CompletedAtUtc!.Value, a.EncounterNo, null, a.LastExportedAtUtc, a.ExportCount, a.LastExportedPath,
             store.Users.FirstOrDefault(u => u.Id == a.LastExportedByUserId)?.FullName);
     }
@@ -91,6 +92,6 @@ internal sealed class SequentialAssessmentNumbers : IOutpatientAssessmentNumberG
 {
     private int _next;
 
-    public Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
-        Task.FromResult($"NDNT-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{++_next:000000}");
+    public Task<string> NextAsync(OutpatientAssessmentKind kind, DateTimeOffset nowUtc, CancellationToken cancellationToken) =>
+        Task.FromResult($"{(kind == OutpatientAssessmentKind.Doctor ? "NDBS" : "NDNT")}-{nowUtc.ToOffset(TimeSpan.FromHours(7)).Year}-{++_next:000000}");
 }

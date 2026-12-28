@@ -18,7 +18,7 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
         db.OutpatientAssessments.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<OutpatientAssessment>> ListByEncountersAsync(
-        Guid patientId, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken)
+        Guid patientId, OutpatientAssessmentKind kind, IReadOnlyCollection<string> encounterNumbers, CancellationToken cancellationToken)
     {
         if (encounterNumbers.Count == 0)
         {
@@ -26,14 +26,14 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
         }
 
         return await db.OutpatientAssessments.AsNoTracking()
-            .Where(a => a.PatientId == patientId && a.EncounterNo != null && encounterNumbers.Contains(a.EncounterNo))
+            .Where(a => a.PatientId == patientId && a.Kind == kind && a.EncounterNo != null && encounterNumbers.Contains(a.EncounterNo))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
     public Task<OutpatientAssessment?> FindLatestCompletedAsync(Guid patientId, CancellationToken cancellationToken) =>
         db.OutpatientAssessments.AsNoTracking()
-            .Where(a => a.PatientId == patientId && a.Status == OutpatientAssessmentStatus.Completed)
+            .Where(a => a.PatientId == patientId && a.Kind == OutpatientAssessmentKind.Nurse && a.Status == OutpatientAssessmentStatus.Completed)
             .OrderByDescending(a => a.CompletedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -50,6 +50,11 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
         if (search.Status is { } status)
         {
             query = query.Where(a => a.Status == status);
+        }
+
+        if (search.Kind is { } kind)
+        {
+            query = query.Where(a => a.Kind == kind);
         }
 
         if (search.FromUtc is { } fromUtc)
@@ -152,7 +157,7 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
             a.Number,
             p.FullName,
             p.PatientCode,
-            string.Empty,
+            a.Kind == OutpatientAssessmentKind.Doctor ? OutpatientAssessmentDefinitions.DoctorCode : OutpatientAssessmentDefinitions.Code,
             string.Empty,
             d.Code,
             d.Name,
@@ -165,12 +170,12 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
             u != null ? u.FullName : null);
 }
 
-/// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, số thứ tự lấy từ sequence của SQL Server.</summary>
+/// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c> (bác sĩ: <c>NDBS-…</c>), số thứ tự lấy chung từ một sequence của SQL Server.</summary>
 internal sealed class OutpatientAssessmentNumberGenerator(ConsentDbContext db) : IOutpatientAssessmentNumberGenerator
 {
     public const string SequenceName = "OutpatientAssessmentNumbers";
 
-    public async Task<string> NextAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    public async Task<string> NextAsync(OutpatientAssessmentKind kind, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         // Như số phiếu đồng thuận: không ghép thêm toán tử LINQ, SQL Server không cho NEXT VALUE FOR trong truy vấn con.
         var values = await db.Database
@@ -178,6 +183,6 @@ internal sealed class OutpatientAssessmentNumberGenerator(ConsentDbContext db) :
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var year = nowUtc.ToOffset(ConsentFormService.VietnamOffset).Year;
-        return $"NDNT-{year}-{values.Single().ToString(OutpatientAssessment.NumberSequenceFormat, CultureInfo.InvariantCulture)}";
+        return $"{(kind == OutpatientAssessmentKind.Doctor ? "NDBS" : "NDNT")}-{year}-{values.Single().ToString(OutpatientAssessment.NumberSequenceFormat, CultureInfo.InvariantCulture)}";
     }
 }

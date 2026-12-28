@@ -1,0 +1,372 @@
+{
+  "title": "Phiếu sàng lọc và nhận định ban đầu\nngoại trú (Dành cho bác sĩ)\nOutpatient Screening and Initial\nAssessment Form (For doctors)",
+  "subtitle": "Thực hiện khi người bệnh KHÔNG CÓ dấu hiệu bất thường cần cấp cứu (Apply when the patient shows NO emergency warning signs)",
+  "hideDepartment": true,
+  "bilingual": true,
+  "documentControl": {
+    "code": "QT-KNGT/BM10",
+    "issueNo": "08",
+    "effectiveDate": "",
+    "titleInHead": true,
+    "unitInHead": true,
+    "codeLabel": "Mã số (Code)",
+    "issueNoLabel": "Lần ban hành (Issue No)",
+    "effectiveDateLabel": "Ngày hiệu lực (Effective Date)"
+  },
+  "patientLines": [
+    [
+      {
+        "patient": "fullName",
+        "label": "Họ và tên người bệnh (Patient’s full name)"
+      }
+    ],
+    [
+      {
+        "patient": "dateOfBirth",
+        "label": "Ngày tháng năm sinh (Date of birth)"
+      },
+      {
+        "patient": "gender",
+        "label": "Giới tính (Gender)",
+        "options": [
+          "Nam (Male)",
+          "Nữ (Female)"
+        ]
+      }
+    ],
+    [
+      {
+        "patient": "address",
+        "label": "Địa chỉ (Address)"
+      }
+    ]
+  ],
+  "sections": [
+    {
+      "title": "A – Đánh giá dinh dưỡng\n(Nutritional assessment)",
+      "banner": true,
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "nutritionGroup",
+          "label": "Đối tượng đánh giá dinh dưỡng (Nutritional assessment group)",
+          "required": true,
+          "options": [
+            {
+              "value": "adult",
+              "label": "Người lớn (Adult)"
+            },
+            {
+              "value": "pediatric",
+              "label": "Bệnh nhi < 16 tuổi – thang điểm PNST (Pediatric patient < 16 years old – PNST scale)"
+            }
+          ],
+          "layout": "inline"
+        },
+        {
+          "type": "paragraph",
+          "text": "Trẻ sơ sinh dưới 28 ngày tuổi dùng biểu mẫu “Phiếu sàng lọc và đánh giá dinh dưỡng bệnh nhi sơ sinh, DD-05” (For neonates < 28 days, use “Neonatal Nutrition Screening and Assessment Form, DD-05”).",
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "adultNutritionLevel",
+          "label": "1. Mức độ nguy cơ suy dinh dưỡng của người lớn (Malnutrition risk level, for adults)",
+          "required": true,
+          "options": [
+            {
+              "value": "none",
+              "label": "Không nguy cơ, 0 điểm (No risk, 0 points)"
+            },
+            {
+              "value": "moderate",
+              "label": "Nguy cơ trung bình, 1 điểm (Moderate risk, 1 point)"
+            },
+            {
+              "value": "high",
+              "label": "Nguy cơ cao, 2–4 điểm (High risk, 2–4 points)"
+            },
+            {
+              "value": "veryHigh",
+              "label": "Nguy cơ rất cao hoặc suy dinh dưỡng nặng, > 4 điểm hoặc BMI < 16,0 hoặc > 30 (Very high risk or severe malnutrition, > 4 points or BMI < 16.0 or > 30)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "adult"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Giải pháp dinh dưỡng: Duy trì chế độ dinh dưỡng như trước đây (Maintain previous nutritional regimen).",
+          "visibleWhen": {
+            "field": "adultNutritionLevel",
+            "in": [
+              "none"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Giải pháp dinh dưỡng: Hướng dẫn người bệnh tăng cường dinh dưỡng từ thức ăn, thức uống dinh dưỡng phù hợp (Advise patient to improve nutrition through appropriate foods and nutritional drinks).",
+          "visibleWhen": {
+            "field": "adultNutritionLevel",
+            "in": [
+              "moderate"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Giải pháp dinh dưỡng: Hướng dẫn bổ sung dinh dưỡng qua tiêu hóa phù hợp hoặc Phòng khám, tư vấn dinh dưỡng (Recommend appropriate enteral nutritional supplementation or referral to Nutrition Counseling Clinic).",
+          "visibleWhen": {
+            "field": "adultNutritionLevel",
+            "in": [
+              "high"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Giải pháp dinh dưỡng: Hướng dẫn người bệnh tới khám tại Phòng khám, tư vấn dinh dưỡng (Refer patient to Nutrition Counseling Clinic).",
+          "visibleWhen": {
+            "field": "adultNutritionLevel",
+            "in": [
+              "veryHigh"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "pediatricNutritionLevel",
+          "label": "1. Mức độ nguy cơ suy dinh dưỡng của bệnh nhi (Malnutrition risk level, for pediatric patients)",
+          "required": true,
+          "options": [
+            {
+              "value": "low",
+              "label": "Thang điểm PNST có 0 – 1 yếu tố nguy cơ (PNST score with 0–1 risk factor)"
+            },
+            {
+              "value": "risk",
+              "label": "Thang điểm PNST có ≥ 2 yếu tố nguy cơ (PNST score with ≥ 2 risk factors)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "nutritionGroup",
+            "in": [
+              "pediatric"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Kế hoạch chăm sóc dinh dưỡng: Kết thúc đánh giá (End assessment).",
+          "visibleWhen": {
+            "field": "pediatricNutritionLevel",
+            "in": [
+              "low"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Kế hoạch chăm sóc dinh dưỡng: Hướng dẫn gia đình đưa bệnh nhi tới khám tại Phòng khám, tư vấn dinh dưỡng hoặc khám chuyên khoa Dinh dưỡng nhi (Advise family to bring child to Nutrition Counseling Clinic or Pediatric Nutrition Specialist).",
+          "visibleWhen": {
+            "field": "pediatricNutritionLevel",
+            "in": [
+              "risk"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "dietCounseling",
+          "label": "2. Tư vấn các chế độ ăn phù hợp bệnh lý/ kết quả tổng phân tích của người bệnh (Dietary counseling appropriate to patient’s condition/ laboratory results)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "needed",
+              "label": "Cần thiết, chọn các chế độ ăn bên dưới (Required – select applicable dietary regimen below)"
+            }
+          ]
+        },
+        {
+          "type": "multiChoice",
+          "key": "dietRegimens",
+          "label": "Các chế độ ăn (Dietary regimens)",
+          "required": true,
+          "options": [
+            {
+              "value": "leukopenia",
+              "label": "Chế độ ăn uống phù hợp người bệnh giảm bạch cầu hoặc suy giảm miễn dịch, ăn chín, uống sôi,... (Diet suitable for patients with leukopenia or immunosuppression, well-cooked food, boiled water, etc.)"
+            },
+            {
+              "value": "thrombocytopenia",
+              "label": "Chế độ ăn uống phù hợp người bệnh giảm tiểu cầu hoặc có nguy cơ xuất huyết, hạn chế ăn uống thực phẩm có màu nâu, đỏ (Diet suitable for patients with thrombocytopenia or bleeding risk, limit intake of foods with brown or red coloring)"
+            },
+            {
+              "value": "ironDeficiency",
+              "label": "Chế độ ăn uống phù hợp người bệnh thiếu sắt (Diet suitable for iron deficiency)"
+            },
+            {
+              "value": "ironOverload",
+              "label": "Chế độ ăn uống phù hợp người bệnh quá tải sắt (Diet suitable for iron overload)"
+            },
+            {
+              "value": "nutritionClinic",
+              "label": "Người bệnh cần khám thêm chuyên khoa Dinh dưỡng tại Phòng khám, tư vấn dinh dưỡng (Patient requires further consultation at Nutrition Counseling Clinic)"
+            },
+            {
+              "value": "other",
+              "label": "Khác, ghi rõ (Other, specify)"
+            }
+          ],
+          "visibleWhen": {
+            "field": "dietCounseling",
+            "in": [
+              "needed"
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "key": "dietOther",
+          "label": "Chế độ ăn khác, ghi rõ (Other, specify)",
+          "required": true,
+          "maxLength": 500,
+          "visibleWhen": {
+            "field": "dietRegimens",
+            "in": [
+              "other"
+            ]
+          },
+          "sameLine": true
+        }
+      ]
+    },
+    {
+      "title": "B – Nhu cầu giáo dục sức khỏe khác\n(Other health education needs)",
+      "banner": true,
+      "signer": "hospital",
+      "blocks": [
+        {
+          "type": "choice",
+          "key": "eduFall",
+          "label": "Phòng ngừa té ngã (Fall prevention)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết, đã thực hiện tư vấn và xử trí (Required – counseling provided and addressed)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "choice",
+          "key": "eduWound",
+          "label": "Chăm sóc vết thương (Wound care)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết, đã thực hiện tư vấn và xử trí (Required – counseling provided and addressed)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "choice",
+          "key": "eduPain",
+          "label": "Đau (Pain)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết, đã thực hiện tư vấn và xử trí (Required – counseling provided and addressed)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "choice",
+          "key": "eduNewPatient",
+          "label": "Người bệnh mới cần tư vấn tình trạng bệnh lý, tiên lượng, các biện pháp điều trị và chi phí (Newly diagnosed patients: counseling on disease status, prognosis, treatment options, and costs)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết, đã thực hiện tư vấn và xử trí (Required – counseling provided and addressed)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "choice",
+          "key": "eduOther",
+          "label": "Khác (Other)",
+          "required": true,
+          "options": [
+            {
+              "value": "notNeeded",
+              "label": "Không cần thiết (Not required)"
+            },
+            {
+              "value": "provided",
+              "label": "Cần thiết, đã thực hiện tư vấn và xử trí (Required – counseling provided and addressed)"
+            }
+          ],
+          "layout": "row"
+        },
+        {
+          "type": "text",
+          "key": "eduOtherDetail",
+          "label": "Nội dung khác, ghi rõ (Specify)",
+          "required": true,
+          "maxLength": 500,
+          "visibleWhen": {
+            "field": "eduOther",
+            "in": [
+              "provided"
+            ]
+          },
+          "sameLine": true
+        }
+      ]
+    }
+  ],
+  "signatures": {
+    "decision": "none",
+    "hospital": "Bác sĩ thực hiện (Physician in charge)",
+    "hospitalHint": "(Ký, ghi rõ họ tên) (Sign and full name)",
+    "paperHints": true,
+    "boldTitles": true
+  }
+}

@@ -1,13 +1,15 @@
 using Consent.Api.Infrastructure;
 using Consent.Application.OutpatientAssessments;
+using Consent.Domain.OutpatientAssessments;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Consent.Api.Controllers;
 
 /// <summary>
-/// Phiếu sàng lọc và nhận định ban đầu ngoại trú dành cho điều dưỡng (QT-KNGT/BM10, quyết định 137): điều dưỡng lập sau khi người
+/// Phiếu sàng lọc và nhận định ban đầu ngoại trú (QT-KNGT/BM10): phiếu dành cho điều dưỡng (quyết định 137) và dành cho bác sĩ
+/// (quyết định 165, cùng API, <c>kind</c> = <c>Doctor</c>). Phiếu điều dưỡng: điều dưỡng lập sau khi người
 /// bệnh đã được tiếp nhận (mỗi lượt tiếp nhận một phiếu), lưu nháp, ký hoàn tất, mở lại kèm lý do; xem và in PDF. Quyền
-/// (<c>assessments.record</c>, <c>assessments.read</c>) và phạm vi khoa do nghiệp vụ kiểm tra.
+/// (<c>assessments.record</c>, <c>assessments.record_doctor</c>, <c>assessments.read</c>) và phạm vi khoa do nghiệp vụ kiểm tra.
 /// </summary>
 [ApiController]
 [Route("api/v1/outpatient-assessments")]
@@ -25,10 +27,11 @@ public sealed class OutpatientAssessmentsController(OutpatientAssessmentService 
 
     /// <summary>Lượt tiếp nhận của người bệnh trong ngày (mặc định hôm nay) để chọn khi lập phiếu.</summary>
     [HttpGet("encounters")]
-    public async Task<IActionResult> Encounters([FromQuery] Guid patientId, [FromQuery] DateOnly? date, CancellationToken cancellationToken)
+    public async Task<IActionResult> Encounters(
+        [FromQuery] Guid patientId, [FromQuery] DateOnly? date, [FromQuery] OutpatientAssessmentKind? kind, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
-        return this.ToActionResult(await assessments.ListEncountersAsync(patientId, date, cancellationToken).ConfigureAwait(false));
+        return this.ToActionResult(await assessments.ListEncountersAsync(patientId, date, kind ?? OutpatientAssessmentKind.Nurse, cancellationToken).ConfigureAwait(false));
     }
 
     [HttpGet("{id:guid}")]

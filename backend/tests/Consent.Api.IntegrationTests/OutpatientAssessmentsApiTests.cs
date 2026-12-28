@@ -200,6 +200,61 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         await SwitchEncountersAsync(false);
     }
 
+    /// <summary>Quyết định 165: phiếu dành cho bác sĩ, vai trò Bác sĩ được migration cấp quyền, mỗi lượt một phiếu mỗi loại.</summary>
+    [Fact]
+    public async Task Doctor_FormIsPrefilledFromTheNurseForm_OnePerEncounter_AndRolesAreSeparated()
+    {
+        await SwitchEncountersAsync(false);
+        var nurse = await LoginAsync("dieuduong.demo");
+        var doctor = await LoginAsync("bacsi.demo");
+        var patientId = await PatientIdAsync(nurse);
+        Assert.True((await OkAsync(HttpMethod.Get, $"{Base}/context", doctor)).GetProperty("canRecordDoctor").GetBoolean());
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Post, Base, nurse, new { patientId, kind = "Doctor" });
+
+        // Điều dưỡng ký trong ngày, BMI 15,6: phiếu bác sĩ điền sẵn mức rất cao.
+        var nurseId = (await OkAsync(HttpMethod.Post, Base, nurse, new { patientId })).GetProperty("id").GetString()!;
+        await OkAsync(HttpMethod.Post, $"{Base}/{nurseId}/complete", nurse, new { data = Complete("40"), image = Image() });
+        var created = await OkAsync(HttpMethod.Post, Base, doctor, new { patientId, kind = "Doctor" });
+        var id = created.GetProperty("id").GetString()!;
+        Assert.StartsWith("NDBS-", created.GetProperty("number").GetString(), StringComparison.Ordinal);
+        Assert.Equal("Doctor", created.GetProperty("kind").GetString());
+        Assert.Equal("veryHigh", created.GetProperty("data").GetProperty("adultNutritionLevel").GetString());
+        Assert.Equal(nurseId, created.GetProperty("nurseForm").GetProperty("id").GetString());
+
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Post, $"{Base}/{id}/complete", nurse, new { image = Image() });
+        var done = await OkAsync(HttpMethod.Post, $"{Base}/{id}/complete", doctor, new { image = Image() });
+        Assert.Equal("Completed", done.GetProperty("status").GetString());
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"{Base}/{id}/pdf"))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", doctor);
+            using var pdf = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        }
+
+        var doctorForms = (await OkAsync(HttpMethod.Get, $"{Base}?kind=Doctor", doctor)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(doctorForms, i => i.GetProperty("id").GetString() == id);
+        Assert.All(doctorForms, i => Assert.Equal("Doctor", i.GetProperty("kind").GetString()));
+
+        // Cùng một lượt: điều dưỡng và bác sĩ mỗi bên một phiếu (chỉ mục duy nhất trên SQL Server gồm loại phiếu), phiếu thứ hai bị từ chối.
+        await SwitchEncountersAsync(true);
+        var free = (await OkAsync(HttpMethod.Get, $"{Base}/encounters?patientId={patientId}&kind=Doctor", doctor)).GetProperty("items")
+            .EnumerateArray().First(i => i.GetProperty("assessmentNumber").ValueKind == JsonValueKind.Null).GetProperty("encounterNo").GetString();
+        var forEncounter = await OkAsync(HttpMethod.Post, Base, doctor, new { patientId, encounterNo = free, kind = "Doctor" });
+        var taken = await RefusedAsync(
+            HttpStatusCode.Conflict, HttpMethod.Post, Base, doctor, new { patientId, encounterNo = free, kind = "Doctor" });
+        Assert.Equal("assessments.encounter_taken", taken.GetProperty("code").GetString());
+        var forNurse = (await OkAsync(HttpMethod.Get, $"{Base}/encounters?patientId={patientId}", nurse)).GetProperty("items")
+            .EnumerateArray().Single(i => i.GetProperty("encounterNo").GetString() == free);
+        if (forNurse.GetProperty("assessmentNumber").ValueKind == JsonValueKind.Null)
+        {
+            var nurseForm = await OkAsync(HttpMethod.Post, Base, nurse, new { patientId, encounterNo = free });
+            await OkAsync(HttpMethod.Delete, $"{Base}/{nurseForm.GetProperty("id").GetString()}", nurse);
+        }
+
+        await OkAsync(HttpMethod.Delete, $"{Base}/{forEncounter.GetProperty("id").GetString()}", doctor);
+        await SwitchEncountersAsync(false);
+    }
+
     [Fact]
     public async Task WhenHisIsDown_AWrittenReasonIsRequired_AndWhenEncountersAreOff_NoneIsNeeded()
     {

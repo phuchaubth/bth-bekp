@@ -1,11 +1,12 @@
 import { FolderOpenOutlined, PlusOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, DatePicker, Empty, Flex, Grid, Input, Pagination, Select, Spin, Table, Typography, type TableColumnsType } from 'antd'
+import { Alert, Button, Card, DatePicker, Empty, Flex, Grid, Input, Pagination, Select, Spin, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   useAssessmentContext,
   useAssessments,
+  type AssessmentKind,
   type AssessmentListItem,
   type AssessmentQuery,
   type AssessmentStatus,
@@ -16,15 +17,15 @@ import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
-import { ASSESSMENT_CREATE_PATH, ASSESSMENT_EXPORT_PATH, assessmentDetailPath } from './assessmentAccess'
-import { assessmentStatusLabels } from './assessmentLogic'
+import { ASSESSMENT_EXPORT_PATH, assessmentCreatePath, assessmentDetailPath } from './assessmentAccess'
+import { assessmentKindLabels, assessmentStatusLabels } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
 
 const numberStyle = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } as const
 
 /**
  * Danh sách phiếu sàng lọc và nhận định ban đầu ngoại trú (quyết định 137) của khoa mình (toàn viện khi có quyền xem mọi khoa).
- * Điều dưỡng lập phiếu mới sau khi người bệnh đã được tiếp nhận. Điện thoại, máy tính bảng dựng dọc: mỗi phiếu một dòng bấm được.
+ * Điều dưỡng, bác sĩ (quyết định 165) lập phiếu mới của mình sau khi người bệnh đã được tiếp nhận. Điện thoại, máy tính bảng dựng dọc: mỗi phiếu một dòng bấm được.
  */
 export function AssessmentsPage() {
   const navigate = useNavigate()
@@ -35,7 +36,7 @@ export function AssessmentsPage() {
   const [query, setQuery] = useState<AssessmentQuery>({ page: 1, pageSize: 20 })
   const { data, isPending, isFetching, isError, error } = useAssessments(query)
   const update = (patch: Partial<AssessmentQuery>) => setQuery((current) => ({ ...current, ...patch, page: 1 }))
-  const filtered = !!(query.keyword || query.status || query.from || query.to)
+  const filtered = !!(query.keyword || query.kind || query.status || query.from || query.to)
   const emptyText = filtered ? 'Không có phiếu nào khớp bộ lọc.' : 'Chưa có phiếu nhận định nào.'
 
   const columns: TableColumnsType<AssessmentListItem> = [
@@ -56,6 +57,7 @@ export function AssessmentsPage() {
       width: 240,
       render: (_, item) => <PatientCell item={item} />,
     },
+    { title: 'Loại phiếu', dataIndex: 'kind', width: 110, render: (kind: AssessmentKind) => <KindTag kind={kind} /> },
     { title: 'Trạng thái', dataIndex: 'status', width: 130, render: (status: AssessmentStatus) => <AssessmentStatusTag status={status} /> },
     {
       title: 'Lượt tiếp nhận',
@@ -117,9 +119,16 @@ export function AssessmentsPage() {
               </Link>
             )}
             {context.data?.canRecord && (
-              <Link to={ASSESSMENT_CREATE_PATH}>
+              <Link to={assessmentCreatePath('Nurse')}>
                 <Button type="primary" icon={<PlusOutlined />}>
-                  Lập phiếu nhận định
+                  {context.data.canRecordDoctor ? 'Lập phiếu điều dưỡng' : 'Lập phiếu nhận định'}
+                </Button>
+              </Link>
+            )}
+            {context.data?.canRecordDoctor && (
+              <Link to={assessmentCreatePath('Doctor')}>
+                <Button type="primary" icon={<PlusOutlined />}>
+                  Lập phiếu bác sĩ
                 </Button>
               </Link>
             )}
@@ -134,6 +143,15 @@ export function AssessmentsPage() {
             aria-label="Tìm phiếu nhận định"
             onSearch={(value) => update({ keyword: value.trim() || undefined })}
             style={{ width: 320, maxWidth: '100%' }}
+          />
+          <Select<AssessmentKind>
+            allowClear
+            placeholder="Loại phiếu"
+            aria-label="Lọc theo loại phiếu"
+            value={query.kind}
+            onChange={(kind) => update({ kind })}
+            style={{ width: 150 }}
+            options={(Object.keys(assessmentKindLabels) as AssessmentKind[]).map((value) => ({ value, label: assessmentKindLabels[value] }))}
           />
           <Select<AssessmentStatus>
             allowClear
@@ -175,7 +193,10 @@ export function AssessmentsPage() {
                 >
                   <Flex justify="space-between" align="start" gap={8}>
                     <PatientCell item={item} />
-                    <AssessmentStatusTag status={item.status} />
+                    <Flex vertical align="end" gap={4}>
+                      <AssessmentStatusTag status={item.status} />
+                      <KindTag kind={item.kind} />
+                    </Flex>
                   </Flex>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     <span style={numberStyle}>{item.number}</span>
@@ -193,7 +214,7 @@ export function AssessmentsPage() {
             dataSource={data?.items}
             loading={isFetching}
             pagination={false}
-            scroll={{ x: 1100 }}
+            scroll={{ x: 1210 }}
             locale={{ emptyText }}
             onRow={(item) => ({ onDoubleClick: () => navigate(assessmentDetailPath(item.id)) })}
           />
@@ -214,6 +235,10 @@ export function AssessmentsPage() {
       </Card>
     </>
   )
+}
+
+function KindTag({ kind }: { kind: AssessmentKind }) {
+  return <Tag color={kind === 'Doctor' ? 'blue' : undefined}>{assessmentKindLabels[kind]}</Tag>
 }
 
 function PatientCell({ item }: { item: AssessmentListItem }) {

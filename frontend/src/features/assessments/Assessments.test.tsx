@@ -8,6 +8,7 @@ import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, noContent, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { computeFormula, evaluate } from '../consents/templateLogic'
+import { createKindOf } from './assessmentAccess'
 import { inheritedLabels, missingRequired } from './assessmentLogic'
 
 // Quyết định 137: phiếu sàng lọc và nhận định ban đầu ngoại trú của điều dưỡng. Mọi dữ liệu trong test là giả lập.
@@ -114,6 +115,7 @@ const definition: TemplateDefinition = {
 const detail = (overrides: Partial<AssessmentDetail> = {}): AssessmentDetail => ({
   id: 'a-1',
   number: 'NDNT-2026-000002',
+  kind: 'Nurse',
   status: 'Draft',
   definitionVersion: 1,
   definition,
@@ -138,6 +140,7 @@ const detail = (overrides: Partial<AssessmentDetail> = {}): AssessmentDetail => 
   encounterReceivedBy: null,
   noEncounterReason: null,
   inherited: null,
+  nurseForm: null,
   createdByName: 'Điều dưỡng Demo',
   createdAtUtc: '2026-12-23T04:00:00Z',
   updatedAtUtc: '2026-12-23T04:00:00Z',
@@ -166,6 +169,7 @@ const completedDetail = (overrides: Partial<AssessmentDetail> = {}) =>
 const listItem = (overrides: Partial<AssessmentListItem> = {}): AssessmentListItem => ({
   id: 'a-1',
   number: 'NDNT-2026-000002',
+  kind: 'Nurse',
   status: 'Draft',
   patientId: 'p-1',
   patientName: 'Phạm Thị Dung (giả lập)',
@@ -222,7 +226,7 @@ const encounters = (overrides: Partial<AssessmentEncounterList> = {}): Assessmen
 
 const routes = (overrides: Record<string, unknown> = {}, account = nurse()) => ({
   ...baseRoutes(account),
-  [`GET ${BASE}/context`]: { canRecord: true, canRead: true, encountersRequired: true },
+  [`GET ${BASE}/context`]: { canRecord: true, canRecordDoctor: false, canRead: true, encountersRequired: true },
   [`GET ${BASE}`]: paged([listItem(), listItem({ id: 'a-0', number: 'NDNT-2026-000001', status: 'Completed', encounterNo: 'TN-0001' })]),
   'GET /api/v1/patients/p-1': patient,
   'GET /api/v1/departments': [],
@@ -280,7 +284,7 @@ describe('Phiếu nhận định: danh sách và phân quyền', () => {
     await waitFor(() => expect(calls.filter((c) => c.path === BASE).at(-1)!.search).toContain('keyword=BN000125'))
   })
 
-  it('người chỉ có quyền xem (bác sĩ) không có nút lập phiếu; vào thẳng trang lập thì bị từ chối', async () => {
+  it('người chỉ có quyền xem (trưởng khoa) không có nút lập phiếu; vào thẳng trang lập thì bị từ chối', async () => {
     const doctor = session({ permissions: [Permissions.AssessmentsRead] })
     mockApi(routes({ [`GET ${BASE}/context`]: { canRecord: false, canRead: true, encountersRequired: true } }, doctor))
     const { router } = renderApp('/nhan-dinh-ngoai-tru')
@@ -340,7 +344,7 @@ describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () 
     const section = await screen.findByRole('region', { name: 'Lượt tiếp nhận' })
     expect(within(section).getByText(/Lượt tiếp nhận hôm nay/)).toBeInTheDocument()
     // Tra lượt của hôm nay: không gửi ngày, máy chủ tự tính theo giờ bệnh viện.
-    expect(calls.find((c) => c.path === `${BASE}/encounters`)!.search).toBe('?patientId=p-1')
+    expect(calls.find((c) => c.path === `${BASE}/encounters`)!.search).toBe('?patientId=p-1&kind=Nurse')
     expect(within(section).getByRole('link', { name: 'Mở phiếu NDNT-2026-000001' })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/a-0')
     expect(within(section).getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0001' })).toBeDisabled()
     const create = screen.getByRole('button', { name: /Lập phiếu$/ })
@@ -357,6 +361,7 @@ describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () 
       encounterNo: 'TN-0002',
       encounterDate: '2026-12-23',
       noEncounterReason: null,
+      kind: 'Nurse',
     })
   })
 
@@ -395,6 +400,7 @@ describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () 
         encounterNo: null,
         encounterDate: null,
         noEncounterReason: 'abcdefgh',
+        kind: 'Nurse',
       }),
     )
   })
@@ -624,5 +630,163 @@ describe('Phiếu nhận định: nhập, ký hoàn tất, mở lại', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/nhan-dinh-ngoai-tru'))
     expect(calls.some((c) => c.method === 'DELETE' && c.path === `${BASE}/a-1`)).toBe(true)
+  })
+})
+
+// Quyết định 165: phiếu dành cho bác sĩ, lập trước khi khám.
+describe('Phiếu nhận định dành cho bác sĩ', () => {
+  const doctor = (permissions: string[] = [Permissions.AssessmentsRecordDoctor, Permissions.AssessmentsRead, Permissions.PatientsRead]) =>
+    session({ id: 'u-bs', userName: 'bacsi.demo', fullName: 'Bác sĩ Demo', title: 'Bác sĩ', permissions })
+  const context = { canRecord: false, canRecordDoctor: true, canRead: true, encountersRequired: true }
+
+  const doctorDefinition: TemplateDefinition = {
+    title: 'Phiếu sàng lọc và nhận định ban đầu ngoại trú (Dành cho bác sĩ)',
+    sections: [
+      {
+        title: 'Dinh dưỡng',
+        blocks: [
+          {
+            type: 'choice',
+            key: 'nutritionGroup',
+            label: 'Đối tượng đánh giá',
+            required: true,
+            options: [
+              { value: 'adult', label: 'Người lớn' },
+              { value: 'pediatric', label: 'Bệnh nhi' },
+            ],
+          },
+          {
+            type: 'choice',
+            key: 'adultNutritionLevel',
+            label: 'Mức độ nguy cơ',
+            required: true,
+            visibleWhen: { field: 'nutritionGroup', in: ['adult'] },
+            options: [
+              { value: 'none', label: 'Không nguy cơ (No risk)' },
+              { value: 'high', label: 'Nguy cơ cao (High risk)' },
+            ],
+          },
+          { type: 'paragraph', text: 'Duy trì chế độ dinh dưỡng', visibleWhen: { field: 'adultNutritionLevel', in: ['none'] } },
+          { type: 'paragraph', text: 'Bổ sung dinh dưỡng', visibleWhen: { field: 'adultNutritionLevel', in: ['high'] } },
+        ],
+      },
+    ],
+  }
+  const nurseForm = {
+    id: 'a-0',
+    number: 'NDNT-2026-000001',
+    status: 'Completed' as const,
+    completedByName: 'Điều dưỡng Demo',
+    completedAtUtc: '2026-12-23T04:20:00Z',
+    score: 2,
+    bmi: '21,5',
+    suggestedLevel: 'high',
+  }
+  const doctorDetail = (overrides: Partial<AssessmentDetail> = {}) =>
+    detail({
+      kind: 'Doctor',
+      number: 'NDBS-2026-000003',
+      definition: doctorDefinition,
+      data: { nutritionGroup: 'adult', adultNutritionLevel: 'none' },
+      nurseForm,
+      ...overrides,
+    })
+
+  it('loại phiếu lập theo địa chỉ trang và quyền của tài khoản', () => {
+    const doctorPage = new URLSearchParams('loai=bac-si')
+    expect(createKindOf(doctorPage, true, true)).toBe('Doctor')
+    expect(createKindOf(new URLSearchParams(), true, true)).toBe('Nurse')
+    expect(createKindOf(new URLSearchParams(), false, true)).toBe('Doctor')
+    expect(createKindOf(doctorPage, true, false)).toBe('Nurse')
+  })
+
+  it('bác sĩ chỉ có nút lập phiếu bác sĩ; danh sách ghi loại phiếu và lọc được', async () => {
+    const { calls } = mockApi(
+      routes(
+        {
+          [`GET ${BASE}/context`]: context,
+          [`GET ${BASE}`]: paged([listItem(), listItem({ id: 'a-3', number: 'NDBS-2026-000003', kind: 'Doctor' })]),
+        },
+        doctor(),
+      ),
+    )
+    renderApp('/nhan-dinh-ngoai-tru')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('link', { name: /Lập phiếu bác sĩ/ })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/lap-phieu?loai=bac-si')
+    expect(screen.queryByRole('link', { name: /Lập phiếu (nhận định|điều dưỡng)/ })).not.toBeInTheDocument()
+    const row = (await screen.findByRole('link', { name: 'NDBS-2026-000003' })).closest('tr')!
+    expect(within(row).getByText('Bác sĩ')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo loại phiếu' }))
+    await user.click(await screen.findByTitle('Bác sĩ'))
+    await waitFor(() => expect(calls.some((c) => c.path === BASE && c.search.includes('kind=Doctor'))).toBe(true))
+  })
+
+  it('lập phiếu bác sĩ: tra lượt và gửi đúng loại phiếu', async () => {
+    const { calls } = mockApi(
+      routes(
+        {
+          [`GET ${BASE}/context`]: context,
+          [`GET ${BASE}/encounters`]: encounters(),
+          [`POST ${BASE}`]: doctorDetail(),
+          [`GET ${BASE}/a-1`]: doctorDetail(),
+        },
+        doctor(),
+      ),
+    )
+    const { router } = renderApp('/nhan-dinh-ngoai-tru/lap-phieu?patientId=p-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { name: 'Lập phiếu nhận định ban đầu ngoại trú (dành cho bác sĩ)' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0002' }))
+    expect(calls.find((c) => c.path === `${BASE}/encounters`)!.search).toBe('?patientId=p-1&kind=Doctor')
+    await user.click(screen.getByRole('button', { name: /Lập phiếu$/ }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/nhan-dinh-ngoai-tru/a-1'))
+    expect(calls.find((c) => c.method === 'POST' && c.path === BASE)!.body).toMatchObject({ kind: 'Doctor', encounterNo: 'TN-0002' })
+  })
+
+  it('mức đang chọn khác phiếu điều dưỡng: cảnh báo, bấm "Dùng mức này" thì đổi', async () => {
+    mockApi(routes({ [`GET ${BASE}/a-1`]: doctorDetail() }, doctor()))
+    renderApp('/nhan-dinh-ngoai-tru/a-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Theo phiếu điều dưỡng: Nguy cơ cao')).toBeInTheDocument()
+    expect(screen.getByText(/2 điểm dinh dưỡng, BMI 21,5/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'NDNT-2026-000001' })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/a-0')
+
+    // Chỉ hiện giải pháp dinh dưỡng của mức đang chọn.
+    expect(screen.getByText('Duy trì chế độ dinh dưỡng')).toBeInTheDocument()
+    expect(screen.queryByText('Bổ sung dinh dưỡng')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Dùng mức này' }))
+    expect(screen.getByText('Bổ sung dinh dưỡng')).toBeInTheDocument()
+    expect(screen.queryByText('Duy trì chế độ dinh dưỡng')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Nguy cơ cao/ })).toBeChecked()
+    expect(await screen.findByText(/Bác sĩ xem lại và đổi mức nếu cần/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dùng mức này' })).not.toBeInTheDocument()
+  })
+
+  it('điều dưỡng chưa lập hoặc chưa ký: nhắc bác sĩ tự chọn, chưa chọn thì chưa ký được', async () => {
+    mockApi(routes({ [`GET ${BASE}/a-1`]: doctorDetail({ data: { nutritionGroup: 'adult' }, nurseForm: null }) }, doctor()))
+    renderApp('/nhan-dinh-ngoai-tru/a-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText(/chưa có phiếu nhận định của điều dưỡng/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: /Ký hoàn tất/ })[0])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Không nguy cơ/ }))
+    await user.click(screen.getAllByRole('button', { name: /Ký hoàn tất/ })[0])
+    expect(await screen.findByText(/Bạn ký với tư cách bác sĩ thực hiện/)).toBeInTheDocument()
+  })
+
+  it('từ phiếu điều dưỡng, bác sĩ mở trang lập phiếu của mình cho đúng người bệnh', async () => {
+    mockApi(routes({ [`GET ${BASE}/a-1`]: completedDetail() }, doctor()))
+    renderApp('/nhan-dinh-ngoai-tru/a-1')
+    expect(await screen.findByRole('link', { name: /Lập phiếu bác sĩ/ })).toHaveAttribute(
+      'href',
+      '/nhan-dinh-ngoai-tru/lap-phieu?loai=bac-si&patientId=p-1',
+    )
   })
 })

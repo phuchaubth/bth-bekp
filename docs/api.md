@@ -561,7 +561,7 @@ Trang **Xuất PDF** lấy danh sách phiếu hoàn tất kèm tên file theo **
 
 **Phiếu nhận định ban đầu ngoại trú (quyết định 142):** `GET /api/v1/exports/assessment-pdf`, `GET …/assessment-pdf/{id}`, `POST …/assessment-pdf/{id}/exported`, `POST …/assessment-pdf/patient-codes` có tham số, kết quả và giới hạn như các API `exports/pdf` tương ứng, dùng chung quy tắc đặt tên. Khác nhau:
 
-- Cần `exports.run` **và** quyền xem phiếu nhận định (`assessments.read` hoặc `assessments.record`), thiếu thì `403 assessments.forbidden`; phạm vi khoa như danh sách phiếu nhận định; phiếu ngoài phạm vi `404 assessments.not_found`. Không lọc theo `templateId`; `folder` là `QT-KNGT-BM10`.
+- Cần `exports.run` **và** quyền xem phiếu nhận định (`assessments.read`, `assessments.record` hoặc `assessments.record_doctor`), thiếu thì `403 assessments.forbidden`; phạm vi khoa như danh sách phiếu nhận định; phiếu ngoài phạm vi `404 assessments.not_found`. Không lọc theo `templateId`; `folder` là `QT-KNGT-BM10`.
 - PDF không lưu trên máy chủ mà dựng lại mỗi lần tải. `sha256` là mã của lần ký (tính từ mã phiếu và thời điểm ký, không phải mã băm của file), ghi vào khóa `/ConsentSignedPdfSha256` của file để trang nhận ra file đã có trong thư mục.
 - Phiếu mở lại rồi ký lại sau lần xuất gần nhất có `exportOutdated: true`, `sha256` mới, và thuộc nhóm `exported=false`. Phiếu đồng thuận luôn có `exportOutdated: false`.
 - Lần xuất gần nhất và số lần xuất lưu ngay trên dòng `OutpatientAssessments`. Mỗi lần tải ghi audit `OutpatientAssessments.PdfExported` (`details.number`, `details.fileName`).
@@ -1391,14 +1391,16 @@ Phiếu **Sàng lọc và nhận định ban đầu người bệnh ngoại trú
 
 Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa nháp; mặc định vai trò Điều dưỡng), `assessments.read` (xem, in; mặc định Điều dưỡng, Bác sĩ, Trưởng khoa). Phạm vi theo khoa/phòng của tài khoản như phiếu đồng thuận (tài khoản có `scope.all_departments` thấy mọi khoa). Tài khoản đơn vị gửi mẫu không gọi được nhóm API này.
 
+**Phiếu dành cho bác sĩ** (quyết định 165) dùng cùng các đường dẫn, `kind` = `Doctor` (bỏ trống khi lập là `Nurse`). Với phiếu bác sĩ, "record" trong bảng dưới là quyền `assessments.record_doctor` (mặc định vai trò Bác sĩ); quyền của loại này không sửa, ký, mở lại, xóa được phiếu loại kia (`403`).
+
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/context` | record hoặc read | `{ canRecord, canRead, encountersRequired }` (`encountersRequired`: cấu hình gắn lượt tiếp nhận đang bật) |
-| GET | `/` | record hoặc read | Danh sách phân trang trong phạm vi khoa/phòng: `keyword` (số phiếu, họ tên, mã người bệnh, số lượt tiếp nhận), `status`, `departmentId`, `from`, `to` (ngày lập, giờ Việt Nam), `page`, `pageSize` |
-| GET | `/encounters?patientId=&date=` | record | Lượt tiếp nhận của người bệnh trong ngày (`date` bỏ trống = hôm nay theo giờ Việt Nam), đọc từ HIS qua API thông tin người bệnh. Trả `{ status, date, items, suggestedByName, message }`; `status`: `found`, `disabled` (cấu hình tắt), `unavailable` (không đọc được HIS), `noPatientKey` (hồ sơ chưa có mã người bệnh, số CCCD để tra). Mỗi lượt kèm `assessmentId`, `assessmentNumber`, `assessmentStatus` nếu lượt đã có phiếu (`assessmentId` là `null` khi phiếu ngoài phạm vi của tài khoản) |
+| GET | `/context` | record hoặc read | `{ canRecord, canRecordDoctor, canRead, encountersRequired }` (`encountersRequired`: cấu hình gắn lượt tiếp nhận đang bật) |
+| GET | `/` | record hoặc read | Danh sách phân trang trong phạm vi khoa/phòng: `keyword` (số phiếu, họ tên, mã người bệnh, số lượt tiếp nhận), `status`, `kind` (`Nurse`, `Doctor`), `departmentId`, `from`, `to` (ngày lập, giờ Việt Nam), `page`, `pageSize` |
+| GET | `/encounters?patientId=&date=&kind=` | record | Lượt tiếp nhận của người bệnh trong ngày (`date` bỏ trống = hôm nay theo giờ Việt Nam), đọc từ HIS qua API thông tin người bệnh. Trả `{ status, date, items, suggestedByName, message }`; `status`: `found`, `disabled` (cấu hình tắt), `unavailable` (không đọc được HIS), `noPatientKey` (hồ sơ chưa có mã người bệnh, số CCCD để tra). Mỗi lượt kèm `assessmentId`, `assessmentNumber`, `assessmentStatus` nếu lượt đã có phiếu cùng loại `kind` (`assessmentId` là `null` khi phiếu ngoài phạm vi của tài khoản) |
 | GET | `/{id}` | record hoặc read | Chi tiết: `definition`, `data`, `scores`, `patient`, lượt tiếp nhận (`encounterNo`, `encounterReceivedAt`, `encounterPlace`, `encounterReceivedBy`) hoặc `noEncounterReason`, `inherited`, người lập, người ký hoàn tất, lần mở lại, `hasSpecimen`, `actions` (`canEdit`, `canComplete`, `canReopen`, `canDelete`). Ghi audit |
 | GET | `/{id}/pdf` | record hoặc read | PDF song ngữ theo mẫu giấy; phiếu nháp là bản xem trước (có ghi chú, chưa có chữ ký). Ghi audit |
-| POST | `/` | record | `{ patientId, departmentId?, encounterNo?, encounterDate?, noEncounterReason? }` → phiếu nháp |
+| POST | `/` | record | `{ patientId, departmentId?, encounterNo?, encounterDate?, noEncounterReason?, kind? }` → phiếu nháp |
 | PUT | `/{id}` | record | `{ data }`: lưu nháp (chuẩn hóa, tính lại giá trị tự tính; chưa kiểm tra bắt buộc) |
 | POST | `/{id}/complete` | record | `{ data, useSpecimen, image? }`: kiểm tra đầy đủ rồi ký hoàn tất |
 | POST | `/{id}/reopen` | record | `{ reason }` (5–500 ký tự): phiếu `Completed` về `Draft`, bỏ chữ ký |
@@ -1415,7 +1417,15 @@ Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa 
 - **Hạn kế thừa** (quyết định 147): phiếu cũ hoàn tất quá `inheritanceDays` ngày (hoặc đặt 0) thì chỉ kế thừa `allergies` = `yes` và ô ghi rõ. Bệnh nhi không kế thừa `height`.
 - **Chọn sẵn "Không"** (quyết định 146): phiếu mới đặt `no` (`allergies`: `none`) cho mọi câu Có/Không không có dữ liệu kế thừa, trừ `mentalStatusAppropriate`.
 
-**Ký hoàn tất (`POST /{id}/complete`):** thiếu mục bắt buộc → `400 assessments.incomplete` kèm `errors` theo từng trường. `useSpecimen: true` dùng chữ ký mẫu đã lưu của tài khoản; không có chữ ký mẫu hoặc `useSpecimen: false` thì bắt buộc `image` (PNG data URL chữ ký vẽ tay, kiểm tra như chữ ký nhân viên của phiếu đồng thuận). Phiếu lưu ảnh chữ ký, họ tên, chức danh của tài khoản và thời điểm ký; chụp lại thông tin hành chính của người bệnh tại thời điểm ký. Phiếu chỉ có chữ ký của điều dưỡng, không có ô ký của người bệnh.
+**Phiếu bác sĩ** (quyết định 165):
+
+- Số phiếu `NDBS-{năm}-{6 chữ số}`, chung dãy số thứ tự với `NDNT`. Mỗi lượt tiếp nhận một phiếu bác sĩ, độc lập với phiếu điều dưỡng. Không kế thừa phiếu lần trước.
+- Phiếu mới đặt `notNeeded` cho `dietCounseling`, `eduFall`, `eduWound`, `eduPain`, `eduNewPatient`, `eduOther`.
+- Phiếu điều dưỡng cùng lượt (phiếu không gắn lượt: phiếu điều dưỡng ký cùng ngày) **đã ký** thì điền sẵn `adultNutritionLevel` (`none`, `moderate`, `high`, `veryHigh`) hoặc `pediatricNutritionLevel` (`low`, `risk`).
+- Phiếu nháp trả `nurseForm` = `{ id, number, status, completedByName, completedAtUtc, score, bmi, suggestedLevel }`, tính lại mỗi lần đọc; `null` khi chưa có phiếu điều dưỡng; `id` là `null` khi phiếu ngoài phạm vi; `suggestedLevel` là `null` khi điều dưỡng chưa ký hoặc phiếu xếp nhóm tuổi khác. Máy chủ không tự đổi mức bác sĩ đã chọn.
+- Xuất PDF: `templateCode` và thư mục là `QT-KNGT-BM10-BS`.
+
+**Ký hoàn tất (`POST /{id}/complete`):** thiếu mục bắt buộc → `400 assessments.incomplete` kèm `errors` theo từng trường. `useSpecimen: true` dùng chữ ký mẫu đã lưu của tài khoản; không có chữ ký mẫu hoặc `useSpecimen: false` thì bắt buộc `image` (PNG data URL chữ ký vẽ tay, kiểm tra như chữ ký nhân viên của phiếu đồng thuận). Phiếu lưu ảnh chữ ký, họ tên, chức danh của tài khoản và thời điểm ký; chụp lại thông tin hành chính của người bệnh tại thời điểm ký. Phiếu chỉ có chữ ký của điều dưỡng (phiếu bác sĩ: của bác sĩ), không có ô ký của người bệnh.
 
 Lỗi khác: `403 assessments.forbidden` (thiếu quyền), `404 assessments.not_found` (không có hoặc ngoài phạm vi khoa/phòng), `409 assessments.invalid_status` (sửa, ký phiếu đã hoàn tất; mở lại phiếu nháp; xóa phiếu đã hoàn tất hoặc đã từng hoàn tất).
 

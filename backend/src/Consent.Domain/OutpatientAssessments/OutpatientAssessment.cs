@@ -13,9 +13,20 @@ public enum OutpatientAssessmentStatus
     Completed,
 }
 
+/// <summary>Phiếu dành cho ai: cùng một lượt tiếp nhận có một phiếu của điều dưỡng và một phiếu của bác sĩ (quyết định 165).</summary>
+public enum OutpatientAssessmentKind
+{
+    /// <summary>Phiếu dành cho điều dưỡng (quyết định 137).</summary>
+    Nurse,
+
+    /// <summary>Phiếu dành cho bác sĩ, lập trước khi khám: đánh giá dinh dưỡng, tư vấn chế độ ăn, giáo dục sức khỏe (quyết định 165).</summary>
+    Doctor,
+}
+
 /// <summary>
-/// Phiếu sàng lọc và nhận định ban đầu ngoại trú, dành cho điều dưỡng (quyết định 137): điều dưỡng lập sau khi người bệnh đã được
-/// tiếp nhận, mỗi lượt tiếp nhận một phiếu. Điều dưỡng lưu nháp, ký hoàn tất (xác nhận bằng tài khoản kèm ảnh chữ ký); hoàn tất
+/// Phiếu sàng lọc và nhận định ban đầu ngoại trú: dành cho điều dưỡng (quyết định 137) hoặc bác sĩ (quyết định 165), theo
+/// <see cref="Kind"/>; hai loại có cùng cách lập, ký, khóa, mở lại. Phiếu điều dưỡng: điều dưỡng lập sau khi người bệnh đã được
+/// tiếp nhận, mỗi lượt tiếp nhận một phiếu mỗi loại. Điều dưỡng lưu nháp, ký hoàn tất (xác nhận bằng tài khoản kèm ảnh chữ ký); hoàn tất
 /// thì khóa, cần sửa thì mở lại kèm lý do rồi ký lại. Chỉ điều dưỡng ký, không có chữ ký người bệnh.
 /// <para>
 /// <see cref="DataJson"/> là câu trả lời theo nội dung phiếu ở tầng Application (phiên bản <see cref="DefinitionVersion"/>), có
@@ -35,10 +46,11 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
     // Tên tham số trùng tên thuộc tính để EF Core dùng được hàm dựng này khi đọc từ CSDL.
     private OutpatientAssessment(
         Guid id, string number, Guid patientId, Guid departmentId, int definitionVersion, Guid createdByUserId, string createdByName,
-        DateTimeOffset createdAtUtc)
+        DateTimeOffset createdAtUtc, OutpatientAssessmentKind kind)
         : base(id)
     {
         Number = number;
+        Kind = kind;
         PatientId = patientId;
         DepartmentId = departmentId;
         DefinitionVersion = definitionVersion;
@@ -51,12 +63,15 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         UpdatedAtUtc = createdAtUtc;
     }
 
-    /// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>.</summary>
+    /// <summary>Số phiếu <c>NDNT-{năm}-{số thứ tự}</c>, phiếu bác sĩ <c>NDBS-{năm}-{số thứ tự}</c>.</summary>
     public string Number { get; private set; }
+
+    /// <summary>Phiếu của điều dưỡng hay của bác sĩ; không đổi sau khi lập.</summary>
+    public OutpatientAssessmentKind Kind { get; private set; }
 
     public Guid PatientId { get; private set; }
 
-    /// <summary>Khoa/phòng của điều dưỡng lập phiếu: phạm vi xem phiếu theo khoa.</summary>
+    /// <summary>Khoa/phòng của người lập phiếu: phạm vi xem phiếu theo khoa.</summary>
     public Guid DepartmentId { get; private set; }
 
     /// <summary>Phiên bản nội dung phiếu dùng khi lập (phiếu cũ vẫn hiển thị, in theo đúng phiên bản của nó).</summary>
@@ -102,7 +117,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
-    /// <summary>Điều dưỡng ký hoàn tất: tài khoản, họ tên và chức danh lúc ký, thời điểm, ảnh chữ ký.</summary>
+    /// <summary>Điều dưỡng (bác sĩ) ký hoàn tất: tài khoản, họ tên và chức danh lúc ký, thời điểm, ảnh chữ ký.</summary>
     public Guid? CompletedByUserId { get; private set; }
 
     public string? CompletedByName { get; private set; }
@@ -158,7 +173,8 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         Guid? inheritedFromId,
         Guid userId,
         string userName,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        OutpatientAssessmentKind kind = OutpatientAssessmentKind.Nurse)
     {
         var cleanNumber = (number ?? string.Empty).Trim();
         if (cleanNumber.Length is 0 or > NumberMaxLength)
@@ -169,6 +185,11 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         if (patientId == Guid.Empty || departmentId == Guid.Empty || userId == Guid.Empty)
         {
             throw new DomainException("Phiếu nhận định phải có người bệnh, khoa/phòng và người lập.");
+        }
+
+        if (!Enum.IsDefined(kind))
+        {
+            throw new DomainException("Loại phiếu nhận định không hợp lệ.");
         }
 
         if (definitionVersion <= 0)
@@ -188,7 +209,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         }
 
         var assessment = new OutpatientAssessment(
-            Guid.CreateVersion7(), cleanNumber, patientId, departmentId, definitionVersion, userId, RequireName(userName), nowUtc)
+            Guid.CreateVersion7(), cleanNumber, patientId, departmentId, definitionVersion, userId, RequireName(userName), nowUtc, kind)
         {
             EncounterNo = encounter?.Number,
             EncounterReceivedAt = encounter?.ReceivedAt,
@@ -230,7 +251,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
 
         if (signaturePng is not { Length: > 0 })
         {
-            throw new DomainException("Thiếu chữ ký của điều dưỡng.");
+            throw new DomainException("Thiếu chữ ký của người thực hiện.");
         }
 
         if (string.IsNullOrWhiteSpace(patientSnapshotJson))

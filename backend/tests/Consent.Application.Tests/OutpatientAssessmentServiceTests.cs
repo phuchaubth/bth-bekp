@@ -477,7 +477,7 @@ public sealed class OutpatientAssessmentServiceTests
         scene.LogIn(scene.S.Kkb);
         scene.Patient.Deactivate("Hồ sơ trùng", scene.Ctx.Clock.UtcNow);
 
-        var encounters = await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct);
+        var encounters = await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct);
         var created = await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0001", null, null), Ct);
 
         Assert.Equal("patients.inactive", encounters.Error?.Code);
@@ -492,7 +492,7 @@ public sealed class OutpatientAssessmentServiceTests
         scene.LogIn(scene.S.Kkb);
         var first = await CreateFor(scene, "TN-0001");
 
-        var list = (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct)).Value;
+        var list = (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Value;
 
         Assert.Equal(AssessmentEncounterStatus.Found, list.Status);
         Assert.Equal(Today, list.Date);
@@ -503,7 +503,7 @@ public sealed class OutpatientAssessmentServiceTests
         Assert.Null(list.Items.Single(e => e.EncounterNo == "TN-0002").AssessmentNumber);
 
         scene.LogIn(scene.S.Noi);
-        var otherDepartment = (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct)).Value;
+        var otherDepartment = (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Value;
         var hidden = otherDepartment.Items.Single(e => e.EncounterNo == "TN-0001");
         Assert.Null(hidden.AssessmentId);
         Assert.Equal(first.Number, hidden.AssessmentNumber);
@@ -515,11 +515,11 @@ public sealed class OutpatientAssessmentServiceTests
         var scene = Create();
         scene.LogIn(scene.S.Kkb);
         scene.Ctx.EncounterSource.Unavailable = true;
-        Assert.Equal(AssessmentEncounterStatus.Unavailable, (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct)).Value.Status);
+        Assert.Equal(AssessmentEncounterStatus.Unavailable, (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Value.Status);
 
         var off = Create(encounters: false);
         off.LogIn(off.S.Kkb);
-        Assert.Equal(AssessmentEncounterStatus.Disabled, (await off.Service.ListEncountersAsync(off.Patient.Id, null, Ct)).Value.Status);
+        Assert.Equal(AssessmentEncounterStatus.Disabled, (await off.Service.ListEncountersAsync(off.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Value.Status);
     }
 
     // ----- Quyền và phạm vi -----
@@ -535,7 +535,7 @@ public sealed class OutpatientAssessmentServiceTests
         scene.LogIn(scene.S.Kkb, SystemRoles.Doctor);
 
         Assert.Equal(ErrorType.Forbidden, (await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0002", null, null), Ct)).Error!.Type);
-        Assert.Equal(ErrorType.Forbidden, (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct)).Error!.Type);
+        Assert.Equal(ErrorType.Forbidden, (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Error!.Type);
         Assert.Equal(ErrorType.Forbidden, (await scene.Service.SaveAsync(draft.Id, new(CompleteAdult()), Ct)).Error!.Type);
         Assert.Equal(ErrorType.Forbidden, (await scene.Service.CompleteAsync(draft.Id, new(CompleteAdult(), DrawnSignature, false), Ct)).Error!.Type);
         Assert.Equal(ErrorType.Forbidden, (await scene.Service.ReopenAsync(done.Id, new("Sửa cân nặng ghi nhầm"), Ct)).Error!.Type);
