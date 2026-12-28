@@ -130,13 +130,3 @@ export function missingFields(values: Partial<PatientFormValues>): MissingFields
     optional: empty.filter(([, , required]) => !required).map(([, label]) => label),
   }
 }
-
-/** Chỉ các giá trị điền được vào ô đang trống (không ghi đè dữ liệu đã có, ví dụ vừa quét từ CCCD). */
-export function onlyEmpty(current: Partial<PatientFormValues>, incoming: Partial<PatientFormValues>): Partial<PatientFormValues> {
-  return Object.fromEntries(
-    Object.entries(incoming).filter(([name]) => {
-      const value = current[name as keyof PatientFormValues]
-      return value === undefined || value === null || (typeof value === 'string' && !value.trim())
-    }),
-  ) as Partial<PatientFormValues>
-}

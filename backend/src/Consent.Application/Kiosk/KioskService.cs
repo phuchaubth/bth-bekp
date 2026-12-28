@@ -438,7 +438,7 @@ public sealed class KioskService(
 
     /// <summary>
     /// Nhận diện (dùng chung cho xem trước và nộp): kiểm tra khóa tra cứu, tìm hồ sơ (phần mềm này, rồi hệ thống bệnh
-    /// viện), đối chiếu ngày sinh. Lần sai được tính vào khóa tra cứu, kể cả khi nộp. Người gọi lưu thay đổi.
+    /// viện, trừ khi quét CCCD), đối chiếu ngày sinh. Lần sai được tính vào khóa tra cứu, kể cả khi nộp. Người gọi lưu thay đổi.
     /// </summary>
     private async Task<Result<ResolvedIdentity>> ResolveAsync(KioskIdentityRequest request, bool audit, CancellationToken cancellationToken)
     {
@@ -467,7 +467,11 @@ public sealed class KioskService(
             local = patientCode is not null
                 ? await patients.FindByPatientCodeAsync(patientCode, cancellationToken).ConfigureAwait(false)
                 : await patients.FindByCitizenIdAsync(citizenId!, cancellationToken).ConfigureAwait(false);
-            source = await FindInSourceAsync(patientCode, patientCode is null ? citizenId : null, cancellationToken).ConfigureAwait(false);
+
+            // Quét CCCD chỉ lấy thông tin trên mã QR, không tra hệ thống bệnh viện (quyết định 160).
+            source = request.Method == KioskIdentityMethod.CitizenIdCard
+                ? PatientSourceResult.Disabled
+                : await FindInSourceAsync(patientCode, patientCode is null ? citizenId : null, cancellationToken).ConfigureAwait(false);
 
             // Hồ sơ có sẵn nhưng tìm theo khóa khác (ví dụ nhập mã y tế, hồ sơ có sẵn lưu theo số CCCD trên hệ thống bệnh viện).
             if (local is null && source.Patient is { } found)

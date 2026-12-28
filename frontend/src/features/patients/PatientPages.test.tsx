@@ -546,7 +546,7 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
       expect(calls.find((c) => c.path === '/api/v1/patients/lookup-source')!.body).toEqual({ citizenId: '036188000125' })
     })
 
-    it('quét CCCD: lấy thêm từ hệ thống bệnh viện, chỉ điền ô còn trống (thông tin trên thẻ được ưu tiên)', async () => {
+    it('quét CCCD: chỉ lấy thông tin trên mã QR, không tra hệ thống bệnh viện', async () => {
       const { calls } = mockApi({
         ...baseRoutes(nurse()),
         ...withSource,
@@ -561,10 +561,13 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
 
       await scan(QR)
 
-      await waitFor(() => expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0900000123'))
-      expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung')
-      expect(screen.getByRole('textbox', { name: 'Mã người bệnh' })).toHaveValue('BN-GL-001')
-      expect(calls.find((c) => c.path === '/api/v1/patients/lookup-source')!.body).toEqual({ citizenId: '036188000125' })
+      await waitFor(() => expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung'))
+      await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients/lookup')).toBe(true))
+      await waitFor(() => expect(screen.queryByText(/Đang tra cứu hồ sơ/)).not.toBeInTheDocument())
+      expect(calls.some((c) => c.path === '/api/v1/patients/lookup-source')).toBe(false)
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('')
+      expect(screen.getByRole('textbox', { name: 'Mã người bệnh' })).toHaveValue('')
+      expect(screen.queryByText('Đã lấy thông tin từ hệ thống bệnh viện')).not.toBeInTheDocument()
     })
 
     it('không tìm thấy hoặc mất kết nối: báo để nhập tay', async () => {

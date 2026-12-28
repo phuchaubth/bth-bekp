@@ -492,6 +492,31 @@ public sealed partial class KioskServiceTests
     }
 
     [Fact]
+    public async Task IdentifyAndSubmitByCard_UseOnlyTheCard_AndNeverAskTheHospitalSystem()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = new PatientSourceResult(
+            PatientSourceStatus.Found,
+            new ExternalPatient("BN000999", "Tên Khác Trên HIS", new DateOnly(1970, 1, 1), Gender.Female, "079085000123", "0911111111",
+                "Địa chỉ khác trên HIS", "Chỗ ở trên HIS", "Kinh", "Giáo viên", "Việt Nam", null));
+
+        var identity = await k.Service.IdentifyAsync(NewCard, CancellationToken.None);
+        var submitted = await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None);
+
+        Assert.True(identity.IsSuccess, identity.Error?.Message);
+        Assert.False(identity.Value.FoundRecord);
+        Assert.Equal("Nguyễn Văn An (giả lập)", identity.Value.FullName);
+        Assert.Contains("phoneNumber", identity.Value.MissingFields);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        var patient = Assert.Single(k.Store.Patients, p => p.CitizenId == "079085000123");
+        Assert.Equal("Nguyễn Văn An (giả lập)", patient.FullName);
+        Assert.Equal("0900000777", patient.PhoneNumber);
+        Assert.Null(patient.PatientCode);
+        Assert.Null(patient.Occupation);
+        Assert.Empty(k.S.Ctx.PatientSource.Calls);
+    }
+
+    [Fact]
     public async Task Submit_WithATamperedBirthDate_CountsAWrongTry_AndCreatesNothing()
     {
         var k = await NewKiosk();

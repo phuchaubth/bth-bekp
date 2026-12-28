@@ -520,7 +520,9 @@ Quét camera mãi không được: bấm **Chụp ảnh mã QR**. Máy tính b�
 
 ![Tiếp nhận người bệnh sau khi quét CCCD](huong-dan-su-dung/11-tiep-nhan-quet-cccd.png)
 
-*Hình 2.2. Sau khi quét CCCD: thông tin trên thẻ được điền sẵn. Khung xanh **Đã lấy thông tin từ hệ thống bệnh viện** chỉ có khi bệnh viện đã kết nối hệ thống thông tin người bệnh.*
+*Hình 2.2. Sau khi quét CCCD: thông tin trên thẻ được điền sẵn. Hình chụp trước gói 285: từ gói 285, quét CCCD không còn hiện khung xanh **Đã lấy thông tin từ hệ thống bệnh viện**.*
+
+Quét CCCD chỉ lấy thông tin trên mã QR, không tra hệ thống bệnh viện. Mã người bệnh, số điện thoại, mã thẻ BHYT không có trên thẻ: nhập tay, hoặc dùng cách 2.
 
 Khi bệnh viện đã kết nối hệ thống thông tin người bệnh, sau khi quét thẻ, phần mềm tự lấy thêm thông tin còn thiếu (mã người bệnh, số điện thoại…). Phần mềm chỉ điền vào ô còn trống, thông tin trên thẻ được ưu tiên.
 

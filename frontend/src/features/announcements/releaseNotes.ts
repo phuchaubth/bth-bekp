@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 160,
+    icon: '🪪',
+    title: 'Quét căn cước chỉ lấy thông tin trên thẻ',
+    items: [
+      'Kiosk và màn hình Tiếp nhận người bệnh chỉ điền thông tin đọc từ mã QR, không tra HIS khi quét.',
+      'Cần thông tin từ HIS thì nhập mã người bệnh hoặc số CCCD rồi bấm Lấy thông tin như trước.',
+    ],
+  },
+  {
     id: 159,
     icon: '🎉',
     title: 'Giao diện theo dịp lễ, kỷ niệm',

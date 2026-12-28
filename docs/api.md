@@ -643,7 +643,7 @@ Chỉ tài khoản có quyền `kiosk.use` (vai trò `KIOSK`; quản trị có t
 
 | `method` | Thông tin gửi | Kiểm tra |
 |---|---|---|
-| `CitizenIdCard` | `citizenId` và `card: { fullName, gender, permanentAddress, issueDate, oldIdNumber }` tách từ mã QR trên CCCD | Số CCCD khớp năm sinh/giới tính. Có hồ sơ (phần mềm này hoặc hệ thống bệnh viện) thì ngày sinh phải khớp; chưa có thì lập hồ sơ mới từ thẻ |
+| `CitizenIdCard` | `citizenId` và `card: { fullName, gender, permanentAddress, issueDate, oldIdNumber }` tách từ mã QR trên CCCD | Số CCCD khớp năm sinh/giới tính. Chỉ dùng thông tin trên thẻ, **không tra hệ thống bệnh viện** (quyết định 160; nhật ký ghi `source: Disabled`). Có hồ sơ trong phần mềm này thì ngày sinh phải khớp; chưa có thì lập hồ sơ mới từ thẻ |
 | `LookupCode` | Một trong hai: `patientCode` (mã y tế) hoặc `citizenId` | **Ngày sinh phải khớp hồ sơ.** Không có hồ sơ và sai ngày sinh trả **cùng** `422 kiosk.lookup_failed` (kèm `remainingAttempts`); hệ thống bệnh viện không trả lời được → `422 kiosk.source_unavailable` (không tính lần sai). Không trả địa chỉ, số điện thoại của hồ sơ |
 | `SelfReported` | `selfReport: { fullName, gender, phoneNumber, currentAddress }`, `citizenId` nếu có | Có số CCCD trùng hồ sơ thì ngày sinh phải khớp như nhập mã. Phiếu đánh dấu tự khai để nhân viên kiểm tra kỹ giấy tờ |
 
