@@ -30,7 +30,7 @@ export const HELP_INTRO_ACCESS: HelpRule = HOSPITAL_ACCOUNT
 export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
   // Phần chung: đăng nhập, menu, Tổng quan, tài khoản, Hỗ trợ, cài lên điện thoại, thông báo, dùng từ ngoài bệnh viện.
   '1': HOSPITAL_ACCOUNT,
-  '2': [P.PatientsRead, P.PatientsManage, P.ConsentsRead, P.ConsentsCreate, P.ConsentsSign],
+  '2': [P.PatientsRead, P.PatientsManage, P.PatientsDeactivate, P.ConsentsRead, P.ConsentsCreate, P.ConsentsSign],
   // Người bệnh ký trên điện thoại, tự làm phiếu tại kiosk: nhân viên lập phiếu, trình ký đọc để hướng dẫn người bệnh.
   '3': [P.ConsentsCreate, P.ConsentsSign],
   // Người lập phiếu bấm Lập phiếu thay thế được (mục 4.2).
@@ -63,9 +63,9 @@ export const HELP_SECTION_ACCESS: Readonly<Record<string, HelpRule>> = {
  * phần chứa mục và quyền của mục; mục không có ở đây thì ai đọc được phần cũng đọc được mục.
  */
 export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
-  '2.1': [P.PatientsRead, P.PatientsManage],
+  '2.1': [P.PatientsRead, P.PatientsManage, P.PatientsDeactivate],
   '2.2': [P.PatientsManage],
-  '2.3': [P.PatientsRead, P.PatientsManage],
+  '2.3': [P.PatientsRead, P.PatientsManage, P.PatientsDeactivate],
   '2.4': [P.ConsentsCreate],
   '2.5': [P.ConsentsCreate],
   '2.7': [P.ConsentsCreate],

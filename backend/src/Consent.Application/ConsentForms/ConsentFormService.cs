@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Consent.Application.Abstractions;
 using Consent.Application.Common;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Patients;
 using Consent.Application.Settings;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
@@ -152,6 +153,11 @@ public sealed class ConsentFormService(
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
         }
 
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
+        }
+
         var template = await templates.GetByIdAsync(request.TemplateId, cancellationToken).ConfigureAwait(false);
         var version = template?.PublishedVersion;
         if (template is not { IsActive: true } || version is null
@@ -238,6 +244,11 @@ public sealed class ConsentFormService(
         if (patient is null)
         {
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
+        }
+
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
         }
 
         var prepared = new List<(ConsentTemplate Template, ConsentTemplateVersion Version, TemplateDefinition Definition)>();

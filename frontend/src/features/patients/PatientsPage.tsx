@@ -1,5 +1,5 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Flex, Input, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, Button, Card, Checkbox, Flex, Input, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useFeatures } from '../../api/features'
@@ -35,6 +35,7 @@ export function PatientsPage() {
           <Link to={`/nguoi-benh/${patient.id}`}>
             <Typography.Text strong>{patient.fullName}</Typography.Text>
           </Link>
+          {patient.deactivatedAtUtc && <Tag style={{ alignSelf: 'flex-start' }}>Ngưng sử dụng</Tag>}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {patient.patientCode ?? 'Chưa có mã người bệnh'}
           </Typography.Text>
@@ -74,6 +75,16 @@ export function PatientsPage() {
           style={{ maxWidth: 520, marginBottom: 16 }}
           onSearch={(keyword) => setQuery((q) => ({ ...q, keyword: keyword.trim() || undefined, page: 1 }))}
         />
+        {hasPermission(Permissions.PatientsDeactivate) && (
+          <div style={{ marginBottom: 16 }}>
+            <Checkbox
+              checked={query.includeInactive ?? false}
+              onChange={(event) => setQuery((q) => ({ ...q, includeInactive: event.target.checked || undefined, page: 1 }))}
+            >
+              Hiện cả hồ sơ ngưng sử dụng
+            </Checkbox>
+          </div>
+        )}
         {!scopeAll && (
           <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
             {departmentPatientsHint}

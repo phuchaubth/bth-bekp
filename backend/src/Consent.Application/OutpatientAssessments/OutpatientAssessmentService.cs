@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Patients;
 using Consent.Application.Settings;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
@@ -138,9 +139,15 @@ public sealed class OutpatientAssessmentService(
             return Error.ValidationField("date", "Ngày tiếp nhận không sau hôm nay.");
         }
 
-        if (await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false) is null)
+        var patient = await patients.GetByIdAsync(patientId, cancellationToken).ConfigureAwait(false);
+        if (patient is null)
         {
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
+        }
+
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
         }
 
         if (!await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false))
@@ -227,6 +234,11 @@ public sealed class OutpatientAssessmentService(
         if (patient is null)
         {
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
+        }
+
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
         }
 
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false);

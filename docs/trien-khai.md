@@ -2107,6 +2107,13 @@ Không migration. **Mặc định tắt**: bật ở **Quản trị → Cấu h�
 - **Kiểm tra ở UAT:** bấm **Xem thử** từng dịp (chỉ đổi trên máy đang mở), rồi bật và lưu.
 - **Quay về giao diện thường:** tắt công tắc rồi lưu; máy đang mở đổi lại trong vòng 30 phút hoặc khi tải lại trang.
 
+### 5.77. Ngưng sử dụng, xóa hồ sơ người bệnh (quyết định 164)
+
+Có migration `AddPatientDeactivation`: thêm hai cột cho phép trống ở bảng `Patients`; dữ liệu cũ giữ nguyên. Quyền mới *Ngưng sử dụng, mở lại, xóa hồ sơ người bệnh* tự có ở vai trò Quản trị hệ thống; muốn giao người khác thì cấp ở **Quản trị → Vai trò và quyền**.
+
+- **Kiểm tra ở UAT:** tạo hồ sơ giả lập, ngưng sử dụng, tìm lại không thấy; đánh dấu **Hiện cả hồ sơ ngưng sử dụng** thì thấy và mở lại được. Hồ sơ đã có phiếu thì phần mềm không cho xóa.
+- **Quay về bản trước:** bản cũ không biết hai cột này nên hồ sơ đã ngưng dùng lại như thường; không cần gỡ migration. Hồ sơ đã xóa thì không có lại.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

@@ -64,6 +64,64 @@ public sealed class PatientServiceTests
         Assert.True(hospitalWide.All);
     }
 
+    // Quyết định 164: ngưng sử dụng, mở lại, xóa hồ sơ.
+    [Fact]
+    public async Task Deactivate_NeedsAReason_HidesTheRecord_AndReactivateBringsItBack()
+    {
+        var ctx = new AppTestContext();
+        var service = ctx.CreatePatientService();
+        var id = (await service.CreateAsync(Request(), CancellationToken.None)).Value.Id;
+
+        var noReason = await service.DeactivateAsync(id, new PatientReasonRequest("  "), CancellationToken.None);
+        var tooLong = await service.DeactivateAsync(id, new PatientReasonRequest(new string('a', 501)), CancellationToken.None);
+        var deactivated = await service.DeactivateAsync(id, new PatientReasonRequest(" Hồ sơ trùng "), CancellationToken.None);
+        var again = await service.DeactivateAsync(id, new PatientReasonRequest("Lần nữa"), CancellationToken.None);
+
+        Assert.Contains("reason", noReason.Error!.FieldErrors!.Keys);
+        Assert.Contains("reason", tooLong.Error!.FieldErrors!.Keys);
+        Assert.Equal("Hồ sơ trùng", deactivated.Value.DeactivationReason);
+        Assert.NotNull(deactivated.Value.DeactivatedAtUtc);
+        Assert.Equal("patients.already_inactive", again.Error?.Code);
+        var audit = Assert.Single(ctx.Store.AuditLogs, a => a.Action == AuditActions.PatientDeactivated && a.EntityId == id.ToString());
+        Assert.Contains("reason", audit.Details, StringComparison.Ordinal);
+
+        // Người thường không thấy hồ sơ ngưng, kể cả khi tự thêm tham số; người có quyền thì thấy khi chọn.
+        var all = new PatientQuery(IncludeInactive: true);
+        Assert.DoesNotContain((await service.SearchAsync(all, CancellationToken.None)).Items, p => p.Id == id);
+        ctx.CurrentUser.Permissions.Add(Consent.Domain.Authorization.Permissions.PatientsDeactivate);
+        Assert.DoesNotContain((await service.SearchAsync(new PatientQuery(), CancellationToken.None)).Items, p => p.Id == id);
+        Assert.NotNull(Assert.Single((await service.SearchAsync(all, CancellationToken.None)).Items, p => p.Id == id).DeactivatedAtUtc);
+
+        // Số CCCD vẫn thuộc hồ sơ ngưng: báo rõ để nhờ mở lại, không lập hồ sơ trùng.
+        var duplicate = await service.CreateAsync(Request(), CancellationToken.None);
+        Assert.Equal("patients.duplicate_citizen_id", duplicate.Error?.Code);
+        Assert.Contains("ngưng sử dụng", duplicate.Error!.Message, StringComparison.Ordinal);
+
+        var reactivated = await service.ReactivateAsync(id, CancellationToken.None);
+        Assert.Null(reactivated.Value.DeactivatedAtUtc);
+        Assert.Null(reactivated.Value.DeactivationReason);
+        Assert.Equal("patients.already_active", (await service.ReactivateAsync(id, CancellationToken.None)).Error?.Code);
+        Assert.Contains(ctx.Store.AuditLogs, a => a.Action == AuditActions.PatientReactivated);
+    }
+
+    [Fact]
+    public async Task Delete_NeedsAReason_AndRemovesARecordWithoutForms()
+    {
+        var ctx = new AppTestContext();
+        var service = ctx.CreatePatientService();
+        var id = (await service.CreateAsync(Request(), CancellationToken.None)).Value.Id;
+
+        var noReason = await service.DeleteAsync(id, new PatientReasonRequest(null), CancellationToken.None);
+        Assert.Contains("reason", noReason.Error!.FieldErrors!.Keys);
+        Assert.Contains(ctx.Store.Patients, p => p.Id == id);
+
+        Assert.True((await service.DeleteAsync(id, new PatientReasonRequest("Tạo nhầm"), CancellationToken.None)).IsSuccess);
+
+        Assert.DoesNotContain(ctx.Store.Patients, p => p.Id == id);
+        Assert.Contains(ctx.Store.AuditLogs, a => a.Action == AuditActions.PatientDeleted && a.EntityId == id.ToString());
+        Assert.Equal(ErrorType.NotFound, (await service.DeleteAsync(id, new PatientReasonRequest("Lần nữa"), CancellationToken.None)).Error!.Type);
+    }
+
     [Fact]
     public async Task Create_WhenHisIsNotConnected_SavesWithoutCallingHis_AndKeepsManualPatientCode()
     {

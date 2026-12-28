@@ -469,6 +469,22 @@ public sealed class OutpatientAssessmentServiceTests
         Assert.Single(scene.Ctx.Store.OutpatientAssessments);
     }
 
+    // Quyết định 164: hồ sơ ngưng sử dụng không chọn lượt, không lập phiếu nhận định.
+    [Fact]
+    public async Task Ho_so_ngung_su_dung_thi_khong_lap_phieu_moi()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Kkb);
+        scene.Patient.Deactivate("Hồ sơ trùng", scene.Ctx.Clock.UtcNow);
+
+        var encounters = await scene.Service.ListEncountersAsync(scene.Patient.Id, null, Ct);
+        var created = await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0001", null, null), Ct);
+
+        Assert.Equal("patients.inactive", encounters.Error?.Code);
+        Assert.Equal("patients.inactive", created.Error?.Code);
+        Assert.Empty(scene.Ctx.Store.OutpatientAssessments);
+    }
+
     [Fact]
     public async Task Danh_sach_luot_cho_biet_luot_nao_da_co_phieu()
     {

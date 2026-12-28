@@ -13,6 +13,9 @@ public static class Permissions
     public const string PatientsRead = "patients.read";
     public const string PatientsManage = "patients.manage";
 
+    /// <summary>Ngưng sử dụng, mở lại và xóa hồ sơ người bệnh (quyết định 164).</summary>
+    public const string PatientsDeactivate = "patients.deactivate";
+
     public const string TemplatesRead = "templates.read";
     public const string TemplatesManage = "templates.manage";
 
@@ -320,6 +323,7 @@ public static class PermissionCatalog
         new(Permissions.AccessRemote, "Dùng phần mềm từ ngoài mạng bệnh viện (khi đang giới hạn truy cập theo mạng)", SystemGroup),
         new(Permissions.PatientsRead, "Xem người bệnh", PatientGroup),
         new(Permissions.PatientsManage, "Thêm/sửa người bệnh", PatientGroup),
+        new(Permissions.PatientsDeactivate, "Ngưng sử dụng, mở lại, xóa hồ sơ người bệnh", PatientGroup),
         new(Permissions.TemplatesRead, "Xem mẫu phiếu", TemplateGroup),
         new(Permissions.TemplatesManage, "Quản lý mẫu phiếu", TemplateGroup),
         new(Permissions.ConsentsRead, "Xem phiếu", ConsentGroup),

@@ -24,7 +24,7 @@ import { formatDate } from '../../utils/format'
 import { departmentPatientsHint, genderLabels } from '../patients/labels'
 import { QuickPatientModal } from '../patients/QuickPatientModal'
 import { SourceLookup } from '../patients/SourceLookup'
-import { sourceNotices, sourceQueryOf } from '../patients/sourceQuery'
+import { inactivePatientNotice, sourceNotices, sourceQueryOf } from '../patients/sourceQuery'
 
 const BUNDLE_SELECTION_KEY = 'consent.bundleTemplates.'
 
@@ -257,7 +257,9 @@ export function PatientPicker({ onPick, intakeNext = 'lap-phieu' }: { onPick: (i
 
   // Lấy từ hệ thống bệnh viện: đã có hồ sơ thì chọn luôn; chưa có thì lưu nhanh (chỉ nhập phần còn thiếu) rồi chọn.
   const onSourceFound = (result: PatientSourceLookupResult) => {
-    if (result.existingPatient) {
+    if (result.existingPatient?.deactivatedAtUtc) {
+      setSourceState({ pending: false, notice: inactivePatientNotice })
+    } else if (result.existingPatient) {
       onPick(result.existingPatient.id)
     } else {
       setToSave(result.patient)

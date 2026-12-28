@@ -8,7 +8,7 @@ import { formatDateTime } from '../../utils/format'
 import { FormStatusTag } from '../consents/FormStatusTag'
 
 /** Các phiếu của người bệnh (trong phạm vi khoa của người xem) và nút lập phiếu mới. */
-export function PatientConsentForms({ patientId }: { patientId: string }) {
+export function PatientConsentForms({ patientId, inactive = false }: { patientId: string; inactive?: boolean }) {
   const { hasPermission } = useAuth()
   const navigate = useNavigate()
   const canRead = hasPermission(Permissions.ConsentsRead)
@@ -18,7 +18,7 @@ export function PatientConsentForms({ patientId }: { patientId: string }) {
     <Card
       title="Phiếu đồng thuận"
       extra={
-        hasPermission(Permissions.ConsentsCreate) && (
+        hasPermission(Permissions.ConsentsCreate) && !inactive && (
           <Button icon={<FileAddOutlined />} onClick={() => navigate(`/phieu-dong-thuan/tao-moi?patientId=${patientId}`)}>
             Lập phiếu
           </Button>

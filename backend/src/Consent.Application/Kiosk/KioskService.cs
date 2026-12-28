@@ -502,6 +502,12 @@ public sealed class KioskService(
             return RegisterFailure(kioskUser, request.Method, now);
         }
 
+        // Hồ sơ đã ngưng sử dụng (quyết định 164). Chỉ báo sau khi ngày sinh đã khớp, để không lộ mã nào có hồ sơ.
+        if (local is { IsActive: false })
+        {
+            return NeedsStaff;
+        }
+
         // Chưa có hồ sơ ở phần mềm này mà hệ thống bệnh viện thiếu họ tên/giới tính: không lập được hồ sơ từ mã y tế.
         if (lookupByCode && local is null && (Text(external?.FullName, Patient.FullNameMaxLength) is null || external?.Gender is null))
         {
@@ -606,7 +612,7 @@ public sealed class KioskService(
         }
     }
 
-    /// <summary>Ghi một lần tra cứu sai; vừa đủ số lần thì tạm khóa tra cứu. Thông báo như nhau dù không có hồ sơ hay sai ngày sinh.</summary>
+    /// <summary>Ghi một lần tra cứu sai; vừa đủ số lần thì tạm khóa tra cứu. Nhập mã thì thông báo như nhau dù không có hồ sơ hay sai ngày sinh.</summary>
     private Error RegisterFailure(User kioskUser, KioskIdentityMethod method, DateTimeOffset now)
     {
         var locked = kioskUser.RegisterKioskLookupFailure(now, KioskLookupPolicy.Default);
@@ -615,6 +621,15 @@ public sealed class KioskService(
         {
             AddAudit(AuditActions.KioskLookupLocked, nameof(User), kioskUser.Id.ToString(), new { until = kioskUser.KioskLookupLockedUntilUtc });
             return Locked(kioskUser.KioskLookupLockedUntilUtc!.Value);
+        }
+
+        // Quét thẻ thì người bệnh không nhập gì; chỉ sai khi hồ sơ cùng số CCCD ghi ngày sinh khác thẻ (quyết định 163).
+        // Vẫn tính lần sai để không dò được ngày sinh bằng mã QR tự tạo; không mời thử lại vì quét lại không khác.
+        if (method == KioskIdentityMethod.CitizenIdCard)
+        {
+            return Error.BusinessRule(
+                "kiosk.card_birth_date_mismatch",
+                "Ngày sinh trên thẻ khác với hồ sơ đã có. Mời ông/bà đến quầy tiếp đón.");
         }
 
         return Error.BusinessRule(

@@ -435,12 +435,18 @@ internal sealed class InMemoryPatientRepository(InMemoryStore store) : IPatientR
         // Lọc theo phạm vi do kho dữ liệu thật (SQL) làm; ở đây chỉ ghi lại phạm vi nghiệp vụ truyền xuống.
         store.LastPatientScope = scope;
         var items = store.Patients
-            .Select(p => new PatientSummary(p.Id, p.PatientCode, p.FullName, p.DateOfBirth, p.Gender, p.CitizenId, p.HisVerifiedAtUtc, p.UpdatedAtUtc))
+            .Where(p => query.IncludeInactive || p.IsActive)
+            .Select(p => new PatientSummary(p.Id, p.PatientCode, p.FullName, p.DateOfBirth, p.Gender, p.CitizenId, p.HisVerifiedAtUtc, p.UpdatedAtUtc, p.DeactivatedAtUtc))
             .ToList();
         return Task.FromResult(new PagedResult<PatientSummary>(items, query.Page, query.PageSize, items.Count));
     }
 
+    public Task<bool> HasFormsAsync(Guid patientId, CancellationToken cancellationToken) =>
+        Task.FromResult(store.ConsentForms.Exists(f => f.PatientId == patientId));
+
     public void Add(Patient patient) => store.Patients.Add(patient);
+
+    public void Remove(Patient patient) => store.Patients.Remove(patient);
 }
 
 /// <summary>Nguồn thông tin người bệnh giả (API thông tin người bệnh): trả kết quả cấu hình sẵn, ghi lại các lần tra cứu.</summary>

@@ -588,6 +588,16 @@ Thêm người đại diện:
 
 *Hình 2.6. Hộp **Thêm người đại diện / người ký thay**: thông tin được điền sẵn sau khi quét CCCD của người đại diện; chọn quan hệ rồi bấm **Lưu**.*
 
+**Ngưng sử dụng, xóa hồ sơ** (quyết định 164; chỉ quản trị hoặc người được cấp quyền *Ngưng sử dụng, mở lại, xóa hồ sơ người bệnh* thấy các nút này ở góc phải trang hồ sơ):
+
+- **Hồ sơ chỉ sai thông tin** (ngày sinh, họ tên, số thẻ…): bấm **Sửa thông tin**, không cần ngưng hay xóa.
+- **Ngưng sử dụng**: nhập lý do. Hồ sơ không hiện khi tìm, không lập phiếu mới được; kiosk mời người bệnh đến quầy. Phiếu đã lập vẫn xem, ký tiếp và in được.
+- **Mở lại hồ sơ**: ở trang **Người bệnh**, đánh dấu **Hiện cả hồ sơ ngưng sử dụng**, mở hồ sơ rồi bấm **Mở lại hồ sơ**.
+- **Xóa hồ sơ**: nhập lý do. Chỉ xóa được hồ sơ **chưa có phiếu nào** (kể cả phiếu nháp, đã hủy); xóa rồi không khôi phục được.
+- **Hồ sơ trùng**: số CCCD và mã người bệnh của hồ sơ ngưng vẫn được giữ, hồ sơ khác chưa dùng được. Muốn chuyển sang hồ sơ kia thì xóa hồ sơ thừa (nếu chưa có phiếu), hoặc bấm **Sửa thông tin** bỏ số CCCD, mã người bệnh ở hồ sơ thừa rồi mới ngưng.
+
+Mỗi lần ngưng, mở lại, xóa đều ghi nhật ký (ai, lúc nào, lý do).
+
 ### 2.4. Lập phiếu
 
 1. Bấm **Phiếu đồng thuận** → **Lập phiếu**. (Hoặc mở hồ sơ người bệnh, bấm **Lập phiếu**: người bệnh được chọn sẵn.)
@@ -1085,6 +1095,7 @@ Lưu ý về kiosk:
   - Ngày gõ liền 8 số (12031985) hoặc có dấu ngăn (12/3/1985); máy hiện dần 12/03/1985. Phím xóa của bàn phím xóa từng số. Sửa giữa ô: chạm sau số cần sửa, xóa rồi gõ số đúng (lúc xóa, các số sau dồn lên; gõ số mới là về đúng chỗ), hoặc chọn cả ngày, tháng rồi gõ lại. Năm gõ đủ 4 số.
   - Họ tên, địa chỉ, họ tên người nhà: gõ chữ thường cũng được; xong ô, máy viết hoa chữ đầu mỗi từ và bỏ dấu cách thừa. Mã (như số thẻ BHYT) tự viết hoa; gõ theo nhóm có dấu cách cũng được, xong câu máy bỏ dấu cách.
   - Ô nhập tắt gợi ý từ, tự sửa chữ và tự điền, để người sau không thấy thông tin người trước. Bộ phận CNTT tắt thêm mục học từ, gợi ý cá nhân hóa trong cài đặt bàn phím của máy (hướng dẫn triển khai, mục 9b).
+- **Kiosk báo "Ngày sinh trên thẻ khác với hồ sơ đã có"** (quyết định 163): hồ sơ có cùng số CCCD đang ghi ngày sinh khác thẻ. So với thẻ thật, mở **Phiếu đồng thuận → Người bệnh**, tìm bằng đủ 12 số CCCD, sửa ngày sinh, lưu, rồi cho người bệnh quét lại.
 - Nhập mã/CCCD kèm ngày sinh sai **5 lần** thì máy tạm khóa tra cứu **5 phút**. Trong lúc này, quét thẻ cũng phải chờ. Người bệnh vẫn chọn **Nhập thông tin** (không kèm số CCCD) được, hoặc đến quầy tiếp đón. Quản trị mở khóa sớm được: **Quản trị → Người dùng**, tài khoản kiosk có trạng thái **Tạm khóa tra cứu**, bấm **⋯** → **Mở khóa**.
 - **Điểm chỉ** (quyết định 130): chỉ có trên kiosk Windows đã cài máy đọc vân tay; máy tính bảng, điện thoại và kiosk chưa cài thì người bệnh ký tay như trên. Kiosk báo khi lấy dấu:
   - *"Chưa thấy ngón tay trên máy đọc…"*: đặt ngón tay lên mặt kính rồi chạm **Lấy dấu** lại, hoặc chạm **Ký tay thay**.

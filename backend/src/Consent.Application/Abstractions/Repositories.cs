@@ -107,7 +107,13 @@ public interface IPatientRepository
 
     Task<PagedResult<PatientSummary>> SearchAsync(PatientQuery query, PatientScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Hồ sơ đã có phiếu đồng thuận hoặc phiếu nhận định (mọi trạng thái, mọi khoa): không xóa được (quyết định 164).</summary>
+    Task<bool> HasFormsAsync(Guid patientId, CancellationToken cancellationToken);
+
     void Add(Patient patient);
+
+    /// <summary>Xóa hồ sơ cùng người đại diện.</summary>
+    void Remove(Patient patient);
 }
 
 public interface IConsentTemplateRepository

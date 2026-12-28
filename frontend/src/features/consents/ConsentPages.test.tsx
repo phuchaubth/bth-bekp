@@ -384,6 +384,16 @@ describe('Lập phiếu: lấy người bệnh từ hệ thống bệnh viện',
     expect(lookups()).toEqual([{ citizenId: '036188000125' }])
   })
 
+  it('ô tìm hồ sơ: hồ sơ đang ngưng sử dụng thì báo, không chọn để lập phiếu (quyết định 164)', async () => {
+    mockApi(routes({ status: 'Found', patient: source, existingPatient: { ...patient, deactivatedAtUtc: '2026-12-28T02:00:00Z' } }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), 'BN000125{Enter}')
+    expect(await screen.findByText(/đang ngưng sử dụng, không lập phiếu mới được/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Đổi người bệnh' })).not.toBeInTheDocument()
+  })
+
   it('ô tìm hồ sơ: đã có hồ sơ thì hiện trong danh sách, không tra hệ thống bệnh viện', async () => {
     const listed = { id: 'p-1', patientCode: 'BN000125', fullName: 'Phạm Thị Dung', dateOfBirth: '1988-04-05', gender: 'Female', citizenIdMasked: '0361******25' }
     const { calls } = mockApi({

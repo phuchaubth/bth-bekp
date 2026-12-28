@@ -585,3 +585,87 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
     })
   })
 })
+
+describe('Ngưng sử dụng, mở lại, xóa hồ sơ (quyết định 164)', () => {
+  const admin = () =>
+    session({ permissions: [Permissions.PatientsRead, Permissions.PatientsManage, Permissions.PatientsDeactivate, Permissions.ConsentsRead, Permissions.ConsentsCreate] })
+  const noForms = { 'GET /api/v1/consent-forms': { items: [], page: 1, pageSize: 20, totalCount: 0 } }
+  const inactive = detail({ deactivatedAtUtc: '2026-12-28T02:00:00Z', deactivationReason: 'Hồ sơ trùng' })
+
+  it('ngưng sử dụng phải nhập lý do; ngưng rồi thì báo rõ, hết nút Lập phiếu, mở lại được', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': detail(),
+      'POST /api/v1/patients/p-1/deactivate': inactive,
+      'POST /api/v1/patients/p-1/reactivate': detail(),
+    })
+    renderApp('/nguoi-benh/p-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('button', { name: /Lập phiếu/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Ngưng sử dụng/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Ngưng sử dụng' }))
+    expect(await within(dialog).findByText('Nhập lý do.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path.endsWith('/deactivate'))).toBe(false)
+
+    // Lấy lại hồ sơ sau khi ngưng: máy chủ trả hồ sơ ngưng.
+    mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': inactive,
+      'POST /api/v1/patients/p-1/deactivate': inactive,
+      'POST /api/v1/patients/p-1/reactivate': detail(),
+    })
+    await user.type(within(dialog).getByLabelText('Lý do'), 'Hồ sơ trùng')
+    await user.click(within(dialog).getByRole('button', { name: 'Ngưng sử dụng' }))
+
+    expect(await screen.findByText(/Hồ sơ ngưng sử dụng từ/)).toBeInTheDocument()
+    expect(screen.getByText(/Lý do: Hồ sơ trùng/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lập phiếu/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mở lại hồ sơ/ })).toBeInTheDocument()
+  })
+
+  it('xóa: hồ sơ đã có phiếu thì báo lỗi ngay trong hộp; xóa được thì về danh sách', async () => {
+    let refuse = true
+    const { calls } = mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': detail(),
+      'GET /api/v1/patients': { items: [], page: 1, pageSize: 20, totalCount: 0 },
+      'POST /api/v1/patients/p-1/delete': () =>
+        refuse ? problem(422, 'Hồ sơ đã có phiếu nên không xóa được.', { code: 'patients.has_forms' }) : new Response(null, { status: 204 }),
+    })
+    const { router } = renderApp('/nguoi-benh/p-1')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Xóa hồ sơ/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Lý do'), 'Tạo nhầm')
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa hồ sơ' }))
+    expect(await within(dialog).findByText('Hồ sơ đã có phiếu nên không xóa được.')).toBeInTheDocument()
+
+    refuse = false
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa hồ sơ' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/nguoi-benh'))
+    expect(calls.find((c) => c.path === '/api/v1/patients/p-1/delete')!.body).toEqual({ reason: 'Tạo nhầm' })
+  })
+
+  it('danh sách: người có quyền chọn xem cả hồ sơ ngưng sử dụng; người khác không thấy nút', async () => {
+    const item = { ...detail(), citizenIdMasked: '0361******25', deactivatedAtUtc: '2026-12-28T02:00:00Z' }
+    const { calls } = mockApi({ ...baseRoutes(admin()), 'GET /api/v1/patients': { items: [item], page: 1, pageSize: 20, totalCount: 1 } })
+    const { unmount } = renderApp('/nguoi-benh')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Hiện cả hồ sơ ngưng sử dụng' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('includeInactive=true'))).toBe(true))
+    expect(await screen.findByText('Ngưng sử dụng')).toBeInTheDocument()
+    unmount()
+
+    mockApi({ ...baseRoutes(nurse()), ...noForms, 'GET /api/v1/patients/p-1': detail() })
+    renderApp('/nguoi-benh/p-1')
+    expect(await screen.findByRole('button', { name: /Sửa thông tin/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ngưng sử dụng|Xóa hồ sơ/ })).not.toBeInTheDocument()
+  })
+})

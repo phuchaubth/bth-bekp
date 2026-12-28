@@ -3,7 +3,11 @@ using Consent.Domain.Patients;
 
 namespace Consent.Application.Patients;
 
-public sealed record PatientQuery(string? Keyword = null, int Page = 1, int PageSize = 20);
+/// <param name="IncludeInactive">Kèm hồ sơ ngưng sử dụng (quyết định 164); chỉ có tác dụng với người có quyền ngưng, xóa hồ sơ.</param>
+public sealed record PatientQuery(string? Keyword = null, int Page = 1, int PageSize = 20, bool IncludeInactive = false);
+
+/// <summary>Lý do ngưng sử dụng hoặc xóa hồ sơ (quyết định 164), bắt buộc.</summary>
+public sealed record PatientReasonRequest(string? Reason);
 
 /// <summary>
 /// Phạm vi danh sách người bệnh (quyết định 41). <see cref="All"/> = xem toàn viện; ngược lại danh sách và tìm theo họ tên chỉ
@@ -21,7 +25,8 @@ public sealed record PatientSummary(
     Gender Gender,
     string? CitizenId,
     DateTimeOffset? HisVerifiedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? DeactivatedAtUtc);
 
 /// <summary>Dòng danh sách người bệnh: số CCCD đã được che.</summary>
 public sealed record PatientListItemDto(
@@ -32,7 +37,8 @@ public sealed record PatientListItemDto(
     Gender Gender,
     string? CitizenIdMasked,
     bool HisVerified,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? DeactivatedAtUtc);
 
 public sealed record RepresentativeDto(
     Guid Id,
@@ -64,7 +70,9 @@ public sealed record PatientDetailDto(
     DateTimeOffset? HisVerifiedAtUtc,
     IReadOnlyList<RepresentativeDto> Representatives,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc)
+    DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? DeactivatedAtUtc,
+    string? DeactivationReason)
 {
     public static PatientDetailDto From(Patient patient)
     {
@@ -90,7 +98,9 @@ public sealed record PatientDetailDto(
             [.. patient.Representatives.OrderBy(r => r.CreatedAtUtc).Select(r => new RepresentativeDto(
                 r.Id, r.FullName, r.Relationship, r.CitizenId, r.DateOfBirth, r.Gender, r.PhoneNumber, r.Address))],
             patient.CreatedAtUtc,
-            patient.UpdatedAtUtc);
+            patient.UpdatedAtUtc,
+            patient.DeactivatedAtUtc,
+            patient.DeactivationReason);
     }
 }
 

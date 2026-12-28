@@ -16,6 +16,8 @@ export interface PatientListItem {
   citizenIdMasked: string | null
   hisVerified: boolean
   updatedAtUtc: string
+  /** Hồ sơ ngưng sử dụng (quyết định 164); null = đang dùng. */
+  deactivatedAtUtc?: string | null
 }
 
 export interface Representative {
@@ -50,6 +52,9 @@ export interface PatientDetail {
   representatives: Representative[]
   createdAtUtc: string
   updatedAtUtc: string
+  /** Hồ sơ ngưng sử dụng (quyết định 164); null = đang dùng. */
+  deactivatedAtUtc?: string | null
+  deactivationReason?: string | null
 }
 
 export interface PatientInput {
@@ -130,6 +135,8 @@ export type PatientSourceQuery = { patientCode: string } | { citizenId: string }
 
 export interface PatientQuery {
   keyword?: string
+  /** Kèm hồ sơ ngưng sử dụng; máy chủ chỉ nhận với người có quyền ngưng, xóa hồ sơ. */
+  includeInactive?: boolean
   page: number
   pageSize: number
 }
@@ -139,6 +146,9 @@ export const patientsApi = {
     const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
     if (query.keyword) {
       params.set('keyword', query.keyword)
+    }
+    if (query.includeInactive) {
+      params.set('includeInactive', 'true')
     }
     return apiRequest<PagedResult<PatientListItem>>(`/api/v1/patients?${params}`, { signal })
   },
@@ -152,6 +162,11 @@ export const patientsApi = {
   create: (input: PatientInput) => apiRequest<PatientDetail>('/api/v1/patients', { method: 'POST', body: input }),
   update: (id: string, input: PatientInput) =>
     apiRequest<PatientDetail>(`/api/v1/patients/${id}`, { method: 'PUT', body: input }),
+  deactivate: (id: string, reason: string) =>
+    apiRequest<PatientDetail>(`/api/v1/patients/${id}/deactivate`, { method: 'POST', body: { reason } }),
+  reactivate: (id: string) => apiRequest<PatientDetail>(`/api/v1/patients/${id}/reactivate`, { method: 'POST' }),
+  remove: (id: string, reason: string) =>
+    apiRequest<void>(`/api/v1/patients/${id}/delete`, { method: 'POST', body: { reason } }),
   addRepresentative: (id: string, input: RepresentativeInput) =>
     apiRequest<PatientDetail>(`/api/v1/patients/${id}/representatives`, { method: 'POST', body: input }),
   updateRepresentative: (id: string, representativeId: string, input: RepresentativeInput) =>

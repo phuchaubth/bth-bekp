@@ -144,6 +144,26 @@ public sealed class ConsentFormServiceTests
         Assert.Contains("departmentId", result.Error!.FieldErrors!.Keys);
     }
 
+    // Quyết định 164: hồ sơ ngưng sử dụng không lập phiếu mới; hồ sơ đã có phiếu không xóa được.
+    [Fact]
+    public async Task InactivePatient_CannotGetNewForms_AndAPatientWithFormsCannotBeDeleted()
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb);
+        Assert.True((await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).IsSuccess);
+        var patients = s.Ctx.CreatePatientService();
+
+        var deleted = await patients.DeleteAsync(s.Patient.Id, new("Thử xóa"), CancellationToken.None);
+        Assert.True((await patients.DeactivateAsync(s.Patient.Id, new("Hồ sơ trùng"), CancellationToken.None)).IsSuccess);
+        var single = await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None);
+        var batch = await s.Service.CreateBundleAsync(new(s.Patient.Id, [s.Ck01.Id, Guid.CreateVersion7()], null), CancellationToken.None);
+
+        Assert.Equal("patients.has_forms", deleted.Error?.Code);
+        Assert.Equal("patients.inactive", single.Error?.Code);
+        Assert.Equal("patients.inactive", batch.Error?.Code);
+        Assert.Single(s.Ctx.Store.ConsentForms);
+    }
+
     [Fact]
     public async Task Forms_OfOtherDepartments_AreInvisible()
     {

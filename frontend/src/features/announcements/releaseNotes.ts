@@ -14,6 +14,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 164,
+    icon: '🗂️',
+    title: 'Ngưng sử dụng, xóa hồ sơ người bệnh',
+    items: [
+      'Quản trị hoặc người được cấp quyền: mở hồ sơ người bệnh, bấm Ngưng sử dụng hoặc Xóa hồ sơ, nhập lý do.',
+      'Hồ sơ ngưng không hiện khi tìm và không lập phiếu mới; phiếu đã lập vẫn xem được; mở lại được.',
+      'Chỉ xóa được hồ sơ chưa có phiếu nào.',
+    ],
+  },
+  {
+    id: 163,
+    icon: '🪪',
+    title: 'Kiosk báo rõ khi thẻ khác hồ sơ',
+    items: [
+      'Quét thẻ mà ngày sinh khác hồ sơ cùng số CCCD: kiosk mời người bệnh đến quầy tiếp đón.',
+      'Nhân viên so với thẻ thật, sửa ngày sinh trong hồ sơ người bệnh rồi cho quét lại.',
+    ],
+  },
+  {
     id: 162,
     icon: '🔎',
     title: 'Tìm người bệnh mới tiếp nhận nhanh hơn',

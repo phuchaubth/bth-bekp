@@ -23,6 +23,7 @@ import {
 } from './patientFormValues'
 import { QrScanInput } from './QrScanInput'
 import { SourceLookup } from './SourceLookup'
+import { inactivePatientNotice } from './sourceQuery'
 
 /**
  * Màn hình 4: tiếp nhận người bệnh. Quét QR CCCD → tự điền thông tin → tra cứu hồ sơ đã có (và HIS nếu đã kết nối) →
@@ -200,10 +201,16 @@ export function PatientIntakePage() {
               type={updatingPatientId ? 'success' : 'warning'}
               showIcon
               style={{ marginTop: 12 }}
-              title={updatingPatientId ? 'Đang cập nhật hồ sơ đã có' : 'Người bệnh đã có hồ sơ trong hệ thống'}
+              title={
+                existing.deactivatedAtUtc
+                  ? inactivePatientNotice
+                  : updatingPatientId
+                    ? 'Đang cập nhật hồ sơ đã có'
+                    : 'Người bệnh đã có hồ sơ trong hệ thống'
+              }
               description={`${existing.fullName} – sinh ngày ${formatDate(existing.dateOfBirth)} – CCCD ${maskCitizenId(existing.citizenId)}${existing.patientCode ? ` – mã ${existing.patientCode}` : ''}`}
               action={
-                !updatingPatientId && (
+                !updatingPatientId && !existing.deactivatedAtUtc && (
                   <Space orientation="vertical">
                     <Button size="small" type="primary" onClick={updateExistingRecord}>
                       Cập nhật hồ sơ theo CCCD

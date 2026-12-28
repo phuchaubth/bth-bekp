@@ -94,6 +94,11 @@ public static class AuditActions
     public const string PatientViewed = "Patients.Viewed";
     public const string PatientLookedUp = "Patients.LookedUp";
 
+    /// <summary>Quyết định 164: ngưng sử dụng (kèm lý do), mở lại, xóa hồ sơ người bệnh (kèm lý do).</summary>
+    public const string PatientDeactivated = "Patients.Deactivated";
+    public const string PatientReactivated = "Patients.Reactivated";
+    public const string PatientDeleted = "Patients.Deleted";
+
     /// <summary>Tra cứu nguồn thông tin người bệnh bên ngoài (CSDL bệnh viện) theo mã người bệnh hoặc CCCD.</summary>
     public const string PatientSourceLookedUp = "Patients.SourceLookedUp";
 

@@ -8,6 +8,8 @@ export const Permissions = {
   SettingsManage: 'settings.manage',
   PatientsRead: 'patients.read',
   PatientsManage: 'patients.manage',
+  /** Ngưng sử dụng, mở lại, xóa hồ sơ người bệnh (quyết định 164). */
+  PatientsDeactivate: 'patients.deactivate',
   TemplatesRead: 'templates.read',
   TemplatesManage: 'templates.manage',
   ConsentsRead: 'consents.read',

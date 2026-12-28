@@ -27,6 +27,8 @@ internal sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
         builder.Property(p => p.Ethnicity).HasMaxLength(Patient.EthnicityMaxLength);
         builder.Property(p => p.Occupation).HasMaxLength(Patient.OccupationMaxLength);
         builder.Property(p => p.Nationality).HasMaxLength(Patient.NationalityMaxLength);
+        builder.Property(p => p.DeactivationReason).HasMaxLength(Patient.DeactivationReasonMaxLength);
+        builder.Ignore(p => p.IsActive);
 
         // Chỉ mục mù của số CCCD: tra cứu/phát hiện trùng mà không cần giải mã.
         builder.Property<string?>(CitizenIdHash).HasMaxLength(HashLength).IsFixedLength().IsUnicode(false);

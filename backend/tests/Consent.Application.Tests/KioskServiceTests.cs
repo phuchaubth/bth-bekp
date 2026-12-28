@@ -517,6 +517,47 @@ public sealed partial class KioskServiceTests
     }
 
     [Fact]
+    public async Task IdentifyByCard_WhenTheRecordHasAnotherBirthDate_SendsThePatientToTheDesk_AndStillLocksAfterFiveTries()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = PatientSourceResult.NotFound;
+        var submitted = await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        var patient = Assert.Single(k.Store.Patients, p => p.CitizenId == NewCard.CitizenId);
+        var otherDate = NewCard with { DateOfBirth = NewCard.DateOfBirth!.Value.AddDays(1) };
+
+        for (var attempt = 1; attempt < KioskLookupPolicy.MaxFailedAttempts; attempt++)
+        {
+            var failed = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+            Assert.Equal("kiosk.card_birth_date_mismatch", failed.Error?.Code);
+            Assert.Equal("Ngày sinh trên thẻ khác với hồ sơ đã có. Mời ông/bà đến quầy tiếp đón.", failed.Error!.Message);
+            Assert.Null(failed.Error.Metadata);
+            Assert.Equal(attempt, k.Account.KioskLookupFailures);
+        }
+
+        var locked = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+        Assert.Equal("kiosk.lookup_locked", locked.Error?.Code);
+        Assert.Equal(NewCard.DateOfBirth, patient.DateOfBirth);
+    }
+
+    // Quyết định 164: hồ sơ ngưng sử dụng thì mời đến quầy, chỉ sau khi ngày sinh đã khớp (không lộ mã nào có hồ sơ).
+    [Fact]
+    public async Task IdentifyByCode_WhenTheRecordIsInactive_SendsThePatientToTheDesk_OnlyAfterTheBirthDateMatches()
+    {
+        var k = await NewKiosk();
+        k.Store.Patients.Single(p => p.PatientCode == "BN000125").Deactivate("Hồ sơ trùng", k.S.Ctx.Clock.UtcNow);
+
+        var wrongDate = await k.Service.IdentifyAsync(ByCode(dateOfBirth: new DateOnly(2000, 1, 1)), CancellationToken.None);
+        var identified = await k.Service.IdentifyAsync(ByCode(), CancellationToken.None);
+        var submitted = await k.Service.SubmitAsync(k.Submit(ByCode()), CancellationToken.None);
+
+        Assert.Equal("kiosk.lookup_failed", wrongDate.Error?.Code);
+        Assert.Equal("kiosk.needs_staff", identified.Error?.Code);
+        Assert.Equal("kiosk.needs_staff", submitted.Error?.Code);
+        Assert.Empty(k.Store.ConsentForms);
+    }
+
+    [Fact]
     public async Task Submit_WithATamperedBirthDate_CountsAWrongTry_AndCreatesNothing()
     {
         var k = await NewKiosk();

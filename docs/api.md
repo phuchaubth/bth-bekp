@@ -199,7 +199,7 @@ Quyền mới có hiệu lực khi access token được làm mới (tối đa 1
 | Nhóm | Mã quyền |
 |---|---|
 | Hệ thống | `users.read`, `users.manage`, `roles.manage`, `departments.manage`, `audit.read`, `settings.manage` |
-| Người bệnh | `patients.read`, `patients.manage` |
+| Người bệnh | `patients.read`, `patients.manage`, `patients.deactivate` (quyết định 164: ngưng sử dụng, mở lại, xóa hồ sơ; mặc định chỉ `ADMIN`) |
 | Mẫu phiếu | `templates.read`, `templates.manage` |
 | Phiếu đồng thuận | `consents.read`, `consents.create`, `consents.sign`, `consents.revoke`, `kiosk.use` (dùng màn hình kiosk, quyết định 24) |
 | Báo cáo và xuất dữ liệu | `reports.read`, `exports.run`, `exports.sensitive` |
@@ -222,12 +222,15 @@ Quyền mới có hiệu lực khi access token được làm mới (tối đa 1
 
 | Phương thức | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/api/v1/patients?keyword=&page=1&pageSize=20` | `patients.read` | Tìm kiếm. `keyword` đủ 12 chữ số → tìm chính xác theo CCCD; còn lại → mã người bệnh (chính xác) hoặc họ tên (**không phân biệt dấu**). Người không có `scope.all_departments` (quyết định 41): danh sách (không có `keyword`) và tìm theo họ tên chỉ gồm người bệnh có phiếu ở các khoa của mình, có phiếu mình lập, hoặc hồ sơ mình tạo; tìm đúng số CCCD hoặc mã người bệnh thì ra mọi người bệnh |
+| GET | `/api/v1/patients?keyword=&page=1&pageSize=20` | `patients.read` | Tìm kiếm. `includeInactive=true` kèm hồ sơ ngưng sử dụng (chỉ có tác dụng khi có `patients.deactivate`, quyết định 164). `keyword` đủ 12 chữ số → tìm chính xác theo CCCD; còn lại → mã người bệnh (chính xác) hoặc họ tên (**không phân biệt dấu**). Người không có `scope.all_departments` (quyết định 41): danh sách (không có `keyword`) và tìm theo họ tên chỉ gồm người bệnh có phiếu ở các khoa của mình, có phiếu mình lập, hoặc hồ sơ mình tạo; tìm đúng số CCCD hoặc mã người bệnh thì ra mọi người bệnh |
 | GET | `/api/v1/patients/{id}` | `patients.read` | Hồ sơ đầy đủ, kèm người đại diện; ghi nhật ký `Patients.Viewed` |
 | POST | `/api/v1/patients/lookup` | `patients.read` | Tra cứu khi quét CCCD `{ "citizenId": "…" }` → hồ sơ đã có (nếu có) + kết quả HIS (`Disabled` khi chưa kết nối HIS); ghi nhật ký `Patients.LookedUp` (không ghi số CCCD) |
 | POST | `/api/v1/patients/lookup-source` | `patients.manage` | Lấy thông tin hành chính từ **API thông tin người bệnh** của bệnh viện (quyết định 22): `{ "patientCode": "…" }` **hoặc** `{ "citizenId": "…" }` (đúng một) → `{ status, patient, existingPatient }`. `status`: `Found` / `NotFound` / `Unavailable` (API lỗi, quá thời gian `His:TimeoutSeconds`) / `Disabled` (chưa cấu hình). `existingPatient`: hồ sơ đã có cùng số CCCD (để chọn luôn, không tạo trùng). Ghi nhật ký `Patients.SourceLookedUp` (chỉ ghi tra theo gì và kết quả, không ghi mã/CCCD) |
 | POST | `/api/v1/patients` | `patients.manage` | Tạo hồ sơ → `201`. Trùng CCCD → `409 patients.duplicate_citizen_id` kèm `existingPatientId`; trùng mã người bệnh → `409 patients.duplicate_patient_code` |
 | PUT | `/api/v1/patients/{id}` | `patients.manage` | Cập nhật hồ sơ |
+| POST | `/api/v1/patients/{id}/deactivate` | `patients.deactivate` | Quyết định 164. `{ "reason": "…" }` (bắt buộc, ≤ 500 ký tự) → hồ sơ có `deactivatedAtUtc`, `deactivationReason`. Đã ngưng → `422 patients.already_inactive`. Hồ sơ ngưng: không có trong kết quả tìm, lập phiếu mới → `422 patients.inactive`, kiosk → `422 kiosk.needs_staff` (sau khi ngày sinh khớp) |
+| POST | `/api/v1/patients/{id}/reactivate` | `patients.deactivate` | Mở lại. Đang dùng → `422 patients.already_active` |
+| POST | `/api/v1/patients/{id}/delete` | `patients.deactivate` | `{ "reason": "…" }` → `204`. Xóa hẳn hồ sơ cùng người đại diện; đã có phiếu đồng thuận hoặc phiếu nhận định (mọi trạng thái) → `422 patients.has_forms` |
 | POST | `/api/v1/patients/{id}/representatives` | `patients.manage` | Thêm người đại diện/người ký thay → trả hồ sơ cập nhật |
 | PUT | `/api/v1/patients/{id}/representatives/{representativeId}` | `patients.manage` | Sửa người đại diện |
 | DELETE | `/api/v1/patients/{id}/representatives/{representativeId}` | `patients.manage` | Xóa người đại diện |
@@ -643,7 +646,7 @@ Chỉ tài khoản có quyền `kiosk.use` (vai trò `KIOSK`; quản trị có t
 
 | `method` | Thông tin gửi | Kiểm tra |
 |---|---|---|
-| `CitizenIdCard` | `citizenId` và `card: { fullName, gender, permanentAddress, issueDate, oldIdNumber }` tách từ mã QR trên CCCD | Số CCCD khớp năm sinh/giới tính. Chỉ dùng thông tin trên thẻ, **không tra hệ thống bệnh viện** (quyết định 160; nhật ký ghi `source: Disabled`). Có hồ sơ trong phần mềm này thì ngày sinh phải khớp; chưa có thì lập hồ sơ mới từ thẻ |
+| `CitizenIdCard` | `citizenId` và `card: { fullName, gender, permanentAddress, issueDate, oldIdNumber }` tách từ mã QR trên CCCD | Số CCCD khớp năm sinh/giới tính. Chỉ dùng thông tin trên thẻ, **không tra hệ thống bệnh viện** (quyết định 160; nhật ký ghi `source: Disabled`). Có hồ sơ trong phần mềm này thì ngày sinh phải khớp, không khớp trả `422 kiosk.card_birth_date_mismatch` (vẫn tính lần sai; quyết định 163); chưa có thì lập hồ sơ mới từ thẻ |
 | `LookupCode` | Một trong hai: `patientCode` (mã y tế) hoặc `citizenId` | **Ngày sinh phải khớp hồ sơ.** Không có hồ sơ và sai ngày sinh trả **cùng** `422 kiosk.lookup_failed` (kèm `remainingAttempts`); hệ thống bệnh viện không trả lời được → `422 kiosk.source_unavailable` (không tính lần sai). Không trả địa chỉ, số điện thoại của hồ sơ |
 | `SelfReported` | `selfReport: { fullName, gender, phoneNumber, currentAddress }`, `citizenId` nếu có | Có số CCCD trùng hồ sơ thì ngày sinh phải khớp như nhập mã. Phiếu đánh dấu tự khai để nhân viên kiểm tra kỹ giấy tờ |
 
@@ -1495,6 +1498,7 @@ Hành động (`action`) được ghi:
 | `Auth.LoginSucceeded`, `Auth.LoginFailed`, `Auth.LockedOut` | Đăng nhập (`details.reason`: `unknown_user`, `invalid_password`, `locked_out`, `inactive`, `maintenance` (đúng mật khẩu nhưng đang bảo trì, quyết định 53)) |
 | `Auth.Logout`, `Auth.PasswordChanged`, `Auth.RefreshTokenReuseDetected` | Phiên đăng nhập |
 | `Patients.Viewed`, `Patients.LookedUp` | Xem hồ sơ người bệnh; tra cứu theo CCCD (không ghi số CCCD) |
+| `Patients.Deactivated`, `Patients.Reactivated`, `Patients.Deleted` | Quyết định 164: ngưng sử dụng, mở lại, xóa hồ sơ (`details.reason` là lý do ngưng, xóa) |
 | `Patients.CodeFilledFromHis` | Quyết định 127: hồ sơ chưa có mã y tế nhận mã người bệnh trên HIS của lượt tiếp nhận đã gắn vào phiếu (`entityId` = hồ sơ; `details`: `patientCode`, `encounter` (số tiếp nhận), `trigger`: `complete` lúc ký hoàn tất, `pdfExport` ở trang Xuất PDF); kèm bản ghi `Update` của hồ sơ như mọi lần sửa |
 | `ConsentForms.Viewed`, `ConsentForms.PdfViewed` | Xem chi tiết phiếu; tải/xem PDF phiếu |
 | `ConsentForms.SigningStarted`, `ConsentForms.PatientSigned`, `ConsentForms.Completed`, `ConsentForms.Revoked` | Mở phiên ký; người bệnh ký (kèm quyết định, người ký; thiết bị lưu ở chữ ký; điểm chỉ, tại kiosk hay ở chế độ ký, ghi thêm `fingerprint: { finger, consentVersion }`, không bao giờ ghi ảnh, quyết định 130, 132); phía bệnh viện xác nhận (kèm SHA-256 của PDF); thu hồi |
