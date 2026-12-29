@@ -15,6 +15,14 @@ export const TEXT_SECONDARY = '#5a6b7d'
 /** Viền thẻ, đường kẻ của thanh trên. */
 export const BORDER = '#e1e6ec'
 
+/**
+ * Viền ô nhập liệu (quyết định 166): xanh dương, đạt trên 3:1 trên nền trắng và nền trang (WCAG 1.4.11) nên thấy rõ trên màn hình
+ * máy tính. Khác màu viền khi đang gõ (xanh ngọc) và khi báo lỗi (đỏ). Ô bị khóa giữ viền xám nhạt.
+ */
+export const FIELD_BORDER = '#4a7fb0'
+
+const field = { colorBorder: FIELD_BORDER }
+
 /** Mục đang chọn trong danh sách trên nền sáng (menu sáng, mục lục hướng dẫn): chữ đậm hơn xanh ngọc để đạt 6:1 trên nền nhạt. */
 export const SELECTED_TEXT = '#0a635d'
 export const SELECTED_BG = '#e3f2f0'
@@ -73,6 +81,13 @@ export const appTheme: ThemeConfig = {
       darkItemSelectedColor: '#ffffff',
       darkGroupTitleColor: '#8ea3bb',
     },
+    // Chỉ đổi viền các ô nhập và ô chọn; nút, thẻ, bảng giữ viền chung.
+    Input: field,
+    InputNumber: field,
+    Select: field,
+    DatePicker: field,
+    Checkbox: field,
+    Radio: field,
     Card: {
       headerFontSize: 16,
     },

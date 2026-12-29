@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 166,
+    icon: '🖊️',
+    title: 'Viền ô nhập liệu dễ nhìn hơn',
+    items: [
+      'Ô gõ chữ, ô số, ô ngày, danh sách chọn, ô đánh dấu có viền xanh dương thay cho xám nhạt.',
+      'Ô đang gõ vẫn viền xanh ngọc, ô báo lỗi viền đỏ, ô bị khóa viền xám.',
+    ],
+  },
+  {
     id: 165,
     icon: '🥗',
     title: 'Phiếu nhận định ngoại trú dành cho bác sĩ',
