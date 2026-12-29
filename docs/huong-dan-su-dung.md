@@ -447,6 +447,8 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 
 **Kết quả nguy cấp tự báo** (quyết định 156, khi quản trị đã bật). Khoa cận lâm sàng vừa báo thì nhóm của khoa nhận có tin ưu tiên *KẾT QUẢ NGUY CẤP*. Bấm **Mở hồ sơ** rồi bấm xác nhận đã nhận trong hồ sơ. **Đọc tin chưa phải là đã nhận.** Trả lời *Đã nhận* trong cuộc trò chuyện cũng chưa tính. Dưới tin ghi *Khoa chưa xác nhận trong hồ sơ*; khi đã nhận thì ghi ai nhận, lúc nào. Khoa chưa nhận thì cứ sau 3 phút phần mềm tự báo tiếp: người đang trực của khoa, Trưởng khoa, rồi Phòng KHTH (giờ hành chánh) hoặc trực lãnh đạo (ngoài giờ), đồng thời nhắc khoa cận lâm sàng gọi điện lại. Không phải người bệnh của khoa mình thì mở hồ sơ và trả lại, phần mềm dừng báo. Tin không có tên người bệnh và kết quả; người không có quyền thì không thấy nút **Mở hồ sơ**. **Vẫn gọi điện theo quy trình.**
 
+**Nhắc bác sĩ lập phiếu nhận định** (quyết định 181, khi quản trị đã bật). Đã bắt đầu khám quá số phút quy định mà lượt đó chưa có phiếu nhận định của bác sĩ thì bác sĩ khám nhận một tin ưu tiên ghi số tiếp nhận. Bấm **Lập phiếu nhận định** dưới tin để mở trang lập phiếu, người bệnh được chọn sẵn. Mỗi lượt chỉ nhắc một lần; đã có phiếu (kể cả phiếu nháp) thì không nhắc.
+
 **Gọi nhóm cấp cứu.** Bấm **Gọi nhóm cấp cứu** (nút đỏ, có khi quản trị đã lập nhóm), chọn nhóm, ghi nơi cần hỗ trợ (khoa, phòng, giường; không ghi tên người bệnh), bấm **Gọi nhóm cấp cứu** rồi **Gọi ngay**. Mọi người trong nhóm nhận thông báo, trả lời trong cuộc trò chuyện của lần gọi đó. **Vẫn gọi điện thoại, báo động theo quy trình của bệnh viện:** máy tắt hoặc mất mạng thì không nhận được tin.
 
 **Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
@@ -1521,6 +1523,8 @@ Dữ liệu theo khoa:
 - Đổi khoa của tài khoản có hiệu lực sau tối đa 15 phút, hoặc ngay khi người dùng đăng xuất rồi đăng nhập lại.
 - Khoa đang gán cho tài khoản nào (khoa chính hay khoa khác) thì không xóa được, chỉ chuyển sang ngừng sử dụng (mục 8.4).
 
+**Mã HIS** (quyết định 181). Mã của người này trên HIS, dùng để báo đúng bác sĩ khám. Mỗi mã chỉ gắn với một tài khoản. Không dùng để đăng nhập; để trống nếu không cần.
+
 ### 8.2. Tài khoản cho máy kiosk
 
 Mỗi máy kiosk dùng một tài khoản riêng:
@@ -1656,6 +1660,13 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 - **Thời gian lùi tối đa**: giờ ký đề xuất không được sớm hơn hiện tại quá số phút này.
 
 Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** cho các vai trò có ký phiếu và kiểm tra Trưởng khoa, Phòng KHTH có quyền duyệt; thiếu quyền thì người ký quá hạn không có cách ký tiếp. Đổi số có hiệu lực ngay, kể cả với phiếu đang chờ ký.
+
+**Báo bác sĩ chưa lập phiếu nhận định** (quyết định 181), **mặc định tắt**. Lượt đã có phiếu điều dưỡng, bác sĩ đã bắt đầu khám mà chưa có phiếu của bác sĩ thì tự nhắn bác sĩ đó qua Trao đổi nội bộ. Chỉ bật khi phòng CNTT đã cấu hình và đo thử trên HIS.
+
+- **Báo sau giờ khám (phút)**: 1 đến 120, mặc định 5.
+- **Hỏi HIS cách nhau (phút)**: 1 đến 30, mặc định 2. Không có lượt nào đang chờ thì không hỏi. HIS lỗi hoặc chậm thì tự giãn ra 5 phút, rồi 15 phút.
+- **Chạy từ lúc**, **Ngưng lúc**: mặc định 07:00 đến 17:00.
+- Cuối thẻ ghi lần hỏi HIS gần nhất và danh sách **bác sĩ chưa khai mã HIS**. Vào **Quản trị** → **Người dùng**, sửa tài khoản của bác sĩ, nhập đúng mã đó vào ô **Mã HIS** (mục 8.1). Từ lượt sau bác sĩ được báo.
 
 **Phiếu nhận định ngoại trú: nhóm bệnh nhi.** Nhập số tháng tuổi phân nhóm (12–252, mặc định **192**), bấm **Lưu**. Người bệnh có số tháng tuổi **nhỏ hơn** số này làm phần dinh dưỡng của bệnh nhi (PNST), còn lại làm phần của người lớn (mục 19.4). Số tuổi in trên phiếu ("bệnh nhi < 16 tuổi") tự tính theo số tháng này. Có hiệu lực ngay với phiếu mới và phiếu nháp; phiếu đã ký giữ nguyên.
 

@@ -8,6 +8,7 @@ import { DictationSettingsCard } from './DictationSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FestiveSettingsCard } from './FestiveSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
+import { ExaminationAlertSettingsCard } from './ExaminationAlertSettingsCard'
 import { SigningTimeSettingsCard } from './SigningTimeSettingsCard'
 import { KioskSettingsCard } from './KioskSettingsCard'
 import { LogoCard } from './LogoCard'
@@ -113,6 +114,7 @@ export function SettingsPage() {
         </Col>
         <Col xs={24} xl={12}>
           <SigningTimeSettingsCard />
+          <ExaminationAlertSettingsCard />
         </Col>
         <Col xs={24} xl={12}>
           <FestiveSettingsCard />

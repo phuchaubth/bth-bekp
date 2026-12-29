@@ -23,6 +23,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PhoneNumber).HasMaxLength(User.PhoneNumberMaxLength);
         builder.Property(u => u.Title).HasMaxLength(User.TitleMaxLength);
         builder.Property(u => u.SmartCaUserId).HasMaxLength(User.SmartCaUserIdMaxLength);
+        builder.Property(u => u.HisCode).HasMaxLength(User.HisCodeMaxLength);
+        builder.HasIndex(u => u.HisCode).IsUnique().HasFilter("[HisCode] IS NOT NULL AND [DeletedAtUtc] IS NULL");
         builder.Property(u => u.PasswordHash).HasMaxLength(User.PasswordHashMaxLength).IsRequired();
         builder.Property(u => u.AvatarCode).HasMaxLength(User.AvatarCodeMaxLength).IsUnicode(false);
         builder.Ignore(u => u.IsDeleted);

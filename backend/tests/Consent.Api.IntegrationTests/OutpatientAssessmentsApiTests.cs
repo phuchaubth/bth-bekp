@@ -1,8 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Consent.Api.Background;
 using Consent.Api.Infrastructure;
 using Consent.Api.IntegrationTests.Infrastructure;
+using Consent.Application.Abstractions;
+using Consent.Application.OutpatientAssessments;
 using Consent.Infrastructure.PatientSource;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +23,7 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
 {
     private const string Base = "/api/v1/outpatient-assessments";
     private readonly EncounterApiTests.FakeEncounterApi _api = new();
+    private readonly StubExaminations _examinations = new();
     private DatabaseApiFactory _factory = null!;
     private HttpClient _client = null!;
 
@@ -33,7 +37,13 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
                 ["PatientSource:BaseUrl"] = "https://thongtinbn.gia-lap.local/",
                 ["PatientSource:ApiKey"] = "khoa-api-gia-lap-chi-dung-trong-kiem-thu-0001",
             },
-            services => services.Replace(ServiceDescriptor.Singleton(new PatientSourceHttp(_api))));
+            services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton(new PatientSourceHttp(_api)));
+                services.Replace(ServiceDescriptor.Singleton<IExaminationSource>(_examinations));
+                // Test tự gọi việc báo bác sĩ, không để tiến trình nền thật chạy xen vào.
+                services.Remove(services.Single(d => d.ImplementationType == typeof(ExaminationAlertWorker)));
+            });
         _client = _factory.CreateHttpsClient();
         return Task.CompletedTask;
     }
@@ -99,6 +109,115 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         nurseEduWound = "notNeeded",
     };
 
+    /// <summary>HIS giả lập cho giờ khám: nhớ các số tiếp nhận đã được hỏi.</summary>
+    private sealed class StubExaminations : IExaminationSource
+    {
+        public Dictionary<string, (DateTime StartedAt, string DoctorCode)> Started { get; } = [];
+
+        public List<string> Asked { get; } = [];
+
+        public bool Fails { get; set; }
+
+        public bool IsAvailable => true;
+
+        public Task<IReadOnlyList<ExternalExamination>?> FindAsync(IReadOnlyCollection<string> encounterNos, CancellationToken cancellationToken)
+        {
+            Asked.AddRange(encounterNos);
+            return Task.FromResult<IReadOnlyList<ExternalExamination>?>(Fails
+                ? null
+                : [.. encounterNos.Where(Started.ContainsKey).Select(n => new ExternalExamination(n, Started[n].StartedAt, Started[n].DoctorCode, "BS trên HIS (giả lập)"))]);
+        }
+    }
+
+    [Fact]
+    public async Task DoctorWithoutAForm_IsToldOnce_ThroughTheChat_ByHisCode()
+    {
+        await SwitchEncountersAsync(true);
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = await LoginAsync("dieuduong.demo");
+        var doctor = await LoginAsync("bacsi.demo");
+        var patientId = await PatientIdAsync(nurse);
+        var numbers = (await OkAsync(HttpMethod.Get, $"{Base}/encounters?patientId={patientId}", nurse)).GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("encounterNo").GetString()!).ToList();
+        foreach (var number in numbers)
+        {
+            await OkAsync(HttpMethod.Post, Base, nurse, new { patientId, encounterNo = number });
+        }
+
+        const string settings = "/api/v1/settings/examination-alerts";
+        // Mặc định tắt: không hỏi HIS.
+        Assert.False((await OkAsync(HttpMethod.Get, settings, admin)).GetProperty("settings").GetProperty("enabled").GetBoolean());
+        await RunAsync();
+        Assert.Empty(_examinations.Asked);
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Get, settings, doctor);
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
+        await OkAsync(HttpMethod.Put, settings, admin, new { enabled = true, waitMinutes = 5, pollMinutes = 2, start = "00:00", end = "23:59" });
+
+        // Lượt đầu mới khám 2 phút: chưa báo. Lượt sau khám 10 phút, mã bác sĩ chưa khai: ghi vào danh sách cần khai.
+        var local = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime;
+        _examinations.Started[numbers[0]] = (local.AddMinutes(-2), "BS-GL-01");
+        _examinations.Started[numbers[1]] = (local.AddMinutes(-10), "BS-GL-02");
+        await RunAsync();
+        Assert.Equal(numbers.Order(StringComparer.Ordinal), _examinations.Asked.Order(StringComparer.Ordinal));
+        var unmatched = Assert.Single((await OkAsync(HttpMethod.Get, settings, admin)).GetProperty("unmatchedDoctors").EnumerateArray());
+        Assert.Equal(("BS-GL-02", 1), (unmatched.GetProperty("code").GetString(), unmatched.GetProperty("count").GetInt32()));
+
+        // Khai mã HIS (không phân biệt hoa thường), mỗi mã một tài khoản.
+        await SetHisCodeAsync(admin, "bacsi.demo", " bs-gl-01 ");
+        var refused = await SetHisCodeAsync(admin, "dieuduong.demo", "BS-GL-01", HttpStatusCode.BadRequest);
+        Assert.True(refused.GetProperty("errors").TryGetProperty("hisCode", out _), refused.ToString());
+
+        // Tới hạn: nhắn đúng bác sĩ một lần, chỉ hỏi lượt còn chờ, tin không có tên người bệnh và không tự chuyển.
+        _examinations.Started[numbers[0]] = (local.AddMinutes(-6), "BS-GL-01");
+        _examinations.Asked.Clear();
+        await RunAsync();
+        await RunAsync();
+        Assert.Equal([numbers[0]], _examinations.Asked);
+        var row = Assert.Single((await OkAsync(HttpMethod.Get, "/api/v1/chat/conversations", doctor)).EnumerateArray(), c => c.GetProperty("unread").GetInt32() > 0);
+        var thread = await OkAsync(HttpMethod.Get, $"/api/v1/chat/conversations/{row.GetProperty("id").GetString()}/messages", doctor);
+        var message = Assert.Single(thread.GetProperty("messages").EnumerateArray());
+        Assert.Contains($"lượt tiếp nhận {numbers[0]}", message.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.True(message.GetProperty("priority").GetBoolean());
+        Assert.Equal((patientId, false), (message.GetProperty("examination").GetProperty("patientId").GetString(), message.GetProperty("examination").GetProperty("done").GetBoolean()));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var chat = scope.ServiceProvider.GetRequiredService<Application.Chat.IChatRepository>();
+            var (from, to) = (DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1));
+            Assert.Empty(await chat.ListUnreadPriorityAsync(from, to, CancellationToken.None));
+            Assert.Empty(await chat.ListWaitingPriorityAsync(from, to, CancellationToken.None));
+        }
+
+        // Bác sĩ lập phiếu: tin ghi đã có phiếu.
+        await OkAsync(HttpMethod.Post, Base, doctor, new { patientId, encounterNo = numbers[0], kind = "Doctor" });
+        thread = await OkAsync(HttpMethod.Get, $"/api/v1/chat/conversations/{row.GetProperty("id").GetString()}/messages", doctor);
+        Assert.True(thread.GetProperty("messages")[0].GetProperty("examination").GetProperty("done").GetBoolean());
+    }
+
+    /// <summary>Chạy một lần với bộ đếm mới, như đã tới lần hỏi kế tiếp.</summary>
+    private async Task RunAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        await ActivatorUtilities.CreateInstance<ExaminationAlerts>(scope.ServiceProvider, new ExaminationAlertState()).RunAsync(CancellationToken.None);
+    }
+
+    private async Task<JsonElement> SetHisCodeAsync(string admin, string userName, string code, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        var found = (await OkAsync(HttpMethod.Get, $"/api/v1/users?keyword={userName}", admin)).GetProperty("items").EnumerateArray()
+            .Single(u => u.GetProperty("userName").GetString() == userName).GetProperty("id").GetString();
+        var user = await OkAsync(HttpMethod.Get, $"/api/v1/users/{found}", admin);
+        var body = new
+        {
+            fullName = user.GetProperty("fullName").GetString(),
+            title = user.GetProperty("title").GetString(),
+            departmentId = user.GetProperty("departmentId").GetString(),
+            roleIds = user.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList(),
+            hisCode = code,
+        };
+        return expected == HttpStatusCode.OK
+            ? await OkAsync(HttpMethod.Put, $"/api/v1/users/{found}", admin, body)
+            : await RefusedAsync(expected, HttpMethod.Put, $"/api/v1/users/{found}", admin, body);
+    }
+
     [Fact]
     public async Task Nurse_CreatesPerEncounter_Completes_NextFormInherits_AndRolesAreEnforced()
     {
@@ -122,7 +241,7 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         Assert.Equal("RegistrationMissing", (await StepAsync()).GetProperty("issue").GetString());
         var reception = await LoginAsync("tiepdon.demo");
         var available = await OkAsync(HttpMethod.Get, "/api/v1/consent-templates/available", reception);
-        var templateId = available.EnumerateArray().Single(t => t.GetProperty("code").GetString() == "QT-KNGT-BM03").GetProperty("id").GetString();
+        var templateId = available.EnumerateArray().Single(t => t.GetProperty("templateCode").GetString() == "QT-KNGT-BM03").GetProperty("templateId").GetString();
         var registration = await OkAsync(HttpMethod.Post, "/api/v1/consent-forms", reception, new { patientId, templateId });
         var step = await StepAsync();
         Assert.Equal("RegistrationUnsigned", step.GetProperty("issue").GetString());

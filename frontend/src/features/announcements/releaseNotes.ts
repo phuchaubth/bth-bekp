@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 181,
+    icon: '🩺',
+    title: 'Nhắc bác sĩ lập phiếu nhận định',
+    items: [
+      'Khi quản trị đã bật: bắt đầu khám quá số phút quy định mà chưa có phiếu nhận định của bác sĩ thì bác sĩ nhận tin trong Trao đổi nội bộ.',
+      'Bấm Lập phiếu nhận định dưới tin để mở đúng người bệnh.',
+    ],
+  },
+  {
     id: 180,
     icon: '📊',
     title: 'Tổng quan: phiếu ngoại trú theo từng mốc thời gian',

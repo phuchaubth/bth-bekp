@@ -62,6 +62,7 @@ export const settingsKeys = {
   assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
   signingTimes: ['settings', 'signing-times'] as const,
+  examinationAlerts: ['settings', 'examination-alerts'] as const,
   networkAccess: ['settings', 'network-access'] as const,
   remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
   remoteAccessPending: ['settings', 'remote-access-requests', 'pending-count'] as const,
@@ -104,6 +105,38 @@ export const signingTimeSettingsApi = {
 
 export function useSigningTimeSettings() {
   return useQuery({ queryKey: settingsKeys.signingTimes, queryFn: ({ signal }) => signingTimeSettingsApi.get(signal) })
+}
+
+/** Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181). */
+export interface ExaminationAlertValues {
+  enabled: boolean
+  /** Sau giờ khám mấy phút mà chưa có phiếu thì báo. */
+  waitMinutes: number
+  /** Số phút giữa hai lần hỏi HIS. */
+  pollMinutes: number
+  start: string
+  end: string
+}
+
+export interface ExaminationAlertSettings {
+  settings: ExaminationAlertValues
+  /** Đã cấu hình API thông tin người bệnh nên bật được. */
+  available: boolean
+  chatEnabled: boolean
+  lastRun: { atUtc: string; waiting: number; elapsedMs: number; succeeded: boolean } | null
+  unmatchedDoctors: { code: string; name: string | null; count: number; lastAtUtc: string }[]
+}
+
+export const examinationAlertSettingsApi = {
+  update: (input: Omit<ExaminationAlertValues, 'waitMinutes' | 'pollMinutes'> & { waitMinutes: number | null; pollMinutes: number | null }) =>
+    apiRequest<ExaminationAlertSettings>('/api/v1/settings/examination-alerts', { method: 'PUT', body: input }),
+}
+
+export function useExaminationAlertSettings() {
+  return useQuery({
+    queryKey: settingsKeys.examinationAlerts,
+    queryFn: ({ signal }) => apiRequest<ExaminationAlertSettings>('/api/v1/settings/examination-alerts', { signal }),
+  })
 }
 
 export function useSystemSettings() {

@@ -89,6 +89,9 @@ public static class DependencyInjection
         services.AddScoped<SampleRegistrationService>();
         services.AddScoped<OutpatientAssessments.AssessmentPriorSteps>();
         services.AddScoped<OutpatientAssessmentService>();
+        services.AddSingleton<OutpatientAssessments.ExaminationAlertState>();
+        services.AddScoped<OutpatientAssessments.ExaminationAlertSettingsService>();
+        services.AddScoped<OutpatientAssessments.ExaminationAlerts>();
         services.AddScoped<SigningTimes.SigningTimeSettingsService>();
         services.AddScoped<SigningTimes.ApprovedSigningTimes>();
         services.AddScoped<SigningTimes.SigningTimeService>();

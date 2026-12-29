@@ -177,6 +177,8 @@ public sealed partial class ChatService(
         var shown = hasMore ? messages.Skip(1).ToList() : [.. messages];
         var critical = await chat.ListCriticalAsync(
             [.. shown.Select(m => m.CriticalNotificationId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
+        var examinations = await chat.ListExaminationsAsync(
+            [.. shown.Select(m => m.ExaminationAlertId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
         // Tin gốc trước lúc người này vào nhóm thì không trích: họ không được xem tin đó.
         var quoted = (await chat.ListMessagesByIdAsync(id, [.. shown.Select(m => m.ReplyToId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false))
             .Where(m => m.Sequence > access.FromSequence)
@@ -191,7 +193,8 @@ public sealed partial class ChatService(
                 m.IsPriority, m.IsForwarded, config.AllowReveal && m.RevealUntilUtc > clock.UtcNow ? m.RevealUntilUtc : null,
                 m.EscalatedFromId is not null,
                 m is { ReplyToId: { } replyTo, RecalledAtUtc: null } ? Quote(quoted.GetValueOrDefault(replyTo), names) : null,
-                m.CriticalNotificationId is { } notificationId ? critical.GetValueOrDefault(notificationId) : null))],
+                m.CriticalNotificationId is { } notificationId ? critical.GetValueOrDefault(notificationId) : null,
+                m.ExaminationAlertId is { } alertId ? examinations.GetValueOrDefault(alertId) : null))],
             hasMore && wanted < MaxTake,
             readers,
             escalations);
@@ -476,9 +479,10 @@ public sealed partial class ChatService(
             return Result.Failure(error);
         }
 
-        if (await chat.FindMessageAsync(id, messageId, cancellationToken).ConfigureAwait(false) is { CriticalNotificationId: not null })
+        if (await chat.FindMessageAsync(id, messageId, cancellationToken).ConfigureAwait(false)
+            is { CriticalNotificationId: not null } or { ExaminationAlertId: not null })
         {
-            return Result.Failure(Error.BusinessRule("chat.critical_message", "Tin này phần mềm tự gửi cho kết quả nguy cấp, không thu hồi được."));
+            return Result.Failure(Error.BusinessRule("chat.critical_message", "Tin này do phần mềm tự gửi, không thu hồi được."));
         }
 
         if (await chat.FindAccessAsync(id, me, cancellationToken).ConfigureAwait(false) is null

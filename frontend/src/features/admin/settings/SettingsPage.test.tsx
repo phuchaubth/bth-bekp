@@ -415,6 +415,45 @@ describe('Thời gian ký của nhân viên (quyết định 178)', () => {
   })
 })
 
+describe('Báo bác sĩ chưa lập phiếu nhận định (quyết định 181)', () => {
+  const path = '/api/v1/settings/examination-alerts'
+  const saved = { enabled: false, waitMinutes: 5, pollMinutes: 2, start: '07:00', end: '17:00' }
+  const state = (overrides: object = {}) => ({ settings: saved, available: true, chatEnabled: true, lastRun: null, unmatchedDoctors: [], ...overrides })
+
+  it('bật, đổi số phút rồi lưu; hiện lần hỏi HIS gần nhất và bác sĩ chưa khai mã', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      [`GET ${path}`]: state({
+        lastRun: { atUtc: '2026-12-29T01:15:00Z', waiting: 23, elapsedMs: 45, succeeded: true },
+        unmatchedDoctors: [{ code: 'BS-GL-02', name: 'BS Giả Lập', count: 3, lastAtUtc: '2026-12-29T01:15:00Z' }],
+      }),
+      [`PUT ${path}`]: (call) => state({ settings: call.body as object }),
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const poll = await screen.findByLabelText('Hỏi HIS cách nhau (phút)')
+    const card = within(poll.closest('.ant-card') as HTMLElement)
+    expect(card.getByText(/23 lượt, 45 mili giây\.$/)).toBeInTheDocument()
+    expect(within(card.getByRole('region', { name: 'Bác sĩ chưa khai mã HIS' })).getByText('BS-GL-02')).toBeInTheDocument()
+    await user.click(card.getByRole('switch', { name: 'Bật báo bác sĩ' }))
+    await user.clear(poll)
+    await user.type(poll, '3')
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Đã lưu: quá 5 phút từ giờ khám thì báo bác sĩ.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === path)!.body).toEqual({ ...saved, enabled: true, pollMinutes: 3 })
+  })
+
+  it('chưa cấu hình API thông tin người bệnh thì không bật được', async () => {
+    mockApi({ ...baseRoutes(adminSession()), 'GET /api/v1/settings': settings, [`GET ${path}`]: state({ available: false }) })
+    renderApp('/quan-tri/cau-hinh')
+    expect(await screen.findByRole('switch', { name: 'Bật báo bác sĩ' })).toBeDisabled()
+    expect(screen.getByText('Chưa cấu hình API thông tin người bệnh nên chưa bật được.')).toBeInTheDocument()
+  })
+})
+
 describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết định 141)', () => {
   it('đổi số tháng phân nhóm rồi lưu; bỏ trống thì không lưu được', async () => {
     let pediatricMonths = 192

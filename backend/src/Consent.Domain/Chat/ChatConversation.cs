@@ -185,6 +185,9 @@ public sealed class ChatMessage : Entity
     /// </summary>
     public Guid? CriticalNotificationId { get; private set; }
 
+    /// <summary>Có khi phần mềm tự nhắc bác sĩ lập phiếu nhận định (quyết định 181).</summary>
+    public Guid? ExaminationAlertId { get; private set; }
+
     /// <summary>Có khi người gửi cho mở phần che của hình: tới lúc này thì hình gốc bị xóa.</summary>
     public DateTimeOffset? RevealUntilUtc { get; private set; }
 
@@ -195,7 +198,7 @@ public sealed class ChatMessage : Entity
     public static ChatMessage Create(
         Guid conversationId, long sequence, Guid senderId, Guid clientId, string? text, Guid? imageId, bool isPriority, bool isForwarded,
         DateTimeOffset? revealUntilUtc, DateTimeOffset nowUtc, Guid? escalatedFromId = null, int escalationStep = 0,
-        Guid? replyToId = null, Guid? criticalNotificationId = null)
+        Guid? replyToId = null, Guid? criticalNotificationId = null, Guid? examinationAlertId = null)
     {
         if (string.IsNullOrWhiteSpace(text) && imageId is null)
         {
@@ -217,6 +220,7 @@ public sealed class ChatMessage : Entity
             EscalationStep = escalationStep,
             ReplyToId = replyToId,
             CriticalNotificationId = criticalNotificationId,
+            ExaminationAlertId = examinationAlertId,
             SentAtUtc = nowUtc,
         };
     }

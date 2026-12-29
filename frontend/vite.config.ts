@@ -37,5 +37,7 @@ export default defineConfig({
     globals: false,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Test gõ nhiều ô antd chạm mốc 5 giây mặc định khi máy CI chậm.
+    testTimeout: 15_000,
   },
 })

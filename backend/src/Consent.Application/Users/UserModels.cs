@@ -45,7 +45,8 @@ public sealed record UserDetailDto(
     DateTimeOffset CreatedAtUtc,
     IReadOnlyList<DepartmentRefDto> AdditionalDepartments,
     Guid? SampleUnitId = null,
-    string? SampleUnitName = null);
+    string? SampleUnitName = null,
+    string? HisCode = null);
 
 /// <summary>Thông tin hồ sơ dùng chung cho tạo và cập nhật người dùng.</summary>
 public interface IUserProfileRequest
@@ -72,6 +73,9 @@ public interface IUserProfileRequest
     /// Đơn vị gửi mẫu (quyết định 118): bắt buộc với tài khoản có vai trò Đơn vị gửi mẫu CLS, không được có với tài khoản khác.
     /// </summary>
     Guid? SampleUnitId { get; }
+
+    /// <summary>Mã của người này trên HIS (quyết định 181), không trùng tài khoản khác.</summary>
+    string? HisCode { get; }
 }
 
 /// <summary>Tạo người dùng. Mật khẩu ban đầu do quản trị viên đặt; người dùng phải đổi ở lần đăng nhập đầu.</summary>
@@ -86,7 +90,8 @@ public sealed record CreateUserRequest(
     IReadOnlyList<Guid> RoleIds,
     string Password,
     IReadOnlyList<Guid>? AdditionalDepartmentIds = null,
-    Guid? SampleUnitId = null) : IUserProfileRequest;
+    Guid? SampleUnitId = null,
+    string? HisCode = null) : IUserProfileRequest;
 
 public sealed record UpdateUserRequest(
     string FullName,
@@ -97,6 +102,7 @@ public sealed record UpdateUserRequest(
     string? SmartCaUserId,
     IReadOnlyList<Guid> RoleIds,
     IReadOnlyList<Guid>? AdditionalDepartmentIds = null,
-    Guid? SampleUnitId = null) : IUserProfileRequest;
+    Guid? SampleUnitId = null,
+    string? HisCode = null) : IUserProfileRequest;
 
 public sealed record ResetPasswordRequest(string NewPassword);

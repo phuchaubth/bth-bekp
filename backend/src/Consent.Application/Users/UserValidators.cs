@@ -24,6 +24,8 @@ internal static class UserProfileRules
             .MaximumLength(User.SmartCaUserIdMaxLength).WithMessage($"Mã SmartCA tối đa {User.SmartCaUserIdMaxLength} ký tự.")
             .Matches("^[A-Za-z0-9]+$").WithMessage("Mã SmartCA chỉ gồm chữ không dấu và số.")
             .When(x => !string.IsNullOrWhiteSpace(x.SmartCaUserId));
+        validator.RuleFor(x => x.HisCode)
+            .MaximumLength(User.HisCodeMaxLength).WithMessage($"Mã HIS tối đa {User.HisCodeMaxLength} ký tự.");
         validator.RuleFor(x => x.RoleIds)
             .NotEmpty().WithMessage("Vui lòng chọn ít nhất một vai trò.");
         validator.RuleFor(x => x.AdditionalDepartmentIds)

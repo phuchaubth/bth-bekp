@@ -272,6 +272,20 @@ public static class SettingKeys
     /// <summary>Giờ ký đề xuất được lùi tối đa số phút này so với lúc gửi đề xuất (quyết định 178). Chưa đặt hoặc 0 là không giới hạn.</summary>
     public const string SigningBackdateMinutes = "SigningTimes.BackdateMinutes";
 
+    /// <summary>
+    /// Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181): <c>true</c> là bật (mặc định tắt), số phút sau giờ khám, số phút
+    /// giữa hai lần hỏi HIS, khung giờ chạy (<c>HH:mm</c>).
+    /// </summary>
+    public const string ExaminationAlertsEnabled = "ExaminationAlerts.Enabled";
+
+    public const string ExaminationAlertsWaitMinutes = "ExaminationAlerts.WaitMinutes";
+
+    public const string ExaminationAlertsPollMinutes = "ExaminationAlerts.PollMinutes";
+
+    public const string ExaminationAlertsStart = "ExaminationAlerts.Start";
+
+    public const string ExaminationAlertsEnd = "ExaminationAlerts.End";
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -283,6 +297,7 @@ public static class SettingKeys
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule, SigningLimitMinutes, SigningBackdateMinutes,
+                ExaminationAlertsEnabled, ExaminationAlertsWaitMinutes, ExaminationAlertsPollMinutes, ExaminationAlertsStart, ExaminationAlertsEnd,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

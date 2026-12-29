@@ -63,6 +63,10 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
         "SELECT MaYLenh AS OrderId, ThoiGian AS OrderedAt, NoiDung AS Content, BacSi AS OrderedBy FROM dbo.YLenh " +
         "WHERE MaBN = @PatientCode AND ThoiGian >= @From AND ThoiGian < @To";
 
+    /// <summary>Giờ khám của một lượt tiếp nhận (quyết định 181).</summary>
+    private const string ExaminationQuery =
+        "SELECT BatDau AS StartedAt, MaBS AS DoctorCode, TenBS AS DoctorName FROM dbo.LuotKham WHERE SoTiepNhan = CAST(@EncounterNo AS varchar(30))";
+
     private static readonly string SqlServerImage =
         Environment.GetEnvironmentVariable("CONSENT_TEST_SQL_IMAGE") is { Length: > 0 } image ? image : "mcr.microsoft.com/mssql/server:2025-latest";
 
@@ -131,6 +135,14 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
                     (N'YL-GL-0004', N'BN-GL-001', '2026-11-12T00:00:00', N'Y lệnh hôm sau (giả lập)', NULL),
                     (N'YL-GL-0005', N'BN-GL-001', '2026-11-11T11:00:00', NULL, NULL),
                     (N'YL-GL-0006', N'BN-GL-002', '2026-11-11T10:15:00', N'Y lệnh của người bệnh khác (giả lập)', NULL);
+                CREATE TABLE dbo.LuotKham (SoTiepNhan varchar(30), BatDau datetime, MaBS nvarchar(20), TenBS nvarchar(200));
+                CREATE INDEX IX_LuotKham ON dbo.LuotKham (SoTiepNhan);
+                INSERT INTO dbo.LuotKham VALUES
+                    ('TN-GL-0001', '2026-11-10T09:40:00', N'BS02', N'BS Khám Sau (giả lập)'),
+                    ('TN-GL-0001', '2026-11-10T09:20:00', N' BS01 ', N'BS Khám Trước (giả lập)'),
+                    ('TN-GL-0002', NULL, N'BS01', NULL),
+                    ('TN-GL-0003', '2026-11-11T08:00:00', NULL, NULL),
+                    ('TN-GL-0005', '2026-11-11T08:20:00', N'BS03', NULL);
                 CREATE TABLE dbo.KhoaPhong (MaKhoa nvarchar(20) PRIMARY KEY, TenKhoa nvarchar(200), HoatDong bit);
                 INSERT INTO dbo.KhoaPhong VALUES
                     (N'K01', N'Khoa Khám bệnh (giả lập)', 1), (N'K02', N' Khoa Nội tổng hợp (giả lập) ', 1),
@@ -177,6 +189,7 @@ public sealed class PatientInfoApiFixture : IAsyncLifetime
             ["PatientInfo:DailyStatisticsQuery"] = DailyStatisticsQuery,
             ["PatientInfo:DepartmentQuery"] = DepartmentQuery,
             ["PatientInfo:TreatmentOrderQuery"] = TreatmentOrderQuery,
+            ["PatientInfo:ExaminationQuery"] = ExaminationQuery,
             ["PatientInfo:HisAccountConnectionString"] =
                 new SqlConnectionStringBuilder(connectionString) { UserID = "doc_tai_khoan", Password = "Gia-lap-chi-de-kiem-thu-01" }.ConnectionString,
             ["PatientInfo:HisAccountQuery"] =
@@ -759,8 +772,42 @@ public sealed class PatientInfoApiTests(PatientInfoApiFixture fixture) : IClassF
             HisAccountConnectionString = connection, HisAccountQuery = query, HisAccountPermissionProcedure = procedure,
         }.HasValidHisAccounts);
 
+    [Fact]
+    public async Task Examinations_OnlyForTheAskedEncounters_EarliestFirst_SkipsNotStarted()
+    {
+        var (status, body) = await ExaminationsAsync(new { encounterNos = new[] { " TN-GL-0001 ", "TN-GL-0002", "TN-GL-0003", "x' OR 1=1 --", "TN-GL-0001" } });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var item = Assert.Single(body.GetProperty("items").EnumerateArray());
+        Assert.Equal("TN-GL-0001", item.GetProperty("encounterNo").GetString());
+        Assert.Equal("2026-11-10T09:20:00", item.GetProperty("startedAt").GetString());
+        Assert.Equal(("BS01", "BS Khám Trước (giả lập)"), (item.GetProperty("doctorCode").GetString(), item.GetProperty("doctorName").GetString()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ExaminationsAsync(new { })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ExaminationsAsync(new { encounterNos = new[] { new string('1', 51) } })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ExaminationsAsync(new { encounterNos = Enumerable.Range(0, 101).Select(i => $"TN-{i}") })).Status);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("SELECT a AS StartedAt FROM b WHERE c = @EncounterNo", true)]
+    [InlineData("SELECT a AS StartedAt FROM b", false)] // Không lọc theo số tiếp nhận: đọc cả bảng.
+    [InlineData("SELECT 1; DELETE FROM b WHERE c = @EncounterNo", false)]
+    public void ExaminationQuery_MustAskForOneEncounter(string? query, bool valid) =>
+        Assert.Equal(valid, new PatientInfoOptions { ExaminationQuery = query }.HasValidExaminationQuery);
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> ExaminationsAsync(object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/examinations/search") { Content = JsonContent.Create(body) };
+        request.Headers.Add("X-Api-Key", ApiKey);
+        using var response = await _client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+    }
+
     [Theory]
     [InlineData("/api/v1/treatment-orders/search")]
+    [InlineData("/api/v1/examinations/search")]
     [InlineData("/api/v1/his-accounts/permissions")]
     public async Task OptionalFeatures_WithoutTheirSettings_AreNotImplemented(string path)
     {

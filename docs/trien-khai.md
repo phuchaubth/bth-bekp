@@ -286,7 +286,7 @@ Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL c�
    | `ASPNETCORE_ENVIRONMENT` | `Production` |
    | `PatientInfo__ConnectionString` | `Server=tcp:SQLHIS,1433;Database=…;User Id=patientinfo_reader;Password=…;Encrypt=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly` |
    | `PatientInfo__Query` | Câu truy vấn ở bước 2 (một dòng) |
-   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery`, `PatientInfo__TreatmentOrderQuery` | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9), y lệnh điều trị cho kết quả nguy cấp (mục 5.59) |
+   | `PatientInfo__EncounterQuery`, `PatientInfo__DailyStatisticsQuery`, `PatientInfo__DepartmentQuery`, `PatientInfo__TreatmentOrderQuery`, `PatientInfo__ExaminationQuery` (mục 5.84) | (Tùy chọn) lượt tiếp nhận (mục 5.6), số liệu trong ngày cho báo cáo điều dưỡng (mục 5.7), danh mục khoa/phòng (mục 5.9), y lệnh điều trị cho kết quả nguy cấp (mục 5.59) |
    | `PatientInfo__ApiKeys__0` | Khóa API ngẫu nhiên ≥ 32 ký tự, tạo như `Jwt__SigningKey` ở mục 3 (bộ sinh số ngẫu nhiên an toàn, không dùng `Get-Random`) |
    | `PatientInfo__MaleValues__0`…, `PatientInfo__FemaleValues__0`… | (Tùy chọn) khi cột giới tính không theo mặc định (`Nam/M/Male/1` là Nam, `Nữ/F/Female/0/2` là Nữ). Đặt **cả hai** danh sách, danh sách đặt thay hẳn mặc định. Ví dụ CSDL lưu 0 = Nam, 1 = Nữ: `PatientInfo__MaleValues__0 = 0`, `PatientInfo__FemaleValues__0 = 1`. Cũng có thể đổi ngay trong câu truy vấn: `CASE GioiTinh WHEN 0 THEN N'Nam' WHEN 1 THEN N'Nữ' END AS Gender` |
 
@@ -2151,6 +2151,64 @@ Không phải cấu hình. Phần mềm tìm phiếu đăng ký theo mã mẫu `
 ### 5.83. Phiếu ngoại trú theo mốc thời gian (quyết định 180)
 
 Không phải cấu hình. Hệ thống bệnh viện chỉ trả ngày tiếp nhận (00:00) thì số phút từ lúc tiếp nhận không dùng được.
+
+### 5.84. Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181)
+
+Cần: `PatientInfoApi` cùng gói; phần mềm phiếu đọc HIS qua API (`PatientSource__Provider` là `Api`; đọc thẳng view theo mục 5.50 thì chức năng này không dùng được); đã bật **Trao đổi nội bộ**. Chỉ đọc HIS. Làm trên UAT trước; trên máy thật thì đo lại ngoài giờ cao điểm và báo trước nhà cung cấp HIS.
+
+1. **Viết câu truy vấn** một câu `SELECT`, lọc theo một số tiếp nhận `@EncounterNo`, trả ba cột:
+
+   | Cột | Ý nghĩa |
+   |---|---|
+   | `StartedAt` | Giờ bác sĩ **bắt đầu khám** (giờ bệnh viện). Chưa khám thì để trống |
+   | `DoctorCode` | Mã bác sĩ khám trên HIS, trùng ô **Mã HIS** của tài khoản |
+   | `DoctorName` | Tên bác sĩ, chỉ để quản trị nhận ra người cần khai mã (có thể bỏ cột này) |
+
+   Ví dụ (tên bảng, cột là giả định):
+
+   ```sql
+   SELECT BatDauKham AS StartedAt, MaBacSi AS DoctorCode, TenBacSi AS DoctorName
+   FROM dbo.LuotKham
+   WHERE SoTiepNhan = CAST(@EncounterNo AS varchar(50))
+   ```
+
+   `CAST` về **đúng kiểu** của cột số tiếp nhận trên HIS (cột là `nvarchar` thì bỏ `CAST`, là số thì `TRY_CAST(@EncounterNo AS bigint)`); khác kiểu thì SQL Server có thể quét cả bảng thay vì dùng chỉ mục.
+2. **Đo trước khi bật.** Trong SSMS, bật *Include Actual Execution Plan*, chạy với một số tiếp nhận thử:
+
+   ```sql
+   DECLARE @EncounterNo nvarchar(50) = N'<số tiếp nhận thử>';
+   SET STATISTICS IO, TIME ON;
+   <câu truy vấn>;
+   SET STATISTICS IO, TIME OFF;
+   ```
+
+   Đạt khi kế hoạch có **Index Seek** ở bảng lượt khám và *elapsed time* dưới 500 ms. Có *Table Scan* hoặc *Clustered Index Scan* thì **không bật**: sửa kiểu ở `CAST`, hoặc nhờ nhà cung cấp HIS cho view hay chỉ mục phù hợp.
+3. **Quyền đọc:** cấp `SELECT` cho tài khoản đọc trên bảng/view lượt khám (cuối `deploy\sql\04-patientinfo-reader.sql`).
+4. **Đặt biến** (hàm `Set-PoolEnv` ở mục 5.5 bước 4) rồi khởi động lại `PatientInfoApi`:
+
+   ```powershell
+   $examQuery = @'
+   <dán câu truy vấn đã đo>
+   '@
+   $examQuery = ($examQuery -replace '\s+', ' ').Trim()
+   Set-PoolEnv PatientInfoApi 'PatientInfo__ExaminationQuery' $examQuery
+   Restart-WebAppPool PatientInfoApi
+   ```
+5. **Kiểm tra** (chỉ in số lượt và thời gian):
+
+   ```powershell
+   $key = (Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "system.applicationHost/applicationPools/add[@name='PatientInfoApi']/environmentVariables/add[@name='PatientInfo__ApiKeys__0']").value
+   $body = @{ encounterNos = @('<số tiếp nhận thử>') } | ConvertTo-Json
+   $t = Measure-Command { $script:r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5081/api/v1/examinations/search -Headers @{ 'X-Api-Key' = $key } -ContentType 'application/json' -Body $body }
+   @($r.items).Count; [int]$t.TotalMilliseconds
+   ```
+
+   `(404)`: `PatientInfoApi` còn bản cũ. `(501)`: chưa đặt `PatientInfo__ExaminationQuery`. `(503)`: câu truy vấn lỗi, thiếu quyền đọc hoặc quá 5 giây.
+6. **Khai Mã HIS** cho các bác sĩ (*Quản trị → Người dùng*), rồi bật ở *Cấu hình hệ thống → Báo bác sĩ chưa lập phiếu nhận định*. Cuối thẻ ghi thời gian lần hỏi HIS gần nhất và mã bác sĩ còn thiếu.
+
+**Ngưng ngay:** tắt công tắc, có hiệu lực trong vòng 30 giây, không cần khởi động lại.
+
+**Quay về bản trước:** tắt công tắc trước. Bản cũ chạy được trên CSDL đã có migration này; không cần gỡ migration.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

@@ -19,6 +19,9 @@ public sealed record EncounterSearchRequest(
 /// <summary>Tra y lệnh điều trị của một người bệnh từ ngày đến ngày (theo ngày của bệnh viện; quyết định 135).</summary>
 public sealed record TreatmentOrderSearchRequest(string? PatientCode, DateOnly? From, DateOnly? To);
 
+/// <summary>Hỏi giờ khám của các lượt tiếp nhận đang chờ phiếu bác sĩ (quyết định 181).</summary>
+public sealed record ExaminationSearchRequest(IReadOnlyList<string?>? EncounterNos);
+
 /// <summary>Xem quyền của một tài khoản HIS (quyết định 149); tên tài khoản đi trong thân, không nằm trên URL.</summary>
 public sealed record HisAccountPermissionsRequest(string? AccountName);
 
@@ -53,6 +56,8 @@ public static partial class PatientInfoProgram
                 "PatientInfo:DepartmentQuery (nếu đặt) phải là một câu SELECT (hoặc WITH … SELECT), không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidTreatmentOrderQuery,
                 "PatientInfo:TreatmentOrderQuery (nếu đặt) phải là một câu SELECT dùng @PatientCode, @From và @To, không có dấu ';' giữa câu.")
+            .Validate(o => o.HasValidExaminationQuery,
+                "PatientInfo:ExaminationQuery (nếu đặt) phải là một câu SELECT dùng @EncounterNo, không có dấu ';' giữa câu.")
             .Validate(o => o.HasValidHisAccounts,
                 "Tài khoản HIS: đặt đủ PatientInfo__HisAccountConnectionString, PatientInfo__HisAccountQuery (một câu SELECT, không có dấu ';' giữa câu) và PatientInfo__HisAccountPermissionProcedure (chỉ tên thủ tục), hoặc bỏ trống cả ba.")
             .Validate(o => o.HisAccountTimeoutSeconds is >= 1 and <= 90, "PatientInfo:HisAccountTimeoutSeconds phải trong khoảng 1–90 giây.")
@@ -65,6 +70,7 @@ public static partial class PatientInfoProgram
         builder.Services.AddSingleton<DailyStatisticsRepository>();
         builder.Services.AddSingleton<DepartmentRepository>();
         builder.Services.AddSingleton<TreatmentOrderRepository>();
+        builder.Services.AddSingleton<ExaminationRepository>();
         builder.Services.AddSingleton<HisAccountRepository>();
         builder.Services.ConfigureHttpJsonOptions(o =>
         {
@@ -85,6 +91,7 @@ public static partial class PatientInfoProgram
         app.MapPost("/api/v1/daily-statistics", GetDailyStatisticsAsync);
         app.MapGet("/api/v1/departments", GetDepartmentsAsync);
         app.MapPost("/api/v1/treatment-orders/search", SearchTreatmentOrdersAsync);
+        app.MapPost("/api/v1/examinations/search", SearchExaminationsAsync);
         app.MapGet("/api/v1/his-accounts", GetHisAccountsAsync);
         app.MapPost("/api/v1/his-accounts/permissions", GetHisAccountPermissionsAsync);
         return app;
@@ -240,6 +247,51 @@ public static partial class PatientInfoProgram
         catch (SqlException ex)
         {
             logger.LogWarning("Lỗi CSDL khi tra y lệnh điều trị (mã lỗi SQL {Number}).", ex.Number);
+            return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>Số lượt tiếp nhận nhiều nhất hỏi một lần.</summary>
+    public const int MaxExaminations = 100;
+
+    public const int MaxEncounterNoLength = 50;
+
+    /// <summary>Việc này chạy định kỳ: quá thời gian này thì bỏ ngay, không để HIS phải làm thêm.</summary>
+    public static readonly TimeSpan ExaminationTimeout = TimeSpan.FromSeconds(5);
+
+    internal static async Task<IResult> SearchExaminationsAsync(
+        ExaminationSearchRequest? request,
+        ExaminationRepository repository,
+        IOptions<PatientInfoOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.HasExaminationQuery)
+        {
+            return Results.Problem(
+                "Chưa cấu hình truy vấn giờ khám (PatientInfo__ExaminationQuery).", statusCode: StatusCodes.Status501NotImplemented);
+        }
+
+        var numbers = (request?.EncounterNos ?? []).Select(n => n?.Trim()).OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (numbers.Count is 0 or > MaxExaminations || numbers.Exists(n => n.Length > MaxEncounterNoLength))
+        {
+            return Problem($"Nhập từ 1 đến {MaxExaminations} số tiếp nhận (mỗi số tối đa {MaxEncounterNoLength} ký tự).");
+        }
+
+        var logger = loggerFactory.CreateLogger("PatientInfo.Examinations");
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ExaminationTimeout);
+        try
+        {
+            var items = await repository.FindAsync(numbers, limit.Token).ConfigureAwait(false);
+
+            // Nhật ký không ghi số tiếp nhận hay tên bác sĩ.
+            logger.LogInformation("Hỏi giờ khám: {Asked} lượt, {Count} lượt đã khám", numbers.Count, items.Count);
+            return Results.Ok(new { items });
+        }
+        catch (Exception ex) when (ex is SqlException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Lỗi CSDL hoặc quá thời gian khi hỏi giờ khám (mã lỗi SQL {Number}).", (ex as SqlException)?.Number);
             return Results.Problem("Không truy vấn được CSDL bệnh viện.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

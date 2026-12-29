@@ -13,6 +13,7 @@ public sealed class User : Entity, IAuditableEntity
     public const int AvatarCodeMaxLength = 10;
     public const int TitleMaxLength = 100;
     public const int SmartCaUserIdMaxLength = 50;
+    public const int HisCodeMaxLength = 100;
     public const int PasswordHashMaxLength = 500;
 
     /// <summary>
@@ -62,6 +63,12 @@ public sealed class User : Entity, IAuditableEntity
 
     /// <summary>Định danh tài khoản VNPT SmartCA (thường là số CCCD). Không phải bí mật.</summary>
     public string? SmartCaUserId { get; private set; }
+
+    /// <summary>
+    /// Mã của người này trên HIS (quyết định 181), chữ thường, không trùng giữa hai tài khoản: để báo đúng bác sĩ khám. Chỉ để đối
+    /// chiếu, không dùng để đăng nhập.
+    /// </summary>
+    public string? HisCode { get; private set; }
 
     /// <summary>
     /// Đơn vị gửi mẫu của tài khoản (quyết định 118): chỉ tài khoản có vai trò Đơn vị gửi mẫu CLS (người ngoài bệnh viện); tài khoản chỉ
@@ -129,6 +136,10 @@ public sealed class User : Entity, IAuditableEntity
         Title = Clean(title);
         SmartCaUserId = Clean(smartCaUserId);
     }
+
+    public void SetHisCode(string? code) => HisCode = NormalizeHisCode(code);
+
+    public static string? NormalizeHisCode(string? code) => Clean(code)?.ToLowerInvariant();
 
     /// <summary>
     /// Đặt khoa chính và các khoa/phòng khác (quyết định 41). Khoa trùng khoa chính hay lặp lại thì bỏ qua; có khoa khác thì

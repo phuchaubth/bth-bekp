@@ -28,6 +28,9 @@ public interface IUserRepository
 
     Task<User?> GetByUserNameAsync(string normalizedUserName, CancellationToken cancellationToken);
 
+    /// <summary>Tài khoản chưa xóa có mã HIS này (đã chuẩn hóa), kèm vai trò; mỗi mã một tài khoản (quyết định 181).</summary>
+    Task<User?> GetByHisCodeAsync(string normalizedCode, CancellationToken cancellationToken);
+
     Task<bool> AnyInDepartmentAsync(Guid departmentId, CancellationToken cancellationToken);
 
     Task<bool> AnyAsync(CancellationToken cancellationToken);

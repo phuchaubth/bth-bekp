@@ -1624,6 +1624,9 @@ namespace Consent.Persistence.Migrations
                     b.Property<int>("EscalationStep")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ExaminationAlertId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4974,6 +4977,10 @@ namespace Consent.Persistence.Migrations
                         .HasColumnType("nvarchar(200)")
                         .UseCollation("Latin1_General_100_CI_AI");
 
+                    b.Property<string>("HisCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -5033,6 +5040,10 @@ namespace Consent.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("HisCode")
+                        .IsUnique()
+                        .HasFilter("[HisCode] IS NOT NULL AND [DeletedAtUtc] IS NULL");
 
                     b.HasIndex("SampleUnitId");
 
@@ -6133,6 +6144,52 @@ namespace Consent.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("NursingReportDepartments", (string)null);
+                });
+
+            modelBuilder.Entity("Consent.Domain.OutpatientAssessments.ExaminationAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DoctorCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DoctorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("DoctorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EncounterNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("EncounterNo")
+                        .IsUnique();
+
+                    b.ToTable("ExaminationAlerts", (string)null);
                 });
 
             modelBuilder.Entity("Consent.Domain.OutpatientAssessments.OutpatientAssessment", b =>

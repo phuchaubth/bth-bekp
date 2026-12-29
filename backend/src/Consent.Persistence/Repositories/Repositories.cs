@@ -23,6 +23,10 @@ internal sealed class UserRepository(ConsentDbContext db) : IUserRepository
             .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.UserName == normalizedUserName, cancellationToken);
 
+    public Task<User?> GetByHisCodeAsync(string normalizedCode, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().Include(u => u.Roles)
+            .FirstOrDefaultAsync(u => u.HisCode == normalizedCode && u.DeletedAtUtc == null, cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, string>> ListAvatarsAsync(CancellationToken cancellationToken) =>
         await db.Users.AsNoTracking()
             .Where(u => u.AvatarCode != null && u.DeletedAtUtc == null)

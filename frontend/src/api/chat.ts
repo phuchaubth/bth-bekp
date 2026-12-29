@@ -50,6 +50,8 @@ export interface ChatMessage {
   replyTo?: { sequence: number | null; senderName: string | null; text: string } | null
   /** Có khi phần mềm tự gửi tin này cho một kết quả nguy cấp (quyết định 156). */
   critical?: ChatCritical | null
+  /** Có khi phần mềm tự nhắc bác sĩ lập phiếu nhận định (quyết định 181). `done`: lượt đó đã có phiếu bác sĩ. */
+  examination?: { patientId: string; done: boolean } | null
 }
 
 export interface ChatCritical {

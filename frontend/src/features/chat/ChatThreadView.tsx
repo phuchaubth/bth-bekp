@@ -8,6 +8,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { ChatComposer } from './ChatComposer'
 import { chatDay, chatTime, readersOf, type ChatJump } from './chatHelpers'
 import { CriticalNote } from './CriticalNote'
+import { ExaminationNote } from './ExaminationNote'
 import { EscalationNote } from './EscalationNote'
 import { ForwardModal } from './ForwardModal'
 import { RevealedBy, RevealModal } from './RevealModal'
@@ -232,6 +233,7 @@ export function ChatThreadView({
                         )}
                         {m.text && <div>{m.text}</div>}
                         {m.critical && <CriticalNote critical={m.critical} onLeave={onLeave} />}
+                        {m.examination && <ExaminationNote examination={m.examination} onLeave={onLeave} />}
                       </>
                     )}
                   </div>
@@ -249,7 +251,7 @@ export function ChatThreadView({
                         Chuyển tiếp
                       </Button>
                     )}
-                    {mine && !m.recalled && !m.critical && (
+                    {mine && !m.recalled && !m.critical && !m.examination && (
                       <Popconfirm
                         title="Thu hồi tin nhắn này?"
                         description="Nội dung và hình bị xóa hẳn, không lấy lại được."

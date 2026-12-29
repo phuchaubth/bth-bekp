@@ -3,6 +3,7 @@ using Consent.Domain.Authorization;
 using Consent.Domain.Chat;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Identity;
+using Consent.Domain.OutpatientAssessments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
@@ -78,6 +79,22 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
                 cancellationToken).ConfigureAwait(false);
         }
     }
+
+    public async Task<IReadOnlyDictionary<Guid, ChatExaminationDto>> ListExaminationsAsync(
+        IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken) =>
+        alertIds.Count == 0
+            ? new Dictionary<Guid, ChatExaminationDto>()
+            : await db.ExaminationAlerts.AsNoTracking()
+                .Where(a => alertIds.Contains(a.Id))
+                .Select(a => new
+                {
+                    a.Id,
+                    a.PatientId,
+                    Done = db.OutpatientAssessments.Any(d =>
+                        d.PatientId == a.PatientId && d.EncounterNo == a.EncounterNo && d.Kind == OutpatientAssessmentKind.Doctor),
+                })
+                .ToDictionaryAsync(a => a.Id, a => new ChatExaminationDto(a.PatientId, a.Done), cancellationToken)
+                .ConfigureAwait(false);
 
     public async Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(
         IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken)
@@ -269,7 +286,7 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             db.ChatMessages.Add(ChatMessage.Create(
                 conversationId, sequence, senderId, draft.ClientId, draft.Text, picture?.Id, draft.IsPriority, draft.IsForwarded,
                 draft.Original is null ? null : nowUtc + ChatImageOriginal.KeepFor, nowUtc,
-                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId, draft.CriticalNotificationId));
+                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId, draft.CriticalNotificationId, draft.ExaminationAlertId));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await MarkReadAsync(conversationId, senderId, sequence, ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -316,7 +333,9 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
         var messages = await db.ChatMessages.AsNoTracking()
             .Where(m => m.SentAtUtc > fromUtc && m.SentAtUtc <= toUtc && m.IsPriority && m.RecalledAtUtc == null
                 // Tin kết quả nguy cấp có bước chuyển và nhắc riêng (quyết định 156).
-                && m.CriticalNotificationId == null)
+                && m.CriticalNotificationId == null
+                // Nhắc bác sĩ lập phiếu nhận định chỉ báo một lần (quyết định 181).
+                && m.ExaminationAlertId == null)
             .Select(m => new { m.ConversationId, m.Sequence, m.SenderId })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -340,7 +359,8 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
         DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
         await db.ChatMessages.AsNoTracking()
             .Where(m => m.SentAtUtc > fromUtc && m.SentAtUtc <= toUtc && m.IsPriority && m.RecalledAtUtc == null
-                && m.EscalatedFromId == null && m.CriticalNotificationId == null && m.EscalationStep < ChatMessage.LastEscalationStep
+                && m.EscalatedFromId == null && m.CriticalNotificationId == null && m.ExaminationAlertId == null
+                && m.EscalationStep < ChatMessage.LastEscalationStep
                 && db.ChatConversations.Any(c => c.Id == m.ConversationId && c.Kind == ChatConversationKind.Direct))
             .Join(
                 db.ChatMembers, m => m.ConversationId, r => r.ConversationId, (m, r) => new { Message = m, Recipient = r })

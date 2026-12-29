@@ -65,13 +65,14 @@ public sealed class UserAdminService(
                     : $"Tên đăng nhập \"{userName}\" đã tồn tại."));
         }
 
-        if (await ValidateReferencesAsync(request, cancellationToken).ConfigureAwait(false) is { } referenceError)
+        if (await ValidateReferencesAsync(request, null, cancellationToken).ConfigureAwait(false) is { } referenceError)
         {
             return Result<UserDetailDto>.Failure(referenceError);
         }
 
         var user = User.Create(userName, request.FullName, clock.UtcNow);
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
+        user.SetHisCode(request.HisCode);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
         user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
@@ -96,7 +97,7 @@ public sealed class UserAdminService(
             return Result<UserDetailDto>.Failure(NotFound);
         }
 
-        if (await ValidateReferencesAsync(request, cancellationToken).ConfigureAwait(false) is { } referenceError)
+        if (await ValidateReferencesAsync(request, user.Id, cancellationToken).ConfigureAwait(false) is { } referenceError)
         {
             return Result<UserDetailDto>.Failure(referenceError);
         }
@@ -110,6 +111,7 @@ public sealed class UserAdminService(
         }
 
         user.UpdateProfile(request.FullName, request.Email, request.PhoneNumber, request.Title, request.SmartCaUserId);
+        user.SetHisCode(request.HisCode);
         user.SetDepartments(request.DepartmentId, request.AdditionalDepartmentIds ?? []);
         user.SetSampleUnit(request.SampleUnitId);
         user.SetRoles(request.RoleIds);
@@ -225,8 +227,14 @@ public sealed class UserAdminService(
     private async Task<User?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await users.GetByIdAsync(id, cancellationToken).ConfigureAwait(false) is { IsDeleted: false } user ? user : null;
 
-    private async Task<Error?> ValidateReferencesAsync(IUserProfileRequest request, CancellationToken cancellationToken)
+    private async Task<Error?> ValidateReferencesAsync(IUserProfileRequest request, Guid? userId, CancellationToken cancellationToken)
     {
+        if (User.NormalizeHisCode(request.HisCode) is { } hisCode
+            && await users.GetByHisCodeAsync(hisCode, cancellationToken).ConfigureAwait(false) is { } owner && owner.Id != userId)
+        {
+            return Error.ValidationField("hisCode", $"Mã HIS này đã gán cho tài khoản \"{owner.UserName}\".");
+        }
+
         if (request.DepartmentId is { } departmentId)
         {
             var department = await departments.GetByIdAsync(departmentId, cancellationToken).ConfigureAwait(false);
@@ -382,6 +390,7 @@ public sealed class UserAdminService(
                 .Select(id => new DepartmentRefDto(id, departmentById[id].Name))
                 .OrderBy(d => d.Name, VietnameseComparer.Instance)],
             user.SampleUnitId,
-            sampleUnit?.Name);
+            sampleUnit?.Name,
+            user.HisCode);
     }
 }

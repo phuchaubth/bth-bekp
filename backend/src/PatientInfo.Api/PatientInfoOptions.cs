@@ -63,6 +63,14 @@ public sealed partial class PatientInfoOptions
     /// </summary>
     public string? TreatmentOrderQuery { get; set; }
 
+    /// <summary>
+    /// Tùy chọn (quyết định 181): câu SELECT trả về giờ bắt đầu khám và bác sĩ khám của <b>một</b> lượt tiếp nhận, tham số
+    /// <c>@EncounterNo</c>. Tên cột kết quả: StartedAt (giờ bắt đầu khám, giờ bệnh viện), DoctorCode (mã HIS của bác sĩ, đúng mã khai ở tài khoản BTH-DOP),
+    /// DoctorName (có thể bỏ). Đổi tham số về đúng kiểu của cột (<c>= CAST(@EncounterNo AS varchar(50))</c>) để HIS dùng được chỉ mục.
+    /// Để trống thì API không có chức năng này.
+    /// </summary>
+    public string? ExaminationQuery { get; set; }
+
     /// <summary>Độ dài tối đa của tên tài khoản HIS.</summary>
     public const int MaxHisAccountNameLength = 100;
 
@@ -157,6 +165,13 @@ public sealed partial class PatientInfoOptions
             && query.Contains("@PatientCode", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@From", StringComparison.OrdinalIgnoreCase)
             && query.Contains("@To", StringComparison.OrdinalIgnoreCase));
+
+    public bool HasExaminationQuery => !string.IsNullOrWhiteSpace(ExaminationQuery);
+
+    /// <summary>Câu truy vấn giờ khám (nếu đặt): một câu SELECT dùng @EncounterNo.</summary>
+    public bool HasValidExaminationQuery =>
+        !HasExaminationQuery
+        || (IsSingleSelect(ExaminationQuery, out var query) && query.Contains("@EncounterNo", StringComparison.OrdinalIgnoreCase));
 
     public bool HasDepartmentQuery => !string.IsNullOrWhiteSpace(DepartmentQuery);
 

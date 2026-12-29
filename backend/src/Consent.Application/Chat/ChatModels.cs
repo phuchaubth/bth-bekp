@@ -46,7 +46,8 @@ public sealed record ChatConversationDto(
 /// <param name="RevealUntilUtc">Có khi còn mở được phần che của hình (nhập lại mật khẩu).</param>
 public sealed record ChatMessageDto(
     Guid Id, long Sequence, Guid SenderId, string SenderName, string? Text, Guid? ImageId, DateTimeOffset SentAtUtc, bool Recalled,
-    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo, ChatCriticalDto? Critical);
+    bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo, ChatCriticalDto? Critical,
+    ChatExaminationDto? Examination = null);
 
 /// <summary>Lần báo kết quả nguy cấp của một tin tự gửi (quyết định 156) đang tới đâu, lấy từ hồ sơ lúc xem.</summary>
 public enum ChatCriticalState
@@ -138,6 +139,9 @@ public sealed record AddChatMembersRequest(IReadOnlyList<Guid>? MemberIds);
 
 public sealed record MarkChatReadRequest(long Sequence);
 
+/// <param name="Done">Lượt này đã có phiếu nhận định của bác sĩ.</param>
+public sealed record ChatExaminationDto(Guid PatientId, bool Done);
+
 public sealed record ChatIdDto(Guid Id);
 
 public sealed record ChatImageFile(byte[] Content, string ContentType);
@@ -150,7 +154,8 @@ public sealed record ChatAppended(long Sequence, bool Duplicate);
 
 /// <summary>Nội dung cần ghi thành một tin.</summary>
 public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null,
-    Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null, Guid? CriticalNotificationId = null);
+    Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null, Guid? CriticalNotificationId = null,
+    Guid? ExaminationAlertId = null);
 
 public sealed record ChatTextRow(Guid Id, long Sequence, Guid SenderId, DateTimeOffset SentAtUtc, string Text);
 
@@ -177,6 +182,9 @@ public interface IChatRepository
 
     /// <summary>Trạng thái các lần báo kết quả nguy cấp, theo mã lần báo.</summary>
     Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken);
+
+    /// <summary>Người bệnh của các tin nhắc bác sĩ lập phiếu nhận định (quyết định 181), theo mã lần nhắc.</summary>
+    Task<IReadOnlyDictionary<Guid, ChatExaminationDto>> ListExaminationsAsync(IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken);
 
     /// <summary>Các tin mới nhất người này được xem, tin cũ trước.</summary>
     Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(Guid conversationId, long fromSequence, int take, CancellationToken cancellationToken);

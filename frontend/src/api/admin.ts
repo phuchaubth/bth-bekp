@@ -93,6 +93,8 @@ export interface UserDetail {
   /** Khoa/phòng khác (quyết định 41). */
   additionalDepartments: { id: string; name: string }[]
   smartCaUserId: string | null
+  /** Mã trên HIS (quyết định 181). */
+  hisCode?: string | null
   roles: { id: string; code: string; name: string }[]
   isActive: boolean
   isLockedOut: boolean
@@ -123,6 +125,8 @@ export interface UserProfileInput {
   /** Khoa/phòng khác (quyết định 41); gửi danh sách đầy đủ, rỗng là không có. */
   additionalDepartmentIds?: string[]
   smartCaUserId?: string | null
+  /** Mã của người này trên HIS, không trùng tài khoản khác (quyết định 181). */
+  hisCode?: string | null
   roleIds: string[]
   /** Đơn vị gửi mẫu: bắt buộc với tài khoản có vai trò Đơn vị gửi mẫu CLS, tài khoản khác để trống (quyết định 118). */
   sampleUnitId?: string | null

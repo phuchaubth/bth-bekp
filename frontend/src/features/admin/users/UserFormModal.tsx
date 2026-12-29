@@ -56,6 +56,7 @@ export function UserFormModal({ userId, onClose }: Props) {
         sampleUnitId: isSampleUnit ? (values.sampleUnitId ?? null) : null,
         // Chưa tích hợp SmartCA thì ô bị ẩn: giữ nguyên giá trị đã lưu (nếu có), không xóa mất.
         smartCaUserId: smartCa ? values.smartCaUserId || null : (detail.data?.smartCaUserId ?? null),
+        hisCode: values.hisCode?.trim() || null,
         roleIds: values.roleIds,
       }
       return isEdit
@@ -98,6 +99,7 @@ export function UserFormModal({ userId, onClose }: Props) {
         departmentId: detail.data.departmentId,
         additionalDepartmentIds: (detail.data.additionalDepartments ?? []).map((d) => d.id),
         smartCaUserId: detail.data.smartCaUserId,
+        hisCode: detail.data.hisCode,
         roleIds: detail.data.roles.map((r) => r.id),
         sampleUnitId: detail.data.sampleUnitId,
       }
@@ -264,6 +266,11 @@ export function UserFormModal({ userId, onClose }: Props) {
                 rules={[{ pattern: /^\+?[0-9 .-]{8,20}$/, message: 'Số điện thoại không hợp lệ.' }]}
               >
                 <Input inputMode="tel" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item label="Mã HIS" name="hisCode" extra="Mã của người này trên HIS, để báo đúng bác sĩ khám. Không dùng để đăng nhập.">
+                <Input maxLength={100} autoComplete="off" />
               </Form.Item>
             </Col>
             {smartCa && (

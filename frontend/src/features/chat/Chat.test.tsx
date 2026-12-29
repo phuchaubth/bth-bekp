@@ -667,6 +667,35 @@ describe('Kết quả nguy cấp trong Trao đổi nội bộ (quyết định 1
   })
 })
 
+describe('Nhắc bác sĩ lập phiếu nhận định (quyết định 181)', () => {
+  const reminder = (sequence: number, done: boolean) =>
+    msg(sequence, { senderId: 'u-bacsi', priority: true, text: `Tin tự động ${sequence}`, examination: { patientId: 'p-1', done } })
+
+  it('bác sĩ bấm Lập phiếu nhận định thì tới trang lập phiếu bác sĩ của người bệnh đó; đã có phiếu thì chỉ ghi chú', async () => {
+    mockApi(
+      routes({
+        'POST /api/v1/auth/refresh': session({ permissions: [Permissions.AssessmentsRecordDoctor] }),
+        [`GET ${T}`]: thread([reminder(1, true), reminder(2, false)]),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(await screen.findByText('Đã có phiếu nhận định của bác sĩ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Lập phiếu nhận định' }))
+    expect(await screen.findByRole('heading', { name: /bác sĩ/i })).toBeInTheDocument()
+  })
+
+  it('người không lập được phiếu bác sĩ thì không có nút', async () => {
+    mockApi(routes({ [`GET ${T}`]: thread([reminder(1, false)]) }))
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(await screen.findByText('Tin tự động 1')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lập phiếu nhận định' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Hình đại diện trong Trao đổi nội bộ (quyết định 157)', () => {
   it('đã chọn thì hiện hình, chưa chọn hoặc mã lạ thì chữ viết tắt', async () => {
     const group = conversation({ id: 'c-1', kind: 'Group', title: 'Nhóm thử', other: null })

@@ -209,11 +209,12 @@ describe('Người dùng', () => {
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(within(dialog).getByLabelText('Họ tên')).toHaveValue('Bác sĩ Demo'))
     expect(within(dialog).queryByLabelText('Mã tài khoản SmartCA')).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Mã HIS'), ' BS-GL-01 ')
 
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
 
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
-    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ fullName: 'Bác sĩ Demo', smartCaUserId: 'SMARTCA0001' })
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ fullName: 'Bác sĩ Demo', smartCaUserId: 'SMARTCA0001', hisCode: 'BS-GL-01' })
   })
 
   // Quyết định 41: một tài khoản thuộc nhiều khoa.

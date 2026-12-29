@@ -25,6 +25,7 @@ public sealed class SettingsController(
     FestiveThemeService festiveThemes,
     FormInheritanceService formInheritance,
     SigningTimeSettingsService signingTimeSettings,
+    Consent.Application.OutpatientAssessments.ExaminationAlertSettingsService examinationAlerts,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
 {
@@ -99,6 +100,18 @@ public sealed class SettingsController(
     public async Task<IActionResult> UpdateSigningTimes(
         UpdateSigningTimeSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await signingTimeSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181): tham số, lần hỏi HIS gần nhất, bác sĩ chưa khai mã HIS.</summary>
+    [HttpGet("examination-alerts")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<Consent.Application.OutpatientAssessments.ExaminationAlertSettingsDto> GetExaminationAlerts(CancellationToken cancellationToken) =>
+        examinationAlerts.GetAsync(cancellationToken);
+
+    [HttpPut("examination-alerts")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateExaminationAlerts(
+        Consent.Application.OutpatientAssessments.UpdateExaminationAlertSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await examinationAlerts.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Gắn phiếu với lượt tiếp nhận HIS khi ký hoàn tất (quyết định 25): đang bật hay tắt, bật được không.</summary>
     [HttpGet("encounters")]
