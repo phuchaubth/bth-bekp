@@ -124,6 +124,8 @@ export const Permissions = {
   SamplesReceive: 'samples.receive',
   /** Bộ phận nhận mẫu: danh mục đơn vị gửi mẫu, hạn nhận mẫu; thu hồi phiếu của mọi đơn vị; hủy nhận mẫu ghi nhầm. */
   SamplesManage: 'samples.manage',
+  /** Đề xuất thời gian ký trên phiếu đang chờ mình ký (quyết định 176); máy chủ trả `canPropose` theo quyền này. */
+  SigningTimePropose: 'signingtime.propose',
   /** Trưởng khoa duyệt thời gian ký do nhân viên khoa mình đề xuất (quyết định 176). */
   SigningTimeApproveDepartment: 'signingtime.approve_department',
   /** Phòng KHTH duyệt thời gian ký sau Trưởng khoa. */

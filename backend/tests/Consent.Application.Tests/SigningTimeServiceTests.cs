@@ -22,7 +22,7 @@ public sealed class SigningTimeServiceTests
     /// <summary>Đăng nhập lại đúng tài khoản đã có (người đề xuất quay lại ký).</summary>
     private static void LogInAgain(ConsentScenario s, User user, Department department, string role)
     {
-        s.LogInAs(department, role, Permissions.AssessmentsRecord);
+        s.LogInAs(department, role, Permissions.AssessmentsRecord, Permissions.SigningTimePropose);
         (s.Ctx.CurrentUser.UserId, s.Ctx.CurrentUser.UserName) = (user.Id, user.UserName);
     }
 
@@ -43,7 +43,7 @@ public sealed class SigningTimeServiceTests
     private static async Task<(ConsentScenario S, Guid FormId, User Staff, DateTimeOffset SignedAt)> WaitingForm()
     {
         var s = ConsentScenario.Create();
-        var staff = s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var staff = s.LogInAs(s.Kkb, SystemRoles.Receptionist, Permissions.SigningTimePropose);
         var form = (await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), Ct)).Value;
         await s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), ConsentSignerKind.Patient, null), Ct);
         Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
@@ -105,11 +105,26 @@ public sealed class SigningTimeServiceTests
         Assert.Equal(s.Ctx.Clock.UtcNow, done.Value.CompletedAtUtc);
         var printed = s.Ctx.Pdf.Last!.HospitalConfirmation!;
         Assert.Equal(proposed, printed.ConfirmedAt);
-        Assert.True(printed.IsApprovedTime);
         var request = Assert.Single(s.Ctx.Store.SigningTimeRequests);
         Assert.Equal((SigningTimeStatus.Used, (DateTimeOffset?)s.Ctx.Clock.UtcNow), (request.Status, request.UsedAtUtc));
         Assert.Contains(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.ConsentFormCompleted && a.Details!.Contains("approvedAtUtc", StringComparison.Ordinal));
         Assert.Equal(2, s.Ctx.Store.AuditLogs.Count(a => a.Action == AuditActions.SigningTimeApproved));
+    }
+
+    [Fact]
+    public async Task Khong_co_quyen_de_xuat_thi_khong_gui_duoc_nhung_van_ky_binh_thuong()
+    {
+        var (s, formId, _, signedAt) = await WaitingForm();
+        s.Ctx.CurrentUser.Permissions.Remove(Permissions.SigningTimePropose);
+        var service = s.Ctx.CreateSigningTimeService();
+
+        var seen = await service.GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct);
+        var created = await service.CreateAsync(new(SigningTimeSubject.ConsentForm, formId, signedAt.AddMinutes(10), Reason), Ct);
+
+        Assert.False(seen.Value.CanPropose);
+        Assert.Equal("signing_times.propose_forbidden", created.Error!.Code);
+        Assert.Empty(s.Ctx.Store.SigningTimeRequests);
+        Assert.True((await Complete(s, formId)).IsSuccess);
     }
 
     [Fact]
@@ -120,7 +135,7 @@ public sealed class SigningTimeServiceTests
         var done = await Complete(s, formId);
 
         Assert.Null(done.Value.Signatures.Single(x => x.Role == ConsentSignerRole.Hospital).ApprovedAtUtc);
-        Assert.False(s.Ctx.Pdf.Last!.HospitalConfirmation!.IsApprovedTime);
+        Assert.Equal(s.Ctx.Clock.UtcNow, s.Ctx.Pdf.Last!.HospitalConfirmation!.ConfirmedAt);
         Assert.DoesNotContain("approvedAtUtc", s.Ctx.Store.AuditLogs.Single(a => a.Action == AuditActions.ConsentFormCompleted).Details!, StringComparison.Ordinal);
     }
 
@@ -148,10 +163,10 @@ public sealed class SigningTimeServiceTests
     {
         var (s, formId, _, signedAt) = await WaitingForm();
 
-        s.LogInAs(s.Kkb, SystemRoles.Nurse);
+        s.LogInAs(s.Kkb, SystemRoles.Nurse, Permissions.SigningTimePropose);
         var view = await s.Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct);
         var wrongRole = await s.Ctx.CreateSigningTimeService().CreateAsync(new(SigningTimeSubject.ConsentForm, formId, signedAt, Reason), Ct);
-        s.LogInAs(s.Noi, SystemRoles.Receptionist);
+        s.LogInAs(s.Noi, SystemRoles.Receptionist, Permissions.SigningTimePropose);
         var otherDepartment = await s.Ctx.CreateSigningTimeService().CreateAsync(new(SigningTimeSubject.ConsentForm, formId, signedAt, Reason), Ct);
 
         Assert.False(view.Value.CanPropose);
@@ -190,7 +205,7 @@ public sealed class SigningTimeServiceTests
 
         async Task<Shared.Result<SigningTimeDto>> NoPermission()
         {
-            s.LogInAs(s.Kkb, SystemRoles.Nurse);
+            s.LogInAs(s.Kkb, SystemRoles.Nurse, Permissions.SigningTimePropose);
             return await s.Ctx.CreateSigningTimeService().DecideAsync(created.Id, new(true, null), Ct);
         }
     }
@@ -242,7 +257,7 @@ public sealed class SigningTimeServiceTests
     {
         var (s, formId, _, signedAt) = await WaitingForm();
         var created = await Propose(s, formId, signedAt);
-        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist, Permissions.SigningTimePropose);
         Assert.True((await Complete(s, formId)).IsSuccess);
 
         LogInHead(s);
@@ -257,7 +272,7 @@ public sealed class SigningTimeServiceTests
     {
         var s = ConsentScenario.Create();
         var template = s.AddHospitalTemplate("CK-01", ConsentScenario.WithConsultantStep);
-        var staff = s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var staff = s.LogInAs(s.Kkb, SystemRoles.Receptionist, Permissions.SigningTimePropose);
         var form = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), Ct)).Value;
         await s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), ConsentSignerKind.Patient, null), Ct);
         Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
@@ -269,7 +284,7 @@ public sealed class SigningTimeServiceTests
         await ApproveBoth(s, created.Id);
         LogInAgain(s, staff, s.Kkb, SystemRoles.Receptionist);
         var confirmed = await s.Signing.ConfirmStepAsync(form.Id, new("consultant", SignaturePng), Ct);
-        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist, Permissions.SigningTimePropose);
         var view = await s.Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.ConsentForm, form.Id, Ct);
         await Complete(s, form.Id);
 
@@ -277,14 +292,14 @@ public sealed class SigningTimeServiceTests
         Assert.Equal("Người tư vấn (Consultant)", created.StepLabel);
         Assert.Equal(signedAt.AddMinutes(20), view.Value.EarliestAtUtc);
         var step = Assert.Single(s.Ctx.Pdf.Last!.StepConfirmations!)!;
-        Assert.Equal((signedAt.AddMinutes(20), true), (step.ConfirmedAt, step.IsApprovedTime));
+        Assert.Equal(signedAt.AddMinutes(20), step.ConfirmedAt);
     }
 
     [Fact]
     public async Task Phieu_nhan_dinh_ky_voi_gio_duyet_mo_lai_thi_bo_gio_cu()
     {
         var s = ConsentScenario.Create();
-        var nurse = s.LogInAs(s.Kkb, SystemRoles.Nurse, Permissions.AssessmentsRecord);
+        var nurse = s.LogInAs(s.Kkb, SystemRoles.Nurse, Permissions.AssessmentsRecord, Permissions.SigningTimePropose);
         var service = s.Ctx.CreateOutpatientAssessmentService();
         var created = await service.CreateAsync(new(s.Patient.Id, null, null, null, null), Ct);
         Assert.True(created.IsSuccess, created.Error?.Message);
@@ -315,7 +330,7 @@ public sealed class SigningTimeServiceTests
         Assert.True("signing_times.pending" == waiting.Error!.Code, string.Join(",", waiting.Error.FieldErrors?.Keys ?? []));
         Assert.True(done.IsSuccess, done.Error?.Message);
         Assert.Equal((createdAt.AddMinutes(15), createdAt.AddHours(2)), (done.Value.ApprovedSigningAtUtc!.Value, done.Value.CompletedAtUtc!.Value));
-        Assert.Equal((createdAt.AddMinutes(15), true), (printed.HospitalConfirmation!.ConfirmedAt, printed.HospitalConfirmation.IsApprovedTime));
+        Assert.Equal(createdAt.AddMinutes(15), printed.HospitalConfirmation!.ConfirmedAt);
         Assert.Null(reopened.Value.ApprovedSigningAtUtc);
         Assert.Contains("proposedAt", tooEarly.Error!.FieldErrors!.Keys);
         Assert.Equal(OutpatientAssessmentStatus.Completed, resigned.Value.Status);

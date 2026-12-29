@@ -205,7 +205,7 @@ Quyền mới có hiệu lực khi access token được làm mới (tối đa 1
 | Mẫu phiếu | `templates.read`, `templates.manage` |
 | Phiếu đăng ký khám bệnh ngoại trú (tên cũ *Phiếu đồng thuận*) | `consents.read`, `consents.create`, `consents.sign`, `consents.revoke`, `kiosk.use` (dùng màn hình kiosk, quyết định 24) |
 | Báo cáo và xuất dữ liệu | `reports.read`, `exports.run`, `exports.sensitive` |
-| Thời gian ký (quyết định 176) | `signingtime.approve_department` (mặc định Trưởng khoa), `signingtime.approve_planning` (mặc định Phòng KHTH) |
+| Thời gian ký (quyết định 176) | `signingtime.propose` (đề xuất; mặc định chỉ `ADMIN`), `signingtime.approve_department` (mặc định Trưởng khoa), `signingtime.approve_planning` (mặc định Phòng KHTH) |
 | Phạm vi dữ liệu | `scope.all_departments` (xem dữ liệu mọi khoa) |
 | Nội kiểm đường huyết (quyết định 57) | `qc.record` (khoa ghi kết quả, gửi sổ tháng), `qc.review` (Khoa HSH xem xét, xác nhận sổ), `qc.manage` (khai báo máy đo, lô của khoa mình; có thêm `qc.review` hoặc `scope.all_departments` thì mọi khoa, quyết định 138), `qc.monitor` (quyết định 59: xem dashboard nội kiểm mọi khoa, chỉ xem; không vai trò mặc định nào ngoài Quản trị hệ thống có sẵn) |
 
@@ -1509,7 +1509,7 @@ Lỗi `422`: `his_accounts.disabled` (không đọc HIS qua API), `his_accounts.
 | POST | `/{id}/decide` | `{ approve, reason }`: duyệt hoặc không duyệt (bắt buộc lý do) bước đang chờ |
 | POST | `/{id}/withdraw` | Người đề xuất rút |
 
-Quyền duyệt: `signingtime.approve_department` (Trưởng khoa, bước 1), `signingtime.approve_planning` (Phòng KHTH, bước 2). Trạng thái: `PendingDepartment` → `PendingPlanning` → `Approved` → `Used`; hoặc `Rejected`, `Closed`. Lỗi: `400` giờ ngoài khoảng cho phép hoặc thiếu lý do; `403` `signing_times.forbidden`, `own_request`, `same_approver`; `409` `already_open`, `not_pending`, `subject_changed`, `not_your_turn`. Khi ký phiếu: `409 signing_times.pending` (đang chờ duyệt), `signing_times.outdated` (giờ đã duyệt không còn hợp lệ). Chữ ký có thêm `approvedAtUtc`, phiếu nhận định có thêm `approvedSigningAtUtc`; `signedAtUtc`, `completedAtUtc` luôn là giờ thực tế. Audit: `SigningTimes.Requested`, `Approved`, `Rejected`, `Closed`.
+Quyền đề xuất: `signingtime.propose` (thiếu quyền: `canPropose` = false, POST trả `403 signing_times.propose_forbidden`). Quyền duyệt: `signingtime.approve_department` (Trưởng khoa, bước 1), `signingtime.approve_planning` (Phòng KHTH, bước 2). Trạng thái: `PendingDepartment` → `PendingPlanning` → `Approved` → `Used`; hoặc `Rejected`, `Closed`. Lỗi: `400` giờ ngoài khoảng cho phép hoặc thiếu lý do; `403` `signing_times.forbidden`, `own_request`, `same_approver`; `409` `already_open`, `not_pending`, `subject_changed`, `not_your_turn`. Khi ký phiếu: `409 signing_times.pending` (đang chờ duyệt), `signing_times.outdated` (giờ đã duyệt không còn hợp lệ). Chữ ký có thêm `approvedAtUtc`, phiếu nhận định có thêm `approvedSigningAtUtc`; `signedAtUtc`, `completedAtUtc` luôn là giờ thực tế. Audit: `SigningTimes.Requested`, `Approved`, `Rejected`, `Closed`.
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

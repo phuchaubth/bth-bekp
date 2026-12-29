@@ -477,12 +477,12 @@ Người nhận bấm **Mở phần che**, nhập **mật khẩu đăng nhập c
 
 Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp dụng cho phần ký của nhân viên trên phiếu đăng ký khám bệnh, các phiếu người bệnh ký khác và phiếu nhận định ban đầu. Người bệnh luôn ký theo giờ thực tế. Không bắt buộc: không đề xuất thì ký bình thường, phiếu ghi giờ thực tế.
 
-**Người ký:**
+**Người ký** (tài khoản có quyền *Đề xuất thời gian ký*; không có quyền thì không thấy nút, báo quản trị khi cần):
 
 1. Mở phiếu đang chờ mình ký, bấm nút **⋯** (Thao tác khác) cạnh nút ký → **Đề xuất thời gian ký**.
 2. Chọn thời gian và ghi lý do, bấm **Gửi đề xuất**. Thời gian phải từ lúc lập phiếu (hoặc lúc người bệnh ký, bước trước ký, phiếu được mở lại) đến hiện tại.
 3. Trong lúc chờ duyệt thì chưa ký được. Muốn ký ngay theo giờ thực tế thì bấm **Rút đề xuất**.
-4. Duyệt đủ hai bước thì ký như thường lệ. Phiếu in ghi giờ được duyệt kèm chữ *(giờ được duyệt)*.
+4. Duyệt đủ hai bước thì ký như thường lệ. Phiếu in ghi giờ được duyệt; giờ ký thực tế xem trong phần mềm.
 
 **Người duyệt** (menu **Ngoại trú → Duyệt thời gian ký**):
 

@@ -16,7 +16,7 @@ using Consent.Shared;
 namespace Consent.Application.SigningTimes;
 
 /// <summary>
-/// Đề xuất thời gian ký (quyết định 176): nhân viên đang đến lượt ký một phiếu đề xuất giờ ký kèm lý do; Trưởng khoa của khoa/phòng trên
+/// Đề xuất thời gian ký (quyết định 176): nhân viên có quyền <see cref="Permissions.SigningTimePropose"/> đang đến lượt ký một phiếu đề xuất giờ ký kèm lý do; Trưởng khoa của khoa/phòng trên
 /// phiếu (<see cref="Permissions.SigningTimeApproveDepartment"/>) rồi Phòng KHTH (<see cref="Permissions.SigningTimeApprovePlanning"/>)
 /// duyệt; sau đó người đề xuất ký thì phiếu ghi giờ được duyệt (<see cref="ApprovedSigningTimes"/>). Người duyệt chỉ thấy số phiếu, loại
 /// phiếu, không thấy thông tin người bệnh. Đề xuất, duyệt, không duyệt, rút đều ghi nhật ký.
@@ -51,6 +51,11 @@ public sealed class SigningTimeService(
 
     private static readonly Error NoApprovePermission = Error.Forbidden(
         "signing_times.forbidden", "Tài khoản không có quyền duyệt thời gian ký.");
+
+    private static readonly Error NoProposePermission = Error.Forbidden(
+        "signing_times.propose_forbidden", "Tài khoản không có quyền đề xuất thời gian ký.");
+
+    private bool Proposes => currentUser.HasPermission(Permissions.SigningTimePropose);
 
     private bool ApprovesDepartment => currentUser.HasPermission(Permissions.SigningTimeApproveDepartment);
 
@@ -89,7 +94,7 @@ public sealed class SigningTimeService(
 
         var dtos = await ToDtosAsync(items, cancellationToken).ConfigureAwait(false);
         return new SubjectSigningTimesDto(
-            located.Value is not null && open is null,
+            Proposes && located.Value is not null && open is null,
             located.Value?.EarliestAtUtc,
             open is null ? null : dtos.First(d => d.Id == open.Id),
             dtos);
@@ -98,6 +103,11 @@ public sealed class SigningTimeService(
     public async Task<Result<SigningTimeDto>> CreateAsync(CreateSigningTimeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (!Proposes)
+        {
+            return NoProposePermission;
+        }
+
         var located = await LocateAsync(request.Subject, request.SubjectId, cancellationToken).ConfigureAwait(false);
         if (located.IsFailure)
         {

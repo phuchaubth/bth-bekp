@@ -580,10 +580,6 @@ internal sealed partial class MigraDocConsentPdfRenderer
             Text(date, $" {Part("dd", "....")} tháng ", "(month)");
             Text(date, $" {Part("MM", "....")} năm ", "(year)");
             date.AddText($" {Part("yyyy", "20....")}");
-            if (signed is { IsApprovedTime: true })
-            {
-                date.AddText(" (giờ được duyệt)");
-            }
 
             var cell = table.AddRow().Cells[1];
             Centered(cell, IsDoctor ? "Bác sĩ thực hiện " : "Điều dưỡng thực hiện ", IsDoctor ? "(Physician in charge)" : "(Nurse in charge)", bold: true);

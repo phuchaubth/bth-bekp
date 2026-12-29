@@ -543,9 +543,6 @@ public sealed class OutpatientAssessmentService(
         var confirmation = assessment is { IsCompleted: true, CompletedByName: { } name, CompletedAtUtc: { } completedAt }
             ? new ConsentPdfConfirmation(
                 name, assessment.CompletedByTitle, (assessment.ApprovedSigningAtUtc ?? completedAt).ToOffset(ConsentFormService.VietnamOffset), assessment.SignaturePng)
-            {
-                IsApprovedTime = assessment.ApprovedSigningAtUtc is not null,
-            }
             : null;
         return new ConsentPdfDocument(
             await settings.ResolveHospitalAsync(cancellationToken).ConfigureAwait(false),

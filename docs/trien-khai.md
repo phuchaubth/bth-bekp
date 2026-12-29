@@ -2126,7 +2126,8 @@ Có migration `AddPatientDeactivation`: thêm hai cột cho phép trống ở b�
 ### 5.79. Đề xuất thời gian ký, menu Ngoại trú (quyết định 176)
 
 - **Migration `AddSigningTimeRequests`:** thêm bảng `SigningTimeRequests`, hai cột cho phép trống (`ConsentSignatures.ApprovedAtUtc`, `OutpatientAssessments.ApprovedSigningAtUtc`), cấp quyền `signingtime.approve_department` cho vai trò hệ thống **Trưởng khoa** và `signingtime.approve_planning` cho **Phòng KHTH (lịch trực)**. Vai trò bệnh viện tự tạo: cấp ở **Quản trị → Vai trò và quyền**, nhóm *Thời gian ký*. Người dùng đăng xuất rồi đăng nhập lại để thấy menu.
-- Phiếu in ghi giờ được duyệt kèm chữ *(giờ được duyệt)*; giờ thực tế lưu trong phần mềm. **Trước khi dùng ở PROD, Phòng Pháp chế cần đồng ý cách ghi này.**
+- **Quyền đề xuất** `signingtime.propose` (*Đề xuất thời gian ký trên phiếu đang chờ mình ký*) **không tự cấp cho vai trò nào** ngoài Quản trị hệ thống: bệnh viện chọn vai trò được dùng ở **Quản trị → Vai trò và quyền**, nhóm *Thời gian ký*. Chưa cấp thì nhân viên không thấy nút.
+- Phiếu in chỉ ghi giờ được duyệt, không có chữ phân biệt với giờ ký thực tế; giờ thực tế, lý do, người duyệt xem trong phần mềm. **Trước khi dùng ở PROD, Phòng Pháp chế cần đồng ý cách ghi này.**
 - Menu **Phiếu đồng thuận** đổi thành **Ngoại trú**, có thêm **Nhận định ban đầu**. Đường dẫn trang không đổi.
 - **Quay về bản trước:** không cần gỡ migration; phiếu ký với giờ được duyệt sẽ in lại theo giờ thực tế (PDF đã ký của phiếu người bệnh ký giữ nguyên).
 - **Kiểm tra sau khi cài:** nhân viên đề xuất giờ trên một phiếu giả lập; Trưởng khoa rồi Phòng KHTH duyệt; nhân viên ký; xem PDF.

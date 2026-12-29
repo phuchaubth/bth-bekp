@@ -7,7 +7,7 @@ namespace Consent.Api.Controllers;
 
 /// <summary>
 /// Đề xuất thời gian ký của nhân viên (quyết định 176): đề xuất trên phiếu đang chờ mình ký, Trưởng khoa rồi Phòng KHTH duyệt. Quyền
-/// (<c>signingtime.approve_department</c>, <c>signingtime.approve_planning</c>), phạm vi khoa và lượt ký do nghiệp vụ kiểm tra.
+/// (<c>signingtime.propose</c>, <c>signingtime.approve_department</c>, <c>signingtime.approve_planning</c>), phạm vi khoa và lượt ký do nghiệp vụ kiểm tra.
 /// </summary>
 [ApiController]
 [Route("api/v1/signing-times")]

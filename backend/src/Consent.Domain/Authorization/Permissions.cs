@@ -59,6 +59,9 @@ public static class Permissions
     /// <summary>Xem, in phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (toàn viện khi có <see cref="ScopeAllDepartments"/>).</summary>
     public const string AssessmentsRead = "assessments.read";
 
+    /// <summary>Đề xuất thời gian ký trên phiếu đang chờ mình ký (quyết định 176); bệnh viện cấp cho vai trò cần dùng, mặc định chỉ ADMIN.</summary>
+    public const string SigningTimePropose = "signingtime.propose";
+
     /// <summary>Trưởng khoa: duyệt bước một thời gian ký do nhân viên đề xuất trên phiếu của khoa/phòng mình (quyết định 176).</summary>
     public const string SigningTimeApproveDepartment = "signingtime.approve_department";
 
@@ -352,6 +355,7 @@ public static class PermissionCatalog
         new(Permissions.AssessmentsRecord, "Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
         new(Permissions.AssessmentsRecordDoctor, "Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ", AssessmentGroup),
         new(Permissions.AssessmentsRead, "Xem, in phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
+        new(Permissions.SigningTimePropose, "Đề xuất thời gian ký trên phiếu đang chờ mình ký", SigningTimeGroup),
         new(Permissions.SigningTimeApproveDepartment, "Trưởng khoa: duyệt thời gian ký trên phiếu của khoa/phòng mình", SigningTimeGroup),
         new(Permissions.SigningTimeApprovePlanning, "Phòng KHTH: duyệt thời gian ký trên phiếu của mọi khoa/phòng", SigningTimeGroup),
         new(Permissions.ScopeAllDepartments, "Xem dữ liệu toàn viện", ScopeGroup),

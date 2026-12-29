@@ -456,10 +456,7 @@ public sealed class ConsentSigningService(
         var now = clock.UtcNow;
         var approvedAt = approved.Value?.ProposedAtUtc;
         var confirmation = new ConsentPdfConfirmation(
-            user.FullName, user.Title, (approvedAt ?? now).ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png)
-        {
-            IsApprovedTime = approvedAt is not null,
-        };
+            user.FullName, user.Title, (approvedAt ?? now).ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png);
         var document = await formService.BuildPdfDocumentAsync(form, confirmation, cancellationToken).ConfigureAwait(false);
         var pdf = pdfRenderer.Render(document with { Encounter = encounter ?? document.Encounter });
         var sha256 = ConsentFormService.Sha256(pdf);

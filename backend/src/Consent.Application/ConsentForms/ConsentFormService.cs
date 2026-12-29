@@ -581,9 +581,6 @@ public sealed class ConsentFormService(
         var steps = definition.Signatures?.Steps is { Count: > 0 } stepDefinitions
             ? stepDefinitions.Select(step => form.StepSignatures.FirstOrDefault(s => s.StepKey == step.Key) is { } done
                 ? new ConsentPdfConfirmation(done.SignerName, done.SignerTitle, done.RecordedAtUtc.ToOffset(VietnamOffset), done.ImagePng)
-                {
-                    IsApprovedTime = done.ApprovedAtUtc is not null,
-                }
                 : null).ToList()
             : null;
 

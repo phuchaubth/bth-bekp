@@ -422,6 +422,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
     private async Task<(string CompletedFormNo, string Logo)> SeedTrialDataAsync()
     {
         var admin = await _client.LoginAsAdministratorAsync();
+        await ExecuteAsync(
+            "INSERT INTO RolePermissions (RoleId, PermissionCode) SELECT Id, 'signingtime.propose' FROM Roles WHERE Code = 'NURSE'");
         var nurse = await LoginDemoAsync("dieuduong.demo");
         var head = await LoginDemoAsync("truongkhoa.demo");
         var reception = await LoginDemoAsync("tiepdon.demo");

@@ -48,6 +48,15 @@ public sealed class SigningTimesApiTests(SqlServerFixture sql) : IAsyncLifetime
         var body = new { subject = "Assessment", subjectId, proposedAt = form.GetProperty("createdAtUtc").GetString(), reason = "Quên ký do đông người bệnh" };
 
         await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Get, Base, nurse);
+        // Quyền đề xuất không tự cấp cho vai trò nào: quản trị cấp rồi đăng nhập lại mới đề xuất được.
+        await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Post, Base, nurse, body);
+        Assert.False((await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Base}/subject/Assessment/{subjectId}", nurse)).GetProperty("canPropose").GetBoolean());
+        var role = (await SendAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/v1/roles", admin))
+            .EnumerateArray().Single(r => r.GetProperty("code").GetString() == "NURSE");
+        string[] permissions = [.. role.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!), "signingtime.propose"];
+        await SendAsync(HttpStatusCode.OK, HttpMethod.Put, $"/api/v1/roles/{role.GetProperty("id").GetString()}/permissions", admin, new { permissions });
+        nurse = await LoginAsync("dieuduong.demo");
+
         var created = await SendAsync(HttpStatusCode.OK, HttpMethod.Post, Base, nurse, body);
         var id = created.GetProperty("id").GetString();
         await SendAsync(HttpStatusCode.Conflict, HttpMethod.Post, Base, nurse, body);
