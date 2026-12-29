@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 169,
+    icon: '📝',
+    title: 'Phiếu nhận định ban đầu: bớt mục phải nhập',
+    items: [
+      'Nhu cầu giáo dục sức khỏe (phòng ngừa té ngã, chăm sóc vết thương) chọn sẵn “Không cần thiết”; có hướng dẫn thì đổi thành “Cần thiết”.',
+      'Trạng thái tinh thần đáp ứng phù hợp: không bắt buộc ghi rõ.',
+    ],
+  },
+  {
     id: 168,
     icon: '💉',
     title: 'Báo cáo điều dưỡng: mẫu riêng cho Thủ thuật',

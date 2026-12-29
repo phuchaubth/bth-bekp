@@ -259,8 +259,8 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
           <Alert
             type="info"
             showIcon
-            title="Các câu Có/Không được chọn sẵn “Không”"
-            description="Hỏi người bệnh từng câu, câu nào có thì đổi thành “Có”. Riêng câu Trạng thái tinh thần phải tự chọn."
+            title="Các câu Có/Không được chọn sẵn “Không”, giáo dục sức khỏe chọn sẵn “Không cần thiết”"
+            description="Hỏi người bệnh từng câu, câu nào có thì đổi thành “Có”, cần hướng dẫn thì đổi thành “Cần thiết”. Riêng câu Trạng thái tinh thần phải tự chọn."
           />
         )}
         {draft && assessment.reopenedAtUtc && (

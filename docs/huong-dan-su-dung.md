@@ -4296,7 +4296,7 @@ Khi lập phiếu mới, nếu người bệnh đã có **phiếu nhận định
 
 Các mục sau **không** kế thừa, phải nhận định lại mỗi lần: nguy cơ té ngã, sàng lọc bệnh truyền nhiễm, lý do đến khám, tình trạng tâm thần, đau, cân nặng hiện tại, sàng lọc dinh dưỡng, giáo dục sức khỏe.
 
-**Câu Có/Không chọn sẵn "Không".** Phiếu lập mới chọn sẵn **Không** ở mọi câu Có/Không (té ngã, bệnh truyền nhiễm, dị ứng, trở ngại chăm sóc, đau, dinh dưỡng); câu có dữ liệu kế thừa thì theo phiếu lần trước. **Vẫn phải hỏi người bệnh từng câu**, câu nào có thì đổi thành **Có**. Riêng câu **Trạng thái tinh thần: đáp ứng phù hợp** để trống vì chọn *Không* ở đó nghĩa là đáp ứng không phù hợp. Phiếu nháp lập trước khi cập nhật giữ nguyên như cũ.
+**Câu Có/Không chọn sẵn "Không".** Phiếu lập mới chọn sẵn **Không** ở mọi câu Có/Không (té ngã, bệnh truyền nhiễm, dị ứng, trở ngại chăm sóc, đau, dinh dưỡng); câu có dữ liệu kế thừa thì theo phiếu lần trước. **Vẫn phải hỏi người bệnh từng câu**, câu nào có thì đổi thành **Có**. Hai câu **Nhu cầu giáo dục sức khỏe** (phòng ngừa té ngã, chăm sóc vết thương) chọn sẵn **Không cần thiết** (quyết định 169): đã hướng dẫn người bệnh, hoặc người bệnh có nguy cơ té ngã, thì đổi thành **Cần thiết**. Riêng câu **Trạng thái tinh thần: đáp ứng phù hợp** để trống vì chọn *Không* ở đó nghĩa là đáp ứng không phù hợp. Phiếu nháp lập trước khi cập nhật giữ nguyên như cũ.
 
 ![Phiếu nháp có thông báo các mục đã điền sẵn theo phiếu lần trước](huong-dan-su-dung/ndnt-03-ke-thua.png)
 
@@ -4304,10 +4304,10 @@ Các mục sau **không** kế thừa, phải nhận định lại mỗi lần: 
 
 ### 19.4. Nhập nội dung phiếu
 
-- Mục có dấu sao đỏ là bắt buộc. Chọn **Có** ở một câu thì ô **Ghi rõ** hiện ra và cũng bắt buộc.
+- Mục có dấu sao đỏ là bắt buộc. Chọn **Có** ở một câu thì ô **Ghi rõ** hiện ra và cũng bắt buộc; riêng câu **Trạng thái tinh thần: đáp ứng phù hợp** không bắt buộc ghi rõ.
 - **Sàng lọc bệnh truyền nhiễm**: trả lời **Có** ở câu 1 thì phải chọn hướng xử trí (chuyển phòng khám sàng lọc, hoặc mang khẩu trang và tiếp tục khám).
 - **Đau**: chọn **Có** thì nhập thời điểm bắt đầu, vị trí, điểm đau và thang điểm đã dùng.
-- **Dinh dưỡng**: nhập chiều cao (cm), cân nặng (kg); phần mềm **tự tính BMI**. Nhập cân nặng 3 tháng trước (nếu có) thì phần mềm tự tính **% sụt cân** = (cân nặng 3 tháng trước − cân nặng hiện tại) × 100 / cân nặng hiện tại, và tự chọn mức điểm BMI, điểm sụt cân (ô tự chọn bị khóa, có dòng *Tự chọn theo …*). Không có cân nặng 3 tháng trước thì bạn tự chọn mức sụt cân theo lời kể của người bệnh.
+- **Dinh dưỡng**: nhập chiều cao (cm), cân nặng (kg); phần mềm **tự tính BMI**. Nhập cân nặng 3 tháng trước (nếu có) thì phần mềm tự tính **% sụt cân** = (cân nặng 3 tháng trước − cân nặng hiện tại) × 100 / cân nặng hiện tại, và tự chọn mức điểm BMI, điểm sụt cân (ô tự chọn bị khóa, có dòng *Tự chọn theo …*). Cân nặng 3 tháng trước **không bắt buộc**; không có thì bạn tự chọn mức sụt cân theo lời kể của người bệnh.
 - **Đối tượng sàng lọc dinh dưỡng**: phần mềm **tự xếp** theo số tháng từ tháng sinh đến tháng lập phiếu (không xét ngày): dưới **192 tháng** (16 tuổi) là **Bệnh nhi**, còn lại là **Người lớn**. Bạn không phải chọn; dưới câu này có ghi số tháng tuổi. Xếp sai thì kiểm tra lại **ngày sinh** trong hồ sơ người bệnh. Quản trị đổi được số tháng ở *Cấu hình hệ thống* (mục 8.5). Người lớn trả lời 3 câu và có **tổng điểm**; bệnh nhi trả lời 4 câu PNST và có **số yếu tố nguy cơ**. Phiếu chỉ hiện và in phần của nhóm đó; các phần khác in như nhau.
 - Bấm **Lưu nháp** bất cứ lúc nào; phiếu nháp mở lại nhập tiếp được. Bấm **Xem trước PDF** để xem phiếu sẽ in ra thế nào (bản nháp có dòng ghi chú "bản xem trước").
 

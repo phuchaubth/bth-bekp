@@ -167,6 +167,7 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         Assert.False(next.GetProperty("data").TryGetProperty("weight", out _));
         Assert.Equal("no", next.GetProperty("data").GetProperty("fallUnsteady").GetString());
         Assert.False(next.GetProperty("data").TryGetProperty("mentalStatusAppropriate", out _));
+        Assert.Equal("notNeeded", next.GetProperty("data").GetProperty("nurseEduWound").GetString());
         Assert.Equal(done.GetProperty("number").GetString(), next.GetProperty("inherited").GetProperty("number").GetString());
 
         // Danh sách lượt cho biết lượt nào đã có phiếu; danh sách phiếu tìm theo số phiếu.

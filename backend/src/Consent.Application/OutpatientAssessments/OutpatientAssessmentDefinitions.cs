@@ -84,15 +84,19 @@ public static class OutpatientAssessmentDefinitions
     /// </summary>
     public const string MentalStatusKey = "mentalStatusAppropriate";
 
-    /// <summary>Phiếu mới chọn sẵn "Không" ở các câu Có/Không (quyết định 146), trừ <see cref="MentalStatusKey"/>.</summary>
+    /// <summary>
+    /// Phiếu mới chọn sẵn "Không" ở các câu Có/Không (quyết định 146), trừ <see cref="MentalStatusKey"/>, và "Không cần thiết" ở các câu
+    /// nhu cầu giáo dục sức khỏe (quyết định 169).
+    /// </summary>
     public static void ApplyNoDefaults(TemplateDefinition definition, JsonObject target)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(target);
         foreach (var block in definition.InputBlocks.Where(b => b.Type == BlockTypes.Choice && b.Key != MentalStatusKey))
         {
-            if (block.Options is { Count: 2 } options && options.Any(o => o.Value == "yes")
-                && options.FirstOrDefault(o => o.Value is "no" or "none") is { } no)
+            if (block.Options is { Count: 2 } options
+                && options.FirstOrDefault(o => o.Value is "no" or "none" or "notNeeded") is { } no
+                && (no.Value == "notNeeded" || options.Any(o => o.Value == "yes")))
             {
                 target[block.Key!] = no.Value;
             }

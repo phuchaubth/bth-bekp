@@ -216,16 +216,42 @@ public sealed class OutpatientAssessmentServiceTests
 
         Assert.Equal("none", detail.Data["allergies"]!.GetValue<string>());
         // "Không" ở câu này nghĩa là đáp ứng không phù hợp; các câu khác không phải Có/Không.
-        foreach (var key in new[] { "mentalStatusAppropriate", "visitReason", "livingStatus", "nurseEduFall", "adultWeightLossScore" })
+        foreach (var key in new[] { "mentalStatusAppropriate", "visitReason", "livingStatus", "adultWeightLossScore" })
         {
             Assert.Null(detail.Data[key]);
         }
+
+        // Nhu cầu giáo dục sức khỏe chọn sẵn "Không cần thiết" (quyết định 169).
+        Assert.Equal("notNeeded", detail.Data["nurseEduFall"]!.GetValue<string>());
+        Assert.Equal("notNeeded", detail.Data["nurseEduWound"]!.GetValue<string>());
 
         // Điều dưỡng đổi thành "Có" rồi lưu thì giữ "Có".
         var data = detail.Data.DeepClone().AsObject();
         data["currentPain"] = "yes";
         var saved = await scene.Service.SaveAsync(detail.Id, new(data), Ct);
         Assert.Equal("yes", saved.Value.Data["currentPain"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// Quyết định 169: đáp ứng phù hợp "Có" không bắt buộc ghi rõ, cân nặng 3 tháng trước không bắt buộc; tỷ lệ % sụt cân của người lớn
+    /// vẫn phải chọn vì tính vào tổng điểm dinh dưỡng.
+    /// </summary>
+    [Fact]
+    public void Ghi_ro_trang_thai_tinh_than_va_can_nang_3_thang_truoc_khong_bat_buoc()
+    {
+        void NoOptional(JsonObject d)
+        {
+            d["mentalStatusAppropriate"] = "yes";
+            d.Remove("mentalStatusDetail");
+            d.Remove("weight3MonthsAgo");
+        }
+
+        var evaluation = FormDataEvaluator.Evaluate(OutpatientAssessmentDefinitions.Current, CompleteAdult(NoOptional));
+        Assert.Empty(evaluation.Errors);
+
+        var noLossLevel = FormDataEvaluator.Evaluate(
+            OutpatientAssessmentDefinitions.Current, CompleteAdult(d => { NoOptional(d); d.Remove("adultWeightLossScore"); }));
+        Assert.Equal(["adultWeightLossScore"], noLossLevel.Errors.Keys);
     }
 
     [Fact]
@@ -775,10 +801,10 @@ public sealed class OutpatientAssessmentServiceTests
         Assert.Equal("no", next.Data["barrierLanguage"]!.GetValue<string>());
         Assert.Equal("withFamily", next.Data["livingStatus"]!.GetValue<string>());
         Assert.Equal("160", next.Data["height"]!.GetValue<string>());
-        // Phải nhận định lại mỗi lần: té ngã, lây nhiễm, lý do khám, tinh thần, đau, cân nặng, giáo dục sức khỏe.
+        // Phải nhận định lại mỗi lần: té ngã, lây nhiễm, lý do khám, tinh thần, đau, cân nặng.
         foreach (var key in new[]
                  {
-                     "visitReason", "mentalStatusAppropriate", "painLocation", "weight", "weight3MonthsAgo", "nurseEduFall",
+                     "visitReason", "mentalStatusAppropriate", "painLocation", "weight", "weight3MonthsAgo",
                  })
         {
             Assert.Null(next.Data[key]);
@@ -787,6 +813,8 @@ public sealed class OutpatientAssessmentServiceTests
         // Câu Có/Không không kế thừa: lần trước "Có" thì lần này vẫn chọn sẵn "Không".
         Assert.Equal("no", next.Data["fallUnsteady"]!.GetValue<string>());
         Assert.Equal("no", next.Data["currentPain"]!.GetValue<string>());
+        // Giáo dục sức khỏe cũng không kế thừa: lần trước "Cần thiết" thì lần này chọn sẵn "Không cần thiết".
+        Assert.Equal("notNeeded", next.Data["nurseEduFall"]!.GetValue<string>());
 
         Assert.NotNull(next.Inherited);
         Assert.Equal(previous.Number, next.Inherited!.Number);

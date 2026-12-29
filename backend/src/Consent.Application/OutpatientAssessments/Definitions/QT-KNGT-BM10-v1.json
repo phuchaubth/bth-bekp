@@ -296,7 +296,6 @@
           "type": "text",
           "key": "mentalStatusDetail",
           "label": "Ghi rõ (Specify)",
-          "required": true,
           "maxLength": 500,
           "visibleWhen": {
             "field": "mentalStatusAppropriate",
