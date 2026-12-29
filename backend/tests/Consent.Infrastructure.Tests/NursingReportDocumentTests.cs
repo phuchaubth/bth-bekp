@@ -92,6 +92,24 @@ public sealed class NursingReportDocumentTests
             .Select(c => string.Join("\n", table.Rows[r].Cells[c].Elements.Cast<Mdom.DocumentObject>().OfType<Mdom.Paragraph>().Select(TextOf)))
             .ToArray())];
 
+    /// <summary>Quyết định 167: báo cáo mới chỉ in ba dòng chiết tách; báo cáo cũ có số ở dòng gộp thì in thêm dòng đó.</summary>
+    [Fact]
+    public void Report_PrintsTheMergedApheresisRow_OnlyWhenAnOldReportHasIt()
+    {
+        static List<string[]> Figures(NursingReportPdfDocument report) =>
+            Rows(Body(MigraDocNursingReportPdfRenderer.BuildReport(report)).OfType<Mdom.Tables.Table>().ElementAt(1));
+
+        var current = Figures(Report());
+        Assert.DoesNotContain(current, r => r[0] == "NB chiết tách (BC, HT,...)");
+        var first = current.FindIndex(r => r[0] == "NB chiết tách BC");
+        Assert.Equal(["NB chiết tách TBG", "NB chiết tách TB Lympho"], current.Skip(first + 1).Take(2).Select(r => r[0]));
+        var marrow = current.FindIndex(r => r[0] == "Sinh thiết tủy");
+        Assert.Equal(["Sinh thiết hạch", "Sinh thiết da"], current.Skip(marrow + 1).Take(2).Select(r => r[0]));
+
+        var old = Report() with { Figures = NursingReportFigures.Parse("""{"values":{"apheresis":6},"checks":{},"form":4}""") };
+        Assert.Contains(["NB chiết tách (BC, HT,...)", "6"], Figures(old));
+    }
+
     [Fact]
     public void Report_FollowsThePaperForm()
     {
@@ -105,7 +123,7 @@ public sealed class NursingReportDocumentTests
             Paragraphs(document).Take(3));
 
         var figures = Rows(tables[1]);
-        Assert.Equal(1 + 4 + 1 + 8 + 1 + 30 + 1 + 1 + 4 + 1 + 13, figures.Count);
+        Assert.Equal(1 + 4 + 1 + 8 + 1 + 34 + 1 + 1 + 4 + 1 + 13, figures.Count);
         Assert.Equal(["I. NHÂN SỰ", ""], figures[0]);
         Assert.Equal(["Điều dưỡng", "18"], figures[1]);
         Assert.Equal(["KTV", ""], figures[2]);
@@ -239,7 +257,7 @@ public sealed class NursingReportDocumentTests
         // Góc phải vẫn ghi "Khoa Lâm sàng" như bản giấy của khoa.
         Assert.Equal("Khoa Lâm sàng", Rows(tables[0])[0][1]);
         var figures = Rows(tables[1]);
-        Assert.Equal(1 + 4 + 1 + 8 + 1 + 32 + 1 + 1 + 4 + 1 + 13, figures.Count);
+        Assert.Equal(1 + 4 + 1 + 8 + 1 + 36 + 1 + 1 + 4 + 1 + 13, figures.Count);
         var total = figures.FindIndex(r => r[0] == "NB còn sau 16h00:");
         Assert.Equal(
             [
@@ -328,7 +346,8 @@ public sealed class NursingReportDocumentTests
 
         Assert.Equal([["NỘI DUNG", "SỐ LIỆU"], ["TSNB đến khám", "686"]], Rows(tables[2]));
         Assert.Equal(["Tủy xương", "3"], Rows(tables[3])[1]);
-        Assert.Equal(10, Rows(tables[3]).Count);
+        Assert.Equal(12, Rows(tables[3]).Count);
+        Assert.Equal([["Sinh thiết hạch", "0"], ["Sinh thiết da", "0"]], Rows(tables[3]).Skip(3).Take(2));
         Assert.Equal(["TS MRI", ""], Rows(tables[4])[^1]);
         Assert.Equal(["NỘI DUNG", "PHẦN BÁO CÁO"], Rows(tables[5])[0]);
         Assert.Equal(["Vấn đề chuyên môn", "Ổn"], Rows(tables[5])[1]);

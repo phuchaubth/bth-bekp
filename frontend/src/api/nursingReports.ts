@@ -39,6 +39,8 @@ export interface NursingReportItem {
    * này (máy chủ cũng tự cộng khi lưu), người báo cáo gõ số khác thì giữ số đã gõ.
    */
   sumOf?: string[] | null
+  /** Dòng cũ đã thay bằng dòng khác (quyết định 167): chỉ hiện khi báo cáo đã lưu có số ở dòng này. */
+  legacy?: boolean
 }
 
 /** Khóa bảng theo khoa của mẫu Khám bệnh, cũng là tên ô số của từng khoa trong `wards`. */

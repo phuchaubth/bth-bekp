@@ -273,7 +273,7 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
                 title.Cells[0].MergeRight = 1;
             }
 
-            foreach (var item in block.Items)
+            foreach (var item in block.Items.Where(i => !i.Legacy || figures.Value(i.Key) is not null))
             {
                 var row = table.AddRow();
                 row.Cells[0].AddParagraph(item.Label);

@@ -8,6 +8,7 @@ namespace Consent.Application.NursingReports;
 /// (<see cref="NursingReportForm.FormVersion"/>); báo cáo lưu bằng mẫu cũ hơn để trống dòng này trên bảng tổng hợp, không ghi 0.
 /// <paramref name="Formula"/>: dòng khoa không nhập, máy chủ tính khi lưu (quyết định 46). <paramref name="SumOf"/>: dòng tổng
 /// của các dòng con này (quyết định 131): để trống thì máy chủ cộng các dòng con khi lưu, khoa nhập số thì giữ số khoa nhập.
+/// <paramref name="Legacy"/>: dòng cũ đã thay bằng dòng khác (quyết định 167): chỉ hiện và in khi báo cáo đã lưu có số ở dòng này.
 /// </summary>
 public sealed record NursingReportItem(
     string Key,
@@ -15,7 +16,8 @@ public sealed record NursingReportItem(
     bool CarryOver = false,
     int Since = 1,
     NursingReportFormula? Formula = null,
-    IReadOnlyList<string>? SumOf = null);
+    IReadOnlyList<string>? SumOf = null,
+    bool Legacy = false);
 
 /// <summary>
 /// Công thức của một dòng tính tự động (quyết định 46): <paramref name="Base"/> cộng các dòng <paramref name="Add"/>, trừ các
@@ -156,9 +158,10 @@ public static class NursingReportForm
     /// <summary>
     /// Phiên bản mẫu báo cáo khoa, ghi kèm số liệu khi lưu (<see cref="NursingReportFigures.Version"/>). 1: mẫu ban đầu (quyết
     /// định 31, 38); 2: thêm số người bệnh người nước ngoài và số ca chuyển khoa (quyết định 44); 3: thêm số NB ngày hôm trước,
-    /// số NB hiện tại tính theo công thức (quyết định 46); 4: thêm số NB bao phòng (quyết định 54).
+    /// số NB hiện tại tính theo công thức (quyết định 46); 4: thêm số NB bao phòng (quyết định 54); 5: tách dòng chiết tách thành
+    /// BC, TBG, TB Lympho, thêm sinh thiết hạch và sinh thiết da (quyết định 167).
     /// </summary>
-    public const int FormVersion = 4;
+    public const int FormVersion = 5;
 
     /// <summary>Cột cuối bảng A: người gửi báo cáo của khoa (quyết định 44).</summary>
     public const string ReporterHeader = "Người báo cáo";
@@ -206,7 +209,11 @@ public static class NursingReportForm
             new("syringePump", "NB sử dụng bơm tiêm tự động"),
             new("pressureUlcer", "NB bị loét do tỳ đè"),
             new("cvcCare", "Chăm sóc ống sonde TMTW"),
-            new("apheresis", "NB chiết tách (BC, HT,...)"),
+            // Dòng gộp trước quyết định 167: báo cáo cũ còn số thì vẫn hiện, không tự chia được sang ba dòng mới.
+            new("apheresis", "NB chiết tách (BC, HT,...)", Legacy: true),
+            new("apheresisWbc", "NB chiết tách BC", Since: 5),
+            new("apheresisStemCell", "NB chiết tách TBG", Since: 5),
+            new("apheresisLymphocyte", "NB chiết tách TB Lympho", Since: 5),
             new("phlebotomy", "Rút máu đa hồng cầu"),
             new("injections", "Số NB tiêm thuốc"),
             new("after16h", "NB còn sau 16h00"),
@@ -218,6 +225,8 @@ public static class NursingReportForm
             new("cvcDressing", "NB thay băng ống sonde TMTW"),
             new("boneMarrow", "Tủy xương"),
             new("marrowBiopsy", "Sinh thiết tủy"),
+            new("lymphNodeBiopsy", "Sinh thiết hạch", Since: 5),
+            new("skinBiopsy", "Sinh thiết da", Since: 5),
             new("lumbarPuncture", "DNT"),
             new("hickman", "Đặt sonde Hickman"),
             new("btdd", "Đặt sonde BTDD"),
@@ -310,12 +319,14 @@ public static class NursingReportForm
 
     /// <summary>
     /// Mục C (số liệu PTTT): tổng các dòng tương ứng của báo cáo khoa. Không có "Chọc dịch màng bụng" (bệnh viện chọn giữ
-    /// đúng bản giấy).
+    /// đúng bản giấy). Có sinh thiết hạch, sinh thiết da như báo cáo khoa (quyết định 167).
     /// </summary>
     public static IReadOnlyList<NursingSummaryLine> ProcedureLines { get; } =
     [
         new("boneMarrow", "Tủy xương"),
         new("marrowBiopsy", "Sinh thiết tủy"),
+        new("lymphNodeBiopsy", "Sinh thiết hạch"),
+        new("skinBiopsy", "Sinh thiết da"),
         new("lumbarPuncture", "DNT"),
         new("hickman", "Đặt sonde Hickman"),
         new("btdd", "Đặt sonde BTDD"),

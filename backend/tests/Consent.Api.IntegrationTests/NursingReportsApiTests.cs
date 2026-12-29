@@ -121,7 +121,7 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
             await using var figures = new SqlCommand("SELECT FiguresJson FROM NursingDailyReports WHERE Id = @id", connection);
             figures.Parameters.AddWithValue("@id", Guid.Parse(id));
             using var json = JsonDocument.Parse((string)(await figures.ExecuteScalarAsync())!);
-            Assert.Equal(4, json.RootElement.GetProperty("form").GetInt32());
+            Assert.Equal(5, json.RootElement.GetProperty("form").GetInt32());
             Assert.Equal(3, json.RootElement.GetProperty("values").GetProperty("privateRoomPatients").GetInt32());
         }
 

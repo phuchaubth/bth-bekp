@@ -1860,6 +1860,8 @@ Mỗi khoa lập một **Báo cáo công tác điều dưỡng** mỗi ngày the
 Lưu ý:
 
 - **Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu riêng** (quyết định 131): xem **Mẫu riêng của Khoa Khám bệnh và Khoa Điều trị ban ngày** ở cuối mục này. Các khoa khác dùng mẫu như các bước trên.
+- Mục **III** có ba dòng chiết tách riêng: **NB chiết tách BC**, **NB chiết tách TBG**, **NB chiết tách TB Lympho**; sau **Sinh thiết tủy** có **Sinh thiết hạch** và **Sinh thiết da** (quyết định 167). Báo cáo lưu trước đó có số ở dòng gộp *NB chiết tách (BC, HT,...)* vẫn hiện và in dòng đó; báo cáo nháp hoặc bị trả lại thì chuyển số sang ba dòng mới rồi xóa trắng dòng gộp.
+- Khoa, bộ phận không có người bệnh nằm lại (ví dụ làm thủ thuật): ô **Số NB ngày hôm trước** nhập **0** để gửi được báo cáo.
 - Cần sửa báo cáo đã gửi: đề nghị Phòng Điều dưỡng **trả lại khoa** (mục 9.3). Khi được trả lại, trang báo cáo hiện khung ghi ai trả lại và lý do. Sửa rồi bấm **Gửi báo cáo** lại.
 - Dưới báo cáo có thẻ **Số liệu HIS khoa nhập khi HIS lỗi**. Chỉ nhập khi HIS lỗi (mục 9.5).
 - Trang báo **Khoa chưa có trong danh sách khoa báo cáo điều dưỡng**: liên hệ Phòng Điều dưỡng để được thêm vào danh sách (mục 9.4). Trong lúc chờ, bạn chỉ xem được, không lưu được.
@@ -1902,7 +1904,7 @@ Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không cò
    - Cột **Bao phòng** (ngay sau cột Người nước ngoài) lấy từ dòng **Số NB bao phòng** ở mục VI của báo cáo khoa. Báo cáo gửi trước khi có dòng này thì cột để trống (không ghi 0); cần đủ số thì trả lại khoa (mục 9.3) để khoa nhập thêm rồi gửi lại.
    - Cột **Số NB ngày hôm trước** đứng trước **Số NB hiện tại**. Số NB hiện tại = Số NB ngày hôm trước + Nhập khoa từ PK + Nhập khoa do CK − Xuất viện − Chuyển khoa; khoa không nhập, phần mềm tính khi khoa lưu báo cáo (mục 9.1). Báo cáo gửi trước khi có cách tính này để trống cột Số NB ngày hôm trước và giữ Số NB hiện tại khoa đã nhập.
    - Cột cuối **Người báo cáo** là người gửi báo cáo của khoa.
-5. **Mục C** cộng số liệu thủ thuật các khoa đã gửi. **Mục B**, **mục D** và cột **NB PK chờ nhập viện** là số liệu HIS (mục 9.5).
+5. **Mục C** cộng số liệu thủ thuật các khoa đã gửi, có **Sinh thiết hạch**, **Sinh thiết da** (quyết định 167; ngày cũ chưa có hai dòng này thì để trống). **Mục B**, **mục D** và cột **NB PK chờ nhập viện** là số liệu HIS (mục 9.5).
 6. Dưới mỗi mục B, C, D, E, F có dòng **Người báo cáo**, ghi họ tên kèm tên viết tắt của khoa:
    - Mục B, D: người của khoa đã nhập tay số liệu HIS, hoặc người đã bấm **Lấy số liệu HIS** (ghi *lấy từ HIS*).
    - Mục C, E, F: người gửi báo cáo của các khoa có số thủ thuật (mục C), báo **Không ổn** (mục E), có phần nhập thêm (mục F). Không khoa nào có thì ghi *Các khoa đã gửi báo cáo (cột Người báo cáo, mục A)*.

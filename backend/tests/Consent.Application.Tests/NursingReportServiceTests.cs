@@ -976,7 +976,7 @@ public sealed class NursingReportServiceTests
         // Ghi kèm phiên bản mẫu; số liệu lưu trước khi có phiên bản là phiên bản 1.
         Assert.Equal(1, figures.Version);
         Assert.Equal(
-            """{"values":{"currentPatients":3,"nurses":1},"checks":{"security":"issue"},"form":4}""",
+            """{"values":{"currentPatients":3,"nurses":1},"checks":{"security":"issue"},"form":5}""",
             new NursingReportFigures(
                 new Dictionary<string, int> { ["nurses"] = 1, ["currentPatients"] = 3 },
                 new Dictionary<string, string> { ["security"] = "issue" }).ToJson());
@@ -1041,7 +1041,7 @@ public sealed class NursingReportServiceTests
         var yesterday = Today.AddDays(-1);
         var sent = await SubmitAsync(_surgery, surgeryNurse, new() { ["previousDayPatients"] = 20, ["privateRoomPatients"] = 3 }, date: yesterday);
         Assert.Equal(3, sent.Values["privateRoomPatients"]);
-        Assert.Equal(4, NursingReportFigures.Parse(Assert.Single(_ctx.Store.NursingReports).FiguresJson).Version);
+        Assert.Equal(5, NursingReportFigures.Parse(Assert.Single(_ctx.Store.NursingReports).FiguresJson).Version);
         var today = (await _ctx.CreateNursingReportService().GetAsync(_surgery.Id, Today, CancellationToken.None)).Value;
         Assert.Equal(20, today.Values["previousDayPatients"]);
         Assert.DoesNotContain("privateRoomPatients", today.Values.Keys);
@@ -1208,6 +1208,42 @@ public sealed class NursingReportServiceTests
         Assert.Equal(((int?)44, (int?)63), (summary.Totals["previousDayPatients"], summary.Totals["currentPatients"]));
     }
 
+    /// <summary>Quyết định 167: tách dòng chiết tách, thêm sinh thiết hạch và sinh thiết da; báo cáo cũ không mất số.</summary>
+    [Fact]
+    public async Task NewProcedureRows_AreSummed_AndOldReportsKeepTheMergedApheresisRow()
+    {
+        var old = NursingDailyReport.Create(
+            _surgery.Id, Today, """{"values":{"apheresis":6,"boneMarrow":2,"currentPatients":20},"checks":{},"form":4}""", null, _nurse.Id, _ctx.Clock.UtcNow);
+        old.Submit(_nurse.Id, _ctx.Clock.UtcNow);
+        _ctx.Store.NursingReports.Add(old);
+        ActAs(_office, Permissions.NursingReportsRead, Permissions.NursingReportsManage);
+
+        // Báo cáo cũ: số ở dòng gộp vẫn đọc được. Cả ngày chỉ có báo cáo mẫu cũ thì hai dòng sinh thiết mới để trống, không ghi 0.
+        var opened = (await _ctx.CreateNursingReportService().GetAsync(_surgery.Id, Today, CancellationToken.None)).Value;
+        Assert.Equal(6, opened.Values["apheresis"]);
+        var before = await _ctx.CreateNursingSummaryService().GetAsync(Today, CancellationToken.None);
+        Assert.Equal(2, before.Procedures.Single(l => l.Key == "boneMarrow").Value);
+        Assert.Null(before.Procedures.Single(l => l.Key == "lymphNodeBiopsy").Value);
+        Assert.Null(before.Procedures.Single(l => l.Key == "skinBiopsy").Value);
+
+        var sent = await SubmitAsync(
+            _ward,
+            _nurse,
+            new()
+            {
+                ["previousDayPatients"] = 0, ["apheresisWbc"] = 1, ["apheresisStemCell"] = 2, ["apheresisLymphocyte"] = 3,
+                ["boneMarrow"] = 4, ["lymphNodeBiopsy"] = 5,
+            });
+        Assert.Equal((1, 2, 3), (sent.Values["apheresisWbc"], sent.Values["apheresisStemCell"], sent.Values["apheresisLymphocyte"]));
+
+        ActAs(_office, Permissions.NursingReportsRead, Permissions.NursingReportsManage);
+        var after = await _ctx.CreateNursingSummaryService().GetAsync(Today, CancellationToken.None);
+        Assert.Equal(6, after.Procedures.Single(l => l.Key == "boneMarrow").Value);
+        Assert.Equal(5, after.Procedures.Single(l => l.Key == "lymphNodeBiopsy").Value);
+        Assert.Equal(0, after.Procedures.Single(l => l.Key == "skinBiopsy").Value);
+        Assert.DoesNotContain(after.Procedures, l => l.Key.StartsWith("apheresis", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task PreviousDayPatients_ComeFromTheLatestSubmittedReport_NotFromDraftsOrReturnedReports()
     {
@@ -1279,10 +1315,10 @@ public sealed class NursingReportServiceTests
             ["I. NHÂN SỰ", "II. NHÂN VIÊN TRONG NGÀY", "III. TÌNH HÌNH NGƯỜI BỆNH", "IV. PHẢN ỨNG CÓ HẠI THUỐC (ADR)",
              "V. SỐ CA ĐI NGOẠI VIỆN", "VI. SỐ LƯỢNG NB"],
             form.Sections.Select(s => s.Title));
-        Assert.Equal([4, 8, 30, 0, 4, 13], form.Sections.Select(s => s.Items.Count));
+        Assert.Equal([4, 8, 35, 0, 4, 13], form.Sections.Select(s => s.Items.Count));
         Assert.Equal("adr", form.Sections[3].ValueKey);
         Assert.Equal(8, form.Checks.Count);
-        Assert.Equal(60, NursingReportForm.ValueKeys.Count);
+        Assert.Equal(65, NursingReportForm.ValueKeys.Count);
         // Bảng A: cột "Số ca nhập viện ngày hôm trước" của bản giấy tách thành nhập khoa từ PK và do CK (quyết định 38); thêm
         // "Người nước ngoài" sau số NB hiện tại và "Chuyển khoa" sau cột xuất viện (quyết định 44); thêm "Số NB ngày trước" trước số
         // NB hiện tại (quyết định 46), lấy từ báo cáo hôm trước nên khoa không nhập; thêm "Bao phòng" sau "Người nước ngoài"
@@ -1306,7 +1342,19 @@ public sealed class NursingReportServiceTests
         Assert.Equal(("privateRoomPatients", "Số NB bao phòng", false), (privateRoom.Key, privateRoom.Label, privateRoom.CarryOver));
         Assert.Null(privateRoom.Formula);
         Assert.Equal(4, NursingReportForm.Since("privateRoomPatients"));
-        Assert.Equal(4, NursingReportForm.FormVersion);
+        // Quyết định 167: dòng chiết tách gộp chỉ còn để đọc báo cáo cũ, ba dòng mới ngay sau; hai dòng sinh thiết sau "Sinh thiết tủy".
+        Assert.Equal(5, NursingReportForm.FormVersion);
+        Assert.Equal("apheresis", Assert.Single(form.Sections.SelectMany(s => s.Items), i => i.Legacy).Key);
+        Assert.Equal(
+            ["NB chiết tách BC", "NB chiết tách TBG", "NB chiết tách TB Lympho"],
+            form.Sections[2].Items.SkipWhile(i => i.Key != "apheresis").Skip(1).Take(3).Select(i => i.Label));
+        Assert.Equal(
+            ["Sinh thiết hạch", "Sinh thiết da", "DNT"],
+            form.Sections[2].Items.SkipWhile(i => i.Key != "marrowBiopsy").Skip(1).Take(3).Select(i => i.Label));
+        Assert.Equal(5, form.Sections[2].Items.Count(i => i.Since == 5));
+        Assert.Equal(
+            ["Sinh thiết tủy", "Sinh thiết hạch", "Sinh thiết da", "DNT"],
+            NursingReportForm.ProcedureLines.Skip(1).Take(4).Select(l => l.Label));
         var formula = Assert.Single(form.Sections.SelectMany(s => s.Items), i => i.Formula is not null);
         Assert.Equal("currentPatients", formula.Key);
         Assert.Equal("previousDayPatients", formula.Formula!.Base);

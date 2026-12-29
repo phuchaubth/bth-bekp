@@ -249,7 +249,9 @@ export function NursingReportFields({
           <Card key={section.title} size="small" title={section.title} style={{ marginBottom: 12 }}>
             {section.valueKey && number(section.valueKey, 'Số ca')}
             <Row gutter={24}>
-              {section.items.map((item) => (
+              {section.items
+                .filter((item) => !item.legacy || typeof report.values[item.key] === 'number')
+                .map((item) => (
                 <Col key={item.key} xs={24} md={12}>
                   {item.formula
                     ? computed({ ...item, formula: item.formula })

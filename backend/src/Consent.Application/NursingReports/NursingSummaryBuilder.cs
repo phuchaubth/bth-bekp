@@ -119,7 +119,10 @@ public static class NursingSummaryBuilder
             .Select(l => new NursingSummaryLineDto(
                 l.Key,
                 l.Label,
-                submittedFigures.Count == 0 ? null : submittedFigures.Sum(r => r.Figures.Value(l.Key) ?? 0)))
+                // Báo cáo gửi bằng mẫu chưa có dòng này không tính; mọi báo cáo đều như vậy thì để trống, không ghi 0 (quyết định 167).
+                Sum(submittedFigures
+                    .Where(r => r.Figures.Version >= NursingReportForm.Since(l.Key))
+                    .Select(r => (int?)(r.Figures.Value(l.Key) ?? 0)))))
             .ToList();
 
         var situation = NursingReportForms.AllChecks

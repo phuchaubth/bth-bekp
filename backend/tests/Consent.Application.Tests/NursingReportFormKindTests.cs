@@ -151,10 +151,10 @@ public sealed class NursingReportFormKindTests
         Assert.Equal(NursingReportFormKind.DayTreatment, form.Dto.Kind);
         Assert.Equal("Khoa Lâm sàng", form.Category);
         Assert.Equal(clinical.Sections.Select(s => s.Title), form.Sections.Select(s => s.Title));
-        Assert.Equal([4, 8, 32, 0, 4, 13], form.Sections.Select(s => s.Items.Count));
+        Assert.Equal([4, 8, 37, 0, 4, 13], form.Sections.Select(s => s.Items.Count));
         Assert.Equal("adr", form.Sections[3].ValueKey);
         Assert.Same(NursingReportForm.Checks, form.Checks);
-        Assert.Equal(62, form.ValueKeys.Count);
+        Assert.Equal(67, form.ValueKeys.Count);
 
         // Mục III: như mẫu Lâm sàng, thêm hai dòng con ngay sau "(TM)".
         var expectedKeys = clinical.Sections[2].Items.Select(i => i.Key).ToList();
@@ -247,14 +247,14 @@ public sealed class NursingReportFormKindTests
 
         // Mẫu Lâm sàng ghi đúng như trước (không có "kind", "wards"), kể cả khi lỡ có dòng bảng theo khoa.
         Assert.Equal(
-            """{"values":{"nurses":1},"checks":{"security":"issue"},"form":4}""",
+            """{"values":{"nurses":1},"checks":{"security":"issue"},"form":5}""",
             (Figures(NursingReportFormKind.Clinical, new() { ["nurses"] = 1 }, new() { ["security"] = "issue" }) with
             {
                 Wards = [new(wardId, "KA", 1, 2)],
             }).ToJson());
 
         var dayTreatment = Figures(NursingReportFormKind.DayTreatment, new() { ["after16hHtl"] = 2, ["after16h"] = 5 });
-        Assert.Equal("""{"values":{"after16h":5,"after16hHtl":2},"checks":{},"form":4,"kind":"DayTreatment"}""", dayTreatment.ToJson());
+        Assert.Equal("""{"values":{"after16h":5,"after16hHtl":2},"checks":{},"form":5,"kind":"DayTreatment"}""", dayTreatment.ToJson());
 
         var outpatient = Figures(NursingReportFormKind.Outpatient, new() { ["visits"] = 320 }, new() { ["speakers"] = "ok" }) with
         {
@@ -262,7 +262,7 @@ public sealed class NursingReportFormKindTests
         };
         var json = outpatient.ToJson();
         Assert.Equal(
-            """{"values":{"visits":320},"checks":{"speakers":"ok"},"form":4,"kind":"Outpatient","wards":["""
+            """{"values":{"visits":320},"checks":{"speakers":"ok"},"form":5,"kind":"Outpatient","wards":["""
             + """{"id":"0f8fad5b-d9cb-469f-a165-70867728950e","name":"B (gi\u1EA3 l\u1EADp)","waiting":3},"""
             + """{"id":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"KA"},"""
             + """{"id":"00000000-0000-0000-0000-000000000000","name":"KC","noBed":0}]}""",
@@ -415,7 +415,7 @@ public sealed class NursingReportFormKindTests
         Assert.Equal(5, sent.Checks.Count);
         Assert.Equal(
             """{"values":{"after1530":4,"nurses":12,"visits":320},"checks":{"facilities":"ok","patientFeedback":"ok","professional":"ok","""
-            + """ "security":"ok","speakers":"ok"},"form":4,"kind":"Outpatient","wards":[""".TrimStart()
+            + """ "security":"ok","speakers":"ok"},"form":5,"kind":"Outpatient","wards":[""".TrimStart()
             + $$"""{"id":"{{_wardB.Id}}","name":"B (gi\u1EA3 l\u1EADp)"},{"id":"{{_wardA.Id}}","name":"KA"}]}""",
             _ctx.Store.NursingReports.Single().FiguresJson);
 

@@ -271,6 +271,40 @@ describe('Báo cáo điều dưỡng của khoa', () => {
     expect(note.closest('.ant-alert')).toHaveClass('ant-alert-info')
   })
 
+  it('dòng chiết tách gộp chỉ hiện khi báo cáo cũ có số ở dòng đó (quyết định 167)', async () => {
+    const withOld: NursingReportFormDefinition = {
+      ...definition,
+      sections: [
+        ...definition.sections,
+        {
+          title: 'III. TÌNH HÌNH NGƯỜI BỆNH',
+          valueKey: null,
+          items: [
+            { key: 'apheresis', label: 'NB chiết tách (BC, HT,...)', carryOver: false, legacy: true },
+            { key: 'apheresisWbc', label: 'NB chiết tách BC', carryOver: false },
+          ],
+        },
+      ],
+    }
+    const open = (values: Record<string, number>) => {
+      mockApi({
+        ...baseRoutes(nurseSession()),
+        'GET /api/v1/nursing-reports/form': withOld,
+        'GET /api/v1/nursing-reports/daily': report({ values }),
+      })
+      return renderApp('/dieu-duong/bao-cao-khoa')
+    }
+
+    const fresh = open({ nurses: 18 })
+    expect(await screen.findByLabelText('NB chiết tách BC')).toBeInTheDocument()
+    expect(screen.queryByLabelText('NB chiết tách (BC, HT,...)')).not.toBeInTheDocument()
+    fresh.unmount()
+
+    open({ nurses: 18, apheresis: 6 })
+    expect(await screen.findByLabelText('NB chiết tách (BC, HT,...)')).toHaveValue('6')
+    expect(screen.getByLabelText('NB chiết tách BC')).toBeInTheDocument()
+  })
+
   it('điều dưỡng lưu nháp với số điền sẵn, phải chọn đủ phần tick mới gửi được, gửi xong thì khóa', { timeout: 20_000 }, async () => {
     const user = userEvent.setup()
     const saved: NursingReport[] = []

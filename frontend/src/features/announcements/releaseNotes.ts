@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 167,
+    icon: '🧾',
+    title: 'Báo cáo điều dưỡng: thêm dòng chiết tách, sinh thiết',
+    items: [
+      'NB chiết tách tách thành ba dòng: BC, TBG, TB Lympho.',
+      'Thêm Sinh thiết hạch, Sinh thiết da sau Sinh thiết tủy; bảng tổng hợp mục C cũng có hai dòng này.',
+      'Báo cáo cũ giữ nguyên số đã nhập.',
+    ],
+  },
+  {
     id: 166,
     icon: '🖊️',
     title: 'Viền ô nhập liệu dễ nhìn hơn',
