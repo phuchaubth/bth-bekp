@@ -159,6 +159,34 @@ public sealed class NursingReportDocumentTests
     }
 
     /// <summary>Quyết định 131: báo cáo khoa Khám bệnh in theo mẫu riêng, có hai bảng theo khoa trong mục III.</summary>
+    /// <summary>Báo cáo mẫu Thủ thuật (quyết định 168) in gọn các dòng của mẫu, không có mục IV, V, VI.</summary>
+    [Fact]
+    public void ProcedureReport_PrintsOnlyItsOwnRows()
+    {
+        var form = NursingReportForms.Procedure;
+        var report = Report("Dự kiến (giả lập): 05 ca gây mê") with
+        {
+            DepartmentName = "Bộ phận Thủ thuật (giả lập)",
+            Figures = new NursingReportFigures(
+                new Dictionary<string, int> { ["nurses"] = 7, ["administrative"] = 7, ["boneMarrow"] = 44, ["lymphNodeBiopsy"] = 1 },
+                form.Checks.ToDictionary(c => c.Key, _ => NursingReportForm.CheckOk, StringComparer.Ordinal))
+            {
+                Kind = NursingReportFormKind.Procedure,
+            },
+            Form = form.Dto,
+        };
+
+        var document = MigraDocNursingReportPdfRenderer.BuildReport(report);
+        var tables = Body(document).OfType<Mdom.Tables.Table>().ToList();
+        var rows = Rows(tables[1]);
+        Assert.Equal(3 + 4 + 6 + 17, rows.Count);
+        Assert.Equal(["I. NHÂN SỰ", "II. NHÂN VIÊN TRONG NGÀY", "III. TÌNH HÌNH NGƯỜI BỆNH"], rows.Select(r => r[0]).Where(t => t.StartsWith('I')));
+        Assert.Contains(rows, r => r is ["Tủy xương", "44"]);
+        Assert.Contains(rows, r => r is ["Sinh thiết hạch", "1"]);
+        Assert.Equal(6, Paragraphs(document).Count(p => p.Contains("Không có sự cố/ Ổn", StringComparison.Ordinal)));
+        Assert.DoesNotContain(Paragraphs(document), p => p.Contains("Tình hình loa", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void OutpatientReport_FollowsItsOwnPaperForm_WithTheTwoWardTables()
     {

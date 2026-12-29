@@ -1662,6 +1662,8 @@ describe('Mẫu báo cáo riêng của khoa (quyết định 131)', () => {
       expect(listed('Khoa khám (giả lập)')).toBeChecked()
       await chooseKind('Khoa khám (giả lập)', 'Khám bệnh')
       expect(listed('Khoa khám (giả lập)')).not.toBeChecked()
+      // Mẫu Thủ thuật (quyết định 168) chọn được như các mẫu khác.
+      await chooseKind('Khoa C (giả lập)', 'Thủ thuật')
       // Thêm Khoa C vào 2 bảng của mẫu Khám bệnh, bỏ Khoa ngày ra rồi chọn lại.
       await user.click(listed('Khoa C (giả lập)'))
       await user.click(listed('Khoa ngày (giả lập)'))
@@ -1678,7 +1680,7 @@ describe('Mẫu báo cáo riêng của khoa (quyết định 131)', () => {
         expect(lastCall(calls, 'PUT', '/api/v1/nursing-reports/departments')?.body).toEqual({
           items: [
             { departmentId: 'd-a', bedCount: 30, formKind: 'DayTreatment', listedInOutpatientTables: true },
-            { departmentId: 'd-c', bedCount: 20, formKind: 'Clinical', listedInOutpatientTables: true },
+            { departmentId: 'd-c', bedCount: 20, formKind: 'Procedure', listedInOutpatientTables: true },
             { departmentId: 'd-kham', bedCount: 0, formKind: 'Outpatient', listedInOutpatientTables: false },
             { departmentId: 'd-ngay', bedCount: 10, formKind: 'DayTreatment', listedInOutpatientTables: false },
             { departmentId: 'd-e', bedCount: 5, formKind: 'Clinical', listedInOutpatientTables: false },

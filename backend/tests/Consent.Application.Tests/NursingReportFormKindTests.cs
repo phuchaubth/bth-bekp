@@ -137,9 +137,45 @@ public sealed class NursingReportFormKindTests
             key => Assert.DoesNotContain(key, clinical.ValueKeys));
         // Loại không biết (bản sau thêm loại, dữ liệu hỏng) đọc như mẫu Lâm sàng.
         Assert.Same(clinical, NursingReportForms.For((NursingReportFormKind)99));
-        Assert.Equal([NursingReportFormKind.Clinical, NursingReportFormKind.Outpatient, NursingReportFormKind.DayTreatment], NursingReportForms.All.Select(d => d.Kind));
+        Assert.Equal([NursingReportFormKind.Clinical, NursingReportFormKind.Outpatient, NursingReportFormKind.DayTreatment, NursingReportFormKind.Procedure], NursingReportForms.All.Select(d => d.Kind));
         // Phần tick của mọi mẫu vẫn là 8 dòng của mẫu Lâm sàng, đúng thứ tự (mục E bảng tổng hợp, dashboard).
         Assert.Equal(NursingReportForm.Checks, NursingReportForms.AllChecks);
+    }
+
+    /// <summary>Mẫu Thủ thuật (quyết định 168): mục II, III chỉ có các dòng đánh dấu trên bản giấy, dùng chung khóa và nhãn mẫu Lâm sàng.</summary>
+    [Fact]
+    public void ProcedureForm_HasOnlyTheMarkedRows_AndIsReadBackFromSavedReports()
+    {
+        var form = NursingReportForms.Procedure;
+        var clinical = NursingReportForms.Clinical;
+
+        Assert.Same(form, NursingReportForms.For(NursingReportFormKind.Procedure));
+        Assert.Equal(["I. NHÂN SỰ", "II. NHÂN VIÊN TRONG NGÀY", "III. TÌNH HÌNH NGƯỜI BỆNH"], form.Sections.Select(s => s.Title));
+        Assert.Equal([4, 6, 17], form.Sections.Select(s => s.Items.Count));
+        Assert.Equal(
+            ["Hành chánh", "Nghỉ phép, bù", "Ốm", "Hậu sản", "Đi học", "Công tác"],
+            form.Sections[1].Items.Select(i => i.Label));
+        Assert.Equal(
+            [
+                "NB thở oxy (Nhánh, Mask)", "NB theo dõi bằng monitor", "NB chiết tách BC", "NB chiết tách TBG", "NB chiết tách TB Lympho",
+                "Tủy xương", "Sinh thiết tủy", "Sinh thiết hạch", "Sinh thiết da", "DNT", "Đặt sonde Hickman", "Đặt sonde BTDD", "Rút sonde",
+                "Gây mê", "Đặt catheter tĩnh mạch cảnh ngoài (CVP)", "Chọc dịch màng bụng", "Chọc dò dịch màng phổi",
+            ],
+            form.Sections[2].Items.Select(i => i.Label));
+        Assert.All(form.Items, i => Assert.Same(clinical.Items.Single(c => c.Key == i.Key), i));
+        Assert.All(NursingReportForm.ProcedureLines, l => Assert.Contains(l.Key, form.ValueKeys));
+        Assert.Empty(form.WardTables);
+        Assert.Empty(form.FormulaItems);
+        Assert.Equal(
+            ["Vấn đề chuyên môn", "Tình hình cung cấp thuốc", "Tình hình viện phí", "Phản ánh, phê bình của NB", "An ninh trật tự", "Cơ sở vật chất"],
+            form.Checks.Select(c => c.Label));
+
+        var json = new NursingReportFigures(new Dictionary<string, int> { ["boneMarrow"] = 9 }, new Dictionary<string, string>())
+        {
+            Kind = NursingReportFormKind.Procedure,
+        }.ToJson();
+        Assert.Contains("\"kind\":\"Procedure\"", json, StringComparison.Ordinal);
+        Assert.Same(form, NursingReportFigures.Parse(json).Definition);
     }
 
     [Fact]
@@ -720,6 +756,41 @@ public sealed class NursingReportFormKindTests
         Assert.Equal("Không ổn: KKB", summary.Situation.Single(c => c.Key == "security").Text);
         Assert.Equal("Ổn", summary.Situation.Single(c => c.Key == "drugSupply").Text);
         Assert.Equal(2, summary.SubmittedCount);
+    }
+
+    /// <summary>
+    /// Bộ phận Thủ thuật (quyết định 168) gửi được mà không nhập Số NB ngày hôm trước; thủ thuật cộng vào mục C, các cột người bệnh
+    /// nội trú để trống như mẫu Khám bệnh, dòng của mẫu Lâm sàng không có trong mẫu thì bị từ chối.
+    /// </summary>
+    [Fact]
+    public async Task ProcedureForm_SubmitsWithoutInpatientFigures_AndCountsInTheProcedureLines()
+    {
+        Config(_wardA).SetFormKind(NursingReportFormKind.Procedure, _ctx.Clock.UtcNow);
+        ActAs(_wardNurse, Permissions.NursingReportsSubmit);
+        Assert.Equal(NursingReportFormKind.Procedure, (await GetAsync(_wardA)).FormKind);
+
+        var rejected = await FailAsync(Save(_wardA, new() { ["currentPatients"] = 5 }, new() { ["speakers"] = "ok" }));
+        Assert.Equal(["checks.speakers", "values.currentPatients"], rejected.FieldErrors!.Keys.Order());
+
+        var sent = await OkAsync(Save(
+            _wardA,
+            new() { ["nurses"] = 6, ["boneMarrow"] = 4, ["lymphNodeBiopsy"] = 2, ["apheresisStemCell"] = 1 },
+            AllOk(NursingReportFormKind.Procedure),
+            submit: true));
+        Assert.Equal(NursingReportState.Submitted, sent.Status);
+
+        ActAs(_office, Permissions.NursingReportsRead);
+        var summary = await _ctx.CreateNursingSummaryService().GetAsync(Today, CancellationToken.None);
+        Assert.Equal(4, summary.Procedures.Single(p => p.Key == "boneMarrow").Value);
+        Assert.Equal(2, summary.Procedures.Single(p => p.Key == "lymphNodeBiopsy").Value);
+        Assert.Equal(0, summary.Procedures.Single(p => p.Key == "skinBiopsy").Value);
+        var row = summary.Rows.Single(r => r.DepartmentCode == "KA");
+        Assert.All(row.Cells.Where(c => c.Key is not ("beds" or "waitingAdmission")), c => Assert.Null(c.Value));
+
+        // Hôm sau điền sẵn nhân sự.
+        ActAs(_wardNurse, Permissions.NursingReportsSubmit);
+        _ctx.Clock.UtcNow = _ctx.Clock.UtcNow.AddDays(1);
+        Assert.Equal(new Dictionary<string, int> { ["nurses"] = 6 }, (await GetAsync(_wardA, Today.AddDays(1))).Values);
     }
 
     [Fact]

@@ -14,4 +14,7 @@ public enum NursingReportFormKind
 
     /// <summary>Mẫu khoa Điều trị ban ngày: mẫu lâm sàng, dòng "NB còn sau 16h00" chia thêm nhóm.</summary>
     DayTreatment = 2,
+
+    /// <summary>Mẫu bộ phận Thủ thuật (quyết định 168): chỉ có nhân sự, theo dõi người bệnh, chiết tách, thủ thuật; không có mục IV, V, VI.</summary>
+    Procedure = 3,
 }

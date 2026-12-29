@@ -545,6 +545,10 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(
             ["waiting", "noBed"],
             outpatientForm.GetProperty("sections")[2].GetProperty("wardTables").EnumerateArray().Select(t => t.GetProperty("key").GetString()));
+        var (procedureStatus, procedureForm) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/form?kind=Procedure", nurse);
+        Assert.Equal(HttpStatusCode.OK, procedureStatus);
+        Assert.Equal("Procedure", procedureForm.GetProperty("kind").GetString());
+        Assert.Equal(3, procedureForm.GetProperty("sections").GetArrayLength());
         var (_, dayForm) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/nursing-reports/form?kind=DayTreatment", nurse);
         Assert.Equal("DayTreatment", dayForm.GetProperty("kind").GetString());
         Assert.Equal(
@@ -586,11 +590,11 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         var (configuredStatus, configured) = await ConfigureAsync(
             new { departmentId = ids["NOI"], bedCount = 40, formKind = "Outpatient", listedInOutpatientTables = false },
             new { departmentId = ids["HSH"], bedCount = 20, formKind = "DayTreatment", listedInOutpatientTables = true },
-            new { departmentId = ids["KKB"], bedCount = 0, formKind = "Clinical", listedInOutpatientTables = true });
+            new { departmentId = ids["KKB"], bedCount = 0, formKind = "Procedure", listedInOutpatientTables = true });
         Assert.True(configuredStatus == HttpStatusCode.OK, configured.ToString());
         Assert.Equal(("Outpatient", false), Setting(configured, ids["NOI"]));
         Assert.Equal(("DayTreatment", true), Setting(configured, ids["HSH"]));
-        Assert.Equal(("Clinical", true), Setting(configured, ids["KKB"]));
+        Assert.Equal(("Procedure", true), Setting(configured, ids["KKB"]));
         Assert.Equal(("Clinical", false), Setting(configured, ids["PDD"]));
 
         // Bản giao diện cũ không gửi hai trường mới: giữ nguyên mẫu và lựa chọn đã cài.
@@ -606,7 +610,7 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.True(legacyStatus == HttpStatusCode.OK, legacy.ToString());
         Assert.Equal(("Outpatient", false), Setting(legacy, ids["NOI"]));
         Assert.Equal(("DayTreatment", true), Setting(legacy, ids["HSH"]));
-        Assert.Equal(("Clinical", true), Setting(legacy, ids["KKB"]));
+        Assert.Equal(("Procedure", true), Setting(legacy, ids["KKB"]));
 
         // Khoa dùng mẫu Khám bệnh: báo cáo trống đi kèm loại mẫu và các dòng của hai bảng (tên viết tắt, chưa có thì mã khoa).
         var (blankStatus, blank) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/daily?date={Today}", nurse);

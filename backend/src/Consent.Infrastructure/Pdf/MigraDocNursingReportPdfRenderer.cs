@@ -11,7 +11,7 @@ namespace Consent.Infrastructure.Pdf;
 /// <summary>
 /// In PDF "Báo cáo công tác điều dưỡng" của khoa và "Tổng kết báo cáo Phòng Điều dưỡng hằng ngày" theo bố cục bản giấy bệnh
 /// viện gửi (quyết định 31): bảng kẻ ô, mục in đậm, phần tick có ô ☒/☐. Dùng chung phông nhúng với PDF phiếu đồng thuận.
-/// Báo cáo khoa in theo mẫu của báo cáo (Lâm sàng, Khám bệnh, Điều trị ban ngày; quyết định 131).
+/// Báo cáo khoa in theo mẫu của báo cáo (Lâm sàng, Khám bệnh, Điều trị ban ngày, Thủ thuật; quyết định 131, 168).
 /// </summary>
 internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRenderer
 {

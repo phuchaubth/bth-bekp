@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 168,
+    icon: '💉',
+    title: 'Báo cáo điều dưỡng: mẫu riêng cho Thủ thuật',
+    items: [
+      'Mẫu mới chỉ có các dòng bộ phận Thủ thuật cần nhập, không phải nhập số người bệnh nội trú.',
+      'Phòng Điều dưỡng chọn mẫu ở "Khoa báo cáo và số giường"; các khoa khác không đổi.',
+    ],
+  },
+  {
     id: 167,
     icon: '🧾',
     title: 'Báo cáo điều dưỡng: thêm dòng chiết tách, sinh thiết',

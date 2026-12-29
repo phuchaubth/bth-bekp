@@ -142,8 +142,29 @@ public static class NursingReportForms
         ],
         [.. NursingReportForm.Checks.Where(c => c.Key is "professional" or "patientFeedback" or "security" or "facilities" or "speakers")]);
 
+    /// <summary>
+    /// Mẫu Thủ thuật (quyết định 168): các dòng bệnh viện đánh dấu trên bản giấy. Mục I, II (không có trực ca), III (theo dõi người
+    /// bệnh, chiết tách, thủ thuật); không có mục IV (ADR), V (ngoại viện), VI (số lượng NB); phần tick 6 dòng.
+    /// </summary>
+    public static NursingReportDefinition Procedure { get; } = new(
+        NursingReportFormKind.Procedure,
+        NursingReportForm.Category,
+        [
+            ClinicalSection("I."),
+            ClinicalSection("II.", except: ["shift1", "shift2"]),
+            ClinicalSection(
+                "III.",
+                only:
+                [
+                    "oxygen", "monitored", "apheresisWbc", "apheresisStemCell", "apheresisLymphocyte", "boneMarrow", "marrowBiopsy",
+                    "lymphNodeBiopsy", "skinBiopsy", "lumbarPuncture", "hickman", "btdd", "catheterRemoval", "anesthesia", "cvp",
+                    "paracentesis", "thoracentesis",
+                ]),
+        ],
+        [.. NursingReportForm.Checks.Where(c => c.Key is not ("drugAdministration" or "speakers"))]);
+
     /// <summary>Mọi mẫu, mẫu Lâm sàng đứng đầu.</summary>
-    public static IReadOnlyList<NursingReportDefinition> All { get; } = [Clinical, Outpatient, DayTreatment];
+    public static IReadOnlyList<NursingReportDefinition> All { get; } = [Clinical, Outpatient, DayTreatment, Procedure];
 
     /// <summary>
     /// Phần tick của mọi mẫu theo thứ tự mẫu Lâm sàng (dòng chỉ mẫu khác có thì đứng sau): mục E của bảng tổng hợp và dashboard
@@ -157,6 +178,7 @@ public static class NursingReportForms
     {
         NursingReportFormKind.Outpatient => Outpatient,
         NursingReportFormKind.DayTreatment => DayTreatment,
+        NursingReportFormKind.Procedure => Procedure,
         _ => Clinical,
     };
 
@@ -177,10 +199,13 @@ public static class NursingReportForms
     private static NursingReportItem ClinicalItem(string key) =>
         NursingReportForm.Sections.SelectMany(s => s.Items).First(i => i.Key == key);
 
-    /// <summary>Một mục của mẫu Lâm sàng theo số mục ("I.", "II."…), bỏ các dòng <paramref name="except"/>.</summary>
-    private static NursingReportSection ClinicalSection(string number, IReadOnlyList<string>? except = null)
+    /// <summary>Một mục của mẫu Lâm sàng theo số mục ("I.", "II."…), bỏ các dòng <paramref name="except"/>, hoặc chỉ lấy các dòng <paramref name="only"/>.</summary>
+    private static NursingReportSection ClinicalSection(string number, IReadOnlyList<string>? except = null, IReadOnlyList<string>? only = null)
     {
         var section = NursingReportForm.Sections.First(s => s.Title.StartsWith(number + " ", StringComparison.Ordinal));
-        return except is null ? section : section with { Items = [.. section.Items.Where(i => !except.Contains(i.Key))] };
+        return section with
+        {
+            Items = [.. section.Items.Where(i => except?.Contains(i.Key) != true && only?.Contains(i.Key) != false)],
+        };
     }
 }

@@ -256,8 +256,8 @@ function ReportEditor({
   const baseSource = olderSource
     ? `theo báo cáo đã gửi ngày ${dayjs(report.carriedOverFrom).format('DD/MM/YYYY')} do báo cáo ngày ${dayBefore.format('DD/MM/YYYY')} chưa gửi`
     : 'theo báo cáo đã gửi hôm trước'
-  // Mẫu Khám bệnh (quyết định 131) không có dòng chỉ tiêu: chỉ điền sẵn nhân sự.
-  const carried = formKindOf(report) === 'Outpatient' ? 'nhân sự' : 'nhân sự và chỉ tiêu'
+  // Mẫu Khám bệnh (quyết định 131), Thủ thuật (quyết định 168) không có dòng chỉ tiêu: chỉ điền sẵn nhân sự.
+  const carried = ['Outpatient', 'Procedure'].includes(formKindOf(report)) ? 'nhân sự' : 'nhân sự và chỉ tiêu'
   const prefilled = [
     ...(report.carriedOverKeys.some((k) => !bases.has(k)) ? [`${carried} theo báo cáo đã gửi gần nhất của khoa`] : []),
     ...baseKeys.map((k) => `${(labels[k] ?? k).toLowerCase().replace(/^số nb/, 'số NB')} ${baseSource}`),

@@ -227,6 +227,7 @@ public sealed record NursingReportFigures(IReadOnlyDictionary<string, int> Value
             {
                 nameof(NursingReportFormKind.Outpatient) => NursingReportFormKind.Outpatient,
                 nameof(NursingReportFormKind.DayTreatment) => NursingReportFormKind.DayTreatment,
+                nameof(NursingReportFormKind.Procedure) => NursingReportFormKind.Procedure,
                 _ => NursingReportFormKind.Clinical,
             }
             : NursingReportFormKind.Clinical;

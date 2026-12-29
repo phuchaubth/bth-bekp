@@ -7,15 +7,16 @@ export type NursingReportState = 'New' | 'Draft' | 'Submitted'
 export type NursingCheckValue = 'ok' | 'issue'
 
 /**
- * Mẫu báo cáo của khoa (quyết định 131): "Lâm sàng" là mẫu chung; Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu riêng. Phòng
- * Điều dưỡng chọn mẫu cho từng khoa ở hộp "Khoa báo cáo và số giường".
+ * Mẫu báo cáo của khoa (quyết định 131): "Lâm sàng" là mẫu chung; Khoa Khám bệnh và Khoa Điều trị ban ngày có mẫu riêng,
+ * bộ phận Thủ thuật cũng vậy (quyết định 168). Phòng Điều dưỡng chọn mẫu cho từng khoa ở hộp "Khoa báo cáo và số giường".
  */
-export type NursingReportFormKind = 'Clinical' | 'Outpatient' | 'DayTreatment'
+export type NursingReportFormKind = 'Clinical' | 'Outpatient' | 'DayTreatment' | 'Procedure'
 
 export const NURSING_FORM_KIND_LABELS: Record<NursingReportFormKind, string> = {
   Clinical: 'Lâm sàng',
   Outpatient: 'Khám bệnh',
   DayTreatment: 'Điều trị ban ngày',
+  Procedure: 'Thủ thuật',
 }
 
 /**
