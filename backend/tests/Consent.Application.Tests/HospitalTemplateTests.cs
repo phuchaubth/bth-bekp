@@ -636,6 +636,37 @@ public sealed class HospitalTemplateTests
             e => e.Contains("printWhenEmpty", StringComparison.Ordinal));
     }
 
+    /// <summary>Quyết định 172: dân tộc chọn trong danh sách 54 dân tộc, mặc định Kinh, giống nhau ở hai bản.</summary>
+    [Fact]
+    public void OutpatientRegistration_Ethnicity_IsChosenFromAList()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+        var block = definition.InputBlocks.Single(b => b.Key == "ethnicity");
+
+        Assert.Equal("Kinh", block.Choices![0]);
+        Assert.Equal(55, block.Choices.Count);
+        Assert.Equal(block.Choices, definition.English!.InputBlocks.Single(b => b.Key == "ethnicity").Choices);
+    }
+
+    [Fact]
+    public void Choices_AreValidated()
+    {
+        List<string> Errors(string key, params string[] choices)
+        {
+            var definition = Definition("QT-KNGT-BM03") with { English = null };
+            return [.. TemplateDefinitionValidator.Validate(definition with
+            {
+                Sections = [.. definition.Sections.Select(s => s with { Blocks = [.. s.Blocks.Select(b => b.Key == key ? b with { Choices = choices } : b)] })],
+            })];
+        }
+
+        Assert.Empty(Errors("ethnicity", "Kinh", "Tày"));
+        Assert.Contains(Errors("ethnicity", "Kinh"), e => e.Contains("choices", StringComparison.Ordinal));
+        Assert.Contains(Errors("ethnicity", "Kinh", "kinh"), e => e.Contains("choices", StringComparison.Ordinal));
+        Assert.Contains(Errors("ethnicity", "Kinh", " "), e => e.Contains("choices", StringComparison.Ordinal));
+        Assert.Contains(Errors("nationality", "A", "B"), e => e.Contains("choices", StringComparison.Ordinal));
+    }
+
     private static JsonObject OutpatientRegistration() => new()
     {
         ["ethnicity"] = "Kinh",

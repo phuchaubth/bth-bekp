@@ -23,7 +23,7 @@
 | Dòng | Lấy từ | Bắt buộc (*) |
 |---|---|---|
 | 1. Họ và tên, 2. Giới tính, 3. Ngày sinh | Hồ sơ người bệnh (quét QR căn cước) | Có |
-| 4. Dân tộc (ô Kinh / Khác, ghi rõ) | Trường chữ, tự điền từ hồ sơ | Có |
+| 4. Dân tộc (ô Kinh / Khác, ghi rõ) | Tự điền từ hồ sơ, chưa có thì mặc định Kinh; *Khác* thì chọn trong danh sách (`choices`: 54 dân tộc và người nước ngoài) | Có |
 | 5. Quốc tịch (Việt Nam / Khác, ghi rõ) | Lựa chọn; "Khác" phải ghi rõ | Có |
 | 6. Tôn giáo (Phật giáo / Không / Thiên chúa giáo / Khác) | Lựa chọn; "Khác" phải ghi rõ | Có |
 | 7. Trình độ văn hóa | Trường chữ | Có |

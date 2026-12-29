@@ -188,6 +188,26 @@ public sealed record TemplateBlock
     /// </summary>
     public string? PrintWhenEmpty { get; init; }
 
+    /// <summary>
+    /// Trường chữ chọn trong danh sách (quyết định 172, ví dụ dân tộc): giá trị đầu là mặc định, có nút riêng; các giá trị sau chọn
+    /// ở "Khác". Dữ liệu vẫn là chữ; giá trị ngoài danh sách (hồ sơ, HIS ghi khác) vẫn giữ và lưu được.
+    /// </summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+
+    public const int MinChoices = 2;
+    public const int MaxChoices = 100;
+
+    /// <summary>Giá trị trong <see cref="Choices"/> ứng với chữ đã cho, bỏ qua hoa thường, dấu cách và gạch nối; không có thì giữ nguyên.</summary>
+    public string MatchChoice(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var key = ChoiceKey(value);
+        return Choices?.FirstOrDefault(choice => ChoiceKey(choice) == key) ?? value;
+    }
+
+    private static string ChoiceKey(string value) =>
+        string.Concat(value.Normalize().Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
+
     /// <summary>Tự điền từ hồ sơ khi lập phiếu, ví dụ <c>patient.healthInsuranceNumber</c> (xem <see cref="PrefillSources"/>).</summary>
     public string? Prefill { get; init; }
 

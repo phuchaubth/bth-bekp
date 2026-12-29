@@ -224,7 +224,7 @@ Bốn mẫu cũ không bị xóa (giữ phiếu đã ký). Sau khi cài gói: (1
 phiếu, phiếu cũ vẫn xem và tải PDF được); (3) *Quản trị → Cấu hình hệ thống → Kiosk người bệnh tự làm phiếu*: bỏ các mẫu cũ,
 chọn `QT-KNGT-BM03`; (4) nếu dùng bộ phiếu, sửa bộ phiếu cho chỉ còn mẫu mới.
 
-**Theo bản giấy mới (quyết định 170, 171).** Cài gói trước, rồi *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới → Soạn định nghĩa
+**Theo bản giấy mới (quyết định 170, 171, 172).** Cài gói trước, rồi *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới → Soạn định nghĩa
 (JSON)*, dán đè nội dung file `QT-KNGT-BM03.json` của bản mới → **Lưu phiên bản nháp** → *Xem trước* (cả hai ngôn ngữ) →
 **Phát hành**. Cấu hình ký đã sửa trên phiên bản cũ (nếu có) cần sửa lại. Phiên bản này không còn `languageBy`: phiếu mở ra
 bằng tiếng Việt, không tự đổi ngôn ngữ theo quốc tịch, PDF in cả hai bản.

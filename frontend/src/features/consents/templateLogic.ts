@@ -55,6 +55,12 @@ export function textWarning(block: TemplateBlock, value: unknown): string | null
   return new RegExp(block.warnPattern, 'u').test(value.trim()) ? null : (block.warnMessage ?? null)
 }
 
+/** Nhãn của trường chọn trong danh sách (quyết định 172), theo ngôn ngữ đang xem. */
+export const choiceTexts = {
+  vi: { other: 'Khác', placeholder: 'Chọn trong danh sách', notFound: 'Không có trong danh sách' },
+  en: { other: 'Other', placeholder: 'Choose from the list', notFound: 'Not in the list' },
+}
+
 const isInput = (block: TemplateBlock) => block.type !== 'paragraph' && block.type !== 'list'
 
 const hasValue = (value: unknown) =>

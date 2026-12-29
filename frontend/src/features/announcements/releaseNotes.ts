@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 172,
+    icon: '👥',
+    title: 'Phiếu đăng ký khám bệnh: chọn dân tộc trong danh sách',
+    items: [
+      'Kinh được chọn sẵn; bấm Khác thì chọn trong danh sách 54 dân tộc, áp dụng cả trên kiosk.',
+      'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.',
+    ],
+  },
+  {
     id: 171,
     icon: '🌐',
     title: 'Phiếu đăng ký khám bệnh: tự chọn ngôn ngữ, bớt mục địa chỉ',

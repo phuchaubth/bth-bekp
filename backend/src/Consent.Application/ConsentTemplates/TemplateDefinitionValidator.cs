@@ -218,6 +218,7 @@ public static partial class TemplateDefinitionValidator
         block.Pattern,
         block.WarnPattern,
         block.PrintWhenEmpty,
+        string.Join(",", block.Choices ?? []),
         block.Prefill,
         block.SignerChoice,
         block.ValueFrom,
@@ -588,6 +589,16 @@ public static partial class TemplateDefinitionValidator
             || (block.WarnPattern is not null && block.Type != BlockTypes.Text))
         {
             errors.Add($"{where}: cảnh báo khi nhập (\"warnPattern\") chỉ dùng cho trường văn bản và phải kèm lời cảnh báo (\"warnMessage\").");
+        }
+
+        if (block.Choices is { } choices
+            && (block.Type != BlockTypes.Text
+                || choices.Count is < TemplateBlock.MinChoices or > TemplateBlock.MaxChoices
+                || choices.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > (block.MaxLength ?? MaxTextLength))
+                || choices.Distinct(StringComparer.OrdinalIgnoreCase).Count() != choices.Count))
+        {
+            errors.Add(
+                $"{where}: danh sách chọn (\"choices\") chỉ dùng cho trường văn bản, từ {TemplateBlock.MinChoices} đến {TemplateBlock.MaxChoices} giá trị khác nhau, không trống, không quá độ dài tối đa của trường.");
         }
 
         if (block.PrintWhenEmpty is { } source

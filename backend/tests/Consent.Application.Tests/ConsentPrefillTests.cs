@@ -29,7 +29,19 @@ public class ConsentPrefillTests
         Assert.Equal("Số 2 Đường Đang Ở", declared["currentAddress"]!.GetValue<string>());
     }
 
-    private static async Task<JsonObject> NewForm(string? insurance, string? currentAddress)
+    /// <summary>Quyết định 172: hồ sơ chưa có dân tộc thì mặc định Kinh; có thì theo hồ sơ, ghi theo danh sách nếu khớp.</summary>
+    [Theory]
+    [InlineData(null, "Kinh")]
+    [InlineData("KINH", "Kinh")]
+    [InlineData("Khơ-me", "Khơ Me")]
+    [InlineData("Tày", "Tày")]
+    [InlineData("Dân tộc ngoài danh sách", "Dân tộc ngoài danh sách")]
+    public async Task Ethnicity_DefaultsToKinh_OrFollowsTheRecord(string? onRecord, string expected)
+    {
+        Assert.Equal(expected, (await NewForm(null, null, onRecord))["ethnicity"]!.GetValue<string>());
+    }
+
+    private static async Task<JsonObject> NewForm(string? insurance, string? currentAddress, string? ethnicity = "Kinh")
     {
         var s = ConsentScenario.Create();
         var template = s.AddHospitalTemplate("QT-KNGT-BM03");
@@ -37,7 +49,7 @@ public class ConsentPrefillTests
         var patient = Patient.Create(
             new PatientDetails(
                 "Nguyễn Văn An (giả lập)", new DateOnly(1985, 3, 1), Gender.Male, "001085000001", null, null, "Số 9 Đường Thử Nghiệm",
-                currentAddress, "0900000125", "Kinh", null, null, insurance, null),
+                currentAddress, "0900000125", ethnicity, null, null, insurance, null),
             s.Ctx.Clock.UtcNow,
             s.Ctx.CurrentUser.UserId);
         s.Ctx.Store.Patients.Add(patient);

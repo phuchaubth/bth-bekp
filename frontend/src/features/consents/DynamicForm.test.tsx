@@ -209,3 +209,47 @@ describe('DynamicForm – cảnh báo khi nhập (quyết định 171)', () => {
     expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument()
   })
 })
+
+describe('DynamicForm – chọn trong danh sách (quyết định 172)', () => {
+  const picking: TemplateDefinition = {
+    title: 'Phiếu (giả lập)',
+    sections: [{ blocks: [{ type: 'text', key: 'ethnicity', label: 'Dân tộc', choices: ['Kinh', 'Tày', 'Ê Đê'] }] }],
+  }
+
+  function Picker({ value, disabled }: { value?: string; disabled?: boolean }) {
+    const [form] = Form.useForm<FormData>()
+    const current = Form.useWatch('ethnicity', form) as string | undefined
+    return (
+      <>
+        <DynamicForm definition={picking} form={form} initialValues={{ ethnicity: value }} disabled={disabled} />
+        <output>{current ?? '(trống)'}</output>
+      </>
+    )
+  }
+
+  it('Kinh chọn sẵn; bấm Khác thì chọn trong danh sách, gõ không dấu để tìm', async () => {
+    const user = userEvent.setup()
+    render(<Picker value="Kinh" />)
+
+    expect(screen.getByRole('radio', { name: 'Kinh' })).toBeChecked()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Khác' }))
+    expect(screen.getByText('(trống)')).toBeInTheDocument()
+    await user.type(screen.getByRole('combobox'), 'e de')
+    await user.click(await screen.findByTitle('Ê Đê'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ê Đê'))
+
+    await user.click(screen.getByRole('radio', { name: 'Kinh' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Kinh')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('giá trị trong hồ sơ ngoài danh sách vẫn hiện, giữ nguyên', () => {
+    render(<Picker value="Tên khác (giả lập)" disabled />)
+
+    expect(screen.getByRole('radio', { name: 'Khác' })).toBeChecked()
+    expect(screen.getByTitle('Tên khác (giả lập)')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Tên khác (giả lập)')
+  })
+})

@@ -16,7 +16,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorMessage } from '../../utils/formErrors'
 import { parseCccdQr } from '../patients/cccdQrParser'
 import { HEALTH_INSURANCE_MESSAGE, HEALTH_INSURANCE_PATTERN } from '../patients/healthInsurance'
-import { commonEthnicities } from '../patients/labels'
+import { commonEthnicities } from '../patients/ethnicities'
 import { QrScanInput } from '../patients/QrScanInput'
 import { SAMPLE_LIST_PATH, sampleDetailPath } from './sampleAccess'
 import {

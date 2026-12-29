@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
+import { ChoiceField } from './ChoiceField'
 import { evaluate, levelIndex, textWarning } from './templateLogic'
 import { fieldInputMode } from './fieldKeyboard'
 
@@ -186,6 +187,7 @@ export function DynamicForm({
               <Field
                 key={key}
                 block={block}
+                language={language}
                 error={errors?.[block.key!]}
                 warning={disabled ? null : textWarning(block, values?.[block.key!])}
                 derivedFrom={
@@ -206,11 +208,13 @@ const onOneLine = (block: TemplateBlock) => block.layout === 'inline' || block.l
 
 function Field({
   block,
+  language,
   error,
   warning,
   derivedFrom,
 }: {
   block: TemplateBlock
+  language: FormLanguage
   error?: string[]
   /** Cảnh báo khi nhập (quyết định 171): chỉ nhắc, vẫn lưu được. */
   warning?: string | null
@@ -230,7 +234,11 @@ function Field({
     case 'text':
       return (
         <Form.Item {...common}>
-          <Input maxLength={block.maxLength} autoComplete="off" inputMode={fieldInputMode(block)} />
+          {block.choices?.length ? (
+            <ChoiceField choices={block.choices} label={block.label} language={language} />
+          ) : (
+            <Input maxLength={block.maxLength} autoComplete="off" inputMode={fieldInputMode(block)} />
+          )}
         </Form.Item>
       )
     case 'date':

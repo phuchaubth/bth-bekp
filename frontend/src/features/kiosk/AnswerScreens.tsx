@@ -14,7 +14,7 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
-import { textWarning } from '../consents/templateLogic'
+import { choiceTexts, textWarning } from '../consents/templateLogic'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { fingerprintFieldError } from '../fingerprint/fingerprintErrors'
 import {
@@ -202,10 +202,21 @@ export function QuestionScreen({
   const values = answers[question.template.id] ?? {}
   const value = question.kind === 'field' ? values[question.block.key!] : decisions[question.template.id]
 
+  // Trường chọn trong danh sách (quyết định 172): giá trị đầu chọn sẵn, "Khác" mở danh sách các giá trị còn lại.
+  const picks = question.kind === 'field' && question.block.type === 'text' && question.block.choices?.length ? question.block.choices : null
+  const [picking, setPicking] = useState(() => picks !== null && typeof value === 'string' && value !== '' && value !== picks[0])
+  const picked = picks ? (typeof value === 'string' && value !== '' ? value : picking ? '' : picks[0]) : undefined
+
   const next = () => {
     // Bàn phím của máy: câu gõ chữ chuẩn hóa khi xong câu (viết hoa mã, chữ đầu mỗi từ) rồi mới kiểm tra.
     let answer = value
-    if (device && question.kind === 'field' && question.block.type === 'text' && typeof value === 'string') {
+    if (picks) {
+      // Quyết định 172: chưa đụng tới câu này thì lấy giá trị mặc định đang được chọn sẵn (ví dụ dân tộc Kinh).
+      answer = picked
+      if (answer !== value) {
+        set(answer)
+      }
+    } else if (device && question.kind === 'field' && question.block.type === 'text' && typeof value === 'string') {
       answer = finishedText(question.block, value)
       if (answer !== value) {
         set(answer)
@@ -405,6 +416,59 @@ export function QuestionScreen({
           extraKey={{ label: 'Tiếp tục', onPress: next }}
         />
       )
+    } else if (picks) {
+      const option = (item: string) => (
+        <button
+          key={item}
+          type="button"
+          role="radio"
+          aria-checked={picked === item}
+          className={`kiosk-choice${item === picks[0] ? '' : ' short'}`}
+          onClick={() => {
+            if (item === picks[0]) setPicking(false)
+            set(item)
+            advanceSoon()
+          }}
+        >
+          {picked === item ? '✓ ' : ''}
+          {item}
+        </button>
+      )
+      body = (
+        <div role="radiogroup" aria-label={block.label ?? block.key}>
+          <div className="kiosk-choices">
+            {option(picks[0])}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={picking}
+              className="kiosk-choice"
+              onClick={() => {
+                if (!picking) {
+                  setPicking(true)
+                  set('')
+                }
+              }}
+            >
+              {picking ? '✓ ' : ''}
+              {choiceTexts[language ?? 'vi'].other}
+            </button>
+          </div>
+          {picking && (
+            <>
+              {/* Danh sách dài: báo lỗi ngay trên danh sách, không để ở cuối trang. */}
+              {error ? (
+                <div className="kiosk-error" role="alert">
+                  {choiceTexts[language ?? 'vi'].placeholder}
+                </div>
+              ) : (
+                <p className="kiosk-hint">{choiceTexts[language ?? 'vi'].placeholder}</p>
+              )}
+              <div className="kiosk-choices kiosk-choice-list">{picks.slice(1).map(option)}</div>
+            </>
+          )}
+        </div>
+      )
     } else {
       const text = typeof value === 'string' ? value : ''
       const keys = fieldKeyboard(block)
@@ -491,7 +555,7 @@ export function QuestionScreen({
             {warning}
           </p>
         )}
-        {error && (
+        {error && !picks && (
           <div className="kiosk-error" role="alert">
             {error}
           </div>

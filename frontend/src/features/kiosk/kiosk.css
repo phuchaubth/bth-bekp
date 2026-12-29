@@ -631,6 +631,17 @@
   font-weight: 700;
 }
 
+/* Danh sách dài (dân tộc, quyết định 172): ba cột, cuộn theo trang. */
+.kiosk-choice-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--k) * 12);
+}
+
+.kiosk-choice-list .kiosk-choice {
+  padding: calc(var(--k) * 10);
+  font-size: calc(var(--k) * 28);
+}
+
 .kiosk-choice.refuse[aria-checked='true'] {
   border-color: var(--danger);
   background: #fdecec;

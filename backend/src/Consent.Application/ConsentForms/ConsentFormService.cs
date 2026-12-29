@@ -198,6 +198,7 @@ public sealed class ConsentFormService(
             }
         }
 
+        FillDefaultChoices(definition, data);
         var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
         var form = ConsentForm.Create(
             formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(),
@@ -280,6 +281,7 @@ public sealed class ConsentFormService(
                 data = FormInheritanceService.Merge(inherited.Data, data);
             }
 
+            FillDefaultChoices(definition, data);
             var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
             var form = ConsentForm.Create(
                 formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(), userId, clock.UtcNow,
@@ -853,11 +855,23 @@ public sealed class ConsentFormService(
             };
             if (!string.IsNullOrWhiteSpace(value))
             {
-                data[block.Key!] = value;
+                data[block.Key!] = block.MatchChoice(value);
             }
         }
 
         return data;
+    }
+
+    /// <summary>
+    /// Trường chọn trong danh sách (<see cref="TemplateBlock.Choices"/>) còn trống thì điền giá trị mặc định, ví dụ dân tộc Kinh (quyết
+    /// định 172). Làm sau khi điền theo hồ sơ và kế thừa phiếu cũ, để mặc định không đè dữ liệu đã có.
+    /// </summary>
+    private static void FillDefaultChoices(TemplateDefinition definition, JsonObject data)
+    {
+        foreach (var block in definition.InputBlocks.Where(b => b.Choices is { Count: > 0 } && !data.ContainsKey(b.Key!)))
+        {
+            data[block.Key!] = block.Choices![0];
+        }
     }
 
     internal static ConsentPatientInfo ToPatientInfo(Patient patient) =>

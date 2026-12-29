@@ -206,3 +206,59 @@ describe('Kiosk – cảnh báo khi nhập (quyết định 171)', () => {
     expect(onNext).toHaveBeenCalled()
   })
 })
+
+describe('Kiosk – chọn trong danh sách (quyết định 172)', () => {
+  const picking: KioskTemplate = {
+    ...template,
+    definition: {
+      title: 'Phiếu (giả lập)',
+      signatures: { decision: 'none' },
+      sections: [{ blocks: [{ type: 'text', key: 'ethnicity', label: 'Dân tộc', required: true, choices: ['Kinh', 'Tày', 'Ê Đê'] }] }],
+    },
+  }
+
+  function Picking({ onNext }: { onNext: (value: unknown) => void }) {
+    const [answers, setAnswers] = useState<Record<string, Record<string, unknown>>>({})
+    return (
+      <QuestionScreen
+        templates={[picking]}
+        questions={kioskQuestions([picking], new Set(), answers)}
+        index={0}
+        answers={answers}
+        decisions={{}}
+        prefilled={new Set()}
+        onAnswer={(_, key, value) => setAnswers({ 't-1': { [key]: value } })}
+        onDecision={vi.fn()}
+        onNext={() => onNext(answers['t-1']?.ethnicity)}
+        onBack={vi.fn()}
+      />
+    )
+  }
+
+  it('Kinh chọn sẵn: bấm Tiếp tục là nhận Kinh', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Picking onNext={onNext} />)
+
+    expect(screen.getByRole('radio', { name: '✓ Kinh' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'Tày' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith('Kinh'))
+    expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('bấm Khác: chưa chọn thì chưa sang câu sau, chọn trong danh sách thì tự sang', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Picking onNext={onNext} />)
+
+    await user.click(screen.getByRole('radio', { name: 'Khác' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onNext).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('radio', { name: 'Ê Đê' }))
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith('Ê Đê'), { timeout: AUTO_NEXT_MS + 2000 })
+  })
+})
