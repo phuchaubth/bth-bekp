@@ -275,6 +275,24 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
     })
   })
 
+  it('chưa có lượt tiếp nhận: nhắc tiếp nhận trên HIS trước, chưa ký hoàn tất được (quyết định 179)', async () => {
+    mockApi({
+      ...baseRoutes(staff()),
+      'GET /api/v1/features': withPatientSource,
+      'GET /api/v1/consent-forms/f-1': form('f-1'),
+      'GET /api/v1/consent-forms/f-1/encounters': { ...today, items: [] },
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Người bệnh chưa có lượt tiếp nhận hôm nay')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tiếp nhận người bệnh trên HIS trước/)).toBeInTheDocument()
+    staffSigns(dialog)
+    expect(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' })).toBeDisabled()
+  })
+
   it('chọn ngày khác: tra từ ngày đến ngày, lượt đã chọn phải chọn lại', async () => {
     const { calls } = mockApi({
       ...baseRoutes(staff()),

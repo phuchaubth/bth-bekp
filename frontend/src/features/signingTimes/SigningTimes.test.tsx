@@ -27,8 +27,10 @@ const item = (overrides: Partial<SigningTime> = {}): SigningTime => ({
   status: 'PendingDepartment',
   departmentDecidedByName: null,
   departmentDecidedAtUtc: null,
+  departmentNote: null,
   planningDecidedByName: null,
   planningDecidedAtUtc: null,
+  planningNote: null,
   rejectReason: null,
   usedAtUtc: null,
   canDecide: false,
@@ -75,7 +77,7 @@ const assessment: AssessmentDetail = {
 
 const nurse = session({ permissions: [Permissions.AssessmentsRecord, Permissions.AssessmentsRead] })
 const head = session({ permissions: [Permissions.SigningTimeApproveDepartment] })
-const none: SubjectSigningTimes = { canPropose: true, earliestAtUtc: createdAt.toISOString(), current: null, items: [] }
+const none: SubjectSigningTimes = { canPropose: true, earliestAtUtc: createdAt.toISOString(), current: null, items: [], backdateMinutes: 0, limit: null }
 
 function openAssessment(initial: SubjectSigningTimes, extra: Record<string, object> = {}) {
   let data = initial
@@ -97,7 +99,7 @@ describe('Đề xuất thời gian ký trên phiếu (quyết định 176)', () 
     const pending = item({ proposedAtUtc: createdAt.add(30, 'minute').toISOString() })
     const { calls, set } = openAssessment(none, {
       [`POST ${BASE}`]: () => {
-        set({ canPropose: false, earliestAtUtc: createdAt.toISOString(), current: pending, items: [pending] })
+        set({ ...none, canPropose: false, earliestAtUtc: createdAt.toISOString(), current: pending, items: [pending] })
         return pending
       },
     } as unknown as Record<string, object>)
@@ -157,7 +159,7 @@ describe('Đề xuất thời gian ký trên phiếu (quyết định 176)', () 
       planningDecidedByName: 'Phòng KHTH Demo',
       planningDecidedAtUtc: '2026-12-23T07:20:00Z',
     })
-    openAssessment({ canPropose: false, earliestAtUtc: approved.earliestAtUtc, current: approved, items: [approved] })
+    openAssessment({ ...none, canPropose: false, earliestAtUtc: approved.earliestAtUtc, current: approved, items: [approved] })
 
     expect(await screen.findByText(/Đã duyệt: bạn ký thì phiếu ghi giờ/)).toBeInTheDocument()
     expect(screen.getByText(/Trưởng khoa Demo,/)).toBeInTheDocument()
@@ -167,12 +169,67 @@ describe('Đề xuất thời gian ký trên phiếu (quyết định 176)', () 
   })
 
   it('không đến lượt ký và chưa có đề xuất nào thì không hiện gì thêm', async () => {
-    const { calls } = openAssessment({ canPropose: false, earliestAtUtc: null, current: null, items: [] })
+    const { calls } = openAssessment({ ...none, canPropose: false, earliestAtUtc: null, current: null, items: [] })
 
     await waitFor(() => expect(calls.some((c) => c.path.startsWith(`${BASE}/subject/`))).toBe(true))
     expect(await screen.findByText('Nội dung nhận định')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument()
     expect(screen.queryByText('Thời gian ký được đề xuất')).not.toBeInTheDocument()
+  })
+})
+
+describe('Hạn ký theo giờ tiếp nhận (quyết định 178)', () => {
+  const limit = {
+    minutes: 60,
+    startAtUtc: createdAt.toISOString(),
+    fromEncounter: true,
+    deadlineAtUtc: createdAt.add(60, 'minute').toISOString(),
+    overdue: true,
+    blocked: true,
+  }
+
+  it('quá hạn chưa duyệt: khóa nút ký, chỉ cách đề xuất', async () => {
+    openAssessment({ ...none, limit })
+
+    expect(await screen.findByText(/Quá hạn ký: đã quá 60 phút từ lúc tiếp nhận/)).toBeInTheDocument()
+    expect(screen.getByText(/Bấm nút ⋯ cạnh nút ký/)).toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeDisabled())
+  })
+
+  it('không có quyền đề xuất thì nhắc báo quản trị', async () => {
+    openAssessment({ ...none, canPropose: false, limit })
+
+    expect(await screen.findByText(/báo quản trị cấp quyền/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument()
+  })
+
+  it('quá hạn nhưng đã duyệt thì ký được', async () => {
+    const approved = item({ status: 'Approved', departmentNote: 'Đồng ý, ca đông' })
+    openAssessment({ ...none, canPropose: false, current: approved, items: [approved], limit: { ...limit, blocked: false } })
+
+    expect(await screen.findByText('Đồng ý, ca đông')).toBeInTheDocument()
+    expect(screen.queryByText(/Quá hạn ký/)).not.toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeEnabled())
+  })
+
+  it('mới tính tạm theo lúc lập phiếu thì chỉ cảnh báo', async () => {
+    openAssessment({ ...none, limit: { ...limit, fromEncounter: false, blocked: false } })
+
+    expect(await screen.findByText('Phiếu lập đã quá 60 phút')).toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeEnabled())
+  })
+})
+
+describe('Còn hạn ký', () => {
+  it('báo giờ cuối được ký', async () => {
+    const deadline = createdAt.add(1, 'day')
+    openAssessment({
+      ...none,
+      limit: { minutes: 1440, startAtUtc: createdAt.toISOString(), fromEncounter: true, deadlineAtUtc: deadline.toISOString(), overdue: false, blocked: false },
+    })
+
+    expect(await screen.findByText(/Ký trước .*trong 1440 phút từ lúc tiếp nhận/)).toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeEnabled())
   })
 })
 
@@ -195,9 +252,26 @@ describe('Trang Duyệt thời gian ký (quyết định 176)', () => {
     expect(within(second).queryByRole('button')).not.toBeInTheDocument()
 
     await user.click(within(first).getByRole('button', { name: /^\S*\s*Duyệt$/ }))
-    await user.click(within(await screen.findByRole('tooltip')).getByRole('button', { name: 'Duyệt' }))
+    const dialog = await screen.findByRole('dialog', { name: /Duyệt giờ ký .* của phiếu NDNT-2026-000002/ })
+    await user.click(within(dialog).getByLabelText('Ý kiến khi duyệt'))
+    await user.paste('Đồng ý, ca đông')
+    await user.click(within(dialog).getByRole('button', { name: 'Duyệt' }))
     expect(await screen.findByText('Đã duyệt; phiếu NDNT-2026-000002 chuyển Phòng KHTH duyệt.')).toBeInTheDocument()
-    expect(calls.find((c) => c.path === `${BASE}/s-1/decide`)!.body).toEqual({ approve: true, reason: null })
+    expect(calls.find((c) => c.path === `${BASE}/s-1/decide`)!.body).toEqual({ approve: true, reason: 'Đồng ý, ca đông' })
+  })
+
+  it('duyệt không ghi ý kiến cũng được', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockApi({
+      ...baseRoutes(head),
+      [`GET ${BASE}`]: [item({ canDecide: true, canWithdraw: false })],
+      [`POST ${BASE}/s-1/decide`]: item({ status: 'PendingPlanning' }),
+    })
+    renderApp('/duyet-thoi-gian-ky')
+
+    await user.click(await screen.findByRole('button', { name: /^\S*\s*Duyệt$/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Duyệt' }))
+    await waitFor(() => expect(calls.find((c) => c.path === `${BASE}/s-1/decide`)?.body).toEqual({ approve: true, reason: null }))
   })
 
   it('không duyệt phải ghi lý do; máy chủ từ chối thì báo và tải lại danh sách', async () => {

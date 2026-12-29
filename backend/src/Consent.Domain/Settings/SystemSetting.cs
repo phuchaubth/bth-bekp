@@ -263,6 +263,15 @@ public static class SettingKeys
     /// <summary>Tên các tham số gửi mẫu cận lâm sàng (không có tiền tố <see cref="SamplesPrefix"/>).</summary>
     public static IReadOnlyList<string> SampleNames { get; } = ["ValidHours", "UpdatedBy"];
 
+    /// <summary>
+    /// Hạn ký của nhân viên (quyết định 178): số phút kể từ lúc tiếp nhận người bệnh; quá hạn thì phải được duyệt thời gian ký mới ký được.
+    /// Chưa đặt hoặc 0 là không giới hạn.
+    /// </summary>
+    public const string SigningLimitMinutes = "SigningTimes.LimitMinutes";
+
+    /// <summary>Giờ ký đề xuất được lùi tối đa số phút này so với lúc gửi đề xuất (quyết định 178). Chưa đặt hoặc 0 là không giới hạn.</summary>
+    public const string SigningBackdateMinutes = "SigningTimes.BackdateMinutes";
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -273,7 +282,7 @@ public static class SettingKeys
                 FestiveEnabled, FestiveOccasions, FestiveFoundingDate,
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
-                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule,
+                NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule, SigningLimitMinutes, SigningBackdateMinutes,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

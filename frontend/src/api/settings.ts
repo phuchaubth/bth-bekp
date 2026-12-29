@@ -61,6 +61,7 @@ export const settingsKeys = {
   festive: ['settings', 'festive'] as const,
   assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
+  signingTimes: ['settings', 'signing-times'] as const,
   networkAccess: ['settings', 'network-access'] as const,
   remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
   remoteAccessPending: ['settings', 'remote-access-requests', 'pending-count'] as const,
@@ -83,6 +84,26 @@ export const formInheritanceApi = {
 
 export function useFormInheritanceSettings() {
   return useQuery({ queryKey: settingsKeys.formInheritance, queryFn: ({ signal }) => formInheritanceApi.get(signal) })
+}
+
+/** Hạn ký của nhân viên và thời gian lùi khi đề xuất giờ ký (quyết định 178), tính bằng phút; 0 là không giới hạn. */
+export interface SigningTimeSettings {
+  limitMinutes: number
+  backdateMinutes: number
+  updatedAtUtc: string | null
+}
+
+/** Giới hạn của máy chủ (SigningTimeSettingsService.MaxMinutes). */
+export const SIGNING_TIME_MAX_MINUTES = 43200
+
+export const signingTimeSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<SigningTimeSettings>('/api/v1/settings/signing-times', { signal }),
+  update: (input: { limitMinutes: number; backdateMinutes: number }) =>
+    apiRequest<SigningTimeSettings>('/api/v1/settings/signing-times', { method: 'PUT', body: input }),
+}
+
+export function useSigningTimeSettings() {
+  return useQuery({ queryKey: settingsKeys.signingTimes, queryFn: ({ signal }) => signingTimeSettingsApi.get(signal) })
 }
 
 export function useSystemSettings() {

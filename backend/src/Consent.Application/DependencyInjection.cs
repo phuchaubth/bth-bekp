@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<ConsentFormExportService>();
         services.AddScoped<ReportService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<OutpatientTimelineService>();
         services.AddScoped<SettingsService>();
         services.AddScoped<PatientSourceService>();
         services.AddScoped<KioskService>();
@@ -86,7 +87,9 @@ public static class DependencyInjection
         services.AddScoped<SampleUnitService>();
         services.AddScoped<SampleSettingsService>();
         services.AddScoped<SampleRegistrationService>();
+        services.AddScoped<OutpatientAssessments.AssessmentPriorSteps>();
         services.AddScoped<OutpatientAssessmentService>();
+        services.AddScoped<SigningTimes.SigningTimeSettingsService>();
         services.AddScoped<SigningTimes.ApprovedSigningTimes>();
         services.AddScoped<SigningTimes.SigningTimeService>();
         services.AddScoped<EquipmentSettingsService>();

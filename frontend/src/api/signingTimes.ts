@@ -46,8 +46,11 @@ export interface SigningTime {
   status: SigningTimeStatus
   departmentDecidedByName: string | null
   departmentDecidedAtUtc: string | null
+  /** Ý kiến khi duyệt, không bắt buộc (quyết định 178). */
+  departmentNote: string | null
   planningDecidedByName: string | null
   planningDecidedAtUtc: string | null
+  planningNote: string | null
   rejectReason: string | null
   /** Giờ ký thực tế, khi giờ được duyệt đã được dùng để ký. */
   usedAtUtc: string | null
@@ -62,6 +65,21 @@ export interface SubjectSigningTimes {
   /** Đề xuất còn hiệu lực của người đang đăng nhập. */
   current: SigningTime | null
   items: SigningTime[]
+  /** Giờ đề xuất được lùi tối đa số phút này; 0 là không giới hạn. */
+  backdateMinutes: number
+  limit: SigningLimit | null
+}
+
+/** Hạn ký của phiếu (quyết định 178); `null` khi bệnh viện không đặt hạn hoặc chưa đến lượt tôi ký. */
+export interface SigningLimit {
+  minutes: number
+  startAtUtc: string
+  /** Tính từ lúc tiếp nhận; `false`: từ lúc lập phiếu. */
+  fromEncounter: boolean
+  deadlineAtUtc: string
+  overdue: boolean
+  /** Quá hạn và chưa được duyệt: chưa ký được. Quá hạn mà chưa chặn là mới tính tạm theo lúc lập phiếu. */
+  blocked: boolean
 }
 
 const BASE = '/api/v1/signing-times'
@@ -99,6 +117,9 @@ export function useSigningTimeList(pending: boolean) {
     refetchInterval: pending ? 60_000 : false,
   })
 }
+
+/** Chưa ký được: đề xuất của tôi đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt (máy chủ cũng chặn). */
+export const cannotSignYet = (data: SubjectSigningTimes | undefined) => isSigningTimePending(data?.current) || !!data?.limit?.blocked
 
 export const isSigningTimePending = (item: SigningTime | null | undefined) =>
   item?.status === 'PendingDepartment' || item?.status === 'PendingPlanning'

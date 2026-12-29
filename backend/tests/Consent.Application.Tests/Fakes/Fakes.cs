@@ -670,6 +670,18 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
                     f.EncounterNo!, f.Id, f.FormNo, store.ConsentTemplates.Single(t => t.Id == f.TemplateId).Name, f.Status)),
         ]);
 
+    public Task<IReadOnlyList<Consent.Application.OutpatientAssessments.RegistrationFormRecord>> ListByTemplateAsync(
+        Guid patientId, Guid templateId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Consent.Application.OutpatientAssessments.RegistrationFormRecord>>(
+        [
+            .. store.ConsentForms
+                .Where(f => f.PatientId == patientId && f.TemplateId == templateId
+                    && f.Status is not (ConsentFormStatus.Cancelled or ConsentFormStatus.Revoked))
+                .OrderBy(f => f.CreatedAtUtc)
+                .Select(f => new Consent.Application.OutpatientAssessments.RegistrationFormRecord(
+                    f.Id, f.FormNo, f.Status, f.PatientSignature is not null, f.EncounterNo, f.DepartmentId, f.CreatedAtUtc)),
+        ]);
+
     public Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<LinkedEncounter>>(
         [
@@ -903,6 +915,13 @@ internal sealed class InMemoryConsentStatisticsRepository(InMemoryStore store) :
         Task.FromResult<IReadOnlyList<ConsentFormGroupCount>>([.. InMemoryConsentFormRepository.Filter(store, query)
             .GroupBy(f => (f.DepartmentId, f.TemplateId, f.Status, f.Decision, f.SignerKind))
             .Select(g => new ConsentFormGroupCount(g.Key.DepartmentId, g.Key.TemplateId, g.Key.Status, g.Key.Decision, g.Key.SignerKind, g.Count()))]);
+
+    public Task<IReadOnlyList<Consent.Application.Reports.OutpatientTimelineRecord>> ListTimelineAsync(
+        ConsentFormSearch query, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Consent.Application.Reports.OutpatientTimelineRecord>>([.. InMemoryConsentFormRepository.Filter(store, query)
+            .Where(f => f.Status is not (ConsentFormStatus.Cancelled or ConsentFormStatus.Revoked))
+            .Select(f => new Consent.Application.Reports.OutpatientTimelineRecord(
+                f.Id, f.FormNo, f.EncounterReceivedAt, f.CreatedAtUtc, f.PatientSignature?.SignedAtUtc, f.CompletedAtUtc))]);
 
     public Task<IReadOnlyList<DailyStatusCount>> CountByCreatedDayAsync(
         ConsentFormSearch query, DateTimeOffset originUtc, CancellationToken cancellationToken) =>

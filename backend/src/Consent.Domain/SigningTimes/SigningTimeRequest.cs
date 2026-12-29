@@ -88,11 +88,16 @@ public sealed class SigningTimeRequest : Entity, IAuditableEntity
 
     public DateTimeOffset? DepartmentDecidedAtUtc { get; private set; }
 
+    /// <summary>Ý kiến khi duyệt, không bắt buộc (quyết định 178).</summary>
+    public string? DepartmentNote { get; private set; }
+
     public Guid? PlanningDecidedByUserId { get; private set; }
 
     public string? PlanningDecidedByName { get; private set; }
 
     public DateTimeOffset? PlanningDecidedAtUtc { get; private set; }
+
+    public string? PlanningNote { get; private set; }
 
     public string? RejectReason { get; private set; }
 
@@ -153,10 +158,19 @@ public sealed class SigningTimeRequest : Entity, IAuditableEntity
         };
     }
 
-    public void Approve(Guid userId, string userName, DateTimeOffset nowUtc)
+    public void Approve(string? note, Guid userId, string userName, DateTimeOffset nowUtc)
     {
+        var clean = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        Ensure(clean is null || clean.Length <= ReasonMaxLength, $"Ý kiến tối đa {ReasonMaxLength} ký tự.");
         RecordDecision(userId, userName, nowUtc);
-        Status = Status == SigningTimeStatus.PendingDepartment ? SigningTimeStatus.PendingPlanning : SigningTimeStatus.Approved;
+        if (Status == SigningTimeStatus.PendingDepartment)
+        {
+            (DepartmentNote, Status) = (clean, SigningTimeStatus.PendingPlanning);
+        }
+        else
+        {
+            (PlanningNote, Status) = (clean, SigningTimeStatus.Approved);
+        }
     }
 
     public void Reject(string? reason, Guid userId, string userName, DateTimeOffset nowUtc)
@@ -220,7 +234,10 @@ public sealed class SigningTimeRequest : Entity, IAuditableEntity
     }
 }
 
-/// <summary>Phần ký đang chờ một nhân viên: phiếu nào, bước nào, giờ ký sớm nhất được phép.</summary>
+/// <summary>
+/// Phần ký đang chờ một nhân viên: phiếu nào, bước nào, giờ ký sớm nhất được phép. <paramref name="LimitStart"/>: mốc tính hạn ký;
+/// <paramref name="LimitStartIsFinal"/> là <c>false</c> khi lúc ký mới chọn lượt tiếp nhận nên mốc còn thay đổi.
+/// </summary>
 public sealed record SigningTimeTarget(
     SigningTimeSubject Subject,
     Guid SubjectId,
@@ -229,4 +246,13 @@ public sealed record SigningTimeTarget(
     string? StepKey,
     string StepLabel,
     Guid DepartmentId,
-    DateTimeOffset EarliestAtUtc);
+    DateTimeOffset EarliestAtUtc,
+    SigningLimitStart LimitStart,
+    bool LimitStartIsFinal);
+
+/// <summary>Mốc tính hạn ký: lúc tiếp nhận người bệnh, hoặc lúc lập phiếu khi phiếu không gắn lượt tiếp nhận.</summary>
+public readonly record struct SigningLimitStart(DateTimeOffset AtUtc, bool FromEncounter)
+{
+    public static SigningLimitStart Of(DateTimeOffset? receivedAt, DateTimeOffset createdAtUtc) =>
+        receivedAt is { } received ? new(received.ToUniversalTime(), true) : new(createdAtUtc, false);
+}

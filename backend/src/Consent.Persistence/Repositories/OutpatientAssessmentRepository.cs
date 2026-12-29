@@ -2,6 +2,7 @@ using System.Globalization;
 using Consent.Application.ConsentForms;
 using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
+using Consent.Application.Reports;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -41,32 +42,7 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
         OutpatientAssessmentSearch search, int page, int pageSize, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);
-        var query = db.OutpatientAssessments.AsNoTracking();
-        if (search.DepartmentIds is { } departmentIds)
-        {
-            query = query.Where(a => departmentIds.Contains(a.DepartmentId));
-        }
-
-        if (search.Status is { } status)
-        {
-            query = query.Where(a => a.Status == status);
-        }
-
-        if (search.Kind is { } kind)
-        {
-            query = query.Where(a => a.Kind == kind);
-        }
-
-        if (search.FromUtc is { } fromUtc)
-        {
-            query = query.Where(a => a.CreatedAtUtc >= fromUtc);
-        }
-
-        if (search.ToUtc is { } toUtc)
-        {
-            query = query.Where(a => a.CreatedAtUtc < toUtc);
-        }
-
+        var query = Filter(search);
         if (search.Keyword is { } keyword)
         {
             // Họ tên: mỗi chữ của từ khóa phải có trong họ tên, không phân biệt dấu (như tìm phiếu đồng thuận, quyết định 116).
@@ -96,6 +72,46 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
             .ConfigureAwait(false);
         return new PagedResult<OutpatientAssessmentRow>(
             [.. rows.Select(x => new OutpatientAssessmentRow(x.a, x.FullName, x.PatientCode, x.DateOfBirth, x.Name))], page, pageSize, total);
+    }
+
+    public async Task<IReadOnlyList<OutpatientTimelineRecord>> ListTimelineAsync(OutpatientAssessmentSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        return await Filter(search)
+            .Select(a => new OutpatientTimelineRecord(a.Id, a.Number, a.EncounterReceivedAt, a.CreatedAtUtc, null, a.CompletedAtUtc))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private IQueryable<OutpatientAssessment> Filter(OutpatientAssessmentSearch search)
+    {
+        var query = db.OutpatientAssessments.AsNoTracking();
+        if (search.DepartmentIds is { } departmentIds)
+        {
+            query = query.Where(a => departmentIds.Contains(a.DepartmentId));
+        }
+
+        if (search.Status is { } status)
+        {
+            query = query.Where(a => a.Status == status);
+        }
+
+        if (search.Kind is { } kind)
+        {
+            query = query.Where(a => a.Kind == kind);
+        }
+
+        if (search.FromUtc is { } fromUtc)
+        {
+            query = query.Where(a => a.CreatedAtUtc >= fromUtc);
+        }
+
+        if (search.ToUtc is { } toUtc)
+        {
+            query = query.Where(a => a.CreatedAtUtc < toUtc);
+        }
+
+        return query;
     }
 
     public async Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken)

@@ -584,10 +584,13 @@ Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** 
 |---|---|---|---|
 | GET | `/api/v1/reports/summary?from=&to=&departmentId=&templateId=` | `reports.read` | Thống kê các phiếu **lập** trong khoảng ngày (mặc định: từ đầu tháng đến hôm nay, giờ Việt Nam; tối đa 366 ngày), trong phạm vi khoa |
 | GET | `/api/v1/dashboard` | `consents.read` | Số liệu trang tổng quan của người dùng hiện tại |
+| GET | `/api/v1/dashboard/outpatient-timeline?kind=&days=` | theo `kind` | Phiếu ngoại trú theo mốc thời gian (quyết định 180). `kind`: `Registration` (`consents.read`), `Nurse`, `Doctor` (một quyền phiếu nhận định); `days`: 1 (mặc định), 7, 30. Thiếu quyền → `403 dashboard.outpatient_forbidden` |
 
 `reports/summary` trả: `totals` (theo trạng thái hiện tại), `decisions` (đồng ý/từ chối và `refusalRate` 0–1 trên phiếu hoàn tất), `signers` (người bệnh tự ký / người đại diện), `completionTime` (số phiếu, trung bình, trung vị, phân vị 90 tính bằng phút; số phiếu đến 15 phút, đến 1 giờ, đến 1 ngày, trên 1 ngày), `byDepartment`, `byTemplate` (mỗi nhóm có `counts` và `decisions`), `daily` (mỗi ngày trong khoảng). Phiếu đã thu hồi không tính vào ý kiến và thời gian hoàn tất. `from > to` hoặc khoảng quá dài → `400`; `departmentId` không phải khoa của mình (khoa chính hoặc khoa khác; không có quyền toàn viện) → `403 reports.department_forbidden`.
 
 `dashboard` trả: `drafts`, `pendingSignature`, `completedToday`, `revokedLast30Days`, `awaitingMyConfirmation` (phiếu người bệnh đã ký mà **bước xác nhận đang chờ** thuộc vai trò của người dùng: bước trung gian đầu tiên chưa xác nhận theo định nghĩa của đúng phiên bản mẫu, hết bước trung gian thì là xác nhận cuối; bỏ phiếu người dùng đã xác nhận một bước; `total` + tối đa 5 `items`, cũ nhất trước), `myOpenForms` (phiếu nháp/chờ ký do mình lập), `last14Days` (`date`, `created`, `completed`).
+
+`outpatient-timeline` tính các phiếu **lập** trong khoảng ngày, trong phạm vi khoa, trừ phiếu đã hủy, thu hồi: `{ kind, from, to, total, steps, medianMinutes, maxMinutes, limitMinutes, overdue, hours, items }`. `steps`: mỗi mốc (`Created`, `PatientSigned`, `Completed`) có `reached`, `waiting`, `medianMinutes` (từ mốc trước; mốc đầu từ lúc tiếp nhận). `medianMinutes`, `maxMinutes`: từ tiếp nhận đến hoàn tất. `overdue`: hoàn tất sau hạn ký hoặc chưa hoàn tất mà đã quá hạn (quyết định 178). `hours`: 24 giờ, giờ Việt Nam. `items`: 10 phiếu mới nhất, không có thông tin người bệnh.
 
 ---
 
@@ -611,6 +614,8 @@ Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** 
 | PUT | `/api/v1/settings/dictation` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt nút micro ở các ô nhập chữ; ghi nhật ký. Máy chủ không nhận, không lưu âm thanh hay lời đọc: trình duyệt tự nhận dạng |
 | GET | `/api/v1/settings/festive` | `settings.manage` | Giao diện theo dịp lễ (quyết định 159): `{ enabled, foundingDate, occasions: [{ code, name, enabled, daysBefore, daysAfter, date, from, to }], updatedAtUtc }`. Mặc định `enabled = false`; `date`, `from`, `to` là lần đang hoặc sắp tới, `null` khi chưa đặt ngày thành lập |
 | PUT | `/api/v1/settings/festive` | `settings.manage` | `{ enabled, foundingDate, occasions?: [{ code, enabled, daysBefore, daysAfter }] }`; số ngày 0–30, ngày thành lập không ở tương lai, sai → `400`; bỏ `occasions` thì giữ như đang đặt. Ghi nhật ký |
+| GET | `/api/v1/settings/signing-times` | `settings.manage` | Hạn ký của nhân viên (quyết định 178): `{ limitMinutes, backdateMinutes, updatedAtUtc }`, mặc định 0 là không giới hạn |
+| PUT | `/api/v1/settings/signing-times` | `settings.manage` | `{ "limitMinutes": 0–43200, "backdateMinutes": 0–43200 }`, có hiệu lực ngay; ngoài khoảng → `400`. Lưu khóa `SigningTimes.LimitMinutes`, `SigningTimes.BackdateMinutes`, ghi audit |
 | GET | `/api/v1/settings/outpatient-assessments` | `settings.manage` | Phiếu nhận định ngoại trú (quyết định 141): `{ pediatricMonths, inheritanceDays, updatedAtUtc }`. Mặc định 192: nhỏ hơn số tháng này là bệnh nhi; `inheritanceDays` mặc định 365 (quyết định 147) |
 | PUT | `/api/v1/settings/outpatient-assessments` | `settings.manage` | `{ "pediatricMonths": 12–252, "inheritanceDays"?: 0–3650 }` (bỏ `inheritanceDays` thì giữ số đang đặt; áp dụng cho phiếu lập mới), có hiệu lực ngay với phiếu mới và phiếu nháp, không đổi phiếu đã hoàn tất; ngoài khoảng → `400` ở trường `pediatricMonths`. Lưu khóa `OutpatientAssessments.PediatricMonths`, ghi audit |
 | GET | `/api/v1/features/dictation` | Đã đăng nhập | `{ enabled }`: quản trị đã bật nhập liệu bằng giọng nói chưa, để giao diện hiện nút micro |
@@ -1404,7 +1409,7 @@ Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa 
 |---|---|---|---|
 | GET | `/context` | record hoặc read | `{ canRecord, canRecordDoctor, canRead, encountersRequired }` (`encountersRequired`: cấu hình gắn lượt tiếp nhận đang bật) |
 | GET | `/` | record hoặc read | Danh sách phân trang trong phạm vi khoa/phòng: `keyword` (số phiếu, họ tên, mã người bệnh, số lượt tiếp nhận), `status`, `kind` (`Nurse`, `Doctor`), `departmentId`, `from`, `to` (ngày lập, giờ Việt Nam), `page`, `pageSize` |
-| GET | `/encounters?patientId=&date=&kind=` | record | Lượt tiếp nhận của người bệnh trong ngày (`date` bỏ trống = hôm nay theo giờ Việt Nam), đọc từ HIS qua API thông tin người bệnh. Trả `{ status, date, items, suggestedByName, message }`; `status`: `found`, `disabled` (cấu hình tắt), `unavailable` (không đọc được HIS), `noPatientKey` (hồ sơ chưa có mã người bệnh, số CCCD để tra). Mỗi lượt kèm `assessmentId`, `assessmentNumber`, `assessmentStatus` nếu lượt đã có phiếu cùng loại `kind` (`assessmentId` là `null` khi phiếu ngoài phạm vi của tài khoản) |
+| GET | `/encounters?patientId=&date=&kind=` | record | Lượt tiếp nhận của người bệnh trong ngày (`date` bỏ trống = hôm nay theo giờ Việt Nam), đọc từ HIS qua API thông tin người bệnh. Trả `{ status, date, items, suggestedByName, message, priorSteps }`; `status`: `found`, `disabled` (cấu hình tắt), `unavailable` (không đọc được HIS), `noPatientKey` (hồ sơ chưa có mã người bệnh, số CCCD để tra). Mỗi lượt kèm `assessmentId`, `assessmentNumber`, `assessmentStatus` nếu lượt đã có phiếu cùng loại `kind` (`assessmentId` là `null` khi phiếu ngoài phạm vi của tài khoản) và `priorSteps` (xem dưới) |
 | GET | `/{id}` | record hoặc read | Chi tiết: `definition`, `data`, `scores`, `patient`, lượt tiếp nhận (`encounterNo`, `encounterReceivedAt`, `encounterPlace`, `encounterReceivedBy`) hoặc `noEncounterReason`, `inherited`, người lập, người ký hoàn tất, lần mở lại, `hasSpecimen`, `actions` (`canEdit`, `canComplete`, `canReopen`, `canDelete`). Ghi audit |
 | GET | `/{id}/pdf` | record hoặc read | PDF song ngữ theo mẫu giấy; phiếu nháp là bản xem trước (có ghi chú, chưa có chữ ký). Ghi audit |
 | POST | `/` | record | `{ patientId, departmentId?, encounterNo?, encounterDate?, noEncounterReason?, kind? }` → phiếu nháp |
@@ -1412,6 +1417,8 @@ Quyền: `assessments.record` (lập, nhập, ký hoàn tất, mở lại, xóa 
 | POST | `/{id}/complete` | record | `{ data, useSpecimen, image? }`: kiểm tra đầy đủ rồi ký hoàn tất |
 | POST | `/{id}/reopen` | record | `{ reason }` (5–500 ký tự): phiếu `Completed` về `Draft`, bỏ chữ ký |
 | DELETE | `/{id}` | record | Xóa phiếu nháp **chưa từng hoàn tất** (lập nhầm). `204` |
+
+**Bước trước còn thiếu** (quyết định 179): `priorSteps` = `[{ issue, id, number }]`, có ở mỗi lượt của `/encounters`, ở cấp ngoài khi lập không gắn lượt (`disabled`, `unavailable`) và ở chi tiết phiếu còn nháp. Chỉ để nhắc, không chặn lập hay ký. `issue`: `RegistrationMissing`, `RegistrationUnsigned` (người bệnh chưa ký), `RegistrationUnconfirmed` (chưa ký hoàn tất nên chưa gắn lượt), `RegistrationNotAttached`, và với phiếu bác sĩ `NurseMissing`, `NurseUnsigned`. `id` là `null` khi tài khoản không mở được phiếu đó.
 
 **Lập phiếu (`POST /`):**
 
@@ -1504,12 +1511,14 @@ Lỗi `422`: `his_accounts.disabled` (không đọc HIS qua API), `his_accounts.
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
 | GET | `?pending=true` | Người duyệt: đề xuất đang chờ, hoặc 200 đề xuất gần nhất không còn chờ (`pending=false`). Trưởng khoa chỉ thấy khoa mình |
-| GET | `/subject/{ConsentForm\|Assessment}/{id}` | `{ canPropose, earliestAtUtc, current, items }` của một phiếu; ai xem được phiếu thì xem được |
+| GET | `/subject/{ConsentForm\|Assessment}/{id}` | `{ canPropose, earliestAtUtc, backdateMinutes, limit, current, items }` của một phiếu; ai xem được phiếu thì xem được |
 | POST | `` | `{ subject, subjectId, proposedAt, reason }`: người đang đến lượt ký đề xuất |
-| POST | `/{id}/decide` | `{ approve, reason }`: duyệt hoặc không duyệt (bắt buộc lý do) bước đang chờ |
+| POST | `/{id}/decide` | `{ approve, reason }`: duyệt (`reason` là ý kiến, không bắt buộc, tối đa 500 ký tự) hoặc không duyệt (bắt buộc lý do) bước đang chờ |
 | POST | `/{id}/withdraw` | Người đề xuất rút |
 
-Quyền đề xuất: `signingtime.propose` (thiếu quyền: `canPropose` = false, POST trả `403 signing_times.propose_forbidden`). Quyền duyệt: `signingtime.approve_department` (Trưởng khoa, bước 1), `signingtime.approve_planning` (Phòng KHTH, bước 2). Trạng thái: `PendingDepartment` → `PendingPlanning` → `Approved` → `Used`; hoặc `Rejected`, `Closed`. Lỗi: `400` giờ ngoài khoảng cho phép hoặc thiếu lý do; `403` `signing_times.forbidden`, `own_request`, `same_approver`; `409` `already_open`, `not_pending`, `subject_changed`, `not_your_turn`. Khi ký phiếu: `409 signing_times.pending` (đang chờ duyệt), `signing_times.outdated` (giờ đã duyệt không còn hợp lệ). Chữ ký có thêm `approvedAtUtc`, phiếu nhận định có thêm `approvedSigningAtUtc`; `signedAtUtc`, `completedAtUtc` luôn là giờ thực tế. Audit: `SigningTimes.Requested`, `Approved`, `Rejected`, `Closed`.
+Quyền đề xuất: `signingtime.propose` (thiếu quyền: `canPropose` = false, POST trả `403 signing_times.propose_forbidden`). Quyền duyệt: `signingtime.approve_department` (Trưởng khoa, bước 1), `signingtime.approve_planning` (Phòng KHTH, bước 2). Trạng thái: `PendingDepartment` → `PendingPlanning` → `Approved` → `Used`; hoặc `Rejected`, `Closed`. Lỗi: `400` giờ ngoài khoảng cho phép hoặc thiếu lý do; `403` `signing_times.forbidden`, `own_request`, `same_approver`; `409` `already_open`, `not_pending`, `subject_changed`, `not_your_turn`. Khi ký phiếu: `409 signing_times.pending` (đang chờ duyệt), `signing_times.outdated` (giờ đã duyệt không còn hợp lệ), `signing_times.overdue` (quá hạn ký, chưa có đề xuất được duyệt; quyết định 178). Chữ ký có thêm `approvedAtUtc`, phiếu nhận định có thêm `approvedSigningAtUtc`; `signedAtUtc`, `completedAtUtc` luôn là giờ thực tế. Audit: `SigningTimes.Requested`, `Approved`, `Rejected`, `Closed`.
+
+**Hạn ký** (quyết định 178): `limit` = `{ minutes, startAtUtc, fromEncounter, deadlineAtUtc, overdue, blocked }`, `null` khi không giới hạn. Tính từ giờ tiếp nhận của lượt (`fromEncounter` = true), phiếu chưa gắn lượt thì từ lúc lập. Phiếu người bệnh ký chỉ biết lượt khi ký hoàn tất, nên máy chủ kiểm tra lại theo lượt vừa chọn. Không áp dụng cho chữ ký người bệnh. `backdateMinutes` > 0: giờ đề xuất lùi quá số phút này bị từ chối (`400`).
 
 ## 7. Nhật ký audit (`/api/v1/audit-logs`)
 

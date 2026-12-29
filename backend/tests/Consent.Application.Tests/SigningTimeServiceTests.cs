@@ -315,6 +315,8 @@ public sealed class SigningTimeServiceTests
             ["adultWeightLossScore"] = "below5", ["adultAcuteIllnessScore"] = "no", ["nurseEduFall"] = "notNeeded", ["nurseEduWound"] = "notNeeded",
         };
 
+        await SetLimits(s, 60);
+        var overdue = await service.CompleteAsync(id, new(data, SignaturePng, false), Ct);
         var request = await Propose(s, id, createdAt.AddMinutes(15), SigningTimeSubject.Assessment);
         var waiting = await service.CompleteAsync(id, new(data, SignaturePng, false), Ct);
         await ApproveBoth(s, request.Id);
@@ -323,10 +325,12 @@ public sealed class SigningTimeServiceTests
         await service.PrintAsync(id, Ct);
         var printed = s.Ctx.Pdf.Last!;
         s.Ctx.Clock.Advance(TimeSpan.FromMinutes(30));
+        await SetLimits(s, 0);
         var reopened = await service.ReopenAsync(id, new("Ghi nhầm cân nặng"), Ct);
         var tooEarly = await s.Ctx.CreateSigningTimeService().CreateAsync(new(SigningTimeSubject.Assessment, id, createdAt.AddMinutes(15), Reason), Ct);
         var resigned = await service.CompleteAsync(id, new(data, SignaturePng, false), Ct);
 
+        Assert.Equal("signing_times.overdue", overdue.Error!.Code);
         Assert.True("signing_times.pending" == waiting.Error!.Code, string.Join(",", waiting.Error.FieldErrors?.Keys ?? []));
         Assert.True(done.IsSuccess, done.Error?.Message);
         Assert.Equal((createdAt.AddMinutes(15), createdAt.AddHours(2)), (done.Value.ApprovedSigningAtUtc!.Value, done.Value.CompletedAtUtc!.Value));
@@ -360,5 +364,131 @@ public sealed class SigningTimeServiceTests
         Assert.Contains(planning.Id, toPlanning.UserIds);
         Assert.Equal([staff.Id], toStaff.UserIds);
         Assert.All([toHead, toPlanning, toStaff], p => Assert.DoesNotContain(s.Patient.FullName, p.Payload.Title + p.Payload.Body, StringComparison.Ordinal));
+    }
+
+    private static async Task SetLimits(ConsentScenario s, int limit, int backdate = 0) =>
+        Assert.True((await s.Ctx.CreateSigningTimeSettingsService().UpdateAsync(new(limit, backdate), Ct)).IsSuccess);
+
+    [Theory]
+    [InlineData(180, true)]
+    [InlineData(179, false)]
+    [InlineData(0, true)]
+    public async Task Qua_han_ky_thi_khong_ky_duoc_khong_gan_luot_thi_tinh_tu_luc_lap_phieu(int limit, bool canSign)
+    {
+        var (s, formId, _, _) = await WaitingForm();
+        await SetLimits(s, limit);
+
+        var view = (await s.Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct)).Value.Limit;
+        var done = await Complete(s, formId);
+
+        Assert.Equal(limit == 0 ? null : (!canSign, !canSign, false), view is null ? null : ((bool, bool, bool)?)(view.Overdue, view.Blocked, view.FromEncounter));
+        Assert.Equal(canSign, done.IsSuccess);
+        if (!canSign)
+        {
+            Assert.Equal("signing_times.overdue", done.Error!.Code);
+            Assert.Contains("179 phút kể từ lúc lập phiếu", done.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.ConsentFormCompleted);
+        }
+    }
+
+    [Fact]
+    public async Task Qua_han_thi_phai_duyet_du_hai_buoc_moi_ky_duoc_kem_y_kien()
+    {
+        var (s, formId, staff, signedAt) = await WaitingForm();
+        await SetLimits(s, 60);
+        var created = await Propose(s, formId, signedAt.AddMinutes(10));
+        LogInHead(s);
+        var tooLong = await s.Ctx.CreateSigningTimeService().DecideAsync(created.Id, new(true, new string('a', 501)), Ct);
+        await s.Ctx.CreateSigningTimeService().DecideAsync(created.Id, new(true, "  Đồng ý, ca đông  "), Ct);
+        LogInPlanning(s);
+        var approved = await s.Ctx.CreateSigningTimeService().DecideAsync(created.Id, new(true, "ok"), Ct);
+        LogInAgain(s, staff, s.Kkb, SystemRoles.Receptionist);
+        var view = await s.Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct);
+        var done = await Complete(s, formId);
+
+        Assert.Contains("reason", tooLong.Error!.FieldErrors!.Keys);
+        Assert.Equal(("Đồng ý, ca đông", "ok", (string?)null), (approved.Value.DepartmentNote, approved.Value.PlanningNote, approved.Value.RejectReason));
+        Assert.Equal((true, false), (view.Value.Limit!.Overdue, view.Value.Limit.Blocked));
+        Assert.True(done.IsSuccess, done.Error?.Message);
+        Assert.Equal(signedAt.AddMinutes(10), done.Value.Signatures.Single(x => x.Role == ConsentSignerRole.Hospital).ApprovedAtUtc);
+        Assert.Contains(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.SigningTimeApproved && a.Details!.Contains("note", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(-10, false)]
+    [InlineData(-5, true)]
+    public async Task Han_ky_tinh_theo_gio_tiep_nhan_cua_luot_duoc_chon(int receivedOffset, bool canSign)
+    {
+        var (s, formId, _, _) = await WaitingForm();
+        await SetLimits(s, 7);
+        s.Ctx.TurnOnEncounters();
+        // Lượt tiếp nhận mới hơn lúc lập phiếu (lập trên kiosk trước khi tiếp nhận).
+        var received = s.Ctx.Clock.UtcNow.AddMinutes(receivedOffset).ToOffset(TimeSpan.FromHours(7));
+        s.Ctx.EncounterSource.Add(s.Patient.PatientCode!, "TN-0001", received.DateTime, "Phòng khám 1", null);
+
+        var view = (await s.Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct)).Value.Limit!;
+        var done = await s.Signing.CompleteAsync(
+            formId, new(SignaturePng, EncounterNo: "TN-0001", EncounterDate: DateOnly.FromDateTime(received.DateTime)), Ct);
+
+        Assert.Equal((true, false), (view.Overdue, view.Blocked));
+        Assert.True(canSign == done.IsSuccess, done.Error?.Message);
+        if (!canSign)
+        {
+            Assert.Contains("kể từ lúc tiếp nhận", done.Error!.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Buoc_xac_nhan_trung_gian_cung_theo_han_ky()
+    {
+        var s = ConsentScenario.Create();
+        var template = s.AddHospitalTemplate("CK-01", ConsentScenario.WithConsultantStep);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), Ct)).Value;
+        await s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), ConsentSignerKind.Patient, null), Ct);
+        Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
+        await PatientSigns(s, form.Id);
+        await SetLimits(s, 30);
+        s.Ctx.Clock.Advance(TimeSpan.FromHours(1));
+
+        var overdue = await s.Signing.ConfirmStepAsync(form.Id, new("consultant", SignaturePng), Ct);
+        await SetLimits(s, 0);
+        var confirmed = await s.Signing.ConfirmStepAsync(form.Id, new("consultant", SignaturePng), Ct);
+
+        Assert.Equal("signing_times.overdue", overdue.Error!.Code);
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+    }
+
+    [Fact]
+    public async Task Gio_de_xuat_khong_lui_qua_so_phut_quan_tri_dat()
+    {
+        var (s, formId, _, signedAt) = await WaitingForm();
+        await SetLimits(s, 0, backdate: 30);
+        var service = s.Ctx.CreateSigningTimeService();
+        var now = s.Ctx.Clock.UtcNow;
+
+        var view = await service.GetForSubjectAsync(SigningTimeSubject.ConsentForm, formId, Ct);
+        var tooFar = await service.CreateAsync(new(SigningTimeSubject.ConsentForm, formId, signedAt, Reason), Ct);
+        var allowed = await service.CreateAsync(new(SigningTimeSubject.ConsentForm, formId, now.AddMinutes(-30), Reason), Ct);
+
+        Assert.Equal((30, SigningTimeRequest.ToMinute(now.AddMinutes(-30))), (view.Value.BackdateMinutes, view.Value.EarliestAtUtc!.Value));
+        Assert.Contains("30 phút", tooFar.Error!.FieldErrors!["proposedAt"][0], StringComparison.Ordinal);
+        Assert.True(allowed.IsSuccess, allowed.Error?.Message);
+    }
+
+    [Theory]
+    [InlineData(null, 0, "limitMinutes")]
+    [InlineData(-1, 0, "limitMinutes")]
+    [InlineData(0, 43201, "backdateMinutes")]
+    [InlineData(0, null, "backdateMinutes")]
+    public async Task Tham_so_ngoai_khoang_thi_khong_luu(int? limit, int? backdate, string field)
+    {
+        var s = ConsentScenario.Create();
+        var service = s.Ctx.CreateSigningTimeSettingsService();
+
+        var result = await service.UpdateAsync(new(limit, backdate), Ct);
+
+        Assert.Contains(field, result.Error!.FieldErrors!.Keys);
+        Assert.Equal(new SigningTimeSettingsDto(0, 0, null), await service.GetAsync(Ct));
     }
 }

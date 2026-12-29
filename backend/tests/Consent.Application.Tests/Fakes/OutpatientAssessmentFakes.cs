@@ -53,6 +53,14 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
         return Task.FromResult(new PagedResult<OutpatientAssessmentRow>([.. rows.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, rows.Count));
     }
 
+    public Task<IReadOnlyList<Consent.Application.Reports.OutpatientTimelineRecord>> ListTimelineAsync(
+        OutpatientAssessmentSearch search, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Consent.Application.Reports.OutpatientTimelineRecord>>([.. store.OutpatientAssessments
+            .Where(a => search.DepartmentIds is null || search.DepartmentIds.Contains(a.DepartmentId))
+            .Where(a => a.Kind == search.Kind && a.CreatedAtUtc >= search.FromUtc && a.CreatedAtUtc < search.ToUtc)
+            .Select(a => new Consent.Application.Reports.OutpatientTimelineRecord(
+                a.Id, a.Number, a.EncounterReceivedAt, a.CreatedAtUtc, null, a.CompletedAtUtc))]);
+
     public Task<IReadOnlyList<PdfExportRecord>> ListForExportAsync(PdfExportSearch search, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PdfExportRecord>>([.. Completed(search.ScopeAll ? null : search.ScopeDepartmentIds)
             .Where(a => a.CompletedAtUtc >= search.FromUtc && a.CompletedAtUtc < search.ToUtc)

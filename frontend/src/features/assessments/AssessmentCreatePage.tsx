@@ -25,6 +25,7 @@ import { genderLabels } from '../patients/labels'
 import { assessmentCreatePath, assessmentDetailPath, createKindOf } from './assessmentAccess'
 import { REASON_MAX, REASON_MIN, assessmentKindLabels } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
+import { PriorStepsAlert } from './PriorStepsAlert'
 
 /**
  * Lập phiếu nhận định ban đầu ngoại trú (quyết định 137): chọn người bệnh → chọn lượt tiếp nhận trong ngày của người bệnh trên
@@ -82,6 +83,9 @@ export function AssessmentCreatePage() {
     !!patientId &&
     !!departmentId &&
     (status === 'disabled' || (status === 'found' && !!encounterNo) || (status === 'unavailable' && reasonOk))
+  // Có lượt tiếp nhận thì nhắc theo lượt đang chọn.
+  const priorSteps =
+    status === 'found' ? encounters.data?.items.find((item) => item.encounterNo === encounterNo)?.priorSteps : encounters.data?.priorSteps
   const submit = () =>
     create.mutate({
       patientId,
@@ -244,6 +248,11 @@ export function AssessmentCreatePage() {
               }}
               onReload={() => void encounters.refetch()}
             />
+          )}
+          {priorSteps && (
+            <div style={{ marginTop: 16 }}>
+              <PriorStepsAlert steps={priorSteps} patientId={patientId} />
+            </div>
           )}
           <Flex justify="end" style={{ marginTop: 16 }}>
             <Button type="primary" icon={<FileAddOutlined />} disabled={!ready} loading={create.isPending} onClick={submit}>

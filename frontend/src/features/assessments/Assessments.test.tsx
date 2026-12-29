@@ -365,6 +365,23 @@ describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () 
     })
   })
 
+  it('chọn lượt còn thiếu bước trước: nhắc phiếu đăng ký khám bệnh, vẫn lập được (quyết định 179)', async () => {
+    const list = encounters()
+    list.items[0].priorSteps = [{ issue: 'RegistrationUnconfirmed', id: 'f-1', number: 'PDT-2026-000101' }]
+    mockApi(routes({ [`GET ${BASE}/encounters`]: list }))
+    renderApp('/nhan-dinh-ngoai-tru/lap-phieu?patientId=p-1')
+    const user = userEvent.setup()
+
+    const choice = await screen.findByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0002' })
+    expect(screen.queryByText('Còn bước trước chưa làm xong')).not.toBeInTheDocument()
+    await user.click(choice)
+
+    expect(await screen.findByText('Còn bước trước chưa làm xong')).toBeInTheDocument()
+    expect(screen.getByText(/chưa gắn lượt tiếp nhận: tiếp đón chọn lượt tiếp nhận và ký hoàn tất/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PDT-2026-000101' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
+    expect(screen.getByRole('button', { name: /Lập phiếu$/ })).toBeEnabled()
+  })
+
   it('hôm nay chưa có lượt tiếp nhận: nhắc tiếp nhận trước, không lập được', async () => {
     mockApi(routes({ [`GET ${BASE}/encounters`]: encounters({ items: [] }) }))
     renderApp('/nhan-dinh-ngoai-tru/lap-phieu?patientId=p-1')
@@ -779,6 +796,28 @@ describe('Phiếu nhận định dành cho bác sĩ', () => {
     await user.click(screen.getByRole('radio', { name: /Không nguy cơ/ }))
     await user.click(screen.getAllByRole('button', { name: /Ký hoàn tất/ })[0])
     expect(await screen.findByText(/Bạn ký với tư cách bác sĩ thực hiện/)).toBeInTheDocument()
+  })
+
+  it('phiếu bác sĩ còn nháp nhắc cả hai phiếu trước; phiếu đã hoàn tất thì không (quyết định 179)', async () => {
+    const priorSteps: AssessmentDetail['priorSteps'] = [
+      { issue: 'RegistrationMissing', id: null, number: null },
+      { issue: 'NurseUnsigned', id: null, number: 'NDNT-2026-000001' },
+    ]
+    mockApi(routes({ [`GET ${BASE}/a-1`]: doctorDetail({ priorSteps }) }, doctor()))
+    const { unmount } = renderApp('/nhan-dinh-ngoai-tru/a-1')
+
+    expect(await screen.findByText('Còn bước trước chưa làm xong')).toBeInTheDocument()
+    expect(screen.getByText(/chưa có phiếu đăng ký khám bệnh ngoại trú/)).toBeInTheDocument()
+    expect(screen.getByText(/Điều dưỡng chưa ký hoàn tất phiếu nhận định ban đầu NDNT-2026-000001/)).toBeInTheDocument()
+    // Bác sĩ không có quyền lập phiếu đăng ký: chỉ nhắc, không có đường dẫn lập.
+    expect(screen.queryByRole('link', { name: 'Lập phiếu' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Ký hoàn tất/ })[0]).toBeEnabled()
+    unmount()
+
+    mockApi(routes({ [`GET ${BASE}/a-1`]: completedDetail({ priorSteps: [] }) }, doctor()))
+    renderApp('/nhan-dinh-ngoai-tru/a-1')
+    expect((await screen.findAllByText(/NDNT-2026/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Còn bước trước chưa làm xong')).not.toBeInTheDocument()
   })
 
   it('từ phiếu điều dưỡng, bác sĩ mở trang lập phiếu của mình cho đúng người bệnh', async () => {

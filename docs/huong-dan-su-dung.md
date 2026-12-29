@@ -197,6 +197,10 @@ Trang có:
   | Phòng họp | Cuộc họp hôm nay, lời mời chưa trả lời, việc sau họp cần làm; Phòng HCQT có thêm đặt phòng chờ duyệt |
   | Trình ký văn bản | Hồ sơ chờ bạn xử lý |
 
+- **Ngoại trú: thời gian thực hiện phiếu** (quyết định 180): chọn loại phiếu (đăng ký khám bệnh, nhận định của điều dưỡng, của bác sĩ) và **Hôm nay**, **7 ngày** hoặc **30 ngày**. Bạn chỉ thấy loại phiếu và khoa mình có quyền xem.
+  - **Số phiếu qua từng mốc**: bao nhiêu phiếu đã qua mốc, bao nhiêu phiếu đang chờ, thường mất bao lâu từ mốc trước (một nửa số phiếu nhanh hơn, một nửa chậm hơn). Ô cuối là thời gian từ tiếp nhận đến hoàn tất và số phiếu quá hạn ký (mục 1.13).
+  - **Theo giờ trong ngày**: số phiếu lập và ký hoàn tất ở từng giờ.
+  - **Mốc thời gian từng phiếu**: 10 phiếu mới nhất, bấm số phiếu để mở. Phiếu đăng ký ghi *Chưa gắn lượt* đến khi nhân viên chọn lượt tiếp nhận và ký hoàn tất.
 - **Chờ tôi xác nhận**: bảng các phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối), gồm số phiếu, người bệnh, mẫu phiếu, lúc người bệnh ký; tài khoản làm ở nhiều khoa có thêm cột **Khoa**. Tên mẫu dài được rút gọn bằng dấu "…", di chuột vào để xem đủ. Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
 - **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký. Nhiều phiếu hơn số đang hiện thì bấm **Xem tất cả** để mở danh sách phiếu.
 - **Trạng thái hệ thống**: **Máy chủ đang hoạt động** nghĩa là phần mềm kết nối bình thường.
@@ -475,7 +479,9 @@ Người nhận bấm **Mở phần che**, nhập **mật khẩu đăng nhập c
 
 ### 1.13. Đề xuất và duyệt thời gian ký
 
-Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp dụng cho phần ký của nhân viên trên phiếu đăng ký khám bệnh, các phiếu người bệnh ký khác và phiếu nhận định ban đầu. Người bệnh luôn ký theo giờ thực tế. Không bắt buộc: không đề xuất thì ký bình thường, phiếu ghi giờ thực tế.
+Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp dụng cho phần ký của nhân viên trên phiếu đăng ký khám bệnh, các phiếu người bệnh ký khác và phiếu nhận định ban đầu. Người bệnh luôn ký theo giờ thực tế. Không đề xuất thì ký bình thường, phiếu ghi giờ thực tế.
+
+**Quá hạn ký** (quyết định 178): bệnh viện có thể đặt số phút được ký kể từ lúc tiếp nhận. Quá số phút đó, trang phiếu báo **Quá hạn ký** và nhân viên không ký được. Đề xuất thời gian ký, được duyệt đủ hai bước thì ký như thường lệ. Người bệnh vẫn ký được. Phiếu đăng ký khám bệnh tính theo lượt tiếp nhận bạn chọn khi ký hoàn tất.
 
 **Người ký** (tài khoản có quyền *Đề xuất thời gian ký*; không có quyền thì không thấy nút, báo quản trị khi cần):
 
@@ -487,7 +493,7 @@ Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp 
 **Người duyệt** (menu **Ngoại trú → Duyệt thời gian ký**):
 
 - **Trưởng khoa** duyệt trước, chỉ thấy đề xuất của khoa mình. **Phòng KHTH** duyệt sau.
-- Bấm **Duyệt**, hoặc **Không duyệt** kèm lý do. Trang không hiện thông tin người bệnh.
+- Bấm **Duyệt** (ghi thêm ý kiến nếu cần, không bắt buộc), hoặc **Không duyệt** kèm lý do. Người đề xuất đọc được ý kiến ở phiếu. Trang không hiện thông tin người bệnh.
 - Không ai duyệt đề xuất của chính mình, và một người không duyệt cả hai bước. Trưởng khoa tự đề xuất thì cần người khác có quyền duyệt của khoa, ví dụ phó khoa.
 
 Người bệnh ký lại sau giờ đã duyệt, hoặc phiếu được mở lại, thì giờ đó không dùng được nữa: rút rồi đề xuất lại. Giờ ký thực tế, giờ đề xuất, lý do và người duyệt luôn lưu ở phiếu (khung **Thời gian ký được đề xuất**) và Nhật ký hệ thống.
@@ -1643,6 +1649,13 @@ Bấm **Quản trị** → **Cấu hình hệ thống**. Mọi thay đổi ở �
 - **HIS lỗi thì tắt** để nhân viên hoàn tất phiếu tiếp (phiếu hoàn tất lúc tắt không gắn lượt tiếp nhận). HIS ổn định thì bật lại.
 
 **Kế thừa phiếu lần trước.** Nhập số ngày (0–365, **0 là tắt**), bấm **Lưu**. Cách hoạt động: xem mục 2.7 và 3.2.
+
+**Thời gian ký của nhân viên** (quyết định 178). Hai ô, tính bằng phút, **0 là không giới hạn** (mặc định):
+
+- **Hạn ký**: quá số phút này kể từ lúc tiếp nhận thì nhân viên phải đề xuất và được duyệt mới ký được (mục 1.13).
+- **Thời gian lùi tối đa**: giờ ký đề xuất không được sớm hơn hiện tại quá số phút này.
+
+Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** cho các vai trò có ký phiếu và kiểm tra Trưởng khoa, Phòng KHTH có quyền duyệt; thiếu quyền thì người ký quá hạn không có cách ký tiếp. Đổi số có hiệu lực ngay, kể cả với phiếu đang chờ ký.
 
 **Phiếu nhận định ngoại trú: nhóm bệnh nhi.** Nhập số tháng tuổi phân nhóm (12–252, mặc định **192**), bấm **Lưu**. Người bệnh có số tháng tuổi **nhỏ hơn** số này làm phần dinh dưỡng của bệnh nhi (PNST), còn lại làm phần của người lớn (mục 19.4). Số tuổi in trên phiếu ("bệnh nhi < 16 tuổi") tự tính theo số tháng này. Có hiệu lực ngay với phiếu mới và phiếu nháp; phiếu đã ký giữ nguyên.
 
@@ -4290,6 +4303,14 @@ Mở menu **Ngoại trú → Nhận định ban đầu**. Danh sách hiện phi�
 3. **Chọn khoa/phòng** nếu tài khoản của bạn thuộc nhiều khoa/phòng.
 4. **Chọn lượt tiếp nhận**: phần mềm đọc từ HIS các lượt tiếp nhận **hôm nay** của người bệnh. Chọn đúng lượt (xem giờ tiếp nhận, nơi tiếp nhận) rồi bấm **Lập phiếu**.
 
+**Khung nhắc "Còn bước trước chưa làm xong"** (quyết định 179) hiện khi chọn lượt và khi mở phiếu còn nháp, nếu lượt khám này:
+
+- chưa có phiếu đăng ký khám bệnh ngoại trú: tiếp đón lập phiếu và cho người bệnh ký;
+- có phiếu nhưng người bệnh chưa ký: mời người bệnh ký;
+- người bệnh đã ký nhưng phiếu chưa gắn lượt tiếp nhận: tiếp đón chọn lượt tiếp nhận và ký hoàn tất.
+
+Đây là lời nhắc, bạn vẫn lập và ký được phiếu nhận định. Làm xong bước còn thiếu thì tải lại trang, khung nhắc tự mất.
+
 Các trường hợp khác:
 
 - **Lượt đã có phiếu**: dòng đó không chọn được và có liên kết **Mở phiếu …** để mở phiếu đã lập (mỗi lượt tiếp nhận chỉ một phiếu).
@@ -4371,6 +4392,7 @@ Bác sĩ lập phiếu này **trước khi khám** (quyết định 165). Mỗi 
 4. **Tư vấn chế độ ăn** và **Nhu cầu giáo dục sức khỏe khác** chọn sẵn *Không cần thiết*. Mục nào cần thì đổi thành *Cần thiết*, chọn chế độ ăn hoặc ghi rõ nội dung khác.
 5. Bấm **Ký hoàn tất** như mục 19.5. Phiếu khóa sau khi ký; cần sửa thì **Mở lại để sửa** kèm lý do.
 
+- Khung nhắc **Còn bước trước chưa làm xong** (mục 19.2) kiểm tra cả phiếu đăng ký khám bệnh và phiếu của điều dưỡng.
 - Điều dưỡng **chưa lập hoặc chưa ký**: có khung nhắc màu vàng, bác sĩ tự chọn mức nguy cơ rồi ký bình thường.
 - Điều dưỡng ký **sau khi** bác sĩ đã lập phiếu nháp: mở lại phiếu nháp thì thấy mức theo phiếu điều dưỡng, bấm **Dùng mức này** để lấy. Phần mềm không tự đổi mức bác sĩ đã chọn.
 - Trẻ sơ sinh dưới 28 ngày tuổi dùng biểu mẫu riêng DD-05 (chưa có trên phần mềm).

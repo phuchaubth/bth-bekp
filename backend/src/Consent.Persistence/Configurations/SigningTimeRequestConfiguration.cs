@@ -24,6 +24,8 @@ internal sealed class SigningTimeRequestConfiguration : IEntityTypeConfiguration
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(r => r.DepartmentDecidedByName).HasMaxLength(SigningTimeRequest.TextMaxLength);
         builder.Property(r => r.PlanningDecidedByName).HasMaxLength(SigningTimeRequest.TextMaxLength);
+        builder.Property(r => r.DepartmentNote).HasMaxLength(SigningTimeRequest.ReasonMaxLength);
+        builder.Property(r => r.PlanningNote).HasMaxLength(SigningTimeRequest.ReasonMaxLength);
         builder.Property(r => r.RejectReason).HasMaxLength(SigningTimeRequest.ReasonMaxLength);
         builder.Ignore(r => r.IsPending);
         builder.Ignore(r => r.IsOpen);

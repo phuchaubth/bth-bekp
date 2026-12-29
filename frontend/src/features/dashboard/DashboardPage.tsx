@@ -13,12 +13,10 @@ import { FormStatusTag } from '../consents/FormStatusTag'
 import { FestiveBanner } from '../festive/FestiveDecor'
 import { InspectionReminder } from '../equipment/InspectionReminder'
 import { MeetingReminder } from '../meetings/MeetingReminder'
+import { COMPLETED_COLOR, CREATED_COLOR } from './dashboardColors'
 import { ModuleOverview } from './ModuleOverview'
+import { OutpatientTimelineCard } from './OutpatientTimelineCard'
 import { SystemStatus } from './SystemStatus'
-
-/** Màu cột biểu đồ: xanh dương và cam, đã kiểm tra phân biệt được với người mù màu và đạt 3:1 trên nền trắng. */
-const CREATED_COLOR = '#2f6fd6'
-const COMPLETED_COLOR = '#c2610f'
 
 /**
  * Màn hình 2 (quyết định 73, 143): số liệu từng chức năng tài khoản được dùng, bảng phiếu chờ tôi xác nhận, cột bên phải
@@ -62,6 +60,8 @@ export function DashboardPage() {
       <MeetingReminder />
       {/* Quyết định 143: số liệu của mọi chức năng tài khoản có quyền; phần dưới là việc phiếu đồng thuận của tôi. */}
       <ModuleOverview />
+      {/* Quyết định 180: phiếu ngoại trú theo từng mốc thời gian. */}
+      <OutpatientTimelineCard />
       <Row gutter={[16, 16]}>
         {data && (
           <Col xs={24} xl={16}>

@@ -5,6 +5,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.Notifications;
 using Consent.Application.OutpatientAssessments;
+using Consent.Application.Settings;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
@@ -34,7 +35,9 @@ public sealed class SigningTimeService(
     ICurrentUser currentUser,
     IRequestContext requestContext,
     IClock clock,
-    PushNotifier push)
+    PushNotifier push,
+    SigningTimeSettingsService settings,
+    EncounterSettingsService encounterSettings)
 {
     public const string PagePath = "/duyet-thoi-gian-ky";
 
@@ -93,11 +96,14 @@ public sealed class SigningTimeService(
         }
 
         var dtos = await ToDtosAsync(items, cancellationToken).ConfigureAwait(false);
+        var limits = await settings.GetAsync(cancellationToken).ConfigureAwait(false);
         return new SubjectSigningTimesDto(
             Proposes && located.Value is not null && open is null,
-            located.Value?.EarliestAtUtc,
+            located.Value is { } waiting ? EarliestProposal(waiting.EarliestAtUtc, limits.BackdateMinutes) : null,
             open is null ? null : dtos.First(d => d.Id == open.Id),
-            dtos);
+            dtos,
+            limits.BackdateMinutes,
+            located.Value is { } due && limits.LimitMinutes > 0 ? ToLimit(due, limits.LimitMinutes, open) : null);
     }
 
     public async Task<Result<SigningTimeDto>> CreateAsync(CreateSigningTimeRequest request, CancellationToken cancellationToken)
@@ -127,6 +133,12 @@ public sealed class SigningTimeService(
         if (SigningTimeRequest.ValidateTime(request.ProposedAt, target.EarliestAtUtc, clock.UtcNow) is { } invalidTime)
         {
             return Error.ValidationField("proposedAt", invalidTime);
+        }
+
+        var backdate = (await settings.GetAsync(cancellationToken).ConfigureAwait(false)).BackdateMinutes;
+        if (SigningTimeRequest.ToMinute(request.ProposedAt) < EarliestProposal(target.EarliestAtUtc, backdate))
+        {
+            return Error.ValidationField("proposedAt", $"Thời gian ký chỉ được lùi tối đa {backdate} phút so với hiện tại.");
         }
 
         if (await requests.FindOpenAsync(target.SubjectId, userId, cancellationToken).ConfigureAwait(false) is { } open)
@@ -197,6 +209,11 @@ public sealed class SigningTimeService(
             return invalidReason;
         }
 
+        if (request.Approve && request.Reason?.Trim().Length > SigningTimeRequest.ReasonMaxLength)
+        {
+            return Error.ValidationField("reason", $"Ý kiến tối đa {SigningTimeRequest.ReasonMaxLength} ký tự.");
+        }
+
         var user = currentUser.UserId is { } userId ? await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false) : null;
         if (user is null)
         {
@@ -214,7 +231,7 @@ public sealed class SigningTimeService(
         var step = item.Status == SigningTimeStatus.PendingDepartment ? "department" : "planning";
         if (request.Approve)
         {
-            item.Approve(user.Id, user.FullName, clock.UtcNow);
+            item.Approve(request.Reason, user.Id, user.FullName, clock.UtcNow);
         }
         else
         {
@@ -224,7 +241,7 @@ public sealed class SigningTimeService(
         AddAudit(
             request.Approve ? AuditActions.SigningTimeApproved : AuditActions.SigningTimeRejected,
             item,
-            new { number = item.SubjectNumber, step, proposedAtUtc = item.ProposedAtUtc, reason = item.RejectReason });
+            new { number = item.SubjectNumber, step, proposedAtUtc = item.ProposedAtUtc, reason = item.RejectReason, note = step == "department" ? item.DepartmentNote : item.PlanningNote });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         if (item.Status == SigningTimeStatus.PendingPlanning)
@@ -290,7 +307,9 @@ public sealed class SigningTimeService(
                     null,
                     doctor ? "Bác sĩ thực hiện" : "Điều dưỡng thực hiện",
                     assessment.DepartmentId,
-                    assessment.EarliestSigningAtUtc);
+                    assessment.EarliestSigningAtUtc,
+                    SigningLimitStart.Of(assessment.EncounterReceivedAt, assessment.CreatedAtUtc),
+                    true);
         }
 
         // Token ký của người bệnh chỉ để ký phiếu; xem, đề xuất thời gian ký cần quyền xem phiếu như trang phiếu.
@@ -315,7 +334,29 @@ public sealed class SigningTimeService(
                 next?.Key,
                 next?.Label ?? definition.Signatures?.Hospital ?? "Xác nhận của bệnh viện",
                 form.DepartmentId,
-                form.EarliestStaffSigningAtUtc);
+                form.EarliestStaffSigningAtUtc,
+                SigningLimitStart.Of(null, form.CreatedAtUtc),
+                next is not null || !await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Giờ sớm nhất đề xuất được: mốc của phiếu, và không lùi quá số phút quản trị đặt (0 là không giới hạn).</summary>
+    private DateTimeOffset EarliestProposal(DateTimeOffset earliestAtUtc, int backdateMinutes)
+    {
+        var earliest = SigningTimeRequest.ToMinute(earliestAtUtc);
+        var backdated = SigningTimeRequest.ToMinute(clock.UtcNow.AddMinutes(-backdateMinutes));
+        return backdateMinutes > 0 && backdated > earliest ? backdated : earliest;
+    }
+
+    private SigningLimitDto ToLimit(SigningTimeTarget target, int minutes, SigningTimeRequest? open)
+    {
+        var overdue = ApprovedSigningTimes.IsOverdue(target.LimitStart, minutes, clock.UtcNow);
+        return new SigningLimitDto(
+            minutes,
+            target.LimitStart.AtUtc,
+            target.LimitStart.FromEncounter,
+            target.LimitStart.AtUtc.AddMinutes(minutes),
+            overdue,
+            overdue && target.LimitStartIsFinal && open?.Status != SigningTimeStatus.Approved);
     }
 
     private async Task<bool> StillWaitingAsync(SigningTimeRequest item, CancellationToken cancellationToken)
@@ -387,8 +428,10 @@ public sealed class SigningTimeService(
             r.Status,
             r.DepartmentDecidedByName,
             r.DepartmentDecidedAtUtc,
+            r.DepartmentNote,
             r.PlanningDecidedByName,
             r.PlanningDecidedAtUtc,
+            r.PlanningNote,
             r.RejectReason,
             r.UsedAtUtc,
             CanDecide(r),

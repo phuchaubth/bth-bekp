@@ -4,6 +4,7 @@ namespace Consent.Application.SigningTimes;
 
 public sealed record CreateSigningTimeRequest(SigningTimeSubject Subject, Guid SubjectId, DateTimeOffset ProposedAt, string? Reason);
 
+/// <param name="Reason">Lý do không duyệt (bắt buộc), hoặc ý kiến khi duyệt (không bắt buộc, quyết định 178).</param>
 public sealed record DecideSigningTimeRequest(bool Approve, string? Reason);
 
 public sealed record SigningTimeDto(
@@ -22,8 +23,10 @@ public sealed record SigningTimeDto(
     SigningTimeStatus Status,
     string? DepartmentDecidedByName,
     DateTimeOffset? DepartmentDecidedAtUtc,
+    string? DepartmentNote,
     string? PlanningDecidedByName,
     DateTimeOffset? PlanningDecidedAtUtc,
+    string? PlanningNote,
     string? RejectReason,
     DateTimeOffset? UsedAtUtc,
     bool CanDecide,
@@ -31,10 +34,16 @@ public sealed record SigningTimeDto(
 
 /// <summary>
 /// Đề xuất thời gian ký của một phiếu. <paramref name="Current"/>: đề xuất còn hiệu lực của người đang đăng nhập;
-/// <paramref name="EarliestAtUtc"/> chỉ có khi người đang đăng nhập đang đến lượt ký.
+/// <paramref name="EarliestAtUtc"/> chỉ có khi người đang đăng nhập đang đến lượt ký; <paramref name="Limit"/> có thêm khi bệnh viện đặt hạn ký.
 /// </summary>
 public sealed record SubjectSigningTimesDto(
-    bool CanPropose, DateTimeOffset? EarliestAtUtc, SigningTimeDto? Current, IReadOnlyList<SigningTimeDto> Items);
+    bool CanPropose, DateTimeOffset? EarliestAtUtc, SigningTimeDto? Current, IReadOnlyList<SigningTimeDto> Items, int BackdateMinutes, SigningLimitDto? Limit);
+
+/// <summary>
+/// Hạn ký của phiếu (quyết định 178). <paramref name="Blocked"/>: đã quá hạn và chưa được duyệt nên chưa ký được. <paramref name="Overdue"/>
+/// mà chưa <paramref name="Blocked"/>: mới tính tạm theo lúc lập phiếu, lúc ký chọn lượt tiếp nhận mới biết chắc.
+/// </summary>
+public sealed record SigningLimitDto(int Minutes, DateTimeOffset StartAtUtc, bool FromEncounter, DateTimeOffset DeadlineAtUtc, bool Overdue, bool Blocked);
 
 public interface ISigningTimeRepository
 {

@@ -39,6 +39,9 @@ public interface IOutpatientAssessmentRepository
     Task<PagedResult<OutpatientAssessmentRow>> SearchAsync(
         OutpatientAssessmentSearch search, int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary>Các mốc thời gian của từng phiếu (quyết định 180); không xét từ khóa, không đọc nội dung phiếu.</summary>
+    Task<IReadOnlyList<Reports.OutpatientTimelineRecord>> ListTimelineAsync(OutpatientAssessmentSearch search, CancellationToken cancellationToken);
+
     /// <summary>
     /// Phiếu hoàn tất trong khoảng thời gian, trong phạm vi khoa, theo thứ tự hoàn tất, để xuất PDF ra thư mục (quyết định 142). Phiếu ký
     /// lại sau lần xuất gần nhất tính là chưa xuất. Tên mẫu và mã nhận dạng PDF do tầng Application điền.
@@ -104,7 +107,10 @@ public sealed record OutpatientAssessmentListItemDto(
 /// <summary>Việc tài khoản làm được với phân hệ: lập phiếu điều dưỡng, xem, lập phiếu bác sĩ (giao diện chỉ hiện nút hợp lệ; API vẫn kiểm tra lại).</summary>
 public sealed record OutpatientAssessmentContextDto(bool CanRecord, bool CanRead, bool EncountersRequired, bool CanRecordDoctor);
 
-/// <summary>Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định cùng loại.</summary>
+/// <summary>
+/// Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định cùng loại.
+/// <see cref="PriorSteps"/>: các bước trước còn thiếu, để nhắc (quyết định 179).
+/// </summary>
 public sealed record AssessmentEncounterDto(
     string EncounterNo,
     DateTimeOffset ReceivedAt,
@@ -113,15 +119,18 @@ public sealed record AssessmentEncounterDto(
     Guid? AssessmentId,
     string? AssessmentNumber,
     OutpatientAssessmentStatus? AssessmentStatus,
-    EncounterHisPatientDto? HisPatient);
+    EncounterHisPatientDto? HisPatient,
+    IReadOnlyList<AssessmentPriorStepDto> PriorSteps);
 
 /// <summary>
 /// Lượt tiếp nhận của người bệnh trong ngày. <see cref="Status"/>: <c>found</c> (đã tra HIS, kể cả khi không có lượt nào),
 /// <c>disabled</c> (bệnh viện tắt gắn lượt tiếp nhận: lập phiếu không cần lượt), <c>unavailable</c> (không lấy được từ HIS: lập
-/// phiếu kèm lý do), <c>noPatientKey</c> (hồ sơ chưa có mã y tế hay số CCCD: bổ sung hồ sơ trước).
+/// phiếu kèm lý do), <c>noPatientKey</c> (hồ sơ chưa có mã y tế hay số CCCD: bổ sung hồ sơ trước). <see cref="PriorSteps"/> dùng khi
+/// lập phiếu không gắn lượt.
 /// </summary>
 public sealed record AssessmentEncounterListDto(
-    string Status, DateOnly Date, IReadOnlyList<AssessmentEncounterDto> Items, bool SuggestedByName, string? Message);
+    string Status, DateOnly Date, IReadOnlyList<AssessmentEncounterDto> Items, bool SuggestedByName, string? Message,
+    IReadOnlyList<AssessmentPriorStepDto> PriorSteps);
 
 public static class AssessmentEncounterStatus
 {
@@ -191,6 +200,7 @@ public sealed record OutpatientAssessmentDetailDto(
     string? NoEncounterReason,
     AssessmentInheritedDto? Inherited,
     AssessmentNurseFormDto? NurseForm,
+    IReadOnlyList<AssessmentPriorStepDto> PriorSteps,
     AssessmentAgeGroupDto? AgeGroup,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,

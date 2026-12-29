@@ -31,7 +31,7 @@ import {
 import { useFeatures } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { usePatient } from '../../api/patients'
-import { isSigningTimePending, useSubjectSigningTimes } from '../../api/signingTimes'
+import { cannotSignYet, useSubjectSigningTimes } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -61,8 +61,8 @@ export function ConsentFormDetailPage() {
   const { data: form, isPending, isError, error } = useConsentForm(id)
   const bundle = useConsentFormBundle(form?.bundleId)
   const signingTimes = useSubjectSigningTimes('ConsentForm', id, form?.updatedAtUtc ?? '', !!form)
-  // Đề xuất của tôi đang chờ duyệt thì chưa ký được (máy chủ cũng chặn).
-  const awaitingApproval = isSigningTimePending(signingTimes.data?.current)
+  // Đề xuất đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt.
+  const signingBlocked = cannotSignYet(signingTimes.data)
   const [pdfOpen, setPdfOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [signingOpen, setSigningOpen] = useState(false)
@@ -165,12 +165,12 @@ export function ConsentFormDetailPage() {
               </Button>
             )}
             {form.actions.canConfirmStep && nextStep && (
-              <Button type="primary" icon={<CheckCircleOutlined />} disabled={awaitingApproval} onClick={() => setStaffSign('step')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={signingBlocked} onClick={() => setStaffSign('step')}>
                 Xác nhận: {nextStep.label}
               </Button>
             )}
             {form.actions.canConfirm && (
-              <Button type="primary" icon={<CheckCircleOutlined />} disabled={awaitingApproval} onClick={() => setStaffSign('complete')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={signingBlocked} onClick={() => setStaffSign('complete')}>
                 Xác nhận và hoàn tất
               </Button>
             )}

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Consent.Application.ConsentForms;
 using Consent.Domain.SigningTimes;
 using Consent.Shared;
 
@@ -7,8 +9,33 @@ namespace Consent.Application.SigningTimes;
 /// Giờ được duyệt áp dụng khi nhân viên ký (quyết định 176). Người ký có đề xuất đang chờ duyệt thì chưa ký được (rút đề xuất để ký theo
 /// giờ hiện tại); đã duyệt đủ thì ký với giờ đó; không có đề xuất thì ký như bình thường.
 /// </summary>
-public sealed class ApprovedSigningTimes(ISigningTimeRepository requests)
+public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, SigningTimeSettingsService settings)
 {
+    /// <summary>
+    /// Hạn ký (quyết định 178): quá số phút quản trị đặt, tính từ <paramref name="start"/>, mà chưa có giờ được duyệt thì không ký được.
+    /// </summary>
+    public async Task<Error?> CheckLimitAsync(
+        SigningTimeRequest? approved, SigningLimitStart start, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        if (approved is not null)
+        {
+            return null;
+        }
+
+        var minutes = (await settings.GetAsync(cancellationToken).ConfigureAwait(false)).LimitMinutes;
+        return minutes > 0 && IsOverdue(start, minutes, nowUtc)
+            ? Error.Conflict(
+                "signing_times.overdue",
+                $"Đã quá {minutes} phút kể từ lúc {(start.FromEncounter ? "tiếp nhận" : "lập phiếu")} ({VietnamText(start.AtUtc)}) nên chưa ký được. "
+                + "Hãy bấm nút ⋯ cạnh nút ký để đề xuất thời gian ký và chờ duyệt; không thấy nút thì báo quản trị cấp quyền.")
+            : null;
+    }
+
+    internal static bool IsOverdue(SigningLimitStart start, int minutes, DateTimeOffset nowUtc) => nowUtc > start.AtUtc.AddMinutes(minutes);
+
+    private static string VietnamText(DateTimeOffset value) =>
+        value.ToOffset(ConsentFormService.VietnamOffset).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+
     public async Task<Result<SigningTimeRequest?>> ForSigningAsync(
         Guid subjectId, string? stepKey, Guid userId, DateTimeOffset earliestAtUtc, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {

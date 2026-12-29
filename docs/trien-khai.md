@@ -2136,6 +2136,22 @@ Có migration `AddPatientDeactivation`: thêm hai cột cho phép trống ở b�
 
 Phải phát hành phiên bản mới của mẫu QT-KNGT-BM03 (mục 5.4). Chưa phát hành thì phiếu vẫn báo câu cũ.
 
+### 5.81. Hạn ký của nhân viên (quyết định 178)
+
+Có migration `AddSigningTimeNotes` (thêm 2 cột cho phép trống, không đổi dữ liệu cũ). Cài xong hạn ký là 0, chưa ai bị chặn. Bật theo thứ tự:
+
+1. **Quản trị → Vai trò và quyền**: cấp *Đề xuất thời gian ký* cho các vai trò có ký phiếu; kiểm tra Trưởng khoa và Phòng KHTH có quyền duyệt.
+2. Mở một phiếu có lượt tiếp nhận, xem giờ tiếp nhận có đúng **giờ và phút**. Hệ thống bệnh viện chỉ trả ngày (00:00) thì **chưa được đặt hạn ký**: mọi phiếu sẽ bị tính là quá hạn.
+3. **Quản trị → Cấu hình hệ thống → Thời gian ký của nhân viên**: nhập hai số phút, bấm **Lưu**. Đặt lại 0 là bỏ giới hạn ngay.
+
+### 5.82. Nhắc bước trước còn thiếu (quyết định 179)
+
+Không phải cấu hình. Phần mềm tìm phiếu đăng ký theo mã mẫu `QT-KNGT-BM03`; mẫu này ngưng sử dụng thì không nhắc.
+
+### 5.83. Phiếu ngoại trú theo mốc thời gian (quyết định 180)
+
+Không phải cấu hình. Hệ thống bệnh viện chỉ trả ngày tiếp nhận (00:00) thì số phút từ lúc tiếp nhận không dùng được.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

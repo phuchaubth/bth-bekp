@@ -192,6 +192,43 @@ export function useDashboard(enabled: boolean) {
   })
 }
 
+/** Loại phiếu ngoại trú thống kê theo mốc thời gian (quyết định 180). */
+export type OutpatientFormKind = 'Registration' | 'Nurse' | 'Doctor'
+export type OutpatientMilestone = 'Created' | 'PatientSigned' | 'Completed'
+export type TimelineDays = 1 | 7 | 30
+
+export interface OutpatientTimeline {
+  kind: OutpatientFormKind
+  from: string
+  to: string
+  total: number
+  /** `medianMinutes`: trung vị số phút từ mốc trước, mốc đầu tính từ lúc tiếp nhận. */
+  steps: { milestone: OutpatientMilestone; reached: number; waiting: number; medianMinutes: number | null }[]
+  medianMinutes: number | null
+  maxMinutes: number | null
+  /** Hạn ký (phút); 0 là không giới hạn. */
+  limitMinutes: number
+  overdue: number
+  hours: { hour: number; created: number; completed: number }[]
+  items: {
+    id: string
+    number: string
+    receivedAt: string | null
+    createdAtUtc: string
+    patientSignedAtUtc: string | null
+    completedAtUtc: string | null
+    overdue: boolean
+  }[]
+}
+
+export function useOutpatientTimeline(kind: OutpatientFormKind, days: TimelineDays) {
+  return useQuery({
+    queryKey: ['dashboard', 'outpatient-timeline', kind, days],
+    queryFn: ({ signal }) => apiRequest<OutpatientTimeline>(`/api/v1/dashboard/outpatient-timeline?kind=${kind}&days=${days}`, { signal }),
+    refetchInterval: 60_000,
+  })
+}
+
 // ---------- Nhật ký hệ thống (màn hình 15) ----------
 
 export interface AuditLogQuery {

@@ -1,8 +1,6 @@
 import { Alert, Statistic, Typography } from 'antd'
+import { ATTENTION_COLOR } from './dashboardColors'
 import type { Figure } from './figures'
-
-/** Màu số cần chú ý (đạt 4,5:1 trên nền trắng); tên số liệu đã nói rõ việc cần làm nên không chỉ dựa vào màu. */
-const ATTENTION_COLOR = '#a15c00'
 
 /** Các số liệu của một chức năng; lỗi của chức năng nào chỉ hiện ở thẻ của chức năng đó. */
 export function OverviewFigures({ items, note }: { items: Figure[]; note?: string }) {

@@ -7384,6 +7384,10 @@ namespace Consent.Persistence.Migrations
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("DepartmentNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset>("EarliestAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -7396,6 +7400,10 @@ namespace Consent.Persistence.Migrations
 
                     b.Property<Guid?>("PlanningDecidedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PlanningNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTimeOffset>("ProposedAtUtc")
                         .HasColumnType("datetimeoffset");

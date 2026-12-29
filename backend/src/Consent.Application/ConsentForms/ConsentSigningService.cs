@@ -6,6 +6,7 @@ using Consent.Application.ConsentTemplates;
 using Consent.Application.SigningTimes;
 using Consent.Domain.Auditing;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.SigningTimes;
 using Consent.Shared;
 using FluentValidation;
 using Microsoft.Extensions.Options;
@@ -348,6 +349,12 @@ public sealed class ConsentSigningService(
             return approved.Error!;
         }
 
+        if (await signingTimes.CheckLimitAsync(approved.Value, SigningLimitStart.Of(null, form.CreatedAtUtc), now, cancellationToken).ConfigureAwait(false)
+            is { } overdue)
+        {
+            return overdue;
+        }
+
         form.ConfirmStep(step.Key, userId, user.FullName, user.Title, signaturePng.Png, now, approved.Value?.ProposedAtUtc);
         approved.Value?.Use(now);
         formService.AddAudit(
@@ -454,6 +461,12 @@ public sealed class ConsentSigningService(
         var user = await users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản người xác nhận.");
         var now = clock.UtcNow;
+        var limitStart = SigningLimitStart.Of(encounter?.ReceivedAt, form.CreatedAtUtc);
+        if (await signingTimes.CheckLimitAsync(approved.Value, limitStart, now, cancellationToken).ConfigureAwait(false) is { } overdue)
+        {
+            return overdue;
+        }
+
         var approvedAt = approved.Value?.ProposedAtUtc;
         var confirmation = new ConsentPdfConfirmation(
             user.FullName, user.Title, (approvedAt ?? now).ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png);

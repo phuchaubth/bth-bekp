@@ -316,7 +316,7 @@ internal sealed class AppTestContext
         new RevokeConsentFormRequestValidator(),
         CreateConsentEncounterService(),
         Microsoft.Extensions.Options.Options.Create(SigningFingerprint),
-        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store)));
+        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store), CreateSigningTimeSettingsService()));
 
     /// <summary>Đề xuất thời gian ký (quyết định 176).</summary>
     public Consent.Application.SigningTimes.SigningTimeService CreateSigningTimeService() => new(
@@ -332,7 +332,12 @@ internal sealed class AppTestContext
         CurrentUser,
         new FakeRequestContext(),
         Clock,
-        CreatePushNotifier());
+        CreatePushNotifier(),
+        CreateSigningTimeSettingsService(),
+        CreateEncounterSettingsService());
+
+    public Consent.Application.SigningTimes.SigningTimeSettingsService CreateSigningTimeSettingsService() =>
+        new(new InMemorySystemSettingRepository(Store), Store, Clock);
 
     public RemoteSigningService CreateRemoteSigningService() => new(
         CreateConsentFormService(),
@@ -365,7 +370,9 @@ internal sealed class AppTestContext
         CurrentUser,
         new FakeRequestContext(),
         Clock,
-        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store)));
+        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store), CreateSigningTimeSettingsService()),
+        new Consent.Application.OutpatientAssessments.AssessmentPriorSteps(
+            new InMemoryConsentFormRepository(Store), new InMemoryConsentTemplateRepository(Store), new InMemoryOutpatientAssessmentRepository(Store), CurrentUser));
 
     public Consent.Application.OutpatientAssessments.AssessmentSettingsService CreateAssessmentSettingsService() =>
         new(new InMemorySystemSettingRepository(Store), Store, Clock);
@@ -857,6 +864,14 @@ internal sealed class AppTestContext
         new InMemoryConsentStatisticsRepository(Store),
         new InMemoryDepartmentRepository(Store),
         new InMemoryConsentTemplateRepository(Store),
+        Clock,
+        CurrentUser);
+
+    public OutpatientTimelineService CreateOutpatientTimelineService() => new(
+        new InMemoryConsentStatisticsRepository(Store),
+        new InMemoryConsentTemplateRepository(Store),
+        new InMemoryOutpatientAssessmentRepository(Store),
+        CreateSigningTimeSettingsService(),
         Clock,
         CurrentUser);
 

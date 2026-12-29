@@ -382,6 +382,39 @@ describe('Kế thừa phiếu lần trước (quyết định 27)', () => {
   })
 })
 
+describe('Thời gian ký của nhân viên (quyết định 178)', () => {
+  it('đặt hạn ký và thời gian lùi rồi lưu; bỏ trống thì không lưu được', async () => {
+    let saved = { limitMinutes: 0, backdateMinutes: 0, updatedAtUtc: null as string | null }
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/signing-times': () => saved,
+      'PUT /api/v1/settings/signing-times': (call) => {
+        saved = { ...(call.body as { limitMinutes: number; backdateMinutes: number }), updatedAtUtc: '2026-12-29T10:00:00Z' }
+        return saved
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const limit = await screen.findByRole('spinbutton', { name: 'Hạn ký (phút)' })
+    const card = limit.closest('.ant-card') as HTMLElement
+    const save = within(card).getByRole('button', { name: 'Lưu' })
+    expect(save).toBeDisabled()
+    await user.clear(limit)
+    expect(save).toBeDisabled()
+    await user.type(limit, '120')
+    expect(within(card).getByText('Cấp quyền trước khi đặt hạn ký')).toBeInTheDocument()
+    const backdate = within(card).getByRole('spinbutton', { name: 'Thời gian lùi tối đa (phút)' })
+    await user.clear(backdate)
+    await user.type(backdate, '60')
+    await user.click(save)
+
+    expect(await screen.findByText('Đã lưu: quá 120 phút từ lúc tiếp nhận thì phải duyệt mới ký được.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/signing-times')!.body).toEqual({ limitMinutes: 120, backdateMinutes: 60 })
+  })
+})
+
 describe('Nhóm bệnh nhi của phiếu nhận định ngoại trú (quyết định 141)', () => {
   it('đổi số tháng phân nhóm rồi lưu; bỏ trống thì không lưu được', async () => {
     let pediatricMonths = 192

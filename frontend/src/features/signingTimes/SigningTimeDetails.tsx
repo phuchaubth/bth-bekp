@@ -25,6 +25,16 @@ export function SigningTimeDetails({ item }: { item: SigningTime }) {
       </Descriptions.Item>
       {department && <Descriptions.Item label="Trưởng khoa">{department}</Descriptions.Item>}
       {planning && <Descriptions.Item label="Phòng KHTH">{planning}</Descriptions.Item>}
+      {item.departmentNote && (
+        <Descriptions.Item label="Ý kiến Trưởng khoa" span="filled">
+          {item.departmentNote}
+        </Descriptions.Item>
+      )}
+      {item.planningNote && (
+        <Descriptions.Item label="Ý kiến Phòng KHTH" span="filled">
+          {item.planningNote}
+        </Descriptions.Item>
+      )}
       {item.rejectReason && (
         <Descriptions.Item label="Lý do không duyệt" span="filled">
           {item.rejectReason}

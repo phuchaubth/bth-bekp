@@ -14,9 +14,12 @@ public sealed record DefaultConsentTemplate(string Code, string Name, string Hos
 /// </summary>
 public static class DefaultConsentTemplates
 {
+    /// <summary>Mã mẫu "Phiếu đăng ký khám bệnh ngoại trú".</summary>
+    public const string OutpatientRegistrationCode = "QT-KNGT-BM03";
+
     public static IReadOnlyList<DefaultConsentTemplate> All { get; } =
     [
-        new("QT-KNGT-BM03", "Phiếu đăng ký khám bệnh ngoại trú", SystemRoles.Receptionist, Load("QT-KNGT-BM03")),
+        new(OutpatientRegistrationCode, "Phiếu đăng ký khám bệnh ngoại trú", SystemRoles.Receptionist, Load(OutpatientRegistrationCode)),
     ];
 
     private static string Load(string code)

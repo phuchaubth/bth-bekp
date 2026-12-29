@@ -12,7 +12,7 @@ import {
   type AssessmentDetail,
   type AssessmentSignature,
 } from '../../api/outpatientAssessments'
-import { isSigningTimePending, useSubjectSigningTimes } from '../../api/signingTimes'
+import { cannotSignYet, useSubjectSigningTimes } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -36,6 +36,7 @@ import {
   optionLabel,
 } from './assessmentLogic'
 import { AssessmentStatusTag } from './AssessmentStatusTag'
+import { PriorStepsAlert } from './PriorStepsAlert'
 
 /**
  * Phiếu nhận định ban đầu ngoại trú (quyết định 137). Phiếu nháp: điều dưỡng nhập, lưu nháp, ký hoàn tất bằng tài khoản đang đăng
@@ -80,8 +81,8 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   const doctor = assessment.kind === 'Doctor'
   const { hasPermission } = useAuth()
   const signingTimes = useSubjectSigningTimes('Assessment', assessment.id, assessment.updatedAtUtc)
-  // Đề xuất của tôi đang chờ duyệt thì chưa ký được (máy chủ cũng chặn).
-  const awaitingApproval = isSigningTimePending(signingTimes.data?.current)
+  // Đề xuất đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt.
+  const signingBlocked = cannotSignYet(signingTimes.data)
 
   const store = (updated: AssessmentDetail) => {
     queryClient.setQueryData(assessmentKeys.detail(assessment.id), updated)
@@ -243,6 +244,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
         </Card>
 
         <SigningTimePanel data={signingTimes.data} />
+        {actions.canEdit && <PriorStepsAlert steps={assessment.priorSteps} patientId={assessment.patient.id} />}
 
         {draft && inherited && inheritedNames.length > 0 && (
           <Alert
@@ -287,7 +289,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
                   Lưu nháp
                 </Button>
                 <ProposeSigningTimeButton subject="Assessment" subjectId={assessment.id} data={signingTimes.data} disabled={busy} />
-                <Button type="primary" icon={<SignatureOutlined />} disabled={busy || awaitingApproval} onClick={startSigning}>
+                <Button type="primary" icon={<SignatureOutlined />} disabled={busy || signingBlocked} onClick={startSigning}>
                   Ký hoàn tất
                 </Button>
               </Space>
@@ -317,7 +319,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
               <Button icon={<SaveOutlined />} loading={save.isPending} disabled={busy} onClick={() => save.mutate()}>
                 Lưu nháp
               </Button>
-              <Button type="primary" icon={<SignatureOutlined />} disabled={busy || awaitingApproval} onClick={startSigning}>
+              <Button type="primary" icon={<SignatureOutlined />} disabled={busy || signingBlocked} onClick={startSigning}>
                 Ký hoàn tất
               </Button>
             </Flex>

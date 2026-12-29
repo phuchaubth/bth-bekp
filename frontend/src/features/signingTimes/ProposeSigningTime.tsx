@@ -49,7 +49,7 @@ export function ProposeSigningTimeButton({
         <Button icon={<EllipsisOutlined />} aria-label="Thao tác khác" />
       </Dropdown>
       {open && (
-        <ProposeModal subject={subject} subjectId={subjectId} earliestAtUtc={data.earliestAtUtc} onClose={() => setOpen(false)} />
+        <ProposeModal subject={subject} subjectId={subjectId} earliestAtUtc={data.earliestAtUtc} backdateMinutes={data.backdateMinutes} onClose={() => setOpen(false)} />
       )}
     </>
   )
@@ -59,11 +59,13 @@ function ProposeModal({
   subject,
   subjectId,
   earliestAtUtc,
+  backdateMinutes,
   onClose,
 }: {
   subject: SigningTimeSubject
   subjectId: string
   earliestAtUtc: string
+  backdateMinutes: number
   onClose: () => void
 }) {
   const [form] = Form.useForm<{ proposedAt: Dayjs; reason: string }>()
@@ -99,7 +101,7 @@ function ProposeModal({
         <Form.Item
           name="proposedAt"
           label="Thời gian ký"
-          extra={`Từ ${formatDateTime(earliestAtUtc)} đến hiện tại.`}
+          extra={`Từ ${formatDateTime(earliestAtUtc)} đến hiện tại.${backdateMinutes > 0 ? ` Chỉ được lùi tối đa ${backdateMinutes} phút.` : ''}`}
           rules={[
             { required: true, message: 'Chọn thời gian ký.' },
             {
@@ -138,6 +140,31 @@ function ProposeModal({
   )
 }
 
+/** Hạn ký (quyết định 178): quá hạn thì phải đề xuất và được duyệt mới ký được. */
+function SigningLimitAlert({ data }: { data: SubjectSigningTimes }) {
+  const { limit, current, canPropose } = data
+  if (!limit || current) {
+    return null
+  }
+  const start = `lúc ${limit.fromEncounter ? 'tiếp nhận' : 'lập phiếu'} (${formatDateTime(limit.startAtUtc)})`
+  if (!limit.overdue) {
+    return <Alert type="info" showIcon title={`Ký trước ${formatDateTime(limit.deadlineAtUtc)}, trong ${limit.minutes} phút từ ${start}.`} />
+  }
+  const next = canPropose
+    ? 'Bấm nút ⋯ cạnh nút ký → Đề xuất thời gian ký, Trưởng khoa rồi Phòng KHTH duyệt thì ký được.'
+    : 'Cần đề xuất thời gian ký và được duyệt, nhưng tài khoản của bạn chưa có quyền đề xuất: báo quản trị cấp quyền.'
+  return limit.blocked ? (
+    <Alert type="error" showIcon title={`Quá hạn ký: đã quá ${limit.minutes} phút từ ${start}`} description={next} />
+  ) : (
+    <Alert
+      type="warning"
+      showIcon
+      title={`Phiếu lập đã quá ${limit.minutes} phút`}
+      description={`Khi ký, hạn được tính theo giờ tiếp nhận của lượt bạn chọn; quá hạn thì chưa ký được. ${next}`}
+    />
+  )
+}
+
 /** Tình trạng đề xuất của tôi và mọi đề xuất của phiếu (người xem được phiếu thì xem được). */
 export function SigningTimePanel({ data }: { data: SubjectSigningTimes | undefined }) {
   const queryClient = useQueryClient()
@@ -146,57 +173,66 @@ export function SigningTimePanel({ data }: { data: SubjectSigningTimes | undefin
     mutationFn: signingTimesApi.withdraw,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: signingTimeKeys.all })
-      message.success('Đã rút đề xuất. Bạn ký theo giờ thực tế hoặc đề xuất lại.')
+      message.success('Đã rút đề xuất.')
     },
     onError: (e) => message.error(errorMessage(e)),
   })
-  if (!data || data.items.length === 0) {
+  if (!data) {
     return null
+  }
+  const limitAlert = <SigningLimitAlert data={data} />
+  if (data.items.length === 0) {
+    return limitAlert
   }
 
   const current = data.current
+  // Quá hạn ký thì rút đề xuất rồi cũng không ký ngay được.
+  const overdue = !!data.limit?.overdue
   return (
-    <Card title="Thời gian ký được đề xuất">
-      <Flex vertical gap={16}>
-        {current && (
-          <Alert
-            type={isSigningTimePending(current) ? 'warning' : 'success'}
-            showIcon
-            title={
-              isSigningTimePending(current)
-                ? `Đề xuất của bạn đang chờ ${current.status === 'PendingDepartment' ? 'Trưởng khoa' : 'Phòng KHTH'} duyệt: chưa ký được`
-                : `Đã duyệt: bạn ký thì phiếu ghi giờ ${formatDateTime(current.proposedAtUtc)}`
-            }
-            description={
-              current.canWithdraw && (
-                <Flex vertical gap={8} align="flex-start">
-                  {isSigningTimePending(current) && 'Muốn ký ngay theo giờ thực tế thì rút đề xuất.'}
-                  <Popconfirm
-                    title="Rút đề xuất thời gian ký?"
-                    description="Sau khi rút, bạn ký theo giờ thực tế hoặc đề xuất lại."
-                    okText="Rút đề xuất"
-                    cancelText="Không"
-                    onConfirm={() => withdraw.mutate(current.id)}
-                  >
-                    <Button size="small" loading={withdraw.isPending}>
-                      Rút đề xuất
-                    </Button>
-                  </Popconfirm>
-                </Flex>
-              )
-            }
-          />
-        )}
-        {data.items.map((item) => (
-          <div key={item.id}>
-            <Flex gap={8} align="center" wrap style={{ marginBottom: 8 }}>
-              <Typography.Text strong>{item.stepLabel}</Typography.Text>
-              <SigningTimeStatusTag status={item.status} />
-            </Flex>
-            <SigningTimeDetails item={item} />
-          </div>
-        ))}
-      </Flex>
-    </Card>
+    <>
+      {limitAlert}
+      <Card title="Thời gian ký được đề xuất">
+        <Flex vertical gap={16}>
+          {current && (
+            <Alert
+              type={isSigningTimePending(current) ? 'warning' : 'success'}
+              showIcon
+              title={
+                isSigningTimePending(current)
+                  ? `Đề xuất của bạn đang chờ ${current.status === 'PendingDepartment' ? 'Trưởng khoa' : 'Phòng KHTH'} duyệt: chưa ký được`
+                  : `Đã duyệt: bạn ký thì phiếu ghi giờ ${formatDateTime(current.proposedAtUtc)}`
+              }
+              description={
+                current.canWithdraw && (
+                  <Flex vertical gap={8} align="flex-start">
+                    {isSigningTimePending(current) && !overdue && 'Muốn ký ngay theo giờ thực tế thì rút đề xuất.'}
+                    <Popconfirm
+                      title="Rút đề xuất thời gian ký?"
+                      description={overdue ? 'Phiếu đã quá hạn ký: sau khi rút phải đề xuất lại mới ký được.' : 'Sau khi rút, bạn ký theo giờ thực tế hoặc đề xuất lại.'}
+                      okText="Rút đề xuất"
+                      cancelText="Không"
+                      onConfirm={() => withdraw.mutate(current.id)}
+                    >
+                      <Button size="small" loading={withdraw.isPending}>
+                        Rút đề xuất
+                      </Button>
+                    </Popconfirm>
+                  </Flex>
+                )
+              }
+            />
+          )}
+          {data.items.map((item) => (
+            <div key={item.id}>
+              <Flex gap={8} align="center" wrap style={{ marginBottom: 8 }}>
+                <Typography.Text strong>{item.stepLabel}</Typography.Text>
+                <SigningTimeStatusTag status={item.status} />
+              </Flex>
+              <SigningTimeDetails item={item} />
+            </div>
+          ))}
+        </Flex>
+      </Card>
+    </>
   )
 }

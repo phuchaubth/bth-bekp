@@ -1,3 +1,4 @@
+using Consent.Application.OutpatientAssessments;
 using System.Runtime.CompilerServices;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
@@ -180,6 +181,23 @@ internal sealed class ConsentFormRepository(ConsentDbContext db, IBlindIndexer b
             .ConfigureAwait(false);
         return [.. forms, .. assessments];
     }
+
+    public async Task<IReadOnlyList<RegistrationFormRecord>> ListByTemplateAsync(
+        Guid patientId, Guid templateId, CancellationToken cancellationToken) =>
+        await db.ConsentForms.AsNoTracking()
+            .Where(f => f.PatientId == patientId && f.TemplateId == templateId
+                && f.Status != ConsentFormStatus.Cancelled && f.Status != ConsentFormStatus.Revoked)
+            .OrderBy(f => f.CreatedAtUtc)
+            .Select(f => new RegistrationFormRecord(
+                f.Id,
+                f.FormNo,
+                f.Status,
+                f.Signatures.Any(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative),
+                f.EncounterNo,
+                f.DepartmentId,
+                f.CreatedAtUtc))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
     public Task<ConsentForm?> FindLatestCompletedAsync(
         Guid patientId, Guid templateId, Guid departmentId, DateTimeOffset completedSinceUtc, CancellationToken cancellationToken) =>

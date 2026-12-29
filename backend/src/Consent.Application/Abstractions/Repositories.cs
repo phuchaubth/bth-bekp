@@ -169,6 +169,10 @@ public interface IConsentFormRepository
     /// </summary>
     Task<IReadOnlyList<LinkedEncounter>> ListLinkedEncountersAsync(Guid patientId, CancellationToken cancellationToken);
 
+    /// <summary>Phiếu của người bệnh theo một mẫu, mọi khoa, trừ phiếu đã hủy, đã thu hồi (quyết định 179). Không đọc nội dung phiếu.</summary>
+    Task<IReadOnlyList<OutpatientAssessments.RegistrationFormRecord>> ListByTemplateAsync(
+        Guid patientId, Guid templateId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Phiếu đã hoàn tất gần nhất của người bệnh theo mẫu, ở khoa <paramref name="departmentId"/>, hoàn tất từ
     /// <paramref name="completedSinceUtc"/> trở đi (kế thừa phiếu lần trước, quyết định 27). Phiếu nháp, chờ ký, đã hủy hay đã
@@ -223,6 +227,9 @@ public interface IConsentStatisticsRepository
 
     /// <summary>Dòng hiển thị trên trang tổng quan của các phiếu <paramref name="formIds"/>, thời điểm là lúc người bệnh ký.</summary>
     Task<IReadOnlyList<DashboardFormItem>> GetSignedFormItemsAsync(IReadOnlyCollection<Guid> formIds, CancellationToken cancellationToken);
+
+    /// <summary>Các mốc thời gian của từng phiếu (quyết định 180), trừ phiếu đã hủy, đã thu hồi; không đọc nội dung phiếu.</summary>
+    Task<IReadOnlyList<OutpatientTimelineRecord>> ListTimelineAsync(ConsentFormSearch query, CancellationToken cancellationToken);
 
     /// <summary>Phiếu nháp/chờ ký do người dùng <paramref name="userId"/> lập.</summary>
     Task<DashboardFormList> OpenFormsCreatedByAsync(Guid userId, int take, CancellationToken cancellationToken);

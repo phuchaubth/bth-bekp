@@ -12,6 +12,7 @@ using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Patients;
+using Consent.Domain.SigningTimes;
 using Consent.Shared;
 
 namespace Consent.Application.OutpatientAssessments;
@@ -50,7 +51,8 @@ public sealed class OutpatientAssessmentService(
     ICurrentUser currentUser,
     IRequestContext requestContext,
     IClock clock,
-    ApprovedSigningTimes signingTimes)
+    ApprovedSigningTimes signingTimes,
+    AssessmentPriorSteps priorSteps)
 {
     public const int MaxKeywordLength = 100;
     public const int MaxPageSize = 100;
@@ -164,7 +166,7 @@ public sealed class OutpatientAssessmentService(
 
         if (!await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false))
         {
-            return new AssessmentEncounterListDto(AssessmentEncounterStatus.Disabled, day, [], false, null);
+            return new AssessmentEncounterListDto(AssessmentEncounterStatus.Disabled, day, [], false, null, await UnattachedStepsAsync(mustAttach: false).ConfigureAwait(false));
         }
 
         var listed = await encounters.ListForPatientAsync(patientId, day, day, cancellationToken).ConfigureAwait(false);
@@ -173,15 +175,19 @@ public sealed class OutpatientAssessmentService(
             return listed.Error!.Code switch
             {
                 ConsentEncounterService.UnavailableCode =>
-                    new AssessmentEncounterListDto(AssessmentEncounterStatus.Unavailable, day, [], false, listed.Error.Message),
+                    new AssessmentEncounterListDto(
+                        AssessmentEncounterStatus.Unavailable, day, [], false, listed.Error.Message, await UnattachedStepsAsync(mustAttach: true).ConfigureAwait(false)),
                 ConsentEncounterService.NoPatientKeyCode =>
-                    new AssessmentEncounterListDto(AssessmentEncounterStatus.NoPatientKey, day, [], false, listed.Error.Message),
+                    new AssessmentEncounterListDto(AssessmentEncounterStatus.NoPatientKey, day, [], false, listed.Error.Message, []),
                 _ => listed.Error,
             };
         }
 
         var existing = await assessments
             .ListByEncountersAsync(patientId, kind, [.. listed.Value.Items.Select(e => e.EncounterNo)], cancellationToken)
+            .ConfigureAwait(false);
+        var check = await priorSteps
+            .LoadAsync(patientId, kind, [.. listed.Value.Items.Select(e => e.EncounterNo)], mustAttach: true, cancellationToken)
             .ConfigureAwait(false);
         List<AssessmentEncounterDto> items =
         [
@@ -196,10 +202,25 @@ public sealed class OutpatientAssessmentService(
                     taken is not null && InScope(taken) ? taken.Id : null,
                     taken?.Number,
                     taken?.Status,
-                    e.HisPatient);
+                    e.HisPatient,
+                    check.For(e.EncounterNo, e.ReceivedAt));
             }),
         ];
-        return new AssessmentEncounterListDto(AssessmentEncounterStatus.Found, day, items, listed.Value.SuggestedByName, null);
+        return new AssessmentEncounterListDto(AssessmentEncounterStatus.Found, day, items, listed.Value.SuggestedByName, null, []);
+
+        Task<IReadOnlyList<AssessmentPriorStepDto>> UnattachedStepsAsync(bool mustAttach) =>
+            PriorStepsAsync(patientId, kind, null, Now, mustAttach, cancellationToken);
+    }
+
+    /// <summary>Các bước trước còn thiếu của một lượt (quyết định 179); <paramref name="at"/> là giờ tiếp nhận, không gắn lượt thì là lúc lập.</summary>
+    private async Task<IReadOnlyList<AssessmentPriorStepDto>> PriorStepsAsync(
+        Guid patientId, OutpatientAssessmentKind kind, string? encounterNo, DateTimeOffset at, bool mustAttach, CancellationToken cancellationToken)
+    {
+        var check = await priorSteps.LoadAsync(patientId, kind, encounterNo is null ? [] : [encounterNo], mustAttach, cancellationToken).ConfigureAwait(false);
+        var nurse = kind == OutpatientAssessmentKind.Doctor && encounterNo is null
+            ? await FindNurseFormAsync(patientId, null, at, cancellationToken).ConfigureAwait(false)
+            : null;
+        return check.For(encounterNo, at, nurse);
     }
 
     public async Task<Result<OutpatientAssessmentDetailDto>> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -436,6 +457,12 @@ public sealed class OutpatientAssessmentService(
         if (approved.IsFailure)
         {
             return approved.Error!;
+        }
+
+        var limitStart = SigningLimitStart.Of(assessment.EncounterReceivedAt, assessment.CreatedAtUtc);
+        if (await signingTimes.CheckLimitAsync(approved.Value, limitStart, now, cancellationToken).ConfigureAwait(false) is { } overdue)
+        {
+            return overdue;
         }
 
         assessment.Complete(
@@ -753,6 +780,15 @@ public sealed class OutpatientAssessmentService(
             assessment.NoEncounterReason,
             await InheritedAsync(assessment, cancellationToken).ConfigureAwait(false),
             ageGroup is null ? null : await NurseFormAsync(assessment, IsPediatric(ageGroup), cancellationToken).ConfigureAwait(false),
+            assessment.IsCompleted
+                ? []
+                : await PriorStepsAsync(
+                    assessment.PatientId,
+                    assessment.Kind,
+                    assessment.EncounterNo,
+                    assessment.EncounterReceivedAt ?? assessment.CreatedAtUtc,
+                    await encounterSettings.IsActiveAsync(cancellationToken).ConfigureAwait(false),
+                    cancellationToken).ConfigureAwait(false),
             ageGroup,
             assessment.CreatedByName,
             assessment.CreatedAtUtc,

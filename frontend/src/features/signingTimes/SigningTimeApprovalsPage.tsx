@@ -1,6 +1,6 @@
 import { CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Empty, Flex, Input, Modal, Popconfirm, Space, Spin, Tabs, Typography } from 'antd'
+import { Alert, App, Button, Card, Empty, Flex, Input, Modal, Space, Spin, Tabs, Typography } from 'antd'
 import { useState } from 'react'
 import {
   SIGNING_TIME_REASON_MAX,
@@ -47,14 +47,14 @@ export function SigningTimeApprovalsPage() {
 
 function SigningTimeList({ pending }: { pending: boolean }) {
   const { data, isPending, isError, error } = useSigningTimeList(pending)
-  const [rejecting, setRejecting] = useState<SigningTime | null>(null)
+  const [deciding, setDeciding] = useState<{ item: SigningTime; approve: boolean } | null>(null)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const decide = useMutation({
     mutationFn: ({ item, approve, reason }: { item: SigningTime; approve: boolean; reason?: string }) =>
       signingTimesApi.decide(item.id, approve, reason),
     onSuccess: (updated) => {
-      setRejecting(null)
+      setDeciding(null)
       message.success(
         updated.status === 'Rejected'
           ? `Đã không duyệt giờ ký của phiếu ${updated.subjectNumber}.`
@@ -94,60 +94,61 @@ function SigningTimeList({ pending }: { pending: boolean }) {
           <SigningTimeDetails item={item} />
           {item.canDecide && (
             <Space wrap style={{ marginTop: 12 }}>
-              <Popconfirm
-                title={`Duyệt giờ ký ${formatDateTime(item.proposedAtUtc)}?`}
-                okText="Duyệt"
-                cancelText="Không"
-                onConfirm={() => decide.mutate({ item, approve: true })}
-              >
-                <Button type="primary" icon={<CheckOutlined />} disabled={decide.isPending}>
-                  Duyệt
-                </Button>
-              </Popconfirm>
-              <Button danger icon={<CloseOutlined />} disabled={decide.isPending} onClick={() => setRejecting(item)}>
+              <Button type="primary" icon={<CheckOutlined />} disabled={decide.isPending} onClick={() => setDeciding({ item, approve: true })}>
+                Duyệt
+              </Button>
+              <Button danger icon={<CloseOutlined />} disabled={decide.isPending} onClick={() => setDeciding({ item, approve: false })}>
                 Không duyệt
               </Button>
             </Space>
           )}
         </Card>
       ))}
-      {rejecting && (
-        <RejectModal
-          item={rejecting}
+      {deciding && (
+        <DecideModal
+          item={deciding.item}
+          approve={deciding.approve}
           loading={decide.isPending}
-          onReject={(reason) => decide.mutate({ item: rejecting, approve: false, reason })}
-          onClose={() => setRejecting(null)}
+          onDecide={(reason) => decide.mutate({ ...deciding, reason: reason || undefined })}
+          onClose={() => setDeciding(null)}
         />
       )}
     </Flex>
   )
 }
 
-function RejectModal({
+/** Duyệt: ghi ý kiến nếu muốn (quyết định 178). Không duyệt: bắt buộc lý do. */
+function DecideModal({
   item,
+  approve,
   loading,
-  onReject,
+  onDecide,
   onClose,
 }: {
   item: SigningTime
+  approve: boolean
   loading: boolean
-  onReject: (reason: string) => void
+  onDecide: (reason: string) => void
   onClose: () => void
 }) {
   const [reason, setReason] = useState('')
   return (
     <Modal
       open
-      title={`Không duyệt giờ ký của phiếu ${item.subjectNumber}`}
-      okText="Không duyệt"
+      title={
+        approve
+          ? `Duyệt giờ ký ${formatDateTime(item.proposedAtUtc)} của phiếu ${item.subjectNumber}?`
+          : `Không duyệt giờ ký của phiếu ${item.subjectNumber}`
+      }
+      okText={approve ? 'Duyệt' : 'Không duyệt'}
       cancelText="Đóng"
-      okButtonProps={{ danger: true, loading, disabled: reason.trim().length < SIGNING_TIME_REASON_MIN }}
-      onOk={() => onReject(reason.trim())}
+      okButtonProps={{ danger: !approve, loading, disabled: !approve && reason.trim().length < SIGNING_TIME_REASON_MIN }}
+      onOk={() => onDecide(reason.trim())}
       onCancel={onClose}
     >
       <Input.TextArea
-        aria-label="Lý do không duyệt"
-        placeholder={`Lý do (ít nhất ${SIGNING_TIME_REASON_MIN} ký tự)`}
+        aria-label={approve ? 'Ý kiến khi duyệt' : 'Lý do không duyệt'}
+        placeholder={approve ? 'Ý kiến (không bắt buộc)' : `Lý do (ít nhất ${SIGNING_TIME_REASON_MIN} ký tự)`}
         value={reason}
         maxLength={SIGNING_TIME_REASON_MAX}
         showCount

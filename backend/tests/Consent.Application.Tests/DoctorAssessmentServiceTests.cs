@@ -4,6 +4,7 @@ using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Tests.Fakes;
 using Consent.Domain.Authorization;
+using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
 using Consent.Domain.OutpatientAssessments;
@@ -336,5 +337,120 @@ public sealed class DoctorAssessmentServiceTests
             ["QT-KNGT-BM10", "QT-KNGT-BM10-BS"], listed.Value.Items.Select(i => i.TemplateCode).Order(StringComparer.Ordinal));
         Assert.Equal(2, listed.Value.Items.Select(i => i.Folder).Distinct().Count());
         Assert.Contains(listed.Value.Items, i => i.TemplateName.Contains("bác sĩ", StringComparison.Ordinal));
+    }
+
+    // ----- Nhắc bước trước còn thiếu (quyết định 179) -----
+
+    /// <summary>Mẫu phiếu đăng ký khám bệnh ngoại trú, dùng nội dung mẫu minh họa cho gọn.</summary>
+    private ConsentTemplate AddRegistrationTemplate()
+    {
+        var source = _s.Ctx.Store.ConsentTemplates.First(t => t.Id == _s.Ck01.Id);
+        var template = ConsentTemplate.Create(
+            DefaultConsentTemplates.OutpatientRegistrationCode, "Phiếu đăng ký khám bệnh ngoại trú", SystemRoles.Receptionist, null,
+            source.Versions.First().ContentJson, Ctx.Clock.UtcNow);
+        template.Publish(1, Ctx.Clock.UtcNow);
+        Ctx.Store.ConsentTemplates.Add(template);
+        return template;
+    }
+
+    private async Task<(AssessmentPriorStepIssue Issue, string? Number)[]> StepsAsync(OutpatientAssessmentKind kind, string encounterNo = "TN-0001")
+    {
+        LogIn(kind == OutpatientAssessmentKind.Doctor ? SystemRoles.Doctor : SystemRoles.Nurse);
+        var listed = await Service.ListEncountersAsync(_s.Patient.Id, null, kind, Ct);
+        Assert.True(listed.IsSuccess, listed.Error?.Message);
+        return [.. listed.Value.Items.Single(i => i.EncounterNo == encounterNo).PriorSteps.Select(p => (p.Issue, p.Number))];
+    }
+
+    [Fact]
+    public async Task Nhac_tung_buoc_con_thieu_den_khi_phieu_dang_ky_gan_dung_luot_tiep_nhan()
+    {
+        TurnOnEncounters();
+        var template = AddRegistrationTemplate();
+        var missing = await StepsAsync(OutpatientAssessmentKind.Nurse);
+
+        _s.LogInAs(_s.Kkb, SystemRoles.Receptionist);
+        var form = (await _s.Service.CreateAsync(new(_s.Patient.Id, template.Id, null), Ct)).Value;
+        await _s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), Domain.ConsentForms.ConsentSignerKind.Patient, null), Ct);
+        Assert.True((await _s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
+        var unsigned = await StepsAsync(OutpatientAssessmentKind.Nurse);
+
+        _s.LogInAs(_s.Kkb, SystemRoles.Receptionist);
+        Assert.True((await _s.Signing.StartSigningAsync(form.Id, Ct)).IsSuccess);
+        var back = _s.UseSigningToken();
+        Assert.True((await _s.Signing.SignAsPatientAsync(
+            form.Id, new(Domain.ConsentForms.ConsentDecision.Agreed, DrawnSignature, "Tôi đã nghe, hiểu và đồng ý"), Ct)).IsSuccess);
+        back();
+        var unconfirmed = await StepsAsync(OutpatientAssessmentKind.Nurse);
+
+        _s.LogInAs(_s.Kkb, SystemRoles.Receptionist);
+        var completed = await _s.Signing.CompleteAsync(form.Id, new(DrawnSignature, EncounterNo: "TN-0001", EncounterDate: Today), Ct);
+        Assert.True(completed.IsSuccess, completed.Error?.Message);
+        var done = await StepsAsync(OutpatientAssessmentKind.Nurse);
+        var otherEncounter = await StepsAsync(OutpatientAssessmentKind.Nurse, "TN-0002");
+        var doctor = await StepsAsync(OutpatientAssessmentKind.Doctor);
+
+        Assert.Equal([(AssessmentPriorStepIssue.RegistrationMissing, null)], missing);
+        Assert.Equal([(AssessmentPriorStepIssue.RegistrationUnsigned, form.FormNo)], unsigned);
+        Assert.Equal([(AssessmentPriorStepIssue.RegistrationUnconfirmed, form.FormNo)], unconfirmed);
+        Assert.Empty(done);
+        Assert.Equal([(AssessmentPriorStepIssue.RegistrationMissing, null)], otherEncounter);
+        Assert.Equal([(AssessmentPriorStepIssue.NurseMissing, null)], doctor);
+    }
+
+    [Fact]
+    public async Task Bac_si_duoc_nhac_ca_hai_phieu_truoc_nhung_van_lap_va_ky_duoc()
+    {
+        TurnOnEncounters();
+        AddRegistrationTemplate();
+        LogIn(SystemRoles.Nurse);
+        var nurse = await CreateAsync(OutpatientAssessmentKind.Nurse);
+        Assert.Equal([AssessmentPriorStepIssue.RegistrationMissing], nurse.PriorSteps.Select(p => p.Issue));
+
+        LogIn(SystemRoles.Doctor);
+        var doctor = await CreateAsync(OutpatientAssessmentKind.Doctor);
+        Assert.Equal(
+            [
+                new(AssessmentPriorStepIssue.RegistrationMissing, null, null),
+                new(AssessmentPriorStepIssue.NurseUnsigned, nurse.Id, nurse.Number),
+            ],
+            doctor.PriorSteps);
+
+        LogIn(SystemRoles.Nurse);
+        await SignAsync(nurse.Id, NurseData());
+        LogIn(SystemRoles.Doctor);
+        Assert.Equal([AssessmentPriorStepIssue.RegistrationMissing], (await Service.GetAsync(doctor.Id, Ct)).Value.PriorSteps.Select(p => p.Issue));
+        var done = await SignAsync(doctor.Id, new JsonObject(doctor.Data.DeepClone().AsObject().Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())))
+        {
+            ["adultNutritionLevel"] = "high",
+        });
+        Assert.Empty(done.PriorSteps);
+    }
+
+    [Theory]
+    [InlineData(null, false, true, null)]
+    [InlineData(null, true, true, AssessmentPriorStepIssue.RegistrationNotAttached)]
+    [InlineData("TN-0009", true, true, AssessmentPriorStepIssue.RegistrationMissing)]
+    [InlineData(null, false, false, AssessmentPriorStepIssue.RegistrationMissing)]
+    public void Phieu_dang_ky_da_hoan_tat_nhung_khong_gan_luot(string? attached, bool mustAttach, bool sameDay, AssessmentPriorStepIssue? expected)
+    {
+        var received = new DateTimeOffset(2026, 11, 11, 7, 30, 0, TimeSpan.FromHours(7));
+        var form = new RegistrationFormRecord(
+            Guid.NewGuid(), "PDT-1", Domain.ConsentForms.ConsentFormStatus.Completed, true, attached, Guid.NewGuid(), received.AddDays(sameDay ? 0 : -1).ToUniversalTime());
+        var check = new AssessmentPriorStepCheck(OutpatientAssessmentKind.Nurse, [form], [], mustAttach, _ => false, _ => false);
+
+        var step = check.For("TN-0001", received).SingleOrDefault();
+
+        Assert.Equal(expected, step?.Issue);
+        Assert.Null(step?.Id);
+    }
+
+    [Fact]
+    public async Task Khong_dung_mau_phieu_dang_ky_thi_khong_nhac()
+    {
+        TurnOnEncounters();
+        var template = AddRegistrationTemplate();
+        template.Update(template.Name, template.HospitalSignerRoleCode, null, isActive: false, Ctx.Clock.UtcNow);
+
+        Assert.Empty(await StepsAsync(OutpatientAssessmentKind.Nurse));
     }
 }

@@ -14,6 +14,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 180,
+    icon: '📊',
+    title: 'Tổng quan: phiếu ngoại trú theo từng mốc thời gian',
+    items: ['Xem số phiếu đã qua, đang chờ ở từng mốc và thời gian thường mất, hôm nay, 7 ngày hoặc 30 ngày.', 'Có biểu đồ theo giờ và mốc của từng phiếu.'],
+  },
+  {
+    id: 179,
+    icon: '🔔',
+    title: 'Ngoại trú: nhắc bước trước chưa làm xong',
+    items: [
+      'Lập phiếu nhận định ban đầu: nhắc khi phiếu đăng ký khám bệnh chưa có, người bệnh chưa ký hoặc chưa gắn lượt tiếp nhận.',
+      'Phiếu của bác sĩ nhắc thêm khi điều dưỡng chưa ký phiếu nhận định.',
+      'Đây là lời nhắc, vẫn lập và ký được phiếu.',
+    ],
+  },
+  {
+    id: 178,
+    icon: '⏱️',
+    title: 'Hạn ký phiếu của nhân viên',
+    items: [
+      'Khi bệnh viện đặt hạn ký: quá số phút quy định từ lúc tiếp nhận thì phải đề xuất thời gian ký và được duyệt mới ký được.',
+      'Người duyệt ghi thêm được ý kiến.',
+    ],
+  },
+  {
     id: 177,
     icon: '💳',
     title: 'Phiếu đăng ký khám bệnh: sửa câu nhắc mã thẻ BHYT',

@@ -35,6 +35,20 @@ export interface AssessmentContext {
   encountersRequired: boolean
 }
 
+/** Bước trước còn thiếu của lượt khám, chỉ để nhắc (quyết định 179). */
+export interface AssessmentPriorStep {
+  issue:
+    | 'RegistrationMissing'
+    | 'RegistrationUnsigned'
+    | 'RegistrationUnconfirmed'
+    | 'RegistrationNotAttached'
+    | 'NurseMissing'
+    | 'NurseUnsigned'
+  /** Chỉ có khi tài khoản mở được phiếu. */
+  id: string | null
+  number: string | null
+}
+
 export interface AssessmentEncounter {
   encounterNo: string
   receivedAt: string
@@ -44,6 +58,7 @@ export interface AssessmentEncounter {
   assessmentId: string | null
   assessmentNumber: string | null
   assessmentStatus: AssessmentStatus | null
+  priorSteps?: AssessmentPriorStep[]
 }
 
 /**
@@ -58,6 +73,8 @@ export interface AssessmentEncounterList {
   items: AssessmentEncounter[]
   suggestedByName: boolean
   message: string | null
+  /** Khi lập phiếu không gắn lượt; có lượt thì xem `items[].priorSteps`. */
+  priorSteps?: AssessmentPriorStep[]
 }
 
 export interface AssessmentInherited {
@@ -100,6 +117,8 @@ export interface AssessmentDetail {
   inherited: AssessmentInherited | null
   /** Chỉ có trên phiếu bác sĩ còn nháp. */
   nurseForm: AssessmentNurseForm | null
+  /** Chỉ có trên phiếu nháp. */
+  priorSteps?: AssessmentPriorStep[]
   /** Căn cứ xếp nhóm bệnh nhi/người lớn của phiếu nháp (quyết định 141); phiếu đã hoàn tất thì không có. */
   ageGroup: { ageMonths: number; pediatricMonths: number } | null
   createdByName: string

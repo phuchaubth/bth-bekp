@@ -64,13 +64,24 @@ public sealed class SigningTimesApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         var waiting = await SendAsync(HttpStatusCode.OK, HttpMethod.Get, Base, head);
         Assert.Contains(waiting.EnumerateArray(), r => r.GetProperty("id").GetString() == id && r.GetProperty("canDecide").GetBoolean());
-        Assert.Equal("PendingPlanning", (await SendAsync(HttpStatusCode.OK, HttpMethod.Post, $"{Base}/{id}/decide", head, new { approve = true })).GetProperty("status").GetString());
+        Assert.Equal("PendingPlanning", (await SendAsync(HttpStatusCode.OK, HttpMethod.Post, $"{Base}/{id}/decide", head, new { approve = true, reason = "Đồng ý" })).GetProperty("status").GetString());
         await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Post, $"{Base}/{id}/decide", head, new { approve = true });
         Assert.Equal("Approved", (await SendAsync(HttpStatusCode.OK, HttpMethod.Post, $"{Base}/{id}/decide", admin, new { approve = true })).GetProperty("status").GetString());
 
         var subject = await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Base}/subject/Assessment/{subjectId}", nurse);
         Assert.Equal("Approved", subject.GetProperty("current").GetProperty("status").GetString());
         Assert.False(subject.GetProperty("canPropose").GetBoolean());
+
+        Assert.Equal("Đồng ý", subject.GetProperty("current").GetProperty("departmentNote").GetString());
+
+        // Tham số hạn ký (quyết định 178): chỉ quản trị đổi được, có hiệu lực ngay.
+        const string Limits = "/api/v1/settings/signing-times";
+        await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Put, Limits, nurse, new { limitMinutes = 60, backdateMinutes = 30 });
+        await SendAsync(HttpStatusCode.BadRequest, HttpMethod.Put, Limits, admin, new { limitMinutes = -1, backdateMinutes = 0 });
+        await SendAsync(HttpStatusCode.OK, HttpMethod.Put, Limits, admin, new { limitMinutes = 60, backdateMinutes = 30 });
+        var limited = await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Base}/subject/Assessment/{subjectId}", nurse);
+        Assert.Equal((60, 30), (limited.GetProperty("limit").GetProperty("minutes").GetInt32(), limited.GetProperty("backdateMinutes").GetInt32()));
+        await SendAsync(HttpStatusCode.OK, HttpMethod.Put, Limits, admin, new { limitMinutes = 0, backdateMinutes = 0 });
 
         // Rút rồi đề xuất lại được: chỉ mục duy nhất chỉ tính đề xuất còn hiệu lực.
         await SendAsync(HttpStatusCode.NotFound, HttpMethod.Post, $"{Base}/{id}/withdraw", head);

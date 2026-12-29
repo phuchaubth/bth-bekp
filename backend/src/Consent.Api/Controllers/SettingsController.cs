@@ -5,6 +5,7 @@ using Consent.Application.Kiosk;
 using Consent.Application.Chat;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Settings;
+using Consent.Application.SigningTimes;
 using Consent.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,6 +24,7 @@ public sealed class SettingsController(
     ChatSettingsService chatSettings,
     FestiveThemeService festiveThemes,
     FormInheritanceService formInheritance,
+    SigningTimeSettingsService signingTimeSettings,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
 {
@@ -85,6 +87,18 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateFormInheritance(UpdateFormInheritanceRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await formInheritance.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Hạn ký của nhân viên và thời gian lùi tối đa khi đề xuất giờ ký, tính bằng phút (quyết định 178; 0 = không giới hạn).</summary>
+    [HttpGet("signing-times")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<SigningTimeSettingsDto> GetSigningTimes(CancellationToken cancellationToken) =>
+        signingTimeSettings.GetAsync(cancellationToken);
+
+    [HttpPut("signing-times")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateSigningTimes(
+        UpdateSigningTimeSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await signingTimeSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Gắn phiếu với lượt tiếp nhận HIS khi ký hoàn tất (quyết định 25): đang bật hay tắt, bật được không.</summary>
     [HttpGet("encounters")]

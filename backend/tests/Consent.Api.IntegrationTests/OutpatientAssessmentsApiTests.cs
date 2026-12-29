@@ -115,6 +115,27 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         var numbers = encounters.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("encounterNo").GetString()!).ToList();
         Assert.Equal(2, numbers.Count);
 
+        // Nhắc bước trước (quyết định 179): chưa có phiếu đăng ký khám bệnh, rồi có phiếu nhưng người bệnh chưa ký.
+        async Task<JsonElement> StepAsync() => Assert.Single(
+            (await OkAsync(HttpMethod.Get, $"{Base}/encounters?patientId={patientId}", nurse)).GetProperty("items")[0]
+                .GetProperty("priorSteps").EnumerateArray());
+        Assert.Equal("RegistrationMissing", (await StepAsync()).GetProperty("issue").GetString());
+        var reception = await LoginAsync("tiepdon.demo");
+        var available = await OkAsync(HttpMethod.Get, "/api/v1/consent-templates/available", reception);
+        var templateId = available.EnumerateArray().Single(t => t.GetProperty("code").GetString() == "QT-KNGT-BM03").GetProperty("id").GetString();
+        var registration = await OkAsync(HttpMethod.Post, "/api/v1/consent-forms", reception, new { patientId, templateId });
+        var step = await StepAsync();
+        Assert.Equal("RegistrationUnsigned", step.GetProperty("issue").GetString());
+        Assert.Equal(registration.GetProperty("formNo").GetString(), step.GetProperty("number").GetString());
+
+        // Tổng quan theo mốc thời gian (quyết định 180).
+        const string timeline = "/api/v1/dashboard/outpatient-timeline";
+        var waiting = await OkAsync(HttpMethod.Get, $"{timeline}?kind=Registration&days=7", reception);
+        Assert.Contains(waiting.GetProperty("items").EnumerateArray(), i => i.GetProperty("number").GetString() == registration.GetProperty("formNo").GetString());
+        Assert.True(waiting.GetProperty("steps")[1].GetProperty("waiting").GetInt32() >= 1);
+        Assert.Equal(2, (await OkAsync(HttpMethod.Get, $"{timeline}?kind=Nurse", nurse)).GetProperty("steps").GetArrayLength());
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Get, $"{timeline}?kind=Doctor", reception);
+
         // Không chọn lượt: không lập được, dù có ghi lý do (HIS đang tra được).
         var missing = await RefusedAsync(
             HttpStatusCode.BadRequest, HttpMethod.Post, Base, nurse, new { patientId, noEncounterReason = "Cần nhận định gấp" });

@@ -8,6 +8,7 @@ import { DictationSettingsCard } from './DictationSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FestiveSettingsCard } from './FestiveSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
+import { SigningTimeSettingsCard } from './SigningTimeSettingsCard'
 import { KioskSettingsCard } from './KioskSettingsCard'
 import { LogoCard } from './LogoCard'
 import { NetworkAccessCard } from './NetworkAccessCard'
@@ -109,6 +110,9 @@ export function SettingsPage() {
           <FormInheritanceCard />
           <AssessmentSettingsCard />
           <AssessmentInheritanceCard />
+        </Col>
+        <Col xs={24} xl={12}>
+          <SigningTimeSettingsCard />
         </Col>
         <Col xs={24} xl={12}>
           <FestiveSettingsCard />

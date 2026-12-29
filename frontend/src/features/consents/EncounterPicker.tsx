@@ -183,6 +183,15 @@ export function EncounterPicker({
               description="Theo mã người bệnh và số CCCD trong hồ sơ, HIS không có lượt tiếp nhận nào. Các lượt dưới đây chỉ trùng họ tên và năm sinh, có thể là của người khác: đối chiếu mã người bệnh trên HIS, thời gian và nơi tiếp nhận với người bệnh trước khi chọn."
             />
           )}
+          {list.data?.items.length === 0 && !list.isFetching && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 8 }}
+              title={range ? 'Không có lượt tiếp nhận nào trong khoảng ngày này' : 'Người bệnh chưa có lượt tiếp nhận hôm nay'}
+              description="Tiếp nhận người bệnh trên HIS trước, bấm nút tải lại ở trên, chọn lượt tiếp nhận rồi ký phiếu. Nếu phiếu thuộc lượt trước, bấm “Chọn ngày khác”."
+            />
+          )}
           <Table<EncounterOption>
             size="small"
             rowKey="encounterNo"
@@ -199,9 +208,7 @@ export function EncounterPicker({
             }}
             onRow={(item) => ({ onClick: () => onChange(choiceOf(item)), style: { cursor: 'pointer' } })}
             locale={{
-              emptyText: range
-                ? 'Không có lượt tiếp nhận nào trong khoảng ngày này.'
-                : 'Hôm nay người bệnh chưa có lượt tiếp nhận nào trên HIS. Nếu phiếu thuộc lượt trước, bấm “Chọn ngày khác”.',
+              emptyText: 'Chưa có lượt tiếp nhận để chọn.',
             }}
           />
         </>
