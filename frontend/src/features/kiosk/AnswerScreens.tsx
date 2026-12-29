@@ -303,7 +303,7 @@ export function QuestionScreen({
     question.kind === 'field'
       ? (shownDefinition.sections.flatMap((section) => section.blocks).find((b) => b.key === question.block.key) ?? question.block)
       : undefined
-  // Quyết định 171: chỉ nhắc (ví dụ mã thẻ BHYT không đủ 12 ký tự), người bệnh vẫn sang câu sau được.
+  // Quyết định 171: chỉ nhắc (ví dụ mã thẻ BHYT gõ thiếu ký tự), người bệnh vẫn sang câu sau được.
   const warning = shownBlock ? textWarning(shownBlock, value) : null
   const signatures = shownDefinition.signatures
   const label =

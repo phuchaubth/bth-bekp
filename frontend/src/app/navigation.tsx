@@ -10,7 +10,6 @@ import {
   QuestionCircleOutlined,
   SendOutlined,
   SettingOutlined,
-  SolutionOutlined,
   TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons'
@@ -25,6 +24,7 @@ import {
   SAMPLE_RECEIVE_PATH,
   SAMPLE_UNITS_PATH,
 } from '../features/samples/sampleAccess'
+import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../features/signingTimes/signingTimeAccess'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -75,13 +75,18 @@ export const navItems: NavItem[] = [
   // Tổng quan là trang của nhân viên; tài khoản đơn vị gửi mẫu (người ngoài bệnh viện, quyết định 118) vào thẳng phần Gửi mẫu CLS.
   { path: '/', label: 'Tổng quan', icon: <DashboardOutlined />, permission: STAFF_ACCESS },
   {
-    // Quyết định 62: các chức năng phiếu đồng thuận chung một menu. Đường dẫn và quyền từng trang giữ nguyên (liên kết đã lưu
-    // vẫn mở được); "/dong-thuan" chỉ là khóa của nhóm, không có trang riêng.
+    // Quyết định 62, 176: phiếu đăng ký khám bệnh (và các phiếu người bệnh ký khác) và phiếu nhận định ban đầu chung menu "Ngoại trú".
+    // Đường dẫn và quyền từng trang giữ nguyên (liên kết đã lưu vẫn mở được); "/dong-thuan" chỉ là khóa của nhóm, không có trang riêng.
     path: '/dong-thuan',
-    label: 'Phiếu đồng thuận',
+    label: 'Ngoại trú',
     icon: <FileProtectOutlined />,
     children: [
-      { path: '/phieu-dong-thuan', label: 'Danh sách phiếu', permission: Permissions.ConsentsRead },
+      { path: '/phieu-dong-thuan', label: 'Phiếu đăng ký khám bệnh ngoại trú', permission: Permissions.ConsentsRead },
+      // Quyết định 137: điều dưỡng, bác sĩ lập phiếu nhận định ban đầu sau khi người bệnh đã được tiếp nhận; trưởng khoa xem. Trang lập
+      // phiếu và trang phiếu (/nhan-dinh-ngoai-tru/...) nằm ở routes.tsx.
+      { path: ASSESSMENT_LIST_PATH, label: 'Nhận định ban đầu', permission: ASSESSMENT_PERMISSIONS },
+      // Quyết định 176: Trưởng khoa rồi Phòng KHTH duyệt thời gian ký nhân viên đề xuất.
+      { path: SIGNING_TIME_PATH, label: 'Duyệt thời gian ký', permission: SIGNING_TIME_PERMISSIONS },
       { path: '/nguoi-benh', label: 'Người bệnh', permission: Permissions.PatientsRead },
       { path: '/mau-phieu', label: 'Mẫu phiếu', permission: Permissions.TemplatesRead },
       { path: '/xuat-du-lieu', label: 'Xuất dữ liệu', permission: Permissions.ExportsRun },
@@ -90,9 +95,6 @@ export const navItems: NavItem[] = [
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
     ],
   },
-  // Quyết định 137: điều dưỡng lập phiếu sàng lọc và nhận định ban đầu ngoại trú sau khi người bệnh đã được tiếp nhận; bác sĩ,
-  // trưởng khoa xem. Trang lập phiếu và trang phiếu (/nhan-dinh-ngoai-tru/...) nằm ở routes.tsx.
-  { path: ASSESSMENT_LIST_PATH, label: 'Nhận định ngoại trú', icon: <SolutionOutlined />, permission: ASSESSMENT_PERMISSIONS },
   {
     // Quyết định 118: đơn vị gửi mẫu cận lâm sàng (người bệnh không tới khám) lập phiếu đăng ký thông tin người bệnh trước khi gửi mẫu;
     // bệnh viện xem theo đơn vị, in theo mẫu, xuất danh sách, nhận mẫu theo phiếu (quyết định 119). "/gui-mau-cls" chỉ là khóa của

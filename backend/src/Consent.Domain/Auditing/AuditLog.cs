@@ -226,4 +226,16 @@ public static class AuditActions
 
     /// <summary>Tải PDF phiếu nhận định để xuất ra thư mục (quyết định 142); chi tiết ghi số phiếu, tên file.</summary>
     public const string OutpatientAssessmentPdfExported = "OutpatientAssessments.PdfExported";
+
+    /// <summary>Đề xuất thời gian ký (quyết định 176); chi tiết ghi số phiếu, phần ký, giờ đề xuất, lý do.</summary>
+    public const string SigningTimeRequested = "SigningTimes.Requested";
+
+    /// <summary>Trưởng khoa hoặc Phòng KHTH duyệt thời gian ký; chi tiết ghi số phiếu, bước duyệt, giờ đề xuất.</summary>
+    public const string SigningTimeApproved = "SigningTimes.Approved";
+
+    /// <summary>Không duyệt thời gian ký; chi tiết ghi số phiếu, bước duyệt, giờ đề xuất, lý do.</summary>
+    public const string SigningTimeRejected = "SigningTimes.Rejected";
+
+    /// <summary>Đóng đề xuất thời gian ký: người đề xuất rút, hoặc phiếu đã thay đổi.</summary>
+    public const string SigningTimeClosed = "SigningTimes.Closed";
 }

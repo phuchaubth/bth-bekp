@@ -154,7 +154,7 @@ export function ConsentFormsPage() {
   return (
     <>
       <PageHeader
-        title="Phiếu đồng thuận"
+        title="Phiếu đăng ký khám bệnh ngoại trú"
         extra={
           hasPermission(Permissions.ConsentsCreate) && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>

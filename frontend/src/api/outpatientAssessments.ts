@@ -108,6 +108,8 @@ export interface AssessmentDetail {
   completedByName: string | null
   completedByTitle: string | null
   completedAtUtc: string | null
+  /** Giờ ký được duyệt (quyết định 176), in trên phiếu; `completedAtUtc` luôn là giờ thực tế. */
+  approvedSigningAtUtc?: string | null
   reopenedByName: string | null
   reopenedAtUtc: string | null
   reopenReason: string | null

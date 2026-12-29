@@ -16,7 +16,7 @@ export function PatientConsentForms({ patientId, inactive = false }: { patientId
 
   return (
     <Card
-      title="Phiếu đồng thuận"
+      title="Phiếu đăng ký khám bệnh ngoại trú"
       extra={
         hasPermission(Permissions.ConsentsCreate) && !inactive && (
           <Button icon={<FileAddOutlined />} onClick={() => navigate(`/phieu-dong-thuan/tao-moi?patientId=${patientId}`)}>

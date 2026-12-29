@@ -176,7 +176,7 @@ public sealed record TemplateBlock
 
     /// <summary>
     /// Trường chữ: giá trị đã nhập không khớp mẫu này thì màn hình nhập liệu chỉ cảnh báo bằng <see cref="WarnMessage"/>, vẫn lưu và
-    /// ký được (quyết định 171, ví dụ mã thẻ BHYT không đủ 12 ký tự). Định dạng bắt buộc thì dùng <see cref="Pattern"/>.
+    /// ký được (quyết định 171, ví dụ mã thẻ BHYT gõ thiếu ký tự). Định dạng bắt buộc thì dùng <see cref="Pattern"/>.
     /// </summary>
     public string? WarnPattern { get; init; }
 

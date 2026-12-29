@@ -59,6 +59,12 @@ public static class Permissions
     /// <summary>Xem, in phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (toàn viện khi có <see cref="ScopeAllDepartments"/>).</summary>
     public const string AssessmentsRead = "assessments.read";
 
+    /// <summary>Trưởng khoa: duyệt bước một thời gian ký do nhân viên đề xuất trên phiếu của khoa/phòng mình (quyết định 176).</summary>
+    public const string SigningTimeApproveDepartment = "signingtime.approve_department";
+
+    /// <summary>Phòng KHTH: duyệt bước hai thời gian ký trên phiếu của mọi khoa/phòng (quyết định 176).</summary>
+    public const string SigningTimeApprovePlanning = "signingtime.approve_planning";
+
     /// <summary>Xem dữ liệu của mọi khoa (không giới hạn theo khoa của người dùng).</summary>
     public const string ScopeAllDepartments = "scope.all_departments";
 
@@ -299,10 +305,11 @@ public static class PermissionCatalog
     private const string SystemGroup = "Hệ thống";
     private const string PatientGroup = "Người bệnh";
     private const string TemplateGroup = "Mẫu phiếu";
-    private const string ConsentGroup = "Phiếu đồng thuận";
+    private const string ConsentGroup = "Phiếu đăng ký khám bệnh ngoại trú";
     private const string ReportGroup = "Báo cáo và xuất dữ liệu";
     private const string NursingGroup = "Báo cáo điều dưỡng";
     private const string AssessmentGroup = "Phiếu nhận định ban đầu ngoại trú";
+    private const string SigningTimeGroup = "Thời gian ký";
     private const string ScopeGroup = "Phạm vi dữ liệu";
     private const string TestingGroup = "Kiểm thử";
     private const string QcGroup = "Nội kiểm đường huyết";
@@ -345,6 +352,8 @@ public static class PermissionCatalog
         new(Permissions.AssessmentsRecord, "Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
         new(Permissions.AssessmentsRecordDoctor, "Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ", AssessmentGroup),
         new(Permissions.AssessmentsRead, "Xem, in phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
+        new(Permissions.SigningTimeApproveDepartment, "Trưởng khoa: duyệt thời gian ký trên phiếu của khoa/phòng mình", SigningTimeGroup),
+        new(Permissions.SigningTimeApprovePlanning, "Phòng KHTH: duyệt thời gian ký trên phiếu của mọi khoa/phòng", SigningTimeGroup),
         new(Permissions.ScopeAllDepartments, "Xem dữ liệu toàn viện", ScopeGroup),
         new(Permissions.TestingManage, "Phân công kiểm thử, xem và xử lý báo cáo kiểm thử", TestingGroup),
         new(Permissions.QcRecord, "Ghi kết quả nội kiểm đường huyết của khoa, gửi sổ tháng", QcGroup),

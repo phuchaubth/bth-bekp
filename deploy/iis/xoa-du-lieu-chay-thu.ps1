@@ -82,6 +82,8 @@ $TenBang = [ordered]@{
     NursingDailyReports         = 'Báo cáo điều dưỡng của khoa'
     NursingDailyStatistics      = 'Số liệu HIS của bảng tổng hợp điều dưỡng'
     NursingDepartmentStatistics = 'Số liệu HIS do khoa nhập khi HIS lỗi'
+    OutpatientAssessments       = 'Phiếu nhận định ban đầu ngoại trú'
+    SigningTimeRequests         = 'Đề xuất thời gian ký'
 }
 
 function Write-Buoc([string]$noiDung) {

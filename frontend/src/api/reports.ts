@@ -280,6 +280,11 @@ export const auditActionLabels: Record<string, string> = {
   'SampleRegistrations.Received': 'Nhận mẫu theo phiếu đăng ký',
   'SampleRegistrations.ReceiptUndone': 'Hủy nhận mẫu',
   'SampleRegistrations.SettingsUpdated': 'Sửa hạn nhận mẫu',
+  // Quyết định 176: thời gian ký do nhân viên đề xuất.
+  'SigningTimes.Requested': 'Đề xuất thời gian ký',
+  'SigningTimes.Approved': 'Duyệt thời gian ký',
+  'SigningTimes.Rejected': 'Không duyệt thời gian ký',
+  'SigningTimes.Closed': 'Đóng đề xuất thời gian ký',
 }
 
 export const auditEntityLabels: Record<string, string> = {
@@ -293,6 +298,7 @@ export const auditEntityLabels: Record<string, string> = {
   ConsentTemplate: 'Mẫu phiếu',
   ConsentTemplateVersion: 'Phiên bản mẫu',
   ConsentForm: 'Phiếu đồng thuận',
+  SigningTimeRequest: 'Đề xuất thời gian ký',
   ConsentSignature: 'Chữ ký',
   ExportJob: 'Lần xuất dữ liệu',
   RefreshToken: 'Phiên đăng nhập',

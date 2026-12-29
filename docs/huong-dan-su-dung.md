@@ -103,24 +103,24 @@ Sau khi đổi mật khẩu, các phiên đăng nhập của bạn trên máy kh
 Trên máy tính, menu nằm ở **cột bên trái, nền xanh đậm** (quyết định 73):
 
 - trên cùng: tên phần mềm **BTH-DOP** và khoa/phòng của bạn (tài khoản không thuộc khoa nào thì ghi **Toàn viện**). Bấm vào đây để về **Tổng quan**;
-- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Phiếu đồng thuận**, **Gửi mẫu CLS** (mục 18), **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**, **Phòng họp**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
+- ở giữa: menu, mỗi phân hệ một nhóm: **Tổng quan**, **Ngoại trú**, **Gửi mẫu CLS** (mục 18), **Báo cáo điều dưỡng**, **Nội kiểm đường huyết**, **Kết quả nguy cấp**, **Trang thiết bị**, **Chấm công, nghỉ phép**, **Phòng họp**; dưới nhãn **HỆ THỐNG** là **Nhật ký hệ thống**, **Quản trị** và **Hỗ trợ** (hướng dẫn sử dụng, mục 1.7);
 - dưới cùng: tên và vai trò của bạn. Bấm vào tên để mở **Tài khoản của tôi**, **Việc kiểm thử của tôi** hoặc **Đăng xuất**. Nút hình cửa ra bên cạnh tên là **Đăng xuất**.
 
-Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Phiếu đồng thuận** gồm **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** (quyết định 62). Trong hướng dẫn này, "bấm **Phiếu đồng thuận** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
+Bấm tên nhóm để mở hoặc đóng các mục con, bấm mục con để mở trang. Nhóm chứa trang đang xem tự mở, mục đang xem có nền xanh ngọc. Nhóm **Ngoại trú** (trước đây là *Phiếu đồng thuận*, quyết định 176) gồm **Phiếu đăng ký khám bệnh ngoại trú** (danh sách mọi phiếu người bệnh ký), **Nhận định ban đầu** (phần 19), **Duyệt thời gian ký** (mục 1.13), **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Xuất PDF**, **Báo cáo thống kê**. Một số hình trong hướng dẫn chụp ở bản trước nên còn tên cũ. Trong hướng dẫn này, "bấm **Ngoại trú** → **Mẫu phiếu**" nghĩa là bấm tên nhóm rồi bấm mục con. Đường dẫn các trang không đổi: liên kết đã lưu trên trình duyệt vẫn mở đúng trang.
 
-Thanh trên của trang có nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Phiếu đồng thuận / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách.
+Thanh trên của trang có nút thu gọn menu và **đường dẫn vị trí** (ví dụ *Tổng quan / Ngoại trú / Mẫu phiếu*). Đang ở trang con (một phiếu, một hồ sơ) thì bấm tên mục trên đường dẫn để về danh sách.
 
-Thanh trên không còn nút **Hướng dẫn** và **Lập phiếu mới** (quyết định 140): xem hướng dẫn ở menu **Hỗ trợ** (mục 1.7); lập phiếu ở **Phiếu đồng thuận → Danh sách phiếu**, nút **Lập phiếu**, hoặc trong hồ sơ người bệnh. Một số hình trong hướng dẫn chụp ở bản trước nên còn thấy hai nút này.
+Thanh trên không còn nút **Hướng dẫn** và **Lập phiếu mới** (quyết định 140): xem hướng dẫn ở menu **Hỗ trợ** (mục 1.7); lập phiếu ở **Ngoại trú → Phiếu đăng ký khám bệnh ngoại trú**, nút **Lập phiếu**, hoặc trong hồ sơ người bệnh. Một số hình trong hướng dẫn chụp ở bản trước nên còn thấy hai nút này.
 
 ![Menu bên trái của quản trị hệ thống, đang ở trang Mẫu phiếu](huong-dan-su-dung/03-menu-ben-trai.png)
 
-*Hình 1.3. Menu bên trái: nhóm **Phiếu đồng thuận** tự mở, mục **Mẫu phiếu** đang xem có nền xanh ngọc. Thanh trên có đường dẫn vị trí.*
+*Hình 1.3. Menu bên trái: nhóm **Ngoại trú** tự mở, mục **Mẫu phiếu** đang xem có nền xanh ngọc. Thanh trên có đường dẫn vị trí.*
 
 Cần màn hình rộng hơn (bảng nhiều cột) thì bấm nút thu gọn menu ở góc trái thanh trên: menu chỉ còn một cột biểu tượng. Di chuột vào biểu tượng để xem tên; di chuột vào biểu tượng của nhóm thì các mục con hiện bên cạnh. Bấm nút lần nữa để mở rộng menu. Máy nhớ lựa chọn này cho lần mở sau (riêng từng máy, từng trình duyệt).
 
-<img src="huong-dan-su-dung/03b-menu-thu-gon.png" alt="Menu thu gọn, đang hiện các mục con của nhóm Phiếu đồng thuận" width="480">
+<img src="huong-dan-su-dung/03b-menu-thu-gon.png" alt="Menu thu gọn, đang hiện các mục con của nhóm Ngoại trú" width="480">
 
-*Hình 1.3b. Menu thu gọn: di chuột vào biểu tượng nhóm **Phiếu đồng thuận** để hiện các mục con.*
+*Hình 1.3b. Menu thu gọn: di chuột vào biểu tượng nhóm **Ngoại trú** để hiện các mục con.*
 
 <img src="huong-dan-su-dung/04-menu-tai-khoan.png" alt="Menu tài khoản" width="330">
 
@@ -131,11 +131,11 @@ Mỗi người chỉ thấy các mục menu được phép dùng. Với phân qu
 | Mục menu | Tiếp đón, Điều dưỡng, Bác sĩ | Trưởng khoa | Quản lý mẫu phiếu | Báo cáo / Xuất dữ liệu | Kiểm tra | Quản trị hệ thống |
 |---|---|---|---|---|---|---|
 | **Tổng quan** | có | có | có | có | có | có |
-| **Phiếu đồng thuận** → **Danh sách phiếu** | có | có | chỉ xem | chỉ xem | chỉ xem | có |
-| **Phiếu đồng thuận** → **Người bệnh** | có | có | không | chỉ xem | chỉ xem | có |
-| **Phiếu đồng thuận** → **Mẫu phiếu** | chỉ xem | chỉ xem | có | chỉ xem | chỉ xem | có |
-| **Phiếu đồng thuận** → **Xuất dữ liệu** | không | có | không | có | không | có |
-| **Phiếu đồng thuận** → **Báo cáo thống kê** | không | có | không | có | có | có |
+| **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** | có | có | chỉ xem | chỉ xem | chỉ xem | có |
+| **Ngoại trú** → **Người bệnh** | có | có | không | chỉ xem | chỉ xem | có |
+| **Ngoại trú** → **Mẫu phiếu** | chỉ xem | chỉ xem | có | chỉ xem | chỉ xem | có |
+| **Ngoại trú** → **Xuất dữ liệu** | không | có | không | có | không | có |
+| **Ngoại trú** → **Báo cáo thống kê** | không | có | không | có | có | có |
 | **Báo cáo điều dưỡng** (mục 9) | chỉ Điều dưỡng: **Báo cáo của khoa** | không | không | không | không | có |
 | **Trang thiết bị** (mục 13) | **Dashboard**, **Tài sản**, **Sửa chữa**, **Bảo trì định kỳ**, **Kiểm định, bảo hiểm**, **Điều chuyển** của khoa | như cột bên trái | không | không | không | có |
 | **Chấm công, nghỉ phép** (mục 14, 15) | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | thêm **Bảng chấm công**, **Duyệt nghỉ phép** (khoa mình); lập **Lịch trực** của khoa | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | **Điểm danh**, **Công của tôi**, **Lịch trực**, **Đơn nghỉ phép của tôi** | có |
@@ -185,8 +185,9 @@ Trang có:
 
   | Thẻ | Số liệu |
   |---|---|
-  | Phiếu đồng thuận | Phiếu nháp, chờ ký, hoàn tất hôm nay, thu hồi 30 ngày qua |
-  | Nhận định ngoại trú | Phiếu nháp, phiếu lập hôm nay, trong đó đã hoàn tất |
+  | Phiếu đăng ký khám bệnh ngoại trú | Phiếu nháp, chờ ký, hoàn tất hôm nay, thu hồi 30 ngày qua |
+  | Nhận định ban đầu | Phiếu nháp, phiếu lập hôm nay, trong đó đã hoàn tất |
+  | Duyệt thời gian ký (Trưởng khoa, Phòng KHTH) | Đề xuất chờ tôi duyệt, đang chờ duyệt |
   | Gửi mẫu CLS (nhân viên bệnh viện) | Chờ nhận mẫu, quá hạn nhận mẫu, phiếu lập hôm nay |
   | Báo cáo điều dưỡng | Phòng Điều dưỡng: số khoa đã gửi hôm nay, số NB hiện tại, số khoa có nội dung không ổn. Người lập báo cáo: khoa mình đã gửi hôm nay chưa |
   | Nội kiểm đường huyết | Tháng này: ngày đã ghi trên ngày phải ghi, ngày không đạt, không đạt chưa chạy lại, ngày chờ xem xét |
@@ -472,6 +473,25 @@ Người nhận bấm **Mở phần che**, nhập **mật khẩu đăng nhập c
 
 **Lưu trữ.** Tin tự xóa sau số ngày quản trị đặt (mặc định 90 ngày). Chỉ người trong cuộc trò chuyện xem được; phần mềm không có màn hình để quản trị đọc tin của người khác.
 
+### 1.13. Đề xuất và duyệt thời gian ký
+
+Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp dụng cho phần ký của nhân viên trên phiếu đăng ký khám bệnh, các phiếu người bệnh ký khác và phiếu nhận định ban đầu. Người bệnh luôn ký theo giờ thực tế. Không bắt buộc: không đề xuất thì ký bình thường, phiếu ghi giờ thực tế.
+
+**Người ký:**
+
+1. Mở phiếu đang chờ mình ký, bấm nút **⋯** (Thao tác khác) cạnh nút ký → **Đề xuất thời gian ký**.
+2. Chọn thời gian và ghi lý do, bấm **Gửi đề xuất**. Thời gian phải từ lúc lập phiếu (hoặc lúc người bệnh ký, bước trước ký, phiếu được mở lại) đến hiện tại.
+3. Trong lúc chờ duyệt thì chưa ký được. Muốn ký ngay theo giờ thực tế thì bấm **Rút đề xuất**.
+4. Duyệt đủ hai bước thì ký như thường lệ. Phiếu in ghi giờ được duyệt kèm chữ *(giờ được duyệt)*.
+
+**Người duyệt** (menu **Ngoại trú → Duyệt thời gian ký**):
+
+- **Trưởng khoa** duyệt trước, chỉ thấy đề xuất của khoa mình. **Phòng KHTH** duyệt sau.
+- Bấm **Duyệt**, hoặc **Không duyệt** kèm lý do. Trang không hiện thông tin người bệnh.
+- Không ai duyệt đề xuất của chính mình, và một người không duyệt cả hai bước. Trưởng khoa tự đề xuất thì cần người khác có quyền duyệt của khoa, ví dụ phó khoa.
+
+Người bệnh ký lại sau giờ đã duyệt, hoặc phiếu được mở lại, thì giờ đó không dùng được nữa: rút rồi đề xuất lại. Giờ ký thực tế, giờ đề xuất, lý do và người duyệt luôn lưu ở phiếu (khung **Thời gian ký được đề xuất**) và Nhật ký hệ thống.
+
 ---
 
 <a id="nhan-vien"></a>
@@ -490,7 +510,7 @@ Quy trình thường gặp:
 
 ### 2.1. Tìm người bệnh
 
-1. Bấm **Phiếu đồng thuận** → **Người bệnh** trên menu.
+1. Bấm **Ngoại trú** → **Người bệnh** trên menu.
 2. Gõ vào ô tìm kiếm: họ tên (gõ không dấu cũng được), mã người bệnh, hoặc số CCCD đủ 12 số. Nhấn Enter.
 3. Bấm tên người bệnh để mở hồ sơ.
 
@@ -502,7 +522,7 @@ Danh sách chỉ có người bệnh **liên quan đến khoa của bạn**: có
 
 ### 2.2. Thêm người bệnh mới (Tiếp nhận người bệnh)
 
-Bấm **Phiếu đồng thuận** → **Người bệnh**, rồi bấm nút **Tiếp nhận người bệnh**. Có ba cách điền thông tin.
+Bấm **Ngoại trú** → **Người bệnh**, rồi bấm nút **Tiếp nhận người bệnh**. Có ba cách điền thông tin.
 
 **Cách 1: quét mã QR trên CCCD bằng máy quét 2D**
 
@@ -572,7 +592,7 @@ Hồ sơ người bệnh có ba phần:
 
 - **Thông tin nhân thân**. Số CCCD, số điện thoại, mã thẻ BHYT được che bớt. Bấm biểu tượng con mắt bên cạnh để xem đầy đủ. Bấm **Sửa thông tin** để sửa.
 - **Người đại diện / người ký thay**: người ký thay cho người bệnh (cha mẹ của trẻ em, người giám hộ…).
-- **Phiếu đồng thuận**: các phiếu của người bệnh, và nút **Lập phiếu**.
+- **Phiếu đăng ký khám bệnh ngoại trú**: các phiếu của người bệnh, và nút **Lập phiếu**.
 
 ![Hồ sơ người bệnh có người đại diện](huong-dan-su-dung/14-ho-so-nguoi-benh.png)
 
@@ -601,7 +621,7 @@ Mỗi lần ngưng, mở lại, xóa đều ghi nhật ký (ai, lúc nào, lý d
 
 ### 2.4. Lập phiếu
 
-1. Bấm **Phiếu đồng thuận** → **Lập phiếu**. (Hoặc mở hồ sơ người bệnh, bấm **Lập phiếu**: người bệnh được chọn sẵn.)
+1. Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú**, bấm **Lập phiếu**. (Hoặc mở hồ sơ người bệnh, bấm **Lập phiếu**: người bệnh được chọn sẵn.)
 2. Ở phần **1. Người bệnh**, chọn người bệnh:
    - gõ họ tên, mã người bệnh hoặc số CCCD vào ô tìm, rồi bấm **Chọn** ở dòng đúng người. Gõ đúng mã người bệnh hoặc đủ 12 số CCCD mà phần mềm chưa có hồ sơ thì phần mềm tự lấy từ hệ thống bệnh viện (khi đã kết nối);
    - hoặc dùng **Lấy từ hệ thống bệnh viện** (khi bệnh viện đã kết nối): nhập mã người bệnh hoặc số CCCD, bấm **Lấy thông tin**. Người đã có hồ sơ được chọn ngay. Người chưa có hồ sơ: hộp **Lưu hồ sơ người bệnh** mở ra với thông tin điền sẵn; nhập phần còn thiếu rồi bấm **Lưu và chọn người bệnh**;
@@ -776,7 +796,7 @@ English để người bệnh nước ngoài đọc và trả lời bằng tiế
 đổi ngôn ngữ. **Từ quyết định 171:** phiếu luôn mở ra bằng tiếng Việt, ngôn ngữ do người dùng chọn; chọn quốc tịch nước ngoài
 không tự đổi sang tiếng Anh nữa. PDF luôn in **cả hai bản**: tiếng Việt rồi tiếng Anh. Chỉ bắt buộc **địa chỉ thường trú**;
 *Chỗ ở hiện nay* để trống thì bản in tự lấy địa chỉ thường trú, có khai thì in đúng địa chỉ đã khai. *Mã thẻ BHYT* tự điền số thẻ
-trong hồ sơ, chưa có thì lấy số CCCD; số không đủ 12 ký tự thì màn hình cảnh báo nhưng vẫn lưu được.
+trong hồ sơ, chưa có thì lấy số CCCD; số không phải 12 (CCCD), 15 (thẻ cũ) hay 17 ký tự (thẻ mới) thì màn hình nhắc *Mã thẻ BHYT có đủ 17 ký tự*, vẫn lưu được (quyết định 177).
 **Dân tộc** (quyết định 172) chọn sẵn *Kinh*; bấm *Khác* thì chọn trong danh sách, gõ vài chữ để tìm. **Trình độ văn hóa** (quyết định 174) điền sẵn *12/12*, sửa được. Kiosk cũng vậy. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
 "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Khám Bảo hiểm y tế, Khám theo
 yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không sử dụng thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
@@ -888,7 +908,7 @@ Phiếu đã **Hoàn tất** không trả về nháp, không hủy được. Mu�
 
 ### 2.14. Danh sách phiếu
 
-Bấm **Phiếu đồng thuận** → **Danh sách phiếu** trên menu để xem các phiếu bạn được phép xem.
+Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trên menu để xem các phiếu bạn được phép xem.
 
 - Ô tìm: gõ **họ tên** người bệnh, **số CCCD** (đủ 12 số), số phiếu hoặc mã người bệnh, rồi nhấn **Enter**. Tìm theo họ tên (quyết định 116): gõ có dấu hay không dấu đều được, gõ một phần họ tên cũng được, các chữ không cần liền nhau hay đúng thứ tự. Ví dụ `pham dung`, `Dung Phạm` hay `thi dung` đều ra phiếu của *Phạm Thị Dung*.
 - **Quét CCCD**: bấm nút rồi quét mã QR trên CCCD của người bệnh (máy quét 2D, camera hoặc chụp ảnh, như khi lập phiếu). Danh sách chỉ còn phiếu của người bệnh đó, phía trên ghi tên người bệnh vừa quét.
@@ -1097,7 +1117,7 @@ Lưu ý về kiosk:
   - Ngày gõ liền 8 số (12031985) hoặc có dấu ngăn (12/3/1985); máy hiện dần 12/03/1985. Phím xóa của bàn phím xóa từng số. Sửa giữa ô: chạm sau số cần sửa, xóa rồi gõ số đúng (lúc xóa, các số sau dồn lên; gõ số mới là về đúng chỗ), hoặc chọn cả ngày, tháng rồi gõ lại. Năm gõ đủ 4 số.
   - Họ tên, địa chỉ, họ tên người nhà: gõ chữ thường cũng được; xong ô, máy viết hoa chữ đầu mỗi từ và bỏ dấu cách thừa. Mã (như số thẻ BHYT) tự viết hoa; gõ theo nhóm có dấu cách cũng được, xong câu máy bỏ dấu cách.
   - Ô nhập tắt gợi ý từ, tự sửa chữ và tự điền, để người sau không thấy thông tin người trước. Bộ phận CNTT tắt thêm mục học từ, gợi ý cá nhân hóa trong cài đặt bàn phím của máy (hướng dẫn triển khai, mục 9b).
-- **Kiosk báo "Ngày sinh trên thẻ khác với hồ sơ đã có"** (quyết định 163): hồ sơ có cùng số CCCD đang ghi ngày sinh khác thẻ. So với thẻ thật, mở **Phiếu đồng thuận → Người bệnh**, tìm bằng đủ 12 số CCCD, sửa ngày sinh, lưu, rồi cho người bệnh quét lại.
+- **Kiosk báo "Ngày sinh trên thẻ khác với hồ sơ đã có"** (quyết định 163): hồ sơ có cùng số CCCD đang ghi ngày sinh khác thẻ. So với thẻ thật, mở **Ngoại trú → Người bệnh**, tìm bằng đủ 12 số CCCD, sửa ngày sinh, lưu, rồi cho người bệnh quét lại.
 - Nhập mã/CCCD kèm ngày sinh sai **5 lần** thì máy tạm khóa tra cứu **5 phút**. Trong lúc này, quét thẻ cũng phải chờ. Người bệnh vẫn chọn **Nhập thông tin** (không kèm số CCCD) được, hoặc đến quầy tiếp đón. Quản trị mở khóa sớm được: **Quản trị → Người dùng**, tài khoản kiosk có trạng thái **Tạm khóa tra cứu**, bấm **⋯** → **Mở khóa**.
 - **Điểm chỉ** (quyết định 130): chỉ có trên kiosk Windows đã cài máy đọc vân tay; máy tính bảng, điện thoại và kiosk chưa cài thì người bệnh ký tay như trên. Kiosk báo khi lấy dấu:
   - *"Chưa thấy ngón tay trên máy đọc…"*: đặt ngón tay lên mặt kính rồi chạm **Lấy dấu** lại, hoặc chạm **Ký tay thay**.
@@ -1193,7 +1213,7 @@ Người quản lý mẫu phiếu tạo và sửa mẫu, quản lý phiên bản
 
 ### 5.1. Danh sách mẫu phiếu
 
-Bấm **Phiếu đồng thuận** → **Mẫu phiếu** trên menu. Bảng có: mã và tên mẫu, **Xác nhận phía bệnh viện** (vai trò xác nhận cuối), **Phạm vi**, **Đang phát hành** (phiên bản nào, từ khi nào), **Nháp**, **Trạng thái** (**Đang dùng** hoặc **Ngừng sử dụng**). Bấm tên mẫu để mở.
+Bấm **Ngoại trú** → **Mẫu phiếu** trên menu. Bảng có: mã và tên mẫu, **Xác nhận phía bệnh viện** (vai trò xác nhận cuối), **Phạm vi**, **Đang phát hành** (phiên bản nào, từ khi nào), **Nháp**, **Trạng thái** (**Đang dùng** hoặc **Ngừng sử dụng**). Bấm tên mẫu để mở.
 
 ![Danh sách mẫu phiếu](huong-dan-su-dung/70-danh-sach-mau.png)
 
@@ -1297,7 +1317,7 @@ Vai trò này xem báo cáo và xuất dữ liệu của toàn viện. Trưởng
 
 ### 6.1. Báo cáo thống kê
 
-1. Bấm **Phiếu đồng thuận** → **Báo cáo thống kê** trên menu.
+1. Bấm **Ngoại trú** → **Báo cáo thống kê** trên menu.
 2. Chọn khoảng ngày lập phiếu (mặc định từ đầu tháng đến hôm nay), **Mẫu phiếu**, **Khoa/phòng** nếu cần.
 
 Báo cáo đếm phiếu theo **ngày lập** và theo **trạng thái hiện tại** của phiếu. Trang có:
@@ -1315,7 +1335,7 @@ Báo cáo đếm phiếu theo **ngày lập** và theo **trạng thái hiện t�
 
 ### 6.2. Xuất dữ liệu (Excel, CSV)
 
-1. Bấm **Phiếu đồng thuận** → **Xuất dữ liệu** trên menu.
+1. Bấm **Ngoại trú** → **Xuất dữ liệu** trên menu.
 2. Ở **Bộ lọc**, chọn **Trạng thái**, **Mẫu phiếu**, **Khoa/phòng**, khoảng ngày lập. Để trống là lấy tất cả.
 3. Ở **Định dạng và dữ liệu**, chọn **Excel (.xlsx)** hoặc **CSV (.csv)**.
 4. Muốn có nội dung từng phiếu (mỗi câu hỏi một cột), đánh dấu **Kèm nội dung phiếu theo mẫu**. Ô này chỉ chọn được khi đã chọn đúng một mẫu ở bộ lọc.
@@ -1349,7 +1369,7 @@ Ghi PDF đã ký của nhiều phiếu hoàn tất vào một thư mục trên m
 
 Dùng **Google Chrome** hoặc **Microsoft Edge** trên máy tính và mở phần mềm bằng địa chỉ **https**. Trình duyệt khác (Firefox, Safari, trình duyệt trên điện thoại) không chọn được thư mục để ghi: trang hiện khung vàng, nút xuất bị mờ, chỉ tải được từng file.
 
-1. Bấm **Phiếu đồng thuận** → **Xuất PDF** trên menu.
+1. Bấm **Ngoại trú** → **Xuất PDF** trên menu.
 2. Ở đầu dòng lọc chọn **Chưa xuất** (mặc định), **Đã xuất** hoặc **Tất cả**; chọn khoảng **ngày hoàn tất** (mặc định hôm nay, dài nhất 31 ngày), **Mẫu phiếu**, **Khoa/phòng** nếu cần. Bảng liệt kê phiếu hoàn tất:
    - cột **Tên file** là nơi sẽ ghi trong thư mục bạn chọn: thư mục con theo mã mẫu (chữ mờ, ví dụ `CK-01\`) rồi tên file;
    - cột **Đã xuất** ghi **Chưa xuất**, hoặc **Đã xuất** (**Đã xuất 2 lần**…) kèm thời điểm lần gần nhất. Đưa chuột vào để xem người xuất và nơi đã ghi file (tên thư mục đã chọn, thư mục con, tên file).
@@ -1375,7 +1395,7 @@ Lưu ý:
 - Mỗi file xuất (cả tải riêng) là PDF đã ký của phiếu **có đóng watermark** (quyết định 115): trên mọi trang có dòng chữ mờ, nghiêng, lặp khắp trang **Họ tên · tên đăng nhập** của người xuất và **Xuất PDF ngày giờ** (giờ Việt Nam). Nội dung, chữ ký trên phiếu vẫn đọc rõ. PDF đã ký lưu trên máy chủ không đổi; xem, tải phiếu ở trang chi tiết phiếu không có watermark xuất.
 - Trước khi ghi, phần mềm kiểm tra file tải về đúng là PDF đã ký của phiếu (so mã băm SHA-256 của PDF đã ký lưu trên máy chủ, ghi kèm trong file). Nhờ vậy file đã xuất trước đây, dù có watermark của người khác, lúc khác, hay xuất bằng bản phần mềm trước quyết định 115 (chưa có watermark), vẫn được nhận là **Đã có trong thư mục** và không ghi thêm bản mới. Mỗi file xuất (cả tải riêng) ghi vào nhật ký hệ thống (**Xuất PDF phiếu ra thư mục**) kèm tên file.
 - File đã ghi ra thư mục không còn do phần mềm quản lý: giữ theo đúng quy định bảo mật của bệnh viện.
-- **Phiếu nhận định ngoại trú** (quyết định 142): tài khoản có thêm quyền xem phiếu nhận định (phần 19) thấy nút chọn **Phiếu đồng thuận** / **Phiếu nhận định ngoại trú** ở đầu trang. Cách xuất giống phiếu đồng thuận, chỉ khác:
+- **Phiếu nhận định ngoại trú** (quyết định 142): tài khoản có thêm quyền xem phiếu nhận định (phần 19) thấy nút chọn **Phiếu đăng ký khám bệnh ngoại trú** / **Phiếu nhận định ngoại trú** ở đầu trang. Cách xuất giống phiếu đồng thuận, chỉ khác:
   - thư mục con là `QT-KNGT-BM10`, phiếu dành cho bác sĩ là `QT-KNGT-BM10-BS`; không có ô lọc **Mẫu phiếu**; chỉ hiện phiếu nhận định của khoa/phòng mình (toàn viện khi có quyền xem mọi khoa);
   - phiếu **mở lại rồi ký lại** sau khi đã xuất thì trở về **Chưa xuất**, cột **Đã xuất** ghi **Ký lại, cần xuất lại**. Xuất lại vào cùng thư mục thì file mới thêm **_2** vào tên, file cũ không bị ghi đè: bỏ file cũ bằng tay;
   - mỗi file xuất ghi nhật ký hệ thống (**Xuất PDF phiếu nhận định ra thư mục**).
@@ -1421,7 +1441,7 @@ Nhật ký chỉ ghi thêm, không ai sửa hay xóa được. Giá trị nhạy
 
 ### 7.2. Xem phiếu
 
-Mở **Phiếu đồng thuận**, tìm và mở phiếu như mục 2.14. Người kiểm tra chỉ xem: không có nút sửa, xác nhận hay thu hồi. Bấm **Xem PDF đã ký** để xem bản đã ký. Phần **Lịch sử phiếu** cho biết ai làm gì, lúc nào, và mã SHA-256 của PDF đã ký.
+Mở **Ngoại trú → Phiếu đăng ký khám bệnh ngoại trú**, tìm và mở phiếu như mục 2.14. Người kiểm tra chỉ xem: không có nút sửa, xác nhận hay thu hồi. Bấm **Xem PDF đã ký** để xem bản đã ký. Phần **Lịch sử phiếu** cho biết ai làm gì, lúc nào, và mã SHA-256 của PDF đã ký.
 
 ![Người kiểm tra xem phiếu đã hoàn tất](huong-dan-su-dung/86-xem-phieu-kiem-tra.png)
 
@@ -1518,7 +1538,7 @@ Bấm **Quản trị** → **Vai trò và quyền**. Cột trái liệt kê các
 **Sửa quyền của vai trò:**
 
 1. Chọn vai trò ở cột trái.
-2. Đánh dấu hoặc bỏ dấu các quyền theo nhóm: **Hệ thống**, **Người bệnh**, **Mẫu phiếu**, **Phiếu đồng thuận**, **Báo cáo và xuất dữ liệu**, **Báo cáo điều dưỡng**, **Phạm vi dữ liệu**, **Kiểm thử**, **Nội kiểm đường huyết** (mục 11), **Kết quả nguy cấp** (mục 12).
+2. Đánh dấu hoặc bỏ dấu các quyền theo nhóm: **Hệ thống**, **Người bệnh**, **Mẫu phiếu**, **Phiếu đăng ký khám bệnh ngoại trú**, **Báo cáo và xuất dữ liệu**, **Báo cáo điều dưỡng**, **Phạm vi dữ liệu**, **Kiểm thử**, **Nội kiểm đường huyết** (mục 11), **Kết quả nguy cấp** (mục 12).
 3. Bấm **Lưu thay đổi** (hoặc **Hủy thay đổi** để bỏ).
 
 **Thêm vai trò** (ví dụ vai trò cho Ban giám đốc, Dược sĩ lâm sàng):
@@ -4253,11 +4273,11 @@ Ai dùng được:
 - **Trưởng khoa** (quyền *Xem, in phiếu nhận định ban đầu ngoại trú*): xem và in phiếu của khoa/phòng mình.
 - Vai trò do bệnh viện tự tạo: quản trị cấp các quyền trên ở **Quản trị → Vai trò** (mục 8.3).
 
-Menu: **Nhận định ngoại trú**.
+Menu: **Ngoại trú → Nhận định ban đầu**.
 
 ### 19.1. Danh sách phiếu
 
-Mở menu **Nhận định ngoại trú**. Danh sách hiện phiếu của khoa/phòng bạn, phiếu mới nhất ở trên: số phiếu (dạng `NDNT-2026-000001`, phiếu bác sĩ `NDBS-2026-000001`), người bệnh, lượt tiếp nhận, loại phiếu (**Điều dưỡng**, **Bác sĩ**), trạng thái (**Nháp**, **Đã hoàn tất**), người lập, người ký.
+Mở menu **Ngoại trú → Nhận định ban đầu**. Danh sách hiện phiếu của khoa/phòng bạn, phiếu mới nhất ở trên: số phiếu (dạng `NDNT-2026-000001`, phiếu bác sĩ `NDBS-2026-000001`), người bệnh, lượt tiếp nhận, loại phiếu (**Điều dưỡng**, **Bác sĩ**), trạng thái (**Nháp**, **Đã hoàn tất**), người lập, người ký.
 
 - Ô tìm: gõ số phiếu, họ tên, mã người bệnh hoặc số lượt tiếp nhận rồi bấm Enter.
 - Lọc theo loại phiếu, trạng thái và theo ngày lập.

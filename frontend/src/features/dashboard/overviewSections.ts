@@ -4,6 +4,7 @@ import { Permissions } from '../../auth/permissions'
 import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../assessments/assessmentAccess'
 import { EQUIPMENT_PERMISSIONS } from '../equipment/equipmentAccess'
 import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_LIST_PATH } from '../samples/sampleAccess'
+import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../signingTimes/signingTimeAccess'
 import { DUTY_PERMISSIONS, OVERTIME_APPROVAL_PERMISSIONS, PRESENCE_PERMISSIONS } from './attendanceOverviewAccess'
 import {
   AssessmentFigures,
@@ -16,13 +17,14 @@ import {
   NursingFigures,
   QcFigures,
   SampleFigures,
+  SigningTimeFigures,
 } from './moduleFigures'
 
 /**
  * Các chức năng có số liệu trên trang Tổng quan (quyết định 143), theo thứ tự menu.
  *
  * Thêm chức năng mới: viết một component số liệu ở moduleFigures.tsx rồi thêm một dòng vào `OVERVIEW_SECTIONS`. Tên và biểu
- * tượng lấy từ nhóm menu. Tài khoản không có quyền thì component không được dựng nên không có yêu cầu nào gửi tới máy chủ; máy chủ vẫn
+ * tượng lấy từ nhóm menu, hoặc từ mục trong nhóm. Tài khoản không có quyền thì component không được dựng nên không có yêu cầu nào gửi tới máy chủ; máy chủ vẫn
  * tự kiểm tra quyền và phạm vi khoa như ở trang của chức năng.
  */
 export interface OverviewSection {
@@ -36,8 +38,9 @@ export interface OverviewSection {
 }
 
 export const OVERVIEW_SECTIONS: readonly OverviewSection[] = [
-  { navPath: '/dong-thuan', permission: Permissions.ConsentsRead, links: ['/phieu-dong-thuan'], Figures: ConsentFigures },
+  { navPath: '/phieu-dong-thuan', permission: Permissions.ConsentsRead, links: ['/phieu-dong-thuan'], Figures: ConsentFigures },
   { navPath: ASSESSMENT_LIST_PATH, permission: ASSESSMENT_PERMISSIONS, links: [ASSESSMENT_LIST_PATH], Figures: AssessmentFigures },
+  { navPath: SIGNING_TIME_PATH, permission: SIGNING_TIME_PERMISSIONS, links: [SIGNING_TIME_PATH], Figures: SigningTimeFigures },
   { navPath: '/gui-mau-cls', permission: SAMPLE_HOSPITAL_PERMISSIONS, links: [SAMPLE_LIST_PATH], Figures: SampleFigures },
   {
     navPath: '/dieu-duong',

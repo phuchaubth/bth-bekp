@@ -78,6 +78,7 @@ import {
   MyAttendancePage,
   MyLeavePage,
   OvertimePage,
+  SigningTimeApprovalsPage,
   MeetingScreenPage,
   MeetingTasksPage,
   MyMeetingsPage,
@@ -132,6 +133,7 @@ import {
   ASSESSMENT_PERMISSIONS,
   ASSESSMENT_RECORD_PERMISSIONS,
 } from '../features/assessments/assessmentAccess'
+import { SIGNING_TIME_PATH } from '../features/signingTimes/signingTimeAccess'
 import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_RECEIVE_PATH, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
@@ -143,6 +145,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/xuat-pdf': <PdfExportPage />,
   '/bao-cao': <ReportsPage />,
   [ASSESSMENT_LIST_PATH]: <AssessmentsPage />,
+  [SIGNING_TIME_PATH]: <SigningTimeApprovalsPage />,
   [SAMPLE_LIST_PATH]: <SampleRegistrationsPage />,
   [SAMPLE_UNITS_PATH]: <SampleUnitsPage />,
   [SAMPLE_RECEIVE_PATH]: <SampleReceivePage />,

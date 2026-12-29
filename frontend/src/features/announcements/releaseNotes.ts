@@ -14,6 +14,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 177,
+    icon: '💳',
+    title: 'Phiếu đăng ký khám bệnh: sửa câu nhắc mã thẻ BHYT',
+    items: ['Số 12, 15 hoặc 17 ký tự không còn bị nhắc nhầm.', 'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.'],
+  },
+  {
+    id: 176,
+    icon: '📋',
+    title: 'Menu Ngoại trú',
+    items: ['Menu Phiếu đồng thuận đổi tên thành Ngoại trú, gồm phiếu đăng ký khám bệnh và phiếu nhận định ban đầu.'],
+  },
+  {
     id: 175,
     icon: '🛡️',
     title: 'Đăng nhập: chống gửi đăng nhập hàng loạt',
@@ -47,7 +59,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     items: [
       'Phiếu luôn mở ra bằng tiếng Việt; muốn dùng tiếng Anh thì bấm English. Bản in có cả hai ngôn ngữ.',
       'Chỉ bắt buộc địa chỉ thường trú. Chỗ ở hiện nay để trống thì bản in lấy địa chỉ thường trú.',
-      'Mã thẻ BHYT chưa có thì lấy số CCCD; không đủ 12 ký tự thì cảnh báo, vẫn lưu được.',
+      'Mã thẻ BHYT chưa có thì lấy số CCCD; nhập thiếu ký tự thì cảnh báo, vẫn lưu được.',
       'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.',
     ],
   },

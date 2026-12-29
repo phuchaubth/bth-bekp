@@ -179,7 +179,7 @@ describe('Kiosk – cảnh báo khi nhập (quyết định 171)', () => {
                 key: 'card',
                 label: 'Mã thẻ BHYT',
                 warnPattern: '^[A-Za-z0-9]{12}$',
-                warnMessage: 'Mã thẻ BHYT chỉ có 12 ký tự.',
+                warnMessage: 'Mã thẻ BHYT gõ thiếu ký tự.',
               },
             ],
           },
@@ -201,7 +201,7 @@ describe('Kiosk – cảnh báo khi nhập (quyết định 171)', () => {
       />,
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent('Mã thẻ BHYT chỉ có 12 ký tự.')
+    expect(screen.getByRole('status')).toHaveTextContent('Mã thẻ BHYT gõ thiếu ký tự.')
     await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
     expect(onNext).toHaveBeenCalled()
   })

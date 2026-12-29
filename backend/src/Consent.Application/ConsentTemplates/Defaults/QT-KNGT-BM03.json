@@ -296,8 +296,8 @@
           "label": "Mã thẻ Bảo hiểm y tế",
           "maxLength": 20,
           "prefill": "patient.healthInsuranceOrCitizenId",
-          "warnPattern": "^[A-Za-z0-9]{12}$",
-          "warnMessage": "Mã thẻ BHYT chỉ có 12 ký tự. Vui lòng kiểm tra lại; vẫn lưu được."
+          "warnPattern": "^([A-Za-z0-9]{12}|[A-Za-z0-9]{15}|[A-Za-z0-9]{17})$",
+          "warnMessage": "Mã thẻ BHYT có đủ 17 ký tự. Vui lòng kiểm tra lại; vẫn lưu được."
         },
         {
           "type": "text",
@@ -782,8 +782,8 @@
             "label": "Health insurance card number",
             "maxLength": 20,
             "prefill": "patient.healthInsuranceOrCitizenId",
-            "warnPattern": "^[A-Za-z0-9]{12}$",
-            "warnMessage": "A health insurance card number has 12 characters. Please check it; you can still save."
+            "warnPattern": "^([A-Za-z0-9]{12}|[A-Za-z0-9]{15}|[A-Za-z0-9]{17})$",
+            "warnMessage": "A health insurance card number has 17 characters. Please check it; you can still save."
           },
           {
             "type": "text",

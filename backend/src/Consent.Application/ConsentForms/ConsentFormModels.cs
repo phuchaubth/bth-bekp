@@ -112,6 +112,7 @@ public sealed record ConsentFormActions(
 /// <summary>Một chữ ký trên phiếu (không kèm ảnh: ảnh chữ ký và ảnh điểm chỉ chỉ có trong PDF).</summary>
 /// <param name="Finger">Ngón tay đã điểm chỉ (quyết định 130); null với chữ ký tay và xác nhận bằng tài khoản.</param>
 /// <param name="FingerprintConsentVersion">Phiên bản câu đồng ý lấy dấu vân tay người bệnh đã đồng ý; null nếu không điểm chỉ.</param>
+/// <param name="ApprovedAtUtc">Giờ ký được duyệt, in trên phiếu thay giờ ký thực tế (quyết định 176).</param>
 public sealed record ConsentSignatureDto(
     ConsentSignerRole Role,
     ConsentSignatureMethod Method,
@@ -121,7 +122,8 @@ public sealed record ConsentSignatureDto(
     string? StepKey = null,
     string? Statement = null,
     FingerPosition? Finger = null,
-    string? FingerprintConsentVersion = null);
+    string? FingerprintConsentVersion = null,
+    DateTimeOffset? ApprovedAtUtc = null);
 
 /// <summary>
 /// Một bước xác nhận trung gian theo định nghĩa mẫu và trạng thái của nó. <paramref name="IsNext"/>: bước đang chờ

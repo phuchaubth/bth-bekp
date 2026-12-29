@@ -83,7 +83,11 @@ public sealed record ConsentPdfSignature(byte[] ImagePng, DateTimeOffset SignedA
 /// Xác nhận bằng tài khoản phía bệnh viện: họ tên, chức danh, thời điểm (giờ Việt Nam). Với các bước trung gian,
 /// <see cref="ConsentPdfDocument.StepConfirmations"/> theo đúng thứ tự <c>signatures.steps</c> (bước chưa làm là <c>null</c>).
 /// </summary>
-public sealed record ConsentPdfConfirmation(string Name, string? Title, DateTimeOffset ConfirmedAt, byte[]? ImagePng = null);
+public sealed record ConsentPdfConfirmation(string Name, string? Title, DateTimeOffset ConfirmedAt, byte[]? ImagePng = null)
+{
+    /// <summary><see cref="ConfirmedAt"/> là giờ được duyệt, không phải giờ ký thực tế (quyết định 176): bản in ghi rõ "giờ được duyệt".</summary>
+    public bool IsApprovedTime { get; init; }
+}
 
 public sealed record ConsentPdfFile(byte[] Content, string FileName);
 

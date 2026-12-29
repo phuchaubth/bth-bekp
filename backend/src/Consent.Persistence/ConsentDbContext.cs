@@ -118,6 +118,9 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     /// <summary>Phiếu sàng lọc và nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137).</summary>
     public DbSet<OutpatientAssessment> OutpatientAssessments => Set<OutpatientAssessment>();
 
+    /// <summary>Đề xuất thời gian ký của nhân viên (quyết định 176).</summary>
+    public DbSet<Domain.SigningTimes.SigningTimeRequest> SigningTimeRequests => Set<Domain.SigningTimes.SigningTimeRequest>();
+
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
 
     public DbSet<Asset> EquipmentAssets => Set<Asset>();

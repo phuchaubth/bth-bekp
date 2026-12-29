@@ -1303,8 +1303,8 @@ internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         lines.Add(english
-            ? $"Confirmed at {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}"
-            : $"Xác nhận lúc {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}");
+            ? $"Confirmed at {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}{(confirmation.IsApprovedTime ? " (approved time)" : string.Empty)}"
+            : $"Xác nhận lúc {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}{(confirmation.IsApprovedTime ? " (giờ được duyệt)" : string.Empty)}");
         // Quyết định 17: nhân viên ký tay khi xác nhận; phiếu hoàn tất trước đó không có ảnh.
         var signedHint = kept
             ? hint!

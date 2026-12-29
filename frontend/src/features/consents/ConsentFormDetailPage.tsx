@@ -31,6 +31,7 @@ import {
 import { useFeatures } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { usePatient } from '../../api/patients'
+import { isSigningTimePending, useSubjectSigningTimes } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -39,6 +40,7 @@ import { formatDateTime } from '../../utils/format'
 import { maskCitizenId } from '../patients/cccd'
 import { relationshipLabels } from '../patients/labels'
 import { signerRoleLabel } from '../templates/signerRoles'
+import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
 import { DynamicForm } from './DynamicForm'
 import { FormStatusTag } from './FormStatusTag'
 import { KioskTag } from './KioskTag'
@@ -58,6 +60,9 @@ export function ConsentFormDetailPage() {
   const { hasPermission } = useAuth()
   const { data: form, isPending, isError, error } = useConsentForm(id)
   const bundle = useConsentFormBundle(form?.bundleId)
+  const signingTimes = useSubjectSigningTimes('ConsentForm', id, form?.updatedAtUtc ?? '', !!form)
+  // Đề xuất của tôi đang chờ duyệt thì chưa ký được (máy chủ cũng chặn).
+  const awaitingApproval = isSigningTimePending(signingTimes.data?.current)
   const [pdfOpen, setPdfOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [signingOpen, setSigningOpen] = useState(false)
@@ -160,15 +165,16 @@ export function ConsentFormDetailPage() {
               </Button>
             )}
             {form.actions.canConfirmStep && nextStep && (
-              <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setStaffSign('step')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={awaitingApproval} onClick={() => setStaffSign('step')}>
                 Xác nhận: {nextStep.label}
               </Button>
             )}
             {form.actions.canConfirm && (
-              <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setStaffSign('complete')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={awaitingApproval} onClick={() => setStaffSign('complete')}>
                 Xác nhận và hoàn tất
               </Button>
             )}
+            <ProposeSigningTimeButton subject="ConsentForm" subjectId={form.id} data={signingTimes.data} />
             <Button icon={<FilePdfOutlined />} onClick={() => setPdfOpen(true)}>
               {form.signedPdfSha256 ? 'Xem PDF đã ký' : 'Xem PDF'}
             </Button>
@@ -210,6 +216,7 @@ export function ConsentFormDetailPage() {
       <Flex vertical gap={16}>
         {bundle.data && <BundleBar form={form} bundle={bundle.data} />}
         <FormSummary form={form} />
+        <SigningTimePanel data={signingTimes.data} />
         {canManage && form.actions.canEdit ? (
           <DraftEditor form={form} nextDraftId={nextDraftInBundle(bundle.data, form.id)} />
         ) : (
@@ -365,6 +372,7 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
           {step.confirmation ? (
             <Typography.Text type="success">
               {step.confirmation.signerName} đã xác nhận lúc {formatDateTime(step.confirmation.signedAtUtc)}
+              {step.confirmation.approvedAtUtc && ` (giờ được duyệt ${formatDateTime(step.confirmation.approvedAtUtc)})`}
             </Typography.Text>
           ) : (
             <Typography.Text type="secondary">{step.isNext ? 'đang chờ' : 'chưa đến lượt'} ({step.roleName})</Typography.Text>

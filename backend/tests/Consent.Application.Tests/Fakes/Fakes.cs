@@ -191,6 +191,8 @@ internal sealed class InMemoryStore : IUnitOfWork
     /// <summary>Phiếu nhận định ban đầu ngoại trú của điều dưỡng (quyết định 137).</summary>
     public List<Consent.Domain.OutpatientAssessments.OutpatientAssessment> OutpatientAssessments { get; } = [];
 
+    public List<Consent.Domain.SigningTimes.SigningTimeRequest> SigningTimeRequests { get; } = [];
+
     public Consent.Application.OutpatientAssessments.OutpatientAssessmentSearch? LastAssessmentSearch { get; set; }
 
     public List<EquipmentType> EquipmentTypes { get; } = [];

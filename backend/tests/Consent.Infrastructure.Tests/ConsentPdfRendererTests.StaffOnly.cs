@@ -289,4 +289,20 @@ public sealed partial class ConsentPdfRendererTests
             File.WriteAllBytes(Path.Combine(directory, "phieu-bac-si-benh-nhi.pdf"), pediatric);
         }
     }
+
+    /// <summary>Giờ được duyệt (quyết định 176): bản in ghi giờ đó và nói rõ là giờ được duyệt; ký bình thường thì không có dòng này.</summary>
+    [Fact]
+    public void ApprovedSigningTime_IsMarkedOnThePrint()
+    {
+        var nurse = AssessmentDocument(completed: true);
+        var consent = HospitalDocument("TTNB-NGOAITRU") with { IsFinal = true, HospitalConfirmation = nurse.HospitalConfirmation };
+
+        static ConsentPdfDocument Approved(ConsentPdfDocument document) =>
+            document with { HospitalConfirmation = document.HospitalConfirmation! with { IsApprovedTime = true } };
+
+        Assert.Contains("(giờ được duyệt)", AllText(MigraDocConsentPdfRenderer.Build(Approved(nurse))), StringComparison.Ordinal);
+        Assert.DoesNotContain("giờ được duyệt", AllText(MigraDocConsentPdfRenderer.Build(nurse)), StringComparison.Ordinal);
+        Assert.Contains("Xác nhận lúc 09:30, 23/12/2026 (giờ được duyệt)", AllText(MigraDocConsentPdfRenderer.Build(Approved(consent))), StringComparison.Ordinal);
+        Assert.DoesNotContain("giờ được duyệt", AllText(MigraDocConsentPdfRenderer.Build(consent)), StringComparison.Ordinal);
+    }
 }

@@ -124,7 +124,14 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
 
     public string? CompletedByTitle { get; private set; }
 
+    /// <summary>Giờ ký thực tế của máy chủ.</summary>
     public DateTimeOffset? CompletedAtUtc { get; private set; }
+
+    /// <summary>Giờ ký đã được Trưởng khoa và Phòng KHTH duyệt (quyết định 176), in trên phiếu thay giờ thực tế.</summary>
+    public DateTimeOffset? ApprovedSigningAtUtc { get; private set; }
+
+    /// <summary>Mốc sớm nhất được ghi giờ ký: lúc lập phiếu, hoặc lúc mở lại để sửa.</summary>
+    public DateTimeOffset EarliestSigningAtUtc => ReopenedAtUtc ?? CreatedAtUtc;
 
     [SensitiveData]
     public byte[]? SignaturePng { get; private set; }
@@ -241,7 +248,8 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         string userName,
         string? userTitle,
         byte[] signaturePng,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        DateTimeOffset? approvedAtUtc = null)
     {
         EnsureDraft();
         if (userId == Guid.Empty)
@@ -267,6 +275,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         CompletedByName = RequireName(userName);
         CompletedByTitle = string.IsNullOrWhiteSpace(userTitle) ? null : userTitle.Trim();
         CompletedAtUtc = nowUtc;
+        ApprovedSigningAtUtc = approvedAtUtc;
         SignaturePng = signaturePng;
         Touch(userId, nowUtc);
     }
@@ -292,6 +301,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         CompletedByName = null;
         CompletedByTitle = null;
         CompletedAtUtc = null;
+        ApprovedSigningAtUtc = null;
         SignaturePng = null;
         ReopenedByUserId = userId;
         ReopenedByName = RequireName(userName);

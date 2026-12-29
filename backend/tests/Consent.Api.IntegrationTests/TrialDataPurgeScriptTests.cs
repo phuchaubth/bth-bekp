@@ -25,6 +25,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "NursingDailyReports", "NursingDailyStatistics", "NursingDepartmentStatistics",
         // Phiếu nhận định ban đầu ngoại trú (quyết định 137): phiếu chạy thử gắn với người bệnh.
         "OutpatientAssessments",
+        // Đề xuất thời gian ký (quyết định 176) đi theo phiếu.
+        "SigningTimeRequests",
     ];
 
     /// <summary>Bảng script giữ nguyên. Thêm bảng mới thì phải quyết định xóa hay giữ (test bên dưới báo).</summary>
@@ -120,6 +122,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'NursingDailyStatistics', COUNT(*) FROM dbo.NursingDailyStatistics UNION ALL
         SELECT 'NursingDepartmentStatistics', COUNT(*) FROM dbo.NursingDepartmentStatistics UNION ALL
         SELECT 'OutpatientAssessments', COUNT(*) FROM dbo.OutpatientAssessments UNION ALL
+        SELECT 'SigningTimeRequests', COUNT(*) FROM dbo.SigningTimeRequests UNION ALL
         SELECT 'Users', COUNT(*) FROM dbo.Users UNION ALL
         SELECT 'UserRoles', COUNT(*) FROM dbo.UserRoles UNION ALL
         SELECT 'UserDepartments', COUNT(*) FROM dbo.UserDepartments UNION ALL
@@ -443,6 +446,14 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         var (assessed, assessment) = await _client.SendJsonAsync(
             HttpMethod.Post, "/api/v1/outpatient-assessments", nurse, new { patientId });
         Assert.True(assessed is HttpStatusCode.OK or HttpStatusCode.Created, assessment.ToString());
+        var (proposed, proposal) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/signing-times", nurse, new
+        {
+            subject = "Assessment",
+            subjectId = assessment.GetProperty("id").GetString(),
+            proposedAt = DateTimeOffset.UtcNow,
+            reason = "Quên ký (giả lập)",
+        });
+        Assert.True(proposed is HttpStatusCode.OK or HttpStatusCode.Created, proposal.ToString());
 
         var (patientCreated, patient) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, new
         {

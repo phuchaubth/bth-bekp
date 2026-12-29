@@ -716,7 +716,7 @@ Sau thời gian chạy thử, bệnh viện xóa hết phiếu, báo cáo điề
 | Phiếu đồng thuận ở mọi trạng thái (nháp, chờ ký, hoàn tất, đã hủy, đã thu hồi), chữ ký trên phiếu, liên kết ký qua mã QR, trạng thái đã xuất PDF ra thư mục (mục 5.52; file đã xuất trên máy người dùng không bị xóa) | Người dùng, vai trò và quyền, khoa/phòng, mẫu phiếu và các phiên bản |
 | File PDF đã ký của các phiếu đó: **chuyển** sang thư mục sao lưu, không xóa hẳn | Cấu hình hệ thống: tên đơn vị, logo, khung chữ ký (file nằm cùng thư mục PDF, không bị đụng tới), kiosk, lượt tiếp nhận |
 | Hồ sơ người bệnh và người đại diện (giữ lại nếu thêm `-GiuNguoiBenh`) | Khoa báo cáo và số giường, thứ tự, tên viết tắt, khoa được giao nhập số liệu HIS |
-| Phiếu nhận định ban đầu ngoại trú ở mọi trạng thái (quyết định 137) | Ủy quyền báo cáo, phân công kiểm thử |
+| Phiếu nhận định ban đầu ngoại trú ở mọi trạng thái (quyết định 137), đề xuất thời gian ký (quyết định 176) | Ủy quyền báo cáo, phân công kiểm thử |
 | Báo cáo điều dưỡng của khoa (mọi ngày, mọi trạng thái) | |
 | Số liệu HIS của báo cáo điều dưỡng (toàn viện, các khoa nhập khi HIS lỗi) | Lịch sử xuất dữ liệu; **nhật ký hệ thống** (CSDL chặn sửa, xóa nhật ký; script ghi thêm một dòng **Xóa dữ liệu chạy thử**) |
 
@@ -840,6 +840,8 @@ Lưu ý:
 - Không có xuất Excel cho sổ và dashboard kết quả nguy cấp: sổ in PDF theo mẫu giấy; dashboard có bảng số liệu (**Xem bảng**).
 
 ### 5.15. Menu Phiếu đồng thuận (quyết định 62)
+
+*Từ quyết định 176 menu này tên là **Ngoại trú** (mục 5.79).*
 
 Các mục **Danh sách phiếu**, **Người bệnh**, **Mẫu phiếu**, **Xuất dữ liệu**, **Báo cáo thống kê** nằm chung menu **Phiếu đồng thuận**; **Nhật ký** chuyển sang cạnh **Quản trị** (hướng dẫn sử dụng, mục 1.3). Bản này chỉ đổi giao diện: không có migration, không đổi quyền, không cần cấu hình. Đường dẫn các trang giữ nguyên nên lối tắt, dấu trang đã lưu vẫn dùng được. Sau khi cài, báo người dùng bấm **Ctrl + F5** một lần để tải giao diện mới.
 
@@ -1614,7 +1616,7 @@ Có UAT thì làm trên UAT trước, thêm `-Pool PatientInfoApi-UAT -PoolPhieu
 
 ### 5.51. Xuất PDF phiếu ra thư mục, bỏ gửi EMR (quyết định 113)
 
-Trang *Phiếu đồng thuận → Xuất PDF* ghi PDF đã ký của các phiếu hoàn tất vào một thư mục người dùng chọn trên máy (hướng dẫn sử dụng, mục 6.4), tên file theo quy tắc đặt tên (mặc định `{SoTiepNhan}-{MaNguoiBenh}`, quản trị hệ thống sửa ngay trên trang). Máy chủ **không cần cấu hình gì thêm** và không ghi file ra thư mục nào: trình duyệt tải từng PDF rồi ghi vào thư mục đã chọn.
+Trang *Ngoại trú → Xuất PDF* ghi PDF đã ký của các phiếu hoàn tất vào một thư mục người dùng chọn trên máy (hướng dẫn sử dụng, mục 6.4), tên file theo quy tắc đặt tên (mặc định `{SoTiepNhan}-{MaNguoiBenh}`, quản trị hệ thống sửa ngay trên trang). Máy chủ **không cần cấu hình gì thêm** và không ghi file ra thư mục nào: trình duyệt tải từng PDF rồi ghi vào thư mục đã chọn.
 
 - **Máy người dùng:** Google Chrome hoặc Microsoft Edge bản mới trên máy tính, mở phần mềm bằng địa chỉ **https** (mục 5.3). Firefox, Safari, trình duyệt điện thoại không chọn được thư mục để ghi: chỉ tải được từng file. Thư mục có thể là ổ mạng đã gắn ký tự ổ đĩa trên máy đó; người dùng cần quyền ghi vào thư mục.
 - **Quyền:** cần quyền *Xuất dữ liệu* (`exports.run`; vai trò Báo cáo, Trưởng khoa có sẵn). Sửa quy tắc đặt tên cần quyền *Cấu hình hệ thống*. Mỗi file tải về ghi nhật ký `ConsentForms.PdfExported` kèm tên file.
@@ -2120,6 +2122,18 @@ Có migration `AddPatientDeactivation`: thêm hai cột cho phép trống ở b�
 - Không có cấu hình thêm. Số tháng phân nhóm bệnh nhi (mục 5.63) dùng chung cho hai phiếu.
 - **Lùi CSDL về trước migration này** không làm được khi một lượt đã có cả hai phiếu (lệnh dừng, không xóa phiếu); dùng bản sao lưu trước khi cài.
 - **Kiểm tra sau khi cài:** điều dưỡng lập và ký một phiếu; bác sĩ cùng khoa mở phiếu đó → **Lập phiếu bác sĩ** → mức nguy cơ đã chọn sẵn → **Ký hoàn tất** → **Xem PDF**.
+
+### 5.79. Đề xuất thời gian ký, menu Ngoại trú (quyết định 176)
+
+- **Migration `AddSigningTimeRequests`:** thêm bảng `SigningTimeRequests`, hai cột cho phép trống (`ConsentSignatures.ApprovedAtUtc`, `OutpatientAssessments.ApprovedSigningAtUtc`), cấp quyền `signingtime.approve_department` cho vai trò hệ thống **Trưởng khoa** và `signingtime.approve_planning` cho **Phòng KHTH (lịch trực)**. Vai trò bệnh viện tự tạo: cấp ở **Quản trị → Vai trò và quyền**, nhóm *Thời gian ký*. Người dùng đăng xuất rồi đăng nhập lại để thấy menu.
+- Phiếu in ghi giờ được duyệt kèm chữ *(giờ được duyệt)*; giờ thực tế lưu trong phần mềm. **Trước khi dùng ở PROD, Phòng Pháp chế cần đồng ý cách ghi này.**
+- Menu **Phiếu đồng thuận** đổi thành **Ngoại trú**, có thêm **Nhận định ban đầu**. Đường dẫn trang không đổi.
+- **Quay về bản trước:** không cần gỡ migration; phiếu ký với giờ được duyệt sẽ in lại theo giờ thực tế (PDF đã ký của phiếu người bệnh ký giữ nguyên).
+- **Kiểm tra sau khi cài:** nhân viên đề xuất giờ trên một phiếu giả lập; Trưởng khoa rồi Phòng KHTH duyệt; nhân viên ký; xem PDF.
+
+### 5.80. Cảnh báo mã thẻ BHYT (quyết định 177)
+
+Phải phát hành phiên bản mới của mẫu QT-KNGT-BM03 (mục 5.4). Chưa phát hành thì phiếu vẫn báo câu cũ.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

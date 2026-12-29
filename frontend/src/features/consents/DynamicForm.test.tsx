@@ -179,7 +179,7 @@ describe('DynamicForm – cảnh báo khi nhập (quyết định 171)', () => {
             key: 'card',
             label: 'Mã thẻ BHYT',
             warnPattern: '^[A-Za-z0-9]{12}$',
-            warnMessage: 'Mã thẻ BHYT chỉ có 12 ký tự.',
+            warnMessage: 'Mã thẻ BHYT gõ thiếu ký tự.',
           },
         ],
       },
@@ -195,18 +195,18 @@ describe('DynamicForm – cảnh báo khi nhập (quyết định 171)', () => {
     const user = userEvent.setup()
     render(<Card value="00108500000" />)
 
-    expect(await screen.findByText('Mã thẻ BHYT chỉ có 12 ký tự.')).toBeInTheDocument()
+    expect(await screen.findByText('Mã thẻ BHYT gõ thiếu ký tự.')).toBeInTheDocument()
     const input = screen.getByRole('textbox')
     await user.type(input, '1')
-    await waitFor(() => expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Mã thẻ BHYT gõ thiếu ký tự.')).not.toBeInTheDocument())
     await user.clear(input)
-    expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Mã thẻ BHYT gõ thiếu ký tự.')).not.toBeInTheDocument()
   })
 
   it('phiếu chỉ xem thì không cảnh báo', () => {
     render(<Card value="123" disabled />)
 
-    expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Mã thẻ BHYT gõ thiếu ký tự.')).not.toBeInTheDocument()
   })
 })
 

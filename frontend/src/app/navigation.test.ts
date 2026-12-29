@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { isSampleUnitAccount, isStaffPermissions, Permissions, STAFF_ACCESS } from '../auth/permissions'
 import { safeRedirectPath } from '../auth/paths'
 import { filterNavItems, flattenNavItems, matchesNavPath, navItems, navTrail, openNavKeys, selectedNavKey, type NavItem } from './navigation'
+import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../features/assessments/assessmentAccess'
+import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../features/signingTimes/signingTimeAccess'
 
 /** Mọi khóa menu, kể cả khóa nhóm. */
 function allKeys(items: NavItem[]): string[] {
@@ -36,8 +38,8 @@ describe('navigation', () => {
 
     const labels = visible.map((i) => i.label)
     // Phòng họp: Cuộc họp của tôi mở cho mọi nhân viên (quyết định 95).
-    expect(labels).toEqual(['Tổng quan', 'Phiếu đồng thuận', 'Phòng họp', 'Quản trị', 'Hỗ trợ'])
-    expect(visible.find((i) => i.label === 'Phiếu đồng thuận')!.children!.map((c) => c.label)).toEqual(['Danh sách phiếu'])
+    expect(labels).toEqual(['Tổng quan', 'Ngoại trú', 'Phòng họp', 'Quản trị', 'Hỗ trợ'])
+    expect(visible.find((i) => i.label === 'Ngoại trú')!.children!.map((c) => c.label)).toEqual(['Phiếu đăng ký khám bệnh ngoại trú'])
     expect(visible.find((i) => i.label === 'Quản trị')!.children!.map((c) => c.label)).toEqual(['Người dùng'])
     // Hỗ trợ (quyết định 79) không cần quyền riêng. Tổng quan là trang của nhân viên (quyết định 118): tài khoản không phải nhân
     // viên không có.
@@ -45,11 +47,13 @@ describe('navigation', () => {
     expect(filterNavItems(navItems, (p) => p === STAFF_ACCESS).map((i) => i.label)).toContain('Tổng quan')
   })
 
-  it('quyết định 62: các chức năng phiếu đồng thuận chung một menu, đường dẫn và quyền giữ nguyên', () => {
-    const consent = navItems.find((i) => i.label === 'Phiếu đồng thuận')!
+  it('quyết định 62, 176: phiếu đăng ký khám bệnh, phiếu nhận định chung menu Ngoại trú, đường dẫn và quyền giữ nguyên', () => {
+    const consent = navItems.find((i) => i.label === 'Ngoại trú')!
 
     expect(consent.children!.map((c) => [c.label, c.path, c.permission])).toEqual([
-      ['Danh sách phiếu', '/phieu-dong-thuan', Permissions.ConsentsRead],
+      ['Phiếu đăng ký khám bệnh ngoại trú', '/phieu-dong-thuan', Permissions.ConsentsRead],
+      ['Nhận định ban đầu', ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS],
+      ['Duyệt thời gian ký', SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS],
       ['Người bệnh', '/nguoi-benh', Permissions.PatientsRead],
       ['Mẫu phiếu', '/mau-phieu', Permissions.TemplatesRead],
       ['Xuất dữ liệu', '/xuat-du-lieu', Permissions.ExportsRun],
@@ -63,8 +67,7 @@ describe('navigation', () => {
     // Menu cấp trên cùng: Tổng quan, các phân hệ, rồi Nhật ký hệ thống (mọi phân hệ) cạnh Quản trị.
     expect(navItems.map((i) => i.label)).toEqual([
       'Tổng quan',
-      'Phiếu đồng thuận',
-      'Nhận định ngoại trú',
+      'Ngoại trú',
       'Gửi mẫu CLS',
       'Báo cáo điều dưỡng',
       'Nội kiểm đường huyết',
@@ -192,8 +195,8 @@ describe('navigation', () => {
     const labels = (pathname: string, items = navItems) => navTrail(items, pathname).map((i) => i.label)
 
     expect(labels('/')).toEqual(['Tổng quan'])
-    expect(labels('/mau-phieu')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
-    expect(labels('/mau-phieu/m-1/phien-ban')).toEqual(['Phiếu đồng thuận', 'Mẫu phiếu'])
+    expect(labels('/mau-phieu')).toEqual(['Ngoại trú', 'Mẫu phiếu'])
+    expect(labels('/mau-phieu/m-1/phien-ban')).toEqual(['Ngoại trú', 'Mẫu phiếu'])
     expect(labels('/thiet-bi/tai-san/a-1')).toEqual(['Trang thiết bị', 'Tài sản'])
     expect(labels('/nhat-ky')).toEqual(['Nhật ký hệ thống'])
     expect(labels('/tai-khoan')).toEqual([])
@@ -204,7 +207,7 @@ describe('navigation', () => {
 
   it('quản lý mẫu phiếu chỉ thấy Mẫu phiếu trong nhóm; báo cáo thấy Báo cáo thống kê, Xuất dữ liệu, Xuất PDF', () => {
     const consent = (granted: string[]) =>
-      filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Phiếu đồng thuận')?.children?.map((c) => c.label)
+      filterNavItems(navItems, (p) => granted.includes(p)).find((i) => i.label === 'Ngoại trú')?.children?.map((c) => c.label)
 
     expect(consent([Permissions.TemplatesRead])).toEqual(['Mẫu phiếu'])
     expect(consent([Permissions.ReportsRead, Permissions.ExportsRun])).toEqual(['Xuất dữ liệu', 'Xuất PDF', 'Báo cáo thống kê'])

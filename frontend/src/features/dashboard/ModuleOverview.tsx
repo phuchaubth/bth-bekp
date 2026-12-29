@@ -13,7 +13,9 @@ export function ModuleOverview() {
   return (
     <Row gutter={[16, 16]}>
       {sections.map(({ navPath, links, Figures }) => {
-        const nav = navItems.find((item) => item.path === navPath)!
+        // Thẻ mang tên nhóm, hoặc tên một mục trong nhóm (biểu tượng của nhóm).
+        const group = navItems.find((item) => item.path === navPath || item.children?.some((child) => child.path === navPath))!
+        const nav = group.children?.find((child) => child.path === navPath) ?? group
         const page = links.map((path) => pages.find((item) => item.path === path)).find(Boolean)
         return (
           <Col key={navPath} xs={24} lg={12} xxl={8}>
@@ -25,14 +27,14 @@ export function ModuleOverview() {
               title={
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <span aria-hidden style={{ display: 'inline-flex' }}>
-                    {nav.icon}
+                    {group.icon}
                   </span>
                   {nav.label}
                 </span>
               }
               extra={
                 page && (
-                  <Link to={page.path} aria-label={`Xem ${page.label} – ${nav.label}`} title={page.label}>
+                  <Link to={page.path} aria-label={page.label === nav.label ? `Xem ${nav.label}` : `Xem ${page.label} – ${nav.label}`} title={page.label}>
                     Xem
                   </Link>
                 )

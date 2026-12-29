@@ -51,7 +51,7 @@ export const PDF_EXPORT_PATH = '/xuat-pdf'
 /** Khác biệt giữa hai loại phiếu trên trang (quyết định 142); mọi thao tác xuất giống nhau. */
 const kinds: Record<PdfExportKind, { label: string; detailPath: (id: string) => string; privacy: string }> = {
   consent: {
-    label: 'Phiếu đồng thuận',
+    label: 'Phiếu đăng ký khám bệnh ngoại trú',
     detailPath: (id) => `/phieu-dong-thuan/${id}`,
     // Quyết định 130, 132: phiếu người bệnh điểm chỉ có ảnh vân tay trong PDF; file xuất ra không mã hóa.
     privacy:

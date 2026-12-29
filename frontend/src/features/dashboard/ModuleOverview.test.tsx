@@ -80,6 +80,7 @@ const routes = {
     pendingInvitations: 2, today: 1, changed: 0, substitutesToDecide: 0, roomsRejected: 0, roomRequests: 5,
     tasksToDo: 3, tasksToConfirm: 0, minutesToApprove: 0, attendanceToLock: 0,
   },
+  'GET /api/v1/signing-times': [{ canDecide: true }, { canDecide: false }],
   'GET /api/v1/documents/summary': { todo: 4, canAssign: false, canIssue: false, canSeeAll: false },
 }
 
@@ -98,7 +99,9 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
     // Thêm nhóm menu mới mà chưa có số liệu tổng quan thì test này báo để bổ sung.
     const modules = navItems.filter((item) => item.section !== 'system' && item.path !== '/').map((item) => item.path)
 
-    expect(OVERVIEW_SECTIONS.map((s) => s.navPath)).toEqual(modules)
+    // Nhóm Ngoại trú có nhiều thẻ, mỗi thẻ mang tên một mục trong nhóm (quyết định 176).
+    const groupOf = (path: string) => navItems.find((item) => item.path === path || item.children?.some((c) => c.path === path))!.path
+    expect([...new Set(OVERVIEW_SECTIONS.map((s) => groupOf(s.navPath)))]).toEqual(modules)
   })
 
   it('quyền nào thấy thẻ thì cũng thấy chức năng đó trên menu và mở được một trang từ thẻ', () => {
@@ -107,7 +110,7 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
         const visible = filterNavItems(navItems, (p) => p === permission)
         const pages = flattenNavItems(visible).map((item) => item.path)
 
-        expect(visible.map((item) => item.path), `${section.navPath} ${permission}`).toContain(section.navPath)
+        expect([...visible, ...flattenNavItems(visible)].map((item) => item.path), `${section.navPath} ${permission}`).toContain(section.navPath)
         expect(section.links.some((path) => pages.includes(path)), `${section.navPath} ${permission}`).toBe(true)
       }
     }
@@ -117,8 +120,9 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
     mockApi({ ...baseRoutes(adminSession()), ...routes })
     renderApp('/')
 
-    await expectFigures('Phiếu đồng thuận', { 'Phiếu nháp': '3', 'Chờ ký': '2', 'Hoàn tất hôm nay': '5', 'Thu hồi 30 ngày qua': '1' })
-    await expectFigures('Nhận định ngoại trú', { 'Phiếu nháp': '4', 'Lập hôm nay': '9', 'Lập hôm nay, đã hoàn tất': '6' })
+    await expectFigures('Phiếu đăng ký khám bệnh ngoại trú', { 'Phiếu nháp': '3', 'Chờ ký': '2', 'Hoàn tất hôm nay': '5', 'Thu hồi 30 ngày qua': '1' })
+    await expectFigures('Duyệt thời gian ký', { 'Chờ tôi duyệt': '1', 'Đang chờ duyệt': '2' })
+    await expectFigures('Nhận định ban đầu', { 'Phiếu nháp': '4', 'Lập hôm nay': '9', 'Lập hôm nay, đã hoàn tất': '6' })
     await expectFigures('Gửi mẫu CLS', { 'Chờ nhận mẫu': '7', 'Quá hạn nhận mẫu': '1', 'Phiếu lập hôm nay': '8' })
     await expectFigures('Báo cáo điều dưỡng', { 'Khoa đã gửi hôm nay': '10/12', 'Số NB hiện tại': '345', 'Khoa có nội dung không ổn': '2' })
     await expectFigures('Nội kiểm đường huyết', { 'Ngày đã ghi / phải ghi': '55/60', 'Ngày không đạt': '4', 'Không đạt chưa chạy lại': '1', 'Ngày chờ xem xét': '15' })

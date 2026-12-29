@@ -395,7 +395,7 @@ export function FormHistory({ form }: { form: ConsentFormDetail }) {
             color: 'blue',
             text: `${signature.signerName}${signature.signerTitle ? ` (${signature.signerTitle})` : ''} ký xác nhận${
               signature.stepKey ? `: ${form.steps.find((step) => step.key === signature.stepKey)?.label ?? signature.stepKey}` : ''
-            }`,
+            }${signature.approvedAtUtc ? ` – giờ được duyệt ${formatDateTime(signature.approvedAtUtc)}` : ''}`,
           },
     )
   }

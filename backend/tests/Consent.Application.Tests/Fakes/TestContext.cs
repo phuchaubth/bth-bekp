@@ -315,7 +315,24 @@ internal sealed class AppTestContext
         new PatientSignatureRequestValidator(),
         new RevokeConsentFormRequestValidator(),
         CreateConsentEncounterService(),
-        Microsoft.Extensions.Options.Options.Create(SigningFingerprint));
+        Microsoft.Extensions.Options.Options.Create(SigningFingerprint),
+        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store)));
+
+    /// <summary>Đề xuất thời gian ký (quyết định 176).</summary>
+    public Consent.Application.SigningTimes.SigningTimeService CreateSigningTimeService() => new(
+        new InMemorySigningTimeRepository(Store),
+        CreateConsentFormService(),
+        new InMemoryConsentFormRepository(Store),
+        CreateOutpatientAssessmentService(),
+        new InMemoryOutpatientAssessmentRepository(Store),
+        new InMemoryDepartmentRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryAuditLogRepository(Store),
+        Store,
+        CurrentUser,
+        new FakeRequestContext(),
+        Clock,
+        CreatePushNotifier());
 
     public RemoteSigningService CreateRemoteSigningService() => new(
         CreateConsentFormService(),
@@ -347,7 +364,8 @@ internal sealed class AppTestContext
         Store,
         CurrentUser,
         new FakeRequestContext(),
-        Clock);
+        Clock,
+        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store)));
 
     public Consent.Application.OutpatientAssessments.AssessmentSettingsService CreateAssessmentSettingsService() =>
         new(new InMemorySystemSettingRepository(Store), Store, Clock);

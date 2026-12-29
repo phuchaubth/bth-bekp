@@ -14,6 +14,7 @@ import { overtimeApi, overtimeKeys } from '../../api/overtime'
 import { qcApi, qcKeys } from '../../api/qc'
 import { useDashboard } from '../../api/reports'
 import { sampleApi, sampleKeys, type SampleRegistrationFilter } from '../../api/sampleRegistrations'
+import { signingTimeKeys, signingTimesApi } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions, hasAnyPermission } from '../../auth/permissions'
 import { formatNumber } from '../../components/chartUtils'
@@ -61,6 +62,18 @@ export function AssessmentFigures() {
         figure('Phiếu nháp', drafts, (d) => d.totalCount, true),
         figure('Lập hôm nay', created, (d) => d.totalCount),
         figure('Lập hôm nay, đã hoàn tất', completed, (d) => d.totalCount),
+      ]}
+    />
+  )
+}
+
+export function SigningTimeFigures() {
+  const query = useFigure(signingTimeKeys.list(true), (signal) => signingTimesApi.list(true, signal))
+  return (
+    <OverviewFigures
+      items={[
+        figure('Chờ tôi duyệt', query, (d) => d.filter((item) => item.canDecide).length, true),
+        figure('Đang chờ duyệt', query, (d) => d.length),
       ]}
     />
   )

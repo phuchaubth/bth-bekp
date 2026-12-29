@@ -37,14 +37,24 @@ function badgeOf(item: NavItem, badges: Record<string, number>): number {
   return item.children ? item.children.reduce((sum, child) => sum + badgeOf(child, badges), 0) : (badges[item.path] ?? 0)
 }
 
+/** Tên dài hơn chừng này không vừa một dòng của menu: cho xuống dòng thay vì cắt bớt chữ (quyết định 176). */
+const ONE_LINE_LABEL = 26
+
+const labelText = (label: string) =>
+  label.length > ONE_LINE_LABEL ? (
+    <span style={{ display: 'inline-block', whiteSpace: 'normal', lineHeight: 1.35, verticalAlign: 'middle' }}>{label}</span>
+  ) : (
+    label
+  )
+
 /** Nhãn mục menu kèm số việc cần chú ý (quyết định 85a: lời mời họp chưa trả lời, đặt phòng chờ duyệt…). */
 function itemLabel(item: NavItem, count: number) {
   if (count <= 0) {
-    return item.label
+    return labelText(item.label)
   }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{labelText(item.label)}</span>
       {/* Nhóm có mũi tên mở nhóm ở mép phải: số đứng lùi vào để không đè mũi tên. */}
       <Badge count={count} size="small" overflowCount={99} title={`${count} việc cần chú ý`} style={item.children ? { marginInlineEnd: 30 } : undefined} />
     </span>

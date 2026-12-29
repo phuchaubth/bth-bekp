@@ -94,6 +94,7 @@ internal sealed class ConsentFormConfiguration : IEntityTypeConfiguration<Consen
         builder.Ignore(f => f.PatientSignature);
         builder.Ignore(f => f.HospitalSignature);
         builder.Ignore(f => f.StepSignatures);
+        builder.Ignore(f => f.EarliestStaffSigningAtUtc);
 
         // Tham chiếu chỉ để toàn vẹn dữ liệu; không xóa dây chuyền (phiếu là hồ sơ cần lưu trữ).
         builder.HasOne<Patient>().WithMany().HasForeignKey(f => f.PatientId).OnDelete(DeleteBehavior.Restrict);
@@ -145,6 +146,7 @@ internal sealed class ConsentSignatureConfiguration : IEntityTypeConfiguration<C
         builder.Property(s => s.SignerTitle).HasMaxLength(ConsentSignature.TitleMaxLength);
         builder.Property(s => s.Device).HasMaxLength(ConsentSignature.DeviceMaxLength);
         builder.Property(s => s.StepKey).HasMaxLength(ConsentSignature.StepKeyMaxLength).IsUnicode(false);
+        builder.Ignore(s => s.RecordedAtUtc);
         builder.Property(s => s.Statement).HasMaxLength(ConsentSignature.StatementMaxLength);
         // Quyết định 130: ngón tay và phiên bản câu đồng ý chỉ có khi người bệnh điểm chỉ (Method = Fingerprint).
         builder.Property(s => s.Finger).HasConversion<string>().HasMaxLength(20);

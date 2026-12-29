@@ -178,6 +178,10 @@ public sealed class ConsentForm : Entity, IAuditableEntity
     public IEnumerable<ConsentSignature> StepSignatures =>
         _signatures.Where(s => s.Role == ConsentSignerRole.Staff).OrderBy(s => s.SignedAtUtc);
 
+    /// <summary>Mốc sớm nhất nhân viên được ghi giờ ký (quyết định 176): sau khi lập phiếu, người bệnh ký và các bước trước ký.</summary>
+    public DateTimeOffset EarliestStaffSigningAtUtc =>
+        _signatures.Select(s => s.RecordedAtUtc).Append(CreatedAtUtc).Max();
+
     public bool CanEdit => Status == ConsentFormStatus.Draft;
 
     public bool CanSubmit => Status == ConsentFormStatus.Draft;
@@ -389,12 +393,12 @@ public sealed class ConsentForm : Entity, IAuditableEntity
     /// trách nhiệm riêng.
     /// </summary>
     public ConsentSignature ConfirmStep(
-        string stepKey, Guid userId, string name, string? title, byte[] signaturePng, DateTimeOffset nowUtc)
+        string stepKey, Guid userId, string name, string? title, byte[] signaturePng, DateTimeOffset nowUtc, DateTimeOffset? approvedAtUtc = null)
     {
         Ensure(CanComplete, "Chỉ xác nhận được phiếu đang chờ ký sau khi người bệnh đã ký.");
         Ensure(!StepSignatures.Any(s => s.StepKey == stepKey), "Bước này đã được xác nhận.");
         EnsureNotConfirmedBy(userId);
-        var signature = ConsentSignature.StepConfirmation(Id, stepKey, userId, name, title, signaturePng, nowUtc);
+        var signature = ConsentSignature.StepConfirmation(Id, stepKey, userId, name, title, signaturePng, nowUtc, approvedAtUtc);
         _signatures.Add(signature);
         UpdatedAtUtc = nowUtc;
         return signature;
@@ -424,7 +428,8 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         long signedPdfSize,
         DateTimeOffset nowUtc,
         IReadOnlyCollection<string>? requiredStepKeys = null,
-        ConsentEncounter? encounter = null)
+        ConsentEncounter? encounter = null,
+        DateTimeOffset? approvedAtUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(signedPdfKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(signedPdfSha256);
@@ -435,7 +440,7 @@ public sealed class ConsentForm : Entity, IAuditableEntity
             "Còn bước xác nhận chưa thực hiện.");
         EnsureNotConfirmedBy(confirmedByUserId);
         _signatures.Add(ConsentSignature.AccountConfirmation(
-            Id, confirmedByUserId, confirmedByName, confirmedByTitle, signaturePng, nowUtc));
+            Id, confirmedByUserId, confirmedByName, confirmedByTitle, signaturePng, nowUtc, approvedAtUtc));
         SignedPdfKey = signedPdfKey;
         SignedPdfSha256 = signedPdfSha256;
         SignedPdfSize = signedPdfSize;

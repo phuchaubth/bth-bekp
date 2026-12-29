@@ -124,6 +124,10 @@ export const Permissions = {
   SamplesReceive: 'samples.receive',
   /** Bộ phận nhận mẫu: danh mục đơn vị gửi mẫu, hạn nhận mẫu; thu hồi phiếu của mọi đơn vị; hủy nhận mẫu ghi nhầm. */
   SamplesManage: 'samples.manage',
+  /** Trưởng khoa duyệt thời gian ký do nhân viên khoa mình đề xuất (quyết định 176). */
+  SigningTimeApproveDepartment: 'signingtime.approve_department',
+  /** Phòng KHTH duyệt thời gian ký sau Trưởng khoa. */
+  SigningTimeApprovePlanning: 'signingtime.approve_planning',
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]

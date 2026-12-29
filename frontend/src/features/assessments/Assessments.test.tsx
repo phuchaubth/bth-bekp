@@ -272,7 +272,7 @@ describe('Phiếu nhận định: danh sách và phân quyền', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByRole('heading', { name: 'Nhận định ban đầu ngoại trú' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByText('Nhận định ngoại trú')).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByText('Nhận định ban đầu')).toBeInTheDocument()
     const row = (await screen.findByRole('link', { name: 'NDNT-2026-000002' })).closest('tr')!
     expect(within(row).getByText('Phạm Thị Dung (giả lập)')).toBeInTheDocument()
     expect(within(row).getByText('05/04/1988 · BN000125')).toBeInTheDocument()
@@ -302,8 +302,8 @@ describe('Phiếu nhận định: danh sách và phân quyền', () => {
     renderApp('/')
 
     const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' })
-    await waitFor(() => expect(within(nav).getByText('Phiếu đồng thuận')).toBeInTheDocument())
-    expect(within(nav).queryByText('Nhận định ngoại trú')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(nav).getByText('Ngoại trú')).toBeInTheDocument())
+    expect(within(nav).queryByText('Nhận định ban đầu')).not.toBeInTheDocument()
   })
 })
 

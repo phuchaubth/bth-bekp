@@ -195,7 +195,7 @@ describe('Gửi mẫu CLS: tài khoản đơn vị gửi mẫu', () => {
     expect(within(nav).getByText('Hỗ trợ')).toBeInTheDocument()
     expect(within(nav).queryByText('Tổng quan')).not.toBeInTheDocument()
     expect(within(nav).queryByText('Đơn vị gửi mẫu')).not.toBeInTheDocument()
-    expect(within(nav).queryByText('Phiếu đồng thuận')).not.toBeInTheDocument()
+    expect(within(nav).queryByText('Ngoại trú')).not.toBeInTheDocument()
     // Đường dẫn vị trí không có Tổng quan; dưới tên phần mềm là tên đơn vị thay cho khoa/phòng.
     expect(within(screen.getByRole('navigation', { name: 'Vị trí' })).queryByText('Tổng quan')).not.toBeInTheDocument()
     expect(await screen.findByTitle(unit.name)).toHaveTextContent(unit.name)

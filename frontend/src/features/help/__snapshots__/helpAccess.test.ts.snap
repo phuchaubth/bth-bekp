@@ -70,6 +70,8 @@ exports[`Quyền đọc hướng dẫn (quyết định 122) > ma trận quyền
   "samples.register": "18 (trừ 18.6 18.7 18.8)",
   "scope.all_departments": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
   "settings.manage": "giới thiệu, 1, 8 (trừ 8.1 8.2 8.3 8.4 8.7 8.9 8.10), 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
+  "signingtime.approve_department": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
+  "signingtime.approve_planning": "giới thiệu, 1, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
   "system.maintenance": "giới thiệu, 1, 8 (trừ 8.1 8.2 8.3 8.4 8.5 8.8 8.9 8.10), 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
   "templates.manage": "giới thiệu, 1, 5, 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",
   "templates.read": "giới thiệu, 1, 5 (trừ 5.3 5.4 5.5 5.6 5.7), 10 (trừ 10.1 10.3), 16 (trừ 16.4 16.5 16.6), 20",

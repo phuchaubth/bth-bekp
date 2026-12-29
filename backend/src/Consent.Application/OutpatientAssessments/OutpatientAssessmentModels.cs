@@ -198,6 +198,7 @@ public sealed record OutpatientAssessmentDetailDto(
     string? CompletedByName,
     string? CompletedByTitle,
     DateTimeOffset? CompletedAtUtc,
+    DateTimeOffset? ApprovedSigningAtUtc,
     string? ReopenedByName,
     DateTimeOffset? ReopenedAtUtc,
     string? ReopenReason,

@@ -141,6 +141,8 @@ export interface ConsentSignature {
   signerName: string
   signerTitle: string | null
   signedAtUtc: string
+  /** Giờ ký được Trưởng khoa, Phòng KHTH duyệt (quyết định 176), in trên phiếu; `signedAtUtc` luôn là giờ thực tế. */
+  approvedAtUtc?: string | null
   /** Bước xác nhận (chỉ với vai trò `Staff`). */
   stepKey?: string | null
   /** Lời xác nhận người bệnh/người đại diện ghi khi ký, ví dụ "Tôi đã nghe, hiểu và đồng ý". */

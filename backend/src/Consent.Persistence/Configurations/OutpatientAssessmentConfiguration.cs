@@ -37,6 +37,7 @@ internal sealed class OutpatientAssessmentConfiguration : IEntityTypeConfigurati
         builder.Property(a => a.ReopenReason).HasMaxLength(OutpatientAssessment.ReasonMaxLength);
         builder.Property(a => a.LastExportedPath).HasMaxLength(ConsentFormPdfExport.PathMaxLength);
         builder.Ignore(a => a.IsCompleted);
+        builder.Ignore(a => a.EarliestSigningAtUtc);
         builder.Ignore(a => a.Encounter);
 
         // Mỗi lượt tiếp nhận một phiếu mỗi loại; phiếu lần trước của người bệnh (kế thừa); danh sách theo khoa, mới lập trước.

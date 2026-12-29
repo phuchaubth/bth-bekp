@@ -6,6 +6,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.Patients;
 using Consent.Application.Settings;
+using Consent.Application.SigningTimes;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
@@ -48,7 +49,8 @@ public sealed class OutpatientAssessmentService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IRequestContext requestContext,
-    IClock clock)
+    IClock clock,
+    ApprovedSigningTimes signingTimes)
 {
     public const int MaxKeywordLength = 100;
     public const int MaxPageSize = 100;
@@ -66,7 +68,7 @@ public sealed class OutpatientAssessmentService(
     internal static readonly Error NoReadPermission = Error.Forbidden(
         "assessments.forbidden", "Tài khoản không có quyền xem phiếu nhận định ban đầu ngoại trú.");
 
-    private bool CanRecord(OutpatientAssessmentKind kind) => currentUser.HasPermission(
+    internal bool CanRecord(OutpatientAssessmentKind kind) => currentUser.HasPermission(
         kind == OutpatientAssessmentKind.Doctor ? Permissions.AssessmentsRecordDoctor : Permissions.AssessmentsRecord);
 
     private bool CanRecordAny => CanRecord(OutpatientAssessmentKind.Nurse) || CanRecord(OutpatientAssessmentKind.Doctor);
@@ -429,6 +431,13 @@ public sealed class OutpatientAssessmentService(
         }
 
         var now = Now;
+        var approved = await signingTimes
+            .ForSigningAsync(assessment.Id, null, userId, assessment.EarliestSigningAtUtc, now, cancellationToken).ConfigureAwait(false);
+        if (approved.IsFailure)
+        {
+            return approved.Error!;
+        }
+
         assessment.Complete(
             evaluation.Data.ToJsonString(),
             JsonSerializer.Serialize(ConsentFormService.ToPatientInfo(patient), TemplateJson.Options),
@@ -437,8 +446,13 @@ public sealed class OutpatientAssessmentService(
             user.FullName,
             user.Title,
             signature,
-            now);
-        AddAudit(AuditActions.OutpatientAssessmentCompleted, assessment.Id, new { number = assessment.Number, signature = source });
+            now,
+            approved.Value?.ProposedAtUtc);
+        approved.Value?.Use(now);
+        AddAudit(
+            AuditActions.OutpatientAssessmentCompleted,
+            assessment.Id,
+            new { number = assessment.Number, signature = source, approvedAtUtc = assessment.ApprovedSigningAtUtc });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
     }
@@ -525,10 +539,13 @@ public sealed class OutpatientAssessmentService(
         // Chỉ in trường đang hiển thị (giá trị của trường ẩn trong bản nháp không được in).
         var evaluation = FormDataEvaluator.Evaluate(definition, await CurrentDataAsync(assessment, cancellationToken).ConfigureAwait(false));
         var department = await departments.GetByIdAsync(assessment.DepartmentId, cancellationToken).ConfigureAwait(false);
-        var at = (assessment.CompletedAtUtc ?? assessment.CreatedAtUtc).ToOffset(ConsentFormService.VietnamOffset);
+        var at = (assessment.ApprovedSigningAtUtc ?? assessment.CompletedAtUtc ?? assessment.CreatedAtUtc).ToOffset(ConsentFormService.VietnamOffset);
         var confirmation = assessment is { IsCompleted: true, CompletedByName: { } name, CompletedAtUtc: { } completedAt }
             ? new ConsentPdfConfirmation(
-                name, assessment.CompletedByTitle, completedAt.ToOffset(ConsentFormService.VietnamOffset), assessment.SignaturePng)
+                name, assessment.CompletedByTitle, (assessment.ApprovedSigningAtUtc ?? completedAt).ToOffset(ConsentFormService.VietnamOffset), assessment.SignaturePng)
+            {
+                IsApprovedTime = assessment.ApprovedSigningAtUtc is not null,
+            }
             : null;
         return new ConsentPdfDocument(
             await settings.ResolveHospitalAsync(cancellationToken).ConfigureAwait(false),
@@ -746,6 +763,7 @@ public sealed class OutpatientAssessmentService(
             assessment.CompletedByName,
             assessment.CompletedByTitle,
             assessment.CompletedAtUtc,
+            assessment.ApprovedSigningAtUtc,
             assessment.ReopenedByName,
             assessment.ReopenedAtUtc,
             assessment.ReopenReason,

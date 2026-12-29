@@ -12,6 +12,7 @@ import {
   type AssessmentDetail,
   type AssessmentSignature,
 } from '../../api/outpatientAssessments'
+import { isSigningTimePending, useSubjectSigningTimes } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -21,6 +22,7 @@ import { DynamicForm } from '../consents/DynamicForm'
 import { StaffSignModal } from '../consents/SigningActions'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
+import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
 import { ASSESSMENT_LIST_PATH, assessmentCreatePath, assessmentDetailPath } from './assessmentAccess'
 import {
   MISSING_ANSWER,
@@ -77,6 +79,9 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   const draft = assessment.status === 'Draft'
   const doctor = assessment.kind === 'Doctor'
   const { hasPermission } = useAuth()
+  const signingTimes = useSubjectSigningTimes('Assessment', assessment.id, assessment.updatedAtUtc)
+  // Đề xuất của tôi đang chờ duyệt thì chưa ký được (máy chủ cũng chặn).
+  const awaitingApproval = isSigningTimePending(signingTimes.data?.current)
 
   const store = (updated: AssessmentDetail) => {
     queryClient.setQueryData(assessmentKeys.detail(assessment.id), updated)
@@ -226,6 +231,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
               <Descriptions.Item label={`${assessmentKindLabels[assessment.kind]} ký hoàn tất`}>
                 {assessment.completedByName}
                 {assessment.completedByTitle ? ` (${assessment.completedByTitle})` : ''}, {formatDateTime(assessment.completedAtUtc)}
+                {assessment.approvedSigningAtUtc && ` (giờ được duyệt ${formatDateTime(assessment.approvedSigningAtUtc)})`}
               </Descriptions.Item>
             )}
             {assessment.reopenedAtUtc && (
@@ -235,6 +241,8 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             )}
           </Descriptions>
         </Card>
+
+        <SigningTimePanel data={signingTimes.data} />
 
         {draft && inherited && inheritedNames.length > 0 && (
           <Alert
@@ -278,7 +286,8 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
                 <Button icon={<SaveOutlined />} loading={save.isPending} disabled={busy} onClick={() => save.mutate()}>
                   Lưu nháp
                 </Button>
-                <Button type="primary" icon={<SignatureOutlined />} disabled={busy} onClick={startSigning}>
+                <ProposeSigningTimeButton subject="Assessment" subjectId={assessment.id} data={signingTimes.data} disabled={busy} />
+                <Button type="primary" icon={<SignatureOutlined />} disabled={busy || awaitingApproval} onClick={startSigning}>
                   Ký hoàn tất
                 </Button>
               </Space>
@@ -308,7 +317,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
               <Button icon={<SaveOutlined />} loading={save.isPending} disabled={busy} onClick={() => save.mutate()}>
                 Lưu nháp
               </Button>
-              <Button type="primary" icon={<SignatureOutlined />} disabled={busy} onClick={startSigning}>
+              <Button type="primary" icon={<SignatureOutlined />} disabled={busy || awaitingApproval} onClick={startSigning}>
                 Ký hoàn tất
               </Button>
             </Flex>

@@ -44,7 +44,7 @@
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
   bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
 - **Quyết định 171 (29/12/2026):** bỏ `languageBy` (quyết định 107, 112): phiếu mở ra bằng tiếng Việt, người dùng tự chọn ngôn
-  ngữ, PDF luôn in cả hai bản. Dòng 12 để trống thì PDF in địa chỉ thường trú (`printWhenEmpty`). Dòng 9 không đủ 12 ký tự thì
+  ngữ, PDF luôn in cả hai bản. Dòng 12 để trống thì PDF in địa chỉ thường trú (`printWhenEmpty`). Dòng 9 không phải 12, 15 hay 17 ký tự (quyết định 177) thì
   màn hình cảnh báo, vẫn lưu và ký được (`warnPattern`).
 - **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh

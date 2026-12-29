@@ -595,12 +595,14 @@ public sealed class HospitalTemplateTests
             definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Label));
     }
 
-    /// <summary>Quyết định 171: mã thẻ BHYT không đủ 12 ký tự chỉ là cảnh báo trên màn hình, máy chủ vẫn nhận.</summary>
+    /// <summary>Quyết định 171, 177: số không phải 12 (CCCD), 15 (thẻ cũ), 17 ký tự (thẻ mới) chỉ bị cảnh báo trên màn hình, máy chủ vẫn nhận.</summary>
     [Theory]
-    [InlineData("001085000001")]
-    [InlineData("GD4790000000125")]
-    [InlineData("123")]
-    public void OutpatientRegistration_HealthInsuranceNumber_IsNeverBlocked(string number)
+    [InlineData("001085000001", true)]
+    [InlineData("GD4790000000125", true)]
+    [InlineData("GD479001085000001", true)]
+    [InlineData("GD47900000001256", false)]
+    [InlineData("123", false)]
+    public void OutpatientRegistration_HealthInsuranceNumber_IsNeverBlocked(string number, bool usualLength)
     {
         var definition = Definition("QT-KNGT-BM03");
         var data = OutpatientRegistration();
@@ -609,7 +611,8 @@ public sealed class HospitalTemplateTests
         var block = definition.InputBlocks.Single(b => b.Key == "healthInsuranceNumber");
         Assert.True(FormDataEvaluator.Evaluate(definition, data).IsValid);
         Assert.Null(block.Pattern);
-        Assert.Equal(number.Length == 12, System.Text.RegularExpressions.Regex.IsMatch(number, block.WarnPattern!));
+        Assert.Equal(usualLength, System.Text.RegularExpressions.Regex.IsMatch(number, block.WarnPattern!));
+        Assert.StartsWith("Mã thẻ BHYT có đủ 17 ký tự.", block.WarnMessage, StringComparison.Ordinal);
     }
 
     [Fact]

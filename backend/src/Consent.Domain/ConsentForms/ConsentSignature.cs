@@ -107,7 +107,14 @@ public sealed class ConsentSignature : Entity, IAuditableEntity
     /// <summary>Thiết bị dùng để ký (User-Agent của trình duyệt, đã cắt ngắn).</summary>
     public string? Device { get; private set; }
 
+    /// <summary>Giờ ký thực tế của máy chủ.</summary>
     public DateTimeOffset SignedAtUtc { get; private set; }
+
+    /// <summary>Giờ ký đã được Trưởng khoa và Phòng KHTH duyệt (quyết định 176), in trên phiếu thay giờ thực tế; chỉ có với nhân viên.</summary>
+    public DateTimeOffset? ApprovedAtUtc { get; private set; }
+
+    /// <summary>Giờ ghi trên phiếu: giờ được duyệt nếu có, không thì giờ ký thực tế.</summary>
+    public DateTimeOffset RecordedAtUtc => ApprovedAtUtc ?? SignedAtUtc;
 
     /// <summary>Bước xác nhận theo định nghĩa mẫu (chỉ với <see cref="ConsentSignerRole.Staff"/>).</summary>
     public string? StepKey { get; private set; }
@@ -210,7 +217,7 @@ public sealed class ConsentSignature : Entity, IAuditableEntity
     }
 
     internal static ConsentSignature AccountConfirmation(
-        Guid formId, Guid userId, string name, string? title, byte[] imagePng, DateTimeOffset nowUtc) =>
+        Guid formId, Guid userId, string name, string? title, byte[] imagePng, DateTimeOffset nowUtc, DateTimeOffset? approvedAtUtc) =>
         new(
             Guid.CreateVersion7(),
             formId,
@@ -221,10 +228,10 @@ public sealed class ConsentSignature : Entity, IAuditableEntity
             userId,
             RequireImage(imagePng),
             null,
-            nowUtc);
+            nowUtc) { ApprovedAtUtc = approvedAtUtc };
 
     internal static ConsentSignature StepConfirmation(
-        Guid formId, string stepKey, Guid userId, string name, string? title, byte[] imagePng, DateTimeOffset nowUtc)
+        Guid formId, string stepKey, Guid userId, string name, string? title, byte[] imagePng, DateTimeOffset nowUtc, DateTimeOffset? approvedAtUtc)
     {
         var key = stepKey?.Trim() ?? string.Empty;
         if (key.Length is 0 or > StepKeyMaxLength)
@@ -243,7 +250,7 @@ public sealed class ConsentSignature : Entity, IAuditableEntity
             RequireImage(imagePng),
             null,
             nowUtc,
-            key);
+            key) { ApprovedAtUtc = approvedAtUtc };
     }
 
     private static string? CleanStatement(string? statement)
