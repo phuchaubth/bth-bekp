@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 174,
+    icon: '🎓',
+    title: 'Phiếu đăng ký khám bệnh: trình độ văn hóa điền sẵn 12/12',
+    items: ['Người khác trình độ thì sửa lại, cả trên kiosk.', 'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.'],
+  },
+  {
     id: 173,
     icon: '👆',
     title: 'Kiosk: nút trả lời nằm ngay dưới câu hỏi',

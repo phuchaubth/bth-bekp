@@ -287,7 +287,8 @@
           "key": "educationLevel",
           "label": "Trình độ văn hóa",
           "required": true,
-          "maxLength": 100
+          "maxLength": 100,
+          "defaultValue": "12/12"
         },
         {
           "type": "text",
@@ -772,7 +773,8 @@
             "key": "educationLevel",
             "label": "Education level",
             "required": true,
-            "maxLength": 100
+            "maxLength": 100,
+            "defaultValue": "12/12"
           },
           {
             "type": "text",

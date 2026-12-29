@@ -648,6 +648,22 @@ public sealed class HospitalTemplateTests
         Assert.Equal(block.Choices, definition.English!.InputBlocks.Single(b => b.Key == "ethnicity").Choices);
     }
 
+    [Theory]
+    [InlineData("educationLevel", "12/12", true)]
+    [InlineData("educationLevel", " ", false)]
+    [InlineData("ethnicity", "Kinh", false)]
+    [InlineData("nationality", "vietnam", false)]
+    public void DefaultValue_IsOnlyForFreeText(string key, string value, bool valid)
+    {
+        var definition = Definition("QT-KNGT-BM03") with { English = null };
+        var errors = TemplateDefinitionValidator.Validate(definition with
+        {
+            Sections = [.. definition.Sections.Select(s => s with { Blocks = [.. s.Blocks.Select(b => b.Key == key ? b with { DefaultValue = value } : b)] })],
+        });
+
+        Assert.Equal(valid, !errors.Any(e => e.Contains("defaultValue", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void Choices_AreValidated()
     {

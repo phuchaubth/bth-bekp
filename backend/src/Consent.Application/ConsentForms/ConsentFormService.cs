@@ -198,7 +198,7 @@ public sealed class ConsentFormService(
             }
         }
 
-        FillDefaultChoices(definition, data);
+        FillDefaults(definition, data);
         var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
         var form = ConsentForm.Create(
             formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(),
@@ -281,7 +281,7 @@ public sealed class ConsentFormService(
                 data = FormInheritanceService.Merge(inherited.Data, data);
             }
 
-            FillDefaultChoices(definition, data);
+            FillDefaults(definition, data);
             var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
             var form = ConsentForm.Create(
                 formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(), userId, clock.UtcNow,
@@ -863,14 +863,18 @@ public sealed class ConsentFormService(
     }
 
     /// <summary>
-    /// Trường chọn trong danh sách (<see cref="TemplateBlock.Choices"/>) còn trống thì điền giá trị mặc định, ví dụ dân tộc Kinh (quyết
-    /// định 172). Làm sau khi điền theo hồ sơ và kế thừa phiếu cũ, để mặc định không đè dữ liệu đã có.
+    /// Trường còn trống mà mẫu có giá trị mặc định (<see cref="TemplateBlock.InitialValue"/>) thì điền sẵn, ví dụ dân tộc Kinh (quyết
+    /// định 172), trình độ văn hóa 12/12 (quyết định 174). Làm sau khi điền theo hồ sơ và kế thừa phiếu cũ, để mặc định không đè
+    /// dữ liệu đã có.
     /// </summary>
-    private static void FillDefaultChoices(TemplateDefinition definition, JsonObject data)
+    private static void FillDefaults(TemplateDefinition definition, JsonObject data)
     {
-        foreach (var block in definition.InputBlocks.Where(b => b.Choices is { Count: > 0 } && !data.ContainsKey(b.Key!)))
+        foreach (var block in definition.InputBlocks.Where(b => !data.ContainsKey(b.Key!)))
         {
-            data[block.Key!] = block.Choices![0];
+            if (block.InitialValue is { } value)
+            {
+                data[block.Key!] = value;
+            }
         }
     }
 

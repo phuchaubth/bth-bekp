@@ -194,6 +194,16 @@ public sealed record TemplateBlock
     /// </summary>
     public IReadOnlyList<string>? Choices { get; init; }
 
+    /// <summary>
+    /// Trường chữ gõ tự do: giá trị điền sẵn khi lập phiếu mà hồ sơ và phiếu kế thừa chưa có (quyết định 174, ví dụ trình độ văn hóa
+    /// "12/12"); người dùng vẫn sửa được. Trường có <see cref="Choices"/> thì mặc định là giá trị đầu danh sách.
+    /// </summary>
+    public string? DefaultValue { get; init; }
+
+    /// <summary>Giá trị mặc định khi lập phiếu: <see cref="DefaultValue"/>, hoặc giá trị đầu của <see cref="Choices"/>.</summary>
+    [JsonIgnore]
+    public string? InitialValue => DefaultValue ?? Choices?.FirstOrDefault();
+
     public const int MinChoices = 2;
     public const int MaxChoices = 100;
 

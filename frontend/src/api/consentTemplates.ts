@@ -66,6 +66,8 @@ export interface TemplateBlock {
   printWhenEmpty?: string
   /** Trường chữ chọn trong danh sách (quyết định 172): giá trị đầu là mặc định, các giá trị sau chọn ở "Khác". */
   choices?: string[]
+  /** Trường chữ gõ tự do: giá trị điền sẵn, vẫn sửa được (quyết định 174). */
+  defaultValue?: string
   /**
    * `inline`: các lựa chọn trên một dòng; `ordered`: danh sách đánh số; `row` (câu hỏi chọn một, 2–4 lựa chọn): PDF in thành
    * một hàng của bảng kẻ ô (bảng Có/Không của bản giấy BM10), màn hình hiện lựa chọn trên một dòng.

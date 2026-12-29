@@ -26,7 +26,7 @@
 | 4. Dân tộc (ô Kinh / Khác, ghi rõ) | Tự điền từ hồ sơ, chưa có thì mặc định Kinh; *Khác* thì chọn trong danh sách (`choices`: 54 dân tộc và người nước ngoài) | Có |
 | 5. Quốc tịch (Việt Nam / Khác, ghi rõ) | Lựa chọn; "Khác" phải ghi rõ | Có |
 | 6. Tôn giáo (Phật giáo / Không / Thiên chúa giáo / Khác) | Lựa chọn; "Khác" phải ghi rõ | Có |
-| 7. Trình độ văn hóa | Trường chữ | Có |
+| 7. Trình độ văn hóa | Trường chữ, điền sẵn "12/12", sửa được (`defaultValue`) | Có |
 | 8. Số căn cước/mã số định danh cá nhân/số hộ chiếu | Hồ sơ người bệnh (quét QR căn cước) | Không |
 | 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền số thẻ trong hồ sơ; chưa có thì số CCCD | Không |
 | 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Có |

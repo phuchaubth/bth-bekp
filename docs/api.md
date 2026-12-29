@@ -381,7 +381,7 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 | Kiểu khối (`type`) | Ý nghĩa | Thuộc tính riêng |
 |---|---|---|
 | `paragraph`, `list` | Đoạn văn, danh sách cố định (không nhập liệu) | `text`; `items`, `layout: "ordered"` |
-| `text` | Ô chữ | `maxLength` (1–4.000), `pattern` + `patternMessage`, `warnPattern` + `warnMessage`, `printWhenEmpty`, `choices`, `prefill` |
+| `text` | Ô chữ | `maxLength` (1–4.000), `pattern` + `patternMessage`, `warnPattern` + `warnMessage`, `printWhenEmpty`, `choices`, `defaultValue`, `prefill` |
 | `date`, `datetime` | Ngày (`yyyy-MM-dd`), ngày giờ (`yyyy-MM-ddTHH:mm`, giờ Việt Nam) | |
 | `choice` | Chọn một | `options` (`value`, `label`, `score` nếu là câu hỏi tính điểm), `layout: "inline"`. Tự chọn theo giá trị số của trường đứng trước: `valueFrom` (trường văn bản hoặc `computed`) và mỗi lựa chọn có `min` (≥) và/hoặc `max` (<); khi trường nguồn có giá trị, máy chủ chọn theo khoảng và bỏ qua lựa chọn gửi lên, chưa có giá trị thì chọn tay |
 | `multiChoice` | Chọn nhiều | `options`, `minItems`, `maxItems`, `requireAll` (phải chọn đủ mọi mục) |
@@ -395,6 +395,7 @@ Mỗi mẫu có nhiều **phiên bản**: `Draft` (nháp, sửa được) → `P
 - `prefill`: tự điền khi lập phiếu từ `patient.healthInsuranceNumber`, `patient.phoneNumber`, `patient.patientCode`, `patient.permanentAddress`, `patient.currentAddress` (chưa có thì dùng địa chỉ thường trú), `patient.declaredCurrentAddress` (chưa có thì để trống), `patient.healthInsuranceOrCitizenId` (số thẻ BHYT, chưa có thì số CCCD), `patient.ethnicity`, `patient.occupation`.
 - **Cảnh báo và in thay (quyết định 171):** `warnPattern` + `warnMessage`: giá trị đã nhập không khớp thì màn hình chỉ cảnh báo, máy chủ không chặn. `printWhenEmpty`: khóa của một ô `text` đứng trước; ô này để trống thì PDF in giá trị của ô đó, dữ liệu phiếu vẫn để trống.
 - **Chọn trong danh sách (quyết định 172):** ô `text` có `choices` (2–100 giá trị khác nhau): giá trị đầu là mặc định khi lập phiếu, các giá trị sau chọn ở *Khác*. Giá trị từ hồ sơ khớp danh sách (bỏ qua hoa thường, dấu cách, gạch nối) thì ghi theo danh sách; ngoài danh sách vẫn giữ, máy chủ không chặn.
+- **Giá trị điền sẵn (quyết định 174):** ô `text` không có `choices` dùng `defaultValue`: điền khi lập phiếu nếu hồ sơ và phiếu kế thừa chưa có, người dùng sửa được.
 - **Tùy chọn in PDF** (quyết định 28, 29, 33, 43, không bắt buộc; màn hình nhập liệu không đổi, trừ chỗ ghi rõ):
   - `hideDepartment: true` (gốc định nghĩa): không in dòng "Khoa/phòng: …" dưới tên bệnh viện, cho mẫu mà bản giấy không có dòng này (`TTNB-NGOAITRU`, `TUVAN-CONGTT`).
   - `bilingual: true` (gốc định nghĩa): phần hệ thống in kèm tiếng Anh: mục "I. Thông tin người bệnh" ("Họ và tên (Full name)", "Mã người bệnh (Patient ID)"…, xếp lại để số không bị xuống dòng), dòng ngày tháng ("ngày (day) … tháng (month) … năm (year) …") và ghi chú dưới tên ô ký ("(Signature and full name)").

@@ -297,3 +297,60 @@ describe('Kiosk – nút trả lời ngay dưới câu hỏi (quyết định 17
     })
   })
 })
+
+describe('Kiosk – giá trị điền sẵn (quyết định 174)', () => {
+  const education: KioskTemplate = {
+    ...template,
+    definition: {
+      title: 'Phiếu (giả lập)',
+      signatures: { decision: 'none' },
+      sections: [{ blocks: [{ type: 'text', key: 'education', label: 'Trình độ văn hóa', required: true, defaultValue: '12/12' }] }],
+    },
+  }
+
+  function Education({ onNext }: { onNext: (value: unknown) => void }) {
+    const [answers, setAnswers] = useState<Record<string, Record<string, unknown>>>({})
+    return (
+      <QuestionScreen
+        templates={[education]}
+        questions={kioskQuestions([education], new Set(), answers)}
+        index={0}
+        answers={answers}
+        decisions={{}}
+        prefilled={new Set()}
+        onAnswer={(_, key, value) => setAnswers({ 't-1': { [key]: value } })}
+        onDecision={vi.fn()}
+        onNext={() => onNext(answers['t-1']?.education)}
+        onBack={vi.fn()}
+      />
+    )
+  }
+
+  it('hiện sẵn 12/12, bấm Tiếp tục là nhận', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Education onNext={onNext} />)
+
+    expect(screen.getByRole('textbox')).toHaveValue('12/12')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith('12/12'))
+    expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('sửa được; xóa hết thì để trống và báo thiếu, không tự điền lại', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Education onNext={onNext} />)
+
+    const input = screen.getByRole('textbox')
+    await user.clear(input)
+    expect(input).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onNext).not.toHaveBeenCalled()
+
+    await user.type(input, '9/12')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith('9/12'))
+  })
+})

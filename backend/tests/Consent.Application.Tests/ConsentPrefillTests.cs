@@ -41,6 +41,13 @@ public class ConsentPrefillTests
         Assert.Equal(expected, (await NewForm(null, null, onRecord))["ethnicity"]!.GetValue<string>());
     }
 
+    /// <summary>Quyết định 174: trình độ văn hóa điền sẵn 12/12.</summary>
+    [Fact]
+    public async Task EducationLevel_DefaultsTo12Of12()
+    {
+        Assert.Equal("12/12", (await NewForm(null, null))["educationLevel"]!.GetValue<string>());
+    }
+
     private static async Task<JsonObject> NewForm(string? insurance, string? currentAddress, string? ethnicity = "Kinh")
     {
         var s = ConsentScenario.Create();

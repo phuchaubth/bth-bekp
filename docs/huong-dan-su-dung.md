@@ -776,7 +776,7 @@ English để người bệnh nước ngoài đọc và trả lời bằng tiế
 không tự đổi sang tiếng Anh nữa. PDF luôn in **cả hai bản**: tiếng Việt rồi tiếng Anh. Chỉ bắt buộc **địa chỉ thường trú**;
 *Chỗ ở hiện nay* để trống thì bản in tự lấy địa chỉ thường trú, có khai thì in đúng địa chỉ đã khai. *Mã thẻ BHYT* tự điền số thẻ
 trong hồ sơ, chưa có thì lấy số CCCD; số không đủ 12 ký tự thì màn hình cảnh báo nhưng vẫn lưu được.
-**Dân tộc** (quyết định 172) chọn sẵn *Kinh*; bấm *Khác* thì chọn trong danh sách, gõ vài chữ để tìm. Kiosk cũng vậy. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
+**Dân tộc** (quyết định 172) chọn sẵn *Kinh*; bấm *Khác* thì chọn trong danh sách, gõ vài chữ để tìm. **Trình độ văn hóa** (quyết định 174) điền sẵn *12/12*, sửa được. Kiosk cũng vậy. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
 "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Khám Bảo hiểm y tế, Khám theo
 yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không sử dụng thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
 bấm được. Lựa chọn in lên PDF.

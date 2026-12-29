@@ -200,7 +200,9 @@ export function QuestionScreen({
   const templateQuestions = questions.filter((q) => q.template.id === question.template.id)
   const position = templateQuestions.findIndex((q) => questionKey(q) === key) + 1
   const values = answers[question.template.id] ?? {}
-  const value = question.kind === 'field' ? values[question.block.key!] : decisions[question.template.id]
+  const saved = question.kind === 'field' ? values[question.block.key!] : decisions[question.template.id]
+  // Quyết định 174: chưa trả lời thì hiện sẵn giá trị mặc định của mẫu (ví dụ trình độ văn hóa 12/12); xóa hết thì để trống.
+  const value = saved === undefined && question.kind === 'field' ? (question.block.defaultValue ?? undefined) : saved
 
   // Trường chọn trong danh sách (quyết định 172): giá trị đầu chọn sẵn, "Khác" mở danh sách các giá trị còn lại.
   const picks = question.kind === 'field' && question.block.type === 'text' && question.block.choices?.length ? question.block.choices : null
@@ -213,14 +215,16 @@ export function QuestionScreen({
     if (picks) {
       // Quyết định 172: chưa đụng tới câu này thì lấy giá trị mặc định đang được chọn sẵn (ví dụ dân tộc Kinh).
       answer = picked
-      if (answer !== value) {
+      if (answer !== saved) {
         set(answer)
       }
     } else if (device && question.kind === 'field' && question.block.type === 'text' && typeof value === 'string') {
       answer = finishedText(question.block, value)
-      if (answer !== value) {
+      if (answer !== saved) {
         set(answer)
       }
+    } else if (value !== saved) {
+      set(value)
     }
     // Ngày gõ chưa đủ (thiếu năm, năm 2 chữ số "01/03/85"): báo rõ, không coi như bỏ trống (câu không bắt buộc sẽ mất ngày đã gõ).
     const partialDate =
@@ -240,7 +244,7 @@ export function QuestionScreen({
       setError(problem)
       return
     }
-    if (answer !== value) {
+    if (answer !== saved) {
       // Câu vừa chuẩn hóa có thể làm hiện câu sau (điều kiện theo câu này): sang câu sau khi danh sách câu hỏi đã tính lại.
       setNormalized((n) => n + 1)
       return
