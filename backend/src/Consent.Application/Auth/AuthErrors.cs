@@ -24,6 +24,18 @@ public static class AuthErrors
     public static Error WrongCurrentPassword { get; } =
         Error.ValidationField("currentPassword", "Mật khẩu hiện tại không đúng.");
 
+    /// <summary>
+    /// Đăng nhập sai nhiều lần (quyết định 175): trình duyệt giải <paramref name="challenge"/> rồi tự gửi lại. Câu này chỉ hiện khi
+    /// trình duyệt không giải được (ví dụ trang mở từ trước khi cập nhật).
+    /// </summary>
+    public static Error ChallengeRequired(LoginChallenge challenge) =>
+        Error.Unauthorized(
+            "auth.challenge_required",
+            "Đăng nhập sai nhiều lần, máy cần được kiểm tra thêm. Vui lòng tải lại trang rồi đăng nhập lại.") with
+        {
+            Metadata = new Dictionary<string, object?> { ["challenge"] = challenge },
+        };
+
     public static Error LockedOut(TimeSpan remaining)
     {
         var minutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));

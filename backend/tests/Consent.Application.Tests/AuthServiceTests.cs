@@ -11,6 +11,9 @@ public sealed class AuthServiceTests
 {
     private const string Password = AppTestContext.DefaultPassword;
 
+    /// <summary>Tắt kiểm tra ngầm (quyết định 175, có test riêng ở <see cref="LoginGuardTests"/>) để thử riêng việc khóa tài khoản.</summary>
+    private static AuthOptions WithoutChallenge => new() { ChallengeAfterFailures = 0 };
+
     [Fact]
     public async Task Login_WithValidCredentials_ReturnsSession_StoresHashedRefreshToken_AndAudits()
     {
@@ -52,7 +55,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task FiveWrongPasswords_LockAccount_AndCorrectPasswordIsThenRejected()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(WithoutChallenge);
         var user = ctx.AddUser("tiepdon");
         var service = ctx.CreateAuthService();
 
@@ -74,7 +77,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task Login_AfterLockoutExpires_Succeeds()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(WithoutChallenge);
         ctx.AddUser("tiepdon");
         var service = ctx.CreateAuthService();
         for (var i = 0; i < 5; i++)

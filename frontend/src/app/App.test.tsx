@@ -70,6 +70,46 @@ describe('Đăng nhập và phiên làm việc', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Tài khoản tạm khóa do đăng nhập sai nhiều lần')
   })
 
+  it('sai nhiều lần: tự giải bài tính của máy chủ rồi gửi lại, người dùng không phải làm gì (quyết định 175)', async () => {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('muoi.1.742')))
+    const hash = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')
+    const challenge = { salt: 'muoi.1.', hash, signature: 'chu-ky', maxNumber: 1000 }
+    const { calls } = mockApi({
+      ...baseRoutes(anonymous),
+      'POST /api/v1/auth/login': (call) =>
+        (call.body as { proof?: unknown }).proof
+          ? session()
+          : problem(401, 'Đăng nhập sai nhiều lần, máy cần được kiểm tra thêm.', { code: 'auth.challenge_required', challenge }),
+    })
+    renderApp('/')
+
+    await fillLogin('bacsi.demo', 'Mat-Khau-2026!')
+
+    expect(await screen.findByText('Xin chào Bác sĩ Demo – Khoa Nội tổng hợp.')).toBeInTheDocument()
+    const logins = calls.filter((c) => c.path === '/api/v1/auth/login')
+    expect(logins).toHaveLength(2)
+    expect(logins[1].body).toEqual({
+      userName: 'bacsi.demo',
+      password: 'Mat-Khau-2026!',
+      proof: { salt: 'muoi.1.', hash, signature: 'chu-ky', number: 742 },
+    })
+  })
+
+  it('bài tính không giải được: báo lỗi, không gửi lặp', async () => {
+    const challenge = { salt: 'muoi.1.', hash: 'khong-co', signature: 'chu-ky', maxNumber: 10 }
+    const { calls } = mockApi({
+      ...baseRoutes(anonymous),
+      'POST /api/v1/auth/login': () =>
+        problem(401, 'Đăng nhập sai nhiều lần, máy cần được kiểm tra thêm.', { code: 'auth.challenge_required', challenge }),
+    })
+    renderApp('/dang-nhap')
+
+    await fillLogin('bacsi.demo', 'sai')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('máy cần được kiểm tra thêm')
+    expect(calls.filter((c) => c.path === '/api/v1/auth/login')).toHaveLength(1)
+  })
+
   it('kiểm tra bắt buộc nhập trước khi gửi', async () => {
     const { calls } = mockApi(baseRoutes(anonymous))
     renderApp('/dang-nhap')

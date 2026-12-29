@@ -68,6 +68,7 @@ Trạng thái của phiếu:
 Lưu ý:
 
 - Nhập sai mật khẩu 5 lần thì tài khoản bị tạm khóa (mặc định 15 phút). Chờ hết thời gian, hoặc nhờ quản trị hệ thống mở khóa.
+- Sau 3 lần sai, lần đăng nhập kế tiếp có thể chậm thêm một hai giây: máy tự kiểm tra để chống đăng nhập hàng loạt (quyết định 175), không phải gõ thêm gì. Nếu phần mềm báo **tải lại trang** thì tải lại rồi đăng nhập lại.
 - Quên mật khẩu: liên hệ bộ phận CNTT để được đặt lại mật khẩu tạm.
 - Khi phiên đăng nhập hết hạn, phần mềm đưa bạn về trang đăng nhập. Đăng nhập lại, phần mềm mở lại đúng trang bạn đang làm.
 - Khung vàng **Đang ở ngoài mạng của bệnh viện** (quyết định 80): bệnh viện đã giới hạn, tài khoản của bạn chỉ dùng được trên máy tính, điện thoại kết nối mạng của bệnh viện (kể cả Wi-Fi nội bộ). Điện thoại đang dùng 4G thì chuyển sang Wi-Fi của bệnh viện. Đang dùng mà mang máy ra ngoài thì phần mềm đóng phiên, về trang đăng nhập; vào lại mạng bệnh viện, đăng nhập lại là làm tiếp đúng trang đang mở. Cần dùng từ ngoài bệnh viện: gửi yêu cầu dùng từ ngoài ngay trên trang đăng nhập, hoặc đề nghị quản trị gán vai trò **Truy cập từ ngoài bệnh viện** (mục 1.10).

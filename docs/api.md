@@ -56,6 +56,7 @@ Ví dụ lỗi kiểm tra dữ liệu:
 - Mỗi lần làm mới, refresh token cũ bị thu hồi và cookie nhận token mới (**xoay vòng**). Dùng lại token đã bị thay thế (ngoài 30 giây ân hạn cho trường hợp hai tab cùng làm mới) bị coi là token bị lộ: **toàn bộ phiên của thiết bị đó bị thu hồi** và ghi nhật ký `Auth.RefreshTokenReuseDetected`.
 - Endpoint dùng cookie (`refresh`, `logout`) bắt buộc header `X-Requested-With` (chống CSRF).
 - Đăng nhập sai **5 lần liên tiếp** → tài khoản tạm khóa **15 phút**.
+- **Kiểm tra ngầm khi sai nhiều lần (quyết định 175):** trong 15 phút, sai từ **3 lần** với một tên đăng nhập (kể cả tên không tồn tại) hoặc **10 lần** từ một địa chỉ máy thì `login` trả `401 auth.challenge_required` kèm `challenge: { salt, hash, signature, maxNumber }`, chưa kiểm tra mật khẩu, không tính là lần sai. Client tìm số nguyên `number` từ 0 đến `maxNumber` sao cho SHA-256(`salt` + `number`) dạng hex chữ thường bằng `hash`, rồi gửi lại `login` thêm `proof: { salt, hash, signature, number }`. Mỗi bài dùng một lần, hạn 5 phút. Số lần sai giữ trong bộ nhớ của API (khởi động lại là xóa).
 - Tài khoản mới hoặc vừa được đặt lại mật khẩu (`mustChangePassword: true`) nhận access token **không có quyền nào** cho tới khi đổi mật khẩu.
 - **Đang bảo trì** (quyết định 53, mục 8a): `login` đúng mật khẩu và `refresh` của tài khoản không có quyền `system.maintenance` trả `503 system.maintenance`; `refresh` bị từ chối vì bảo trì **không** thu hồi, không xoay vòng refresh token và không xóa cookie (tắt bảo trì là làm mới phiên được). Sai mật khẩu vẫn trả `401` như thường.
 - **Giới hạn truy cập theo mạng** (quyết định 80, mục 6f): khi quản trị bật, địa chỉ máy gửi yêu cầu (sau `X-Forwarded-For` của reverse proxy tin cậy) ngoài các dải mạng của bệnh viện và tài khoản không có quyền `access.remote` thì:
@@ -114,6 +115,7 @@ Ví dụ lỗi kiểm tra dữ liệu:
 |---|---|
 | `auth.invalid_credentials` | Sai tên đăng nhập hoặc mật khẩu (cùng một thông báo cho cả hai trường hợp) |
 | `auth.locked_out` | Tài khoản đang tạm khóa do đăng nhập sai nhiều lần (thông báo kèm số phút còn lại) |
+| `auth.challenge_required` | Sai nhiều lần: phải kèm lời giải bài tính trong `challenge` (quyết định 175) |
 | `auth.inactive` | Tài khoản đã ngưng sử dụng (chỉ báo khi mật khẩu đúng). Tài khoản đã xóa báo `auth.invalid_credentials` |
 | `auth.refresh_invalid` | Refresh token không có, hết hạn, đã thu hồi hoặc bị phát hiện dùng lại |
 | `auth.refresh_superseded` | Refresh token vừa được thay ở yêu cầu khác (ví dụ tab khác); client có thể thử lại sau giây lát |

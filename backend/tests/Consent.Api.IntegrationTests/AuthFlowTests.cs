@@ -61,13 +61,17 @@ public sealed class AuthFlowTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task FiveWrongPasswords_LockAccount_CorrectPasswordRejected_AndLockoutAudited()
     {
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 3; i++)
         {
             Assert.Equal("auth.invalid_credentials", (await _client.LoginAsync("tiepdon.demo", "Sai-Mat-Khau-1")).Code);
         }
 
-        var fifth = await _client.LoginAsync("tiepdon.demo", "Sai-Mat-Khau-1");
-        var correct = await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword);
+        // Quyết định 175: từ lần thứ tư, thiếu lời giải thì mật khẩu không được kiểm tra (đúng hay sai cũng cùng một câu).
+        Assert.Equal("auth.challenge_required", (await _client.LoginAsync("tiepdon.demo", TestSettings.DemoPassword)).Code);
+
+        Assert.Equal("auth.invalid_credentials", (await _client.LoginSolvingChallengeAsync("tiepdon.demo", "Sai-Mat-Khau-1")).Code);
+        var fifth = await _client.LoginSolvingChallengeAsync("tiepdon.demo", "Sai-Mat-Khau-1");
+        var correct = await _client.LoginSolvingChallengeAsync("tiepdon.demo", TestSettings.DemoPassword);
 
         Assert.Equal("auth.locked_out", fifth.Code);
         Assert.Equal(HttpStatusCode.Unauthorized, correct.Status);

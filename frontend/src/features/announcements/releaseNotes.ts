@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 175,
+    icon: '🛡️',
+    title: 'Đăng nhập: chống gửi đăng nhập hàng loạt',
+    items: ['Sai mật khẩu nhiều lần thì máy tự kiểm tra thêm một hai giây trước khi đăng nhập, không phải gõ mã.'],
+  },
+  {
     id: 174,
     icon: '🎓',
     title: 'Phiếu đăng ký khám bệnh: trình độ văn hóa điền sẵn 12/12',

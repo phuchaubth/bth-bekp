@@ -242,7 +242,7 @@ public sealed class NetworkAccessServiceTests
     [Fact]
     public async Task Login_FromOutside_WithoutRemoteAccess_IsRefused_WithoutCheckingThePasswordOrCountingFailures()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(new AuthOptions { ChallengeAfterFailures = 0 });
         Restrict(ctx);
         var doctor = ctx.AddUser("bacsi");
         var deleted = ctx.AddUser("daxoa");
@@ -278,7 +278,7 @@ public sealed class NetworkAccessServiceTests
     [Fact]
     public async Task Login_FromOutside_WithRemoteAccess_Works_AndWrongPasswordsStillLockTheAccount()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(new AuthOptions { ChallengeAfterFailures = 0 });
         Restrict(ctx);
         var leader = ctx.AddUser("lanhdao", SystemRoles.DepartmentHead);
         leader.SetRoles([ctx.RoleByCode(SystemRoles.DepartmentHead).Id, ctx.RoleByCode(SystemRoles.RemoteAccess).Id]);

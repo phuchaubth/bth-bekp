@@ -570,6 +570,7 @@ sequenceDiagram
 | `Jwt:AccessTokenMinutes` | `Jwt__AccessTokenMinutes` | Mặc định 15 (1–60) |
 | `Jwt:SigningTokenMinutes` | `Jwt__SigningTokenMinutes` | Thời hạn token phiên ký trên máy tính bảng. Mặc định 30 (5–120) |
 | `Auth:MaxFailedAttempts`, `Auth:LockoutMinutes` | `Auth__…` | Mặc định 5 lần, 15 phút |
+| `Auth:ChallengeAfterFailures`, `Auth:ChallengeAfterFailuresPerAddress` | `Auth__…` | Mặc định 3 lần theo tên đăng nhập, 10 lần theo địa chỉ máy (quyết định 175); giá trị đầu bằng 0 là tắt kiểm tra ngầm |
 | `Auth:RefreshTokenLifetimeHours`, `Auth:RefreshReuseGraceSeconds` | `Auth__…` | Mặc định 12 giờ, 30 giây |
 | `RateLimiting:AuthPermitLimit`, `RefreshPermitLimit`, `ExportPermitLimit`, `RemoteSigningPermitLimit`, `ChatPermitLimit`, `WindowSeconds` | `RateLimiting__…` | Mặc định 10, 30 lần / 60 giây / IP; xuất dữ liệu 10 lần / 60 giây / người dùng; mở mã QR ký trên điện thoại (không đăng nhập) 30 lần / 60 giây / IP; gửi tin Trao đổi nội bộ 60 tin / 60 giây / người dùng |
 | `ReverseProxy:TrustAllProxies` | `ReverseProxy__TrustAllProxies` | Mặc định `false`. Chỉ bật khi API không mở cổng ra ngoài và chỉ nhận yêu cầu từ reverse proxy (để lấy đúng IP người dùng) |

@@ -30,7 +30,8 @@ public sealed class AuthService(
     IValidator<LoginRequest> loginValidator,
     IValidator<ChangePasswordRequest> changePasswordValidator,
     MaintenanceService maintenance,
-    NetworkAccessService network)
+    NetworkAccessService network,
+    LoginGuard guard)
 {
     /// <summary>Đang bảo trì (quyết định 53): đúng mật khẩu nhưng tài khoản không có quyền bảo trì.</summary>
     public const string MaintenanceLoginMessage =
@@ -56,6 +57,30 @@ public sealed class AuthService(
 
         var now = clock.UtcNow;
         var userName = User.NormalizeUserName(request.UserName);
+
+        // Quyết định 175: sai nhiều lần thì phải kèm lời giải bài tính; chưa có thì dừng ở đây, không đụng CSDL, không kiểm tra mật khẩu.
+        if (guard.IsRequired(userName, requestContext.IpAddress, now) && !guard.TryAccept(request.Proof, now))
+        {
+            return Result<AuthSession>.Failure(AuthErrors.ChallengeRequired(guard.CreateChallenge(now)));
+        }
+
+        var result = await CheckPasswordAsync(request, userName, now, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess)
+        {
+            guard.Succeeded(userName);
+        }
+        else if (result.Error != AuthErrors.Inactive && result.Error!.Type != ErrorType.Unavailable)
+        {
+            // Ngưng sử dụng và đang bảo trì chỉ báo khi đã đúng mật khẩu: không tính là lần sai.
+            guard.Failed(userName, requestContext.IpAddress, now);
+        }
+
+        return result;
+    }
+
+    private async Task<Result<AuthSession>> CheckPasswordAsync(
+        LoginRequest request, string userName, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var user = await users.GetByUserNameAsync(userName, cancellationToken).ConfigureAwait(false);
 
         // Giới hạn truy cập theo mạng (quyết định 80): từ ngoài mạng bệnh viện chỉ tài khoản được dùng từ ngoài mới đăng nhập. Tài khoản

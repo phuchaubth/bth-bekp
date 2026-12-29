@@ -130,7 +130,11 @@ internal sealed class AppTestContext
         new LoginRequestValidator(),
         new ChangePasswordRequestValidator(),
         CreateMaintenanceService(),
-        CreateNetworkAccessService());
+        CreateNetworkAccessService(),
+        LoginGuard);
+
+    /// <summary>Bộ đếm lần đăng nhập sai (quyết định 175) như singleton của ứng dụng.</summary>
+    public LoginGuard LoginGuard => field ??= new(Microsoft.Extensions.Options.Options.Create(Options));
 
     /// <summary>Yêu cầu đang xử lý dùng chung cho đăng nhập và truy cập theo mạng: đổi địa chỉ máy để giả lập trong/ngoài bệnh viện.</summary>
     public FakeRequestContext Request { get; } = new();

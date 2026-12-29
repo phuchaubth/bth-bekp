@@ -1,6 +1,7 @@
 namespace Consent.Application.Auth;
 
-public sealed record LoginRequest(string UserName, string Password);
+/// <summary><paramref name="Proof"/>: lời giải bài tính, chỉ cần khi máy chủ trả <c>auth.challenge_required</c> (quyết định 175).</summary>
+public sealed record LoginRequest(string UserName, string Password, LoginProof? Proof = null);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 

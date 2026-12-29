@@ -1,4 +1,5 @@
 import { apiRequest } from './http'
+import { challengeOf, solveLoginChallenge, type LoginProof } from './loginChallenge'
 
 export interface RoleRef {
   id: string
@@ -40,8 +41,19 @@ export interface AuthResponse {
 }
 
 export const authApi = {
-  login: (userName: string, password: string) =>
-    apiRequest<AuthResponse>('/api/v1/auth/login', { method: 'POST', body: { userName, password }, auth: false }),
+  login: async (userName: string, password: string) => {
+    const send = (proof?: LoginProof) =>
+      apiRequest<AuthResponse>('/api/v1/auth/login', { method: 'POST', body: { userName, password, proof }, auth: false })
+    try {
+      return await send()
+    } catch (error) {
+      // Quyết định 175: sai nhiều lần thì máy chủ giao bài tính; giải rồi gửi lại một lần, người dùng không phải làm gì.
+      const challenge = challengeOf(error)
+      const proof = challenge && (await solveLoginChallenge(challenge))
+      if (!proof) throw error
+      return send(proof)
+    }
+  },
   refresh: () => apiRequest<AuthResponse>('/api/v1/auth/refresh', { method: 'POST', auth: false }),
   logout: () => apiRequest<void>('/api/v1/auth/logout', { method: 'POST', auth: false }),
   changePassword: (currentPassword: string, newPassword: string) =>

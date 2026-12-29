@@ -32,6 +32,7 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddScoped<AuthService>();
+        services.AddSingleton<LoginGuard>();
         services.AddScoped<SignatureSpecimenService>();
         services.AddScoped<Users.AvatarService>();
         services.AddScoped<DepartmentService>();
