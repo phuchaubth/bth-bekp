@@ -147,6 +147,8 @@ public sealed class ConsentSigningServiceTests
             ["ethnicity"] = "Kinh",
             ["nationality"] = "vietnam",
             ["religion"] = "none",
+            ["educationLevel"] = "12/12",
+            ["occupation"] = "Nhân viên văn phòng",
             ["permanentAddress"] = "Số 9 Đường Thử Nghiệm",
             ["contactPhone"] = "0900000125",
             ["examType"] = "insurance",
@@ -157,7 +159,7 @@ public sealed class ConsentSigningServiceTests
         var missing = await PatientSigns(s, form.Id, decision: null);
         var unknown = await PatientSigns(s, form.Id, decision: null, choices: new Dictionary<string, string> { ["examType"] = "vip" });
         var signed = await PatientSigns(
-            s, form.Id, decision: null, choices: new Dictionary<string, string> { ["examType"] = "onDemand", ["ethnicity"] = "Hoa" });
+            s, form.Id, decision: null, choices: new Dictionary<string, string> { ["examType"] = "onDemandNoInsurance", ["ethnicity"] = "Hoa" });
         await s.Service.GetPdfAsync(form.Id, CancellationToken.None);
 
         Assert.Equal("consent_forms.signer_choice_required", missing.Error!.Code);
@@ -165,7 +167,7 @@ public sealed class ConsentSigningServiceTests
         Assert.True(unknown.Error!.FieldErrors!.ContainsKey("examType"));
         Assert.True(signed.IsSuccess, signed.Error?.Message);
         var data = s.Ctx.Pdf.Last!.Data;
-        Assert.Equal("onDemand", data["examType"]!.GetValue<string>());
+        Assert.Equal("onDemandNoInsurance", data["examType"]!.GetValue<string>());
         // Chỉ nhận câu người ký chọn; nội dung nhân viên đã trình ký giữ nguyên.
         Assert.Equal("Kinh", data["ethnicity"]!.GetValue<string>());
     }

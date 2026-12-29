@@ -775,9 +775,9 @@ English để người bệnh nước ngoài đọc và trả lời bằng tiế
 đổi ngôn ngữ. **Ngôn ngữ theo quốc tịch (quyết định 107):** chọn quốc tịch *Other, specify* thì phiếu tự chuyển sang tiếng
 Anh, chọn *Việt Nam* thì về tiếng Việt (vẫn đổi tay được để đọc). Trên màn hình, hai lựa chọn này luôn ghi bằng ngôn ngữ
 của nó, ở cả tiếng Việt và tiếng Anh, để người nước ngoài nhận ra ngay; PDF vẫn in như mẫu (quyết định 112); PDF chỉ in **một bản**: quốc tịch Việt Nam in bản tiếng Việt, quốc
-tịch khác in bản tiếng Anh. Chưa chọn quốc tịch (xem trước mẫu) thì PDF in cả hai bản. Trường có dấu **(\*)** là bắt buộc nhập. Câu
-"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Bảo hiểm y tế hoặc Khám theo
-yêu cầu); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
+tịch khác in bản tiếng Anh. Chưa chọn quốc tịch (xem trước mẫu) thì PDF in cả hai bản. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
+"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Khám Bảo hiểm y tế, Khám theo
+yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không sử dụng thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
 bấm được. Lựa chọn in lên PDF.
 Thông tin hành chính (họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú) lấy từ hồ sơ: quét QR căn cước khi
 tiếp nhận để điền đúng. Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.

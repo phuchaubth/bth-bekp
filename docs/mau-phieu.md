@@ -16,6 +16,8 @@
 - **Chọn ngôn ngữ:** khi lập phiếu (máy tính, kiosk, xem phiếu khi ký) chọn *Tiếng Việt* hoặc *English*; chỉ đổi chữ hiển
   thị, câu trả lời giữ nguyên. **PDF luôn có cả hai bản**: bản tiếng Việt (trang đầu) rồi bản tiếng Anh (sang trang mới), cùng
   dữ liệu và chữ ký.
+- **Bản giấy mới (quyết định 170, 29/12/2026):** bảng và phần II dưới đây đã theo bản này. Bản tiếng Anh theo
+  bản tiếng Anh bệnh viện gửi cùng ngày.
 - **Phần I. Đăng ký thông tin** (17 dòng đánh số như bản giấy):
 
 | Dòng | Lấy từ | Bắt buộc (*) |
@@ -24,20 +26,21 @@
 | 4. Dân tộc (ô Kinh / Khác, ghi rõ) | Trường chữ, tự điền từ hồ sơ | Có |
 | 5. Quốc tịch (Việt Nam / Khác, ghi rõ) | Lựa chọn; "Khác" phải ghi rõ | Có |
 | 6. Tôn giáo (Phật giáo / Không / Thiên chúa giáo / Khác) | Lựa chọn; "Khác" phải ghi rõ | Có |
-| 7. Trình độ văn hóa | Trường chữ | Không |
+| 7. Trình độ văn hóa | Trường chữ | Có |
 | 8. Số căn cước/mã số định danh cá nhân/số hộ chiếu | Hồ sơ người bệnh (quét QR căn cước) | Không |
 | 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền từ hồ sơ | Không |
-| 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Không |
+| 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Có |
 | 11. Địa chỉ thường trú | Trường chữ, tự điền từ hồ sơ (địa chỉ trên căn cước) | Có |
 | 12. Chỗ ở hiện nay | Trường chữ, tự điền từ hồ sơ | Không |
 | 13. Số điện thoại liên lạc | Trường chữ, tự điền từ hồ sơ | Có |
 | 14–16. Người nhà (họ tên, quan hệ, số điện thoại) | Trường chữ | Không |
 | 17. Có phải người liên hệ khẩn cấp không? (Không → họ tên, quan hệ, số điện thoại người liên hệ khẩn cấp) | Lựa chọn | Không |
 
-- **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (nội dung tư vấn BHYT và khám theo yêu cầu); 2. Cổng thông tin
+- **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (một câu xác nhận đã được tư vấn, ba chế độ khám); 2. Cổng thông tin
   chính thức của bệnh viện; lời cam kết.
 - **"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ"** (quyết định 105): **người ký chọn khi ký** (`signerChoice`),
-  bắt buộc: *Bảo hiểm y tế* hoặc *Khám theo yêu cầu*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
+  bắt buộc: *Khám Bảo hiểm y tế*, *Khám theo yêu cầu (có sử dụng thẻ BHYT)* hoặc *Khám theo yêu cầu (không sử dụng thẻ
+  BHYT)*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
   bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
 - **Ngôn ngữ theo quốc tịch (quyết định 107):** `languageBy` theo câu `nationality`: *Việt Nam* thì màn hình tiếng Việt và PDF

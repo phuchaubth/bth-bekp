@@ -33,6 +33,9 @@ export function SignerChoices({
       {blocks.map((block) => {
         const text = signerChoiceBlocks(shown).find((b) => b.key === block.key) ?? block
         const label = text.label ?? block.key!
+        const options = text.options ?? []
+        // Lựa chọn dài (quyết định 170) xếp dọc và xuống dòng được, không tràn màn hình điện thoại.
+        const long = options.some((option) => option.label.length > 24)
         return (
           <div key={block.key}>
             <Typography.Paragraph strong style={{ marginBottom: 8 }}>
@@ -48,10 +51,15 @@ export function SignerChoices({
               optionType="button"
               buttonStyle="solid"
               size="large"
+              vertical={long}
               disabled={disabled}
               value={values[block.key!]}
               onChange={(e) => onChange(block.key!, e.target.value as string)}
-              options={(text.options ?? []).map((option) => ({ value: option.value, label: <Bilingual text={option.label} /> }))}
+              options={options.map((option) => ({
+                value: option.value,
+                label: <Bilingual text={option.label} />,
+                style: long ? { height: 'auto', whiteSpace: 'normal', lineHeight: 1.4, paddingBlock: 9 } : undefined,
+              }))}
             />
           </div>
         )

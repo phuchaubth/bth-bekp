@@ -516,8 +516,8 @@ public sealed class HospitalTemplateTests
 
     /// <summary>
     /// Quyết định 104: các trường có dấu (*) của bản giấy QT-KNGT/BM03 lần 08 là bắt buộc (họ tên, giới tính, ngày sinh lấy từ
-    /// hồ sơ; dân tộc, quốc tịch, tôn giáo, địa chỉ thường trú, số điện thoại liên lạc là trường của phiếu); cùng chế độ khám
-    /// người khai chọn ở phần II.
+    /// hồ sơ; dân tộc, quốc tịch, tôn giáo, trình độ văn hóa, nghề nghiệp (quyết định 170), địa chỉ
+    /// thường trú, số điện thoại liên lạc là trường của phiếu); cùng chế độ khám người khai chọn ở phần II.
     /// </summary>
     [Fact]
     public void OutpatientRegistration_StarredFields_AreRequired_OthersAreOptional()
@@ -525,7 +525,7 @@ public sealed class HospitalTemplateTests
         var result = FormDataEvaluator.Evaluate(Definition("QT-KNGT-BM03"), new JsonObject());
 
         Assert.Equal(
-            ["contactPhone", "ethnicity", "examType", "nationality", "permanentAddress", "religion"],
+            ["contactPhone", "educationLevel", "ethnicity", "examType", "nationality", "occupation", "permanentAddress", "religion"],
             result.Errors.Keys.Order(StringComparer.Ordinal));
     }
 
@@ -583,13 +583,26 @@ public sealed class HospitalTemplateTests
         Assert.Equal("08", english.DocumentControl.IssueNo);
     }
 
+    /// <summary>Quyết định 170: bản giấy mới có ba chế độ khám.</summary>
+    [Fact]
+    public void OutpatientRegistration_HasThreeSchemes()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+
+        Assert.Equal(
+            ["Khám Bảo hiểm y tế", "Khám theo yêu cầu (có sử dụng thẻ BHYT)", "Khám theo yêu cầu (không sử dụng thẻ BHYT)"],
+            definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Label));
+    }
+
     private static JsonObject OutpatientRegistration() => new()
     {
         ["ethnicity"] = "Kinh",
+        ["educationLevel"] = "12/12",
+        ["occupation"] = "Nhân viên văn phòng",
         ["nationality"] = "vietnam",
         ["religion"] = "none",
         ["permanentAddress"] = "Số 9 Đường Thử Nghiệm, Phường Mẫu",
         ["contactPhone"] = "0900000125",
-        ["examType"] = "onDemand",
+        ["examType"] = "onDemandInsurance",
     };
 }

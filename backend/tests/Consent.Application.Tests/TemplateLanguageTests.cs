@@ -47,7 +47,7 @@ public sealed class TemplateLanguageTests
             [
                 english.Sections[0] with
                 {
-                    Blocks = [.. english.Sections[0].Blocks.Select(b => b.Key == "educationLevel" ? b with { Required = true } : b)],
+                    Blocks = [.. english.Sections[0].Blocks.Select(b => b.Key == "educationLevel" ? b with { Required = false } : b)],
                 },
                 english.Sections[1],
             ],

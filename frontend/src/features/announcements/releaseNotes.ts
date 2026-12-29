@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 170,
+    icon: '📋',
+    title: 'Phiếu đăng ký khám bệnh ngoại trú theo bản giấy mới',
+    items: [
+      'Người bệnh chọn một trong ba hình thức: khám BHYT, khám theo yêu cầu có dùng thẻ BHYT, khám theo yêu cầu không dùng thẻ BHYT.',
+      'Trình độ văn hóa và nghề nghiệp là mục bắt buộc.',
+      'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.',
+    ],
+  },
+  {
     id: 169,
     icon: '📝',
     title: 'Phiếu nhận định ban đầu: bớt mục phải nhập',

@@ -62,7 +62,7 @@
     [
       {
         "field": "educationLevel",
-        "label": "Trình độ văn hóa"
+        "label": "Trình độ văn hóa (*)"
       }
     ],
     [
@@ -80,7 +80,7 @@
     [
       {
         "field": "occupation",
-        "label": "Nghề nghiệp"
+        "label": "Nghề nghiệp (*)"
       }
     ],
     [
@@ -229,6 +229,7 @@
           "type": "text",
           "key": "educationLevel",
           "label": "Trình độ văn hóa",
+          "required": true,
           "maxLength": 100
         },
         {
@@ -242,6 +243,7 @@
           "type": "text",
           "key": "occupation",
           "label": "Nghề nghiệp",
+          "required": true,
           "maxLength": 100,
           "prefill": "patient.occupation"
         },
@@ -356,53 +358,29 @@
           "layout": "start"
         },
         {
-          "type": "paragraph",
-          "text": "Tôi xin xác nhận thông tin được tư vấn về chế độ thanh toán và quyền lợi khám chữa bệnh Bảo hiểm y tế tại Bệnh viện Truyền máu Huyết học như sau:"
-        },
-        {
-          "type": "paragraph",
-          "heading": true,
-          "text": "Trường hợp đăng ký khám chữa bệnh Bảo hiểm y tế:",
-          "layout": "start"
-        },
-        {
-          "type": "list",
-          "items": [
-            "Người bệnh được hưởng quyền lợi Bảo hiểm y tế theo mức hưởng và đơn giá khám chữa bệnh theo quy định về Bảo hiểm y tế.",
-            "Người bệnh cần thanh toán thêm chi phí cùng chi trả Bảo hiểm y tế và các khoản chi phí dịch vụ khám chữa bệnh, thuốc, vật tư y tế ngoài phạm vi thanh toán của Bảo hiểm y tế hoặc không đủ điều kiện thanh toán Bảo hiểm y tế theo quy định của Bộ Y tế hoặc các dịch vụ thực hiện do người bệnh/người nhà yêu cầu thực hiện thêm trong quá trình điều trị."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "heading": true,
-          "text": "Trường hợp đăng ký khám theo yêu cầu:",
-          "layout": "start"
-        },
-        {
-          "type": "list",
-          "items": [
-            "Người bệnh được hưởng quyền lợi Bảo hiểm y tế theo mức hưởng và đơn giá khám chữa bệnh theo quy định về Bảo hiểm y tế.",
-            "Người bệnh cần thanh toán thêm chi phí cùng chi trả Bảo hiểm y tế và chi phí chênh lệch dịch vụ tại bệnh viện (là khoảng chênh lệch chi phí khám chữa bệnh của Bệnh viện Truyền máu Huyết học so với đơn giá khám chữa bệnh do Bảo hiểm y tế quy định).",
-            "Các khoản chi phí dịch vụ khám chữa bệnh, thuốc, vật tư y tế ngoài phạm vi thanh toán của Bảo hiểm y tế hoặc không đủ điều kiện thanh toán Bảo hiểm y tế theo quy định của Bộ Y tế hoặc các dịch vụ thực hiện do người bệnh/người nhà yêu cầu thực hiện thêm trong quá trình điều trị sẽ không được thanh toán Bảo hiểm y tế."
-          ]
-        },
-        {
           "type": "choice",
           "key": "examType",
-          "label": "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ",
+          "label": "Tôi xác nhận đã được tư vấn các loại hình khám chữa bệnh và chế độ thanh toán chi phí tại Bệnh viện Truyền máu Huyết học. Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ",
           "required": true,
-          "layout": "inline",
           "options": [
             {
               "value": "insurance",
-              "label": "Bảo hiểm y tế"
+              "label": "Khám Bảo hiểm y tế"
             },
             {
-              "value": "onDemand",
-              "label": "Khám theo yêu cầu"
+              "value": "onDemandInsurance",
+              "label": "Khám theo yêu cầu (có sử dụng thẻ BHYT)"
+            },
+            {
+              "value": "onDemandNoInsurance",
+              "label": "Khám theo yêu cầu (không sử dụng thẻ BHYT)"
             }
           ],
           "signerChoice": true
+        },
+        {
+          "type": "paragraph",
+          "text": "(*): Phần bắt buộc khai thông tin"
         },
         {
           "type": "paragraph",
@@ -469,7 +447,7 @@
       [
         {
           "patient": "fullName",
-          "label": "Full name (*)"
+          "label": "Full Name (*)"
         }
       ],
       [
@@ -485,7 +463,7 @@
       [
         {
           "patient": "dateOfBirth",
-          "label": "Date of birth (*)"
+          "label": "Date of Birth (*)"
         }
       ],
       [
@@ -515,55 +493,55 @@
       [
         {
           "field": "educationLevel",
-          "label": "Education level"
+          "label": "Education Level (*)"
         }
       ],
       [
         {
           "patient": "citizenId",
-          "label": "Citizen ID/Personal identification number/Passport number"
+          "label": "Citizen ID/Personal Identification Number/Passport Number"
         }
       ],
       [
         {
           "field": "healthInsuranceNumber",
-          "label": "Health insurance card number"
+          "label": "Health Insurance Card Number"
         }
       ],
       [
         {
           "field": "occupation",
-          "label": "Occupation"
+          "label": "Occupation (*)"
         }
       ],
       [
         {
           "field": "permanentAddress",
-          "label": "Permanent address (*)"
+          "label": "Permanent Address (*)"
         }
       ],
       [
         {
           "field": "currentAddress",
-          "label": "Current address"
+          "label": "Current Address"
         }
       ],
       [
         {
           "field": "contactPhone",
-          "label": "Contact phone number (*)"
+          "label": "Contact Phone number (*)"
         }
       ],
       [
         {
           "field": "familyName",
-          "label": "Full name of family member"
+          "label": "Full Name of Family Member"
         }
       ],
       [
         {
           "field": "familyRelationship",
-          "label": "Relationship to patient"
+          "label": "Relationship to Patient"
         }
       ],
       [
@@ -580,14 +558,14 @@
       [
         {
           "field": "emergencyName",
-          "label": "Full name of emergency contact",
+          "label": "Full Name of Emergency Contact",
           "indent": true
         }
       ],
       [
         {
           "field": "emergencyRelationship",
-          "label": "Relationship to patient",
+          "label": "Relationship to Patient",
           "indent": true
         }
       ],
@@ -682,6 +660,7 @@
             "type": "text",
             "key": "educationLevel",
             "label": "Education level",
+            "required": true,
             "maxLength": 100
           },
           {
@@ -695,6 +674,7 @@
             "type": "text",
             "key": "occupation",
             "label": "Occupation",
+            "required": true,
             "maxLength": 100,
             "prefill": "patient.occupation"
           },
@@ -805,57 +785,33 @@
           {
             "type": "paragraph",
             "heading": true,
-            "text": "1. Selection of examination type",
+            "text": "1. Selection of Examination Type",
             "layout": "start"
-          },
-          {
-            "type": "paragraph",
-            "text": "I hereby acknowledge that I have received counseling regarding the payment policy and Health Insurance benefits for medical examination and treatment at the Blood Transfusion Hematology Hospital, as follows:"
-          },
-          {
-            "type": "paragraph",
-            "heading": true,
-            "text": "In case of Health Insurance registration:",
-            "layout": "start"
-          },
-          {
-            "type": "list",
-            "items": [
-              "The patient shall be entitled to Health Insurance benefits according to the applicable reimbursement level and medical service fee schedule stipulated under Health Insurance regulations.",
-              "Patients are required to pay the remaining Health Insurance co-payment and any expenses for medical services, drugs and medical supplies that are excluded from Health Insurance coverage, do not meet Health Insurance payment conditions under Ministry of Health regulations, or are performed upon the request of the patient or their family during treatment."
-            ]
-          },
-          {
-            "type": "paragraph",
-            "heading": true,
-            "text": "In case of On-Demand Examination registration:",
-            "layout": "start"
-          },
-          {
-            "type": "list",
-            "items": [
-              "The patient shall be entitled to Health Insurance benefits according to the applicable reimbursement level and medical service fee schedule stipulated under Health Insurance regulations.",
-              "The patient shall be responsible for payment of the applicable Health Insurance co-payment and any service fee differentials charged by the hospital (representing the difference between the medical service fees at the Blood Transfusion Hematology Hospital and the reimbursement rates established under Health Insurance regulations).",
-              "Expenses related to medical services, medications and medical supplies that are not included in the Health Insurance reimbursement list, are not eligible for reimbursement under regulations of the Ministry of Health, or arise from additional services requested by the patient or family members during the treatment process, shall not be covered by Health Insurance."
-            ]
           },
           {
             "type": "choice",
             "key": "examType",
-            "label": "I confirm that I have fully understood and choose the following medical care scheme",
+            "label": "I hereby confirm that I have been consulted on the types of medical examination and treatment services, as well as the payment policies at the Blood Transfusion Hematology Hospital (BTH). I have clearly understood the information and choose to receive medical care under the following scheme",
             "required": true,
-            "layout": "inline",
             "options": [
               {
                 "value": "insurance",
-                "label": "Health Insurance"
+                "label": "Health Insurance examination"
               },
               {
-                "value": "onDemand",
-                "label": "On-Demand Examination"
+                "value": "onDemandInsurance",
+                "label": "On-demand examination (with Health Insurance card)"
+              },
+              {
+                "value": "onDemandNoInsurance",
+                "label": "On-demand examination (without Health Insurance card)"
               }
             ],
             "signerChoice": true
+          },
+          {
+            "type": "paragraph",
+            "text": "(*): Required field"
           },
           {
             "type": "paragraph",
@@ -865,22 +821,22 @@
           },
           {
             "type": "paragraph",
-            "text": "The Blood Transfusion Hematology Hospital is currently deploying official information channels to serve patients and their family members:"
+            "text": "The Blood Transfusion Hematology Hospital (BTH) currently operates the following official information portals for patients and their relatives:"
           },
           {
             "type": "list",
             "items": [
-              "Hotlines for receiving information",
-              "Information and medical appointment registration channels"
+              "Hotline for receiving information/feedback",
+              "Information and medical appointment registration channel"
             ]
           },
           {
             "type": "paragraph",
-            "text": "I have been directly advised by medical staff regarding the official information channels above and have received a detailed information leaflet for future contact if needed."
+            "text": "I have been directly consulted by healthcare staff regarding the above portals and have received the detailed instruction leaflet for reference when needed."
           },
           {
             "type": "paragraph",
-            "text": "I, the undersigned, hereby certify that all information provided by me in this form is true and correct, and I confirm that I have been fully counseled and have voluntarily chosen the aforementioned medical examination and treatment scheme."
+            "text": "I, the undersigned, hereby certify that all information provided by me in this form is true and accurate, and I confirm that I have been fully consulted and have voluntarily chosen the aforementioned medical examination and treatment option."
           }
         ]
       }
@@ -889,7 +845,7 @@
       "patient": "Declarant (signature, full name)",
       "representative": "Declarant (signature, full name)",
       "patientHint": "If not the patient, state relationship to the patient",
-      "hospital": "Patient Admission Staff",
+      "hospital": "Receiving Staff",
       "hospitalHint": "!(verified against identification documents)",
       "decision": "none",
       "hospitalFirst": true,

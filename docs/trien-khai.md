@@ -229,6 +229,10 @@ bị ghi đè): *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới*, t
 `"languageBy": { "key": "nationality", "english": ["other"] },` → Lưu → Xem trước → **Phát hành**. Không thêm thì phiếu
 vẫn in cả hai bản như trước.
 
+**Theo bản giấy mới (quyết định 170).** Cài gói trước, rồi *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới → Soạn định nghĩa
+(JSON)*, dán đè nội dung file `QT-KNGT-BM03.json` của bản mới → **Lưu phiên bản nháp** → *Xem trước* (cả hai ngôn ngữ) →
+**Phát hành**. Cấu hình ký đã sửa trên phiên bản cũ (nếu có) cần sửa lại.
+
 ### 5.5. API thông tin người bệnh (tùy chọn, quyết định 22)
 
 Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL của bệnh viện (HIS) theo mã người bệnh hoặc CCCD. Phần mềm phiếu đồng thuận **chỉ gọi API này**, không giữ chuỗi kết nối CSDL bệnh viện. Không cài thì phần mềm vẫn chạy bình thường (nhập tay/quét CCCD).
