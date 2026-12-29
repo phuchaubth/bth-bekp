@@ -59,6 +59,11 @@ export interface TemplateBlock {
   pattern?: string
   patternMessage?: string
   prefill?: string
+  /** Trường chữ: giá trị không khớp thì chỉ cảnh báo bằng `warnMessage`, vẫn lưu được (quyết định 171). */
+  warnPattern?: string
+  warnMessage?: string
+  /** Trường chữ để trống thì PDF in giá trị của trường này (quyết định 171). */
+  printWhenEmpty?: string
   /**
    * `inline`: các lựa chọn trên một dòng; `ordered`: danh sách đánh số; `row` (câu hỏi chọn một, 2–4 lựa chọn): PDF in thành
    * một hàng của bảng kẻ ô (bảng Có/Không của bản giấy BM10), màn hình hiện lựa chọn trên một dòng.

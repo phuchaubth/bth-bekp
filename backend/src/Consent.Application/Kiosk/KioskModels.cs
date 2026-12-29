@@ -40,12 +40,15 @@ public sealed record KioskCardData(
     DateOnly? IssueDate,
     string? OldIdNumber);
 
-/// <summary>Thông tin người bệnh tự khai trên kiosk (khi không có thẻ hoặc mã y tế).</summary>
+/// <summary>
+/// Thông tin người bệnh tự khai trên kiosk (khi không có thẻ hoặc mã y tế). Chỉ bắt buộc địa chỉ thường trú; chỗ ở hiện nay là câu
+/// không bắt buộc của phiếu (quyết định 171).
+/// </summary>
 public sealed record KioskSelfReport(
     string? FullName,
     Gender? Gender,
     string? PhoneNumber,
-    string? CurrentAddress);
+    string? PermanentAddress);
 
 /// <summary>
 /// Người bệnh tự nhận diện trên kiosk. Luôn có ngày sinh: quét thẻ thì lấy từ thẻ, nhập mã thì người bệnh nhập để đối chiếu,

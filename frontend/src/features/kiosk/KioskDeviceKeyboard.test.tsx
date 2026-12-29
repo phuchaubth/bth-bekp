@@ -254,7 +254,7 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     await user.keyboard('079085000123{Enter}')
     expect(citizenId).toHaveValue('079085000123')
 
-    const address = screen.getByLabelText(/Chỗ ở hiện nay/)
+    const address = screen.getByLabelText(/Địa chỉ thường trú/)
     expect(address).toHaveFocus()
     expect(address).toHaveAttribute('enterkeyhint', 'done')
     expect(address).toHaveAttribute('maxlength', '500')
@@ -265,7 +265,7 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
       method: 'SelfReported',
       dateOfBirth: '1985-03-12',
       citizenId: '079085000123',
-      selfReport: { fullName: 'Nguyễn Văn Thử', gender: 'Male', phoneNumber: '+842838123456', currentAddress: 'Số 1 Đường Thử Nghiệm' },
+      selfReport: { fullName: 'Nguyễn Văn Thử', gender: 'Male', phoneNumber: '+842838123456', permanentAddress: 'Số 1 Đường Thử Nghiệm' },
     })
   })
 
@@ -494,7 +494,7 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     await user.keyboard('nguyễn văn thử{Enter}12031985{Enter}0900000555{Enter}{Enter}số 1{Enter}')
     // Chưa chọn giới tính: phím Xong ở ô cuối báo lỗi và đóng bàn phím để thấy lỗi.
     expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn giới tính.')
-    expect(screen.getByLabelText(/Chỗ ở hiện nay/)).not.toHaveFocus()
+    expect(screen.getByLabelText(/Địa chỉ thường trú/)).not.toHaveFocus()
     expect(calls.some((c) => c.path === '/api/v1/kiosk/identify')).toBe(false)
     await user.click(screen.getByRole('radio', { name: 'Nam' }))
     await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
@@ -543,7 +543,7 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     await user.keyboard('nguyễn')
     composingEnter(name)
     expect(name).toHaveFocus()
-    const address = screen.getByLabelText(/Chỗ ở hiện nay/)
+    const address = screen.getByLabelText(/Địa chỉ thường trú/)
     await user.click(address)
     composingEnter(address)
     expect(address).toHaveFocus()
@@ -828,7 +828,7 @@ describe('câu hỏi gõ bằng bàn phím của máy, sửa sau rà soát (quy�
 
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
     expect(container.querySelector('.kiosk')).not.toHaveClass('device-keyboard')
-    for (const label of [/Họ và tên/, /Ngày sinh/, /Số điện thoại/, /Số CCCD/, /Chỗ ở hiện nay/]) appInput(screen.getByLabelText(label))
+    for (const label of [/Họ và tên/, /Ngày sinh/, /Số điện thoại/, /Số CCCD/, /Địa chỉ thường trú/]) appInput(screen.getByLabelText(label))
     expect(screen.getByRole('group', { name: 'Bàn phím tiếng Việt' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Quay lại' }))
 

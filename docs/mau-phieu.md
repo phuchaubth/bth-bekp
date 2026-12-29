@@ -28,10 +28,10 @@
 | 6. Tôn giáo (Phật giáo / Không / Thiên chúa giáo / Khác) | Lựa chọn; "Khác" phải ghi rõ | Có |
 | 7. Trình độ văn hóa | Trường chữ | Có |
 | 8. Số căn cước/mã số định danh cá nhân/số hộ chiếu | Hồ sơ người bệnh (quét QR căn cước) | Không |
-| 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền từ hồ sơ | Không |
+| 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền số thẻ trong hồ sơ; chưa có thì số CCCD | Không |
 | 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Có |
 | 11. Địa chỉ thường trú | Trường chữ, tự điền từ hồ sơ (địa chỉ trên căn cước) | Có |
-| 12. Chỗ ở hiện nay | Trường chữ, tự điền từ hồ sơ | Không |
+| 12. Chỗ ở hiện nay | Trường chữ, tự điền từ hồ sơ nếu đã khai; để trống thì PDF in địa chỉ thường trú | Không |
 | 13. Số điện thoại liên lạc | Trường chữ, tự điền từ hồ sơ | Có |
 | 14–16. Người nhà (họ tên, quan hệ, số điện thoại) | Trường chữ | Không |
 | 17. Có phải người liên hệ khẩn cấp không? (Không → họ tên, quan hệ, số điện thoại người liên hệ khẩn cấp) | Lựa chọn | Không |
@@ -43,10 +43,9 @@
   BHYT)*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
   bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
-- **Ngôn ngữ theo quốc tịch (quyết định 107):** `languageBy` theo câu `nationality`: *Việt Nam* thì màn hình tiếng Việt và PDF
-  chỉ in bản tiếng Việt; *Khác* thì màn hình tiếng Anh và PDF chỉ in bản tiếng Anh. Quyết định 112: trên màn hình, hai lựa
-  chọn luôn ghi bằng ngôn ngữ của nó ở cả hai bản: "Việt Nam" (tiếng Việt) và "Other, specify" (tiếng Anh). PDF in như cũ
-  (bản tiếng Việt "Khác, ghi rõ", bản tiếng Anh "Vietnam"). Không cần sửa mẫu.
+- **Quyết định 171 (29/12/2026):** bỏ `languageBy` (quyết định 107, 112): phiếu mở ra bằng tiếng Việt, người dùng tự chọn ngôn
+  ngữ, PDF luôn in cả hai bản. Dòng 12 để trống thì PDF in địa chỉ thường trú (`printWhenEmpty`). Dòng 9 không đủ 12 ký tự thì
+  màn hình cảnh báo, vẫn lưu và ký được (`warnPattern`).
 - **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.

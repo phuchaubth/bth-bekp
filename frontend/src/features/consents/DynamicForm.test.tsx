@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Form } from 'antd'
 import { describe, expect, it } from 'vitest'
@@ -94,6 +94,21 @@ describe('DynamicForm – mẫu có bản tiếng Anh (quyết định 104)', ()
   })
 })
 
+describe('DynamicForm – ngôn ngữ do người dùng chọn (quyết định 171)', () => {
+  it('mở ra tiếng Việt; chọn quốc tịch khác không đổi ngôn ngữ', async () => {
+    const user = userEvent.setup()
+    function ByUser() {
+      const [form] = Form.useForm<FormData>()
+      return <DynamicForm definition={definition} form={form} initialValues={{}} />
+    }
+    render(<ByUser />)
+
+    await user.click(screen.getByRole('radio', { name: 'Khác, ghi rõ' }))
+    expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Khác, ghi rõ' })).toBeChecked()
+  })
+})
+
 describe('DynamicForm – ngôn ngữ theo quốc tịch (quyết định 107)', () => {
   const byNationality: TemplateDefinition = { ...definition, languageBy: { key: 'nationality', english: ['other'] } }
 
@@ -150,5 +165,47 @@ describe('DynamicForm – ngôn ngữ theo quốc tịch (quyết định 107)',
 
     expect(screen.getByText('Quốc tịch')).toBeInTheDocument()
     expect(screen.queryByText(/tự chuyển theo câu trả lời/)).not.toBeInTheDocument()
+  })
+})
+
+describe('DynamicForm – cảnh báo khi nhập (quyết định 171)', () => {
+  const insurance: TemplateDefinition = {
+    title: 'Phiếu (giả lập)',
+    sections: [
+      {
+        blocks: [
+          {
+            type: 'text',
+            key: 'card',
+            label: 'Mã thẻ BHYT',
+            warnPattern: '^[A-Za-z0-9]{12}$',
+            warnMessage: 'Mã thẻ BHYT chỉ có 12 ký tự.',
+          },
+        ],
+      },
+    ],
+  }
+
+  function Card({ value, disabled }: { value: string; disabled?: boolean }) {
+    const [form] = Form.useForm<FormData>()
+    return <DynamicForm definition={insurance} form={form} initialValues={{ card: value }} disabled={disabled} />
+  }
+
+  it('không đủ 12 ký tự thì cảnh báo, đủ hoặc để trống thì thôi', async () => {
+    const user = userEvent.setup()
+    render(<Card value="00108500000" />)
+
+    expect(await screen.findByText('Mã thẻ BHYT chỉ có 12 ký tự.')).toBeInTheDocument()
+    const input = screen.getByRole('textbox')
+    await user.type(input, '1')
+    await waitFor(() => expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument())
+    await user.clear(input)
+    expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument()
+  })
+
+  it('phiếu chỉ xem thì không cảnh báo', () => {
+    render(<Card value="123" disabled />)
+
+    expect(screen.queryByText('Mã thẻ BHYT chỉ có 12 ký tự.')).not.toBeInTheDocument()
   })
 })

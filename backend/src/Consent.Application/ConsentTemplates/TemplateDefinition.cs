@@ -174,6 +174,20 @@ public sealed record TemplateBlock
 
     public string? PatternMessage { get; init; }
 
+    /// <summary>
+    /// Trường chữ: giá trị đã nhập không khớp mẫu này thì màn hình nhập liệu chỉ cảnh báo bằng <see cref="WarnMessage"/>, vẫn lưu và
+    /// ký được (quyết định 171, ví dụ mã thẻ BHYT không đủ 12 ký tự). Định dạng bắt buộc thì dùng <see cref="Pattern"/>.
+    /// </summary>
+    public string? WarnPattern { get; init; }
+
+    public string? WarnMessage { get; init; }
+
+    /// <summary>
+    /// Trường chữ: để trống thì PDF in giá trị của trường chữ này (quyết định 171, ví dụ chỗ ở hiện nay in địa chỉ thường trú).
+    /// Dữ liệu phiếu vẫn để trống.
+    /// </summary>
+    public string? PrintWhenEmpty { get; init; }
+
     /// <summary>Tự điền từ hồ sơ khi lập phiếu, ví dụ <c>patient.healthInsuranceNumber</c> (xem <see cref="PrefillSources"/>).</summary>
     public string? Prefill { get; init; }
 
@@ -454,16 +468,24 @@ public static class BlockTypes
 public static class PrefillSources
 {
     public const string HealthInsuranceNumber = "patient.healthInsuranceNumber";
+    /// <summary>Số thẻ BHYT trong hồ sơ; hồ sơ chưa có thì số CCCD (quyết định 171).</summary>
+    public const string HealthInsuranceOrCitizenId = "patient.healthInsuranceOrCitizenId";
     public const string PhoneNumber = "patient.phoneNumber";
     public const string PatientCode = "patient.patientCode";
     public const string PermanentAddress = "patient.permanentAddress";
+
+    /// <summary>Chỗ ở hiện nay trong hồ sơ; chưa có thì địa chỉ thường trú.</summary>
     public const string CurrentAddress = "patient.currentAddress";
+
+    /// <summary>Chỗ ở hiện nay đã khai trong hồ sơ; chưa khai thì để trống (quyết định 171).</summary>
+    public const string DeclaredCurrentAddress = "patient.declaredCurrentAddress";
     public const string Ethnicity = "patient.ethnicity";
     public const string Occupation = "patient.occupation";
 
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
-            [HealthInsuranceNumber, PhoneNumber, PatientCode, PermanentAddress, CurrentAddress, Ethnicity, Occupation],
+            [HealthInsuranceNumber, HealthInsuranceOrCitizenId, PhoneNumber, PatientCode, PermanentAddress, CurrentAddress,
+                DeclaredCurrentAddress, Ethnicity, Occupation],
             StringComparer.Ordinal);
 }
 

@@ -46,7 +46,7 @@ export interface KioskSelfReport {
   fullName: string
   gender: Gender
   phoneNumber: string
-  currentAddress: string
+  permanentAddress: string
 }
 
 export interface KioskIdentityRequest {

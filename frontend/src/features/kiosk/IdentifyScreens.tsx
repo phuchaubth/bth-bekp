@@ -589,7 +589,7 @@ export function ManualScreen({
   const [gender, setGender] = useState<Gender | null>(self?.gender ?? null)
   const [phone, setPhone] = useState(self?.phoneNumber ?? '')
   const [citizenId, setCitizenId] = useState(self ? (initial?.citizenId ?? '') : '')
-  const [address, setAddress] = useState(self?.currentAddress ?? '')
+  const [address, setAddress] = useState(self?.permanentAddress ?? '')
   const [active, setActive] = useState<ManualField>('fullName')
   const { busy, error, setError, identify } = useIdentify(onIdentified)
   const dobInput = useRef<HTMLInputElement>(null)
@@ -620,12 +620,12 @@ export function ManualScreen({
       const mismatch = citizenIdMismatch(citizenId, Number(iso.slice(0, 4)), gender)
       if (mismatch) return fail(mismatch, 'citizenId')
     }
-    if (!place) return fail('Vui lòng nhập chỗ ở hiện nay.', 'address')
+    if (!place) return fail('Vui lòng nhập địa chỉ thường trú.', 'address')
     void identify({
       method: 'SelfReported',
       dateOfBirth: iso,
       citizenId: citizenId || null,
-      selfReport: { fullName: name, gender, phoneNumber: phone, currentAddress: place },
+      selfReport: { fullName: name, gender, phoneNumber: phone, permanentAddress: place },
     })
   }
 
@@ -718,7 +718,7 @@ export function ManualScreen({
           </div>
           {field('phone', 'Số điện thoại', phone)}
           {field('citizenId', 'Số CCCD', citizenId, device ? citizenId : groupDigits(citizenId), false)}
-          {field('address', 'Chỗ ở hiện nay', address, address, true, true)}
+          {field('address', 'Địa chỉ thường trú', address, address, true, true)}
         </div>
         <p className="kiosk-hint">Nhân viên tiếp đón sẽ đối chiếu lại thông tin khi ông/bà đến quầy.</p>
         {error && (

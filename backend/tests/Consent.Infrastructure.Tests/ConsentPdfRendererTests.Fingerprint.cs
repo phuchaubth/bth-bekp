@@ -71,7 +71,7 @@ public sealed partial class ConsentPdfRendererTests
     {
         var document = SignedOutpatientRegistration() with { PatientSignature = FingerprintSignature(FingerprintPng()) };
 
-        var section = Assert.Single(MigraDocConsentPdfRenderer.Build(document).Sections.Cast<Mdom.Section>());
+        var section = MigraDocConsentPdfRenderer.Build(document).Sections[0];
 
         Assert.Equal([Patient.FullName, "Điểm chỉ (ngón trỏ phải)", "Lúc 09:30, 11/11/2026"], PatientSignerLines(section));
         var text = SectionText(section);
@@ -79,7 +79,7 @@ public sealed partial class ConsentPdfRendererTests
         Assert.Contains("Xác nhận lúc 09:32, 11/11/2026", text, StringComparison.Ordinal);
     }
 
-    /// <summary>Phiếu in bản tiếng Anh (quốc tịch khác): dòng ngón tay và thời điểm bằng tiếng Anh.</summary>
+    /// <summary>Bản tiếng Anh của phiếu: dòng ngón tay và thời điểm bằng tiếng Anh.</summary>
     [Fact]
     public void Fingerprint_EnglishForm_PrintsFingerAndTimeInEnglish()
     {
@@ -88,7 +88,7 @@ public sealed partial class ConsentPdfRendererTests
         foreign["nationality"] = "other";
         foreign["nationalityOther"] = "Nhật Bản (giả lập)";
 
-        var section = Assert.Single(MigraDocConsentPdfRenderer.Build(document with { Data = foreign }).Sections.Cast<Mdom.Section>());
+        var section = MigraDocConsentPdfRenderer.Build(document with { Data = foreign }).Sections[1];
 
         Assert.Equal([Patient.FullName, "Fingerprint (right index finger)", "At 09:30, 11/11/2026"], PatientSignerLines(section));
         var text = SectionText(section);

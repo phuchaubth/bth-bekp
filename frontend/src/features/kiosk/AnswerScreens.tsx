@@ -14,6 +14,7 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
+import { textWarning } from '../consents/templateLogic'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { fingerprintFieldError } from '../fingerprint/fingerprintErrors'
 import {
@@ -287,6 +288,8 @@ export function QuestionScreen({
     question.kind === 'field'
       ? (shownDefinition.sections.flatMap((section) => section.blocks).find((b) => b.key === question.block.key) ?? question.block)
       : undefined
+  // Quyết định 171: chỉ nhắc (ví dụ mã thẻ BHYT không đủ 12 ký tự), người bệnh vẫn sang câu sau được.
+  const warning = shownBlock ? textWarning(shownBlock, value) : null
   const signatures = shownDefinition.signatures
   const label =
     shownBlock
@@ -483,6 +486,11 @@ export function QuestionScreen({
           <Bilingual text={label} />
         </h1>
         {body}
+        {warning && !error && (
+          <p className="kiosk-hint" role="status" style={{ color: '#8a5400' }}>
+            {warning}
+          </p>
+        )}
         {error && (
           <div className="kiosk-error" role="alert">
             {error}

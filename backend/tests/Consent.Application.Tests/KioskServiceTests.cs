@@ -356,7 +356,12 @@ public sealed partial class KioskServiceTests
         Assert.True(identity.IsSuccess, identity.Error?.Message);
         Assert.False(identity.Value.FoundRecord);
         Assert.True(identity.Value.HasPhoneNumber);
+        // Quyết định 171: kiosk khai địa chỉ thường trú; chỗ ở hiện nay chưa khai thì phiếu hỏi thêm (không bắt buộc).
+        Assert.Equal("Số 5 Đường Thử Nghiệm", identity.Value.PermanentAddress);
+        Assert.Contains("patient.permanentAddress", identity.Value.PrefilledSources);
         Assert.Contains("patient.currentAddress", identity.Value.PrefilledSources);
+        Assert.DoesNotContain("patient.declaredCurrentAddress", identity.Value.PrefilledSources);
+        Assert.DoesNotContain("patient.healthInsuranceOrCitizenId", identity.Value.PrefilledSources);
         Assert.True(k.Account.IsKioskLookupLocked(k.S.Ctx.Clock.UtcNow));
     }
 
@@ -567,6 +572,17 @@ public sealed partial class KioskServiceTests
         Assert.Equal("kiosk.lookup_failed", result.Error?.Code);
         Assert.Equal(1, k.Account.KioskLookupFailures);
         Assert.Empty(k.Store.ConsentForms);
+    }
+
+    [Fact]
+    public async Task SelfReport_RequiresThePermanentAddress()
+    {
+        var k = await NewKiosk();
+
+        var result = await k.Service.IdentifyAsync(
+            SelfReported with { SelfReport = SelfReported.SelfReport! with { PermanentAddress = " " } }, CancellationToken.None);
+
+        Assert.True(result.Error!.FieldErrors!.ContainsKey("permanentAddress"));
     }
 
     [Fact]

@@ -565,7 +565,8 @@ public sealed class HospitalTemplateTests
             sources);
         Assert.Equal(PrefillSources.PermanentAddress, prefills["permanentAddress"]);
         Assert.Equal(PrefillSources.PhoneNumber, prefills["contactPhone"]);
-        Assert.Equal(PrefillSources.HealthInsuranceNumber, prefills["healthInsuranceNumber"]);
+        Assert.Equal(PrefillSources.HealthInsuranceOrCitizenId, prefills["healthInsuranceNumber"]);
+        Assert.Equal(PrefillSources.DeclaredCurrentAddress, prefills["currentAddress"]);
     }
 
     [Fact]
@@ -592,6 +593,47 @@ public sealed class HospitalTemplateTests
         Assert.Equal(
             ["Khám Bảo hiểm y tế", "Khám theo yêu cầu (có sử dụng thẻ BHYT)", "Khám theo yêu cầu (không sử dụng thẻ BHYT)"],
             definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Label));
+    }
+
+    /// <summary>Quyết định 171: mã thẻ BHYT không đủ 12 ký tự chỉ là cảnh báo trên màn hình, máy chủ vẫn nhận.</summary>
+    [Theory]
+    [InlineData("001085000001")]
+    [InlineData("GD4790000000125")]
+    [InlineData("123")]
+    public void OutpatientRegistration_HealthInsuranceNumber_IsNeverBlocked(string number)
+    {
+        var definition = Definition("QT-KNGT-BM03");
+        var data = OutpatientRegistration();
+        data["healthInsuranceNumber"] = number;
+
+        var block = definition.InputBlocks.Single(b => b.Key == "healthInsuranceNumber");
+        Assert.True(FormDataEvaluator.Evaluate(definition, data).IsValid);
+        Assert.Null(block.Pattern);
+        Assert.Equal(number.Length == 12, System.Text.RegularExpressions.Regex.IsMatch(number, block.WarnPattern!));
+    }
+
+    [Fact]
+    public void WarningAndPrintWhenEmpty_AreValidated()
+    {
+        TemplateDefinition With(string key, Func<TemplateBlock, TemplateBlock> change)
+        {
+            var definition = Definition("QT-KNGT-BM03") with { English = null };
+            return definition with
+            {
+                Sections = [.. definition.Sections.Select(s => s with { Blocks = [.. s.Blocks.Select(b => b.Key == key ? change(b) : b)] })],
+            };
+        }
+
+        Assert.Empty(TemplateDefinitionValidator.Validate(With("currentAddress", b => b)));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(With("healthInsuranceNumber", b => b with { WarnMessage = null })),
+            e => e.Contains("warnPattern", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(With("currentAddress", b => b with { PrintWhenEmpty = "contactPhone" })),
+            e => e.Contains("printWhenEmpty", StringComparison.Ordinal));
+        Assert.Contains(
+            TemplateDefinitionValidator.Validate(With("currentAddress", b => b with { PrintWhenEmpty = "nationality" })),
+            e => e.Contains("printWhenEmpty", StringComparison.Ordinal));
     }
 
     private static JsonObject OutpatientRegistration() => new()

@@ -161,3 +161,48 @@ describe('Kiosk – chọn đáp án xong tự sang câu sau', () => {
     expect(onNext).not.toHaveBeenCalled()
   })
 })
+
+describe('Kiosk – cảnh báo khi nhập (quyết định 171)', () => {
+  it('mã thẻ BHYT không đủ 12 ký tự: cảnh báo nhưng vẫn sang câu sau được', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    const card: KioskTemplate = {
+      ...template,
+      definition: {
+        title: 'Phiếu (giả lập)',
+        signatures: { decision: 'none' },
+        sections: [
+          {
+            blocks: [
+              {
+                type: 'text',
+                key: 'card',
+                label: 'Mã thẻ BHYT',
+                warnPattern: '^[A-Za-z0-9]{12}$',
+                warnMessage: 'Mã thẻ BHYT chỉ có 12 ký tự.',
+              },
+            ],
+          },
+        ],
+      },
+    }
+    render(
+      <QuestionScreen
+        templates={[card]}
+        questions={kioskQuestions([card], new Set(), {})}
+        index={0}
+        answers={{ 't-1': { card: '123' } }}
+        decisions={{}}
+        prefilled={new Set()}
+        onAnswer={vi.fn()}
+        onDecision={vi.fn()}
+        onNext={onNext}
+        onBack={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('Mã thẻ BHYT chỉ có 12 ký tự.')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(onNext).toHaveBeenCalled()
+  })
+})

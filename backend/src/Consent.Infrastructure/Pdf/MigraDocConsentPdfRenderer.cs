@@ -620,11 +620,11 @@ internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             }
             else if (item.Options is { Count: > 0 } choices)
             {
-                AddTextAsBoxes(line, fieldLabel, choices, FormatValue(block.Type, document.Data[key]));
+                AddTextAsBoxes(line, fieldLabel, choices, FormatValue(block.Type, PrintedValue(block, document)));
             }
             else
             {
-                AddLabelValue(line, $"{fieldLabel}: ", FormatValue(block.Type, document.Data[key]));
+                AddLabelValue(line, $"{fieldLabel}: ", FormatValue(block.Type, PrintedValue(block, document)));
             }
 
             return;
@@ -843,7 +843,7 @@ internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                     // Trường không hiển thị (điều kiện chưa thỏa) hoặc đã in ở dòng thông tin người bệnh thì không in.
                     if (IsShown(block, document) && !printedAbove.Contains(block.Key!))
                     {
-                        valueLine = AddField(section, block, document.Data[block.Key!], block.SameLine ? valueLine : null);
+                        valueLine = AddField(section, block, PrintedValue(block, document), block.SameLine ? valueLine : null);
                     }
 
                     break;
@@ -1906,6 +1906,15 @@ internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         paragraph.AddFormattedText(value, bold ? TextFormat.Bold : TextFormat.NotBold);
+    }
+
+    /// <summary>Giá trị in của trường: để trống mà mẫu có <c>printWhenEmpty</c> thì lấy giá trị của trường đó (quyết định 171).</summary>
+    private static JsonNode? PrintedValue(TemplateBlock block, ConsentPdfDocument document)
+    {
+        var value = document.Data[block.Key!];
+        return block.PrintWhenEmpty is { } source && string.IsNullOrWhiteSpace(FormatValue(block.Type, value))
+            ? document.Data[source]
+            : value;
     }
 
     private static string? FormatValue(string type, JsonNode? value)

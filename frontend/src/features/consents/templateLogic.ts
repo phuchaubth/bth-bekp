@@ -49,6 +49,12 @@ export function computeFormula(formula: string | undefined, inputs: unknown[]): 
   return null
 }
 
+/** Cảnh báo của trường chữ (quyết định 171): đã nhập mà không khớp `warnPattern`. Không chặn lưu, ký. */
+export function textWarning(block: TemplateBlock, value: unknown): string | null {
+  if (!block.warnPattern || typeof value !== 'string' || value.trim() === '') return null
+  return new RegExp(block.warnPattern, 'u').test(value.trim()) ? null : (block.warnMessage ?? null)
+}
+
 const isInput = (block: TemplateBlock) => block.type !== 'paragraph' && block.type !== 'list'
 
 const hasValue = (value: unknown) =>

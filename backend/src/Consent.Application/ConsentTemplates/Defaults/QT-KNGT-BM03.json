@@ -237,7 +237,9 @@
           "key": "healthInsuranceNumber",
           "label": "Mã thẻ Bảo hiểm y tế",
           "maxLength": 20,
-          "prefill": "patient.healthInsuranceNumber"
+          "prefill": "patient.healthInsuranceOrCitizenId",
+          "warnPattern": "^[A-Za-z0-9]{12}$",
+          "warnMessage": "Mã thẻ BHYT chỉ có 12 ký tự. Vui lòng kiểm tra lại; vẫn lưu được."
         },
         {
           "type": "text",
@@ -260,7 +262,8 @@
           "key": "currentAddress",
           "label": "Chỗ ở hiện nay",
           "maxLength": 300,
-          "prefill": "patient.currentAddress"
+          "prefill": "patient.declaredCurrentAddress",
+          "printWhenEmpty": "permanentAddress"
         },
         {
           "type": "text",
@@ -421,12 +424,6 @@
     "plainTitles": true,
     "paperHints": true,
     "place": "Thành phố Hồ Chí Minh"
-  },
-  "languageBy": {
-    "key": "nationality",
-    "english": [
-      "other"
-    ]
   },
   "english": {
     "title": "Outpatient Medical Examination Registration Form",
@@ -668,7 +665,9 @@
             "key": "healthInsuranceNumber",
             "label": "Health insurance card number",
             "maxLength": 20,
-            "prefill": "patient.healthInsuranceNumber"
+            "prefill": "patient.healthInsuranceOrCitizenId",
+            "warnPattern": "^[A-Za-z0-9]{12}$",
+            "warnMessage": "A health insurance card number has 12 characters. Please check it; you can still save."
           },
           {
             "type": "text",
@@ -691,7 +690,8 @@
             "key": "currentAddress",
             "label": "Current address",
             "maxLength": 300,
-            "prefill": "patient.currentAddress"
+            "prefill": "patient.declaredCurrentAddress",
+            "printWhenEmpty": "permanentAddress"
           },
           {
             "type": "text",

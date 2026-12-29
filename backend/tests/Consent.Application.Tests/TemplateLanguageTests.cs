@@ -165,10 +165,10 @@ public sealed class TemplateLanguageTests
     [Fact]
     public void LanguageBy_Nationality_PicksTheVersionToPrint()
     {
-        var definition = Bm03();
+        // Quyết định 171: mẫu thật không chọn ngôn ngữ theo quốc tịch nữa; tùy chọn vẫn dùng được cho mẫu khác.
+        Assert.Null(Bm03().LanguageBy);
+        var definition = Bm03() with { LanguageBy = new TemplateLanguageBy("nationality", ["other"]) };
 
-        Assert.Equal("nationality", definition.LanguageBy!.Key);
-        Assert.Equal(["other"], definition.LanguageBy.English);
         Assert.Equal([definition], definition.PrintedVersions(new JsonObject { ["nationality"] = "vietnam" }));
         Assert.Equal([definition.English!], definition.PrintedVersions(new JsonObject { ["nationality"] = "other" }));
         // Chưa trả lời (xem trước mẫu, phiếu nháp): in cả hai bản.
@@ -182,7 +182,7 @@ public sealed class TemplateLanguageTests
     [Fact]
     public void LanguageBy_MustPointToAChoiceWithEnglishValues()
     {
-        var definition = Bm03();
+        var definition = Bm03() with { LanguageBy = new TemplateLanguageBy("nationality", ["other"]) };
 
         Assert.Empty(TemplateDefinitionValidator.Validate(definition));
         Assert.Contains(

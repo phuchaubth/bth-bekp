@@ -125,7 +125,7 @@ public sealed class KioskService(
             identity.Method switch
             {
                 KioskIdentityMethod.CitizenIdCard => Clean(request.Card?.PermanentAddress),
-                KioskIdentityMethod.SelfReported => Clean(request.SelfReport?.CurrentAddress),
+                KioskIdentityMethod.SelfReported => Clean(request.SelfReport?.PermanentAddress),
                 _ => null,
             },
             merged.PermanentAddress is not null || merged.CurrentAddress is not null,
@@ -596,14 +596,14 @@ public sealed class KioskService(
                     return Error.ValidationField(PhoneNumberField, InvalidPhoneMessage);
                 }
 
-                if (Clean(self.CurrentAddress) is not { } selfAddress)
+                if (Clean(self.PermanentAddress) is not { } selfAddress)
                 {
-                    return Error.ValidationField("currentAddress", "Vui lòng nhập chỗ ở hiện nay.");
+                    return Error.ValidationField("permanentAddress", "Vui lòng nhập địa chỉ thường trú.");
                 }
 
                 if (selfAddress.Length > Patient.AddressMaxLength)
                 {
-                    return Error.ValidationField("currentAddress", $"Địa chỉ tối đa {Patient.AddressMaxLength} ký tự.");
+                    return Error.ValidationField("permanentAddress", $"Địa chỉ tối đa {Patient.AddressMaxLength} ký tự.");
                 }
 
                 return citizenId is not null && CitizenIdNumber.CheckConsistency(citizenId, dateOfBirth, selfGender) is { } mismatch
@@ -688,8 +688,9 @@ public sealed class KioskService(
         var card = request.Method == KioskIdentityMethod.CitizenIdCard ? request.Card : null;
         var self = request.Method == KioskIdentityMethod.SelfReported ? request.SelfReport : null;
         var phone = Pick(local?.PhoneNumber, CleanPhone(source?.PhoneNumber), Clean(self?.PhoneNumber));
-        var permanentAddress = Pick(local?.PermanentAddress, Text(source?.PermanentAddress, Patient.AddressMaxLength), Text(card?.PermanentAddress, Patient.AddressMaxLength));
-        var currentAddress = Pick(local?.CurrentAddress, Text(source?.CurrentAddress, Patient.AddressMaxLength), Text(self?.CurrentAddress, Patient.AddressMaxLength));
+        var permanentAddress = Pick(local?.PermanentAddress, Text(source?.PermanentAddress, Patient.AddressMaxLength), Text(card?.PermanentAddress, Patient.AddressMaxLength),
+            Text(self?.PermanentAddress, Patient.AddressMaxLength));
+        var currentAddress = Pick(local?.CurrentAddress, Text(source?.CurrentAddress, Patient.AddressMaxLength));
         var ethnicity = Pick(local?.Ethnicity, Text(source?.Ethnicity, Patient.EthnicityMaxLength));
         var occupation = Pick(local?.Occupation, Text(source?.Occupation, Patient.OccupationMaxLength));
         var nationality = Pick(local?.Nationality, Text(source?.Nationality, Patient.NationalityMaxLength));
@@ -803,10 +804,12 @@ public sealed class KioskService(
     {
         var sources = new List<string>();
         Add(PrefillSources.HealthInsuranceNumber, merged.HealthInsuranceNumber);
+        Add(PrefillSources.HealthInsuranceOrCitizenId, merged.HealthInsuranceNumber ?? merged.CitizenId);
         Add(PrefillSources.PhoneNumber, merged.PhoneNumber);
         Add(PrefillSources.PatientCode, merged.PatientCode);
         Add(PrefillSources.PermanentAddress, merged.PermanentAddress);
         Add(PrefillSources.CurrentAddress, merged.CurrentAddress ?? merged.PermanentAddress);
+        Add(PrefillSources.DeclaredCurrentAddress, merged.CurrentAddress);
         Add(PrefillSources.Ethnicity, merged.Ethnicity);
         Add(PrefillSources.Occupation, merged.Occupation);
         return sources;

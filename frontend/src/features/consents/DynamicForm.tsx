@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
-import { evaluate, levelIndex } from './templateLogic'
+import { evaluate, levelIndex, textWarning } from './templateLogic'
 import { fieldInputMode } from './fieldKeyboard'
 
 interface Props {
@@ -187,6 +187,7 @@ export function DynamicForm({
                 key={key}
                 block={block}
                 error={errors?.[block.key!]}
+                warning={disabled ? null : textWarning(block, values?.[block.key!])}
                 derivedFrom={
                   autoChosen?.[block.key!] ??
                   (derived[block.key!] && block.valueFrom ? sourceText(shown, block.valueFrom, computed, values) : undefined)
@@ -203,13 +204,24 @@ export function DynamicForm({
 /** Lựa chọn trên một dòng: `inline`, và `row` (PDF in thành hàng của bảng kẻ ô). */
 const onOneLine = (block: TemplateBlock) => block.layout === 'inline' || block.layout === 'row'
 
-function Field({ block, error, derivedFrom }: { block: TemplateBlock; error?: string[]; derivedFrom?: string }) {
+function Field({
+  block,
+  error,
+  warning,
+  derivedFrom,
+}: {
+  block: TemplateBlock
+  error?: string[]
+  /** Cảnh báo khi nhập (quyết định 171): chỉ nhắc, vẫn lưu được. */
+  warning?: string | null
+  derivedFrom?: string
+}) {
   const common = {
     name: block.key!,
     label: block.type === 'confirm' ? undefined : <Bilingual text={block.label} />,
     required: block.required,
-    validateStatus: error ? ('error' as const) : undefined,
-    help: error?.join(' '),
+    validateStatus: error ? ('error' as const) : warning ? ('warning' as const) : undefined,
+    help: error?.join(' ') ?? warning ?? undefined,
     // Tự chọn theo trường khác: ghi rõ căn cứ (ví dụ "Tự chọn theo BMI 21,5").
     extra: derivedFrom ? `Tự chọn theo ${derivedFrom}.` : undefined,
   }

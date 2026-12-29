@@ -14,6 +14,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 171,
+    icon: '🌐',
+    title: 'Phiếu đăng ký khám bệnh: tự chọn ngôn ngữ, bớt mục địa chỉ',
+    items: [
+      'Phiếu luôn mở ra bằng tiếng Việt; muốn dùng tiếng Anh thì bấm English. Bản in có cả hai ngôn ngữ.',
+      'Chỉ bắt buộc địa chỉ thường trú. Chỗ ở hiện nay để trống thì bản in lấy địa chỉ thường trú.',
+      'Mã thẻ BHYT chưa có thì lấy số CCCD; không đủ 12 ký tự thì cảnh báo, vẫn lưu được.',
+      'Áp dụng sau khi quản trị phát hành phiên bản mẫu mới.',
+    ],
+  },
+  {
     id: 170,
     icon: '📋',
     title: 'Phiếu đăng ký khám bệnh ngoại trú theo bản giấy mới',

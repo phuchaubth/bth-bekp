@@ -841,10 +841,12 @@ public sealed class ConsentFormService(
             var value = block.Prefill switch
             {
                 PrefillSources.HealthInsuranceNumber => patient.HealthInsuranceNumber,
+                PrefillSources.HealthInsuranceOrCitizenId => patient.HealthInsuranceNumber ?? patient.CitizenId,
                 PrefillSources.PhoneNumber => patient.PhoneNumber,
                 PrefillSources.PatientCode => patient.PatientCode,
                 PrefillSources.PermanentAddress => patient.PermanentAddress,
                 PrefillSources.CurrentAddress => patient.CurrentAddress ?? patient.PermanentAddress,
+                PrefillSources.DeclaredCurrentAddress => patient.CurrentAddress,
                 PrefillSources.Ethnicity => patient.Ethnicity,
                 PrefillSources.Occupation => patient.Occupation,
                 _ => null,

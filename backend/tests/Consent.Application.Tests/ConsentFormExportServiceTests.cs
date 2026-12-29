@@ -283,6 +283,27 @@ public sealed class ConsentFormExportServiceTests
         Assert.Equal("GD4790000000125", full);
     }
 
+    /// <summary>Quyết định 171: ô mã thẻ BHYT có thể tự điền số CCCD, khi xuất vẫn che như số thẻ.</summary>
+    [Fact]
+    public async Task Content_MasksTheCitizenIdPrefilledAsInsuranceNumber()
+    {
+        var (s, _, _, _) = await Scenario();
+        var template = s.AddHospitalTemplate("QT-KNGT-BM03");
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), CancellationToken.None)).Value;
+        var data = form.Data.DeepClone().AsObject();
+        data["healthInsuranceNumber"] = "001085000001";
+        Assert.True((await s.Service.UpdateAsync(form.Id, new(data, ConsentSignerKind.Patient, null), CancellationToken.None)).IsSuccess);
+        LogInAsReporter(s);
+
+        await s.Ctx.CreateConsentFormExportService().ExportAsync(
+            Request(new(TemplateId: template.Id), columns: ["formNo"], content: true), CancellationToken.None);
+
+        var masked = Assert.IsType<string>(s.Ctx.XlsxWriter.Cell(0, "Mã thẻ Bảo hiểm y tế"));
+        Assert.Contains("***", masked, StringComparison.Ordinal);
+        Assert.DoesNotContain("001085000001", masked, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SubmittedForms_UseThePatientDetailsFrozenAtSubmission()
     {

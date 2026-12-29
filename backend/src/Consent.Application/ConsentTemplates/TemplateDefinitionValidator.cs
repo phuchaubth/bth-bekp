@@ -216,6 +216,8 @@ public static partial class TemplateDefinitionValidator
         block.MaxItems,
         block.MaxLength,
         block.Pattern,
+        block.WarnPattern,
+        block.PrintWhenEmpty,
         block.Prefill,
         block.SignerChoice,
         block.ValueFrom,
@@ -581,6 +583,19 @@ public static partial class TemplateDefinitionValidator
         }
 
         ValidatePattern(block.Pattern, where, errors);
+        ValidatePattern(block.WarnPattern, where, errors);
+        if ((block.WarnPattern is null) != string.IsNullOrWhiteSpace(block.WarnMessage)
+            || (block.WarnPattern is not null && block.Type != BlockTypes.Text))
+        {
+            errors.Add($"{where}: cảnh báo khi nhập (\"warnPattern\") chỉ dùng cho trường văn bản và phải kèm lời cảnh báo (\"warnMessage\").");
+        }
+
+        if (block.PrintWhenEmpty is { } source
+            && (block.Type != BlockTypes.Text || source == block.Key || !declared.TryGetValue(source, out var other) || other.Type != BlockTypes.Text))
+        {
+            errors.Add($"{where}: \"printWhenEmpty\" chỉ dùng cho trường văn bản và phải là một trường văn bản đứng trước.");
+        }
+
         if (block.Prefill is not null && !PrefillSources.All.Contains(block.Prefill))
         {
             errors.Add($"{where}: nguồn tự điền \"{block.Prefill}\" không được hỗ trợ.");

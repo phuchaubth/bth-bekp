@@ -494,9 +494,14 @@ public sealed partial class ConsentPdfRendererTests
 
     /// <summary>Quyết định 107: quốc tịch Việt Nam thì PDF chỉ in bản tiếng Việt, quốc tịch khác thì chỉ in bản tiếng Anh.</summary>
     [Fact]
-    public void OutpatientRegistration_PrintsOneVersionByNationality()
+    public void OutpatientRegistration_WithLanguageBy_PrintsOneVersionByNationality()
     {
-        var document = SignedOutpatientRegistration();
+        // Mẫu thật không còn chọn ngôn ngữ theo quốc tịch (quyết định 171); tùy chọn languageBy vẫn dùng được cho mẫu khác.
+        var bothVersions = SignedOutpatientRegistration();
+        var document = bothVersions with
+        {
+            Definition = bothVersions.Definition with { LanguageBy = new TemplateLanguageBy("nationality", ["other"]) },
+        };
         var foreign = (JsonObject)document.Data.DeepClone();
         foreign["nationality"] = "other";
         foreign["nationalityOther"] = "Nhật Bản (giả lập)";
@@ -534,6 +539,7 @@ public sealed partial class ConsentPdfRendererTests
         if (Environment.GetEnvironmentVariable("CONSENT_PDF_OUT") is { Length: > 0 } output)
         {
             File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03.pdf"), bytes);
+            File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03-both.pdf"), new MigraDocConsentPdfRenderer().Render(bothVersions));
             File.WriteAllBytes(Path.Combine(output, "QT-KNGT-BM03-english.pdf"), new MigraDocConsentPdfRenderer().Render(document with { Data = foreign }));
             // Bản xem trước khi chưa ký: câu người ký chọn khi ký (quyết định 105) để ô trống.
             var preview = HospitalDocument("QT-KNGT-BM03");
@@ -550,6 +556,30 @@ public sealed partial class ConsentPdfRendererTests
         }
 
         Assert.True(PageCount(bytes) >= 1);
+    }
+
+    /// <summary>
+    /// Quyết định 171: quốc tịch không chọn ngôn ngữ in nữa, luôn in cả hai bản. Chỗ ở hiện nay để trống thì cả hai bản in địa chỉ
+    /// thường trú; đã khai thì in đúng địa chỉ đã khai.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "Số 9 Đường Thử Nghiệm, Phường Mẫu")]
+    [InlineData("  ", "Số 9 Đường Thử Nghiệm, Phường Mẫu")]
+    [InlineData("Số 2 Đường Đang Ở (giả lập)", "Số 2 Đường Đang Ở (giả lập)")]
+    public void OutpatientRegistration_CurrentAddress_FallsBackToThePermanentAddress(string? current, string printed)
+    {
+        var document = SignedOutpatientRegistration();
+        var data = (JsonObject)document.Data.DeepClone();
+        data["nationality"] = "other";
+        data["nationalityOther"] = "Nhật Bản (giả lập)";
+        data["currentAddress"] = current;
+
+        var layout = MigraDocConsentPdfRenderer.Build(document with { Data = data });
+
+        Assert.Equal(2, layout.Sections.Count);
+        Assert.Contains($"Chỗ ở hiện nay: {printed}", SectionText(layout.Sections[0]));
+        Assert.Contains($"Current Address: {printed}", SectionText(layout.Sections[1]));
+        Assert.Contains("Địa chỉ thường trú (*): Số 9 Đường Thử Nghiệm, Phường Mẫu", SectionText(layout.Sections[0]));
     }
 
     private static ConsentPdfDocument SignedOutpatientRegistration()
