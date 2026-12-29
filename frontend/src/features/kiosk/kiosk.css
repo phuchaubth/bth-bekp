@@ -175,6 +175,7 @@
   overflow-y: auto;
 }
 
+/* Bàn phím, khung ký nằm sát dưới; nút trả lời nằm ngay dưới câu hỏi (quyết định 173). */
 .kiosk-bottom {
   margin-top: auto;
 }

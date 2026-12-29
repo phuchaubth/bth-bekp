@@ -315,7 +315,7 @@ export function QuestionScreen({
         <button type="button" className="kiosk-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setPreview(true)}>
           Xem nội dung phiếu
         </button>
-        <div className="kiosk-choices single kiosk-bottom" role="radiogroup" aria-label={label}>
+        <div className="kiosk-choices single" role="radiogroup" aria-label={label}>
           {(['Agreed', 'Refused'] as const).map((decision) => (
             <button
               key={decision}
@@ -344,7 +344,7 @@ export function QuestionScreen({
       const long = (block.options ?? []).some((option) => option.label.length > 28)
       body = (
         <div
-          className={`kiosk-choices kiosk-bottom${long ? ' single' : ''}`}
+          className={`kiosk-choices${long ? ' single' : ''}`}
           role={multiple ? 'group' : 'radiogroup'}
           aria-label={block.label ?? block.key}
         >
@@ -380,7 +380,7 @@ export function QuestionScreen({
       )
     } else if (block.type === 'confirm') {
       body = (
-        <div className="kiosk-choices single kiosk-bottom">
+        <div className="kiosk-choices single">
           <button type="button" aria-pressed={value === true} className="kiosk-choice" onClick={() => {
               set(value !== true)
               if (value !== true) {
@@ -596,7 +596,7 @@ export function PreviousAnswersScreen({ onKeep, onChange, onBack }: { onKeep: ()
           Ông/bà đã làm các phiếu này gần đây. Nếu không có gì thay đổi, máy dùng lại câu trả lời lần trước; ông/bà chỉ cần trả lời
           các câu còn lại và ký.
         </p>
-        <div className="kiosk-choices single kiosk-bottom" role="group" aria-label="Thông tin so với lần trước">
+        <div className="kiosk-choices single" role="group" aria-label="Thông tin so với lần trước">
           <button type="button" className="kiosk-choice" onClick={onKeep}>
             Không thay đổi, giữ như lần trước
           </button>

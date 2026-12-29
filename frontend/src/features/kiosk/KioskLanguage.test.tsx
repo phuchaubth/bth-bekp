@@ -262,3 +262,38 @@ describe('Kiosk – chọn trong danh sách (quyết định 172)', () => {
     await waitFor(() => expect(onNext).toHaveBeenCalledWith('Ê Đê'), { timeout: AUTO_NEXT_MS + 2000 })
   })
 })
+
+describe('Kiosk – nút trả lời ngay dưới câu hỏi (quyết định 173)', () => {
+  it('câu chọn, câu xác nhận, câu Đồng ý không bị đẩy xuống đáy màn hình', () => {
+    const all: KioskTemplate = {
+      ...template,
+      definition: {
+        ...definition,
+        signatures: {},
+        sections: [{ blocks: [...definition.sections[0].blocks, { type: 'confirm', key: 'read', label: 'Tôi đã đọc' }] }],
+      },
+    }
+    const questions = kioskQuestions([all], new Set(), {})
+    expect(questions).toHaveLength(3)
+
+    questions.forEach((_, index) => {
+      const { container, unmount } = render(
+        <QuestionScreen
+          templates={[all]}
+          questions={questions}
+          index={index}
+          answers={{}}
+          decisions={{}}
+          prefilled={new Set()}
+          onAnswer={vi.fn()}
+          onDecision={vi.fn()}
+          onNext={vi.fn()}
+          onBack={vi.fn()}
+        />,
+      )
+      expect(container.querySelector('.kiosk-choices')).toBeInTheDocument()
+      expect(container.querySelector('.kiosk-bottom')).not.toBeInTheDocument()
+      unmount()
+    })
+  })
+})

@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 173,
+    icon: '👆',
+    title: 'Kiosk: nút trả lời nằm ngay dưới câu hỏi',
+    items: ['Các câu chọn, câu xác nhận trên kiosk đưa nút lên trên, không còn nằm sát đáy màn hình.'],
+  },
+  {
     id: 172,
     icon: '👥',
     title: 'Phiếu đăng ký khám bệnh: chọn dân tộc trong danh sách',
