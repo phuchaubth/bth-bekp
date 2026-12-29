@@ -95,6 +95,8 @@ public static class DependencyInjection
         services.AddScoped<SigningTimes.SigningTimeSettingsService>();
         services.AddScoped<SigningTimes.ApprovedSigningTimes>();
         services.AddScoped<SigningTimes.SigningTimeService>();
+        services.AddScoped<Chat.ChatNotifier>();
+        services.AddScoped<SigningTimes.ISigningTimeChat, Chat.SigningTimeChat>();
         services.AddScoped<EquipmentSettingsService>();
         services.AddScoped<EquipmentCatalogService>();
         services.AddScoped<AssetService>();

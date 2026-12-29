@@ -2210,6 +2210,10 @@ Cần: `PatientInfoApi` cùng gói; phần mềm phiếu đọc HIS qua API (`Pa
 
 **Quay về bản trước:** tắt công tắc trước. Bản cũ chạy được trên CSDL đã có migration này; không cần gỡ migration.
 
+### 5.85. Đề xuất thời gian ký nhắn qua Trao đổi nội bộ (quyết định 182)
+
+Có migration `AddChatSigningTimeRequest` (thêm một cột cho phép trống ở `ChatMessages`; dữ liệu cũ giữ nguyên). Không có cấu hình riêng: có hiệu lực khi đã bật **Trao đổi nội bộ**. Đang tắt thì người duyệt vẫn nhận thông báo đẩy như trước. Người duyệt cần có vai trò mang quyền duyệt; tài khoản chỉ có vai trò Quản trị hệ thống không được nhắn.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

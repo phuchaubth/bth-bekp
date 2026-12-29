@@ -366,6 +366,27 @@ public sealed class SigningTimeServiceTests
         Assert.All([toHead, toPlanning, toStaff], p => Assert.DoesNotContain(s.Patient.FullName, p.Payload.Title + p.Payload.Body, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Da_nhan_tin_Trao_doi_noi_bo_thi_khong_bao_dien_thoai_hai_lan()
+    {
+        var (s, formId, _, signedAt) = await WaitingForm();
+        s.Ctx.PushSender.IsEnabled = true;
+        var head = s.Ctx.AddUser("truongkhoa.kkb", SystemRoles.DepartmentHead, departmentId: s.Kkb.Id);
+        var second = s.Ctx.AddUser("truongkhoa.hai", SystemRoles.DepartmentHead, departmentId: s.Kkb.Id);
+        var planning = s.Ctx.AddUser("khth", SystemRoles.DutyOffice, departmentId: s.Noi.Id);
+        s.Ctx.SigningTimeChat.Reaches.UnionWith([head.Id, planning.Id]);
+
+        var created = await Propose(s, formId, signedAt);
+        var others = Assert.Single(s.Ctx.DrainPushQueue()).UserIds;
+        LogInHead(s);
+        await s.Ctx.CreateSigningTimeService().DecideAsync(created.Id, new(true, null), Ct);
+
+        Assert.Contains(second.Id, others);
+        Assert.DoesNotContain(head.Id, others);
+        Assert.DoesNotContain(s.Ctx.DrainPushQueue(), p => p.UserIds.Contains(planning.Id));
+        Assert.Equal([SigningTimeStatus.PendingDepartment, SigningTimeStatus.PendingPlanning], s.Ctx.SigningTimeChat.Notified);
+    }
+
     private static async Task SetLimits(ConsentScenario s, int limit, int backdate = 0) =>
         Assert.True((await s.Ctx.CreateSigningTimeSettingsService().UpdateAsync(new(limit, backdate), Ct)).IsSuccess);
 

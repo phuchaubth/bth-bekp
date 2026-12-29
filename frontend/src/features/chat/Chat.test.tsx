@@ -1,3 +1,4 @@
+import type { SigningTimeStatus } from '../../api/signingTimes'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -693,6 +694,27 @@ describe('Nhắc bác sĩ lập phiếu nhận định (quyết định 181)', (
     await openThread(user)
     expect(await screen.findByText('Tin tự động 1')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Lập phiếu nhận định' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Đề xuất thời gian ký trong Trao đổi nội bộ (quyết định 182)', () => {
+  const proposal = (sequence: number, signingTime: SigningTimeStatus) => msg(sequence, { senderId: 'u-dd', text: `Đề xuất ${sequence}`, signingTime })
+
+  it('người có quyền bấm Mở để duyệt thì tới trang duyệt; bước không thuộc quyền hoặc đã duyệt thì chỉ ghi trạng thái', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /api/v1/auth/refresh': session({ permissions: [Permissions.SigningTimeApproveDepartment] }),
+        [`GET ${T}`]: thread([proposal(1, 'Approved'), proposal(2, 'PendingPlanning'), proposal(3, 'PendingDepartment')]),
+        'GET /api/v1/signing-times': [],
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(await screen.findByText('Đã duyệt, chờ ký')).toBeInTheDocument()
+    expect(screen.getByText('Chờ Phòng KHTH duyệt')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mở để duyệt' }))
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith('/api/v1/signing-times'))).toBe(true))
   })
 })
 

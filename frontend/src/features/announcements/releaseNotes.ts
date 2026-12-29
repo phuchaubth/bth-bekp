@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 182,
+    icon: '✍️',
+    title: 'Duyệt thời gian ký: báo qua Trao đổi nội bộ',
+    items: ['Có đề xuất thời gian ký thì người duyệt nhận tin nhắn, điện thoại báo như tin thường.', 'Bấm Mở để duyệt dưới tin để tới trang duyệt.', 'Tin nhắc bác sĩ chưa lập phiếu nhận định cũng báo như tin thường.'],
+  },
+  {
     id: 181,
     icon: '🩺',
     title: 'Nhắc bác sĩ lập phiếu nhận định',

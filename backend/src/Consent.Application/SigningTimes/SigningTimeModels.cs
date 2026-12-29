@@ -45,6 +45,13 @@ public sealed record SubjectSigningTimesDto(
 /// </summary>
 public sealed record SigningLimitDto(int Minutes, DateTimeOffset StartAtUtc, bool FromEncounter, DateTimeOffset DeadlineAtUtc, bool Overdue, bool Blocked);
 
+/// <summary>Nhắn người duyệt qua Trao đổi nội bộ (quyết định 182).</summary>
+public interface ISigningTimeChat
+{
+    /// <summary>Trả về những người đã được nhắn; Trao đổi nội bộ đang tắt thì rỗng.</summary>
+    Task<IReadOnlySet<Guid>> NotifyApproversAsync(SigningTimeRequest request, CancellationToken cancellationToken);
+}
+
 public interface ISigningTimeRepository
 {
     void Add(SigningTimeRequest request);

@@ -67,7 +67,7 @@ public sealed class ExaminationAlerts(
     IExaminationAlertRepository alerts,
     IExaminationSource source,
     ChatSettingsService chatSettings,
-    IChatRepository chat,
+    ChatNotifier notifier,
     ChatStaffFinder staff,
     IUserRepository users,
     IRoleRepository roles,
@@ -166,15 +166,13 @@ public sealed class ExaminationAlerts(
         if (doctor is not null && doctor.Id != encounter.NurseUserId)
         {
             var place = string.IsNullOrWhiteSpace(encounter.Place) ? string.Empty : $", {encounter.Place}";
-            var direct = await chat.GetOrCreateDirectAsync(encounter.NurseUserId, doctor.Id, now, cancellationToken).ConfigureAwait(false);
-            await chat.AppendAsync(
-                direct,
+            await notifier.SendAsync(
                 encounter.NurseUserId,
+                doctor.Id,
                 new ChatDraft(
                     alert.Id,
                     $"Tin tự động: lượt tiếp nhận {encounter.EncounterNo}{place}, khám lúc {startedAt:HH:mm}, chưa có phiếu nhận định của bác sĩ.",
-                    null, true, false, ExaminationAlertId: alert.Id),
-                now,
+                    null, false, false, ExaminationAlertId: alert.Id),
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -183,7 +181,7 @@ public sealed class ExaminationAlerts(
             now, "Examination.Alerted", AuditActor.System, nameof(ExaminationAlert), alert.Id.ToString(),
             JsonSerializer.Serialize(new { outcome = outcome.ToString() })));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        if (doctor is not null)
+        if (doctor is not null && doctor.Id == encounter.NurseUserId)
         {
             push.Notify(
                 doctor.Id,

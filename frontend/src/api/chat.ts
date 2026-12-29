@@ -1,3 +1,4 @@
+import type { SigningTimeStatus } from './signingTimes'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiBlob, apiRequest } from './http'
 
@@ -52,6 +53,8 @@ export interface ChatMessage {
   critical?: ChatCritical | null
   /** Có khi phần mềm tự nhắc bác sĩ lập phiếu nhận định (quyết định 181). `done`: lượt đó đã có phiếu bác sĩ. */
   examination?: { patientId: string; done: boolean } | null
+  /** Có khi phần mềm tự nhắn người duyệt thời gian ký (quyết định 182): đề xuất đang ở bước nào. */
+  signingTime?: SigningTimeStatus | null
 }
 
 export interface ChatCritical {

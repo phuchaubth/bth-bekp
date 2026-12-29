@@ -23,6 +23,12 @@ public sealed class ChatStaffFinder(IChatRepository chat, IUserRepository users,
     public async Task<IReadOnlyList<Guid>> PlanningOfficeAsync(CancellationToken cancellationToken) =>
         [.. (await WithPermissionAsync(Permissions.DutyApprove, cancellationToken).ConfigureAwait(false)).Select(u => u.Id)];
 
+    /// <summary>Người có quyền này, thuộc khoa/phòng <paramref name="departmentId"/> khi có.</summary>
+    public async Task<IReadOnlyList<Guid>> WithPermissionAsync(string permission, Guid? departmentId, CancellationToken cancellationToken) =>
+        [.. (await WithPermissionAsync(permission, cancellationToken).ConfigureAwait(false))
+            .Where(u => departmentId is not { } id || u.DepartmentIds.Contains(id))
+            .Select(u => u.Id)];
+
     /// <summary>Trong các tài khoản này, những người nhận được tin (đang sử dụng, là nhân viên).</summary>
     public async Task<IReadOnlyList<ChatPerson>> ReachableAsync(
         IEnumerable<Guid> ids, IReadOnlySet<Guid> except, CancellationToken cancellationToken)

@@ -1,4 +1,5 @@
 using Consent.Domain.Chat;
+using Consent.Domain.SigningTimes;
 
 namespace Consent.Application.Chat;
 
@@ -47,7 +48,7 @@ public sealed record ChatConversationDto(
 public sealed record ChatMessageDto(
     Guid Id, long Sequence, Guid SenderId, string SenderName, string? Text, Guid? ImageId, DateTimeOffset SentAtUtc, bool Recalled,
     bool Priority, bool Forwarded, DateTimeOffset? RevealUntilUtc, bool Escalated, ChatReplyDto? ReplyTo, ChatCriticalDto? Critical,
-    ChatExaminationDto? Examination = null);
+    ChatExaminationDto? Examination = null, SigningTimeStatus? SigningTime = null);
 
 /// <summary>Lần báo kết quả nguy cấp của một tin tự gửi (quyết định 156) đang tới đâu, lấy từ hồ sơ lúc xem.</summary>
 public enum ChatCriticalState
@@ -155,7 +156,7 @@ public sealed record ChatAppended(long Sequence, bool Duplicate);
 /// <summary>Nội dung cần ghi thành một tin.</summary>
 public sealed record ChatDraft(Guid ClientId, string? Text, ChatImageFile? Image, bool IsPriority, bool IsForwarded, ChatImageFile? Original = null,
     Guid? EscalatedFromId = null, int EscalationStep = 0, Guid? ReplyToId = null, Guid? CriticalNotificationId = null,
-    Guid? ExaminationAlertId = null);
+    Guid? ExaminationAlertId = null, Guid? SigningTimeRequestId = null);
 
 public sealed record ChatTextRow(Guid Id, long Sequence, Guid SenderId, DateTimeOffset SentAtUtc, string Text);
 
@@ -185,6 +186,12 @@ public interface IChatRepository
 
     /// <summary>Người bệnh của các tin nhắc bác sĩ lập phiếu nhận định (quyết định 181), theo mã lần nhắc.</summary>
     Task<IReadOnlyDictionary<Guid, ChatExaminationDto>> ListExaminationsAsync(IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken);
+
+    /// <summary>Trạng thái hiện tại của các đề xuất thời gian ký (quyết định 182).</summary>
+    Task<IReadOnlyDictionary<Guid, SigningTimeStatus>> ListSigningTimesAsync(IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken);
+
+    /// <summary>Từ lúc này trở đi có tin nhắc bác sĩ hoặc tin đề xuất thời gian ký.</summary>
+    Task<bool> HasLinkedSinceAsync(Guid conversationId, DateTimeOffset sinceUtc, CancellationToken cancellationToken);
 
     /// <summary>Các tin mới nhất người này được xem, tin cũ trước.</summary>
     Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(Guid conversationId, long fromSequence, int take, CancellationToken cancellationToken);

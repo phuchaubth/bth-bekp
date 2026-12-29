@@ -37,7 +37,8 @@ public sealed class SigningTimeService(
     IClock clock,
     PushNotifier push,
     SigningTimeSettingsService settings,
-    EncounterSettingsService encounterSettings)
+    EncounterSettingsService encounterSettings,
+    ISigningTimeChat chat)
 {
     public const string PagePath = "/duyet-thoi-gian-ky";
 
@@ -167,8 +168,13 @@ public sealed class SigningTimeService(
             number = created.SubjectNumber, step = created.StepLabel, proposedAtUtc = created.ProposedAtUtc, reason = created.Reason,
         });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await push.NotifyDepartmentAsync(
-            [Permissions.SigningTimeApproveDepartment], created.DepartmentId, WaitingPayload(created), cancellationToken).ConfigureAwait(false);
+        // Người đã nhận tin Trao đổi nội bộ thì điện thoại báo theo tin đó, không báo hai lần (quyết định 182).
+        var told = await chat.NotifyApproversAsync(created, cancellationToken).ConfigureAwait(false);
+        await push.NotifyAsync(
+            [Permissions.SigningTimeApproveDepartment],
+            r => r.DepartmentIds.Contains(created.DepartmentId) && !told.Contains(r.Id),
+            WaitingPayload(created),
+            cancellationToken).ConfigureAwait(false);
         return await ToDtoAsync(created, cancellationToken).ConfigureAwait(false);
     }
 
@@ -246,8 +252,12 @@ public sealed class SigningTimeService(
 
         if (item.Status == SigningTimeStatus.PendingPlanning)
         {
+            var told = await chat.NotifyApproversAsync(item, cancellationToken).ConfigureAwait(false);
             await push.NotifyAsync(
-                [Permissions.SigningTimeApprovePlanning], r => r.Id != item.RequestedByUserId, WaitingPayload(item), cancellationToken)
+                [Permissions.SigningTimeApprovePlanning],
+                r => r.Id != item.RequestedByUserId && !told.Contains(r.Id),
+                WaitingPayload(item),
+                cancellationToken)
                 .ConfigureAwait(false);
         }
         else

@@ -334,7 +334,11 @@ internal sealed class AppTestContext
         Clock,
         CreatePushNotifier(),
         CreateSigningTimeSettingsService(),
-        CreateEncounterSettingsService());
+        CreateEncounterSettingsService(),
+        SigningTimeChat);
+
+    /// <summary>Nhắn người duyệt: mặc định Trao đổi nội bộ tắt.</summary>
+    public FakeSigningTimeChat SigningTimeChat { get; } = new();
 
     public Consent.Application.SigningTimes.SigningTimeSettingsService CreateSigningTimeSettingsService() =>
         new(new InMemorySystemSettingRepository(Store), Store, Clock);

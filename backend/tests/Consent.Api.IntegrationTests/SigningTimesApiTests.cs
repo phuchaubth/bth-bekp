@@ -34,6 +34,34 @@ public sealed class SigningTimesApiTests(SqlServerFixture sql) : IAsyncLifetime
         return json;
     }
 
+    private async Task<List<string>> UnreadAsync(string token) =>
+        [.. (await SendAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/v1/chat/conversations", token)).EnumerateArray()
+            .Where(c => c.GetProperty("unread").GetInt32() > 0).Select(c => c.GetProperty("id").GetString()!)];
+
+    private async Task<(JsonElement Message, long Version)> OnlyMessageAsync(string token, string conversation, long? known = null)
+    {
+        var thread = await SendAsync(
+            HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/chat/conversations/{conversation}/messages{(known is null ? string.Empty : $"?version={known}")}", token);
+        return (Assert.Single(thread.GetProperty("messages").EnumerateArray()), thread.GetProperty("version").GetInt64());
+    }
+
+    /// <summary>Gán thêm vai trò Phòng KHTH (lịch trực): có quyền duyệt bước hai.</summary>
+    private async Task GiveDutyOfficeAsync(string admin, string userName)
+    {
+        var role = (await SendAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/v1/roles", admin)).EnumerateArray()
+            .First(r => r.GetProperty("code").GetString() != "ADMIN"
+                && r.GetProperty("permissions").EnumerateArray().Any(p => p.GetString() == "signingtime.approve_planning")).GetProperty("id").GetString();
+        var userId = (await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/users?keyword={userName}", admin)).GetProperty("items")[0].GetProperty("id").GetString();
+        var user = await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/users/{userId}", admin);
+        await SendAsync(HttpStatusCode.OK, HttpMethod.Put, $"/api/v1/users/{userId}", admin, new
+        {
+            fullName = user.GetProperty("fullName").GetString(),
+            title = user.GetProperty("title").GetString(),
+            departmentId = user.GetProperty("departmentId").GetString(),
+            roleIds = new[] { role },
+        });
+    }
+
     [Fact]
     public async Task Nurse_Proposes_HeadThenPlanningApprove_AndOnlyOneOpenRequestPerForm()
     {
@@ -57,7 +85,22 @@ public sealed class SigningTimesApiTests(SqlServerFixture sql) : IAsyncLifetime
         await SendAsync(HttpStatusCode.OK, HttpMethod.Put, $"/api/v1/roles/{role.GetProperty("id").GetString()}/permissions", admin, new { permissions });
         nurse = await LoginAsync("dieuduong.demo");
 
+        // Trao đổi nội bộ đang bật (quyết định 182): người duyệt nhận tin riêng của người đề xuất.
+        await SendAsync(HttpStatusCode.OK, HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
+        await GiveDutyOfficeAsync(admin, "lanhdao.demo");
+        var planning = await LoginAsync("lanhdao.demo");
+        Assert.Empty(await UnreadAsync(planning));
+
         var created = await SendAsync(HttpStatusCode.OK, HttpMethod.Post, Base, nurse, body);
+        var toHead = Assert.Single(await UnreadAsync(head));
+        var (message, version) = await OnlyMessageAsync(head, toHead);
+        Assert.Contains(form.GetProperty("number").GetString()!, message.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("đông người bệnh", message.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(("PendingDepartment", false), (message.GetProperty("signingTime").GetString(), message.GetProperty("priority").GetBoolean()));
+        Assert.Empty(await UnreadAsync(planning));
+        await SendAsync(
+            HttpStatusCode.UnprocessableEntity, HttpMethod.Post,
+            $"/api/v1/chat/conversations/{toHead}/messages/{message.GetProperty("id").GetString()}/recall", nurse);
         var id = created.GetProperty("id").GetString();
         await SendAsync(HttpStatusCode.Conflict, HttpMethod.Post, Base, nurse, body);
         await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Post, $"{Base}/{id}/decide", nurse, new { approve = true });
@@ -66,6 +109,9 @@ public sealed class SigningTimesApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Contains(waiting.EnumerateArray(), r => r.GetProperty("id").GetString() == id && r.GetProperty("canDecide").GetBoolean());
         Assert.Equal("PendingPlanning", (await SendAsync(HttpStatusCode.OK, HttpMethod.Post, $"{Base}/{id}/decide", head, new { approve = true, reason = "Đồng ý" })).GetProperty("status").GetString());
         await SendAsync(HttpStatusCode.Forbidden, HttpMethod.Post, $"{Base}/{id}/decide", head, new { approve = true });
+        // Trưởng khoa duyệt: Phòng KHTH nhận tin; khung đang mở của Trưởng khoa thấy trạng thái mới dù cuộc trò chuyện không có tin mới.
+        Assert.Equal("PendingPlanning", (await OnlyMessageAsync(planning, Assert.Single(await UnreadAsync(planning)))).Message.GetProperty("signingTime").GetString());
+        Assert.Equal("PendingPlanning", (await OnlyMessageAsync(head, toHead, version)).Message.GetProperty("signingTime").GetString());
         Assert.Equal("Approved", (await SendAsync(HttpStatusCode.OK, HttpMethod.Post, $"{Base}/{id}/decide", admin, new { approve = true })).GetProperty("status").GetString());
 
         var subject = await SendAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Base}/subject/Assessment/{subjectId}", nurse);

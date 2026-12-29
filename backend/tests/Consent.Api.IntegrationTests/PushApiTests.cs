@@ -337,6 +337,35 @@ public sealed class PushApiTests(SqlServerFixture sql) : IAsyncLifetime
 
     private sealed record Message(string Title, string Body, string Url, string Topic, int? Badge);
 
+    /// <summary>Quyết định 182: có Trao đổi nội bộ thì người duyệt chỉ nhận một thông báo như tin thường; tắt thì vẫn báo việc cần làm như trước.</summary>
+    [Fact]
+    public async Task SigningTime_ApproverGetsOneNormalChatPush_AndWorkPushWhenChatIsOff()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/encounters", admin, new { enabled = false });
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
+        var role = (await OkAsync(HttpMethod.Get, "/api/v1/roles", admin)).EnumerateArray().Single(r => r.GetProperty("code").GetString() == "NURSE");
+        string[] permissions = [.. role.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!), "signingtime.propose"];
+        await OkAsync(HttpMethod.Put, $"/api/v1/roles/{role.GetProperty("id").GetString()}/permissions", admin, new { permissions });
+        var nurse = await Demo("dieuduong.demo");
+        var phones = new Dictionary<string, Phone> { ["head"] = await PhoneAsync(await Demo("truongkhoa.demo"), "head", "chat", "work") };
+        var patientId = (await OkAsync(HttpMethod.Get, "/api/v1/patients?keyword=001085000001", nurse)).GetProperty("items")[0].GetProperty("id").GetString();
+        var form = await OkAsync(HttpMethod.Post, "/api/v1/outpatient-assessments", nurse, new { patientId });
+        Task<JsonElement> ProposeAsync() => OkAsync(HttpMethod.Post, "/api/v1/signing-times", nurse, new
+        {
+            subject = "Assessment", subjectId = form.GetProperty("id").GetString(), proposedAt = form.GetProperty("createdAtUtc").GetString(), reason = "Quên ký (giả lập)",
+        });
+
+        var proposal = await ProposeAsync();
+        var chat = (await ReceivedAsync(phones, 1))["head"].Single();
+        Assert.Equal(("Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", 1), (chat.Title, chat.Body, chat.Url, chat.Badge));
+
+        await OkAsync(HttpMethod.Post, $"/api/v1/signing-times/{proposal.GetProperty("id").GetString()}/withdraw", nurse);
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = false, retentionDays = 90 });
+        await ProposeAsync();
+        Assert.Equal(("work", "/duyet-thoi-gian-ky"), (await ReceivedAsync(phones, 1))["head"].Select(m => (m.Topic, m.Url)).Single());
+    }
+
     /// <summary>Một điện thoại giả lập có khóa thật để đọc được nội dung thông báo đã mã hóa.</summary>
     [Fact]
     public async Task Chat_NotifiesEveryMessageWithUnreadCount_PriorityPassesBusyAndRepeats()

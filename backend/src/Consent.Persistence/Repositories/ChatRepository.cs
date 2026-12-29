@@ -4,6 +4,7 @@ using Consent.Domain.Chat;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Identity;
 using Consent.Domain.OutpatientAssessments;
+using Consent.Domain.SigningTimes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Consent.Persistence.Repositories;
@@ -95,6 +96,21 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
                 })
                 .ToDictionaryAsync(a => a.Id, a => new ChatExaminationDto(a.PatientId, a.Done), cancellationToken)
                 .ConfigureAwait(false);
+
+    public async Task<IReadOnlyDictionary<Guid, SigningTimeStatus>> ListSigningTimesAsync(
+        IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken) =>
+        requestIds.Count == 0
+            ? new Dictionary<Guid, SigningTimeStatus>()
+            : await db.SigningTimeRequests.AsNoTracking()
+                .Where(r => requestIds.Contains(r.Id))
+                .Select(r => new { r.Id, r.Status })
+                .ToDictionaryAsync(r => r.Id, r => r.Status, cancellationToken)
+                .ConfigureAwait(false);
+
+    public Task<bool> HasLinkedSinceAsync(Guid conversationId, DateTimeOffset sinceUtc, CancellationToken cancellationToken) =>
+        db.ChatMessages.AnyAsync(
+            m => m.ConversationId == conversationId && m.SentAtUtc >= sinceUtc && (m.ExaminationAlertId != null || m.SigningTimeRequestId != null),
+            cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(
         IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken)
@@ -286,7 +302,8 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
             db.ChatMessages.Add(ChatMessage.Create(
                 conversationId, sequence, senderId, draft.ClientId, draft.Text, picture?.Id, draft.IsPriority, draft.IsForwarded,
                 draft.Original is null ? null : nowUtc + ChatImageOriginal.KeepFor, nowUtc,
-                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId, draft.CriticalNotificationId, draft.ExaminationAlertId));
+                draft.EscalatedFromId, draft.EscalationStep, draft.ReplyToId, draft.CriticalNotificationId, draft.ExaminationAlertId,
+                draft.SigningTimeRequestId));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await MarkReadAsync(conversationId, senderId, sequence, ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);

@@ -447,7 +447,7 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 
 **Kết quả nguy cấp tự báo** (quyết định 156, khi quản trị đã bật). Khoa cận lâm sàng vừa báo thì nhóm của khoa nhận có tin ưu tiên *KẾT QUẢ NGUY CẤP*. Bấm **Mở hồ sơ** rồi bấm xác nhận đã nhận trong hồ sơ. **Đọc tin chưa phải là đã nhận.** Trả lời *Đã nhận* trong cuộc trò chuyện cũng chưa tính. Dưới tin ghi *Khoa chưa xác nhận trong hồ sơ*; khi đã nhận thì ghi ai nhận, lúc nào. Khoa chưa nhận thì cứ sau 3 phút phần mềm tự báo tiếp: người đang trực của khoa, Trưởng khoa, rồi Phòng KHTH (giờ hành chánh) hoặc trực lãnh đạo (ngoài giờ), đồng thời nhắc khoa cận lâm sàng gọi điện lại. Không phải người bệnh của khoa mình thì mở hồ sơ và trả lại, phần mềm dừng báo. Tin không có tên người bệnh và kết quả; người không có quyền thì không thấy nút **Mở hồ sơ**. **Vẫn gọi điện theo quy trình.**
 
-**Nhắc bác sĩ lập phiếu nhận định** (quyết định 181, khi quản trị đã bật). Đã bắt đầu khám quá số phút quy định mà lượt đó chưa có phiếu nhận định của bác sĩ thì bác sĩ khám nhận một tin ưu tiên ghi số tiếp nhận. Bấm **Lập phiếu nhận định** dưới tin để mở trang lập phiếu, người bệnh được chọn sẵn. Mỗi lượt chỉ nhắc một lần; đã có phiếu (kể cả phiếu nháp) thì không nhắc.
+**Nhắc bác sĩ lập phiếu nhận định** (quyết định 181, khi quản trị đã bật). Đã bắt đầu khám quá số phút quy định mà lượt đó chưa có phiếu nhận định của bác sĩ thì bác sĩ khám nhận một tin nhắn ghi số tiếp nhận, điện thoại báo như tin thường. Bấm **Lập phiếu nhận định** dưới tin để mở trang lập phiếu, người bệnh được chọn sẵn. Mỗi lượt chỉ nhắc một lần; đã có phiếu (kể cả phiếu nháp) thì không nhắc.
 
 **Gọi nhóm cấp cứu.** Bấm **Gọi nhóm cấp cứu** (nút đỏ, có khi quản trị đã lập nhóm), chọn nhóm, ghi nơi cần hỗ trợ (khoa, phòng, giường; không ghi tên người bệnh), bấm **Gọi nhóm cấp cứu** rồi **Gọi ngay**. Mọi người trong nhóm nhận thông báo, trả lời trong cuộc trò chuyện của lần gọi đó. **Vẫn gọi điện thoại, báo động theo quy trình của bệnh viện:** máy tắt hoặc mất mạng thì không nhận được tin.
 
@@ -495,6 +495,7 @@ Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp 
 **Người duyệt** (menu **Ngoại trú → Duyệt thời gian ký**):
 
 - **Trưởng khoa** duyệt trước, chỉ thấy đề xuất của khoa mình. **Phòng KHTH** duyệt sau.
+- Đến lượt duyệt thì có tin trong **Trao đổi nội bộ**, điện thoại báo như tin nhắn thường (quyết định 182, khi quản trị đã bật Trao đổi nội bộ). Bấm **Mở để duyệt** dưới tin. Tin ghi số phiếu và đề xuất đang ở bước nào; trả lời tin là nhắn cho người đề xuất, **chưa phải là duyệt**.
 - Bấm **Duyệt** (ghi thêm ý kiến nếu cần, không bắt buộc), hoặc **Không duyệt** kèm lý do. Người đề xuất đọc được ý kiến ở phiếu. Trang không hiện thông tin người bệnh.
 - Không ai duyệt đề xuất của chính mình, và một người không duyệt cả hai bước. Trưởng khoa tự đề xuất thì cần người khác có quyền duyệt của khoa, ví dụ phó khoa.
 

@@ -166,7 +166,9 @@ public sealed partial class ChatService(
         var escalations = access.Conversation.Kind == ChatConversationKind.Direct
             ? await chat.ListEscalationsAsync(id, me, cancellationToken).ConfigureAwait(false)
             : [];
-        if (knownVersion == access.Conversation.Version)
+        // Tin tự động có trạng thái lấy từ phiếu lúc xem: phiếu đổi mà cuộc trò chuyện không đổi phiên bản thì vẫn phải gửi lại.
+        if (knownVersion == access.Conversation.Version
+            && !await chat.HasLinkedSinceAsync(id, clock.UtcNow - LinkedFor, cancellationToken).ConfigureAwait(false))
         {
             return new ChatThreadDto(access.Conversation.Version, null, false, readers, escalations);
         }
@@ -179,6 +181,8 @@ public sealed partial class ChatService(
             [.. shown.Select(m => m.CriticalNotificationId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
         var examinations = await chat.ListExaminationsAsync(
             [.. shown.Select(m => m.ExaminationAlertId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
+        var signingTimes = await chat.ListSigningTimesAsync(
+            [.. shown.Select(m => m.SigningTimeRequestId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false);
         // Tin gốc trước lúc người này vào nhóm thì không trích: họ không được xem tin đó.
         var quoted = (await chat.ListMessagesByIdAsync(id, [.. shown.Select(m => m.ReplyToId).OfType<Guid>().Distinct()], cancellationToken).ConfigureAwait(false))
             .Where(m => m.Sequence > access.FromSequence)
@@ -194,7 +198,8 @@ public sealed partial class ChatService(
                 m.EscalatedFromId is not null,
                 m is { ReplyToId: { } replyTo, RecalledAtUtc: null } ? Quote(quoted.GetValueOrDefault(replyTo), names) : null,
                 m.CriticalNotificationId is { } notificationId ? critical.GetValueOrDefault(notificationId) : null,
-                m.ExaminationAlertId is { } alertId ? examinations.GetValueOrDefault(alertId) : null))],
+                m.ExaminationAlertId is { } alertId ? examinations.GetValueOrDefault(alertId) : null,
+                m.SigningTimeRequestId is { } requestId && signingTimes.TryGetValue(requestId, out var status) ? status : null))],
             hasMore && wanted < MaxTake,
             readers,
             escalations);
@@ -480,7 +485,7 @@ public sealed partial class ChatService(
         }
 
         if (await chat.FindMessageAsync(id, messageId, cancellationToken).ConfigureAwait(false)
-            is { CriticalNotificationId: not null } or { ExaminationAlertId: not null })
+            is { CriticalNotificationId: not null } or { ExaminationAlertId: not null } or { SigningTimeRequestId: not null })
         {
             return Result.Failure(Error.BusinessRule("chat.critical_message", "Tin này do phần mềm tự gửi, không thu hồi được."));
         }
@@ -746,8 +751,11 @@ public sealed partial class ChatService(
         return await chat.PurgeAsync(clock.UtcNow.AddDays(-config.RetentionDays), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Tin tự động gửi trong khoảng này còn được cập nhật trạng thái khi khung trò chuyện đang mở.</summary>
+    private static readonly TimeSpan LinkedFor = TimeSpan.FromDays(1);
+
     // Không ghi người gửi, nội dung: màn hình khóa điện thoại ai cũng đọc được.
-    private static readonly PushPayload NormalPush = new(PushTopics.Chat, "Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", "chat");
+    internal static readonly PushPayload NormalPush = new(PushTopics.Chat, "Trao đổi nội bộ", "Bạn có tin nhắn mới.", "/?chat=1", "chat");
 
     internal static readonly PushPayload PriorityPush =
         new(PushTopics.Chat, "Trao đổi nội bộ: tin ưu tiên", "Bạn có tin nhắn ưu tiên chưa đọc.", "/?chat=1", "chat-uu-tien", Urgent: true);

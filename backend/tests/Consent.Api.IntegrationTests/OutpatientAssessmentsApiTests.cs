@@ -177,7 +177,7 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         var thread = await OkAsync(HttpMethod.Get, $"/api/v1/chat/conversations/{row.GetProperty("id").GetString()}/messages", doctor);
         var message = Assert.Single(thread.GetProperty("messages").EnumerateArray());
         Assert.Contains($"lượt tiếp nhận {numbers[0]}", message.GetProperty("text").GetString(), StringComparison.Ordinal);
-        Assert.True(message.GetProperty("priority").GetBoolean());
+        Assert.False(message.GetProperty("priority").GetBoolean());
         Assert.Equal((patientId, false), (message.GetProperty("examination").GetProperty("patientId").GetString(), message.GetProperty("examination").GetProperty("done").GetBoolean()));
         using (var scope = _factory.Services.CreateScope())
         {

@@ -25,3 +25,17 @@ internal sealed class InMemorySigningTimeRepository(InMemoryStore store) : ISign
                 .OrderByDescending(r => r.RequestedAtUtc)
                 .Take(take)]);
 }
+
+/// <summary>Trao đổi nội bộ giả lập: <see cref="Reaches"/> là những người nhắn được.</summary>
+internal sealed class FakeSigningTimeChat : ISigningTimeChat
+{
+    public HashSet<Guid> Reaches { get; } = [];
+
+    public List<SigningTimeStatus> Notified { get; } = [];
+
+    public Task<IReadOnlySet<Guid>> NotifyApproversAsync(SigningTimeRequest request, CancellationToken cancellationToken)
+    {
+        Notified.Add(request.Status);
+        return Task.FromResult<IReadOnlySet<Guid>>(Reaches);
+    }
+}

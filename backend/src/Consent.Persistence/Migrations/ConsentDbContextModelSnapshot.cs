@@ -1654,6 +1654,9 @@ namespace Consent.Persistence.Migrations
                     b.Property<long>("Sequence")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("SigningTimeRequestId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Text")
                         .IsUnicode(false)
                         .HasColumnType("varchar(max)")
