@@ -27,6 +27,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "OutpatientAssessments",
         // Đề xuất thời gian ký (quyết định 176) đi theo phiếu.
         "SigningTimeRequests",
+        // Lượt đã báo bác sĩ (quyết định 181): có mã người bệnh, số tiếp nhận.
+        "ExaminationAlerts",
     ];
 
     /// <summary>Bảng script giữ nguyên. Thêm bảng mới thì phải quyết định xóa hay giữ (test bên dưới báo).</summary>
@@ -123,6 +125,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'NursingDepartmentStatistics', COUNT(*) FROM dbo.NursingDepartmentStatistics UNION ALL
         SELECT 'OutpatientAssessments', COUNT(*) FROM dbo.OutpatientAssessments UNION ALL
         SELECT 'SigningTimeRequests', COUNT(*) FROM dbo.SigningTimeRequests UNION ALL
+        SELECT 'ExaminationAlerts', COUNT(*) FROM dbo.ExaminationAlerts UNION ALL
         SELECT 'Users', COUNT(*) FROM dbo.Users UNION ALL
         SELECT 'UserRoles', COUNT(*) FROM dbo.UserRoles UNION ALL
         SELECT 'UserDepartments', COUNT(*) FROM dbo.UserDepartments UNION ALL
@@ -456,6 +459,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
             reason = "Quên ký (giả lập)",
         });
         Assert.True(proposed is HttpStatusCode.OK or HttpStatusCode.Created, proposal.ToString());
+        await ExecuteAsync(
+            "INSERT INTO ExaminationAlerts (Id, EncounterNo, PatientId, StartedAt, DoctorCode, Outcome, CreatedAtUtc) " +
+            $"VALUES (NEWID(), N'TN-GL-0001', '{patientId}', SYSDATETIMEOFFSET(), N'BS-GL-01', N'NoDoctor', SYSDATETIMEOFFSET())");
 
         var (patientCreated, patient) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, new
         {

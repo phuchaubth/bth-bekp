@@ -7,7 +7,8 @@
 -- XÓA: phiếu đồng thuận (mọi trạng thái) và chữ ký trên phiếu; liên kết ký qua mã QR; trạng thái đã xuất PDF phiếu ra thư mục
 --      (quyết định 114; file đã xuất trên máy người dùng không bị xóa); hồ sơ người bệnh và người đại diện (trừ khi
 --      @GiuNguoiBenh = 1); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng (toàn viện và theo khoa);
---      phiếu nhận định ban đầu ngoại trú; đề xuất thời gian ký.
+--      phiếu nhận định ban đầu ngoại trú; đề xuất thời gian ký;
+--      lượt đã báo bác sĩ chưa lập phiếu nhận định.
 -- GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, cấu hình hệ thống (logo, khung chữ ký, kiosk), khoa báo cáo và số giường,
 --      ủy quyền báo cáo, phân công kiểm thử, thông báo hệ thống, tin nhắn trao đổi nội bộ, lịch sử xuất dữ liệu, nhật ký hệ thống (chỉ ghi thêm: thêm một dòng
 --      Maintenance.TrialDataPurged ghi người chạy và số dòng đã xóa).
@@ -61,6 +62,7 @@ BEGIN
     SELECT @Khoa = COUNT(*) FROM dbo.NursingDepartmentStatistics WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.OutpatientAssessments WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.SigningTimeRequests WITH (TABLOCKX, HOLDLOCK);
+    SELECT @Khoa = COUNT(*) FROM dbo.ExaminationAlerts WITH (TABLOCKX, HOLDLOCK);
 END;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
@@ -117,6 +119,12 @@ SELECT 11, N'SigningTimeRequests', COUNT(*),
        CAST(MIN(SWITCHOFFSET(RequestedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(RequestedAtUtc, '+07:00')) AS date)
 FROM dbo.SigningTimeRequests;
 
+-- Lượt đã báo bác sĩ chưa lập phiếu nhận định (quyết định 181): có mã người bệnh, số tiếp nhận.
+INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
+SELECT 12, N'ExaminationAlerts', COUNT(*),
+       CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
+FROM dbo.ExaminationAlerts;
+
 SELECT Bang, SoDong, TuNgay, DenNgay FROM @Dem ORDER BY ThuTu;
 
 SELECT SignedPdfKey FROM dbo.ConsentForms WHERE SignedPdfKey IS NOT NULL ORDER BY SignedPdfKey;
@@ -135,6 +143,7 @@ BEGIN
     -- Phiếu nhận định tham chiếu người bệnh: xóa trước bảng Patients.
     DELETE FROM dbo.OutpatientAssessments;
     DELETE FROM dbo.SigningTimeRequests;
+    DELETE FROM dbo.ExaminationAlerts;
 
     IF @GiuNguoiBenh = 0
     BEGIN
