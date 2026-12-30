@@ -402,6 +402,16 @@
   color: var(--muted);
 }
 
+.kiosk-notice {
+  margin: 0;
+  padding: calc(var(--k) * 16) calc(var(--k) * 24);
+  border-radius: calc(var(--k) * 20);
+  background: #fff6e0;
+  color: #6b4a00;
+  font-size: calc(var(--k) * 24);
+  font-weight: 600;
+}
+
 .kiosk-error {
   padding: calc(var(--k) * 20) calc(var(--k) * 28);
   border-radius: calc(var(--k) * 20);

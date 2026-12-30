@@ -396,6 +396,88 @@ describe('Kiosk người bệnh tự làm phiếu', () => {
     })
   })
 
+  describe('Nhập thông tin: tìm hồ sơ theo số CCCD (quyết định 192)', () => {
+    const openManual = async (identify: Parameters<typeof mockApi>[0][string]) => {
+      const user = userEvent.setup()
+      const { calls } = mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config, 'POST /api/v1/kiosk/identify': identify })
+      renderApp('/kiosk')
+      await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
+      return { user, identifyCalls: () => calls.filter((c) => c.path === '/api/v1/kiosk/identify') }
+    }
+
+    it('số CCCD ở đầu; đủ số CCCD và ngày sinh thì tự tìm, có hồ sơ thì sang màn hình xác nhận', async () => {
+      const { user, identifyCalls } = await openManual({
+        ...cardIdentity, method: 'LookupCode', foundRecord: true, patientCode: '20240015',
+      })
+      expect(screen.getAllByRole('textbox')[0]).toBe(screen.getByLabelText(/Số CCCD/))
+
+      await pressKeys(user, '079085000123')
+      expect(identifyCalls()).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: 'Ô tiếp' }))
+      await pressKeys(user, '12031985')
+
+      expect(await screen.findByRole('heading', { name: 'Đây có phải thông tin của ông/bà?' })).toBeInTheDocument()
+      expect(identifyCalls().map((c) => c.body)).toEqual([
+        { method: 'LookupCode', dateOfBirth: '1985-03-12', patientCode: null, citizenId: '079085000123' },
+      ])
+    })
+
+    it('chưa có hồ sơ thì mời nhập tiếp, giữ số đã nhập, không tra lại cùng một cặp; sửa ngày sinh thì tra lại', async () => {
+      const { user, identifyCalls } = await openManual(() =>
+        problem(422, 'Không tìm thấy hồ sơ.', { code: 'kiosk.lookup_failed', remainingAttempts: 4 }),
+      )
+      await user.type(screen.getByLabelText(/Số CCCD/), '079085000123')
+      await user.type(screen.getByLabelText(/Ngày sinh/), '12031985')
+      expect(await screen.findByText(/đúng rồi thì nhập tiếp các ô bên dưới/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeEnabled()
+      await user.type(screen.getByLabelText(/Số điện thoại/), '0900000555')
+      expect(screen.getByLabelText(/Số CCCD/)).toHaveValue('0790 8500 0123')
+      expect(identifyCalls()).toHaveLength(1)
+
+      await user.clear(screen.getByLabelText(/Ngày sinh/))
+      expect(screen.queryByText(/Chưa tìm thấy hồ sơ/)).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText(/Ngày sinh/), '13031985')
+      await waitFor(() => expect(identifyCalls()).toHaveLength(2))
+      expect(identifyCalls()[1].body).toMatchObject({ dateOfBirth: '1985-03-13' })
+    })
+
+    it('số CCCD không khớp năm sinh thì báo ngay, không tra; không có CCCD thì không tra', async () => {
+      const { user, identifyCalls } = await openManual(cardIdentity)
+      await user.type(screen.getByLabelText(/Ngày sinh/), '12031990')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText(/Số CCCD/), '079085000123')
+      expect(await screen.findByText('Số CCCD không khớp với năm sinh.')).toBeInTheDocument()
+      expect(identifyCalls()).toHaveLength(0)
+    })
+
+    it('đang tìm mà sửa số thì bỏ kết quả của số cũ', async () => {
+      const answers: ((response: Response) => void)[] = []
+      const { user, identifyCalls } = await openManual(() => new Promise<Response>((resolve) => answers.push(resolve)))
+      await user.type(screen.getByLabelText(/Số CCCD/), '079085000123')
+      await user.type(screen.getByLabelText(/Ngày sinh/), '12031985')
+      expect(await screen.findByText('Đang tìm hồ sơ của ông/bà…')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Đang tìm hồ sơ…' })).toBeDisabled()
+
+      await user.clear(screen.getByLabelText(/Số CCCD/))
+      await waitFor(() => expect(identifyCalls()[0].signal?.aborted).toBe(true))
+      await act(async () => answers[0](new Response(JSON.stringify({ ...cardIdentity, foundRecord: true }), { headers: { 'Content-Type': 'application/json' } })))
+      expect(screen.getByRole('heading', { name: 'Nhập thông tin của ông/bà' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeEnabled()
+    })
+
+    it.each([
+      [() => problem(422, 'Chưa kết nối.', { code: 'kiosk.source_unavailable' }), /Máy chưa tra được hồ sơ ở bệnh viện/],
+      [() => problem(500, 'Lỗi.'), /Máy chưa tra được hồ sơ ở bệnh viện/],
+      [() => problem(422, 'Máy tạm khóa tra cứu 5 phút.', { code: 'kiosk.lookup_locked' }), /tạm khóa.*để trống ô Số CCCD/],
+    ])('HIS lỗi hoặc máy đang khóa tra cứu: nói cách làm tiếp', async (answer, text) => {
+      const { user } = await openManual(answer)
+      await user.type(screen.getByLabelText(/Số CCCD/), '079085000123')
+      await user.type(screen.getByLabelText(/Ngày sinh/), '12031985')
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeEnabled()
+    })
+  })
+
   it('60 giây không ai chạm thì xóa thông tin và về trang đầu', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

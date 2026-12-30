@@ -1,9 +1,10 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
 import type { Gender } from '../../api/patients'
+import { ApiError } from '../../api/http'
 import { kioskApi, type KioskConfig, type KioskIdentity, type KioskIdentityRequest } from '../../api/kiosk'
 import { useCameraChoice } from '../patients/cameraChoice'
 import { cameraBlocked, cameraErrorName, canUseCamera, hasCamera } from '../patients/cameraSupport'
-import { citizenIdMismatch, isValidCitizenId } from '../patients/cccd'
+import { citizenIdMismatch, genderOf, isValidCitizenId } from '../patients/cccd'
 import { isUnreliableName, parseCccdQr } from '../patients/cccdQrParser'
 import {
   birthDateError,
@@ -569,9 +570,79 @@ export function LookupScreen({
   )
 }
 
-type ManualField = 'fullName' | 'dob' | 'phone' | 'citizenId' | 'address'
+type ManualField = 'citizenId' | 'dob' | 'fullName' | 'phone' | 'address'
 
-/** Người bệnh tự khai thông tin (không có thẻ hay mã y tế); nhân viên đối chiếu giấy tờ khi xác nhận. */
+const RECORD_NOT_FOUND =
+  'Chưa tìm thấy hồ sơ khớp số CCCD và ngày sinh này. Ông/bà kiểm tra lại hai ô trên; đúng rồi thì nhập tiếp các ô bên dưới.'
+const RECORD_UNAVAILABLE = 'Máy chưa tra được hồ sơ ở bệnh viện. Mời ông/bà nhập tiếp các ô bên dưới.'
+
+/** Chưa lấy được hồ sơ không chặn người bệnh tự khai: nói cách làm tiếp, trừ khi máy chủ mời đến quầy (tạm khóa, cần nhân viên). */
+function recordLookupMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'kiosk.lookup_failed') {
+    return RECORD_NOT_FOUND
+  }
+  if (error instanceof ApiError && error.code === 'kiosk.lookup_locked') {
+    return `${error.message} Muốn tự khai ngay thì để trống ô Số CCCD.`
+  }
+  return error instanceof ApiError && error.status > 0 && error.status < 500 && error.code !== 'kiosk.source_unavailable'
+    ? error.message
+    : RECORD_UNAVAILABLE
+}
+
+/**
+ * Tự tìm hồ sơ khi đã có đủ số CCCD và ngày sinh (quyết định 192), như màn hình nhập mã: phần mềm này rồi HIS, ngày sinh phải khớp thì
+ * mới hiện thông tin. Mỗi cặp số CCCD, ngày sinh chỉ tra một lần; sửa một trong hai ô thì hủy lần tra cũ và tra lại. `known`: cặp đã
+ * gửi trước đó (quay lại từ câu hỏi đầu tiên), không tra lại.
+ */
+function useRecordLookup(
+  citizenId: string,
+  dateOfBirth: string | null,
+  known: string | null,
+  onIdentified: (request: KioskIdentityRequest, identity: KioskIdentity) => void,
+) {
+  const pair = isValidCitizenId(citizenId) && dateOfBirth ? `${citizenId}|${dateOfBirth}` : null
+  const wrongYear =
+    pair && dateOfBirth ? citizenIdMismatch(citizenId, Number(dateOfBirth.slice(0, 4)), genderOf(citizenId)) : null
+  const wanted = wrongYear ? null : pair
+  const [result, setResult] = useState<{ pair: string | null; message: string | null }>({ pair: known, message: null })
+  const visitSignal = useContext(KioskVisitContext)
+  const found = useRef(onIdentified)
+  useEffect(() => {
+    found.current = onIdentified
+  }, [onIdentified])
+  const looking = wanted !== null && result.pair !== wanted
+  useEffect(() => {
+    if (!looking || !wanted) {
+      return
+    }
+    const controller = new AbortController()
+    const unlink = abortWith(controller, visitSignal())
+    const [code, birth] = wanted.split('|')
+    const request: KioskIdentityRequest = { method: 'LookupCode', dateOfBirth: birth, patientCode: null, citizenId: code }
+    kioskApi
+      .identify(request, controller.signal)
+      .then(
+        (identity) => {
+          if (!controller.signal.aborted) {
+            found.current(request, identity)
+          }
+        },
+        (failure: unknown) => {
+          if (!controller.signal.aborted) {
+            setResult({ pair: wanted, message: recordLookupMessage(failure) })
+          }
+        },
+      )
+      .finally(unlink)
+    return () => controller.abort()
+  }, [looking, wanted, visitSignal])
+  return { looking, message: wrongYear ?? (wanted && result.pair === wanted ? result.message : null) }
+}
+
+/**
+ * Người bệnh nhập thông tin (không có thẻ hay mã y tế). Số CCCD và ngày sinh ở đầu: đủ hai ô thì tự tìm hồ sơ, có thì sang màn hình
+ * xác nhận, chưa có thì tự khai các ô còn lại; nhân viên đối chiếu giấy tờ khi xác nhận.
+ */
 export function ManualScreen({
   initial,
   onIdentified,
@@ -590,11 +661,17 @@ export function ManualScreen({
   const [phone, setPhone] = useState(self?.phoneNumber ?? '')
   const [citizenId, setCitizenId] = useState(self ? (initial?.citizenId ?? '') : '')
   const [address, setAddress] = useState(self?.permanentAddress ?? '')
-  const [active, setActive] = useState<ManualField>('fullName')
+  const [active, setActive] = useState<ManualField>('citizenId')
   const { busy, error, setError, identify } = useIdentify(onIdentified)
   const dobInput = useRef<HTMLInputElement>(null)
   const typedDob = useTypedDate(dobInput, dob, setDob)
-  const order: ManualField[] = ['fullName', 'dob', 'phone', 'citizenId', 'address']
+  const lookup = useRecordLookup(
+    citizenId,
+    birthDateError(dob) ? null : dateDigitsToIso(dob),
+    self && initial?.citizenId ? `${initial.citizenId}|${initial.dateOfBirth}` : null,
+    onIdentified,
+  )
+  const order: ManualField[] = ['citizenId', 'dob', 'fullName', 'phone', 'address']
   const after = (field: ManualField) => order[Math.min(order.indexOf(field) + 1, order.length - 1)]
   const next = () => setActive(after(active))
   // Bàn phím của máy: họ tên, địa chỉ chuẩn hóa khi xong ô (viết hoa chữ đầu mỗi từ như bàn phím của kiosk).
@@ -602,6 +679,10 @@ export function ManualScreen({
   const place = device ? tidyText(address, true) : address.trim()
 
   const submit = () => {
+    // Đang tìm hồ sơ theo số CCCD: có hồ sơ thì không cần gửi thông tin tự khai.
+    if (lookup.looking) {
+      return
+    }
     // Bàn phím của máy che nửa dưới màn hình: đóng lại để người bệnh thấy lỗi, nút đang kiểm tra.
     if (device) {
       closeDeviceKeyboard()
@@ -645,7 +726,7 @@ export function ManualScreen({
           inputMode={!device ? 'none' : words ? 'text' : id === 'phone' ? 'tel' : 'numeric'}
           {...PRIVATE_INPUT}
           autoCapitalize={device && words ? 'words' : undefined}
-          autoFocus={device && id === 'fullName'}
+          autoFocus={device && id === 'citizenId'}
           enterKeyHint={device ? (id === 'address' ? 'done' : 'next') : undefined}
           maxLength={device && words ? (id === 'fullName' ? NAME_MAX_LENGTH : ADDRESS_MAX_LENGTH) : undefined}
           placeholder={device && id === 'dob' ? TYPED_DATE_PLACEHOLDER : undefined}
@@ -690,12 +771,19 @@ export function ManualScreen({
         <div>
           <h1>Nhập thông tin của ông/bà</h1>
           <p className="kiosk-hint">
-            Ô có dấu <span className="kiosk-required">*</span> là bắt buộc. Chạm vào ô để nhập.
+            Nhập số CCCD và ngày sinh trước: bệnh viện đã có hồ sơ thì máy tự lấy thông tin. Ô có dấu{' '}
+            <span className="kiosk-required">*</span> là bắt buộc.
           </p>
         </div>
         <div className="kiosk-grid-2">
-          {field('fullName', 'Họ và tên', fullName, fullName, true, true)}
+          {field('citizenId', 'Số CCCD', citizenId, device ? citizenId : groupDigits(citizenId), false)}
           {field('dob', 'Ngày sinh', dob, device ? formatTypedDate(dob) : formatDateDigits(dob))}
+          {(lookup.looking || lookup.message) && (
+            <p className="kiosk-notice wide" role="status">
+              {lookup.looking ? 'Đang tìm hồ sơ của ông/bà…' : lookup.message}
+            </p>
+          )}
+          {field('fullName', 'Họ và tên', fullName, fullName, true, true)}
           <div className="kiosk-field">
             <span className="label" id="kiosk-gender">
               Giới tính <span className="kiosk-required">*</span>
@@ -717,7 +805,6 @@ export function ManualScreen({
             </div>
           </div>
           {field('phone', 'Số điện thoại', phone)}
-          {field('citizenId', 'Số CCCD', citizenId, device ? citizenId : groupDigits(citizenId), false)}
           {field('address', 'Địa chỉ thường trú', address, address, true, true)}
         </div>
         <p className="kiosk-hint">Nhân viên tiếp đón sẽ đối chiếu lại thông tin khi ông/bà đến quầy.</p>
@@ -751,8 +838,8 @@ export function ManualScreen({
         <button type="button" className="kiosk-btn" onClick={onBack}>
           Quay lại
         </button>
-        <button type="button" className="kiosk-btn primary" disabled={busy} onClick={submit}>
-          {busy ? 'Đang kiểm tra…' : 'Tiếp tục'}
+        <button type="button" className="kiosk-btn primary" disabled={busy || lookup.looking} onClick={submit}>
+          {lookup.looking ? 'Đang tìm hồ sơ…' : busy ? 'Đang kiểm tra…' : 'Tiếp tục'}
         </button>
       </KioskFooter>
     </>

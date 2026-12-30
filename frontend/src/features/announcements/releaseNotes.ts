@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 192,
+    icon: '🪪',
+    title: 'Kiosk: nhập số CCCD là tự tìm hồ sơ',
+    items: ['Mục Nhập thông tin hỏi số CCCD và ngày sinh trước; bệnh viện đã có hồ sơ thì máy tự lấy, chưa có thì nhập tiếp.'],
+  },
+  {
     id: 191,
     icon: '🛏️',
     title: 'Báo cáo điều dưỡng: số chưa có giường do Khoa Khám bệnh nhập',

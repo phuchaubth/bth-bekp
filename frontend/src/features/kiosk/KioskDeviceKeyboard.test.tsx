@@ -5,7 +5,7 @@ import type { TemplateDefinition } from '../../api/consentTemplates'
 import type { KioskConfig, KioskIdentity, KioskSubmitRequest } from '../../api/kiosk'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, session } from '../../test/fixtures'
-import { mockApi } from '../../test/mockApi'
+import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { saveKeyboard } from './kioskKeyboard'
 
@@ -112,6 +112,12 @@ afterEach(() => {
   localStorage.clear()
 })
 
+/** Chưa có hồ sơ: tìm theo số CCCD không thấy, tự khai thì nhận. */
+const noRecord = (call: ApiCall) =>
+  (call.body as { method: string }).method === 'LookupCode'
+    ? problem(422, 'Không tìm thấy hồ sơ khớp.', { code: 'kiosk.lookup_failed', remainingAttempts: 4 })
+    : { ...found, method: 'SelfReported', foundRecord: false, patientCode: null, missingFields: [] }
+
 describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của máy (quyết định 128)', () => {
   it('máy tính bảng: không có bàn phím của kiosk; ô mã, ngày sinh mở bàn phím số của máy; phím Tiếp sang ô sau, phím Đi lấy thông tin', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID_TABLET)
@@ -216,12 +222,23 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     const { calls } = mockApi({
       ...baseRoutes(kioskAccount()),
       'GET /api/v1/kiosk/config': config,
-      'POST /api/v1/kiosk/identify': { ...found, method: 'SelfReported', foundRecord: false, patientCode: null, missingFields: [] },
+      'POST /api/v1/kiosk/identify': noRecord,
     })
     renderApp('/kiosk')
 
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
     noAppKeyboards()
+    // Số CCCD, ngày sinh ở đầu (quyết định 192): đủ hai ô thì tự tìm hồ sơ; chưa có thì nhập tiếp.
+    const citizenId = screen.getByLabelText(/Số CCCD/)
+    expect(citizenId).toHaveFocus()
+    await user.keyboard('079085000123{Enter}')
+    expect(citizenId).toHaveValue('079085000123')
+    const dob = screen.getByLabelText(/Ngày sinh/)
+    expect(dob).toHaveFocus()
+    await user.keyboard('12031985{Enter}')
+    expect(dob).toHaveValue('12/03/1985')
+    expect(await screen.findByText(/Chưa tìm thấy hồ sơ khớp số CCCD và ngày sinh này/)).toBeInTheDocument()
+
     const name = screen.getByLabelText(/Họ và tên/)
     expect(name).toHaveFocus()
     expect(name).toHaveAttribute('inputmode', 'text')
@@ -237,11 +254,6 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     await user.keyboard('{Enter}')
     expect(name).toHaveValue('Nguyễn Văn Thử')
 
-    const dob = screen.getByLabelText(/Ngày sinh/)
-    expect(dob).toHaveFocus()
-    await user.keyboard('12031985{Enter}')
-    expect(dob).toHaveValue('12/03/1985')
-
     const phone = screen.getByLabelText(/Số điện thoại/)
     expect(phone).toHaveFocus()
     expect(phone).toHaveAttribute('inputmode', 'tel')
@@ -249,19 +261,14 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     await user.keyboard('+84 28 3812 3456{Enter}')
     expect(phone).toHaveValue('+842838123456')
 
-    const citizenId = screen.getByLabelText(/Số CCCD/)
-    expect(citizenId).toHaveFocus()
-    await user.keyboard('079085000123{Enter}')
-    expect(citizenId).toHaveValue('079085000123')
-
     const address = screen.getByLabelText(/Địa chỉ thường trú/)
     expect(address).toHaveFocus()
     expect(address).toHaveAttribute('enterkeyhint', 'done')
     expect(address).toHaveAttribute('maxlength', '500')
     await user.keyboard('số 1 đường thử nghiệm{Enter}')
 
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/kiosk/identify')).toBe(true))
-    expect(calls.find((c) => c.path === '/api/v1/kiosk/identify')!.body).toEqual({
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/v1/kiosk/identify')).toHaveLength(2))
+    expect(calls.filter((c) => c.path === '/api/v1/kiosk/identify')[1].body).toEqual({
       method: 'SelfReported',
       dateOfBirth: '1985-03-12',
       citizenId: '079085000123',
@@ -487,11 +494,11 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     const { calls } = mockApi({
       ...baseRoutes(kioskAccount()),
       'GET /api/v1/kiosk/config': config,
-      'POST /api/v1/kiosk/identify': { ...found, method: 'SelfReported', foundRecord: false, patientCode: null, missingFields: [] },
+      'POST /api/v1/kiosk/identify': noRecord,
     })
     renderApp('/kiosk')
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
-    await user.keyboard('nguyễn văn thử{Enter}12031985{Enter}0900000555{Enter}{Enter}số 1{Enter}')
+    await user.keyboard('{Enter}12031985{Enter}nguyễn văn thử{Enter}0900000555{Enter}số 1{Enter}')
     // Chưa chọn giới tính: phím Xong ở ô cuối báo lỗi và đóng bàn phím để thấy lỗi.
     expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn giới tính.')
     expect(screen.getByLabelText(/Địa chỉ thường trú/)).not.toHaveFocus()
@@ -540,6 +547,7 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
 
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
     const name = screen.getByLabelText(/Họ và tên/)
+    await user.click(name)
     await user.keyboard('nguyễn')
     composingEnter(name)
     expect(name).toHaveFocus()
@@ -597,17 +605,17 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config })
     renderApp('/kiosk')
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
-    const name = screen.getByLabelText(/Họ và tên/)
-    expect(name).toHaveFocus()
+    const first = screen.getByLabelText(/Số CCCD/)
+    expect(first).toHaveFocus()
     act(() => {
       vi.advanceTimersByTime(45_000)
     })
-    expect(name).toHaveFocus()
+    expect(first).toHaveFocus()
     act(() => {
       vi.advanceTimersByTime(7_000)
     })
     expect(await screen.findByText(/tự về trang đầu sau/)).toBeInTheDocument()
-    expect(name).not.toHaveFocus()
+    expect(first).not.toHaveFocus()
   })
 
   it('kiosk màn hình lớn (bàn phím của kiosk): lúc đếm ngược vẫn giữ ô đang chọn, bàn phím rời (bàn phím USB) gõ tiếp vào ô như cũ', async () => {
@@ -616,11 +624,12 @@ describe('kiosk trên điện thoại, máy tính bảng dùng bàn phím của 
     mockApi({ ...baseRoutes(kioskAccount()), 'GET /api/v1/kiosk/config': config })
     renderApp('/kiosk')
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
-    expect(screen.getByRole('group', { name: 'Bàn phím tiếng Việt' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Bàn phím số' })).toBeInTheDocument()
     const name = screen.getByLabelText(/Họ và tên/)
     expect(name).not.toHaveFocus()
     await user.click(name)
     expect(name).toHaveFocus()
+    expect(screen.getByRole('group', { name: 'Bàn phím tiếng Việt' })).toBeInTheDocument()
     act(() => {
       vi.advanceTimersByTime(45_000)
     })
@@ -829,7 +838,8 @@ describe('câu hỏi gõ bằng bàn phím của máy, sửa sau rà soát (quy�
     await user.click(await screen.findByRole('button', { name: /Nhập thông tin/ }))
     expect(container.querySelector('.kiosk')).not.toHaveClass('device-keyboard')
     for (const label of [/Họ và tên/, /Ngày sinh/, /Số điện thoại/, /Số CCCD/, /Địa chỉ thường trú/]) appInput(screen.getByLabelText(label))
-    expect(screen.getByRole('group', { name: 'Bàn phím tiếng Việt' })).toBeInTheDocument()
+    // Ô đầu là số CCCD (quyết định 192).
+    expect(screen.getByRole('group', { name: 'Bàn phím số' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Quay lại' }))
 
     await user.click(await screen.findByRole('button', { name: /Nhập mã y tế hoặc số CCCD/ }))

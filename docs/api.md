@@ -667,6 +667,8 @@ Chỉ tài khoản có quyền `kiosk.use` (vai trò `KIOSK`; quản trị có t
 | `LookupCode` | Một trong hai: `patientCode` (mã y tế) hoặc `citizenId` | **Ngày sinh phải khớp hồ sơ.** Không có hồ sơ và sai ngày sinh trả **cùng** `422 kiosk.lookup_failed` (kèm `remainingAttempts`); hệ thống bệnh viện không trả lời được → `422 kiosk.source_unavailable` (không tính lần sai). Không trả địa chỉ, số điện thoại của hồ sơ |
 | `SelfReported` | `selfReport: { fullName, gender, phoneNumber, permanentAddress }`, `citizenId` nếu có | Có số CCCD trùng hồ sơ thì ngày sinh phải khớp như nhập mã. Phiếu đánh dấu tự khai để nhân viên kiểm tra kỹ giấy tờ |
 
+Màn hình **Nhập thông tin** (quyết định 192) tự gọi `identify` với `LookupCode` khi đủ số CCCD và ngày sinh; `kiosk.lookup_failed` hay `kiosk.source_unavailable` thì người bệnh nhập tiếp và gửi `SelfReported` như trước.
+
 Sai 5 lần liên tiếp (tính cả khi nộp) thì **tạm khóa tra cứu 5 phút** trên tài khoản kiosk: `422 kiosk.lookup_locked` kèm `lockedUntilUtc`; tự khai không kèm số CCCD vẫn làm được (không tra ai). Khóa tra cứu không làm máy bị đăng xuất; quản trị mở khóa sớm bằng nút Mở khóa tài khoản. Nhật ký ghi cách nhận diện và kết quả (`Kiosk.Identified`, `Kiosk.LookupFailed`, `Kiosk.LookupLocked`, `Kiosk.Submitted`), không ghi mã y tế hay số CCCD.
 
 Phiếu lập trên kiosk có `kioskIdentity` (`CitizenIdCard`/`LookupCode`/`SelfReported`) ở chi tiết phiếu và bộ phiếu (`GET /api/v1/consent-forms/{id}`, `GET /api/v1/consent-forms/bundles/{bundleId}`); khi chờ xác nhận, `notices` có lời nhắc đối chiếu CCCD (tự khai: kiểm tra kỹ giấy tờ và thông tin hành chính).
