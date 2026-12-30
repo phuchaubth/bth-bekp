@@ -20,8 +20,9 @@ describe('Phím tắt của khung chép (quyết định 197)', () => {
   it('chỉ nhận phím mà trình duyệt, Windows và khung chép không giữ', () => {
     expect(['F1', 'F2', 'F10', 'A', '5', 'Alt+1', 'Alt+Shift+K', 'Num 5', 'Num +', 'Insert', '`'].filter((name) => !isUsableKey(name))).toEqual([])
     expect(
-      ['F5', 'F11', 'F12', 'Enter', 'ArrowDown', 'Escape', 'Tab', 'Space', 'Backspace', 'Ctrl+C', 'Ctrl+1', 'Alt+F4', 'Alt+D', 'Alt+Num 5', 'Windows+V'].filter(isUsableKey),
+      ['F5', 'F11', 'F12', 'Enter', 'ArrowDown', 'Escape', 'Tab', 'Space', 'Backspace', 'Ctrl+C', 'Ctrl+1', 'Windows+V'].filter(isUsableKey),
     ).toEqual([])
+    expect(['Alt+F4', 'Alt+Home', 'Alt+D', 'Alt+E', 'Alt+F', 'Alt+Num 5'].filter(isUsableKey)).toEqual([])
   })
 
   it('đang gõ trong ô nhập thì chữ, số, phím sửa chữ không phải phím tắt; F2, Alt+1 vẫn là phím tắt', () => {
@@ -46,6 +47,19 @@ describe('Phím tắt của khung chép (quyết định 197)', () => {
     expect(readCopySettings('u-3')).toEqual({ keys: { 'field:gender': 'F9' }, layout: 'lines' })
     window.localStorage.setItem('consent.copyPanel.u-4', '{hỏng')
     expect(readCopySettings('u-4')).toEqual({ keys: {}, layout: 'lines' })
+  })
+
+  it('đặt phím ở thẻ trình duyệt khác thì thẻ đang mở theo luôn; của tài khoản khác thì không', () => {
+    const { result } = renderHook(() => useCopySettings('u-1'))
+    const other = (userId: string) => {
+      const key = `consent.copyPanel.${userId}`
+      window.localStorage.setItem(key, JSON.stringify({ keys: { next: 'F9' }, layout: 'row' }))
+      act(() => void window.dispatchEvent(new StorageEvent('storage', { key })))
+    }
+    other('u-2')
+    expect(result.current[0]).toEqual({ keys: {}, layout: 'lines' })
+    other('u-1')
+    expect(result.current[0]).toEqual({ keys: { next: 'F9' }, layout: 'row' })
   })
 
   it('trình duyệt không cho lưu thì vẫn dùng được trong lần mở này', () => {

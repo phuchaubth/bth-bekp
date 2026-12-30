@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * Cài đặt của khung chép thông tin phiếu (quyết định 197): phím tắt cho từng việc và kiểu chép cả khối. Nhớ theo tài khoản trên trình
@@ -85,6 +85,16 @@ export function readCopySettings(userId: string): CopySettings {
 /** Cài đặt của tài khoản đang đăng nhập; đổi là nhớ ngay. */
 export function useCopySettings(userId: string): [CopySettings, (settings: CopySettings) => void] {
   const [settings, setSettings] = useState(() => readCopySettings(userId))
+  // Đặt phím ở thẻ trình duyệt khác thì thẻ này theo luôn, không ghi đè mất phím đó.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === storageKey(userId)) {
+        setSettings(readCopySettings(userId))
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [userId])
   const save = (next: CopySettings) => {
     setSettings(next)
     try {

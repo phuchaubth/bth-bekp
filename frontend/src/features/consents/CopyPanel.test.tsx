@@ -6,7 +6,7 @@ import type { TemplateDefinition } from '../../api/consentTemplates'
 import { maintenanceStore } from '../../api/maintenanceStore'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, session } from '../../test/fixtures'
-import { mockApi, problem } from '../../test/mockApi'
+import { mockApi, problem, type ApiCall } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 
 // Dữ liệu giả lập, không phải người thật.
@@ -141,6 +141,24 @@ describe('Khung chép thông tin phiếu (quyết định 197)', () => {
     expect(calls.filter((call) => call.path === COPY_INFO)).toHaveLength(1)
   })
 
+  it('bấm đúp chuột vào nút Chép tiếp, kể cả đúp chậm, chỉ chép một ô', async () => {
+    mockApi(routes())
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    await openPanel(user)
+    // Cột nút cố định bên phải che bớt cột cuối: Trạng thái đứng trước Khoa/phòng để màn hình 1366 vẫn thấy.
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent).slice(0, 7)).toEqual(
+      ['Số phiếu', 'Người bệnh', 'Mẫu phiếu', 'Trạng thái', 'Khoa/phòng', 'Người lập', 'Ngày lập'],
+    )
+    for (const detail of [1, 2]) {
+      wait()
+      await act(async () => void fireEvent.click(nextButton(), { detail }))
+    }
+    expect(await clipboard()).toBe('BN000001')
+    expect(nextButton()).toHaveTextContent('Chép tiếp: Họ và tên')
+  })
+
   it('giữ phím hoặc nhấn hai lần sát nhau chỉ chép một ô; ↑ ↓ đổi ô; Esc đóng khung và bỏ dữ liệu', async () => {
     mockApi(routes())
     const { queryClient } = renderApp('/phieu-dong-thuan')
@@ -235,6 +253,8 @@ describe('Khung chép thông tin phiếu (quyết định 197)', () => {
     expect(citizenId).toHaveTextContent('0010******23')
     expect(within(panel()).getByRole('button', { name: /^Mã thẻ BHYT/ })).toHaveTextContent('00*******123')
     expect(panel()).not.toHaveTextContent('001085000123')
+    // Bàn phím đang ở nút khác của trang: bấm chuột vào một ô thì Enter lại là chép tiếp, không phải nút kia.
+    act(() => screen.getByRole('button', { name: /Quét CCCD/ }).focus())
     await user.click(citizenId)
     expect(await clipboard()).toBe('001085000123')
     expect(nextButton()).toHaveFocus()
@@ -285,6 +305,10 @@ describe('Khung chép thông tin phiếu (quyết định 197)', () => {
     await user.click(keyFor('Họ và tên'))
     await user.keyboard('{F5}')
     expect(within(dialog).getByText(/Không đặt được phím F5/)).toBeInTheDocument()
+    // Esc lúc đang chờ phím chỉ là thôi đặt, không đóng hộp.
+    await user.keyboard('{Escape}')
+    expect(keyFor('Họ và tên')).toHaveTextContent('Đặt phím')
+    await user.click(keyFor('Họ và tên'))
     await user.keyboard('{F2}')
     await user.click(keyFor('Số CCCD'))
     await user.keyboard('k')
@@ -417,6 +441,26 @@ describe('Khung chép thông tin phiếu (quyết định 197)', () => {
     expect(await clipboard()).toBe('BN000002')
   })
 
+  it('sang trang khác của danh sách: khung vẫn của người đang chép, không nhảy sang người ở trang mới', async () => {
+    const pages = { page: 1, pageSize: 20, totalCount: 22, totalPages: 2 }
+    mockApi({
+      ...routes(),
+      'GET /api/v1/consent-forms': (call: ApiCall) =>
+        new URLSearchParams(call.search).get('page') === '2'
+          ? { ...pages, page: 2, items: [listItem(3, 'Lê Văn Giả')] }
+          : { ...pages, items: [listItem(1, 'Nguyễn Văn Thử'), listItem(2, 'Trần Thị Mẫu')] },
+    })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    await openPanel(user)
+    await user.click(screen.getByRole('button', { name: 'Trang 2' }))
+    await screen.findByText('Lê Văn Giả')
+    expect(within(panel()).getByRole('heading', { name: 'Nguyễn Văn Thử' })).toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: 'Phiếu trước' })).toBeDisabled()
+    expect(within(panel()).getByRole('button', { name: 'Phiếu sau' })).toBeDisabled()
+  })
+
   it('quét CCCD người khác: đang mở hộp quét thì phím không chép; quét xong khung thôi hiện người trước', async () => {
     mockApi(routes())
     renderApp('/phieu-dong-thuan')
@@ -545,13 +589,18 @@ describe('Khung chép thông tin phiếu (quyết định 197)', () => {
 
   it('không mở được phiếu thì báo lỗi, thử lại được; trình duyệt không cho chép thì không báo là đã chép', async () => {
     let allowed = false
-    mockApi({ ...routes(), [`GET ${COPY_INFO}`]: () => (allowed ? copyInfo(1, 'Nguyễn Văn Thử') : problem(404, 'Không tìm thấy phiếu.')) })
+    const { calls } = mockApi({
+      ...routes(),
+      [`GET ${COPY_INFO}`]: () => (allowed ? copyInfo(1, 'Nguyễn Văn Thử') : problem(404, 'Không tìm thấy phiếu.')),
+    })
     renderApp('/phieu-dong-thuan')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Chép thông tin phiếu PDT-2026-000001' }))
     expect(await within(panel()).findByRole('alert')).toHaveTextContent('Không tìm thấy phiếu.')
     expect(within(panel()).getByRole('button', { name: 'Chưa mở được phiếu' })).toHaveAttribute('aria-disabled', 'true')
+    // Không tự gọi lại: mỗi lần gọi là một dòng nhật ký.
+    expect(calls.filter((call) => call.path === COPY_INFO)).toHaveLength(1)
     allowed = true
     await user.click(within(panel()).getByRole('button', { name: 'Thử lại' }))
     await waitFor(() => expect(nextButton()).toHaveTextContent('Chép tiếp: Mã người bệnh'))
@@ -618,6 +667,8 @@ describe('Cửa sổ nhỏ (quyết định 197)', () => {
     wait()
     await act(async () => void next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })))
     expect(copied).toEqual(['NGUYỄN VĂN THỬ'])
+    // Esc chỉ đóng khung ở trang, không đóng cửa sổ nhỏ đang nổi.
+    await act(async () => void next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })))
     expect(within(body).getByText('Vừa chép: Họ và tên (2/11 ô)')).toBeInTheDocument()
     // Bàn phím đang ở trang thì phím vẫn chép.
     wait()
