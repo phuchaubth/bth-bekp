@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 194,
+    icon: '📊',
+    title: 'Bảng tổng hợp điều dưỡng: cột Nhập mới',
+    items: ['Hai cột Nhập khoa từ PK và Nhập khoa do CK gộp thành một cột Nhập mới; báo cáo của khoa vẫn nhập riêng hai ô.'],
+  },
+  {
     id: 193,
     icon: '📝',
     title: 'Phiếu đăng ký khám bệnh: sửa chữ chế độ khám',

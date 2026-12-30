@@ -357,8 +357,8 @@ public sealed class NursingReportServiceTests
         Assert.Equal(surgeryNurse.FullName, surgery.SubmittedBy);
         Assert.Equal(25, surgery.Cells["beds"]);
         Assert.Equal(20, surgery.Cells["currentPatients"]);
-        Assert.Equal(3, surgery.Cells["admissionsFromClinic"]);
-        Assert.Equal(1, surgery.Cells["admissionsByTransfer"]);
+        // Cột "Nhập mới" (quyết định 194): 3 từ PK và 1 do CK.
+        Assert.Equal(4, surgery.Cells["admissions"]);
         Assert.Equal(2, surgery.Cells["foreignPatients"]);
         Assert.Equal(4, surgery.Cells["privateRoomPatients"]);
         Assert.Equal(1, surgery.Cells["transfersOutYesterday"]);
@@ -1000,8 +1000,8 @@ public sealed class NursingReportServiceTests
         var summary = await _ctx.CreateNursingSummaryService().GetAsync(Today, CancellationToken.None);
 
         var ward = summary.Rows.Single(r => r.DepartmentId == _ward.Id);
-        Assert.Null(ward.Cells["admissionsFromClinic"]);
-        Assert.Null(ward.Cells["admissionsByTransfer"]);
+        // Báo cáo gửi trước khi tách nhập khoa từ PK, do CK: cột "Nhập mới" lấy số tổng cũ (quyết định 194).
+        Assert.Equal(4, ward.Cells["admissions"]);
         Assert.Equal(40, ward.Cells["currentPatients"]);
         Assert.Equal(0, ward.Cells["noBed"]);
         // Báo cáo lưu trước khi có hai dòng mới (quyết định 44): để trống, không ghi 0.
@@ -1009,12 +1009,10 @@ public sealed class NursingReportServiceTests
         Assert.Null(ward.Cells["transfersOutYesterday"]);
         // Báo cáo mới bỏ trống một dòng thì tính 0 như mọi ô khác.
         var surgery = summary.Rows.Single(r => r.DepartmentId == _surgery.Id);
-        Assert.Equal(2, surgery.Cells["admissionsFromClinic"]);
-        Assert.Equal(0, surgery.Cells["admissionsByTransfer"]);
+        Assert.Equal(2, surgery.Cells["admissions"]);
         Assert.Equal(0, surgery.Cells["foreignPatients"]);
         Assert.Equal(0, surgery.Cells["transfersOutYesterday"]);
-        Assert.Equal(2, summary.Totals["admissionsFromClinic"]);
-        Assert.Equal(0, summary.Totals["admissionsByTransfer"]);
+        Assert.Equal(6, summary.Totals["admissions"]);
         Assert.Equal(0, summary.Totals["foreignPatients"]);
 
         // Khoa không nhập mới được số tổng cũ.
@@ -1338,16 +1336,16 @@ public sealed class NursingReportServiceTests
         // Bảng A: cột "Số ca nhập viện ngày hôm trước" của bản giấy tách thành nhập khoa từ PK và do CK (quyết định 38); thêm
         // "Người nước ngoài" sau số NB hiện tại và "Chuyển khoa" sau cột xuất viện (quyết định 44); thêm "Số NB ngày trước" trước số
         // NB hiện tại (quyết định 46), lấy từ báo cáo hôm trước nên khoa không nhập; thêm "Bao phòng" sau "Người nước ngoài"
-        // (quyết định 54).
+        // (quyết định 54); gộp nhập khoa từ PK và do CK thành "Nhập mới" (quyết định 194).
         Assert.Equal(
-            ["beds", "previousDayPatients", "currentPatients", "foreignPatients", "privateRoomPatients", "admissionsFromClinic",
-             "admissionsByTransfer", "dischargesYesterday", "transfersOutYesterday", "expectedDischarges", "scheduledAdmissions",
+            ["beds", "previousDayPatients", "currentPatients", "foreignPatients", "privateRoomPatients", "admissions",
+             "dischargesYesterday", "transfersOutYesterday", "expectedDischarges", "scheduledAdmissions",
              "newAdmissions", "waitingAdmission", "noBed", "adr", "outsideVisits"],
             NursingReportForm.SummaryColumns.Select(c => c.Key));
         Assert.Equal(
             ["Số giường thực kê (Không tính băng ca)", "Số NB ngày hôm trước", "Số NB hiện tại", "Người nước ngoài", "Bao phòng",
-             "Nhập khoa từ PK", "Nhập khoa do CK", "Số ca Xuất viện ngày hôm trước", "Chuyển khoa"],
-            NursingReportForm.SummaryColumns.Take(9).Select(c => c.Header));
+             "Nhập mới", "Số ca Xuất viện ngày hôm trước", "Chuyển khoa"],
+            NursingReportForm.SummaryColumns.Take(8).Select(c => c.Header));
         // Quyết định 46: mục VI thêm "Số NB ngày hôm trước" ngay trước "Số NB hiện tại"; Số NB hiện tại tính theo công thức.
         var sectionSix = form.Sections[5].Items.Select(i => i.Key).ToList();
         Assert.Equal("previousDayPatients", sectionSix[sectionSix.IndexOf("currentPatients") - 1]);

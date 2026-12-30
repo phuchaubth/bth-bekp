@@ -331,8 +331,8 @@ internal sealed class MigraDocNursingReportPdfRenderer : INursingReportPdfRender
     internal const double ReporterColumnMm = 24;
 
     /// <summary>
-    /// Cỡ chữ đầu các cột số của bảng A và khoảng cách chữ tới viền ô của các cột này (các bảng khác 1 mm): 16 cột số (quyết định
-    /// 54) mỗi cột còn 8,75 mm, chữ dài nhất ("Chuyển", "(Không") vẫn nằm gọn trong ô.
+    /// Cỡ chữ đầu các cột số của bảng A và khoảng cách chữ tới viền ô của các cột này (các bảng khác 1 mm): 15 cột số (quyết định
+    /// 194) mỗi cột hơn 9 mm, chữ dài nhất ("Chuyển", "(Không") vẫn nằm gọn trong ô.
     /// </summary>
     internal const double NumberHeaderFontSize = 6.5;
 

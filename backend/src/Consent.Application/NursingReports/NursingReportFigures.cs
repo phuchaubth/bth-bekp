@@ -57,6 +57,15 @@ public sealed record NursingReportFigures(IReadOnlyDictionary<string, int> Value
         Values.ContainsKey(NursingReportForm.LegacyAdmissionsKey) && !NursingReportForm.AdmissionKeys.Any(Values.ContainsKey);
 
     /// <summary>
+    /// Tổng số ca nhập khoa ngày hôm trước (từ PK và do CK, ô trống tính 0); báo cáo lưu trước khi tách hai dòng này (quyết định 38)
+    /// dùng số tổng cũ; mẫu không có hai dòng này thì <c>null</c>.
+    /// </summary>
+    public int? Admissions =>
+        HasOnlyLegacyAdmissions ? Value(NursingReportForm.LegacyAdmissionsKey) ?? 0
+        : Definition.ValueKeys.Overlaps(NursingReportForm.AdmissionKeys) ? NursingReportForm.AdmissionKeys.Sum(k => Value(k) ?? 0)
+        : null;
+
+    /// <summary>
     /// Đọc JSON đã lưu. Bỏ qua khóa không còn trong mẫu của báo cáo (mẫu bớt dòng) và giá trị sai kiểu, để báo cáo cũ luôn mở
     /// được. Riêng số tổng "Số ca nhập viện ngày hôm trước" cũ được giữ để nhận ra báo cáo cũ
     /// (<see cref="HasOnlyLegacyAdmissions"/>). Không ghi mẫu hoặc ghi mẫu không biết thì đọc như mẫu Lâm sàng.

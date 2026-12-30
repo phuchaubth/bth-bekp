@@ -70,11 +70,8 @@ public sealed record NursingDashboardCheckDto(string Key, string Label, int Issu
 /// </summary>
 public static class NursingDashboardBuilder
 {
-    /// <summary>
-    /// Tổng số ca nhập khoa ngày hôm trước (từ PK và do CK); báo cáo lưu trước khi tách hai dòng này (quyết định 38) dùng số
-    /// tổng cũ.
-    /// </summary>
-    public const string AdmissionsKey = "admissions";
+    /// <summary>Tổng số ca nhập khoa ngày hôm trước, như cột "Nhập mới" của bảng tổng hợp.</summary>
+    public const string AdmissionsKey = NursingReportForm.AdmissionsColumn;
 
     /// <summary>Các chỉ số cộng theo ngày và trả theo khoa (khóa dòng của báo cáo khoa, thêm <see cref="AdmissionsKey"/>).</summary>
     public static IReadOnlyList<string> ValueKeys { get; } =
@@ -199,10 +196,7 @@ public static class NursingDashboardBuilder
     private static int? Value(string key, NursingReportFigures figures) =>
         key switch
         {
-            AdmissionsKey when figures.HasOnlyLegacyAdmissions => figures.Value(NursingReportForm.LegacyAdmissionsKey) ?? 0,
-            AdmissionsKey => figures.Definition.ValueKeys.Overlaps(NursingReportForm.AdmissionKeys)
-                ? NursingReportForm.AdmissionKeys.Sum(k => figures.Value(k) ?? 0)
-                : null,
+            AdmissionsKey => figures.Admissions,
             _ when !figures.Definition.ValueKeys.Contains(key) => null,
             _ when figures.Version < figures.Definition.Since(key) => null,
             _ when figures.HasOnlyLegacyAdmissions && NursingReportForm.AdmissionKeys.Contains(key) => null,

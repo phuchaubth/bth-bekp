@@ -244,7 +244,7 @@ export function SummaryView({ summary, onOpen }: { summary: NursingSummary; onOp
       title: c.header,
       key: c.key,
       align: 'right' as const,
-      // 16 cột số (thêm "Số NB ngày hôm trước", quyết định 46; "Bao phòng", quyết định 54) và cột người báo cáo vẫn vừa màn hình
+      // 15 cột số (quyết định 194) và cột người báo cáo vẫn vừa màn hình
       // rộng 1366 điểm ảnh, không phải cuộn ngang.
       width: 63,
       render: (_: unknown, row: NursingSummaryRow) => number(row.cells[c.key]),

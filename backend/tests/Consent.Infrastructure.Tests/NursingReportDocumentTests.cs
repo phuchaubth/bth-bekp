@@ -350,24 +350,24 @@ public sealed class NursingReportDocumentTests
              "F. Báo cáo cụ thể sự cố (nếu có)", $"Người báo cáo: {SurgeryNurse} (NGOAIB)"],
             paragraphs);
 
-        // Bảng A: mã khoa (tên viết tắt), 16 cột số gồm "Số NB ngày hôm trước", "Người nước ngoài", "Bao phòng" (quyết định 54) và
+        // Bảng A: mã khoa (tên viết tắt), 15 cột số gồm "Số NB ngày hôm trước", "Người nước ngoài", "Bao phòng" (quyết định 54) và
         // "Chuyển khoa", cột người báo cáo cuối cùng.
         var inpatients = Rows(tables[1]);
-        Assert.Equal(18, inpatients[0].Length);
+        Assert.Equal(17, inpatients[0].Length);
         Assert.Equal("KHOA PHÒNG", inpatients[0][0]);
         Assert.Equal(["Số giường thực kê (Không tính băng ca)", "Số NB ngày hôm trước"], inpatients[0][1..3]);
-        Assert.Equal(["Số NB hiện tại", "Người nước ngoài", "Bao phòng", "Nhập khoa từ PK", "Nhập khoa do CK"], inpatients[0][3..8]);
-        Assert.Equal(["Số ca Xuất viện ngày hôm trước", "Chuyển khoa"], inpatients[0][8..10]);
-        Assert.Equal("Số ca đi ngoại viện", inpatients[0][16]);
-        Assert.Equal("Người báo cáo", inpatients[0][17]);
+        Assert.Equal(["Số NB hiện tại", "Người nước ngoài", "Bao phòng", "Nhập mới"], inpatients[0][3..7]);
+        Assert.Equal(["Số ca Xuất viện ngày hôm trước", "Chuyển khoa"], inpatients[0][7..9]);
+        Assert.Equal("Số ca đi ngoại viện", inpatients[0][15]);
+        Assert.Equal("Người báo cáo", inpatients[0][16]);
         Assert.True(tables[1].Rows[0].HeadingFormat);
         // Khoa sắp theo mã; khoa chưa gửi chỉ có số giường và số HIS, không có người báo cáo.
         // Khoa Khám bệnh chưa gửi báo cáo nên cột "*Chưa có giường" để trống (quyết định 191).
         Assert.Equal(
-            ["NGOAIB", "25", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "", "", "0", "1", SurgeryNurse], inpatients[1]);
-        Assert.Equal(["NOIA", "48", "", "", "", "", "", "", "", "", "", "", "", "2", "", "", "", ""], inpatients[2]);
-        Assert.Equal(["Tổng", "73", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "2", "", "0", "1", ""], inpatients[3]);
-        // Vừa bề rộng trang: cột mã khoa, cột người báo cáo và 16 cột số bằng nhau.
+            ["NGOAIB", "25", "22", "20", "0", "4", "0", "2", "0", "0", "0", "0", "", "", "0", "1", SurgeryNurse], inpatients[1]);
+        Assert.Equal(["NOIA", "48", "", "", "", "", "", "", "", "", "", "", "2", "", "", "", ""], inpatients[2]);
+        Assert.Equal(["Tổng", "73", "22", "20", "0", "4", "0", "2", "0", "0", "0", "0", "2", "", "0", "1", ""], inpatients[3]);
+        // Vừa bề rộng trang: cột mã khoa, cột người báo cáo và 15 cột số bằng nhau.
         var widths = Enumerable.Range(0, tables[1].Columns.Count).Select(c => tables[1].Columns[c].Width.Millimeter).ToList();
         Assert.Equal(MigraDocNursingReportPdfRenderer.ContentWidthMm, widths.Sum(), 1);
         Assert.Equal(MigraDocNursingReportPdfRenderer.CodeColumnMm, widths[0], 1);
@@ -399,7 +399,7 @@ public sealed class NursingReportDocumentTests
     }
 
     /// <summary>
-    /// Quyết định 54: 16 cột số làm mỗi cột còn 8,75 mm. Từng chữ ở đầu các cột số (đo bằng PDFsharp với phông in, như khi in)
+    /// Các cột số của bảng A hẹp (quyết định 54, 194). Từng chữ ở đầu các cột số (đo bằng PDFsharp với phông in, như khi in)
     /// nằm gọn trong ô, không tràn qua viền sang cột bên.
     /// </summary>
     [Fact]
@@ -510,27 +510,27 @@ public sealed class NursingReportDocumentTests
         Assert.Equal("Phòng Điều dưỡng", Texts(1)[0]);
         Assert.Equal(NursingReportForm.SummaryTitle, Texts(3)[0]);
         Assert.Equal("Ngày 16 tháng 11 năm 2026", Texts(4)[0]);
-        // Cột khoa phòng (mã khoa), 16 cột số và cột người báo cáo của bảng A (A–R).
-        Assert.Contains("A4:R4", merges);
-        Assert.Contains("A5:R5", merges);
+        // Cột khoa phòng (mã khoa), 15 cột số và cột người báo cáo của bảng A (A–Q).
+        Assert.Contains("A4:Q4", merges);
+        Assert.Contains("A5:Q5", merges);
         Assert.Equal("A. Số liệu người bệnh nội trú", Texts(6)[0]);
         Assert.Equal("KHOA PHÒNG", Texts(7)[0]);
-        Assert.Equal(18, rows[7].Cells.Count);
+        Assert.Equal(17, rows[7].Cells.Count);
         Assert.Equal("Số NB ngày hôm trước|Số NB hiện tại", string.Join('|', Texts(7)[2..4]));
-        Assert.Equal("Người nước ngoài|Bao phòng|Nhập khoa từ PK|Nhập khoa do CK", string.Join('|', Texts(7)[4..8]));
-        Assert.Equal("Chuyển khoa", Texts(7)[9]);
-        Assert.Equal("Người báo cáo", Texts(7)[17]);
+        Assert.Equal("Người nước ngoài|Bao phòng|Nhập mới", string.Join('|', Texts(7)[4..7]));
+        Assert.Equal("Chuyển khoa", Texts(7)[8]);
+        Assert.Equal("Người báo cáo", Texts(7)[16]);
         Assert.Equal("NGOAIB", Texts(8)[0]);
         Assert.Equal(22, rows[8].Cells[2].Value);
         Assert.Equal(20, rows[8].Cells[3].Value);
         Assert.Equal(0, rows[8].Cells[4].Value);
         Assert.Equal(4, rows[8].Cells[5].Value);
-        Assert.Equal(SurgeryNurse, Texts(8)[17]);
+        Assert.Equal(SurgeryNurse, Texts(8)[16]);
         Assert.Equal("NOIA", Texts(9)[0]);
         Assert.Null(rows[9].Cells[2].Value);
         Assert.Null(rows[9].Cells[3].Value);
         Assert.Null(rows[9].Cells[5].Value);
-        Assert.Null(rows[9].Cells[17].Value);
+        Assert.Null(rows[9].Cells[16].Value);
         Assert.Equal("Tổng", Texts(10)[0]);
         Assert.Equal(73, rows[10].Cells[1].Value);
         Assert.Equal(22, rows[10].Cells[2].Value);
@@ -541,13 +541,13 @@ public sealed class NursingReportDocumentTests
             ["A. Số liệu người bệnh nội trú", "B. Số liệu khoa khám bệnh", "C. Số liệu PTTT", "D. Số liệu CĐHA",
              "E. Tình hình trong ngày", "F. Báo cáo cụ thể sự cố (nếu có)"],
             headings);
-        // Mục B–F: nhãn gộp cột A–D (cột A hẹp, chỉ ghi mã khoa), số liệu và phần báo cáo gộp E–R.
+        // Mục B–F: nhãn gộp cột A–D (cột A hẹp, chỉ ghi mã khoa), số liệu và phần báo cáo gộp E–Q.
         object? Value(XlsxNursingSummaryWriter.Row row) => row.Cells.Single(c => c.Column == XlsxNursingSummaryWriter.LabelLastColumn + 1).Value;
         var visitsIndex = rows.ToList().FindIndex(r => r.Cells.FirstOrDefault()?.Value as string == "TSNB đến khám");
         Assert.Equal(686, Value(rows[visitsIndex]));
-        Assert.Equal(XlsxNursingSummaryWriter.LabelLastColumn + 1 + 14, rows[visitsIndex].Cells.Count);
+        Assert.Equal(XlsxNursingSummaryWriter.LabelLastColumn + 1 + 13, rows[visitsIndex].Cells.Count);
         Assert.Contains($"A{visitsIndex + 1}:D{visitsIndex + 1}", merges);
-        Assert.Contains($"E{visitsIndex + 1}:R{visitsIndex + 1}", merges);
+        Assert.Contains($"E{visitsIndex + 1}:Q{visitsIndex + 1}", merges);
         Assert.Contains($"A{visitsIndex}:D{visitsIndex}", merges);
         var incident = rows.Single(r => r.Cells.FirstOrDefault()?.Value as string == "NGOAIB" && Value(r) is string);
         Assert.Equal("Người bệnh B (giả lập) chuyển khoa\nTheo dõi tiếp", Value(incident));
@@ -564,16 +564,16 @@ public sealed class NursingReportDocumentTests
         Assert.All(reporters, r =>
         {
             Assert.Equal(XlsxNursingSummaryWriter.Style.Note, r.Row.Cells[0].Style);
-            Assert.Contains($"A{r.Number}:R{r.Number}", merges);
+            Assert.Contains($"A{r.Number}:Q{r.Number}", merges);
         });
 
-        // Chỗ Phòng Điều dưỡng ký ở góc phải cuối trang (cột L–R), vài dòng trống để ký, rồi dòng in lúc.
+        // Chỗ Phòng Điều dưỡng ký ở góc phải cuối trang (cột K–Q), vài dòng trống để ký, rồi dòng in lúc.
         var sign = rows.ToList().FindIndex(r => r.Cells.FirstOrDefault()?.Value as string == NursingReportForm.SignatureTitle);
-        Assert.Equal(11, rows[sign].Cells[0].Column);
+        Assert.Equal(10, rows[sign].Cells[0].Column);
         Assert.Equal(XlsxNursingSummaryWriter.Style.CenterBold, rows[sign].Cells[0].Style);
         Assert.Equal(NursingReportForm.SignatureHint, rows[sign + 1].Cells[0].Value);
-        Assert.Contains($"L{sign + 1}:R{sign + 1}", merges);
-        Assert.Contains($"L{sign + 2}:R{sign + 2}", merges);
+        Assert.Contains($"K{sign + 1}:Q{sign + 1}", merges);
+        Assert.Contains($"K{sign + 2}:Q{sign + 2}", merges);
         Assert.All(rows.Skip(sign + 2).Take(XlsxNursingSummaryWriter.SignatureBlankRows), r => Assert.Empty(r.Cells));
         Assert.Equal("In lúc 08:00 16/11/2026 · Khoa đã gửi: 1/2", Texts(rows.Count - 1)[0]);
         Assert.Equal(sign + 2 + XlsxNursingSummaryWriter.SignatureBlankRows, rows.Count - 1);
@@ -593,7 +593,7 @@ public sealed class NursingReportDocumentTests
         var sheet = XDocument.Load(stream);
         var cells = sheet.Descendants(main + "c").ToList();
         Assert.Contains(cells, c => (string?)c.Attribute("r") == "A9" && c.Value == "NGOAIB");
-        Assert.Contains(cells, c => (string?)c.Attribute("r") == "R9" && c.Value == SurgeryNurse);
+        Assert.Contains(cells, c => (string?)c.Attribute("r") == "Q9" && c.Value == SurgeryNurse);
         Assert.Contains(cells, c => (string?)c.Attribute("r") == "C9" && c.Attribute("t") is null && c.Value == "22");
         Assert.Contains(cells, c => (string?)c.Attribute("r") == "D9" && c.Attribute("t") is null && c.Value == "20");
         // Cột "Bao phòng" (quyết định 54) ghi dạng số.
@@ -601,9 +601,9 @@ public sealed class NursingReportDocumentTests
         Assert.Equal(
             sheet.Descendants(main + "mergeCell").Count(),
             (int)sheet.Descendants(main + "mergeCells").Single().Attribute("count")!);
-        // Cột mã khoa hẹp, 16 cột số, cột người báo cáo rộng đủ ghi họ tên (quyết định 44, 46, 54).
+        // Cột mã khoa hẹp, 15 cột số, cột người báo cáo rộng đủ ghi họ tên (quyết định 44, 46, 54).
         Assert.Equal(
-            ["1-1:12", "2-17:10.5", "18-18:22"],
+            ["1-1:12", "2-16:10.5", "17-17:22"],
             sheet.Descendants(main + "col").Select(c => $"{c.Attribute("min")!.Value}-{c.Attribute("max")!.Value}:{c.Attribute("width")!.Value}"));
         using var styles = zip.GetEntry("xl/styles.xml")!.Open();
         var cellStyles = XDocument.Load(styles).Descendants(main + "cellXfs").Single();

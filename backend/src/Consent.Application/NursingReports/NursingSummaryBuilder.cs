@@ -241,12 +241,11 @@ public static class NursingSummaryBuilder
             NursingReportForm.OutsideVisitsColumn => figures.Definition.ValueKeys.Overlaps(NursingReportForm.OutsideVisitKeys)
                 ? NursingReportForm.OutsideVisitKeys.Sum(k => figures.Value(k) ?? 0)
                 : null,
+            NursingReportForm.AdmissionsColumn => figures.Admissions,
             // Mẫu của báo cáo không có dòng này (mẫu Khám bệnh không có số liệu nội trú, quyết định 131): để trống, không ghi 0.
             _ when !figures.Definition.ValueKeys.Contains(column) => null,
             // Dòng mẫu thêm sau khi khoa gửi báo cáo (quyết định 44): khoa chưa có để nhập, để trống thay vì ghi 0.
             _ when figures.Version < figures.Definition.Since(column) => null,
-            // Báo cáo gửi trước khi tách cột chỉ có số tổng: để trống hai cột mới, không ghi 0 (quyết định 38).
-            _ when figures.HasOnlyLegacyAdmissions && NursingReportForm.AdmissionKeys.Contains(column) => null,
             _ => figures.Value(column) ?? 0,
         };
 

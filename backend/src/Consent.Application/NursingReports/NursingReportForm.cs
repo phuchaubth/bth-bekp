@@ -145,6 +145,12 @@ public static class NursingReportForm
     /// </summary>
     public const string LegacyAdmissionsKey = "admissionsYesterday";
 
+    /// <summary>
+    /// Cột "Nhập mới" của bảng A (quyết định 194): tổng số ca nhập khoa từ PK và do CK ngày hôm trước
+    /// (<see cref="NursingReportFigures.Admissions"/>).
+    /// </summary>
+    public const string AdmissionsColumn = "admissions";
+
     /// <summary>Số người bệnh nhận mới (cột "Dự kiến Nhận mới" của bảng tổng hợp).</summary>
     public const string NewAdmissionsKey = "newAdmissions";
 
@@ -316,8 +322,7 @@ public static class NursingReportForm
         new(CurrentPatientsKey, "Số NB hiện tại"),
         new(ForeignPatientsKey, "Người nước ngoài"),
         new(PrivateRoomPatientsKey, "Bao phòng"),
-        new(AdmissionsFromClinicKey, "Nhập khoa từ PK"),
-        new(AdmissionsByTransferKey, "Nhập khoa do CK"),
+        new(AdmissionsColumn, "Nhập mới"),
         new(DischargesKey, "Số ca Xuất viện ngày hôm trước"),
         new(TransfersOutKey, "Chuyển khoa"),
         new("expectedDischarges", "Dự kiến xuất viện"),
