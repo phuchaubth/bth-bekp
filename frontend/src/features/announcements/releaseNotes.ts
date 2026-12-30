@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 189,
+    icon: '💡',
+    title: 'Báo cáo điều dưỡng: nhắc dưới hai ô nhập khoa',
+    items: ['Nhắc không ghi lại ca đã ghi ở Nhận mới của báo cáo trước, để Số NB hiện tại không bị cộng hai lần.'],
+  },
+  {
     id: 188,
     icon: '🧮',
     title: 'Báo cáo điều dưỡng: Số NB hiện tại cộng thêm Nhận mới',

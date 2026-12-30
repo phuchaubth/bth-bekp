@@ -108,20 +108,32 @@ export function NursingReportFields({
     form.resetFields()
     form.setFieldsValue(initialValues)
   }, [form, initialValues])
-  const number = (key: string, label: ReactNode) => (
-    <Form.Item
-      key={key}
-      name={['values', key]}
-      label={label}
-      labelCol={{ flex: 'auto' }}
-      wrapperCol={{ flex: '120px' }}
-      labelAlign="start"
-      colon={false}
-      style={{ marginBottom: 8 }}
-    >
-      <InputNumber min={0} max={definition.maxValue} precision={0} style={{ width: '100%' }} aria-label={typeof label === 'string' ? label : key} />
-    </Form.Item>
-  )
+  const number = (key: string, label: ReactNode, hint?: string | null) => {
+    const input = (
+      <Form.Item
+        key={key}
+        name={['values', key]}
+        label={label}
+        labelCol={{ flex: 'auto' }}
+        wrapperCol={{ flex: '120px' }}
+        labelAlign="start"
+        colon={false}
+        style={{ marginBottom: hint ? 2 : 8 }}
+      >
+        <InputNumber min={0} max={definition.maxValue} precision={0} style={{ width: '100%' }} aria-label={typeof label === 'string' ? label : key} />
+      </Form.Item>
+    )
+    return hint ? (
+      <>
+        {input}
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+          {hint}
+        </Typography.Paragraph>
+      </>
+    ) : (
+      input
+    )
+  }
   const labels = Object.fromEntries(definition.sections.flatMap((s) => s.items.map((i) => [i.key, i.label] as const)))
   const computed = (item: NursingReportItem & { formula: NursingReportFormula }) => {
     const { base, add, subtract } = item.formula
@@ -257,7 +269,7 @@ export function NursingReportFields({
                     ? computed({ ...item, formula: item.formula })
                     : item.sumOf?.length
                       ? summed({ ...item, sumOf: item.sumOf })
-                      : number(item.key, item.label)}
+                      : number(item.key, item.label, editable ? item.hint : null)}
                 </Col>
               ))}
             </Row>

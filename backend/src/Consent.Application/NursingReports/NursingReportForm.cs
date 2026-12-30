@@ -9,6 +9,7 @@ namespace Consent.Application.NursingReports;
 /// <paramref name="Formula"/>: dòng khoa không nhập, máy chủ tính khi lưu (quyết định 46). <paramref name="SumOf"/>: dòng tổng
 /// của các dòng con này (quyết định 131): để trống thì máy chủ cộng các dòng con khi lưu, khoa nhập số thì giữ số khoa nhập.
 /// <paramref name="Legacy"/>: dòng cũ đã thay bằng dòng khác (quyết định 167): chỉ hiện và in khi báo cáo đã lưu có số ở dòng này.
+/// <paramref name="Hint"/>: câu nhắc hiện dưới ô nhập trên màn hình (quyết định 189), không in.
 /// </summary>
 public sealed record NursingReportItem(
     string Key,
@@ -17,7 +18,8 @@ public sealed record NursingReportItem(
     int Since = 1,
     NursingReportFormula? Formula = null,
     IReadOnlyList<string>? SumOf = null,
-    bool Legacy = false);
+    bool Legacy = false,
+    string? Hint = null);
 
 /// <summary>
 /// Công thức của một dòng tính tự động (quyết định 46): <paramref name="Base"/> cộng các dòng <paramref name="Add"/>, trừ các
@@ -146,6 +148,9 @@ public static class NursingReportForm
     /// <summary>Số người bệnh nhận mới (cột "Dự kiến Nhận mới" của bảng tổng hợp).</summary>
     public const string NewAdmissionsKey = "newAdmissions";
 
+    /// <summary>Nhắc dưới hai dòng nhập khoa để không cộng hai lần một ca vào Số NB hiện tại (quyết định 189).</summary>
+    public const string AdmissionsHint = "Không ghi ca đã ghi ở Nhận mới của báo cáo trước (đã có trong Số NB ngày hôm trước).";
+
     /// <summary>Hai dòng tách từ "Số ca nhập viện ngày hôm trước" (quyết định 38).</summary>
     public static IReadOnlyList<string> AdmissionKeys { get; } = [AdmissionsFromClinicKey, AdmissionsByTransferKey];
 
@@ -263,8 +268,8 @@ public static class NursingReportForm
             new("expectedDischarges", "Dự kiến xuất viện"),
             new("scheduledAdmissions", "Hẹn nhập viện"),
             new(NewAdmissionsKey, "Nhận mới"),
-            new(AdmissionsFromClinicKey, "Số ca nhập khoa từ PK ngày hôm trước"),
-            new(AdmissionsByTransferKey, "Số ca nhập khoa do CK ngày hôm trước"),
+            new(AdmissionsFromClinicKey, "Số ca nhập khoa từ PK ngày hôm trước", Hint: AdmissionsHint),
+            new(AdmissionsByTransferKey, "Số ca nhập khoa do CK ngày hôm trước", Hint: AdmissionsHint),
             new(DischargesKey, "Số ca xuất viện ngày hôm trước"),
             new(TransfersOutKey, "Số ca chuyển khoa ngày hôm trước", Since: 2),
             new("noBed", "* Chưa có giường"),

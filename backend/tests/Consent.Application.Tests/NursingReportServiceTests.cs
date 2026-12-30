@@ -1375,6 +1375,10 @@ public sealed class NursingReportServiceTests
         Assert.Equal(["admissionsFromClinic", "admissionsByTransfer", "newAdmissions"], formula.Formula.Add);
         Assert.Equal(["dischargesYesterday", "transfersOutYesterday"], formula.Formula.Subtract);
         Assert.Equal([formula], NursingReportForm.FormulaItems);
+        // Quyết định 189: chỉ hai dòng nhập khoa có câu nhắc không ghi lại ca đã ghi ở Nhận mới.
+        Assert.Equal(
+            ["admissionsFromClinic", "admissionsByTransfer"],
+            form.Sections.SelectMany(s => s.Items).Where(i => i.Hint == NursingReportForm.AdmissionsHint).Select(i => i.Key));
         // Báo cáo khoa nhập hai dòng mới ở mục VI, ngay sau dòng tương ứng; báo cáo lưu bằng mẫu cũ để trống hai cột này.
         var counts = form.Sections[5].Items.Select(i => i.Key).ToList();
         Assert.Equal("foreignPatients", counts[counts.IndexOf("currentPatients") + 1]);

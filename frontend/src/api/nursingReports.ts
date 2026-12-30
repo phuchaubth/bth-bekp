@@ -42,6 +42,8 @@ export interface NursingReportItem {
   sumOf?: string[] | null
   /** Dòng cũ đã thay bằng dòng khác (quyết định 167): chỉ hiện khi báo cáo đã lưu có số ở dòng này. */
   legacy?: boolean
+  /** Câu nhắc hiện dưới ô nhập (quyết định 189), không in. */
+  hint?: string | null
 }
 
 /** Khóa bảng theo khoa của mẫu Khám bệnh, cũng là tên ô số của từng khoa trong `wards`. */

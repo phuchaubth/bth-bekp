@@ -44,7 +44,7 @@ const definition: NursingReportFormDefinition = {
           carryOver: false,
           formula: { base: 'previousDayPatients', add: ['admissionsFromClinic'], subtract: ['dischargesYesterday'] },
         },
-        { key: 'admissionsFromClinic', label: 'Số ca nhập khoa từ PK ngày hôm trước', carryOver: false },
+        { key: 'admissionsFromClinic', label: 'Số ca nhập khoa từ PK ngày hôm trước', carryOver: false, hint: 'Không ghi ca đã ghi ở Nhận mới (giả lập).' },
         { key: 'dischargesYesterday', label: 'Số ca xuất viện ngày hôm trước', carryOver: false },
       ],
     },
@@ -352,6 +352,8 @@ describe('Báo cáo điều dưỡng của khoa', () => {
     expect(current).toBeDisabled()
     expect(current).toHaveValue('45')
     expect(screen.getByText('Tự tính: Số NB ngày hôm trước + Số ca nhập khoa từ PK ngày hôm trước − Số ca xuất viện ngày hôm trước')).toBeInTheDocument()
+    // Câu nhắc của dòng (quyết định 189) hiện dưới ô nhập.
+    expect(screen.getByText('Không ghi ca đã ghi ở Nhận mới (giả lập).')).toBeInTheDocument()
     await user.type(screen.getByRole('spinbutton', { name: 'Số ca nhập khoa từ PK ngày hôm trước' }), '3')
     const discharges = screen.getByRole('spinbutton', { name: 'Số ca xuất viện ngày hôm trước' })
     // Nhập nhầm làm số âm: ô có viền đỏ.
