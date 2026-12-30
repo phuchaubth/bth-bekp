@@ -1993,6 +1993,7 @@ Bản này kèm migration `AddAssessmentPediatricMonths` (tự chạy khi cài):
 Bản này kèm migration `AddAssessmentPdfExport` (tự chạy khi cài): thêm vào `OutpatientAssessments` bốn cột ghi lần xuất gần nhất; phiếu đã có được tính là chưa xuất. Không cần cấu hình thêm: dùng chung quy tắc đặt tên của mục 5.51.
 
 - **Quyền:** cần cả *Xuất dữ liệu* (`exports.run`) và quyền xem phiếu nhận định (`assessments.read` hoặc `assessments.record`). Vai trò **Trưởng khoa** có sẵn cả hai; vai trò **Báo cáo** chưa có quyền xem phiếu nhận định, vai trò **Điều dưỡng** chưa có quyền xuất dữ liệu. Muốn vai trò khác xuất được thì quản trị thêm quyền còn thiếu ở *Quản trị → Vai trò*.
+- **Từ quyết định 187**, tài khoản có đủ hai quyền mở **Ngoại trú → Xuất PDF** là thấy chung phiếu đăng ký khám bệnh và phiếu nhận định; thiếu quyền xem phiếu nhận định thì chỉ thấy phiếu đăng ký khám bệnh.
 - **Kiểm tra:** đăng nhập Trưởng khoa, mở **Nhận định ngoại trú → Xuất PDF**, xuất một phiếu vào thư mục thử: file nằm trong thư mục con `QT-KNGT-BM10`, phiếu rời danh sách **Chưa xuất**.
 - **Quay về bản trước:** bản cũ không dùng các cột này nên chạy bình thường; không cần gỡ migration.
 

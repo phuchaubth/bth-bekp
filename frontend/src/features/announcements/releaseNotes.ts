@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 187,
+    icon: '📁',
+    title: 'Xuất PDF: mọi loại phiếu ngoại trú trong một danh sách',
+    items: [
+      'Trang Xuất PDF hiện chung phiếu đăng ký khám bệnh và phiếu nhận định của điều dưỡng, bác sĩ; xuất một lần, mỗi mẫu một thư mục con.',
+      'Cần xem riêng một loại thì chọn ở đầu trang.',
+    ],
+  },
+  {
     id: 186,
     icon: '⚠️',
     title: 'Ký sai thứ tự thời gian: cảnh báo hoặc chặn',

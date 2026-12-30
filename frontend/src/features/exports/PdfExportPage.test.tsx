@@ -582,7 +582,7 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText('TN0009-YT0009.pdf')).toBeInTheDocument()
-    await user.click(screen.getByText('Phiếu nhận định ngoại trú'))
+    await user.click(screen.getByRole('radio', { name: 'Phiếu nhận định ngoại trú' }).closest('label')!)
 
     expect(await screen.findByRole('link', { name: 'NDNT-2026-000001' })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/f-1')
     expect(screen.queryByText('TN0009-YT0009.pdf')).not.toBeInTheDocument()
@@ -600,6 +600,80 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
       '/api/v1/exports/assessment-pdf/f-2/exported',
     ])
     expect(calls.some((c) => c.path.startsWith('/api/v1/exports/pdf/f-'))).toBe(false)
+  })
+
+  const viewerSession = () =>
+    session({ ...reporterSession().user!, permissions: [Permissions.ExportsRun, Permissions.AssessmentsRead] })
+
+  it('mặc định thấy mọi loại phiếu trong một danh sách theo giờ hoàn tất, xuất chung một lần, mỗi phiếu qua API của loại đó (quyết định 187)', { timeout: 20_000 }, async () => {
+    const folder = new FakeFolder({})
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    picker.showDirectoryPicker = vi.fn(async () => folder.handle)
+    const nurse = await item(2, { formNo: 'NDNT-2026-000002', templateCode: 'QT-KNGT-BM10', folder: 'QT-KNGT-BM10', completedAtUtc: '2026-12-12T01:00:00Z' })
+    const doctor = await item(3, { formNo: 'NDBS-2026-000003', templateCode: 'QT-KNGT-BM10-BS', folder: 'QT-KNGT-BM10-BS', completedAtUtc: '2026-12-12T03:00:00Z' })
+    const { calls } = mockApi(
+      pageRoutes(viewerSession(), list([await item(1)]), {
+        'GET /api/v1/exports/assessment-pdf': list([nurse, doctor]),
+        'GET /api/v1/exports/pdf/f-1': pdfResponse('f-1'),
+        'GET /api/v1/exports/assessment-pdf/f-2': pdfResponse('f-2'),
+        'GET /api/v1/exports/assessment-pdf/f-3': pdfResponse('f-3'),
+        'POST /api/v1/exports/pdf/f-1/exported': noContent,
+        'POST /api/v1/exports/assessment-pdf/f-2/exported': noContent,
+        'POST /api/v1/exports/assessment-pdf/f-3/exported': noContent,
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('link', { name: 'NDNT-2026-000002' })).toHaveAttribute('href', '/nhan-dinh-ngoai-tru/f-2')
+    expect(screen.getAllByRole('link', { name: /^(PDT|NDNT|NDBS)-/ }).map((link) => link.textContent)).toEqual([
+      'NDNT-2026-000002',
+      'PDT-2026-000001',
+      'NDBS-2026-000003',
+    ])
+    expect(screen.getByRole('link', { name: 'PDT-2026-000001' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
+    // Trong test, Ant Design gán cùng tên cho hai nhóm nút chọn nên không xét checked được.
+    expect(screen.getByRole('radio', { name: 'Tất cả phiếu' }).closest('label')).toHaveClass('ant-segmented-item-selected')
+    expect(screen.getByText(/thông tin sức khỏe, có thể có ảnh điểm chỉ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Chọn thư mục và xuất 3 phiếu/ }))
+
+    expect(await screen.findByText('Đã xuất xong.')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/exported')).map((c) => c.path)).toEqual([
+      '/api/v1/exports/assessment-pdf/f-2/exported',
+      '/api/v1/exports/pdf/f-1/exported',
+      '/api/v1/exports/assessment-pdf/f-3/exported',
+    ])
+  })
+
+  it('tất cả phiếu: một loại tải lỗi thì báo đúng loại đó, loại kia vẫn hiện; HIS không phản hồi thì không gửi tiếp loại sau (quyết định 187)', { timeout: 20_000 }, async () => {
+    const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
+    let broken = true
+    const assessments = list([await item(2, { ...noCode, formNo: 'NDNT-2026-000002' })])
+    const { calls } = mockApi(
+      pageRoutes(viewerSession(), list([await item(1, noCode)]), {
+        'GET /api/v1/exports/assessment-pdf': () => (broken ? problem(403, 'Không có quyền (giả lập).', { code: 'assessments.forbidden' }) : json(assessments)),
+        'POST /api/v1/exports/pdf/patient-codes': { updated: 0, problems: [], hisUnavailable: true },
+        'POST /api/v1/exports/assessment-pdf/patient-codes': { updated: 0, problems: [], hisUnavailable: true },
+      }),
+    )
+    renderApp('/xuat-pdf')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText(/Chưa tải được Phiếu nhận định ngoại trú: Không có quyền/)).toBeInTheDocument()
+    expect(screen.getByText('PDT-2026-000001')).toBeInTheDocument()
+    const fills = () => calls.filter((c) => c.path.endsWith('/patient-codes')).map((c) => c.path)
+    await waitFor(() => expect(fills()).toEqual(['/api/v1/exports/pdf/patient-codes']))
+
+    broken = false
+    await user.click(screen.getByRole('radio', { name: 'Phiếu đăng ký khám bệnh ngoại trú' }).closest('label')!)
+    await waitFor(() => expect(fills()).toHaveLength(2))
+    await user.click(screen.getByRole('radio', { name: 'Tất cả phiếu' }).closest('label')!)
+
+    expect(await screen.findByText('NDNT-2026-000002')).toBeInTheDocument()
+    await waitFor(() => expect(fills().length).toBeGreaterThanOrEqual(3))
+    await waitFor(() => expect(screen.queryByText(/Đang lấy mã y tế từ HIS/)).not.toBeInTheDocument())
+    expect(screen.getByText('PDT-2026-000001')).toBeInTheDocument()
   })
 
   it('không có quyền xem phiếu nhận định: không có loại phiếu này, kể cả khi mở bằng địa chỉ', async () => {

@@ -147,11 +147,12 @@ export const pdfExportApi = {
 }
 
 /** Phiếu hoàn tất theo bộ lọc kèm tên file; giữ danh sách cũ trong lúc tải bộ lọc mới. */
-export function usePdfExportList(kind: PdfExportKind, filter: PdfExportFilter) {
+export function usePdfExportList(kind: PdfExportKind, filter: PdfExportFilter, enabled = true) {
   return useQuery({
     queryKey: pdfExportKeys.list(kind, filter),
     queryFn: ({ signal }) => pdfExportApi.list(kind, filter, signal),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
