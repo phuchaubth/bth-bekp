@@ -2046,7 +2046,7 @@ Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không cò
    - Tick các khoa nhận người bệnh từ Khoa Khám bệnh (thường là các khoa nội trú). Hai bảng dùng chung danh sách này.
    - Dòng in **tên viết tắt** của khoa (để trống thì in mã khoa), theo thứ tự ở bước 3.
    - Chưa tick khoa nào thì hai bảng trên báo cáo của Khoa Khám bệnh không có dòng để nhập.
-   - Khoa được tick không phải làm gì thêm; báo cáo của chính khoa đó không đổi. Số Khoa Khám bệnh nhập ở hai bảng chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
+   - Khoa được tick không phải làm gì thêm; báo cáo của chính khoa đó không đổi. Số ở bảng **chưa có giường** lên bảng tổng hợp ở dòng của khoa đó; số ở bảng **chờ nhập viện** chỉ in trên báo cáo của Khoa Khám bệnh.
    - Khoa đang dùng mẫu Khám bệnh không tick được (không tự có dòng trong bảng của mình). Chưa có khoa nào dùng mẫu Khám bệnh thì cột này chưa có tác dụng.
 8. Bấm **Lưu**.
 
