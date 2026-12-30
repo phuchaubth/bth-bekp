@@ -263,6 +263,62 @@ describe('Kiosk – chọn trong danh sách (quyết định 172)', () => {
   })
 })
 
+describe('Kiosk – danh mục có ô tìm (quyết định 190)', () => {
+  const listed: KioskTemplate = {
+    ...template,
+    definition: {
+      title: 'Phiếu (giả lập)',
+      signatures: { decision: 'none' },
+      sections: [
+        {
+          blocks: [
+            { type: 'text', key: 'occupation', label: 'Nghề nghiệp', required: true, searchList: true, choices: ['Công nhân', 'Bác Sĩ', 'Khác'] },
+          ],
+        },
+      ],
+    },
+  }
+
+  function Asking({ onNext }: { onNext: (value: unknown) => void }) {
+    const [answers, setAnswers] = useState<Record<string, Record<string, unknown>>>({})
+    return (
+      <QuestionScreen
+        templates={[listed]}
+        questions={kioskQuestions([listed], new Set(), answers)}
+        index={0}
+        answers={answers}
+        decisions={{}}
+        prefilled={new Set()}
+        onAnswer={(_, key, value) => setAnswers({ 't-1': { [key]: value } })}
+        onDecision={vi.fn()}
+        onNext={() => onNext(answers['t-1']?.occupation)}
+        onBack={vi.fn()}
+      />
+    )
+  }
+
+  it('không chọn sẵn; chưa chọn thì chưa sang câu sau; tìm không dấu rồi chọn thì tự sang', async () => {
+    const user = userEvent.setup()
+    const onNext = vi.fn()
+    render(<Asking onNext={onNext} />)
+
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+    screen.getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked())
+    await user.click(screen.getAllByRole('button', { name: 'Tiếp tục' })[0])
+    expect(screen.getByRole('alert')).toHaveTextContent('Chọn trong danh sách')
+    expect(onNext).not.toHaveBeenCalled()
+
+    const search = screen.getByRole('textbox', { name: 'Gõ để tìm' })
+    await user.type(search, 'zzz')
+    expect(screen.getByRole('status')).toHaveTextContent('Không có trong danh sách')
+    await user.clear(search)
+    await user.type(search, 'bac si')
+    expect(screen.queryByRole('radio', { name: 'Công nhân' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Bác Sĩ' }))
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith('Bác Sĩ'), { timeout: AUTO_NEXT_MS + 2000 })
+  })
+})
+
 describe('Kiosk – nút trả lời ngay dưới câu hỏi (quyết định 173)', () => {
   it('câu chọn, câu xác nhận, câu Đồng ý không bị đẩy xuống đáy màn hình', () => {
     const all: KioskTemplate = {

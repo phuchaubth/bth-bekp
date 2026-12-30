@@ -235,7 +235,7 @@ function Field({
       return (
         <Form.Item {...common}>
           {block.choices?.length ? (
-            <ChoiceField choices={block.choices} label={block.label} language={language} />
+            <ChoiceField choices={block.choices} searchList={block.searchList} label={block.label} language={language} />
           ) : (
             <Input maxLength={block.maxLength} autoComplete="off" inputMode={fieldInputMode(block)} />
           )}

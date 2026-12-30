@@ -219,6 +219,7 @@ public static partial class TemplateDefinitionValidator
         block.WarnPattern,
         block.PrintWhenEmpty,
         string.Join(",", block.Choices ?? []),
+        block.SearchList,
         block.DefaultValue,
         block.Prefill,
         block.SignerChoice,
@@ -600,6 +601,11 @@ public static partial class TemplateDefinitionValidator
         {
             errors.Add(
                 $"{where}: danh sách chọn (\"choices\") chỉ dùng cho trường văn bản, từ {TemplateBlock.MinChoices} đến {TemplateBlock.MaxChoices} giá trị khác nhau, không trống, không quá độ dài tối đa của trường.");
+        }
+
+        if (block.SearchList && block.Choices is null)
+        {
+            errors.Add($"{where}: \"searchList\" chỉ dùng cho trường văn bản có danh sách chọn (\"choices\").");
         }
 
         if (block.DefaultValue is { } initial

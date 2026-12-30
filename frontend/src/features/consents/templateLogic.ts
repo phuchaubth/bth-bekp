@@ -57,9 +57,19 @@ export function textWarning(block: TemplateBlock, value: unknown): string | null
 
 /** Nhãn của trường chọn trong danh sách (quyết định 172), theo ngôn ngữ đang xem. */
 export const choiceTexts = {
-  vi: { other: 'Khác', placeholder: 'Chọn trong danh sách', notFound: 'Không có trong danh sách' },
-  en: { other: 'Other', placeholder: 'Choose from the list', notFound: 'Not in the list' },
+  vi: { other: 'Khác', placeholder: 'Chọn trong danh sách', notFound: 'Không có trong danh sách', search: 'Gõ để tìm' },
+  en: { other: 'Other', placeholder: 'Choose from the list', notFound: 'Not in the list', search: 'Type to search' },
 }
+
+const plain = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+
+/** Giá trị trong danh sách có khớp chữ đang tìm không: không phân biệt dấu, hoa thường. */
+export const matchesChoice = (choice: string, search: string) => plain(choice).includes(plain(search.trim()))
+
+/** Danh sách để chọn; giá trị đang có mà ngoài danh sách (hồ sơ, HIS ghi khác) thì đứng đầu để vẫn thấy và giữ được. */
+export const withCurrentChoice = (choices: string[], value?: string) =>
+  value && !choices.includes(value) ? [value, ...choices] : choices
 
 const isInput = (block: TemplateBlock) => block.type !== 'paragraph' && block.type !== 'list'
 

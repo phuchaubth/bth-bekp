@@ -14,7 +14,7 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
-import { choiceTexts, textWarning } from '../consents/templateLogic'
+import { choiceTexts, matchesChoice, textWarning, withCurrentChoice } from '../consents/templateLogic'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { fingerprintFieldError } from '../fingerprint/fingerprintErrors'
 import {
@@ -206,8 +206,11 @@ export function QuestionScreen({
 
   // Trường chọn trong danh sách (quyết định 172): giá trị đầu chọn sẵn, "Khác" mở danh sách các giá trị còn lại.
   const picks = question.kind === 'field' && question.block.type === 'text' && question.block.choices?.length ? question.block.choices : null
+  // Danh mục dài (quyết định 190, ví dụ nghề nghiệp): không chọn sẵn, có ô tìm trên danh sách.
+  const searching = picks !== null && question.kind === 'field' && question.block.searchList === true
+  const [search, setSearch] = useState('')
   const [picking, setPicking] = useState(() => picks !== null && typeof value === 'string' && value !== '' && value !== picks[0])
-  const picked = picks ? (typeof value === 'string' && value !== '' ? value : picking ? '' : picks[0]) : undefined
+  const picked = picks ? (typeof value === 'string' && value !== '' ? value : picking || searching ? '' : picks[0]) : undefined
 
   const next = () => {
     // Bàn phím của máy: câu gõ chữ chuẩn hóa khi xong câu (viết hoa mã, chữ đầu mỗi từ) rồi mới kiểm tra.
@@ -421,13 +424,14 @@ export function QuestionScreen({
         />
       )
     } else if (picks) {
+      const texts = choiceTexts[language ?? 'vi']
       const option = (item: string) => (
         <button
           key={item}
           type="button"
           role="radio"
           aria-checked={picked === item}
-          className={`kiosk-choice${item === picks[0] ? '' : ' short'}`}
+          className={`kiosk-choice${item === picks[0] && !searching ? '' : ' short'}`}
           onClick={() => {
             if (item === picks[0]) setPicking(false)
             set(item)
@@ -438,7 +442,44 @@ export function QuestionScreen({
           {item}
         </button>
       )
-      body = (
+      const found = searching ? withCurrentChoice(picks, picked).filter((item) => matchesChoice(item, search)) : []
+      body = searching ? (
+        <>
+          <input
+            aria-label={texts.search}
+            placeholder={texts.search}
+            className="kiosk-input large search"
+            inputMode={device ? 'text' : 'none'}
+            {...PRIVATE_INPUT}
+            enterKeyHint={device ? 'search' : undefined}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              // Phím Tìm của bàn phím máy: đóng bàn phím để thấy danh sách.
+              if (device && isEnterKey(event)) {
+                event.preventDefault()
+                closeDeviceKeyboard()
+              }
+            }}
+          />
+          {error && (
+            <div className="kiosk-error" role="alert">
+              {texts.placeholder}
+            </div>
+          )}
+          <div className={`kiosk-search-list${device ? '' : ' boxed'}`}>
+            {found.length > 0 ? (
+              <div className="kiosk-choices kiosk-choice-list" role="radiogroup" aria-label={block.label ?? block.key}>
+                {found.map(option)}
+              </div>
+            ) : (
+              <p className="kiosk-hint" role="status">
+                {texts.notFound}
+              </p>
+            )}
+          </div>
+        </>
+      ) : (
         <div role="radiogroup" aria-label={block.label ?? block.key}>
           <div className="kiosk-choices">
             {option(picks[0])}
@@ -455,7 +496,7 @@ export function QuestionScreen({
               }}
             >
               {picking ? '✓ ' : ''}
-              {choiceTexts[language ?? 'vi'].other}
+              {texts.other}
             </button>
           </div>
           {picking && (
@@ -463,16 +504,20 @@ export function QuestionScreen({
               {/* Danh sách dài: báo lỗi ngay trên danh sách, không để ở cuối trang. */}
               {error ? (
                 <div className="kiosk-error" role="alert">
-                  {choiceTexts[language ?? 'vi'].placeholder}
+                  {texts.placeholder}
                 </div>
               ) : (
-                <p className="kiosk-hint">{choiceTexts[language ?? 'vi'].placeholder}</p>
+                <p className="kiosk-hint">{texts.placeholder}</p>
               )}
               <div className="kiosk-choices kiosk-choice-list">{picks.slice(1).map(option)}</div>
             </>
           )}
         </div>
       )
+      keyboard =
+        searching && !device ? (
+          <TextKeyboard value={search} onChange={setSearch} variant="text" maxLength={50} doneLabel="Tiếp tục ›" onDone={next} />
+        ) : null
     } else {
       const text = typeof value === 'string' ? value : ''
       const keys = fieldKeyboard(block)

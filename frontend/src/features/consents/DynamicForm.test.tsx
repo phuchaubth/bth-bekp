@@ -245,6 +245,37 @@ describe('DynamicForm – chọn trong danh sách (quyết định 172)', () => 
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
+  it('danh mục có ô tìm (quyết định 190): không chọn sẵn, gõ không dấu để tìm, giữ giá trị ngoài danh mục', async () => {
+    const user = userEvent.setup()
+    const occupation: TemplateDefinition = {
+      title: 'Phiếu (giả lập)',
+      sections: [
+        { blocks: [{ type: 'text', key: 'occupation', label: 'Nghề nghiệp', searchList: true, choices: ['Công nhân', 'Bác Sĩ', 'Khác'] }] },
+      ],
+    }
+    function Occupation({ value }: { value?: string }) {
+      const [form] = Form.useForm<FormData>()
+      const current = Form.useWatch('occupation', form) as string | undefined
+      return (
+        <>
+          <DynamicForm definition={occupation} form={form} initialValues={{ occupation: value }} />
+          <output>{current ?? '(trống)'}</output>
+        </>
+      )
+    }
+    const { unmount } = render(<Occupation />)
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('(trống)')
+    await user.type(screen.getByRole('combobox', { name: /Nghề nghiệp/ }), 'bac si')
+    expect(screen.queryByTitle('Công nhân')).not.toBeInTheDocument()
+    await user.click(await screen.findByTitle('Bác Sĩ'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bác Sĩ'))
+    unmount()
+
+    render(<Occupation value="Nghề cũ (giả lập)" />)
+    expect(screen.getByTitle('Nghề cũ (giả lập)')).toBeInTheDocument()
+  })
+
   it('giá trị trong hồ sơ ngoài danh sách vẫn hiện, giữ nguyên', () => {
     render(<Picker value="Tên khác (giả lập)" disabled />)
 

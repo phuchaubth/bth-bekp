@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 190,
+    icon: '💼',
+    title: 'Phiếu đăng ký khám bệnh: chọn nghề nghiệp trong danh mục',
+    items: ['Nghề nghiệp chọn trong danh mục của bệnh viện, gõ vài chữ để tìm, áp dụng cả trên kiosk.'],
+  },
+  {
     id: 189,
     icon: '💡',
     title: 'Báo cáo điều dưỡng: nhắc dưới hai ô nhập khoa',

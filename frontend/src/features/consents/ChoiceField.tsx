@@ -1,16 +1,14 @@
 import { Flex, Radio, Select } from 'antd'
 import { useState } from 'react'
 import type { FormLanguage } from '../../api/consentTemplates'
-import { choiceTexts } from './templateLogic'
+import { choiceTexts, matchesChoice, withCurrentChoice } from './templateLogic'
 
 const OTHER = '__other__'
-
-const plain = (text: string) =>
-  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
 
 /**
  * Trường chữ chọn trong danh sách (quyết định 172), ví dụ dân tộc: nút của giá trị mặc định (đầu danh sách) và nút "Khác", chọn
  * "Khác" thì hiện danh sách các giá trị còn lại (gõ để tìm, không cần dấu). Giá trị cũ ngoài danh sách vẫn hiện và giữ nguyên.
+ * `searchList` (quyết định 190, ví dụ nghề nghiệp): chỉ một danh sách có ô tìm, không chọn sẵn.
  */
 export function ChoiceField({
   id,
@@ -19,6 +17,7 @@ export function ChoiceField({
   onChange,
   label,
   language = 'vi',
+  searchList = false,
 }: {
   id?: string
   choices: string[]
@@ -26,12 +25,29 @@ export function ChoiceField({
   onChange?: (value: string | undefined) => void
   label?: string
   language?: FormLanguage
+  searchList?: boolean
 }) {
   const [picking, setPicking] = useState(false)
   const [first, ...rest] = choices
   const text = choiceTexts[language]
   const other = value ? value !== first : picking
-  const list = value && !choices.includes(value) ? [value, ...rest] : rest
+  const list = searchList ? withCurrentChoice(choices, value) : withCurrentChoice(rest, other ? value : undefined)
+  const select = (name: string | undefined, width: number, selectId?: string) => (
+    <Select
+      id={selectId}
+      aria-label={name}
+      style={{ width, maxWidth: '100%' }}
+      placeholder={text.placeholder}
+      notFoundContent={text.notFound}
+      showSearch={{ filterOption: (input, option) => matchesChoice(option?.value ?? '', input) }}
+      value={value || undefined}
+      onChange={(next) => onChange?.(next)}
+      options={list.map((item) => ({ value: item, label: item }))}
+    />
+  )
+  if (searchList) {
+    return select(label, 360, id)
+  }
   return (
     <Flex align="center" gap={8} wrap>
       <Radio.Group
@@ -46,18 +62,7 @@ export function ChoiceField({
         <Radio value={first}>{first}</Radio>
         <Radio value={OTHER}>{text.other}</Radio>
       </Radio.Group>
-      {other && (
-        <Select
-          aria-label={`${label ?? ''} – ${text.other}`}
-          style={{ width: 240, maxWidth: '100%' }}
-          placeholder={text.placeholder}
-          notFoundContent={text.notFound}
-          showSearch={{ filterOption: (input, option) => plain(option?.value ?? '').includes(plain(input)) }}
-          value={value || undefined}
-          onChange={(next) => onChange?.(next)}
-          options={list.map((item) => ({ value: item, label: item }))}
-        />
-      )}
+      {other && select(`${label ?? ''} – ${text.other}`, 240)}
     </Flex>
   )
 }

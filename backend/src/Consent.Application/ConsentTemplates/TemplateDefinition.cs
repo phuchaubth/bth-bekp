@@ -195,17 +195,24 @@ public sealed record TemplateBlock
     public IReadOnlyList<string>? Choices { get; init; }
 
     /// <summary>
+    /// Danh mục dài (quyết định 190, ví dụ nghề nghiệp): <see cref="Choices"/> hiện thành một danh sách có ô tìm, không có giá trị nào
+    /// chọn sẵn, người khai tự chọn.
+    /// </summary>
+    public bool SearchList { get; init; }
+
+    /// <summary>
     /// Trường chữ gõ tự do: giá trị điền sẵn khi lập phiếu mà hồ sơ và phiếu kế thừa chưa có (quyết định 174, ví dụ trình độ văn hóa
-    /// "12/12"); người dùng vẫn sửa được. Trường có <see cref="Choices"/> thì mặc định là giá trị đầu danh sách.
+    /// "12/12"); người dùng vẫn sửa được. Trường có <see cref="Choices"/> thì mặc định là giá trị đầu danh sách, trừ
+    /// <see cref="SearchList"/>.
     /// </summary>
     public string? DefaultValue { get; init; }
 
     /// <summary>Giá trị mặc định khi lập phiếu: <see cref="DefaultValue"/>, hoặc giá trị đầu của <see cref="Choices"/>.</summary>
     [JsonIgnore]
-    public string? InitialValue => DefaultValue ?? Choices?.FirstOrDefault();
+    public string? InitialValue => DefaultValue ?? (SearchList ? null : Choices?.FirstOrDefault());
 
     public const int MinChoices = 2;
-    public const int MaxChoices = 100;
+    public const int MaxChoices = 200;
 
     /// <summary>Giá trị trong <see cref="Choices"/> ứng với chữ đã cho, bỏ qua hoa thường, dấu cách và gạch nối; không có thì giữ nguyên.</summary>
     public string MatchChoice(string value)

@@ -29,7 +29,7 @@
 | 7. Trình độ văn hóa | Trường chữ, điền sẵn "12/12", sửa được (`defaultValue`) | Có |
 | 8. Số căn cước/mã số định danh cá nhân/số hộ chiếu | Hồ sơ người bệnh (quét QR căn cước) | Không |
 | 9. Mã thẻ Bảo hiểm y tế | Trường chữ, tự điền số thẻ trong hồ sơ; chưa có thì số CCCD | Không |
-| 10. Nghề nghiệp | Trường chữ, tự điền từ hồ sơ | Có |
+| 10. Nghề nghiệp | Tự điền từ hồ sơ, chưa có thì chọn trong danh mục nghề nghiệp của bệnh viện (`choices`, `searchList`), không chọn sẵn | Có |
 | 11. Địa chỉ thường trú | Trường chữ, tự điền từ hồ sơ (địa chỉ trên căn cước) | Có |
 | 12. Chỗ ở hiện nay | Trường chữ, tự điền từ hồ sơ nếu đã khai; để trống thì PDF in địa chỉ thường trú | Không |
 | 13. Số điện thoại liên lạc | Trường chữ, tự điền từ hồ sơ | Có |

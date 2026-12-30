@@ -651,6 +651,36 @@ public sealed class HospitalTemplateTests
         Assert.Equal(block.Choices, definition.English!.InputBlocks.Single(b => b.Key == "ethnicity").Choices);
     }
 
+    /// <summary>Quyết định 190: nghề nghiệp chọn trong danh mục của bệnh viện, không chọn sẵn, giống nhau ở hai bản.</summary>
+    [Fact]
+    public void OutpatientRegistration_Occupation_IsChosenFromAList_WithoutADefault()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+        var block = definition.InputBlocks.Single(b => b.Key == "occupation");
+
+        Assert.True(block.SearchList);
+        Assert.Null(block.InitialValue);
+        Assert.Equal(101, block.Choices!.Count);
+        Assert.Contains("Khác", block.Choices);
+        Assert.Equal("Kỹ Sư", block.MatchChoice("kỹ sư"));
+        Assert.Equal("Nghề ngoài danh mục (giả lập)", block.MatchChoice("Nghề ngoài danh mục (giả lập)"));
+        var english = definition.English!.InputBlocks.Single(b => b.Key == "occupation");
+        Assert.True(english.SearchList);
+        Assert.Equal(block.Choices, english.Choices);
+    }
+
+    [Fact]
+    public void SearchList_NeedsChoices()
+    {
+        var definition = Definition("QT-KNGT-BM03") with { English = null };
+        var errors = TemplateDefinitionValidator.Validate(definition with
+        {
+            Sections = [.. definition.Sections.Select(s => s with { Blocks = [.. s.Blocks.Select(b => b.Key == "educationLevel" ? b with { SearchList = true } : b)] })],
+        });
+
+        Assert.Contains(errors, e => e.Contains("searchList", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("educationLevel", "12/12", true)]
     [InlineData("educationLevel", " ", false)]

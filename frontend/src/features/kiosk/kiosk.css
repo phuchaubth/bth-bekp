@@ -643,6 +643,17 @@
   font-size: calc(var(--k) * 28);
 }
 
+/* Danh mục dài có ô tìm (nghề nghiệp, quyết định 190): có bàn phím màn hình thì danh sách cuộn trong khung giữa ô tìm và bàn phím. */
+.kiosk-input.search {
+  flex-shrink: 0;
+}
+
+.kiosk-search-list.boxed {
+  flex: 1 1 0;
+  min-height: calc(var(--k) * 330);
+  overflow-y: auto;
+}
+
 .kiosk-choice.refuse[aria-checked='true'] {
   border-color: var(--danger);
   background: #fdecec;

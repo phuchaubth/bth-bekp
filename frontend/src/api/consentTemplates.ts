@@ -66,6 +66,8 @@ export interface TemplateBlock {
   printWhenEmpty?: string
   /** Trường chữ chọn trong danh sách (quyết định 172): giá trị đầu là mặc định, các giá trị sau chọn ở "Khác". */
   choices?: string[]
+  /** Danh mục dài (quyết định 190, ví dụ nghề nghiệp): một danh sách có ô tìm, không có giá trị chọn sẵn. */
+  searchList?: boolean
   /** Trường chữ gõ tự do: giá trị điền sẵn, vẫn sửa được (quyết định 174). */
   defaultValue?: string
   /**
