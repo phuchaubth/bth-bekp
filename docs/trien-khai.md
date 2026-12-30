@@ -2341,7 +2341,7 @@ Không có migration, cấu hình hay quyền mới: ai xem được phiếu th�
 
 - **Trình duyệt:** Chrome hoặc Edge bản hiện hành, mở bằng `https://`. **Cửa sổ nhỏ** chỉ có trên máy tính; trình duyệt không hỗ trợ thì không hiện nút.
 - **Máy dùng chung:** Windows có thể giữ nhiều lần chép gần nhất (phím Windows + V) và đồng bộ sang máy khác. Nên tắt bằng Group Policy, *Computer Configuration → Administrative Templates → System → OS Policies*: đặt **Allow Clipboard History** và **Allow Clipboard synchronization across devices** là *Disabled*. Thử trên một máy trước.
-- **Kiểm tra:** mở khung của một phiếu giả lập, chép vài ô sang Notepad, chọn *Một hàng Excel* rồi dán vào Excel (số CCCD còn đủ số 0 đầu), sau đó xem **Nhật ký hệ thống** có dòng *Mở khung chép thông tin*.
+- **Kiểm tra:** mở khung của một phiếu giả lập, chép vài ô sang Notepad, chọn *Một hàng Excel*, bấm **Chép cả phiếu** rồi dán vào Excel (mỗi nội dung một cột, số CCCD còn đủ số 0 đầu), sau đó xem **Nhật ký hệ thống** có dòng *Mở khung chép thông tin*.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 

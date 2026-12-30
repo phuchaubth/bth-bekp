@@ -18,6 +18,9 @@ import { useSmallWindow } from './smallWindow'
 const REPEAT_MS = 400
 /** Máy quét thẻ gõ cả chuỗi rồi nhấn Enter, các phím cách nhau vài phần nghìn giây: không phải người dùng nhấn phím. */
 const SCAN_MS = 150
+/** Bấm hai lần chậm (Windows không còn tính là bấm đúp) vào "Chép thông tin": trong khoảng này mà chuột chưa dời thì lần sau không tính. */
+const SECOND_CLICK_MS = 1000
+const SAME_PLACE_PX = 10
 /** Mã ô → nội dung đã chép: phiếu được sửa rồi mở lại thì ô có nội dung khác không còn là đã chép. */
 type Copied = Readonly<Record<string, string>>
 const NOTHING: Copied = {}
@@ -29,6 +32,8 @@ interface CopyPanelProps {
   form: ConsentFormListItem | null
   /** Tăng mỗi lần bấm "Chép thông tin": tải phiếu, đưa bàn phím về nút "Chép tiếp". */
   opened: number
+  /** Lần bấm chuột đã mở khung ở dòng của phiếu. */
+  openedBy?: { at: number; x: number; y: number }
   /** Lần chép gần nhất, trang giữ: đổi phiếu, đóng khung rồi mở phiếu khác thì bộ nhớ tạm vẫn là của người bệnh trước, phải nói ra. */
   clip: Clip | null
   onClip: (clip: Clip) => void
@@ -166,23 +171,25 @@ interface CopySessionProps extends Omit<CopyPanelProps, 'onClip'> {
 }
 
 /** Khung của một phiếu: đổi sang phiếu khác là bắt đầu lại (chỗ đang chọn, số đang che). */
-function CopySession({ form, opened, previous, next, onOpen, onClose, settings, onSettings, copied, clip, onCopied, small, place }: CopySessionProps) {
+function CopySession({ form, opened, openedBy, previous, next, onOpen, onClose, settings, onSettings, copied, clip, onCopied, small, place }: CopySessionProps) {
   const { data, isPending, isError, error, refetch } = useConsentFormCopy(form.id, opened)
   const groups = useMemo(() => (data ? buildCopyGroups(data) : []), [data])
   const steps = useMemo(() => copySteps(groups), [groups])
   const done = new Set(steps.filter((step) => copied[step.id] === step.value).map((step) => step.id))
-  /** Ô người dùng đang tới; `null`: ô đầu tiên chưa chép. */
-  const [picked, setPicked] = useState<number | null>(null)
+  /** Mã của ô người dùng đang tới (không phải số thứ tự: tải lại phiếu có thể thêm, bớt ô phía trước); `null`: ô đầu tiên chưa chép. */
+  const [picked, setPicked] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [revealed, setRevealed] = useState(false)
   const [choosingKeys, setChoosingKeys] = useState(false)
   const root = useRef<HTMLElement>(null)
-  const nextButton = useRef<HTMLButtonElement>(null)
+  // Giữ trong state chứ không phải ref: ngăn kéo gắn nội dung sau một nhịp, nút có mặt rồi mới chọn được.
+  const [nextButton, setNextButton] = useState<HTMLButtonElement | null>(null)
   const lastNext = useRef(-REPEAT_MS)
   /** Chữ vừa gõ gần nhất và trang nhận chữ đó: đồng hồ sự kiện của trang và của cửa sổ nhỏ khác nhau, không trừ cho nhau được. */
   const typed = useRef<{ doc: Document | null; at: number }>({ doc: null, at: 0 })
   const firstLeft = steps.findIndex((step) => !done.has(step.id))
-  const position = picked ?? (firstLeft < 0 ? steps.length : firstLeft)
+  const pickedAt = steps.findIndex((step) => step.id === picked)
+  const position = pickedAt >= 0 ? pickedAt : firstLeft < 0 ? steps.length : firstLeft
   const current: CopyStep | undefined = steps[position]
   const shown = (step: CopyStep) => (revealed ? step.value : maskedText(step))
 
@@ -190,13 +197,12 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
   // tải chậm mà người dùng đã sang gõ ở ô tìm thì để yên.
   const ready = data !== undefined
   useEffect(() => {
-    const button = nextButton.current
-    if (!choosingKeys && !button?.ownerDocument.activeElement?.matches('input, textarea')) {
-      button?.focus({ preventScroll: true })
+    if (nextButton && !choosingKeys && !nextButton.ownerDocument.activeElement?.matches('input, textarea')) {
+      nextButton.focus({ preventScroll: true })
       // Phía trên trang có băng UAT, băng thông báo thì cuộn vừa đủ để thấy cả khung.
       root.current?.scrollIntoView?.({ block: 'nearest' })
     }
-  }, [opened, ready, small.window, choosingKeys])
+  }, [opened, ready, nextButton, choosingKeys])
 
   // Ô kế tiếp luôn nằm trong tầm mắt.
   useEffect(() => {
@@ -213,7 +219,7 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
     const again = ids.every((id) => done.has(id)) && (walking || steps.every((step) => done.has(step.id)))
     const last = steps.findIndex((step) => step.id === ids.at(-1))
     const following = steps.findIndex((step, index) => index > last && (again || !done.has(step.id)))
-    setPicked(following < 0 ? null : following)
+    setPicked(steps[following]?.id ?? null)
     setFailure(null)
     const values = Object.fromEntries(steps.filter((step) => ids.includes(step.id)).map((step) => [step.id, step.value]))
     onCopied(values, { formId: form.id, patientName: data?.patient.fullName ?? form.patientName, label })
@@ -288,13 +294,13 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
       handle = () => undefined
     } else if (action) {
       handle = editing && isTypingKey(name) ? undefined : () => run(doc, action)
-    } else if (name === 'Enter' && (!onControl || target === nextButton.current)) {
+    } else if (name === 'Enter' && (!onControl || target === nextButton)) {
       handle = () => copyNext(doc)
     } else if (name === 'Ctrl+C' && !editing && here && (doc.getSelection()?.isCollapsed ?? true)) {
       // Quen tay Ctrl+C mà không bôi chữ nào: chép ô kế tiếp.
       handle = () => copyNext(doc)
     } else if ((name === 'ArrowDown' || name === 'ArrowUp') && !editing && here) {
-      handle = () => setPicked(Math.min(Math.max(position + (name === 'ArrowDown' ? 1 : -1), 0), steps.length - 1))
+      handle = () => setPicked(steps[Math.min(Math.max(position + (name === 'ArrowDown' ? 1 : -1), 0), steps.length - 1)]?.id ?? null)
     } else if (name === 'Escape' && doc === document && !editing && here) {
       handle = onClose
     }
@@ -321,7 +327,7 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
       handle(event.currentTarget.ownerDocument)
     }
     if (event.detail > 0) {
-      nextButton.current?.focus({ preventScroll: true })
+      nextButton?.focus({ preventScroll: true })
     }
   }
 
@@ -358,10 +364,19 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
       ref={root}
       className="copy-panel"
       aria-label={`Chép thông tin phiếu ${form.formNo}`}
-      // Bấm chuột phải, hay nhấn giữ rồi trượt ra ngoài, không được chọn ô dưới con trỏ: Enter sau đó sẽ chép ô ấy thay vì chép tiếp.
+      // Bấm nút nào trong khung thì bàn phím về "Chép tiếp", không ở lại ô tìm của trang: Enter sau đó sẽ gửi tìm kiếm. Bấm chuột phải, hay
+      // nhấn giữ rồi trượt ra ngoài, cũng không được chọn ô dưới con trỏ: Enter sẽ chép ô ấy thay vì chép tiếp.
       onMouseDown={(event) => {
         if ((event.target as Element).closest('button')) {
           event.preventDefault()
+          nextButton?.focus({ preventScroll: true })
+        }
+      }}
+      // Khung vừa hiện ra ngay dưới con trỏ: lần bấm thứ hai vào chỗ cũ sẽ trúng một ô, hoặc trúng ‹ › mà sang người khác.
+      onClickCapture={(event) => {
+        const { at, x, y } = openedBy ?? { at: -Infinity, x: 0, y: 0 }
+        if (event.detail > 0 && performance.now() - at < SECOND_CLICK_MS && Math.hypot(event.clientX - x, event.clientY - y) < SAME_PLACE_PX) {
+          event.stopPropagation()
         }
       }}
     >
@@ -380,7 +395,7 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
           </button>
         </div>
         <button
-          ref={nextButton}
+          ref={setNextButton}
           type="button"
           className="copy-next"
           aria-disabled={!current}
@@ -453,7 +468,7 @@ function CopySession({ form, opened, previous, next, onOpen, onClose, settings, 
             value={settings.layout}
             onChange={(event) => {
               onSettings({ ...settings, layout: event.target.value as CopySettings['layout'] })
-              nextButton.current?.focus({ preventScroll: true })
+              nextButton?.focus({ preventScroll: true })
             }}
           >
             <option value="lines">Mỗi ô một dòng</option>

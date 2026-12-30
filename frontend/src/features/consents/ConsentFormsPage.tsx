@@ -53,13 +53,14 @@ export function ConsentFormsPage() {
   const [scannedName, setScannedName] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   // Khung chép thông tin (quyết định 197); `form` là `null` khi vừa tìm hoặc quét người khác, chưa chọn phiếu.
-  const [copying, setCopying] = useState<{ form: ConsentFormListItem | null; opened: number } | null>(null)
+  const [copying, setCopying] = useState<{ form: ConsentFormListItem | null; opened: number; openedBy?: { at: number; x: number; y: number } } | null>(null)
   const [clip, setClip] = useState<Clip | null>(null)
   const lastCopied = useRef<string>(null)
   const closedAt = useRef(-Infinity)
-  const openCopy = (form: ConsentFormListItem) => {
+  const openCopy = (form: ConsentFormListItem, click?: MouseEvent) => {
     lastCopied.current = form.id
-    setCopying((current) => ({ form, opened: (current?.opened ?? 0) + 1 }))
+    const openedBy = click && { at: performance.now(), x: click.clientX, y: click.clientY }
+    setCopying((current) => ({ form, opened: (current?.opened ?? 0) + 1, openedBy }))
   }
   const closeCopy = () => {
     closedAt.current = performance.now()
@@ -179,8 +180,9 @@ export function ConsentFormsPage() {
             size="small"
             icon={<CopyOutlined />}
             aria-label={`Chép thông tin phiếu ${form.formNo}`}
-            // Bấm đúp: khung vừa mở làm danh sách co lại, lần bấm sau có thể trúng nút của người khác.
-            onClick={(event) => event.detail <= 1 && openCopy(form)}
+            // Bấm đúp: khung vừa mở làm danh sách co lại, lần bấm sau có thể trúng nút của người khác. Lần đó cũng đã kéo bàn phím về nút
+            // này: bỏ chọn, để Enter chép ô chứ không bấm lại nút.
+            onClick={(event) => (event.detail > 1 ? event.currentTarget.blur() : openCopy(form, event))}
           >
             {phone ? null : 'Chép thông tin'}
           </Button>
@@ -287,11 +289,12 @@ export function ConsentFormsPage() {
           <CopyPanel
             form={copying.form}
             opened={copying.opened}
+            openedBy={copying.openedBy}
             clip={clip}
             onClip={setClip}
             previous={data?.items[copyIndex - 1]}
             next={copyIndex < 0 ? undefined : data?.items[copyIndex + 1]}
-            onOpen={openCopy}
+            onOpen={(form) => openCopy(form)}
             onClose={closeCopy}
           />
         )}

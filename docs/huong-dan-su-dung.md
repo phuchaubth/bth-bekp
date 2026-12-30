@@ -952,7 +952,7 @@ Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trê
 
 **Chép thông tin sang phần mềm khác** (quyết định 197). Ai xem được phiếu thì dùng được.
 
-1. Ở dòng của phiếu, bấm **Chép thông tin**. Khung mở bên phải, danh sách vẫn còn đó.
+1. Ở cuối dòng của phiếu, bấm **Chép thông tin** (trên điện thoại nút chỉ có biểu tượng hai tờ giấy). Khung mở bên phải, danh sách vẫn còn đó. Không thấy nút thì nhấn **Ctrl + F5** để tải giao diện mới.
 2. Xem đúng họ tên, ngày sinh người bệnh ở đầu khung. Phiếu nháp, đã hủy, đã thu hồi được ghi rõ cạnh số phiếu.
 3. Nhấn **Enter** (hoặc bấm nút xanh **Chép tiếp**), sang phần mềm kia dán bằng **Ctrl + V**, quay lại nhấn **Enter** để chép ô kế tiếp. Phím **Alt + Tab** chuyển qua lại giữa hai phần mềm.
 
@@ -963,8 +963,8 @@ Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trê
 - Khung chỉ chép nội dung, không chép tên ô. Các ô xếp theo thứ tự màn hình tiếp nhận người bệnh của HIS. Địa chỉ được chép tiếp thành hai phần: *Số nhà, đường* và *Phường/xã, tỉnh*.
 - **Chép ô khác:** bấm thẳng vào ô đó, hoặc dùng phím ↑ ↓ để đổi ô rồi nhấn Enter. Nhấn **Ctrl + C** khi không bôi chữ nào cũng là chép ô kế tiếp.
 - **Dán nhầm, phải nhập lại:** dùng phím ↑ lùi về ô cần làm lại rồi nhấn Enter, khung đi tiếp lần lượt từ ô đó. Bấm chuột vào một ô đã chép thì chỉ chép lại ô đó, xong khung về chỗ đang dở.
-- **Chép nhiều ô một lần:** bấm **Chép cả khối** hoặc **Chép cả phiếu**. Ở **Kiểu chép khối**, chọn *Mỗi ô một dòng*, hoặc *Một hàng Excel* để dán vào Excel mỗi giá trị một cột (ô trống vẫn giữ cột, số CCCD không mất số 0 đầu). Phần mềm khác nhận cả khối vào đúng một ô đang chọn, không tự chia ra nhiều ô.
-- **Phím tắt:** bấm **Phím tắt**, bấm vào ô phím của việc cần đặt rồi nhấn phím muốn dùng, ví dụ F2 cho *Họ và tên*, F3 cho *Số CCCD*. Phím được nhớ theo tài khoản của bạn trên máy đó. Phím chỉ chạy khi trình duyệt hoặc cửa sổ nhỏ đang được chọn; đang đứng ở phần mềm khác thì phần mềm đó nhận phím.
+- **Chép nhiều ô một lần:** bấm **Chép cả khối** hoặc **Chép cả phiếu**. Ở **Kiểu chép khối**, chọn *Mỗi ô một dòng*, hoặc *Một hàng Excel* để dán vào Excel mỗi giá trị một cột (ô trống vẫn giữ cột, số CCCD không mất số 0 đầu). Chép riêng một ô số CCCD rồi dán vào Excel thì Excel bỏ số 0 đầu; hãy dùng *Một hàng Excel* với **Chép cả khối**. Phần mềm khác nhận cả khối vào đúng một ô đang chọn, không tự chia ra nhiều ô.
+- **Phím tắt:** bấm **Phím tắt**, bấm vào ô phím của việc cần đặt rồi nhấn phím muốn dùng, ví dụ F2 cho *Họ và tên*, F3 cho *Số CCCD*. Phím được nhớ theo tài khoản của bạn trên máy đó. Khung đang ở cửa sổ nhỏ thì bấm **Về trang** trước, ở đó mới có nút **Phím tắt**. Phím chỉ chạy khi trình duyệt hoặc cửa sổ nhỏ đang được chọn; đang đứng ở phần mềm khác thì phần mềm đó nhận phím.
 - **Cửa sổ nhỏ** (Chrome, Edge trên máy tính): khung tách ra thành cửa sổ nhỏ luôn nổi trên phần mềm khác, không phải chuyển qua lại cả trình duyệt. Bấm **Về trang** để đưa khung về chỗ cũ. Rời trang danh sách phiếu thì cửa sổ nhỏ tự đóng.
 - Số CCCD, mã thẻ BHYT, số điện thoại được che bớt trên khung, chép ra vẫn đủ số. Bấm **Hiện đủ số** để đối chiếu.
 - **Sang người bệnh khác:** bấm **‹**, **›** ở cuối khung hoặc nút **Chép thông tin** của dòng khác. Khi khung báo *Bộ nhớ tạm vẫn là … của …* thì chép ô mới trước khi dán. Tìm hoặc quét CCCD người khác thì khung thôi hiện người trước, chờ bấm **Chép thông tin** ở dòng của người cần chép.

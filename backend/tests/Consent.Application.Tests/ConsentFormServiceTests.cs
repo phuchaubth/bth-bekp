@@ -397,6 +397,7 @@ public sealed class ConsentFormServiceTests
         Assert.Contains("representativeId", stranger.Error!.FieldErrors!.Keys);
         Assert.Equal("Phạm Văn Chồng (giả lập)", spouse.Value.Representative!.FullName);
         Assert.Equal(RepresentativeRelationship.Spouse, spouse.Value.Representative.Relationship);
+        Assert.Equal(spouse.Value.Representative, (await service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.Representative);
     }
 
     [Fact]
@@ -422,6 +423,7 @@ public sealed class ConsentFormServiceTests
 
         Assert.Equal(55, saved.Value.Scores["morseTotal"].Total);
         Assert.Equal("Nguy cơ cao", saved.Value.Scores["morseTotal"].LevelLabel);
+        Assert.Equal(55, (await service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.Scores["morseTotal"].Total);
         Assert.Equal(["measuresHigh", "measuresMedium", "reassessAt"], saved.Value.Issues.Keys.Order());
     }
 
