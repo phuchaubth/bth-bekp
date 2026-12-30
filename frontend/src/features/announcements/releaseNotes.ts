@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 198,
+    icon: '📖',
+    title: 'Hỗ trợ: có mục hướng dẫn Chép thông tin',
+    items: ['Mục 2.16 của trang Hỗ trợ chỉ từng bước, có hình: chép rồi dán sang HIS, dùng cửa sổ nhỏ, đặt phím tắt.'],
+  },
+  {
     id: 197,
     icon: '📋',
     title: 'Danh sách phiếu: chép thông tin sang phần mềm khác',

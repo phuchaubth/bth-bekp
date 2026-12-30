@@ -9,7 +9,7 @@
 ## Mục lục
 
 1. [Phần chung (mọi người)](#phan-chung): đăng nhập, đổi mật khẩu lần đầu, menu, trang Tổng quan, tài khoản và chữ ký mẫu, đăng xuất, [Hỗ trợ: hướng dẫn ngay trong phần mềm](#ho-tro), [cài phần mềm lên màn hình chính điện thoại](#cai-dien-thoai), thông báo trên điện thoại, dùng phần mềm từ ngoài bệnh viện, [Trao đổi nội bộ](#chat)
-2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế
+2. [Tiếp đón, Điều dưỡng, Bác sĩ](#nhan-vien): người bệnh, lập phiếu, bộ phiếu, trình ký (trên máy bệnh viện hoặc mã QR cho điện thoại người bệnh), xác nhận, PDF, hủy, phiếu thay thế, [chép thông tin sang phần mềm khác](#chep-thong-tin)
 3. [Người bệnh](#nguoi-benh): ký trên điện thoại (của bệnh viện hoặc của mình, quét mã QR), tự làm phiếu tại kiosk
 4. [Trưởng khoa](#truong-khoa): thu hồi phiếu, báo cáo, xuất dữ liệu
 5. [Quản lý mẫu phiếu](#quan-ly-mau-phieu): phiên bản, định nghĩa (JSON), cấu hình ký, phát hành
@@ -945,31 +945,11 @@ Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trê
 - Lọc theo **Trạng thái**, **Mẫu phiếu**, khoảng ngày lập (**Từ ngày** – **Đến ngày**).
 - **Phiếu chờ bệnh viện ký xác nhận** (quyết định 117): ở ô **Trạng thái**, chọn **Chờ bệnh viện ký xác nhận** để chỉ còn phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận. Bấm **Xác nhận** ở từng dòng để ký, chọn lượt tiếp nhận khi bệnh viện bật gắn lượt tiếp nhận. Chọn **Chờ người bệnh ký** để xem phiếu người bệnh chưa ký, **Chờ ký (tất cả)** để xem cả hai. Cột **Trạng thái** của phiếu chờ ký ghi rõ dòng nhỏ **Chờ người bệnh ký** hay **Chờ bệnh viện xác nhận**.
 - Bấm số phiếu (hoặc bấm đúp vào dòng) để mở phiếu.
+- **Chép thông tin**: nút ở cuối dòng của phiếu, để đưa thông tin trên phiếu sang HIS mà không phải gõ lại. Cách dùng và hình nút này ở [mục 2.16](#chep-thong-tin).
 
 ![Danh sách phiếu đồng thuận](huong-dan-su-dung/36-danh-sach-phieu.png)
 
-*Hình 2.26. Danh sách phiếu: bộ lọc ở trên, cột **Trạng thái** có màu để dễ phân biệt.*
-
-**Chép thông tin sang phần mềm khác** (quyết định 197). Ai xem được phiếu thì dùng được.
-
-1. Ở cuối dòng của phiếu, bấm **Chép thông tin** (trên điện thoại nút chỉ có biểu tượng hai tờ giấy). Khung mở bên phải, danh sách vẫn còn đó. Không thấy nút thì nhấn **Ctrl + F5** để tải giao diện mới.
-2. Xem đúng họ tên, ngày sinh người bệnh ở đầu khung. Phiếu nháp, đã hủy, đã thu hồi được ghi rõ cạnh số phiếu.
-3. Nhấn **Enter** (hoặc bấm nút xanh **Chép tiếp**), sang phần mềm kia dán bằng **Ctrl + V**, quay lại nhấn **Enter** để chép ô kế tiếp. Phím **Alt + Tab** chuyển qua lại giữa hai phần mềm.
-
-![Khung chép thông tin](huong-dan-su-dung/chep-thong-tin.png)
-
-*Hình 2.26b. Khung **Chép thông tin** (dữ liệu giả lập): nút xanh ghi ô sắp chép, ô đã chép có dấu ✓.*
-
-- Khung chỉ chép nội dung, không chép tên ô. Các ô xếp theo thứ tự màn hình tiếp nhận người bệnh của HIS. Địa chỉ được chép tiếp thành hai phần: *Số nhà, đường* và *Phường/xã, tỉnh*.
-- **Chép ô khác:** bấm thẳng vào ô đó, hoặc dùng phím ↑ ↓ để đổi ô rồi nhấn Enter. Nhấn **Ctrl + C** khi không bôi chữ nào cũng là chép ô kế tiếp.
-- **Dán nhầm, phải nhập lại:** dùng phím ↑ lùi về ô cần làm lại rồi nhấn Enter, khung đi tiếp lần lượt từ ô đó. Bấm chuột vào một ô đã chép thì chỉ chép lại ô đó, xong khung về chỗ đang dở.
-- **Chép nhiều ô một lần:** bấm **Chép cả khối** hoặc **Chép cả phiếu**. Ở **Kiểu chép khối**, chọn *Mỗi ô một dòng*, hoặc *Một hàng Excel* để dán vào Excel mỗi giá trị một cột (ô trống vẫn giữ cột, số CCCD không mất số 0 đầu). Chép riêng một ô số CCCD rồi dán vào Excel thì Excel bỏ số 0 đầu; hãy dùng *Một hàng Excel* với **Chép cả khối**. Phần mềm khác nhận cả khối vào đúng một ô đang chọn, không tự chia ra nhiều ô.
-- **Phím tắt:** bấm **Phím tắt**, bấm vào ô phím của việc cần đặt rồi nhấn phím muốn dùng, ví dụ F2 cho *Họ và tên*, F3 cho *Số CCCD*. Phím được nhớ theo tài khoản của bạn trên máy đó. Khung đang ở cửa sổ nhỏ thì bấm **Về trang** trước, ở đó mới có nút **Phím tắt**. Phím chỉ chạy khi trình duyệt hoặc cửa sổ nhỏ đang được chọn; đang đứng ở phần mềm khác thì phần mềm đó nhận phím.
-- **Cửa sổ nhỏ** (Chrome, Edge trên máy tính): khung tách ra thành cửa sổ nhỏ luôn nổi trên phần mềm khác, không phải chuyển qua lại cả trình duyệt. Bấm **Về trang** để đưa khung về chỗ cũ. Rời trang danh sách phiếu thì cửa sổ nhỏ tự đóng.
-- Số CCCD, mã thẻ BHYT, số điện thoại được che bớt trên khung, chép ra vẫn đủ số. Bấm **Hiện đủ số** để đối chiếu.
-- **Sang người bệnh khác:** bấm **‹**, **›** ở cuối khung hoặc nút **Chép thông tin** của dòng khác. Khi khung báo *Bộ nhớ tạm vẫn là … của …* thì chép ô mới trước khi dán. Tìm hoặc quét CCCD người khác thì khung thôi hiện người trước, chờ bấm **Chép thông tin** ở dòng của người cần chép.
-- **Phiếu vừa được sửa:** bấm lại **Chép thông tin** ở dòng của phiếu đang mở để lấy thông tin mới.
-- Mỗi lần mở khung được ghi nhật ký. Máy dùng chung: nội dung vừa chép còn trong bộ nhớ tạm sau khi đăng xuất, dán xong nên chép một chữ bất kỳ để thay đi.
+*Hình 2.26. Danh sách phiếu: bộ lọc ở trên, cột **Trạng thái** có màu để dễ phân biệt. Hình chụp trước gói 320: nay có thêm nút **Quét CCCD** cạnh ô tìm và nút **Chép thông tin** ở cuối dòng.*
 
 ### 2.15. Phiếu người bệnh tự làm tại kiosk
 
@@ -985,6 +965,94 @@ Người bệnh báo kiosk ghi *"Máy chưa nhận được kết quả lưu phi
 ![Bộ phiếu lập tại kiosk](huong-dan-su-dung/37-phieu-tu-kiosk.png)
 
 *Hình 2.27. Bộ phiếu do người bệnh tự làm tại kiosk: nhãn **Lập tại kiosk · quét CCCD** và lời nhắc đối chiếu CCCD.*
+
+<a id="chep-thong-tin"></a>
+
+### 2.16. Chép thông tin sang phần mềm khác
+
+Sao chép (copy) thông tin trên phiếu đăng ký khám bệnh sang màn hình tiếp nhận của HIS (hệ thống bệnh viện) mà không phải gõ lại (quyết định 197). Phần mềm chỉ chép nội dung, không chép tên ô. Các ô xếp theo thứ tự của màn hình tiếp nhận. Ai xem được phiếu thì dùng được.
+
+#### Cách chép hằng ngày
+
+1. Vào **Ngoại trú → Phiếu đăng ký khám bệnh ngoại trú**. Tìm người bệnh (gõ họ tên rồi nhấn **Enter**, hoặc bấm **Quét CCCD**), bấm **Chép thông tin** ở cuối dòng. Khung chép mở ra bên phải. Có người trùng họ tên thì xem mã người bệnh dưới tên, hoặc quét CCCD cho chắc. Một người có nhiều phiếu thì lấy dòng trên cùng, đó là phiếu mới nhất.
+2. Đối chiếu **họ tên, ngày sinh** ở đầu khung với hồ sơ đang mở trên HIS. Khác người thì không dán. Người bệnh mới, HIS còn trống, thì đối chiếu với CCCD hoặc hỏi lại người bệnh.
+3. Nhấn **Enter**, hoặc bấm nút xanh **Chép tiếp**. Ô ghi trên nút được chép và có dấu ✓, nút chuyển ngay sang ô kế tiếp. Dòng **Vừa chép** dưới nút cho biết sắp dán ô nào.
+4. Nhấn **Alt+Tab** sang HIS, bấm vào ô cần dán, nhấn **Ctrl+V**. Họ tên người bệnh dán vào ô vàng bên phải **Mã người bệnh**, không dán vào ô **Họ và tên** của người liên hệ. Ô nào trên HIS mang tên khác thì xem bảng *Ô nào dán vào ô nào của HIS* ở dưới.
+5. Nhấn **Alt+Tab** quay lại, nhấn **Enter** để chép ô kế tiếp. Các nhóm nằm dưới **Thẻ BHYT** (**Thông tin khác trên phiếu**, và **Người đại diện ký thay** nếu có) không có trên màn hình tiếp nhận, không phải chép.
+
+![Danh sách phiếu và khung Chép thông tin](huong-dan-su-dung/chep-thong-tin.png)
+
+*Hình 2.28. Số 1: nút **Chép thông tin** ở cuối dòng. Số 2: họ tên, ngày sinh để đối chiếu. Số 3: nút **Chép tiếp**, ghi ô sắp chép.*
+
+#### Để không nhầm người bệnh
+
+- **Khung chép không tự đổi theo HIS.** HIS sang người khác thì về danh sách bấm **Chép thông tin** ở dòng của người đó.
+- **Đổi người bệnh thì chép ô mới rồi mới dán.** Khung báo *Bộ nhớ tạm vẫn là … của …* nghĩa là nội dung chờ dán vẫn là của lần chép trước.
+- Phiếu để trống ô nào thì khung bỏ qua ô đó: xem dòng **Vừa chép** trước khi dán.
+- Đầu khung ghi **Đã hủy**, **Đã thu hồi**: tìm phiếu khác. Ghi **Nháp**: phiếu chưa hoàn tất, xem lại trước khi nhập.
+- Tìm hoặc quét CCCD người khác thì khung thôi hiện người trước, chờ bấm **Chép thông tin** ở dòng của người cần chép.
+
+#### Cửa sổ nhỏ nổi trên HIS, không cần Alt+Tab
+
+1. Bấm **Cửa sổ nhỏ** ở cuối khung chép. Khung tách ra và luôn nằm trên HIS. Nó che ô cần dán thì kéo thanh trên cùng sang chỗ khác.
+2. Bấm nút xanh trên cửa sổ nhỏ, bấm vào ô của HIS, nhấn **Ctrl+V**. Lặp lại cho ô kế tiếp.
+3. HIS sang người khác thì về trang danh sách bấm **Chép thông tin** ở dòng của người đó, rồi xem lại họ tên, ngày sinh trên cửa sổ nhỏ.
+4. Xong thì bấm **Về trang** ở cuối cửa sổ nhỏ. Không thấy nút này thì cuộn xuống.
+
+![Cửa sổ nhỏ nổi trên màn hình tiếp nhận](huong-dan-su-dung/chep-thong-tin-cua-so-nho.png)
+
+*Hình 2.29. Cửa sổ nhỏ nổi trên màn hình tiếp nhận (màn hình vẽ giả lập, dữ liệu giả; màn hình HIS của bạn trông khác).*
+
+Có trên Chrome và Edge ở máy tính. Giữ nguyên trang danh sách phiếu: chuyển sang trang khác thì cửa sổ nhỏ tự đóng.
+
+#### Ô nào dán vào ô nào của HIS
+
+| Khung chép | Màn hình tiếp nhận của HIS |
+|---|---|
+| Họ và tên | Ô vàng bên phải **Mã người bệnh** |
+| Ngày sinh | **Sinh ngày** |
+| Số nhà, đường | **Địa chỉ**, ô đầu |
+| Phường/xã, tỉnh | **Địa chỉ**, ô thứ hai |
+| Địa chỉ thường trú (khi phiếu không ghi rõ xã, phường nên khung không tách thành hai ô trên) | **Địa chỉ**, ô đầu; ô thứ hai chọn hoặc gõ tay |
+| Số CCCD, Ngày cấp CCCD | **CMND/CCCD**, **Ngày cấp** |
+| Họ tên, quan hệ, điện thoại người nhà | **Thông tin người liên hệ**: **Họ và tên**, **Quan hệ GĐ**, **Điện thoại** |
+| Người liên hệ khẩn cấp (chỉ có khi khác người nhà) | Không có ô riêng, không dán đè lên người nhà. Bấm thẳng vào **Mã thẻ BHYT** trên khung để chép tiếp |
+| Mã thẻ BHYT | **Số BHYT** |
+
+Các ô còn lại trùng tên. Ô nào của HIS không nhận nội dung dán (ô chọn từ danh sách) thì chọn tay, rồi báo Phòng CNTT tên ô đó.
+
+#### Khung chép: khi cần làm khác
+
+| Muốn | Làm |
+|---|---|
+| Chép riêng một ô | Bấm vào ô đó, ví dụ **Số CCCD**. Nhấn **Enter** tiếp thì chép ô chưa chép nằm dưới. Còn sót ô ở trên thì bấm vào ô trên cùng chưa có dấu ✓, rồi nhấn **Enter** tiếp |
+| Bỏ qua một ô | Nhấn **↓**, rồi **Enter** |
+| Dán nhầm một ô | Xóa chỗ dán nhầm trên HIS, bấm vào ô đó trên khung để chép lại. Khung vẫn giữ chỗ đang dở |
+| Dán nhầm nhiều ô liền nhau | Xóa chỗ dán nhầm trên HIS. Trên khung nhấn **↑** lùi về ô sai đầu tiên, rồi **Enter**. Khung đi tiếp từ ô đó |
+| Xem đủ số CCCD, thẻ BHYT, điện thoại | Bấm **Hiện đủ số**. Trên khung số được che bớt, chép ra vẫn đủ số |
+| Phiếu vừa được sửa | Bấm lại **Chép thông tin** ở dòng đó để lấy nội dung mới. Ô nào đổi nội dung thì mất dấu ✓: bấm vào ô đó để chép lại |
+| Sang phiếu ở dòng trên, dòng dưới | Bấm **‹**, **›** ở cuối khung |
+| Khung che mất nút **Chép thông tin**, **Quét CCCD** (màn hình nhỏ) | Bấm **×** đóng khung, rồi bấm nút cần dùng. Hoặc dùng **Cửa sổ nhỏ**, kéo sang chỗ không che nút |
+| Dán vào Excel | Ở **Kiểu chép khối** chọn **Một hàng Excel**, bấm **Chép cả khối** hoặc **Chép cả phiếu**, sang Excel bấm một ô rồi **Ctrl+V**: mỗi nội dung một cột, ô trống vẫn giữ cột. Chép riêng số CCCD, điện thoại sang Excel sẽ mất số 0 đầu |
+| Đóng khung | Bấm **×** ở đầu khung |
+| Rời máy dùng chung | Bấm đúp vào chữ **Số phiếu** ở đầu bảng danh sách để bôi đen, rồi nhấn **Ctrl+C**, để thay nội dung còn chờ dán. Đừng bôi chữ trên khung chép. Đăng xuất không xóa nội dung này |
+| Không thấy nút **Chép thông tin** | Trên máy tính, nhấn **Ctrl+F5** để tải giao diện mới. Trên điện thoại, nút chỉ có biểu tượng hai tờ giấy |
+
+Trên HIS, **Chép cả khối** và **Chép cả phiếu** dồn hết vào một ô đang chọn, nên nhập HIS thì chép từng ô. Mỗi lần mở khung được ghi vào nhật ký hệ thống.
+
+#### Đặt phím tắt cho khung chép
+
+1. Bấm **Phím tắt** ở cuối khung chép. Đang ở cửa sổ nhỏ thì bấm **Về trang** trước.
+2. Ở dòng cần đặt, bấm **Đặt phím**, rồi nhấn phím muốn dùng. Ví dụ **F2** cho *Họ và tên*, **F3** cho *Số CCCD*. Đổi phím thì bấm vào tên phím đang ghi ở dòng đó rồi nhấn phím mới. Bỏ phím thì bấm **Bỏ**.
+3. Bấm **Xong**. Từ đó nhấn **F2** là chép họ tên.
+
+<img src="huong-dan-su-dung/chep-thong-tin-phim-tat.png" alt="Hộp Phím tắt của khung chép" width="420">
+
+*Hình 2.30. Hộp **Phím tắt của khung chép**: F2 cho Họ và tên, F3 cho Số CCCD.*
+
+- Dùng được F1 đến F10 (trừ F5), chữ và số; giữ thêm được **Alt** hoặc **Shift**. Phím được nhớ theo tài khoản của bạn trên máy đó.
+- Phím chỉ chạy khi khung đang mở và đang đứng ở trang danh sách hoặc ở cửa sổ nhỏ. **Đang ở HIS mà nhấn thì không chép được gì, Ctrl+V sẽ dán nội dung cũ.**
+- Trên khung, **Ctrl+C** khi không bôi chữ nào cũng là chép ô kế tiếp.
 
 ---
 

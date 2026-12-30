@@ -6,7 +6,7 @@ import { appRoutes } from '../../app/routes'
 import { RequirePermission } from '../../auth/guards'
 import { Permissions, STAFF_ACCESS, isStaffPermissions } from '../../auth/permissions'
 import { allPermissions, doctorPermissions } from '../../test/fixtures'
-import { INTRO_SECTION_ID, locate, parseGuide, type Guide, type GuideBlock, type GuideInline } from './guideParser'
+import { INTRO_SECTION_ID, inlineText, locate, parseGuide, searchGuide, type Guide, type GuideBlock, type GuideInline } from './guideParser'
 import { HELP_INTRO_ACCESS, HELP_SECTION_ACCESS, HELP_TOPIC_ACCESS, HOSPITAL_ACCOUNT_ACCESS, permittedGuide } from './helpAccess'
 import { helpTopicFor, sampleUnitHelpTopicFor } from '../../test/pageHelpTopics'
 import { HELP_PATH } from './helpTopics'
@@ -182,6 +182,26 @@ describe('Quyền đọc hướng dẫn (quyết định 122)', () => {
     expect(named(viewer, 'truy cập từ ngoài bệnh viện')?.target).toEqual({ kind: 'none' })
     expect(locate(viewer, '8.1')).not.toBeNull()
     expect(locate(viewer, '8.8')).toBeNull()
+  })
+
+  it('mục Chép thông tin (quyết định 198): người xem được phiếu đọc được, mở từ mục lục và mục Danh sách phiếu; tài khoản chỉ xem người bệnh thì không', () => {
+    const pointers = (guide: Guide) =>
+      guide.sections.flatMap((section) => links(section.blocks)).filter((link) => link.target.kind === 'section' && link.target.anchor === 'chep-thong-tin')
+    const topic = full.headings.find((heading) => heading.number === '2.16')!
+    expect(topic.title).toBe('Chép thông tin sang phần mềm khác')
+
+    const reception = permittedGuide(full, account([Permissions.ConsentsRead]))
+    expect(locate(reception, 'chep-thong-tin')).toEqual({ sectionId: topic.sectionId, headingId: topic.id })
+    expect(pointers(reception).map((link) => inlineText(link.children))).toEqual(['chép thông tin sang phần mềm khác', `mục ${topic.number}`])
+
+    const patientsOnly = permittedGuide(full, account([Permissions.PatientsRead]))
+    expect(locate(patientsOnly, '2.14')).not.toBeNull()
+    expect(locate(patientsOnly, 'chep-thong-tin')).toBeNull()
+    expect(pointers(patientsOnly)).toEqual([])
+    // Tiêu đề con của mục cũng không còn trong kết quả tìm.
+    const found = (guide: Guide) => searchGuide(guide, 'cửa sổ nhỏ nổi trên HIS').map((hit) => hit.heading.title)
+    expect(found(reception)[0]).toBe('Cửa sổ nhỏ nổi trên HIS, không cần Alt+Tab')
+    expect(found(patientsOnly)).not.toContain('Cửa sổ nhỏ nổi trên HIS, không cần Alt+Tab')
   })
 
   it('mục quản lý trong phần được đọc: người chấm công khoa thấy bảng chấm công, không thấy danh mục, cài đặt của Phòng TCCB', () => {

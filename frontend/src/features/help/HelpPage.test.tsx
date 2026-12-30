@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { imageSizes } from 'virtual:user-guide'
 import { Permissions } from '../../auth/permissions'
 import { adminSession, baseRoutes, session } from '../../test/fixtures'
@@ -88,6 +88,52 @@ describe('Trang Hỗ trợ', () => {
 
     await user.clear(search)
     expect(await screen.findByRole('navigation', { name: 'Mục lục hướng dẫn' })).toBeInTheDocument()
+  })
+
+  it('tìm "chep thong tin" ra ngay mục hướng dẫn Chép thông tin, có đủ ba hình (quyết định 198)', { timeout: 20_000 }, async () => {
+    mockApi(baseRoutes(session({ permissions: [Permissions.ConsentsRead] })))
+    const user = userEvent.setup()
+    const { router } = renderApp('/ho-tro')
+
+    await user.type(await screen.findByRole('textbox', { name: 'Tìm trong hướng dẫn' }), 'chep thong tin')
+    const results = await screen.findByRole('navigation', { name: 'Kết quả tìm trong hướng dẫn' })
+    const first = within(results).getAllByRole('link')[0]
+    expect(first).toHaveTextContent(/^2\.16\. Chép thông tin sang phần mềm khác/)
+    await user.click(first)
+    expect(router.state.location.search).toBe('?muc=2.16')
+
+    expect(await screen.findByRole('heading', { name: '2.16. Chép thông tin sang phần mềm khác' })).toHaveAttribute('id', 'muc-2-16')
+    for (const name of ['Danh sách phiếu và khung Chép thông tin', 'Cửa sổ nhỏ nổi trên màn hình tiếp nhận', 'Hộp Phím tắt của khung chép']) {
+      expect(screen.getByRole('img', { name })).toHaveAttribute('height')
+    }
+  })
+
+  it('bấm lại mục đang mở thì cuộn về đầu mục; mở tiêu đề con thì mục lục vẫn tô mục chứa nó (quyết định 198)', { timeout: 20_000 }, async () => {
+    mockApi(baseRoutes(session()))
+    const user = userEvent.setup()
+    // Trình duyệt giả của test không có scrollIntoView.
+    const scrolled: string[] = []
+    const scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this.id)
+    })
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    try {
+      const { router } = renderApp('/ho-tro?muc=2.16')
+      await screen.findByRole('heading', { name: '2.16. Chép thông tin sang phần mềm khác' })
+      await waitFor(() => expect(scrolled).toContain('muc-2-16'))
+
+      scrolled.length = 0
+      await user.click(within(toc()).getByRole('link', { name: '2.16. Chép thông tin sang phần mềm khác' }))
+      expect(router.state.location.search).toBe('?muc=2.16')
+      await waitFor(() => expect(scrolled).toEqual(['muc-2-16']))
+
+      await router.navigate('/ho-tro?muc=muc-de-khong-nham-nguoi-benh')
+      await waitFor(() => expect(scrolled).toEqual(['muc-2-16', 'muc-de-khong-nham-nguoi-benh']))
+      expect(within(toc()).getByRole('link', { name: '2.16. Chép thông tin sang phần mềm khác' })).toHaveAttribute('aria-current', 'location')
+      expect(within(toc()).getByRole('link', { name: '2.15. Phiếu người bệnh tự làm tại kiosk' })).not.toHaveAttribute('aria-current')
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   })
 
   it('chỉ hiện phần, mục hướng dẫn của tính năng được cấp quyền; mở mục của tính năng khác thì báo chưa được cấp quyền (quyết định 122)', { timeout: 20_000 }, async () => {

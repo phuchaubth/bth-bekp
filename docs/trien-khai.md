@@ -2337,7 +2337,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 ### 5.88. Chép thông tin phiếu sang phần mềm khác (quyết định 197)
 
-Không có migration, cấu hình hay quyền mới: ai xem được phiếu thì mở được khung **Chép thông tin** trên danh sách phiếu ([hướng dẫn sử dụng](huong-dan-su-dung.md), mục 2.14).
+Không có migration, cấu hình hay quyền mới: ai xem được phiếu thì mở được khung **Chép thông tin** trên danh sách phiếu ([hướng dẫn sử dụng](huong-dan-su-dung.md), mục 2.16).
 
 - **Trình duyệt:** Chrome hoặc Edge bản hiện hành, mở bằng `https://`. **Cửa sổ nhỏ** chỉ có trên máy tính; trình duyệt không hỗ trợ thì không hiện nút.
 - **Máy dùng chung:** Windows có thể giữ nhiều lần chép gần nhất (phím Windows + V) và đồng bộ sang máy khác. Nên tắt bằng Group Policy, *Computer Configuration → Administrative Templates → System → OS Policies*: đặt **Allow Clipboard History** và **Allow Clipboard synchronization across devices** là *Disabled*. Thử trên một máy trước.

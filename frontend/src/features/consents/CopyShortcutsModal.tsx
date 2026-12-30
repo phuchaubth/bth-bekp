@@ -96,8 +96,8 @@ export function CopyShortcutsModal({ open, groups, keys, onChange, onClose }: Co
         Chép tiếp, ↑ ↓ đổi ô, Esc đóng khung ở trang.
       </Typography.Paragraph>
       <Typography.Paragraph type="secondary">
-        Phím chạy khi trình duyệt hoặc cửa sổ nhỏ đang được chọn; đang đứng ở phần mềm khác thì phần mềm đó nhận phím. Phím được nhớ theo
-        tài khoản của bạn trên máy này.
+        Phím chỉ chạy khi khung chép đang mở và đang đứng ở trang này hoặc ở cửa sổ nhỏ; đang đứng ở phần mềm khác thì phần mềm đó nhận
+        phím. Phím được nhớ theo tài khoản của bạn trên máy này.
       </Typography.Paragraph>
       {note && <Alert type={note.type} showIcon title={note.text} style={{ marginBottom: 12 }} />}
       <div style={{ maxHeight: '50vh', overflowY: 'auto', paddingRight: 8 }}>

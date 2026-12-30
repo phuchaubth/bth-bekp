@@ -69,6 +69,8 @@ export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
   '2.4': [P.ConsentsCreate],
   '2.5': [P.ConsentsCreate],
   '2.7': [P.ConsentsCreate],
+  // Khung Chép thông tin nằm trên danh sách phiếu, trang này cần quyền xem phiếu (quyết định 198).
+  '2.16': [P.ConsentsRead],
   '4.1': [P.ConsentsRevoke],
   '4.2': [P.ConsentsRevoke, P.ConsentsCreate],
   '4.3': [P.ReportsRead, P.ExportsRun],

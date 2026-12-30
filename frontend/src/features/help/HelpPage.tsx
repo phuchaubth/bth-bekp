@@ -1,7 +1,7 @@
 import { LeftOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
 import { Alert, Card, Col, Empty, Grid, Input, Row, Typography } from 'antd'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { markdown } from 'virtual:user-guide'
 import { BORDER, SELECTED_BG, SELECTED_TEXT, TEXT_SECONDARY } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
@@ -82,6 +82,9 @@ const listStyle: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 }
 
 /** Mục lục: các phần của hướng dẫn; phần đang xem mở các mục con. */
 function GuideToc({ guide, sectionId, headingId }: { guide: Guide; sectionId: string; headingId?: string }) {
+  // Tiêu đề con (####) không có trong mục lục: tô mục chứa nó.
+  const at = guide.headings.findIndex((h) => h.id === headingId)
+  const activeId = guide.headings.slice(0, at + 1).findLast((h) => h.level <= 3)?.id
   return (
     <nav aria-label="Mục lục hướng dẫn">
       <ul style={listStyle}>
@@ -103,8 +106,8 @@ function GuideToc({ guide, sectionId, headingId }: { guide: Guide; sectionId: st
                     <li key={heading.id}>
                       <Link
                         to={helpUrl(topicKey(heading))}
-                        aria-current={heading.id === headingId ? 'location' : undefined}
-                        style={tocLinkStyle(heading.id === headingId, true)}
+                        aria-current={heading.id === activeId ? 'location' : undefined}
+                        style={tocLinkStyle(heading.id === activeId, true)}
                       >
                         {numbered(heading)}
                       </Link>
@@ -201,6 +204,8 @@ export function HelpPage() {
   const full = useMemo(() => parseGuide(markdown), [])
   const guide = useMemo(() => permittedGuide(full, hasPermission), [full, hasPermission])
   const [params] = useSearchParams()
+  // Mỗi lần bấm liên kết là một lượt mở, kể cả bấm lại mục đang mở.
+  const { key: visit } = useLocation()
   const key = params.get('muc')
   const found = useMemo(() => locate(guide, key), [guide, key])
   // Mục có trong hướng dẫn nhưng của tính năng tài khoản chưa được cấp quyền.
@@ -209,27 +214,27 @@ export function HelpPage() {
   const searchText = useDeferredValue(query).trim()
   const hits = useMemo(() => searchGuide(guide, searchText, SEARCH_LIMIT), [guide, searchText])
   const contentRef = useRef<HTMLDivElement>(null)
-  const lastKey = useRef<string | null | undefined>(undefined)
+  const lastVisit = useRef<string | undefined>(undefined)
 
   const index = Math.max(found ? guide.sections.findIndex((s) => s.id === found.sectionId) : 0, 0)
   const section: GuideSection | undefined = guide.sections[index]
   const headingId = found?.headingId
 
-  // Mở mục khác: cuộn tới tiêu đề của mục, hoặc lên đầu phần. Lần đầu mở trang chỉ cuộn khi có mục cần xem.
+  // Mở một mục: cuộn tới tiêu đề của mục, hoặc lên đầu phần. Lần đầu mở trang chỉ cuộn khi có mục cần xem.
   useEffect(() => {
-    if (lastKey.current === key) {
+    if (lastVisit.current === visit) {
       return
     }
-    const firstVisit = lastKey.current === undefined
-    lastKey.current = key
-    const stillWanted = () => lastKey.current === key
+    const firstVisit = lastVisit.current === undefined
+    lastVisit.current = visit
+    const stillWanted = () => lastVisit.current === visit
     const heading = headingId ? document.getElementById(headingId) : null
     if (heading) {
       scrollIntoPlace(heading, stillWanted)
     } else if (contentRef.current && (!firstVisit || (key && isFarBelow(contentRef.current)))) {
       scrollIntoPlace(contentRef.current, stillWanted)
     }
-  }, [key, headingId])
+  }, [visit, key, headingId])
 
   if (!section) {
     return (
