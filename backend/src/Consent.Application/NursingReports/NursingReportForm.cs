@@ -116,7 +116,7 @@ public static class NursingReportForm
 
     /// <summary>
     /// Dòng "Số NB hiện tại" của mục VI. Từ quyết định 46 khoa không nhập: tính bằng Số NB ngày hôm trước + nhập khoa (từ PK, do
-    /// CK) − xuất viện − chuyển khoa ngày hôm trước.
+    /// CK) − xuất viện − chuyển khoa ngày hôm trước, cộng Nhận mới trong ngày (quyết định 188).
     /// </summary>
     public const string CurrentPatientsKey = "currentPatients";
 
@@ -142,6 +142,9 @@ public static class NursingReportForm
     /// với khóa này vẫn đọc được để nhận ra là báo cáo cũ; không nhập mới được.
     /// </summary>
     public const string LegacyAdmissionsKey = "admissionsYesterday";
+
+    /// <summary>Số người bệnh nhận mới (cột "Dự kiến Nhận mới" của bảng tổng hợp).</summary>
+    public const string NewAdmissionsKey = "newAdmissions";
 
     /// <summary>Hai dòng tách từ "Số ca nhập viện ngày hôm trước" (quyết định 38).</summary>
     public static IReadOnlyList<string> AdmissionKeys { get; } = [AdmissionsFromClinicKey, AdmissionsByTransferKey];
@@ -251,12 +254,15 @@ public static class NursingReportForm
             new(
                 CurrentPatientsKey,
                 "Số NB hiện tại",
-                Formula: new(PreviousDayPatientsKey, [AdmissionsFromClinicKey, AdmissionsByTransferKey], [DischargesKey, TransfersOutKey])),
+                Formula: new(
+                    PreviousDayPatientsKey,
+                    [AdmissionsFromClinicKey, AdmissionsByTransferKey, NewAdmissionsKey],
+                    [DischargesKey, TransfersOutKey])),
             new(ForeignPatientsKey, "Số NB người nước ngoài", Since: 2),
             new(PrivateRoomPatientsKey, "Số NB bao phòng", Since: 4),
             new("expectedDischarges", "Dự kiến xuất viện"),
             new("scheduledAdmissions", "Hẹn nhập viện"),
-            new("newAdmissions", "Nhận mới"),
+            new(NewAdmissionsKey, "Nhận mới"),
             new(AdmissionsFromClinicKey, "Số ca nhập khoa từ PK ngày hôm trước"),
             new(AdmissionsByTransferKey, "Số ca nhập khoa do CK ngày hôm trước"),
             new(DischargesKey, "Số ca xuất viện ngày hôm trước"),
@@ -304,7 +310,7 @@ public static class NursingReportForm
         new(TransfersOutKey, "Chuyển khoa"),
         new("expectedDischarges", "Dự kiến xuất viện"),
         new("scheduledAdmissions", "Hẹn nhập viện"),
-        new("newAdmissions", "Dự kiến Nhận mới"),
+        new(NewAdmissionsKey, "Dự kiến Nhận mới"),
         new(NursingHisIndicators.WaitingAdmission, WaitingAdmissionLabel),
         new("noBed", "*Chưa có giường"),
         new(AdrKey, "Phản ứng có hại thuốc ADR"),

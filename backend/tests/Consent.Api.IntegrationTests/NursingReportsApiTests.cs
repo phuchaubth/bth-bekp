@@ -497,7 +497,7 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         var items = form.GetProperty("sections")[5].GetProperty("items").EnumerateArray().ToList();
         var formula = items.Single(i => i.GetProperty("key").GetString() == "currentPatients").GetProperty("formula");
         Assert.Equal("previousDayPatients", formula.GetProperty("base").GetString());
-        Assert.Equal(["admissionsFromClinic", "admissionsByTransfer"], formula.GetProperty("add").EnumerateArray().Select(k => k.GetString()));
+        Assert.Equal(["admissionsFromClinic", "admissionsByTransfer", "newAdmissions"], formula.GetProperty("add").EnumerateArray().Select(k => k.GetString()));
         Assert.Equal(["dischargesYesterday", "transfersOutYesterday"], formula.GetProperty("subtract").EnumerateArray().Select(k => k.GetString()));
         Assert.Equal(
             JsonValueKind.Null,

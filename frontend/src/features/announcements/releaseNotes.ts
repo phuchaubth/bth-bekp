@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 188,
+    icon: '🧮',
+    title: 'Báo cáo điều dưỡng: Số NB hiện tại cộng thêm Nhận mới',
+    items: [
+      'Số NB hiện tại = Số NB ngày hôm trước + nhập khoa + Nhận mới − xuất viện − chuyển khoa.',
+      'Người bệnh đã ghi ở Nhận mới thì hôm sau không ghi lại ở hai dòng nhập khoa.',
+    ],
+  },
+  {
     id: 187,
     icon: '📁',
     title: 'Xuất PDF: mọi loại phiếu ngoại trú trong một danh sách',

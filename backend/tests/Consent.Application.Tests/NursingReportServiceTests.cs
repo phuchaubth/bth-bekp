@@ -59,7 +59,7 @@ public sealed class NursingReportServiceTests
         }
 
         int Of(string key) => values.GetValueOrDefault(key) ?? 0;
-        var flows = Of(NursingReportForm.AdmissionsFromClinicKey) + Of(NursingReportForm.AdmissionsByTransferKey)
+        var flows = Of(NursingReportForm.AdmissionsFromClinicKey) + Of(NursingReportForm.AdmissionsByTransferKey) + Of(NursingReportForm.NewAdmissionsKey)
             - Of(NursingReportForm.DischargesKey) - Of(NursingReportForm.TransfersOutKey);
         return new(values) { [NursingReportForm.PreviousDayPatientsKey] = Math.Max(0, (current ?? 0) - flows) };
     }
@@ -1143,6 +1143,20 @@ public sealed class NursingReportServiceTests
     }
 
     [Fact]
+    public async Task CurrentPatients_IncludeNewAdmissions_AndCarryToTheNextReport()
+    {
+        // Quyết định 188: 16 + Nhận mới 22 − xuất viện 17 = 21 (trước đây ra −1, không lưu được).
+        var yesterday = await SubmitAsync(
+            _ward, _nurse, new() { ["previousDayPatients"] = 16, ["newAdmissions"] = 22, ["dischargesYesterday"] = 17 }, date: Today.AddDays(-1));
+        Assert.Equal(21, yesterday.Values["currentPatients"]);
+
+        var today = (await _ctx.CreateNursingReportService().GetAsync(null, Today, CancellationToken.None)).Value;
+        Assert.Equal(21, today.Values["previousDayPatients"]);
+        Assert.False(today.Values.ContainsKey("newAdmissions"));
+        Assert.Equal(21, today.Values["currentPatients"]);
+    }
+
+    [Fact]
     public async Task CurrentPatients_AreYesterdaysCount_PlusAdmissions_MinusDischargesAndTransfers()
     {
         // Quyết định 46: khoa nhập Số NB ngày hôm trước và số ca nhập, xuất, chuyển khoa; Số NB hiện tại gửi lên bị bỏ qua, máy chủ tính.
@@ -1187,7 +1201,7 @@ public sealed class NursingReportServiceTests
             CancellationToken.None);
         Assert.Equal(
             "Số NB hiện tại tính ra -2, phải từ 0 đến 99999: kiểm tra lại Số NB ngày hôm trước, Số ca nhập khoa từ PK ngày hôm trước, "
-            + "Số ca nhập khoa do CK ngày hôm trước, Số ca xuất viện ngày hôm trước, Số ca chuyển khoa ngày hôm trước.",
+            + "Số ca nhập khoa do CK ngày hôm trước, Nhận mới, Số ca xuất viện ngày hôm trước, Số ca chuyển khoa ngày hôm trước.",
             Assert.Single(negative.Error!.FieldErrors!["values.currentPatients"]));
 
         // Gửi đủ: 44 + 1 − 2 = 43.
@@ -1358,7 +1372,7 @@ public sealed class NursingReportServiceTests
         var formula = Assert.Single(form.Sections.SelectMany(s => s.Items), i => i.Formula is not null);
         Assert.Equal("currentPatients", formula.Key);
         Assert.Equal("previousDayPatients", formula.Formula!.Base);
-        Assert.Equal(["admissionsFromClinic", "admissionsByTransfer"], formula.Formula.Add);
+        Assert.Equal(["admissionsFromClinic", "admissionsByTransfer", "newAdmissions"], formula.Formula.Add);
         Assert.Equal(["dischargesYesterday", "transfersOutYesterday"], formula.Formula.Subtract);
         Assert.Equal([formula], NursingReportForm.FormulaItems);
         // Báo cáo khoa nhập hai dòng mới ở mục VI, ngay sau dòng tương ứng; báo cáo lưu bằng mẫu cũ để trống hai cột này.
