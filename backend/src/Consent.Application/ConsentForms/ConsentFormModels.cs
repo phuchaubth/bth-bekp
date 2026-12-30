@@ -229,6 +229,26 @@ public sealed record ConsentFormDetailDto(
     KioskIdentityMethod? KioskIdentity = null,
     ConsentFormEncounterDto? Encounter = null);
 
+/// <summary>
+/// Thông tin của một phiếu cho khung chép ở danh sách phiếu (quyết định 197): người bệnh, người đại diện và câu trả lời trên phiếu, để nhân
+/// viên chép từng ô sang phần mềm khác.
+/// </summary>
+/// <param name="Patient">Thông tin người bệnh trên phiếu; riêng mã người bệnh lấy theo hồ sơ hiện nay (phiếu trình ký trước khi có mã).</param>
+/// <param name="CitizenIdIssueDate">
+/// Ngày cấp CCCD trong hồ sơ (phiếu không in): chỉ có khi người dùng xem được hồ sơ người bệnh và số CCCD của hồ sơ vẫn là số trên phiếu.
+/// </param>
+public sealed record ConsentFormCopyDto(
+    Guid Id,
+    string FormNo,
+    ConsentFormStatus Status,
+    string TemplateName,
+    TemplateDefinition Definition,
+    JsonObject Data,
+    IReadOnlyDictionary<string, ScoreResult> Scores,
+    ConsentPatientInfo Patient,
+    ConsentRepresentativeInfo? Representative,
+    DateOnly? CitizenIdIssueDate);
+
 /// <summary>Lập phiếu. <paramref name="ReplacesFormId"/>: lập phiếu thay thế cho phiếu đã thu hồi (cùng người bệnh, cùng mẫu).</summary>
 public sealed record CreateConsentFormRequest(Guid PatientId, Guid TemplateId, Guid? DepartmentId, Guid? ReplacesFormId = null);
 

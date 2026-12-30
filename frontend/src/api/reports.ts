@@ -293,6 +293,7 @@ export const auditActionLabels: Record<string, string> = {
   'Patients.Deleted': 'Xóa hồ sơ người bệnh',
   'Patients.CodeFilledFromHis': 'Tự điền mã y tế theo lượt tiếp nhận trên HIS',
   'ConsentForms.Viewed': 'Xem phiếu',
+  'ConsentForms.CopyOpened': 'Mở khung chép thông tin',
   'ConsentForms.Inherited': 'Điền sẵn theo phiếu lần trước',
   'ConsentForms.PdfViewed': 'Tải PDF phiếu',
   'ConsentForms.PdfExported': 'Xuất PDF phiếu ra thư mục',

@@ -1,7 +1,7 @@
-import { CheckCircleOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, DatePicker, Flex, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
+import { CheckCircleOutlined, CopyOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, DatePicker, Flex, Grid, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   formStatusLabels,
@@ -19,6 +19,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { parseCccdQr } from '../patients/cccdQrParser'
 import { QrScanInput } from '../patients/QrScanInput'
+import { CopyPanel, type Clip } from './CopyPanel'
 import { FormStatusTag } from './FormStatusTag'
 import { QuickConfirm } from './QuickConfirm'
 
@@ -51,9 +52,41 @@ export function ConsentFormsPage() {
   // Người bệnh vừa quét CCCD: hiện tên để nhân viên biết danh sách đang lọc theo ai.
   const [scannedName, setScannedName] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  // Khung chép thông tin (quyết định 197); `form` là `null` khi vừa tìm hoặc quét người khác, chưa chọn phiếu.
+  const [copying, setCopying] = useState<{ form: ConsentFormListItem | null; opened: number } | null>(null)
+  const [clip, setClip] = useState<Clip | null>(null)
+  const lastCopied = useRef<string>(null)
+  const closedAt = useRef(-Infinity)
+  const openCopy = (form: ConsentFormListItem) => {
+    lastCopied.current = form.id
+    setCopying((current) => ({ form, opened: (current?.opened ?? 0) + 1 }))
+  }
+  const closeCopy = () => {
+    closedAt.current = performance.now()
+    setCopying(null)
+  }
+  // Đóng khung thì bàn phím về nút của phiếu vừa xem.
+  useEffect(() => {
+    if (!copying && lastCopied.current) {
+      document.querySelector<HTMLElement>(`tr[data-row-key="${lastCopied.current}"] button`)?.focus({ preventScroll: true })
+    }
+  }, [copying])
+  /** Bấm đúp nút đóng khung: lần thứ hai rơi trúng nút hoặc dòng vừa giãn ra vào chỗ đó, không tính. */
+  const skipSecondClick = (event: MouseEvent) => {
+    if (event.detail > 1 && performance.now() - closedAt.current < 600) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
+  const copyIndex = data?.items.findIndex((form) => form.id === copying?.form?.id) ?? -1
   const canSign = hasPermission(Permissions.ConsentsSign)
+  const phone = !Grid.useBreakpoint().md
+
+  // Tìm, quét người khác thì khung thôi hiện người trước; cửa sổ nhỏ vẫn mở, chờ chọn phiếu.
+  const leaveCopied = () => setCopying((current) => current && { ...current, form: null })
 
   const search = (text: string) => {
+    leaveCopied()
     setKeyword(text)
     setScannedName(null)
     update({ keyword: text.trim() || undefined })
@@ -70,6 +103,7 @@ export function ConsentFormsPage() {
     setScanOpen(false)
     setKeyword(parsed.card.citizenId)
     setScannedName(parsed.card.fullName)
+    leaveCopied()
     update({ keyword: parsed.card.citizenId })
   }
 
@@ -111,8 +145,8 @@ export function ConsentFormsPage() {
         </Flex>
       ),
     },
-    { title: 'Khoa/phòng', dataIndex: 'departmentName', width: 170 },
     {
+      // Đứng trước Khoa/phòng: màn hình 1366 có cột nút cố định bên phải vẫn thấy đủ trạng thái.
       title: 'Trạng thái',
       dataIndex: 'status',
       width: 170,
@@ -129,112 +163,139 @@ export function ConsentFormsPage() {
           <FormStatusTag status={status} />
         ),
     },
+    { title: 'Khoa/phòng', dataIndex: 'departmentName', width: 170 },
     { title: 'Người lập', dataIndex: 'createdByName', width: 170 },
     { title: 'Ngày lập', dataIndex: 'createdAtUtc', width: 150, render: (value: string) => formatDateTime(value) },
-    ...(canSign
-      ? [
-          {
-            title: '',
-            key: 'confirm',
-            width: 120,
-            fixed: 'right' as const,
-            // Bệnh viện chỉ ký xác nhận sau khi người bệnh đã ký (quyết định 117: phiếu người bệnh chưa ký không có nút).
-            render: (_: unknown, form: ConsentFormListItem) =>
-              form.status === 'PendingSignature' &&
-              form.awaitingHospital && (
-                <Button size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
-                  Xác nhận
-                </Button>
-              ),
-          },
-        ]
-      : []),
+    {
+      title: '',
+      key: 'actions',
+      width: phone ? (canSign ? 120 : 64) : 160,
+      fixed: 'right',
+      // Bấm đúp vào nút không mở phiếu (bấm đúp vào dòng thì mở).
+      onCell: () => ({ onDoubleClick: (event) => event.stopPropagation() }),
+      render: (_, form) => (
+        <Flex vertical gap={6} align="flex-start">
+          <Button
+            size="small"
+            icon={<CopyOutlined />}
+            aria-label={`Chép thông tin phiếu ${form.formNo}`}
+            // Bấm đúp: khung vừa mở làm danh sách co lại, lần bấm sau có thể trúng nút của người khác.
+            onClick={(event) => event.detail <= 1 && openCopy(form)}
+          >
+            {phone ? null : 'Chép thông tin'}
+          </Button>
+          {/* Bệnh viện chỉ ký xác nhận sau khi người bệnh đã ký (quyết định 117: phiếu người bệnh chưa ký không có nút). */}
+          {canSign && form.status === 'PendingSignature' && form.awaitingHospital && (
+            <Button size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
+              Xác nhận
+            </Button>
+          )}
+        </Flex>
+      ),
+    },
   ]
 
   return (
     <>
-      <PageHeader
-        title="Phiếu đăng ký khám bệnh ngoại trú"
-        extra={
-          hasPermission(Permissions.ConsentsCreate) && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>
-              Lập phiếu
-            </Button>
-          )
-        }
-      />
-      <Card>
-        <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-          <Input.Search
-            allowClear
-            placeholder="Tìm theo họ tên, số CCCD, số phiếu, mã người bệnh"
-            aria-label="Tìm phiếu"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            onSearch={search}
-            style={{ width: 340, maxWidth: '100%' }}
-          />
-          <Button icon={<ScanOutlined />} onClick={() => setScanOpen(true)}>
-            Quét CCCD
-          </Button>
-          <Select
-            allowClear
-            placeholder="Trạng thái"
-            aria-label="Lọc theo trạng thái"
-            options={statusOptions}
-            onChange={(value?: StatusFilter) =>
-              update(value && isStage(value) ? { status: undefined, stage: value } : { status: value, stage: undefined })
+      <div className="copy-layout">
+        <div className="copy-page" onClickCapture={skipSecondClick} onDoubleClickCapture={skipSecondClick}>
+          <PageHeader
+            title="Phiếu đăng ký khám bệnh ngoại trú"
+            extra={
+              hasPermission(Permissions.ConsentsCreate) && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>
+                  Lập phiếu
+                </Button>
+              )
             }
-            style={{ width: 220 }}
-            popupMatchSelectWidth={false}
           />
-          {templates.data && (
-            <Select
-              allowClear
-              placeholder="Mẫu phiếu"
-              aria-label="Lọc theo mẫu phiếu"
-              options={templates.data.map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
-              onChange={(templateId?: string) => update({ templateId })}
-              style={{ width: 280, maxWidth: '100%' }}
-              popupMatchSelectWidth={false}
+          <Card>
+            <Flex gap={12} wrap style={{ marginBottom: 16 }}>
+              <Input.Search
+                allowClear
+                placeholder="Tìm theo họ tên, số CCCD, số phiếu, mã người bệnh"
+                aria-label="Tìm phiếu"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onSearch={search}
+                style={{ width: 340, maxWidth: '100%' }}
+              />
+              <Button icon={<ScanOutlined />} onClick={() => setScanOpen(true)}>
+                Quét CCCD
+              </Button>
+              <Select
+                allowClear
+                placeholder="Trạng thái"
+                aria-label="Lọc theo trạng thái"
+                options={statusOptions}
+                onChange={(value?: StatusFilter) =>
+                  update(value && isStage(value) ? { status: undefined, stage: value } : { status: value, stage: undefined })
+                }
+                style={{ width: 220 }}
+                popupMatchSelectWidth={false}
+              />
+              {templates.data && (
+                <Select
+                  allowClear
+                  placeholder="Mẫu phiếu"
+                  aria-label="Lọc theo mẫu phiếu"
+                  options={templates.data.map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
+                  onChange={(templateId?: string) => update({ templateId })}
+                  style={{ width: 280, maxWidth: '100%' }}
+                  popupMatchSelectWidth={false}
+                />
+              )}
+              <DatePicker.RangePicker
+                format="DD/MM/YYYY"
+                placeholder={['Từ ngày', 'Đến ngày']}
+                onChange={(range) => {
+                  const [from, to] = (range ?? []) as (Dayjs | null)[]
+                  update({ from: from?.format('YYYY-MM-DD'), to: to?.format('YYYY-MM-DD') })
+                }}
+              />
+            </Flex>
+            {scannedName && (
+              <Alert
+                type="info"
+                showIcon
+                title={`Phiếu của người bệnh ${scannedName} (theo CCCD vừa quét). Phiếu người bệnh đã ký, chờ bệnh viện xác nhận: bấm “Xác nhận” để ký xác nhận ngay.`}
+                style={{ marginBottom: 16 }}
+              />
+            )}
+            {isError && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
+            <Table<ConsentFormListItem>
+              rowKey="id"
+              columns={columns}
+              dataSource={data?.items}
+              loading={isPending || isFetching}
+              scroll={{ x: 1150 }}
+              locale={{ emptyText: 'Chưa có phiếu nào.' }}
+              pagination={{
+                current: query.page,
+                pageSize: query.pageSize,
+                total: data?.totalCount,
+                showSizeChanger: true,
+                showTotal: (total) => `Tổng ${total} phiếu`,
+                onChange: (page, pageSize) => setQuery((current) => ({ ...current, page, pageSize })),
+              }}
+              onRow={(form) => ({ onDoubleClick: () => navigate(`/phieu-dong-thuan/${form.id}`) })}
+              rowClassName={(form) => (form.id === copying?.form?.id ? 'copy-open' : '')}
             />
-          )}
-          <DatePicker.RangePicker
-            format="DD/MM/YYYY"
-            placeholder={['Từ ngày', 'Đến ngày']}
-            onChange={(range) => {
-              const [from, to] = (range ?? []) as (Dayjs | null)[]
-              update({ from: from?.format('YYYY-MM-DD'), to: to?.format('YYYY-MM-DD') })
-            }}
-          />
-        </Flex>
-        {scannedName && (
-          <Alert
-            type="info"
-            showIcon
-            title={`Phiếu của người bệnh ${scannedName} (theo CCCD vừa quét). Phiếu người bệnh đã ký, chờ bệnh viện xác nhận: bấm “Xác nhận” để ký xác nhận ngay.`}
-            style={{ marginBottom: 16 }}
+          </Card>
+        </div>
+        {copying && (
+          <CopyPanel
+            form={copying.form}
+            opened={copying.opened}
+            clip={clip}
+            onClip={setClip}
+            previous={data?.items[copyIndex - 1]}
+            next={copyIndex < 0 ? undefined : data?.items[copyIndex + 1]}
+            onOpen={openCopy}
+            onClose={closeCopy}
           />
         )}
-        {isError && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-        <Table<ConsentFormListItem>
-          rowKey="id"
-          columns={columns}
-          dataSource={data?.items}
-          loading={isPending || isFetching}
-          scroll={{ x: 1150 }}
-          locale={{ emptyText: 'Chưa có phiếu nào.' }}
-          pagination={{
-            current: query.page,
-            pageSize: query.pageSize,
-            total: data?.totalCount,
-            showSizeChanger: true,
-            showTotal: (total) => `Tổng ${total} phiếu`,
-            onChange: (page, pageSize) => setQuery((current) => ({ ...current, page, pageSize })),
-          }}
-          onRow={(form) => ({ onDoubleClick: () => navigate(`/phieu-dong-thuan/${form.id}`) })}
-        />
-      </Card>
+      </div>
       <Modal
         open={scanOpen}
         title="Quét CCCD của người bệnh"

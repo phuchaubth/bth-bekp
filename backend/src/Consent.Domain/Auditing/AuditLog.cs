@@ -109,6 +109,9 @@ public static class AuditActions
     public const string PatientCodeFilledFromHis = "Patients.CodeFilledFromHis";
     public const string ConsentFormViewed = "ConsentForms.Viewed";
 
+    /// <summary>Mở khung chép thông tin của một phiếu ở danh sách phiếu (quyết định 197); chỉ ghi lần mở, không ghi ô nào được chép.</summary>
+    public const string ConsentFormCopyOpened = "ConsentForms.CopyOpened";
+
     /// <summary>Phiếu mới được điền sẵn theo phiếu lần trước (quyết định 27); chi tiết ghi số phiếu nguồn.</summary>
     public const string ConsentFormInherited = "ConsentForms.Inherited";
     public const string ConsentFormPdfViewed = "ConsentForms.PdfViewed";

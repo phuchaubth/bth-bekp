@@ -256,6 +256,23 @@ export interface ConsentFormDetail {
   encounter?: ConsentFormEncounter | null
 }
 
+/**
+ * Thông tin của một phiếu để chép sang phần mềm khác (quyết định 197): câu trả lời đang hiện trên phiếu, người bệnh và người đại
+ * diện như trên phiếu, kèm mã người bệnh và ngày cấp CCCD đang có trong hồ sơ.
+ */
+export interface ConsentFormCopyInfo {
+  id: string
+  formNo: string
+  status: ConsentFormStatus
+  templateName: string
+  definition: TemplateDefinition
+  data: FormData
+  scores: Record<string, ScoreResult>
+  patient: ConsentPatientInfo
+  representative: ConsentRepresentativeInfo | null
+  citizenIdIssueDate: string | null
+}
+
 /** Một phiếu trong bộ phiếu, kèm thao tác người dùng hiện tại được làm. */
 export interface ConsentFormBundleItem {
   id: string
@@ -334,6 +351,8 @@ export const consentFormsApi = {
   search: (query: ConsentFormQuery, signal?: AbortSignal) =>
     apiRequest<PagedResult<ConsentFormListItem>>(`${base}?${toSearchParams(query)}`, { signal }),
   get: (id: string, signal?: AbortSignal) => apiRequest<ConsentFormDetail>(`${base}/${id}`, { signal }),
+  /** Mở khung chép thông tin của phiếu (quyết định 197): mỗi lần gọi máy chủ ghi một dòng nhật ký. */
+  copyInfo: (id: string, signal?: AbortSignal) => apiRequest<ConsentFormCopyInfo>(`${base}/${id}/copy-info`, { signal }),
   create: (input: { patientId: string; templateId: string; departmentId?: string | null; replacesFormId?: string }) =>
     apiRequest<ConsentFormDetail>(base, { method: 'POST', body: input }),
   update: (id: string, input: { data: FormData; signerKind: SignerKind; representativeId: string | null }) =>
@@ -427,6 +446,21 @@ export function useConsentForms(query: ConsentFormQuery, enabled = true) {
 
 export function useConsentForm(id: string) {
   return useQuery({ queryKey: consentFormKeys.detail(id), queryFn: ({ signal }) => consentFormsApi.get(id, signal) })
+}
+
+/**
+ * Thông tin để chép (quyết định 197). Mỗi lần tải là một dòng nhật ký nên chỉ tải khi mở khung (`opened`: lần bấm thứ mấy, bấm lại
+ * phiếu đang mở thì tải bản mới): `static` để không tự tải lại (ký xác nhận trên danh sách, có mạng lại, hết bảo trì), `gcTime` 0 để
+ * đóng khung là bỏ dữ liệu. Không giữ dữ liệu của phiếu trước trong lúc chờ: khung không được hiện thông tin của người bệnh khác.
+ */
+export function useConsentFormCopy(id: string, opened: number) {
+  return useQuery({
+    queryKey: ['consent-form-copy', id, opened],
+    queryFn: ({ signal }) => consentFormsApi.copyInfo(id, signal),
+    staleTime: 'static',
+    gcTime: 0,
+    retry: false,
+  })
 }
 
 /**

@@ -229,3 +229,394 @@ body {
     display: none;
   }
 }
+
+/* Khung chép thông tin phiếu (quyết định 197). Dùng nút thường thay cho nút Ant Design để vẽ được cả trong cửa sổ nhỏ (trang riêng,
+   chỉ có định dạng chép từ trang chính sang). */
+.copy-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.copy-page {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-panel-side {
+  flex: 0 0 400px;
+  /* Giá trị dài trên nút "Chép tiếp" không được đẩy khung rộng ra, làm các ô chạy khỏi con trỏ. */
+  min-width: 0;
+  position: sticky;
+  top: 72px;
+}
+
+.copy-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100vh - 88px);
+  overflow: hidden;
+  border: 1px solid #e1e6ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #1b2a3a;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ant-drawer .copy-panel {
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.copy-window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.copy-environment {
+  margin: 0;
+  padding: 3px 14px;
+  background: #fff3d6;
+  color: #1b2a3a;
+  font-size: 12px;
+}
+
+.copy-window .copy-panel {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Màn hình thấp (1366 × 768 phóng 125%): cửa sổ nhỏ chỉ cao khoảng 440 px. Giữ nguyên phần đầu có nút "Chép tiếp", còn lại cuộn chung. */
+@media (max-height: 520px) {
+  .copy-window .copy-panel {
+    overflow-y: auto;
+    /* Phần đầu cao chừng này: đi ngược lên thì ô đang tới không khuất dưới phần đầu. */
+    scroll-padding-top: 240px;
+  }
+
+  .copy-window .copy-head {
+    position: sticky;
+    top: 0;
+    background: #fff;
+  }
+
+  .copy-window .copy-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+.copy-panel-away {
+  flex: 0 0 260px;
+  padding: 16px;
+}
+
+.copy-waiting {
+  gap: 10px;
+  align-items: flex-start;
+  padding: 16px;
+}
+
+.copy-panel h2,
+.copy-panel h3,
+.copy-panel p {
+  margin: 0;
+}
+
+.copy-panel button,
+.copy-panel select {
+  font: inherit;
+}
+
+.copy-panel kbd {
+  padding: 0 6px;
+  border: 1px solid #b9c4d0;
+  border-radius: 4px;
+  background: #f3f5f8;
+  color: #1b2a3a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.copy-button {
+  padding: 4px 10px;
+  border: 1px solid #b9c4d0;
+  border-radius: 6px;
+  background: #fff;
+  color: #1b2a3a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.copy-button:hover:not(:disabled) {
+  border-color: #0d7c74;
+  color: #0a635d;
+}
+
+.copy-button:disabled {
+  color: #5a6b7d;
+  background: #f3f5f8;
+  cursor: not-allowed;
+}
+
+.copy-button[aria-pressed='true'] {
+  border-color: #0d7c74;
+  background: #e3f2f0;
+  color: #0a635d;
+}
+
+.copy-panel .copy-icon {
+  min-width: 32px;
+  padding: 2px 8px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.copy-button:focus-visible,
+.copy-row:focus-visible,
+.copy-panel select:focus-visible {
+  outline: 2px solid #0d7c74;
+  outline-offset: 1px;
+}
+
+.copy-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e1e6ec;
+}
+
+.copy-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.copy-title > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-title h2 {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phiếu nháp, đã hủy, đã thu hồi. */
+.copy-flag {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid #b26a00;
+  border-radius: 4px;
+  background: #fff6e5;
+  color: #7a4300;
+}
+
+.copy-title p,
+.copy-empty,
+.copy-label {
+  color: #5a6b7d;
+  font-size: 13px;
+}
+
+/* Nút dùng nhiều nhất: to, luôn ở một chỗ. */
+.copy-panel .copy-next {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 59px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #0d7c74;
+  border-radius: 6px;
+  background: #0d7c74;
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.copy-panel .copy-next:hover {
+  background: #0a635d;
+}
+
+.copy-panel .copy-next:focus {
+  outline: 3px solid #1b2a3a;
+  outline-offset: 2px;
+}
+
+.copy-panel .copy-next[aria-disabled='true'] {
+  border-color: #5a6b7d;
+  background: #5a6b7d;
+  cursor: default;
+}
+
+.copy-next-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-next-value {
+  display: block;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-status {
+  padding-top: 6px;
+  color: #0a635d;
+  font-size: 13px;
+}
+
+/* Luôn chừa hai dòng: câu dài ngắn khác nhau không đẩy các ô bên dưới. */
+.copy-status[role='status'] {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
+/* Bộ nhớ tạm còn của người bệnh trước: phải thấy ngay. */
+.copy-panel .copy-stale {
+  margin-top: 6px;
+  padding: 3px 8px;
+  border: 1px solid #b26a00;
+  border-radius: 6px;
+  background: #fff6e5;
+  color: #1b2a3a;
+  font-weight: 600;
+}
+
+.copy-panel .copy-failed {
+  color: #c5221f;
+  font-weight: 600;
+}
+
+.copy-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 10px 12px;
+}
+
+.copy-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 12px 4px;
+}
+
+.copy-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 4px 2px;
+}
+
+.copy-group h3 {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.copy-panel .copy-group .copy-button {
+  padding: 2px 9px;
+  font-size: 13px;
+}
+
+.copy-row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto 16px;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.copy-row:hover {
+  border-color: #b5dbd7;
+  background: #e3f2f0;
+}
+
+.copy-part .copy-label {
+  padding-left: 12px;
+}
+
+.copy-value {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.copy-mark {
+  grid-column: 4;
+  color: #0a635d;
+  font-weight: 700;
+}
+
+.copy-done {
+  background: #f1f8f7;
+}
+
+.copy-row[aria-current='true'] {
+  border-color: #b26a00;
+  box-shadow: inset 3px 0 0 #b26a00;
+}
+
+.copy-panel .copy-empty {
+  padding: 4px 8px;
+}
+
+.copy-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  border-top: 1px solid #e1e6ec;
+  font-size: 13px;
+}
+
+.copy-foot select {
+  padding: 3px 4px;
+  border: 1px solid #4a7fb0;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.copy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Dòng của phiếu đang mở khung chép. */
+.ant-table-row.copy-open > td.ant-table-cell {
+  background: #e3f2f0;
+}
+
+.ant-table-row.copy-open > td.ant-table-cell:first-child {
+  box-shadow: inset 4px 0 0 #0d7c74;
+}

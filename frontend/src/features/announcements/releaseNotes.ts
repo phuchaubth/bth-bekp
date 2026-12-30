@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 197,
+    icon: '📋',
+    title: 'Danh sách phiếu: chép thông tin sang phần mềm khác',
+    items: [
+      'Nút Chép thông tin ở mỗi dòng mở khung bên phải: nhấn Enter chép lần lượt từng ô, hoặc bấm vào ô nào chép ngay ô đó.',
+      'Chép được cả khối, cả phiếu; tự đặt phím tắt cho từng ô; cửa sổ nhỏ luôn nổi trên phần mềm khác.',
+    ],
+  },
+  {
     id: 196,
     icon: '📤',
     title: 'Đẩy PDF phiếu đã ký lên HIS, bản thử nghiệm',

@@ -125,6 +125,45 @@ public sealed class ConsentFormService(
         return detail;
     }
 
+    /// <summary>
+    /// Thông tin của phiếu cho khung chép ở danh sách phiếu (quyết định 197): cùng phạm vi khoa như xem phiếu, chỉ các trường đang hiển thị
+    /// (như bản in). Mỗi lần mở khung được ghi nhật ký bằng hành động riêng.
+    /// </summary>
+    public async Task<Result<ConsentFormCopyDto>> GetForCopyAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var form = await LoadInScopeAsync(id, cancellationToken).ConfigureAwait(false);
+        if (form is null)
+        {
+            return NotFound;
+        }
+
+        var (template, version) = await LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
+        var definition = ConsentTemplateService.ReadDefinition(version);
+        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson));
+        var (patient, representative) = await ResolvePeopleAsync(form, cancellationToken).ConfigureAwait(false);
+        var profile = await patients.GetByIdAsync(form.PatientId, cancellationToken).ConfigureAwait(false);
+
+        AddAudit(AuditActions.ConsentFormCopyOpened, form.Id);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ConsentFormCopyDto(
+            form.Id,
+            form.FormNo,
+            form.Status,
+            template.Name,
+            definition,
+            evaluation.Data,
+            evaluation.Scores,
+            patient with { PatientCode = profile?.PatientCode ?? patient.PatientCode },
+            representative,
+            // Ngày cấp CCCD chỉ có trong hồ sơ (phiếu không in) nên theo quyền xem hồ sơ người bệnh. Hồ sơ đã đổi số CCCD sau khi trình ký thì
+            // ngày cấp là của thẻ khác.
+            currentUser.HasPermission(Permissions.PatientsRead)
+                && profile is not null
+                && string.Equals(profile.CitizenId, patient.CitizenId, StringComparison.Ordinal)
+                    ? profile.CitizenIdIssueDate
+                    : null);
+    }
+
     public async Task<Result<ConsentFormDetailDto>> CreateAsync(CreateConsentFormRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

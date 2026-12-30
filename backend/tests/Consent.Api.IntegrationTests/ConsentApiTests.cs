@@ -175,6 +175,24 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
             "SELECT COUNT(*) FROM AuditLogs WHERE Action = 'ConsentForms.Viewed' AND EntityId = @id", connection);
         audit.Parameters.AddWithValue("@id", formId);
         Assert.Equal(1, (int)(await audit.ExecuteScalarAsync())!);
+
+        // Quyết định 197: mở phiếu để chép thông tin ghi nhật ký riêng, không tính là một lần xem.
+        var (copyStatus, copied) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms/{formId}/copy-info", nurse);
+        Assert.Equal(HttpStatusCode.OK, copyStatus);
+        Assert.Equal(formId, copied.GetProperty("id").GetString());
+        Assert.Equal("001085000001", copied.GetProperty("patient").GetProperty("citizenId").GetString());
+        await using var actions = new SqlCommand(
+            "SELECT Action, COUNT(*) FROM AuditLogs WHERE Action IN ('ConsentForms.Viewed', 'ConsentForms.CopyOpened') AND EntityId = @id GROUP BY Action ORDER BY Action",
+            connection);
+        actions.Parameters.AddWithValue("@id", formId);
+        await using var counts = await actions.ExecuteReaderAsync();
+        var byAction = new List<(string Action, int Count)>();
+        while (await counts.ReadAsync())
+        {
+            byAction.Add((counts.GetString(0), counts.GetInt32(1)));
+        }
+
+        Assert.Equal([("ConsentForms.CopyOpened", 1), ("ConsentForms.Viewed", 1)], byAction);
     }
 
     [Fact]
@@ -191,12 +209,14 @@ public sealed class ConsentApiTests(SqlServerFixture sql) : IAsyncLifetime
         var formId = created.GetProperty("id").GetString();
 
         var (nurseStatus, _) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms/{formId}", nurse);
+        var (nurseCopyStatus, _) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms/{formId}/copy-info", nurse);
         var (_, nurseList) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/consent-forms", nurse);
         var (reporterStatus, _) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/consent-forms/{formId}", reporter);
         var (reporterCreate, _) = await _client.SendJsonAsync(
             HttpMethod.Post, "/api/v1/consent-forms", reporter, new { patientId, templateId = TemplateId(available, "CK-01") });
 
         Assert.Equal(HttpStatusCode.NotFound, nurseStatus);
+        Assert.Equal(HttpStatusCode.NotFound, nurseCopyStatus);
         Assert.Equal(0, nurseList.GetProperty("totalCount").GetInt32());
         Assert.Equal(HttpStatusCode.OK, reporterStatus);
         Assert.Equal(HttpStatusCode.Forbidden, reporterCreate);

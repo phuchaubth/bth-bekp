@@ -2335,6 +2335,14 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 **PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản.
 
+### 5.88. Chép thông tin phiếu sang phần mềm khác (quyết định 197)
+
+Không có migration, cấu hình hay quyền mới: ai xem được phiếu thì mở được khung **Chép thông tin** trên danh sách phiếu ([hướng dẫn sử dụng](huong-dan-su-dung.md), mục 2.14).
+
+- **Trình duyệt:** Chrome hoặc Edge bản hiện hành, mở bằng `https://`. **Cửa sổ nhỏ** chỉ có trên máy tính; trình duyệt không hỗ trợ thì không hiện nút.
+- **Máy dùng chung:** Windows có thể giữ nhiều lần chép gần nhất (phím Windows + V) và đồng bộ sang máy khác. Nên tắt bằng Group Policy, *Computer Configuration → Administrative Templates → System → OS Policies*: đặt **Allow Clipboard History** và **Allow Clipboard synchronization across devices** là *Disabled*. Thử trên một máy trước.
+- **Kiểm tra:** mở khung của một phiếu giả lập, chép vài ô sang Notepad, chọn *Một hàng Excel* rồi dán vào Excel (số CCCD còn đủ số 0 đầu), sau đó xem **Nhật ký hệ thống** có dòng *Mở khung chép thông tin*.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

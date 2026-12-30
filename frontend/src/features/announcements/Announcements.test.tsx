@@ -49,7 +49,7 @@ beforeEach(() => {
   document.queryCommandState = vi.fn(() => false)
 })
 afterEach(() => {
-  document.querySelectorAll('[data-critical-pending]').forEach((e) => e.remove())
+  document.querySelectorAll('[data-critical-pending], .copy-next').forEach((e) => e.remove())
 })
 
 describe('Hộp thông báo', () => {
@@ -84,6 +84,40 @@ describe('Hộp thông báo', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     band.remove()
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([
+    { at: 'đang gõ', use: () => fireEvent.keyDown(document.body, { key: 'Enter' }), copying: false, early: 0, late: 15_001 },
+    { at: 'đang bấm chuột chép thông tin phiếu', use: () => fireEvent.pointerDown(document.body), copying: true, early: 15_001, late: 60_001 },
+    { at: 'vừa từ phần mềm khác quay lại khung chép', use: () => fireEvent.focus(window), copying: true, early: 15_001, late: 60_001 },
+    { at: 'đang dán ở phần mềm khác', use: () => vi.spyOn(document, 'hasFocus').mockReturnValueOnce(false), copying: true, early: 0, late: 0 },
+  ])('thông báo tới lúc $at thì chờ rảnh tay mới hiện', async ({ use, copying, early, late }) => {
+    let arrive!: () => void
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    const { calls } = mockApi({
+      ...routes([]),
+      'GET /api/v1/announcements/active': async () => {
+        await arrived
+        return [active()]
+      },
+    })
+    if (copying) {
+      document.body.append(Object.assign(document.createElement('button'), { className: 'copy-next' }))
+    }
+    renderApp('/')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/announcements/active')).toBe(true))
+    use()
+    const now = performance.now.bind(performance)
+    let later = early
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + later)
+    await act(async () => arrive())
+    await act(() => new Promise((r) => setTimeout(r, 200)))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    later = late
+    expect(await screen.findByRole('dialog', { name: 'Lịch trực Tết (giả lập)' })).toBeInTheDocument()
   })
 
   it('tài khoản đơn vị gửi mẫu không hỏi thông báo', async () => {
