@@ -158,7 +158,8 @@ public sealed record SaveOutpatientAssessmentRequest(JsonObject? Data);
 /// Ký hoàn tất: gửi kèm nội dung đang nhập (như lưu nháp) và chữ ký: <see cref="UseSpecimen"/> dùng chữ ký mẫu đã lưu của tài
 /// khoản, hoặc <see cref="Image"/> là ảnh PNG (Base64) ký tay trên màn hình.
 /// </summary>
-public sealed record CompleteOutpatientAssessmentRequest(JsonObject? Data, string? Image, bool UseSpecimen);
+/// <param name="AcceptOutOfOrder">Đã được cảnh báo sai thứ tự thời gian và chịu trách nhiệm (quyết định 186).</param>
+public sealed record CompleteOutpatientAssessmentRequest(JsonObject? Data, string? Image, bool UseSpecimen, bool AcceptOutOfOrder = false);
 
 public sealed record ReopenOutpatientAssessmentRequest(string? Reason);
 

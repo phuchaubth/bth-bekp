@@ -408,16 +408,19 @@ describe('Thời gian ký của nhân viên (quyết định 178)', () => {
     const backdate = within(card).getByRole('spinbutton', { name: 'Thời gian lùi tối đa (phút)' })
     await user.clear(backdate)
     await user.type(backdate, '60')
-    await user.click(within(card).getByRole('checkbox', { name: /Điều dưỡng ký phiếu nhận định trước giờ khám/ }))
+    const mode = (rule: RegExp, label: string) =>
+      user.click(within(within(card).getByRole('radiogroup', { name: rule })).getByText(label))
+    await mode(/Điều dưỡng ký phiếu nhận định trước giờ khám/, 'Chặn')
+    await mode(/Bác sĩ ký phiếu nhận định trước giờ khám/, 'Cảnh báo')
     await user.click(save)
 
     expect(await screen.findByText('Đã lưu: quá 120 phút từ lúc tiếp nhận thì phải duyệt mới ký được.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/signing-times')!.body).toEqual({
       limitMinutes: 120,
       backdateMinutes: 60,
-      registrationBeforeReception: false,
-      nurseBeforeExamination: true,
-      doctorBeforeExamination: false,
+      registrationBeforeReception: 'Off',
+      nurseBeforeExamination: 'Block',
+      doctorBeforeExamination: 'Warn',
     })
   })
 })

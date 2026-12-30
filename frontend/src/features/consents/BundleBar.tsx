@@ -13,6 +13,7 @@ import {
 } from '../../api/consentForms'
 import { useFeatures } from '../../api/features'
 import { fieldErrorMessage } from '../../utils/formErrors'
+import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
 import { FormStatusTag } from './FormStatusTag'
 import { StaffSignModal, StartBundleSigningModal } from './SigningActions'
 import { KioskTag } from './KioskTag'
@@ -28,6 +29,7 @@ export function BundleBar({ form, bundle }: { form: ConsentFormDetail; bundle: C
   const [confirmOpen, setConfirmOpen] = useState(false)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const confirmOrder = useOrderConfirm()
   const features = useFeatures()
   const toSign = bundle.forms.filter((item) => item.actions.canStartSigning)
   const myTurn = bundle.forms.filter((item) => item.actions.canConfirmStep || item.actions.canConfirm)
@@ -37,8 +39,8 @@ export function BundleBar({ form, bundle }: { form: ConsentFormDetail; bundle: C
   const offerEncounter = features.patientSource && completing.length > 0
 
   const confirm = useMutation({
-    mutationFn: ({ signature, encounter }: { signature: StaffSignatureInput; encounter: EncounterChoice | null }) =>
-      consentFormsApi.confirmBundle(bundle.bundleId, signature, encounter),
+    mutationFn: ({ signature, encounter, accepted }: { signature: StaffSignatureInput; encounter: EncounterChoice | null; accepted?: boolean }) =>
+      consentFormsApi.confirmBundle(bundle.bundleId, signature, encounter, accepted),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
       setConfirmOpen(false)
@@ -50,7 +52,10 @@ export function BundleBar({ form, bundle }: { form: ConsentFormDetail; bundle: C
       )
       result.failed.forEach((item) => message.warning(`${item.formNo}: ${item.message}`))
     },
-    onError: (e) => {
+    onError: (e, variables) => {
+      if (confirmOrder(e, () => confirm.mutate({ ...variables, accepted: true }))) {
+        return
+      }
       void queryClient.invalidateQueries({ queryKey: ['consent-forms', 'encounters'] })
       message.error(fieldErrorMessage(e, 'encounterNo'))
     },

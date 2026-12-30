@@ -148,7 +148,9 @@ public sealed record ConfirmStepRequest(string? StepKey, string? Image = null, b
 /// <param name="UseSpecimen">Ký bằng chữ ký mẫu đã lưu của tài khoản (không cần vẽ); khi đó bỏ qua <paramref name="Image"/>.</param>
 /// <param name="EncounterNo">Số tiếp nhận (HIS) của lượt khám mà phiếu thuộc về: bắt buộc khi bệnh viện bật gắn lượt tiếp nhận (quyết định 25).</param>
 /// <param name="EncounterDate">Ngày tiếp nhận của lượt đã chọn (máy chủ tra lại HIS theo ngày này để kiểm tra).</param>
-public sealed record CompleteConsentFormRequest(string? Image, bool UseSpecimen = false, string? EncounterNo = null, DateOnly? EncounterDate = null);
+/// <param name="AcceptOutOfOrder">Đã được cảnh báo sai thứ tự thời gian và chịu trách nhiệm (quyết định 186).</param>
+public sealed record CompleteConsentFormRequest(
+    string? Image, bool UseSpecimen = false, string? EncounterNo = null, DateOnly? EncounterDate = null, bool AcceptOutOfOrder = false);
 
 /// <summary>Lượt tiếp nhận đã gắn với phiếu (quyết định 25).</summary>
 public sealed record ConsentFormEncounterDto(string EncounterNo, DateTimeOffset ReceivedAt, string? Place, string? ReceivedBy);
@@ -360,7 +362,9 @@ public sealed record BundlePatientSignatureResultDto(DateTimeOffset SignedAtUtc,
 
 /// <summary>Xác nhận các phiếu trong bộ đang đến lượt người dùng hiện tại, bằng một chữ ký (chữ ký mẫu hoặc vẽ).</summary>
 /// <param name="EncounterNo">Lượt tiếp nhận gắn vào các phiếu được hoàn tất trong lần xác nhận này (xem <see cref="CompleteConsentFormRequest"/>).</param>
-public sealed record ConfirmBundleRequest(string? Image, bool UseSpecimen = false, string? EncounterNo = null, DateOnly? EncounterDate = null);
+/// <param name="AcceptOutOfOrder">Đã được cảnh báo sai thứ tự thời gian và chịu trách nhiệm (quyết định 186).</param>
+public sealed record ConfirmBundleRequest(
+    string? Image, bool UseSpecimen = false, string? EncounterNo = null, DateOnly? EncounterDate = null, bool AcceptOutOfOrder = false);
 
 /// <param name="Action"><c>step</c>: xác nhận một bước trung gian; <c>completed</c>: xác nhận cuối, phiếu hoàn tất.</param>
 public sealed record BundleConfirmedFormDto(Guid Id, string FormNo, string Action, string Label);

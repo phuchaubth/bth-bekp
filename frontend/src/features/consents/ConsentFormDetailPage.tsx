@@ -40,6 +40,7 @@ import { formatDateTime } from '../../utils/format'
 import { maskCitizenId } from '../patients/cccd'
 import { relationshipLabels } from '../patients/labels'
 import { signerRoleLabel } from '../templates/signerRoles'
+import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
 import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
 import { DynamicForm } from './DynamicForm'
 import { FormStatusTag } from './FormStatusTag'
@@ -71,6 +72,7 @@ export function ConsentFormDetailPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const confirmOrder = useOrderConfirm()
   const canManage = hasPermission(Permissions.ConsentsCreate)
   const features = useFeatures()
 
@@ -88,8 +90,8 @@ export function ConsentFormDetailPage() {
   const [staffSign, setStaffSign] = useState<'step' | 'complete' | null>(null)
 
   const complete = useMutation({
-    mutationFn: ({ signature, encounter }: { signature: StaffSignatureInput; encounter: EncounterChoice | null }) =>
-      consentFormsApi.complete(id, signature, encounter),
+    mutationFn: ({ signature, encounter, accepted }: { signature: StaffSignatureInput; encounter: EncounterChoice | null; accepted?: boolean }) =>
+      consentFormsApi.complete(id, signature, encounter, accepted),
     onSuccess: (updated) => {
       queryClient.setQueryData(consentFormKeys.detail(id), updated)
       void queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
@@ -100,7 +102,10 @@ export function ConsentFormDetailPage() {
           : 'Đã xác nhận và hoàn tất phiếu. PDF đã ký được lưu.',
       )
     },
-    onError: (e) => {
+    onError: (e, variables) => {
+      if (confirmOrder(e, () => complete.mutate({ ...variables, accepted: true }))) {
+        return
+      }
       // Lượt đã chọn có thể vừa đổi trên HIS: tải lại danh sách để chọn lại.
       void queryClient.invalidateQueries({ queryKey: ['consent-forms', 'encounters'] })
       message.error(fieldErrorMessage(e, 'encounterNo'))

@@ -187,8 +187,8 @@ export const assessmentsApi = {
   get: (id: string, signal?: AbortSignal) => apiRequest<AssessmentDetail>(`${base}/${id}`, { signal }),
   create: (input: CreateAssessmentInput) => apiRequest<AssessmentDetail>(base, { method: 'POST', body: input }),
   save: (id: string, data: FormData) => apiRequest<AssessmentDetail>(`${base}/${id}`, { method: 'PUT', body: { data } }),
-  complete: (id: string, data: FormData, signature: AssessmentSignature) =>
-    apiRequest<AssessmentDetail>(`${base}/${id}/complete`, { method: 'POST', body: { data, ...signature } }),
+  complete: (id: string, data: FormData, signature: AssessmentSignature, acceptOutOfOrder?: boolean) =>
+    apiRequest<AssessmentDetail>(`${base}/${id}/complete`, { method: 'POST', body: { data, ...signature, acceptOutOfOrder } }),
   reopen: (id: string, reason: string) => apiRequest<AssessmentDetail>(`${base}/${id}/reopen`, { method: 'POST', body: { reason } }),
   remove: (id: string) => apiRequest<void>(`${base}/${id}`, { method: 'DELETE' }),
   pdf: (id: string) => apiBlob(`${base}/${id}/pdf`),

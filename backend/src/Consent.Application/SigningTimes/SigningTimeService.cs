@@ -99,6 +99,7 @@ public sealed class SigningTimeService(
 
         var dtos = await ToDtosAsync(items, cancellationToken).ConfigureAwait(false);
         var limits = await settings.GetAsync(cancellationToken).ConfigureAwait(false);
+        var issue = await OrderIssueAsync(located.Value, cancellationToken).ConfigureAwait(false);
         return new SubjectSigningTimesDto(
             Proposes && located.Value is not null && open is null,
             located.Value is { } waiting ? EarliestProposal(waiting.EarliestAtUtc, limits.BackdateMinutes) : null,
@@ -106,7 +107,8 @@ public sealed class SigningTimeService(
             dtos,
             limits.BackdateMinutes,
             located.Value is { } due && limits.LimitMinutes > 0 ? ToLimit(due, limits.LimitMinutes, open) : null,
-            await OrderIssueAsync(located.Value, cancellationToken).ConfigureAwait(false));
+            issue?.Text,
+            issue?.Blocks == true);
     }
 
     public async Task<Result<SigningTimeDto>> CreateAsync(CreateSigningTimeRequest request, CancellationToken cancellationToken)
@@ -372,7 +374,7 @@ public sealed class SigningTimeService(
     }
 
     /// <summary>Phiếu nhận định ký lúc này là sai thứ tự thời gian (quyết định 185), kể cả khi đã được duyệt. Phiếu đăng ký thì lúc chọn lượt tiếp nhận để ký mới biết.</summary>
-    private async Task<string?> OrderIssueAsync(SigningTimeTarget? target, CancellationToken cancellationToken) =>
+    private async Task<SigningOrderIssue?> OrderIssueAsync(SigningTimeTarget? target, CancellationToken cancellationToken) =>
         target is { Subject: SigningTimeSubject.Assessment }
         && await assessments.GetAsync(target.SubjectId, cancellationToken).ConfigureAwait(false) is { } assessment
             ? await order.AssessmentAsync(assessment, cancellationToken).ConfigureAwait(false)

@@ -68,8 +68,10 @@ export interface SubjectSigningTimes {
   /** Giờ đề xuất được lùi tối đa số phút này; 0 là không giới hạn. */
   backdateMinutes: number
   limit: SigningLimit | null
-  /** Ký lúc này là sai thứ tự thời gian (quyết định 185): phải được duyệt mới ký được. */
+  /** Ký lúc này là sai thứ tự thời gian (quyết định 185). */
   orderIssue?: string | null
+  /** Phải được duyệt mới ký được; không thì người ký xác nhận chịu trách nhiệm (quyết định 186). */
+  orderBlocks?: boolean
 }
 
 /** Hạn ký của phiếu (quyết định 178); `null` khi bệnh viện không đặt hạn hoặc chưa đến lượt tôi ký. */
@@ -120,8 +122,11 @@ export function useSigningTimeList(pending: boolean) {
   })
 }
 
-/** Chưa ký được: đề xuất của tôi đang chờ duyệt, hoặc quá hạn ký hoặc sai thứ tự thời gian mà chưa được duyệt (máy chủ cũng chặn). */
-export const cannotSignYet = (data: SubjectSigningTimes | undefined) => isSigningTimePending(data?.current) || !!data?.limit?.blocked || (!!data?.orderIssue && !data.current)
+/** Chưa ký được: đề xuất của tôi đang chờ duyệt, hoặc quá hạn ký hoặc sai thứ tự thời gian bị chặn mà chưa được duyệt (máy chủ cũng chặn). */
+export const cannotSignYet = (data: SubjectSigningTimes | undefined) => isSigningTimePending(data?.current) || !!data?.limit?.blocked || (!!data?.orderIssue && !!data.orderBlocks && !data.current)
+
+/** Mã lỗi khi ký sai thứ tự thời gian mà quản trị đặt “Cảnh báo”: hỏi xác nhận rồi gửi lại kèm `acceptOutOfOrder`. */
+export const ORDER_WARNING_CODE = 'signing_times.out_of_order_warning'
 
 export const isSigningTimePending = (item: SigningTime | null | undefined) =>
   item?.status === 'PendingDepartment' || item?.status === 'PendingPlanning'

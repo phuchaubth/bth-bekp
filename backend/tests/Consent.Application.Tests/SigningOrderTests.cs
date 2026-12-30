@@ -13,7 +13,7 @@ using Consent.Domain.SigningTimes;
 
 namespace Consent.Application.Tests;
 
-/// <summary>Thứ tự thời gian các phiếu ngoại trú (quyết định 185). Bây giờ là 15:00 ngày 11/11/2026, dữ liệu giả lập.</summary>
+/// <summary>Thứ tự thời gian các phiếu ngoại trú (quyết định 185, 186). Bây giờ là 15:00 ngày 11/11/2026, dữ liệu giả lập.</summary>
 public sealed class SigningOrderTests
 {
     private const string Reason = "Người bệnh cấp cứu, làm phiếu sau";
@@ -27,7 +27,10 @@ public sealed class SigningOrderTests
 
     private OutpatientAssessmentService Assessments => Ctx.CreateOutpatientAssessmentService();
 
-    private async Task Rules(bool registration = false, bool nurse = false, bool doctor = false) =>
+    private const SigningOrderMode Warn = SigningOrderMode.Warn;
+    private const SigningOrderMode Block = SigningOrderMode.Block;
+
+    private async Task Rules(SigningOrderMode registration = default, SigningOrderMode nurse = default, SigningOrderMode doctor = default) =>
         Assert.True((await Ctx.CreateSigningTimeSettingsService().UpdateAsync(new(0, 0, registration, nurse, doctor), Ct)).IsSuccess);
 
     private void Encounter(string number, int hour, int minute) =>
@@ -73,8 +76,8 @@ public sealed class SigningOrderTests
         return (form.Id, staff);
     }
 
-    private Task<Shared.Result<ConsentFormDetailDto>> CompleteAsync(Guid formId, string encounterNo) =>
-        _s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: encounterNo, EncounterDate: Today), Ct);
+    private Task<Shared.Result<ConsentFormDetailDto>> CompleteAsync(Guid formId, string encounterNo, bool accept = false) =>
+        _s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: encounterNo, EncounterDate: Today, AcceptOutOfOrder: accept), Ct);
 
     [Fact]
     public async Task Nguoi_benh_ky_phieu_dang_ky_sau_gio_tiep_nhan_thi_phai_duyet_va_gio_ky_cua_nguoi_benh_giu_nguyen()
@@ -82,11 +85,11 @@ public sealed class SigningOrderTests
         Ctx.TurnOnEncounters();
         Encounter("TN-TRUOC", 14, 30);
         Encounter("TN-SAU", 15, 5);
-        await Rules(registration: true);
+        await Rules(registration: Block);
         var (formId, staff) = await SignedRegistrationAsync();
         var signedAt = Ctx.Clock.UtcNow.AddMinutes(-10);
 
-        var blocked = await CompleteAsync(formId, "TN-TRUOC");
+        var blocked = await CompleteAsync(formId, "TN-TRUOC", accept: true);
         var request = await Ctx.CreateSigningTimeService().CreateAsync(new(SigningTimeSubject.ConsentForm, formId, signedAt.AddMinutes(1), Reason), Ct);
         Assert.True(request.IsSuccess, request.Error?.Message);
         await ApproveAsync(request.Value.Id);
@@ -101,15 +104,15 @@ public sealed class SigningOrderTests
     }
 
     [Theory]
-    [InlineData(true, 15, 5)]
-    [InlineData(true, 15, 0)]
-    [InlineData(true, 0, 0)]
-    [InlineData(false, 14, 30)]
-    public async Task Ky_truoc_gio_tiep_nhan_hoac_khong_ap_dung_thi_hoan_tat_binh_thuong(bool on, int hour, int minute)
+    [InlineData(Block, 15, 5)]
+    [InlineData(Block, 15, 0)]
+    [InlineData(Block, 0, 0)]
+    [InlineData(SigningOrderMode.Off, 14, 30)]
+    public async Task Ky_truoc_gio_tiep_nhan_hoac_khong_ap_dung_thi_hoan_tat_binh_thuong(SigningOrderMode mode, int hour, int minute)
     {
         Ctx.TurnOnEncounters();
         Encounter("TN-0001", hour, minute);
-        await Rules(registration: on);
+        await Rules(registration: mode);
         var (formId, _) = await SignedRegistrationAsync();
 
         var done = await CompleteAsync(formId, "TN-0001");
@@ -133,14 +136,15 @@ public sealed class SigningOrderTests
         return created.Value.Id;
     }
 
-    private Task<string?> IssueAsync(Guid id) => Ctx.CreateSigningOrderRules().AssessmentAsync(Ctx.Store.OutpatientAssessments.Single(a => a.Id == id), Ct);
+    private async Task<string?> IssueAsync(Guid id) =>
+        (await Ctx.CreateSigningOrderRules().AssessmentAsync(Ctx.Store.OutpatientAssessments.Single(a => a.Id == id), Ct))?.Text;
 
     [Fact]
     public async Task Dieu_duong_ky_sau_gio_kham_thi_phai_duoc_duyet_va_man_hinh_bao_truoc()
     {
         Ctx.TurnOnEncounters();
         Encounter("TN-0001", 14, 0);
-        await Rules(nurse: true);
+        await Rules(nurse: Block);
         var nurse = LogIn(SystemRoles.Nurse, Permissions.AssessmentsRecord);
         var id = await AssessmentAsync(OutpatientAssessmentKind.Nurse);
         Ctx.Examinations.Started["TN-0001"] = Today.ToDateTime(new TimeOnly(15, 20));
@@ -149,7 +153,7 @@ public sealed class SigningOrderTests
         Ctx.Clock.Advance(TimeSpan.FromMinutes(10));
 
         var view = await Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.Assessment, id, Ct);
-        var blocked = await Assessments.CompleteAsync(id, new(NurseAnswers(), SignaturePng, false), Ct);
+        var blocked = await Assessments.CompleteAsync(id, new(NurseAnswers(), SignaturePng, false, true), Ct);
         var request = await Ctx.CreateSigningTimeService().CreateAsync(
             new(SigningTimeSubject.Assessment, id, Ctx.Clock.UtcNow.AddMinutes(-15), Reason), Ct);
         await ApproveAsync(request.Value.Id);
@@ -158,6 +162,7 @@ public sealed class SigningOrderTests
 
         Assert.Null(atTheMinute);
         Assert.Contains("bắt đầu khám lúc 15:20 11/11/2026", view.Value.OrderIssue, StringComparison.Ordinal);
+        Assert.True(view.Value.OrderBlocks);
         Assert.Equal("signing_times.out_of_order", blocked.Error!.Code);
         Assert.True(done.IsSuccess, done.Error?.Message);
     }
@@ -167,7 +172,7 @@ public sealed class SigningOrderTests
     {
         Ctx.TurnOnEncounters();
         Encounter("TN-0001", 14, 0);
-        await Rules(nurse: true);
+        await Rules(nurse: Warn);
         LogIn(SystemRoles.Nurse, Permissions.AssessmentsRecord);
         var id = await AssessmentAsync(OutpatientAssessmentKind.Nurse);
         var doctor = OutpatientAssessment.Create(
@@ -192,9 +197,9 @@ public sealed class SigningOrderTests
         var id = await AssessmentAsync(OutpatientAssessmentKind.Doctor);
         Ctx.Examinations.Started["TN-0001"] = Today.ToDateTime(new TimeOnly(14, 10));
 
-        await Rules(registration: true, nurse: true);
+        await Rules(registration: Block, nurse: Block);
         var off = await IssueAsync(id);
-        await Rules(doctor: true);
+        await Rules(doctor: Warn);
         var on = await IssueAsync(id);
         Ctx.Examinations.Fails = true;
         var failing = await IssueAsync(id);
@@ -211,11 +216,88 @@ public sealed class SigningOrderTests
     [Fact]
     public async Task Bo_trong_quy_dinh_thi_giu_nguyen()
     {
-        await Rules(registration: true, doctor: true);
+        await Rules(registration: Warn, doctor: Block);
 
         var saved = await Ctx.CreateSigningTimeSettingsService().UpdateAsync(new(30, 0), Ct);
 
-        Assert.Equal((30, true, false, true),
+        Assert.Equal((30, Warn, SigningOrderMode.Off, Block),
             (saved.Value.LimitMinutes, saved.Value.RegistrationBeforeReception, saved.Value.NurseBeforeExamination, saved.Value.DoctorBeforeExamination));
+    }
+
+    [Fact]
+    public async Task Gia_tri_true_cua_goi_306_van_la_phai_duyet_va_gia_tri_la_bi_tu_choi()
+    {
+        Ctx.Store.SystemSettings.Add(Domain.Settings.SystemSetting.Create(
+            Domain.Settings.SettingKeys.SigningDoctorBeforeExamination, "true", Ctx.Clock.UtcNow));
+
+        var settings = Ctx.CreateSigningTimeSettingsService();
+
+        Assert.Equal(Block, (await settings.GetAsync(Ct)).DoctorBeforeExamination);
+        Assert.True((await settings.UpdateAsync(new(0, 0, (SigningOrderMode)9), Ct)).IsFailure);
+    }
+
+    private Domain.Auditing.AuditLog[] Accepted =>
+        [.. Ctx.Store.AuditLogs.Where(a => a.Action == Domain.Auditing.AuditActions.SigningOrderAccepted)];
+
+    [Fact]
+    public async Task Canh_bao_thi_xac_nhan_chiu_trach_nhiem_moi_ky_duoc_va_ghi_nhat_ky()
+    {
+        Ctx.TurnOnEncounters();
+        Encounter("TN-TRUOC", 14, 30);
+        await Rules(registration: Warn);
+        var (formId, _) = await SignedRegistrationAsync();
+        var signedAt = Ctx.Clock.UtcNow;
+
+        var asked = await CompleteAsync(formId, "TN-TRUOC");
+        var loggedBefore = Accepted.Length;
+        var done = await CompleteAsync(formId, "TN-TRUOC", accept: true);
+
+        Assert.Equal("signing_times.out_of_order_warning", asked.Error!.Code);
+        Assert.Contains("sau giờ tiếp nhận 14:30 11/11/2026", asked.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, loggedBefore);
+        Assert.True(done.IsSuccess, done.Error?.Message);
+        Assert.Contains("14:30", Assert.Single(Accepted).Details!, StringComparison.Ordinal);
+        Assert.Equal(signedAt, done.Value.Signatures.Single(x => x.Role == ConsentSignerRole.Hospital).SignedAtUtc);
+    }
+
+    [Fact]
+    public async Task Phieu_nhan_dinh_canh_bao_thi_xac_nhan_la_ky_duoc()
+    {
+        Ctx.TurnOnEncounters();
+        Encounter("TN-0001", 14, 0);
+        await Rules(nurse: Warn);
+        LogIn(SystemRoles.Nurse, Permissions.AssessmentsRecord);
+        var id = await AssessmentAsync(OutpatientAssessmentKind.Nurse);
+        Ctx.Examinations.Started["TN-0001"] = Today.ToDateTime(new TimeOnly(14, 10));
+
+        var view = await Ctx.CreateSigningTimeService().GetForSubjectAsync(SigningTimeSubject.Assessment, id, Ct);
+        var asked = await Assessments.CompleteAsync(id, new(NurseAnswers(), SignaturePng, false), Ct);
+        var done = await Assessments.CompleteAsync(id, new(NurseAnswers(), SignaturePng, false, true), Ct);
+
+        Assert.False(view.Value.OrderBlocks);
+        Assert.Contains("14:10", view.Value.OrderIssue, StringComparison.Ordinal);
+        Assert.Equal("signing_times.out_of_order_warning", asked.Error!.Code);
+        Assert.True(done.IsSuccess, done.Error?.Message);
+        Assert.Single(Accepted);
+    }
+
+    [Fact]
+    public async Task Ky_ca_bo_sai_thu_tu_thi_hoi_mot_lan_truoc_khi_ky()
+    {
+        Ctx.TurnOnEncounters();
+        Encounter("TN-TRUOC", 14, 30);
+        await Rules(registration: Warn);
+        var (formId, _) = await SignedRegistrationAsync();
+        var bundleId = Guid.NewGuid();
+        var form = Ctx.Store.ConsentForms.Single(f => f.Id == formId);
+        typeof(ConsentForm).GetProperty(nameof(ConsentForm.BundleId))!.SetValue(form, bundleId);
+
+        var asked = await _s.Signing.ConfirmBundleAsync(bundleId, new(SignaturePng, EncounterNo: "TN-TRUOC", EncounterDate: Today), Ct);
+        var done = await _s.Signing.ConfirmBundleAsync(
+            bundleId, new(SignaturePng, EncounterNo: "TN-TRUOC", EncounterDate: Today, AcceptOutOfOrder: true), Ct);
+
+        Assert.Equal("signing_times.out_of_order_warning", asked.Error!.Code);
+        Assert.Single(done.Value.Confirmed);
+        Assert.Single(Accepted);
     }
 }

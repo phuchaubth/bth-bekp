@@ -390,6 +390,7 @@ public sealed class ConsentSigningService(
         var completed = await CompleteCoreAsync(
                 form,
                 signaturePng.Value,
+                request.AcceptOutOfOrder,
                 token => encounters.ResolveAsync(form.PatientId, request.EncounterNo, request.EncounterDate, token),
                 cancellationToken)
             .ConfigureAwait(false);
@@ -411,6 +412,7 @@ public sealed class ConsentSigningService(
     private async Task<Result<ResolvedEncounter?>> CompleteCoreAsync(
         ConsentForm form,
         StaffSignature signaturePng,
+        bool acceptOutOfOrder,
         Func<CancellationToken, Task<Result<ResolvedEncounter?>>> resolveEncounter,
         CancellationToken cancellationToken)
     {
@@ -467,10 +469,11 @@ public sealed class ConsentSigningService(
             return overdue;
         }
 
-        if (await signingTimes.CheckOrderAsync(approved.Value, form, template.Code, encounter?.ReceivedAt, cancellationToken).ConfigureAwait(false)
-            is { } outOfOrder)
+        var order = await signingTimes
+            .CheckOrderAsync(approved.Value, acceptOutOfOrder, form, template.Code, encounter?.ReceivedAt, cancellationToken).ConfigureAwait(false);
+        if (order.IsFailure)
         {
-            return outOfOrder;
+            return order.Error!;
         }
 
         var approvedAt = approved.Value?.ProposedAtUtc;
@@ -491,6 +494,11 @@ public sealed class ConsentSigningService(
             resolved.Value is { SuggestedByName: true }
                 ? JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number, approvedAtUtc = approvedAt, encounterSuggestedByName = true }, AuditJson)
                 : JsonSerializer.Serialize(new { sha256, signature = signaturePng.Source, encounter = encounter?.Number, approvedAtUtc = approvedAt }, AuditJson));
+        if (order.Value is { } issue)
+        {
+            formService.AddAudit(AuditActions.SigningOrderAccepted, form.Id, JsonSerializer.Serialize(new { number = form.FormNo, issue }, AuditJson));
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return resolved.Value;
     }
@@ -733,7 +741,7 @@ public sealed class ConsentSigningService(
 
         // Xem trước các phiếu sẽ xác nhận bước hay hoàn tất: có phiếu hoàn tất thì lượt tiếp nhận (quyết định 25) được kiểm tra
         // một lần cho cả bộ trước khi ghi gì, chọn sai thì không phiếu nào bị đổi.
-        var plan = new List<(ConsentForm Form, TemplateDefinition Definition, ConsentFormStepDto? Step, bool Complete)>();
+        var plan = new List<(ConsentForm Form, string TemplateCode, TemplateDefinition Definition, ConsentFormStepDto? Step, bool Complete)>();
         foreach (var form in bundle.Where(f => f.CanComplete))
         {
             var (template, version) = await formService.LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
@@ -742,11 +750,11 @@ public sealed class ConsentSigningService(
             var actions = formService.BuildActions(form, template, steps, hasReplacement: false);
             if (actions.CanConfirmStep && steps.FirstOrDefault(s => s.IsNext) is { } step)
             {
-                plan.Add((form, definition, step, false));
+                plan.Add((form, template.Code, definition, step, false));
             }
             else if (actions.CanConfirm)
             {
-                plan.Add((form, definition, null, true));
+                plan.Add((form, template.Code, definition, null, true));
             }
         }
 
@@ -759,11 +767,19 @@ public sealed class ConsentSigningService(
             {
                 return encounter.Error!;
             }
+
+            if (!request.AcceptOutOfOrder
+                && await OutOfOrderInBundleAsync(
+                    plan.Where(p => p.Complete).Select(p => (p.Form, p.TemplateCode)), encounter.Value?.Encounter.ReceivedAt, cancellationToken)
+                    .ConfigureAwait(false) is { } outOfOrder)
+            {
+                return outOfOrder;
+            }
         }
 
         var confirmed = new List<BundleConfirmedFormDto>();
         var failed = new List<BundleConfirmFailureDto>();
-        foreach (var (form, definition, step, complete) in plan)
+        foreach (var (form, _, definition, step, complete) in plan)
         {
             if (step is not null)
             {
@@ -772,7 +788,8 @@ public sealed class ConsentSigningService(
             }
             else if (complete)
             {
-                var result = await CompleteCoreAsync(form, signaturePng.Value, _ => Task.FromResult(encounter), cancellationToken)
+                var result = await CompleteCoreAsync(
+                        form, signaturePng.Value, request.AcceptOutOfOrder, _ => Task.FromResult(encounter), cancellationToken)
                     .ConfigureAwait(false);
                 Record(form, result.IsSuccess, "completed", definition.Signatures?.Hospital ?? "Xác nhận của bệnh viện", result.Error);
             }
@@ -802,6 +819,29 @@ public sealed class ConsentSigningService(
                 failed.Add(new BundleConfirmFailureDto(form.Id, form.FormNo, error?.Message ?? "Không xác nhận được phiếu."));
             }
         }
+    }
+
+    /// <summary>
+    /// Phiếu đầu tiên trong bộ sai thứ tự thời gian (quyết định 186): hỏi người ký một lần trước khi ghi, để không phiếu nào được ký dở dang.
+    /// Phiếu có đề xuất thời gian ký thì để lúc ký từng phiếu xử lý.
+    /// </summary>
+    private async Task<Error?> OutOfOrderInBundleAsync(
+        IEnumerable<(ConsentForm Form, string TemplateCode)> completing, DateTimeOffset? receivedAt, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId ?? throw new InvalidOperationException("Chưa xác định người dùng.");
+        foreach (var (form, templateCode) in completing)
+        {
+            var approved = await signingTimes
+                .ForSigningAsync(form.Id, null, userId, form.EarliestStaffSigningAtUtc, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            if (approved.IsSuccess
+                && (await signingTimes.CheckOrderAsync(approved.Value, false, form, templateCode, receivedAt, cancellationToken).ConfigureAwait(false)).Error
+                    is { } error)
+            {
+                return error;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Thu hồi phiếu đã hoàn tất (bắt buộc lý do). Muốn thay đổi nội dung thì lập phiếu thay thế.</summary>

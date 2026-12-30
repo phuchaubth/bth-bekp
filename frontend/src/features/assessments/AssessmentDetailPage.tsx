@@ -23,6 +23,7 @@ import { StaffSignModal } from '../consents/SigningActions'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
 import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
+import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
 import { ASSESSMENT_LIST_PATH, assessmentCreatePath, assessmentDetailPath } from './assessmentAccess'
 import {
   MISSING_ANSWER,
@@ -83,6 +84,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   const signingTimes = useSubjectSigningTimes('Assessment', assessment.id, assessment.updatedAtUtc)
   // Đề xuất đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt.
   const signingBlocked = cannotSignYet(signingTimes.data)
+  const confirmOrder = useOrderConfirm()
 
   const store = (updated: AssessmentDetail) => {
     queryClient.setQueryData(assessmentKeys.detail(assessment.id), updated)
@@ -101,14 +103,18 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
   })
 
   const complete = useMutation({
-    mutationFn: (signature: AssessmentSignature) => assessmentsApi.complete(assessment.id, values(), signature),
+    mutationFn: ({ signature, accepted }: { signature: AssessmentSignature; accepted?: boolean }) =>
+      assessmentsApi.complete(assessment.id, values(), signature, accepted),
     onSuccess: (updated) => {
       setSigning(false)
       setErrors(undefined)
       store(updated)
       message.success('Đã ký hoàn tất. Phiếu đã được khóa.')
     },
-    onError: (e) => {
+    onError: (e, { signature }) => {
+      if (confirmOrder(e, () => complete.mutate({ signature, accepted: true }))) {
+        return
+      }
       if (e instanceof ApiError && e.code === 'assessments.incomplete' && e.fieldErrors) {
         setErrors(e.fieldErrors)
         setSigning(false)
@@ -337,7 +343,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
           description={`Bạn ký với tư cách ${doctor ? 'bác sĩ' : 'điều dưỡng'} thực hiện: họ tên, chức danh của tài khoản đang đăng nhập và thời điểm ký được ghi trên phiếu. Sau khi ký, phiếu được khóa; cần sửa thì mở lại kèm lý do.`}
           okText="Ký hoàn tất"
           loading={complete.isPending}
-          onSign={(signature) => complete.mutate(signature)}
+          onSign={(signature) => complete.mutate({ signature })}
           onClose={() => setSigning(false)}
         />
       )}

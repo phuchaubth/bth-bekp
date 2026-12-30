@@ -35,10 +35,11 @@ public sealed record SigningTimeDto(
 /// <summary>
 /// Đề xuất thời gian ký của một phiếu. <paramref name="Current"/>: đề xuất còn hiệu lực của người đang đăng nhập;
 /// <paramref name="EarliestAtUtc"/> chỉ có khi người đang đăng nhập đang đến lượt ký; <paramref name="Limit"/> có thêm khi bệnh viện đặt hạn ký.
+/// <paramref name="OrderIssue"/>: ký lúc này là sai thứ tự thời gian; <paramref name="OrderBlocks"/>: phải được duyệt mới ký được.
 /// </summary>
 public sealed record SubjectSigningTimesDto(
     bool CanPropose, DateTimeOffset? EarliestAtUtc, SigningTimeDto? Current, IReadOnlyList<SigningTimeDto> Items, int BackdateMinutes, SigningLimitDto? Limit,
-    string? OrderIssue);
+    string? OrderIssue, bool OrderBlocks);
 
 /// <summary>
 /// Hạn ký của phiếu (quyết định 178). <paramref name="Blocked"/>: đã quá hạn và chưa được duyệt nên chưa ký được. <paramref name="Overdue"/>

@@ -238,4 +238,7 @@ public static class AuditActions
 
     /// <summary>Đóng đề xuất thời gian ký: người đề xuất rút, hoặc phiếu đã thay đổi.</summary>
     public const string SigningTimeClosed = "SigningTimes.Closed";
+
+    /// <summary>Người ký đã được cảnh báo sai thứ tự thời gian, xác nhận chịu trách nhiệm rồi ký (quyết định 186).</summary>
+    public const string SigningOrderAccepted = "SigningTimes.OrderAccepted";
 }

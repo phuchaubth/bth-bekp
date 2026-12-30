@@ -319,6 +319,7 @@ export const auditActionLabels: Record<string, string> = {
   'SampleRegistrations.SettingsUpdated': 'Sửa hạn nhận mẫu',
   // Quyết định 176: thời gian ký do nhân viên đề xuất.
   'SigningTimes.Requested': 'Đề xuất thời gian ký',
+  'SigningTimes.OrderAccepted': 'Ký sai thứ tự thời gian, đã xác nhận chịu trách nhiệm',
   'SigningTimes.Approved': 'Duyệt thời gian ký',
   'SigningTimes.Rejected': 'Không duyệt thời gian ký',
   'SigningTimes.Closed': 'Đóng đề xuất thời gian ký',

@@ -140,17 +140,28 @@ function ProposeModal({
   )
 }
 
-/** Hạn ký (quyết định 178), thứ tự thời gian (quyết định 185): không đúng thì phải đề xuất và được duyệt mới ký được. */
+/** Hạn ký (quyết định 178), thứ tự thời gian (quyết định 185, 186): chặn thì phải đề xuất và được duyệt; cảnh báo thì xác nhận chịu trách nhiệm lúc ký. */
 function SigningLimitAlert({ data }: { data: SubjectSigningTimes }) {
-  const { limit, current, canPropose, orderIssue } = data
+  const { limit, current, canPropose, orderIssue, orderBlocks } = data
   if (current || (!limit && !orderIssue)) {
     return null
   }
   const next = canPropose
     ? 'Bấm nút ⋯ cạnh nút ký → Đề xuất thời gian ký, Trưởng khoa rồi Phòng KHTH duyệt thì ký được.'
     : 'Cần đề xuất thời gian ký và được duyệt, nhưng tài khoản của bạn chưa có quyền đề xuất: báo quản trị cấp quyền.'
-  if (orderIssue) {
+  if (orderIssue && orderBlocks) {
     return <Alert type="error" showIcon title={`${orderIssue}: chưa ký được`} description={next} />
+  }
+  // Quá hạn ký thì chưa ký được, báo trước.
+  if (orderIssue && !limit?.blocked) {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title={`Sai thứ tự thời gian: ${orderIssue}`}
+        description="Vẫn ký được: khi ký, bạn phải xác nhận chịu trách nhiệm."
+      />
+    )
   }
   if (!limit) {
     return null
@@ -193,7 +204,7 @@ export function SigningTimePanel({ data }: { data: SubjectSigningTimes | undefin
 
   const current = data.current
   // Quá hạn ký thì rút đề xuất rồi cũng không ký ngay được.
-  const overdue = !!data.limit?.overdue || !!data.orderIssue
+  const overdue = !!data.limit?.overdue || (!!data.orderIssue && !!data.orderBlocks)
   return (
     <>
       {limitAlert}

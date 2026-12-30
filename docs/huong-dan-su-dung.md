@@ -496,7 +496,12 @@ Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp 
 - **Điều dưỡng** ký phiếu nhận định trước giờ khám và trước phiếu của bác sĩ.
 - **Bác sĩ** ký phiếu nhận định trước giờ khám.
 
-Sai thứ tự thì phần mềm ghi rõ sai ở đâu và chưa cho ký. Đề xuất thời gian ký kèm lý do, được duyệt đủ hai bước thì ký như thường lệ. Giờ người bệnh ký luôn là giờ thực tế, không sửa được.
+Sai thứ tự thì phần mềm ghi rõ sai ở đâu. Quản trị đặt mỗi quy định một mức (quyết định 186):
+
+- **Cảnh báo**: khi ký, đọc câu cảnh báo rồi bấm **Đồng ý, tôi chịu trách nhiệm** là ký được; bấm **Không ký** thì phiếu giữ nguyên. Tên bạn, giờ ký và chỗ sai được ghi vào nhật ký hệ thống.
+- **Chặn**: chưa ký được. Đề xuất thời gian ký kèm lý do, được duyệt đủ hai bước thì ký như thường lệ.
+
+Giờ người bệnh ký luôn là giờ thực tế, không sửa được.
 
 **Người ký** (tài khoản có quyền *Đề xuất thời gian ký*; không có quyền thì không thấy nút, báo quản trị khi cần):
 
@@ -1682,7 +1687,7 @@ Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** ch
 - **Chạy từ lúc**, **Ngưng lúc**: mặc định 07:00 đến 17:00.
 - Cuối thẻ ghi lần hỏi HIS gần nhất và danh sách **bác sĩ chưa khai mã HIS**. Vào **Quản trị** → **Người dùng**, sửa tài khoản của bác sĩ, nhập đúng mã đó vào ô **Mã HIS** (mục 8.1). Từ lượt sau bác sĩ được báo.
 
-**Sai thứ tự thời gian thì phải được duyệt mới ký được** (quyết định 185). Ba ô chọn trong thẻ *Thời gian ký của nhân viên*, bật riêng từng quy định, **mặc định tắt** (mục 1.13). Bật quy định của bác sĩ thì **mọi phiếu bác sĩ ký sau khi đã bắt đầu khám đều phải duyệt**: nên thử với một khoa trên UAT trước.
+**Ký sai thứ tự thời gian** (quyết định 185, 186). Ba quy định trong thẻ *Thời gian ký của nhân viên* (mục 1.13), chọn riêng từng quy định: **Tắt** (mặc định), **Cảnh báo** (người ký xác nhận chịu trách nhiệm thì ký được) hoặc **Chặn** (phải được duyệt thời gian ký). Với quy định của bác sĩ nên chọn **Cảnh báo**: chọn Chặn thì mọi phiếu bác sĩ ký sau khi đã bắt đầu khám đều phải duyệt. Xem ai đã xác nhận: **Nhật ký hệ thống**, thao tác *Ký sai thứ tự thời gian, đã xác nhận chịu trách nhiệm*. Hạn ký theo số phút không đổi: quá hạn vẫn phải duyệt.
 
 **Nhắc điều dưỡng về phiếu nhận định** (quyết định 184), **mặc định tắt**. Bật riêng từng trường hợp và đặt số phút (1–480, mặc định 10): phiếu đã lập mà chưa ký, lượt đã ký xong phiếu đăng ký mà chưa có phiếu điều dưỡng. Trường hợp sau chọn báo **Điều dưỡng của khoa** hoặc **Trưởng khoa**; khoa lấy theo phiếu đăng ký khám bệnh. Cần bật Trao đổi nội bộ.
 

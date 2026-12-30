@@ -2221,6 +2221,7 @@ Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` v
 1. **Lập trễ, lập bù**: đặt số phút và số ngày.
 2. **Nhắc điều dưỡng**: cần Trao đổi nội bộ đang bật.
 3. **Thứ tự thời gian** (thẻ *Thời gian ký của nhân viên*): trước khi bật, kiểm tra quyền đề xuất và duyệt như mục 5.81. Quy định của điều dưỡng, bác sĩ cần câu truy vấn giờ khám (mục 5.84); chưa cấu hình thì chỉ xét được *trước phiếu của bác sĩ*.
+   Từ quyết định 186, mỗi quy định chọn **Tắt**, **Cảnh báo** hoặc **Chặn**; chỉ mức Chặn mới cần quyền đề xuất và duyệt. Quy định đã bật ở gói 306 thành **Chặn** sau khi nâng cấp: muốn cảnh báo thì chọn lại. Không có migration.
 
 HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
 

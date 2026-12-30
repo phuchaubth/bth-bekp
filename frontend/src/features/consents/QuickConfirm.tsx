@@ -10,6 +10,7 @@ import {
 } from '../../api/consentForms'
 import { useFeatures } from '../../api/features'
 import { errorMessage, fieldErrorMessage } from '../../utils/formErrors'
+import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
 import { StaffSignModal } from './SigningActions'
 
 /**
@@ -21,6 +22,7 @@ export function QuickConfirm({ formId, onClose }: { formId: string; onClose: () 
   const { data: form, isPending, isError, error } = useConsentForm(formId)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const confirmOrder = useOrderConfirm()
   const features = useFeatures()
 
   const done = (text: string) => {
@@ -30,15 +32,18 @@ export function QuickConfirm({ formId, onClose }: { formId: string; onClose: () 
   }
 
   const complete = useMutation({
-    mutationFn: ({ signature, encounter }: { signature: StaffSignatureInput; encounter: EncounterChoice | null }) =>
-      consentFormsApi.complete(formId, signature, encounter),
+    mutationFn: ({ signature, encounter, accepted }: { signature: StaffSignatureInput; encounter: EncounterChoice | null; accepted?: boolean }) =>
+      consentFormsApi.complete(formId, signature, encounter, accepted),
     onSuccess: (updated) =>
       done(
         updated.encounter
           ? `Đã xác nhận và hoàn tất phiếu ${updated.formNo}, gắn vào lượt tiếp nhận ${updated.encounter.encounterNo}.`
           : `Đã xác nhận và hoàn tất phiếu ${updated.formNo}.`,
       ),
-    onError: (e) => {
+    onError: (e, variables) => {
+      if (confirmOrder(e, () => complete.mutate({ ...variables, accepted: true }))) {
+        return
+      }
       void queryClient.invalidateQueries({ queryKey: ['consent-forms', 'encounters'] })
       message.error(fieldErrorMessage(e, 'encounterNo'))
     },

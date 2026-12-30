@@ -14,12 +14,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 186,
+    icon: '⚠️',
+    title: 'Ký sai thứ tự thời gian: cảnh báo hoặc chặn',
+    items: [
+      'Mức Cảnh báo: người ký xác nhận chịu trách nhiệm thì ký được, có ghi nhật ký.',
+      'Mức Chặn: phải đề xuất thời gian ký và được duyệt như trước. Quản trị chọn mức cho từng quy định.',
+    ],
+  },
+  {
     id: 185,
     icon: '🕒',
     title: 'Phiếu ngoại trú: đúng thứ tự thời gian',
     items: [
       'Khi quản trị đã bật: phiếu đăng ký khám bệnh ký trước giờ tiếp nhận; phiếu nhận định của điều dưỡng trước giờ khám và trước phiếu bác sĩ; phiếu của bác sĩ trước giờ khám.',
-      'Sai thứ tự thì đề xuất thời gian ký, được duyệt mới ký được.',
+      'Sai thứ tự thì cảnh báo hoặc chặn, tùy bệnh viện chọn.',
     ],
   },
   {

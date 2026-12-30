@@ -220,11 +220,39 @@ describe('Hạn ký theo giờ tiếp nhận (quyết định 178)', () => {
   })
 })
 
-describe('Sai thứ tự thời gian (quyết định 185)', () => {
+describe('Sai thứ tự thời gian (quyết định 185, 186)', () => {
   const orderIssue = 'Lượt này đã bắt đầu khám lúc 08:10 30/12/2026'
 
-  it('khóa nút ký, chỉ cách đề xuất', async () => {
-    openAssessment({ ...none, orderIssue })
+  it('cảnh báo: ký được sau khi xác nhận chịu trách nhiệm; không đồng ý thì không gửi lại', async () => {
+    const user = userEvent.setup()
+    const { calls } = openAssessment({ ...none, orderIssue, orderBlocks: false }, {
+      'GET /api/v1/account/signature-specimen': () => new Response('PNG-gia-lap', { headers: { 'Content-Type': 'image/png' } }),
+      'POST /api/v1/outpatient-assessments/a-1/complete': (call: { body: { acceptOutOfOrder?: boolean } }) =>
+        call.body.acceptOutOfOrder
+          ? { ...assessment, status: 'Completed', actions: { canEdit: false, canComplete: false, canReopen: false, canDelete: false } }
+          : problem(409, `${orderIssue}.`, { code: 'signing_times.out_of_order_warning' }),
+    } as unknown as Record<string, object>)
+    const sent = () => calls.filter((c) => c.path.endsWith('/complete')).map((c) => (c.body as { acceptOutOfOrder?: boolean }).acceptOutOfOrder)
+
+    expect(await screen.findByText(`Sai thứ tự thời gian: ${orderIssue}`)).toBeInTheDocument()
+    await user.click(signButtons()[0])
+    const sign = await screen.findByRole('dialog', { name: /Ký hoàn tất phiếu/ })
+    expect(await within(sign).findByRole('img', { name: 'Chữ ký mẫu của bạn' })).toBeInTheDocument()
+    await user.click(within(sign).getByRole('button', { name: 'Ký hoàn tất' }))
+    await user.click(await screen.findByRole('button', { name: 'Không ký' }))
+    expect(sent()).toEqual([undefined])
+
+    await user.click(within(sign).getByRole('button', { name: 'Ký hoàn tất' }))
+    // Hộp hỏi lần trước còn trong trang thử (jsdom không chạy hiệu ứng đóng): bấm ở hộp mới nhất.
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Đồng ý, tôi chịu trách nhiệm' })).toHaveLength(2))
+    await user.click(screen.getAllByRole('button', { name: 'Đồng ý, tôi chịu trách nhiệm' })[1])
+    expect(await screen.findByText('Đã ký hoàn tất. Phiếu đã được khóa.')).toBeInTheDocument()
+    expect(sent()).toEqual([undefined, undefined, true])
+  })
+
+  it('chặn: khóa nút ký, chỉ cách đề xuất', async () => {
+    openAssessment({ ...none, orderIssue, orderBlocks: true })
 
     expect(await screen.findByText(`${orderIssue}: chưa ký được`)).toBeInTheDocument()
     expect(screen.getByText(/Bấm nút ⋯ cạnh nút ký/)).toBeInTheDocument()
@@ -233,7 +261,7 @@ describe('Sai thứ tự thời gian (quyết định 185)', () => {
 
   it('đã được duyệt thì ký được', async () => {
     const approved = item({ status: 'Approved' })
-    openAssessment({ ...none, canPropose: false, current: approved, items: [approved], orderIssue })
+    openAssessment({ ...none, canPropose: false, current: approved, items: [approved], orderIssue, orderBlocks: true })
 
     expect(await screen.findByText(/Đã duyệt: bạn ký thì phiếu ghi giờ/)).toBeInTheDocument()
     expect(screen.queryByText(/chưa ký được/)).not.toBeInTheDocument()

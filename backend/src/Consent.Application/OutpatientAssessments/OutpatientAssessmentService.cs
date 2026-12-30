@@ -485,9 +485,10 @@ public sealed class OutpatientAssessmentService(
             return overdue;
         }
 
-        if (await signingTimes.CheckOrderAsync(approved.Value, assessment, cancellationToken).ConfigureAwait(false) is { } outOfOrder)
+        var order = await signingTimes.CheckOrderAsync(approved.Value, request.AcceptOutOfOrder, assessment, cancellationToken).ConfigureAwait(false);
+        if (order.IsFailure)
         {
-            return outOfOrder;
+            return order.Error!;
         }
 
         assessment.Complete(
@@ -505,6 +506,11 @@ public sealed class OutpatientAssessmentService(
             AuditActions.OutpatientAssessmentCompleted,
             assessment.Id,
             new { number = assessment.Number, signature = source, approvedAtUtc = assessment.ApprovedSigningAtUtc });
+        if (order.Value is { } issue)
+        {
+            AddAudit(AuditActions.SigningOrderAccepted, assessment.Id, new { number = assessment.Number, issue });
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
     }

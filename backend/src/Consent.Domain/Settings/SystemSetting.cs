@@ -272,7 +272,7 @@ public static class SettingKeys
     /// <summary>Giờ ký đề xuất được lùi tối đa số phút này so với lúc gửi đề xuất (quyết định 178). Chưa đặt hoặc 0 là không giới hạn.</summary>
     public const string SigningBackdateMinutes = "SigningTimes.BackdateMinutes";
 
-    /// <summary>Thứ tự thời gian của phiếu ngoại trú (quyết định 185): <c>true</c> là sai thứ tự thì phải được duyệt mới ký được, mặc định tắt.</summary>
+    /// <summary>Thứ tự thời gian của phiếu ngoại trú (quyết định 185): <c>Off</c> (mặc định), <c>Warn</c> cảnh báo hoặc <c>Block</c> phải được duyệt (quyết định 186).</summary>
     public const string SigningRegistrationBeforeReception = "SigningTimes.RegistrationBeforeReception";
 
     public const string SigningNurseBeforeExamination = "SigningTimes.NurseBeforeExamination";

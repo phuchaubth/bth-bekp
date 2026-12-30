@@ -518,6 +518,64 @@ describe('Gắn phiếu với lượt tiếp nhận khi ký hoàn tất (quyết
       })
     })
 
+    it('sai thứ tự thời gian: hỏi chịu trách nhiệm rồi mới ký cả bộ (quyết định 186)', async () => {
+      const { calls } = mockApi({
+        ...baseRoutes(staff()),
+        'GET /api/v1/features': withPatientSource,
+        'GET /api/v1/consent-forms/f-1': form('f-1', { bundleId: 'b-1' }),
+        'GET /api/v1/consent-forms/bundles/b-1': bundle([item('f-1', actions({ canConfirm: true }))]),
+        'GET /api/v1/consent-forms/bundles/b-1/encounters': today,
+        'POST /api/v1/consent-forms/bundles/b-1/confirm': (call) =>
+          (call.body as { acceptOutOfOrder?: boolean }).acceptOutOfOrder
+            ? { confirmed: [{ id: 'f-1', formNo: 'PDT-2026-000101', action: 'completed', label: 'Nhân viên hướng dẫn' }], failed: [] }
+            : problem(409, 'Người bệnh ký phiếu đăng ký sau giờ tiếp nhận (giả lập).', { code: 'signing_times.out_of_order_warning' }),
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận cả bộ/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Xác nhận cả bộ phiếu' })
+      staffSigns(dialog)
+      await user.click(await within(dialog).findByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0001' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Ký và xác nhận cả bộ' }))
+      expect(await screen.findByText('Người bệnh ký phiếu đăng ký sau giờ tiếp nhận (giả lập).')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Đồng ý, tôi chịu trách nhiệm' }))
+
+      expect(await screen.findByText(/Đã xác nhận 1 phiếu/)).toBeInTheDocument()
+      expect(calls.filter((c) => c.method === 'POST').at(-1)!.body).toEqual({
+        image: 'QU5IX0NIVV9LWQ==',
+        encounterNo: 'TN-0001',
+        encounterDate: '2026-11-15',
+        acceptOutOfOrder: true,
+      })
+    })
+
+    it('hoàn tất một phiếu sai thứ tự thời gian: hỏi chịu trách nhiệm rồi mới ký (quyết định 186)', async () => {
+      let current = form('f-1')
+      const { calls } = mockApi({
+        ...baseRoutes(staff()),
+        'GET /api/v1/features': withPatientSource,
+        'GET /api/v1/consent-forms/f-1': () => current,
+        'GET /api/v1/consent-forms/f-1/encounters': today,
+        'POST /api/v1/consent-forms/f-1/complete': (call) =>
+          (call.body as { acceptOutOfOrder?: boolean }).acceptOutOfOrder
+            ? (current = completed('f-1'))
+            : problem(409, 'Người bệnh ký phiếu đăng ký sau giờ tiếp nhận (giả lập).', { code: 'signing_times.out_of_order_warning' }),
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ }))
+      const dialog = await screen.findByRole('dialog', { name: /Ký xác nhận và hoàn tất phiếu/ })
+      staffSigns(dialog)
+      await user.click(await within(dialog).findByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0001' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+      await user.click(await screen.findByRole('button', { name: 'Đồng ý, tôi chịu trách nhiệm' }))
+
+      expect(await screen.findByText(/Đã xác nhận và hoàn tất phiếu/)).toBeInTheDocument()
+      expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/complete'))).toHaveLength(2)
+    })
+
     it('chỉ xác nhận bước trung gian: không cần chọn lượt tiếp nhận', async () => {
       const { calls } = mockApi({
         ...baseRoutes(staff()),

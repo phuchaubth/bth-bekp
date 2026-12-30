@@ -364,8 +364,8 @@ export const consentFormsApi = {
    * Xác nhận cuối và hoàn tất phiếu, kèm ảnh chữ ký tay của nhân viên; khi bệnh viện bật gắn lượt tiếp nhận thì kèm lượt
    * tiếp nhận đã chọn (quyết định 25).
    */
-  complete: (id: string, signature: StaffSignatureInput, encounter?: EncounterChoice | null) =>
-    apiRequest<ConsentFormDetail>(`${base}/${id}/complete`, { method: 'POST', body: { ...signature, ...encounter } }),
+  complete: (id: string, signature: StaffSignatureInput, encounter?: EncounterChoice | null, acceptOutOfOrder?: boolean) =>
+    apiRequest<ConsentFormDetail>(`${base}/${id}/complete`, { method: 'POST', body: { ...signature, ...encounter, acceptOutOfOrder } }),
   /** Lượt tiếp nhận (HIS) của người bệnh để chọn khi ký hoàn tất: mặc định hôm nay, hoặc từ ngày đến ngày. */
   encounters: (source: EncounterSource, range: EncounterRange | null, signal?: AbortSignal) => {
     const path = 'formId' in source ? `${base}/${source.formId}/encounters` : `${base}/bundles/${source.bundleId}/encounters`
@@ -401,8 +401,11 @@ export const consentFormsApi = {
    * Xác nhận một lần các phiếu trong bộ đang đến lượt người dùng hiện tại; lượt tiếp nhận (nếu bật) gắn vào các phiếu được
    * hoàn tất trong lần này.
    */
-  confirmBundle: (bundleId: string, signature: StaffSignatureInput, encounter?: EncounterChoice | null) =>
-    apiRequest<BundleConfirmResult>(`${base}/bundles/${bundleId}/confirm`, { method: 'POST', body: { ...signature, ...encounter } }),
+  confirmBundle: (bundleId: string, signature: StaffSignatureInput, encounter?: EncounterChoice | null, acceptOutOfOrder?: boolean) =>
+    apiRequest<BundleConfirmResult>(`${base}/bundles/${bundleId}/confirm`, {
+      method: 'POST',
+      body: { ...signature, ...encounter, acceptOutOfOrder },
+    }),
 }
 
 export const consentFormKeys = {

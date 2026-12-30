@@ -13,6 +13,9 @@ namespace Consent.Application.SigningTimes;
 /// </summary>
 public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, SigningTimeSettingsService settings, SigningOrderRules order)
 {
+    /// <summary>Sai thứ tự thời gian nhưng ký được: giao diện hỏi xác nhận rồi gửi lại kèm <c>acceptOutOfOrder</c>.</summary>
+    public const string OrderWarning = "signing_times.out_of_order_warning";
+
     /// <summary>
     /// Hạn ký (quyết định 178): quá số phút quản trị đặt, tính từ <paramref name="start"/>, mà chưa có giờ được duyệt thì không ký được.
     /// </summary>
@@ -33,20 +36,32 @@ public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, Signin
             : null;
     }
 
-    /// <summary>Phiếu đăng ký khám bệnh phải ký trước giờ tiếp nhận (quyết định 185); đã được duyệt thời gian ký thì không xét.</summary>
-    public async Task<Error?> CheckOrderAsync(
-        SigningTimeRequest? approved, ConsentForm form, string templateCode, DateTimeOffset? receivedAt, CancellationToken cancellationToken) =>
-        approved is null ? OutOfOrder(await order.RegistrationAsync(form, templateCode, receivedAt, cancellationToken).ConfigureAwait(false)) : null;
+    /// <summary>
+    /// Sai thứ tự thời gian (quyết định 185, 186): quy định đặt "Chặn" thì phải được duyệt, đặt "Cảnh báo" thì người ký xác nhận
+    /// chịu trách nhiệm (<paramref name="accepted"/>). Đã được duyệt thời gian ký thì không xét.
+    /// </summary>
+    /// <returns>Chỗ sai thứ tự mà người ký đã xác nhận, để ghi nhật ký; <c>null</c> khi không sai.</returns>
+    public async Task<Result<string?>> CheckOrderAsync(
+        SigningTimeRequest? approved, bool accepted, ConsentForm form, string templateCode, DateTimeOffset? receivedAt, CancellationToken cancellationToken) =>
+        approved is null
+            ? OutOfOrder(await order.RegistrationAsync(form, templateCode, receivedAt, cancellationToken).ConfigureAwait(false), accepted)
+            : (string?)null;
 
-    public async Task<Error?> CheckOrderAsync(
-        SigningTimeRequest? approved, OutpatientAssessment assessment, CancellationToken cancellationToken) =>
-        approved is null ? OutOfOrder(await order.AssessmentAsync(assessment, cancellationToken).ConfigureAwait(false)) : null;
+    public async Task<Result<string?>> CheckOrderAsync(
+        SigningTimeRequest? approved, bool accepted, OutpatientAssessment assessment, CancellationToken cancellationToken) =>
+        approved is null
+            ? OutOfOrder(await order.AssessmentAsync(assessment, cancellationToken).ConfigureAwait(false), accepted)
+            : (string?)null;
 
-    private static Error? OutOfOrder(string? issue) => issue is null
-        ? null
-        : Error.Conflict(
+    private static Result<string?> OutOfOrder(SigningOrderIssue? issue, bool accepted) => issue switch
+    {
+        null => (string?)null,
+        { Blocks: true } => Error.Conflict(
             "signing_times.out_of_order",
-            $"{issue} nên chưa ký được. Hãy bấm nút ⋯ cạnh nút ký để đề xuất thời gian ký và chờ duyệt; không thấy nút thì báo quản trị cấp quyền.");
+            $"{issue.Text} nên chưa ký được. Hãy bấm nút ⋯ cạnh nút ký để đề xuất thời gian ký và chờ duyệt; không thấy nút thì báo quản trị cấp quyền."),
+        _ when !accepted => Error.Conflict(OrderWarning, $"{issue.Text}."),
+        _ => issue.Text,
+    };
 
     internal static bool IsOverdue(SigningLimitStart start, int minutes, DateTimeOffset nowUtc) => nowUtc > start.AtUtc.AddMinutes(minutes);
 

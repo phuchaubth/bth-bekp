@@ -88,14 +88,17 @@ export function useFormInheritanceSettings() {
   return useQuery({ queryKey: settingsKeys.formInheritance, queryFn: ({ signal }) => formInheritanceApi.get(signal) })
 }
 
+/** Ký sai thứ tự thời gian (quyết định 186): tắt, cảnh báo rồi người ký chịu trách nhiệm, hoặc chặn cho tới khi được duyệt. */
+export type SigningOrderMode = 'Off' | 'Warn' | 'Block'
+
 /** Hạn ký của nhân viên và thời gian lùi khi đề xuất giờ ký (quyết định 178), tính bằng phút; 0 là không giới hạn. */
 export interface SigningTimeSettings {
   limitMinutes: number
   backdateMinutes: number
-  /** Thứ tự thời gian các phiếu ngoại trú (quyết định 185): bật thì sai thứ tự phải được duyệt mới ký được. */
-  registrationBeforeReception: boolean
-  nurseBeforeExamination: boolean
-  doctorBeforeExamination: boolean
+  /** Thứ tự thời gian các phiếu ngoại trú (quyết định 185). */
+  registrationBeforeReception: SigningOrderMode
+  nurseBeforeExamination: SigningOrderMode
+  doctorBeforeExamination: SigningOrderMode
   updatedAtUtc: string | null
 }
 
