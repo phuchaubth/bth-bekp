@@ -1847,7 +1847,7 @@ Hai khoa này báo cáo theo mẫu giấy riêng; các khoa khác giữ mẫu c�
 Cần biết khi đổi mẫu:
 
 - **Mẫu của một báo cáo không đổi.** Báo cáo đã lưu (kể cả bản nháp của hôm nay) giữ mẫu lúc lập; mẫu mới dùng cho báo cáo lập sau đó. Nên đổi mẫu trước giờ khoa lập báo cáo trong ngày. Khoa đang mở trang nhập đúng lúc mẫu đổi mà chưa lưu lần nào thì khi lưu được báo *Mẫu báo cáo của khoa vừa được đổi. Vui lòng tải lại trang rồi nhập lại.*
-- **Bảng tổng hợp, dashboard** giữ các cột và nguồn số như cũ. Dòng mà mẫu của khoa không có thì ô của khoa đó để trống. Số trong hai bảng theo khoa và dòng **TSNB đến khám** của mẫu Khám bệnh chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
+- **Bảng tổng hợp, dashboard** giữ các cột và nguồn số như cũ, trừ cột **\*Chưa có giường**: lấy từ bảng *Số lượng người bệnh chưa có giường* của Khoa Khám bệnh (quyết định 191), nên cần chọn đủ khoa ở cột **Bảng của KB**. Dòng mà mẫu của khoa không có thì ô của khoa đó để trống. Số trong bảng *Số lượng BN chờ nhập viện* và dòng **TSNB đến khám** của mẫu Khám bệnh chỉ in trên báo cáo của Khoa Khám bệnh, không cộng vào bảng tổng hợp.
 - **Mẫu Điều trị ban ngày:** dòng **NB còn sau 16h00** tự cộng bốn dòng con, người báo cáo sửa được số tổng; dòng truyền hóa chất ghi **NB tiêm truyền hóa chất**.
 
 ### 5.59. Kết quả nguy cấp: bác sĩ lưu tạm, chọn y lệnh điều trị từ HIS (quyết định 135)
