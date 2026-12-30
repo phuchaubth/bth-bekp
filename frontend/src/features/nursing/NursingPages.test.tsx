@@ -1631,10 +1631,12 @@ describe('Mẫu báo cáo riêng của khoa (quyết định 131)', () => {
       // Hai cột mới; cột "Bảng của KB" có giải thích trong hộp và khi rê chuột vào tiêu đề cột.
       expect(within(modal).getByRole('columnheader', { name: 'Mẫu báo cáo' })).toBeInTheDocument()
       const listedHeader = within(modal).getByRole('columnheader', { name: 'Bảng của KB' })
-      expect(within(modal).getByText(/Bảng của KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh\./)).toBeInTheDocument()
+      expect(within(modal).getByText(/Bảng của KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh\. Cột "Chưa có giường" của bảng tổng hợp lấy từ bảng này/)).toBeInTheDocument()
       await user.hover(within(listedHeader).getByText('Bảng của KB'))
       await waitFor(() =>
-        expect(screen.getAllByRole('tooltip').map((t) => t.textContent)).toContain('Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh'),
+        expect(screen.getAllByRole('tooltip').map((t) => t.textContent)).toContain(
+          'Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh; cột "Chưa có giường" của bảng tổng hợp lấy từ đây',
+        ),
       )
 
       // Mẫu và ô chọn của từng khoa phải báo cáo theo máy chủ.

@@ -36,6 +36,7 @@ public sealed record NursingSummaryDepartment(Guid Id, string Code, string Name,
 /// HIS vẫn hiện. Khoa đã gửi mà bỏ trống ô nào thì ô đó tính là 0, trừ dòng mẫu thêm sau khi khoa gửi và dòng mẫu của khoa không
 /// có (mẫu Khám bệnh không có số liệu nội trú, quyết định 131): để trống.
 /// <c>hospitalEnteredBy</c>: chỉ số mục B, D lấy từ số khoa nhập tay khi HIS lỗi, kèm khoa đã nhập (quyết định 35).
+/// Cột "Chưa có giường" lấy từ báo cáo của Khoa Khám bệnh (quyết định 191, <see cref="NursingNoBed"/>).
 /// Khoa ghi bằng mã khoa (tên viết tắt), mỗi mục có người báo cáo (quyết định 44).
 /// </summary>
 public static class NursingSummaryBuilder
@@ -81,6 +82,8 @@ public static class NursingSummaryBuilder
         string Reporter(NursingDailyReport report) =>
             Person(report.SubmittedByUserId is { } id ? userNames.GetValueOrDefault(id) : null, Code(report.DepartmentId), Delegator(report));
 
+        var noBed = NursingNoBed.ByDepartment([.. submitted.Values.Select(r => (r.DepartmentId, NursingReportFigures.Parse(r.FiguresJson)))]);
+
         var rows = new List<NursingSummaryRowDto>(shown.Count);
         foreach (var department in shown)
         {
@@ -88,7 +91,7 @@ public static class NursingSummaryBuilder
             var figures = report is { IsSubmitted: true } ? NursingReportFigures.Parse(report.FiguresJson) : null;
             var cells = NursingReportForm.SummaryColumns.ToDictionary(
                 c => c.Key,
-                c => Cell(c.Key, department, figures, statistics),
+                c => c.Key == NursingReportForm.NoBedKey ? noBed.GetValueOrDefault(department.Id) : Cell(c.Key, department, figures, statistics),
                 StringComparer.Ordinal);
             rows.Add(new NursingSummaryRowDto(
                 department.Id,

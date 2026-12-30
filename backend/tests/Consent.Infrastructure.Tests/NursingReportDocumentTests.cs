@@ -123,7 +123,7 @@ public sealed class NursingReportDocumentTests
             Paragraphs(document).Take(3));
 
         var figures = Rows(tables[1]);
-        Assert.Equal(1 + 4 + 1 + 8 + 1 + 34 + 1 + 1 + 4 + 1 + 13, figures.Count);
+        Assert.Equal(1 + 4 + 1 + 8 + 1 + 34 + 1 + 1 + 4 + 1 + 12, figures.Count);
         Assert.Equal(["I. NHÂN SỰ", ""], figures[0]);
         Assert.Equal(["Điều dưỡng", "18"], figures[1]);
         Assert.Equal(["KTV", ""], figures[2]);
@@ -132,7 +132,8 @@ public sealed class NursingReportDocumentTests
         Assert.Contains(["Số NB hiện tại", "47"], figures);
         // Quyết định 46: "Số NB ngày hôm trước" ngay trước "Số NB hiện tại".
         Assert.Equal(["Số NB ngày hôm trước", ""], figures[figures.FindIndex(r => r[0] == "Số NB hiện tại") - 1]);
-        Assert.Contains(["* Chưa có giường", ""], figures);
+        // Khoa Khám bệnh nhập số chưa có giường (quyết định 191): báo cáo khoa lâm sàng không in dòng này.
+        Assert.DoesNotContain(figures, r => r[0] == "* Chưa có giường");
         // "Số ca nhập viện ngày hôm trước" tách thành nhập khoa từ PK và do CK (quyết định 38).
         var admissions = figures.FindIndex(r => r[0] == "Số ca nhập khoa từ PK ngày hôm trước");
         Assert.Equal(["Số ca nhập khoa do CK ngày hôm trước", ""], figures[admissions + 1]);
@@ -285,7 +286,7 @@ public sealed class NursingReportDocumentTests
         // Góc phải vẫn ghi "Khoa Lâm sàng" như bản giấy của khoa.
         Assert.Equal("Khoa Lâm sàng", Rows(tables[0])[0][1]);
         var figures = Rows(tables[1]);
-        Assert.Equal(1 + 4 + 1 + 8 + 1 + 36 + 1 + 1 + 4 + 1 + 13, figures.Count);
+        Assert.Equal(1 + 4 + 1 + 8 + 1 + 36 + 1 + 1 + 4 + 1 + 12, figures.Count);
         var total = figures.FindIndex(r => r[0] == "NB còn sau 16h00:");
         Assert.Equal(
             [
@@ -361,10 +362,11 @@ public sealed class NursingReportDocumentTests
         Assert.Equal("Người báo cáo", inpatients[0][17]);
         Assert.True(tables[1].Rows[0].HeadingFormat);
         // Khoa sắp theo mã; khoa chưa gửi chỉ có số giường và số HIS, không có người báo cáo.
+        // Khoa Khám bệnh chưa gửi báo cáo nên cột "*Chưa có giường" để trống (quyết định 191).
         Assert.Equal(
-            ["NGOAIB", "25", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "", "0", "0", "1", SurgeryNurse], inpatients[1]);
+            ["NGOAIB", "25", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "", "", "0", "1", SurgeryNurse], inpatients[1]);
         Assert.Equal(["NOIA", "48", "", "", "", "", "", "", "", "", "", "", "", "2", "", "", "", ""], inpatients[2]);
-        Assert.Equal(["Tổng", "73", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "2", "0", "0", "1", ""], inpatients[3]);
+        Assert.Equal(["Tổng", "73", "22", "20", "0", "4", "0", "0", "2", "0", "0", "0", "0", "2", "", "0", "1", ""], inpatients[3]);
         // Vừa bề rộng trang: cột mã khoa, cột người báo cáo và 16 cột số bằng nhau.
         var widths = Enumerable.Range(0, tables[1].Columns.Count).Select(c => tables[1].Columns[c].Width.Millimeter).ToList();
         Assert.Equal(MigraDocNursingReportPdfRenderer.ContentWidthMm, widths.Sum(), 1);

@@ -283,14 +283,14 @@ public sealed class NursingReportFormKindTests
 
         // Mẫu Lâm sàng ghi đúng như trước (không có "kind", "wards"), kể cả khi lỡ có dòng bảng theo khoa.
         Assert.Equal(
-            """{"values":{"nurses":1},"checks":{"security":"issue"},"form":5}""",
+            """{"values":{"nurses":1},"checks":{"security":"issue"},"form":6}""",
             (Figures(NursingReportFormKind.Clinical, new() { ["nurses"] = 1 }, new() { ["security"] = "issue" }) with
             {
                 Wards = [new(wardId, "KA", 1, 2)],
             }).ToJson());
 
         var dayTreatment = Figures(NursingReportFormKind.DayTreatment, new() { ["after16hHtl"] = 2, ["after16h"] = 5 });
-        Assert.Equal("""{"values":{"after16h":5,"after16hHtl":2},"checks":{},"form":5,"kind":"DayTreatment"}""", dayTreatment.ToJson());
+        Assert.Equal("""{"values":{"after16h":5,"after16hHtl":2},"checks":{},"form":6,"kind":"DayTreatment"}""", dayTreatment.ToJson());
 
         var outpatient = Figures(NursingReportFormKind.Outpatient, new() { ["visits"] = 320 }, new() { ["speakers"] = "ok" }) with
         {
@@ -298,7 +298,7 @@ public sealed class NursingReportFormKindTests
         };
         var json = outpatient.ToJson();
         Assert.Equal(
-            """{"values":{"visits":320},"checks":{"speakers":"ok"},"form":5,"kind":"Outpatient","wards":["""
+            """{"values":{"visits":320},"checks":{"speakers":"ok"},"form":6,"kind":"Outpatient","wards":["""
             + """{"id":"0f8fad5b-d9cb-469f-a165-70867728950e","name":"B (gi\u1EA3 l\u1EADp)","waiting":3},"""
             + """{"id":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"KA"},"""
             + """{"id":"00000000-0000-0000-0000-000000000000","name":"KC","noBed":0}]}""",
@@ -451,7 +451,7 @@ public sealed class NursingReportFormKindTests
         Assert.Equal(5, sent.Checks.Count);
         Assert.Equal(
             """{"values":{"after1530":4,"nurses":12,"visits":320},"checks":{"facilities":"ok","patientFeedback":"ok","professional":"ok","""
-            + """ "security":"ok","speakers":"ok"},"form":5,"kind":"Outpatient","wards":[""".TrimStart()
+            + """ "security":"ok","speakers":"ok"},"form":6,"kind":"Outpatient","wards":[""".TrimStart()
             + $$"""{"id":"{{_wardB.Id}}","name":"B (gi\u1EA3 l\u1EADp)"},{"id":"{{_wardA.Id}}","name":"KA"}]}""",
             _ctx.Store.NursingReports.Single().FiguresJson);
 
@@ -721,8 +721,8 @@ public sealed class NursingReportFormKindTests
         var summary = await _ctx.CreateNursingSummaryService().GetAsync(Today, CancellationToken.None);
 
         Assert.Equal(["KKB", "DTBN", "B (giả lập)", "KA", "KC"], summary.Rows.Select(r => r.DepartmentCode));
-        // Khoa Khám bệnh: chỉ còn số giường, số HIS và tổng mục V; các cột nội trú để trống (không ghi 0). Số của hai bảng theo
-        // khoa không lên bảng tổng hợp (cột "*Chưa có giường" của khoa A vẫn do khoa A báo cáo).
+        // Khoa Khám bệnh: chỉ còn số giường, số HIS và tổng mục V; các cột nội trú để trống (không ghi 0). Cột "*Chưa có
+        // giường" của khoa A lấy từ bảng của Khoa Khám bệnh dù khoa A chưa gửi báo cáo (quyết định 191); số chờ nhập viện vẫn từ HIS.
         var clinic = summary.Rows[0];
         Assert.Equal(NursingReportState.Submitted, clinic.Status);
         Assert.Equal(0, clinic.Cells["beds"]);
@@ -731,14 +731,17 @@ public sealed class NursingReportFormKindTests
         Assert.All(
             clinic.Cells.Where(c => c.Key is not ("beds" or "waitingAdmission" or "outsideVisits")),
             c => Assert.Null(c.Value));
-        Assert.Null(summary.Rows[3].Cells["noBed"]);
+        Assert.Equal(NursingReportState.New, summary.Rows[3].Status);
+        Assert.Equal(9, summary.Rows[3].Cells["noBed"]);
+        Assert.Equal(9, summary.Totals["noBed"]);
         Assert.Equal(3, summary.Rows[3].Cells["waitingAdmission"]);
 
         // Khoa Điều trị ban ngày: như khoa lâm sàng, ô để trống tính 0.
         var dayCare = summary.Rows[1];
         Assert.Equal(8, dayCare.Cells["previousDayPatients"]);
         Assert.Equal(10, dayCare.Cells["currentPatients"]);
-        Assert.Equal(0, dayCare.Cells["noBed"]);
+        // Khoa không có trong bảng của Khoa Khám bệnh: để trống.
+        Assert.Null(dayCare.Cells["noBed"]);
         Assert.Equal(0, dayCare.Cells["adr"]);
         Assert.Equal(0, dayCare.Cells["outsideVisits"]);
 
@@ -793,6 +796,67 @@ public sealed class NursingReportFormKindTests
         Assert.Equal(new Dictionary<string, int> { ["nurses"] = 6 }, (await GetAsync(_wardA, Today.AddDays(1))).Values);
     }
 
+    /// <summary>
+    /// Quyết định 191: số chưa có giường của một ngày lấy từ báo cáo đã gửi của Khoa Khám bệnh; ngày gửi bằng mẫu cũ giữ số khoa tự nhập.
+    /// </summary>
+    [Fact]
+    public void NoBed_ComesFromTheOutpatientReport_AndOldDaysKeepTheirOwnNumbers()
+    {
+        var clinic = Guid.NewGuid();
+        var listed = Guid.NewGuid();
+        var blank = Guid.NewGuid();
+        var notListed = Guid.NewGuid();
+        var notSubmitted = Guid.NewGuid();
+        NursingReportFigures Ward(int? own, int version) =>
+            Figures(NursingReportFormKind.Clinical, own is { } n ? new() { ["noBed"] = n } : new()) with { Version = version };
+        NursingReportFigures Clinic(int version) => Figures(NursingReportFormKind.Outpatient, new()) with
+        {
+            Version = version,
+            Wards = [new(listed, "KA", 1, 7), new(blank, "KB", 2, null), new(notSubmitted, "KD", null, 3)],
+        };
+
+        var today = NursingNoBed.ByDepartment(
+            [(clinic, Clinic(6)), (listed, Ward(5, 6)), (blank, Ward(null, 6)), (notListed, Ward(null, 6))]);
+        Assert.Equal(7, today[listed]);
+        Assert.Equal(0, today[blank]);
+        Assert.Equal(3, today[notSubmitted]);
+        Assert.Null(today[notListed]);
+        Assert.Null(today[clinic]);
+
+        // Khoa Khám bệnh chưa gửi: để trống, không ghi 0.
+        Assert.Null(NursingNoBed.ByDepartment([(listed, Ward(null, 6))])[listed]);
+
+        var before = NursingNoBed.ByDepartment([(clinic, Clinic(5)), (listed, Ward(5, 5)), (blank, Ward(null, 5))]);
+        Assert.Equal(5, before[listed]);
+        Assert.Equal(0, before[blank]);
+        Assert.False(before.ContainsKey(notSubmitted));
+        Assert.Null(before[clinic]);
+    }
+
+    [Fact]
+    public void Dashboard_CountsNoBed_FromTheOutpatientReport()
+    {
+        var clinic = Guid.NewGuid();
+        var ward = Guid.NewGuid();
+        var waiting = Guid.NewGuid();
+        IReadOnlyList<NursingSummaryDepartment> departments =
+        [
+            new(clinic, "KKB", "Khoa Khám bệnh (giả lập)", true, 0, 1),
+            new(ward, "KA", "Khoa A (giả lập)", true, 30, 2),
+            new(waiting, "KB", "Khoa B (giả lập)", true, 20, 3),
+        ];
+        var outpatient = Figures(NursingReportFormKind.Outpatient, new()) with { Wards = [new(ward, "KA", null, 4), new(waiting, "KB", null, 2)] };
+
+        var dashboard = NursingDashboardBuilder.Build(
+            Today,
+            Today,
+            departments,
+            [new(clinic, Today, outpatient.ToJson(), false), new(ward, Today, Figures(NursingReportFormKind.Clinical, new()).ToJson(), false)]);
+
+        Assert.Equal(4, dashboard.Departments[1].Values["noBed"]);
+        Assert.Equal(6, Assert.Single(dashboard.Days).Values["noBed"]);
+    }
+
     [Fact]
     public void Dashboard_DoesNotCountInpatientFigures_OfTheOutpatientForm()
     {
@@ -827,7 +891,8 @@ public sealed class NursingReportFormKindTests
         Assert.All(clinicRow.Values.Values, Assert.Null);
         Assert.Equal(["security"], clinicRow.Issues);
         Assert.Equal(22, dashboard.Departments[1].Values["currentPatients"]);
-        Assert.Equal(0, dashboard.Departments[1].Values["noBed"]);
+        // Chưa có giường: Khoa Khám bệnh chưa nhập cho khoa này thì để trống (quyết định 191).
+        Assert.Null(dashboard.Departments[1].Values["noBed"]);
 
         // Tổng theo ngày chỉ cộng báo cáo có dòng đó; số NB tăng giảm và công suất giường không tính khoa Khám bệnh.
         var day = Assert.Single(dashboard.Days);

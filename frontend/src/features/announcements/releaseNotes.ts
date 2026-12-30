@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 191,
+    icon: '🛏️',
+    title: 'Báo cáo điều dưỡng: số chưa có giường do Khoa Khám bệnh nhập',
+    items: ['Khoa Khám bệnh nhập số người bệnh chưa có giường của từng khoa; các khoa khác không nhập dòng này nữa.'],
+  },
+  {
     id: 190,
     icon: '💼',
     title: 'Phiếu đăng ký khám bệnh: chọn nghề nghiệp trong danh mục',

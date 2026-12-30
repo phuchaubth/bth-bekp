@@ -1955,7 +1955,7 @@ Hai khoa này nhập báo cáo theo mẫu giấy riêng của khoa. Cách mở t
 2. Mục III có thêm **TSNB đến khám** và **NB còn sau 15h30**.
 3. Cuối mục III có hai bảng theo khoa: **Số lượng BN chờ nhập viện** và **Số lượng người bệnh chưa có giường**. Mỗi khoa một dòng, mỗi dòng một ô số: nhập số người bệnh của Khoa Khám bệnh đang chờ vào khoa đó. Khoa không có người bệnh nào thì để trống.
 4. Hai bảng dùng chung một danh sách khoa, do Phòng Điều dưỡng chọn ở cột **Bảng của KB** (mục 9.4). Bảng ghi *Phòng Điều dưỡng chưa chọn khoa cho bảng này (Khoa báo cáo và số giường).* là chưa có khoa nào được chọn: báo Phòng Điều dưỡng. Thiếu hoặc thừa khoa cũng báo Phòng Điều dưỡng sửa danh sách.
-5. Số trong hai bảng chỉ in trên báo cáo của Khoa Khám bệnh. Bảng tổng hợp của Phòng Điều dưỡng không lấy các số này; cột **NB PK chờ nhập viện** của bảng tổng hợp vẫn lấy như cũ (mục 9.5).
+5. Số ở bảng **chưa có giường** lên cột **\*Chưa có giường** của bảng tổng hợp, đúng dòng của từng khoa, khi Khoa Khám bệnh **gửi** báo cáo (quyết định 191). Các khoa khác không nhập số này nữa. Số ở bảng **chờ nhập viện** chỉ in trên báo cáo của Khoa Khám bệnh; cột **NB PK chờ nhập viện** của bảng tổng hợp vẫn lấy như cũ (mục 9.5).
 
 *Mẫu Thủ thuật* (quyết định 168) chỉ có các dòng bộ phận Thủ thuật nhập:
 
@@ -1976,7 +1976,7 @@ Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không cò
    - Số liệu HIS lấy lúc nào, bởi ai.
    - Khi HIS lỗi: dòng **Khoa nhập tay khi HIS lỗi** cho biết khoa nào đã nhập số liệu HIS, khoa nào chưa nhập (mục 9.5).
    - Các nút **In PDF**, **Xuất Excel** (bước 9), và với tài khoản Phòng Điều dưỡng: **Lấy số liệu HIS** (mục 9.5), **Khoa báo cáo và số giường** (mục 9.4).
-4. **Mục A** có một dòng cho mỗi khoa phải báo cáo, ghi bằng **tên viết tắt** của khoa (khoa chưa đặt tên viết tắt thì ghi mã khoa), theo **thứ tự Phòng Điều dưỡng xếp**. Phòng Điều dưỡng đặt thứ tự và tên viết tắt ở mục 9.4. Rê chuột vào tên viết tắt để xem tên khoa. Mỗi dòng kèm trạng thái **Đã gửi**, **Nháp** hoặc **Chưa lập**. Chỉ báo cáo **đã gửi** được tính. Khoa chưa gửi thì để trống các ô do khoa báo cáo, chỉ có số giường và cột **NB PK chờ nhập viện**. Dòng **Tổng** cộng các khoa.
+4. **Mục A** có một dòng cho mỗi khoa phải báo cáo, ghi bằng **tên viết tắt** của khoa (khoa chưa đặt tên viết tắt thì ghi mã khoa), theo **thứ tự Phòng Điều dưỡng xếp**. Phòng Điều dưỡng đặt thứ tự và tên viết tắt ở mục 9.4. Rê chuột vào tên viết tắt để xem tên khoa. Mỗi dòng kèm trạng thái **Đã gửi**, **Nháp** hoặc **Chưa lập**. Chỉ báo cáo **đã gửi** được tính. Khoa chưa gửi thì để trống các ô do khoa báo cáo, chỉ có số giường, cột **NB PK chờ nhập viện** và cột **\*Chưa có giường** (Khoa Khám bệnh nhập). Dòng **Tổng** cộng các khoa.
    - Số ca nhập viện ngày hôm trước chia hai cột **Nhập khoa từ PK** và **Nhập khoa do CK**; báo cáo đã gửi trước khi tách cột chỉ có số tổng nên hai cột này để trống.
    - Cột **Người nước ngoài** và cột **Chuyển khoa** lấy từ hai dòng cùng tên ở mục VI của báo cáo khoa. Báo cáo gửi trước khi có hai dòng này thì hai cột để trống.
    - Cột **Bao phòng** (ngay sau cột Người nước ngoài) lấy từ dòng **Số NB bao phòng** ở mục VI của báo cáo khoa. Báo cáo gửi trước khi có dòng này thì cột để trống (không ghi 0); cần đủ số thì trả lại khoa (mục 9.3) để khoa nhập thêm rồi gửi lại.
@@ -2042,7 +2042,7 @@ Bảng tổng hợp nằm trong trang **Dashboard** điều dưỡng (không cò
    - **Lâm sàng**: mẫu chung, mặc định cho mọi khoa. Không cần chọn gì cho các khoa dùng mẫu chung.
    - **Khám bệnh**: chọn cho Khoa Khám bệnh. **Điều trị ban ngày**: chọn cho Khoa Điều trị ban ngày. **Thủ thuật**: chọn cho bộ phận Thủ thuật (phải là một khoa/phòng trong danh mục). Mẫu khác mẫu chung ở đâu: xem cuối mục 9.1.
    - Đổi mẫu chỉ áp dụng cho báo cáo lập sau đó. Báo cáo đã lưu (kể cả bản nháp) giữ mẫu cũ, nên đổi **trước giờ khoa lập báo cáo** trong ngày. Khoa đang mở trang nhập lúc bạn đổi sẽ được nhắc tải lại trang.
-7. Chọn khoa cho **hai bảng của mẫu Khám bệnh**, ở cột **Bảng của KB**. Mẫu Khám bệnh có hai bảng **Số lượng BN chờ nhập viện** và **Số lượng người bệnh chưa có giường**, mỗi khoa một dòng để Khoa Khám bệnh nhập số người bệnh đang chờ vào khoa đó. Cột này quyết định **khoa nào có dòng** trong hai bảng.
+7. Chọn khoa cho **hai bảng của mẫu Khám bệnh**, ở cột **Bảng của KB**. Mẫu Khám bệnh có hai bảng **Số lượng BN chờ nhập viện** và **Số lượng người bệnh chưa có giường**, mỗi khoa một dòng để Khoa Khám bệnh nhập số người bệnh đang chờ vào khoa đó. Cột này quyết định **khoa nào có dòng** trong hai bảng, và khoa nào có số ở cột **\*Chưa có giường** của bảng tổng hợp, nên chọn đủ các khoa nhận người bệnh.
    - Tick các khoa nhận người bệnh từ Khoa Khám bệnh (thường là các khoa nội trú). Hai bảng dùng chung danh sách này.
    - Dòng in **tên viết tắt** của khoa (để trống thì in mã khoa), theo thứ tự ở bước 3.
    - Chưa tick khoa nào thì hai bảng trên báo cáo của Khoa Khám bệnh không có dòng để nhập.
@@ -4569,7 +4569,7 @@ Máy quét 2D chưa cài chế độ đọc tiếng Việt. Phần mềm tự s�
 Do nhập mã/CCCD kèm ngày sinh sai 5 lần. Máy mở lại sau 5 phút, hoặc quản trị **Mở khóa** tài khoản kiosk ở **Quản trị → Người dùng** (trạng thái **Tạm khóa tra cứu**). Trong lúc chờ, người bệnh chọn **Nhập thông tin** (không kèm số CCCD) hoặc đến quầy tiếp đón.
 
 **Cột "Bảng của KB" trong hộp Khoa báo cáo và số giường để làm gì?**
-Để chọn khoa nào có dòng trong hai bảng **Số lượng BN chờ nhập viện**, **Số lượng người bệnh chưa có giường** trên báo cáo của Khoa Khám bệnh. Tick các khoa nhận người bệnh từ Khoa Khám bệnh rồi bấm **Lưu** (mục 9.4, bước 7). Cột không ảnh hưởng báo cáo của khoa được tick, cũng không ảnh hưởng bảng tổng hợp.
+Để chọn khoa nào có dòng trong hai bảng **Số lượng BN chờ nhập viện**, **Số lượng người bệnh chưa có giường** trên báo cáo của Khoa Khám bệnh. Tick các khoa nhận người bệnh từ Khoa Khám bệnh rồi bấm **Lưu** (mục 9.4, bước 7). Cột **\*Chưa có giường** của bảng tổng hợp lấy từ bảng này (quyết định 191): khoa không được tick thì ô đó để trống. Báo cáo của khoa được tick không đổi.
 
 **Báo cáo của Khoa Khám bệnh, Khoa Điều trị ban ngày, bộ phận Thủ thuật vẫn hiện mẫu chung?**
 Phòng Điều dưỡng chưa chọn mẫu cho khoa: chọn ở cột **Mẫu báo cáo** (mục 9.4, bước 6). Báo cáo của ngày đã lưu từ trước (kể cả bản nháp) giữ mẫu cũ; báo cáo lập sau khi đổi mới theo mẫu mới.

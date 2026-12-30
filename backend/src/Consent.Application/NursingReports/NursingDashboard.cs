@@ -90,7 +90,7 @@ public static class NursingDashboardBuilder
         "ventilated",
         "monitored",
         "oxygen",
-        "noBed",
+        NursingReportForm.NoBedKey,
         NursingReportForm.AdrKey,
     ];
 
@@ -126,6 +126,7 @@ public static class NursingDashboardBuilder
         }
 
         var lastDay = byDate[to].ToDictionary(p => p.Report.DepartmentId);
+        var lastDayNoBed = NoBed(byDate[to]);
         var rows = shown
             .Select(d => lastDay.TryGetValue(d.Id, out var report)
                 ? new NursingDashboardDepartmentDto(
@@ -136,7 +137,10 @@ public static class NursingDashboardBuilder
                     d.BedCount,
                     submittedDays.GetValueOrDefault(d.Id),
                     true,
-                    ValueKeys.ToDictionary(k => k, k => Value(k, report.Figures), StringComparer.Ordinal),
+                    ValueKeys.ToDictionary(
+                        k => k,
+                        k => k == NursingReportForm.NoBedKey ? lastDayNoBed.GetValueOrDefault(d.Id) : Value(k, report.Figures),
+                        StringComparer.Ordinal),
                     [.. NursingReportForms.AllChecks.Where(c => report.HasIssue(c.Key)).Select(c => c.Key)],
                     report.Report.HasNotes)
                 : new NursingDashboardDepartmentDto(
@@ -176,7 +180,10 @@ public static class NursingDashboardBuilder
         return new NursingDashboardDayDto(
             date,
             reports.Count,
-            ValueKeys.ToDictionary(k => k, k => NursingSummaryBuilder.Sum(reports.Select(p => Value(k, p.Figures))), StringComparer.Ordinal),
+            ValueKeys.ToDictionary(
+                k => k,
+                k => NursingSummaryBuilder.Sum(k == NursingReportForm.NoBedKey ? NoBed(reports).Values : reports.Select(p => Value(k, p.Figures))),
+                StringComparer.Ordinal),
             NursingSummaryBuilder.Sum(reports.Select(p => Change(p.Figures))),
             withBeds.Count == 0 ? null : withBeds.Sum(x => x.Beds!.Value),
             withBeds.Count == 0 ? null : withBeds.Sum(x => x.Patients!.Value),
@@ -201,6 +208,10 @@ public static class NursingDashboardBuilder
             _ when figures.HasOnlyLegacyAdmissions && NursingReportForm.AdmissionKeys.Contains(key) => null,
             _ => figures.Value(key) ?? 0,
         };
+
+    /// <summary>Số NB chưa có giường của từng khoa trong ngày, lấy từ báo cáo của Khoa Khám bệnh (quyết định 191).</summary>
+    private static IReadOnlyDictionary<Guid, int?> NoBed(IEnumerable<Parsed> reports) =>
+        NursingNoBed.ByDepartment([.. reports.Select(p => (p.Report.DepartmentId, p.Figures))]);
 
     /// <summary>Số NB tăng (giảm) so với ngày hôm trước, chỉ khi báo cáo có cả Số NB ngày hôm trước (từ quyết định 46).</summary>
     private static int? Change(NursingReportFigures figures) =>

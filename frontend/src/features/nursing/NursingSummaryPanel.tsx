@@ -548,7 +548,8 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
       </Typography.Paragraph>
       <Typography.Paragraph type="secondary">
         Mẫu báo cáo: mẫu khoa dùng khi lập báo cáo; đổi mẫu chỉ áp dụng cho báo cáo lập sau đó, báo cáo đã lưu giữ mẫu cũ. Bảng của
-        KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh.
+        KB: khoa có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh. Cột "Chưa có giường" của bảng tổng hợp lấy
+        từ bảng này, nên cần chọn đủ các khoa nhận người bệnh.
       </Typography.Paragraph>
       {stopped.length > 0 && (
         <Alert
@@ -686,7 +687,7 @@ function DepartmentsModal({ lines, onClose }: { lines: NursingSummaryLine[]; onC
                 ),
             },
             {
-              title: <Tooltip title={'Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh'}>Bảng của KB</Tooltip>,
+              title: <Tooltip title={'Có trong 2 bảng "BN chờ nhập viện", "NB chưa có giường" của mẫu Khám bệnh; cột "Chưa có giường" của bảng tổng hợp lấy từ đây'}>Bảng của KB</Tooltip>,
               width: 110,
               // Khoa dùng mẫu Khám bệnh không nằm trong bảng của chính mẫu này: ô bỏ chọn, không bấm được.
               render: (_, row) =>

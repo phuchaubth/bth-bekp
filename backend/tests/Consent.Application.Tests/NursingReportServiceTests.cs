@@ -976,7 +976,7 @@ public sealed class NursingReportServiceTests
         // Ghi kèm phiên bản mẫu; số liệu lưu trước khi có phiên bản là phiên bản 1.
         Assert.Equal(1, figures.Version);
         Assert.Equal(
-            """{"values":{"currentPatients":3,"nurses":1},"checks":{"security":"issue"},"form":5}""",
+            """{"values":{"currentPatients":3,"nurses":1},"checks":{"security":"issue"},"form":6}""",
             new NursingReportFigures(
                 new Dictionary<string, int> { ["nurses"] = 1, ["currentPatients"] = 3 },
                 new Dictionary<string, string> { ["security"] = "issue" }).ToJson());
@@ -1041,7 +1041,7 @@ public sealed class NursingReportServiceTests
         var yesterday = Today.AddDays(-1);
         var sent = await SubmitAsync(_surgery, surgeryNurse, new() { ["previousDayPatients"] = 20, ["privateRoomPatients"] = 3 }, date: yesterday);
         Assert.Equal(3, sent.Values["privateRoomPatients"]);
-        Assert.Equal(5, NursingReportFigures.Parse(Assert.Single(_ctx.Store.NursingReports).FiguresJson).Version);
+        Assert.Equal(6, NursingReportFigures.Parse(Assert.Single(_ctx.Store.NursingReports).FiguresJson).Version);
         var today = (await _ctx.CreateNursingReportService().GetAsync(_surgery.Id, Today, CancellationToken.None)).Value;
         Assert.Equal(20, today.Values["previousDayPatients"]);
         Assert.DoesNotContain("privateRoomPatients", today.Values.Keys);
@@ -1333,6 +1333,8 @@ public sealed class NursingReportServiceTests
         Assert.Equal("adr", form.Sections[3].ValueKey);
         Assert.Equal(8, form.Checks.Count);
         Assert.Equal(65, NursingReportForm.ValueKeys.Count);
+        // Khoa Khám bệnh nhập số chưa có giường (quyết định 191): dòng cũ của khoa lâm sàng chỉ hiện khi báo cáo đã có số.
+        Assert.True(form.Sections[5].Items.Single(i => i.Key == "noBed").Legacy);
         // Bảng A: cột "Số ca nhập viện ngày hôm trước" của bản giấy tách thành nhập khoa từ PK và do CK (quyết định 38); thêm
         // "Người nước ngoài" sau số NB hiện tại và "Chuyển khoa" sau cột xuất viện (quyết định 44); thêm "Số NB ngày trước" trước số
         // NB hiện tại (quyết định 46), lấy từ báo cáo hôm trước nên khoa không nhập; thêm "Bao phòng" sau "Người nước ngoài"
@@ -1357,8 +1359,8 @@ public sealed class NursingReportServiceTests
         Assert.Null(privateRoom.Formula);
         Assert.Equal(4, NursingReportForm.Since("privateRoomPatients"));
         // Quyết định 167: dòng chiết tách gộp chỉ còn để đọc báo cáo cũ, ba dòng mới ngay sau; hai dòng sinh thiết sau "Sinh thiết tủy".
-        Assert.Equal(5, NursingReportForm.FormVersion);
-        Assert.Equal("apheresis", Assert.Single(form.Sections.SelectMany(s => s.Items), i => i.Legacy).Key);
+        Assert.Equal(6, NursingReportForm.FormVersion);
+        Assert.Equal(["apheresis", "noBed"], form.Sections.SelectMany(s => s.Items).Where(i => i.Legacy).Select(i => i.Key));
         Assert.Equal(
             ["NB chiết tách BC", "NB chiết tách TBG", "NB chiết tách TB Lympho"],
             form.Sections[2].Items.SkipWhile(i => i.Key != "apheresis").Skip(1).Take(3).Select(i => i.Label));

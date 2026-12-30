@@ -148,6 +148,12 @@ public static class NursingReportForm
     /// <summary>Số người bệnh nhận mới (cột "Dự kiến Nhận mới" của bảng tổng hợp).</summary>
     public const string NewAdmissionsKey = "newAdmissions";
 
+    /// <summary>
+    /// Số NB chưa có giường. Từ quyết định 191 Khoa Khám bệnh nhập cho từng khoa ở bảng <see cref="NursingReportForms.NoBedWardTable"/>;
+    /// dòng cùng tên của mẫu Lâm sàng chỉ còn để đọc báo cáo cũ (xem <see cref="NursingNoBed"/>).
+    /// </summary>
+    public const string NoBedKey = "noBed";
+
     /// <summary>Nhắc dưới hai dòng nhập khoa để không cộng hai lần một ca vào Số NB hiện tại (quyết định 189).</summary>
     public const string AdmissionsHint = "Không ghi ca đã ghi ở Nhận mới của báo cáo trước (đã có trong Số NB ngày hôm trước).";
 
@@ -169,7 +175,7 @@ public static class NursingReportForm
     /// số NB hiện tại tính theo công thức (quyết định 46); 4: thêm số NB bao phòng (quyết định 54); 5: tách dòng chiết tách thành
     /// BC, TBG, TB Lympho, thêm sinh thiết hạch và sinh thiết da (quyết định 167).
     /// </summary>
-    public const int FormVersion = 5;
+    public const int FormVersion = 6;
 
     /// <summary>Cột cuối bảng A: người gửi báo cáo của khoa (quyết định 44).</summary>
     public const string ReporterHeader = "Người báo cáo";
@@ -272,7 +278,8 @@ public static class NursingReportForm
             new(AdmissionsByTransferKey, "Số ca nhập khoa do CK ngày hôm trước", Hint: AdmissionsHint),
             new(DischargesKey, "Số ca xuất viện ngày hôm trước"),
             new(TransfersOutKey, "Số ca chuyển khoa ngày hôm trước", Since: 2),
-            new("noBed", "* Chưa có giường"),
+            // Khoa Khám bệnh nhập cho từng khoa (quyết định 191): khoa lâm sàng không nhập dòng này nữa.
+            new(NoBedKey, "* Chưa có giường", Legacy: true),
         ]),
     ];
 
@@ -317,7 +324,7 @@ public static class NursingReportForm
         new("scheduledAdmissions", "Hẹn nhập viện"),
         new(NewAdmissionsKey, "Dự kiến Nhận mới"),
         new(NursingHisIndicators.WaitingAdmission, WaitingAdmissionLabel),
-        new("noBed", "*Chưa có giường"),
+        new(NoBedKey, "*Chưa có giường"),
         new(AdrKey, "Phản ứng có hại thuốc ADR"),
         new(OutsideVisitsColumn, "Số ca đi ngoại viện"),
     ];

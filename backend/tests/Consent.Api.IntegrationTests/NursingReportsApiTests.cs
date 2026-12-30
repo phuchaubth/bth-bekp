@@ -121,7 +121,7 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
             await using var figures = new SqlCommand("SELECT FiguresJson FROM NursingDailyReports WHERE Id = @id", connection);
             figures.Parameters.AddWithValue("@id", Guid.Parse(id));
             using var json = JsonDocument.Parse((string)(await figures.ExecuteScalarAsync())!);
-            Assert.Equal(5, json.RootElement.GetProperty("form").GetInt32());
+            Assert.Equal(6, json.RootElement.GetProperty("form").GetInt32());
             Assert.Equal(3, json.RootElement.GetProperty("values").GetProperty("privateRoomPatients").GetInt32());
         }
 
@@ -695,7 +695,8 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
             Assert.Equal("application/pdf", reportPdf.Content.Headers.ContentType?.MediaType);
         }
 
-        // Bảng tổng hợp giữ nguồn số cũ: khoa dùng mẫu Khám bệnh để trống các cột nội trú, số của hai bảng theo khoa không sang đây.
+        // Bảng tổng hợp: khoa dùng mẫu Khám bệnh để trống các cột nội trú; cột "Chưa có giường" của khoa khác lấy từ bảng của khoa này
+        // (quyết định 191), số chờ nhập viện thì không.
         var (summaryStatus, summary) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/nursing-reports/summary?date={Today}", office);
         Assert.Equal(HttpStatusCode.OK, summaryStatus);
         var row = summary.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("departmentId").GetString() == ids["NOI"]);
@@ -704,6 +705,8 @@ public sealed class NursingReportsApiTests(SqlServerFixture sql) : IAsyncLifetim
         Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("currentPatients").ValueKind);
         Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("noBed").ValueKind);
         Assert.Equal(JsonValueKind.Null, row.GetProperty("cells").GetProperty("waitingAdmission").ValueKind);
+        var listedRow = summary.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("departmentId").GetString() == ids["HSH"]);
+        Assert.Equal(2, listedRow.GetProperty("cells").GetProperty("noBed").GetInt32());
 
         // Phòng Điều dưỡng đổi khoa sang mẫu Điều trị ban ngày: báo cáo đã lập giữ mẫu lúc lập, báo cáo của ngày khác dùng mẫu mới.
         var (switchedStatus, switched) = await ConfigureAsync(
