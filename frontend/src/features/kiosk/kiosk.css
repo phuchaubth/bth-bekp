@@ -25,6 +25,8 @@
   font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   font-size: calc(var(--k) * 26);
   line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -583,6 +585,13 @@
 
 .kiosk-grid-2 .wide {
   grid-column: span 2;
+}
+
+/* Điện thoại: chữ trong ô ít nhất 16px nên nửa hàng không đủ cho 12 số CCCD (quyết định 195). */
+@media (max-width: 600px) {
+  .kiosk-grid-2 .wide-on-phone {
+    grid-column: span 2;
+  }
 }
 
 .kiosk-segmented {

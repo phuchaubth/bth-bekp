@@ -545,6 +545,32 @@ public sealed partial class KioskServiceTests
         Assert.Equal(NewCard.DateOfBirth, patient.DateOfBirth);
     }
 
+    // Quyết định 195: tự khai kèm số CCCD của hồ sơ ghi ngày sinh khác thì nói đúng nguyên nhân; bỏ số CCCD thì tự khai được.
+    [Fact]
+    public async Task SelfReport_WhenTheRecordWithThatCitizenIdHasAnotherBirthDate_SaysSo_AndStillLocksAfterFiveTries()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = PatientSourceResult.NotFound;
+        Assert.True((await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None)).IsSuccess);
+        var otherDate = SelfReported with
+        {
+            CitizenId = NewCard.CitizenId,
+            DateOfBirth = NewCard.DateOfBirth!.Value.AddDays(1),
+            SelfReport = SelfReported.SelfReport! with { Gender = NewCard.Card!.Gender },
+        };
+
+        for (var attempt = 1; attempt < KioskLookupPolicy.MaxFailedAttempts; attempt++)
+        {
+            var failed = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+            Assert.Equal("kiosk.birth_date_mismatch", failed.Error?.Code);
+            Assert.StartsWith("Số CCCD này đã có hồ sơ với ngày sinh khác.", failed.Error!.Message, StringComparison.Ordinal);
+            Assert.Equal(attempt, k.Account.KioskLookupFailures);
+        }
+
+        Assert.Equal("kiosk.lookup_locked", (await k.Service.IdentifyAsync(otherDate, CancellationToken.None)).Error?.Code);
+        Assert.True((await k.Service.IdentifyAsync(otherDate with { CitizenId = null }, CancellationToken.None)).IsSuccess);
+    }
+
     // Quyết định 164: hồ sơ ngưng sử dụng thì mời đến quầy, chỉ sau khi ngày sinh đã khớp (không lộ mã nào có hồ sơ).
     [Fact]
     public async Task IdentifyByCode_WhenTheRecordIsInactive_SendsThePatientToTheDesk_OnlyAfterTheBirthDateMatches()

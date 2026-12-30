@@ -713,7 +713,7 @@ export function ManualScreen({
   const field = (id: ManualField, label: string, value: string, display = value, required = true, wide = false) => {
     const words = id === 'fullName' || id === 'address'
     return (
-      <div className={`kiosk-field${wide ? ' wide' : ''}`}>
+      <div className={`kiosk-field${wide ? ' wide' : id === 'citizenId' || id === 'dob' ? ' wide-on-phone' : ''}`}>
         <label htmlFor={`kiosk-${id}`}>
           {label} {required ? <span className="kiosk-required">*</span> : <span className="kiosk-hint">(nếu có)</span>}
         </label>

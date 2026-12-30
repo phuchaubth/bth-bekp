@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 195,
+    icon: '🪪',
+    title: 'Kiosk báo rõ khi ngày sinh khác hồ sơ',
+    items: ['Số CCCD đã có hồ sơ với ngày sinh khác thì kiosk nói rõ và chỉ cách làm tiếp; trên điện thoại ô Số CCCD hiện đủ 12 số.'],
+  },
+  {
     id: 194,
     icon: '📊',
     title: 'Bảng tổng hợp điều dưỡng: cột Nhập mới',

@@ -632,6 +632,16 @@ public sealed class KioskService(
                 "Ngày sinh trên thẻ khác với hồ sơ đã có. Mời ông/bà đến quầy tiếp đón.");
         }
 
+        // Tự khai kèm số CCCD chỉ sai khi hồ sơ cùng số CCCD ghi ngày sinh khác (quyết định 195): nói đúng nguyên nhân và cách làm
+        // tiếp. Vẫn tính lần sai để không dò được ngày sinh.
+        if (method == KioskIdentityMethod.SelfReported)
+        {
+            return Error.BusinessRule(
+                "kiosk.birth_date_mismatch",
+                "Số CCCD này đã có hồ sơ với ngày sinh khác. Ông/bà kiểm tra lại số CCCD và ngày sinh. Nếu đã nhập đúng, "
+                + "ông/bà xóa ô Số CCCD rồi chạm Tiếp tục để tự khai, hoặc đến quầy tiếp đón.");
+        }
+
         return Error.BusinessRule(
                 "kiosk.lookup_failed",
                 "Không tìm thấy hồ sơ khớp với mã và ngày sinh đã nhập. Ông/bà kiểm tra lại, hoặc chọn cách khác.")
