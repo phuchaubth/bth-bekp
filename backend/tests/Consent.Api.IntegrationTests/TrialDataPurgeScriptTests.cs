@@ -30,6 +30,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         // Lượt đã báo bác sĩ (quyết định 181): có mã người bệnh, số tiếp nhận.
         "ExaminationAlerts",
         "NurseAssessmentAlerts",
+        // Lần đẩy PDF lên HIS (quyết định 196) đi theo phiếu.
+        "EmrSubmissions",
     ];
 
     /// <summary>Bảng script giữ nguyên. Thêm bảng mới thì phải quyết định xóa hay giữ (test bên dưới báo).</summary>
@@ -38,6 +40,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "Users", "UserRoles", "UserDepartments", "Roles", "RolePermissions", "RefreshTokens", "Departments",
         "ConsentTemplates", "ConsentTemplateVersions", "SystemSettings", "NursingReportDepartments",
         "NursingReportDelegations", "TestAssignments", "ExportJobs", "__EFMigrationsHistory",
+        // Đẩy PDF lên HIS (quyết định 196): nơi lưu theo mẫu phiếu là cấu hình, liên kết tài khoản HIS là của nhân viên.
+        "EmrFilingPlaces", "HisAccountLinks",
         // Thông báo toàn hệ thống (quyết định 144): nội dung do quản trị soạn, không có dữ liệu người bệnh.
         "Announcements", "AnnouncementReads", "AnnouncementImages",
         // Chat nội bộ (quyết định 145): tin nhắn của nhân viên, tự xóa theo số ngày lưu.
@@ -128,6 +132,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'SigningTimeRequests', COUNT(*) FROM dbo.SigningTimeRequests UNION ALL
         SELECT 'ExaminationAlerts', COUNT(*) FROM dbo.ExaminationAlerts UNION ALL
         SELECT 'NurseAssessmentAlerts', COUNT(*) FROM dbo.NurseAssessmentAlerts UNION ALL
+        SELECT 'EmrSubmissions', COUNT(*) FROM dbo.EmrSubmissions UNION ALL
+        SELECT 'EmrFilingPlaces', COUNT(*) FROM dbo.EmrFilingPlaces UNION ALL
+        SELECT 'HisAccountLinks', COUNT(*) FROM dbo.HisAccountLinks UNION ALL
         SELECT 'Users', COUNT(*) FROM dbo.Users UNION ALL
         SELECT 'UserRoles', COUNT(*) FROM dbo.UserRoles UNION ALL
         SELECT 'UserDepartments', COUNT(*) FROM dbo.UserDepartments UNION ALL
@@ -262,6 +269,8 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         _client.Dispose();
         await _factory.DisposeAsync();
     }
+
+    private const string AssessmentPdfKey = "2026/12/PND-2026-000001-HIS-gialap.pdf.enc";
 
     private sealed record PurgeResult(IReadOnlyDictionary<string, int> Rows, IReadOnlyList<string> PdfKeys);
 
@@ -467,6 +476,11 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         await ExecuteAsync(
             "INSERT INTO NurseAssessmentAlerts (Id, Kind, PatientId, EncounterNo, Recipients, CreatedAtUtc) " +
             $"VALUES (NEWID(), N'Missing', '{patientId}', N'TN-GL-0001', 1, SYSDATETIMEOFFSET())");
+        // Hai phiếu đã đẩy lên HIS (quyết định 196): phiếu nhận định có file PDF riêng, phiếu đồng thuận dùng chung file PDF đã ký.
+        await ExecuteAsync(
+            "INSERT INTO EmrSubmissions (Id, Target, FormKind, FormId, SignedAtUtc, AttachmentId, Status, StartedAtUtc, StartedByUserId, StartedByName, PdfKey, UpdatedAtUtc) " +
+            "SELECT NEWID(), 'Test', x.Kind, NEWID(), SYSDATETIMEOFFSET(), LOWER(CONVERT(varchar(36), NEWID())), 'Sent', SYSDATETIMEOFFSET(), NEWID(), N'Người gửi (giả lập)', x.PdfKey, SYSDATETIMEOFFSET() " +
+            $"FROM (SELECT 'Assessment' AS Kind, '{AssessmentPdfKey}' AS PdfKey UNION ALL SELECT 'ConsentForm', SignedPdfKey FROM ConsentForms WHERE SignedPdfKey IS NOT NULL) x");
 
         var (patientCreated, patient) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, new
         {
@@ -558,13 +572,13 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
             Assert.Equal(before[table], preview.Rows[table]);
         }
 
-        Assert.Equal(new[] { pdfKey }, preview.PdfKeys);
+        Assert.Equal(new[] { pdfKey, AssessmentPdfKey }.Order(StringComparer.Ordinal), preview.PdfKeys.Order(StringComparer.Ordinal));
         Assert.Equal(before, await CountsAsync());
 
         // Xóa thật.
         var purged = await PurgeAsync(_factory.ConnectionString, execute: true);
         Assert.Equal(preview.Rows, purged.Rows);
-        Assert.Equal(new[] { pdfKey }, purged.PdfKeys);
+        Assert.Equal(preview.PdfKeys, purged.PdfKeys);
         var after = await CountsAsync();
         foreach (var table in PurgedTables)
         {

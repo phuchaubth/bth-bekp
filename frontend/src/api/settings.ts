@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { EmrTarget } from './emr'
 import { apiBlob, apiRequest } from './http'
 
 export interface HospitalSettings {
@@ -58,6 +59,7 @@ export const settingsKeys = {
   all: ['settings'] as const,
   encounters: ['settings', 'encounters'] as const,
   dictation: ['settings', 'dictation'] as const,
+  emr: ['settings', 'emr'] as const,
   festive: ['settings', 'festive'] as const,
   assessments: ['settings', 'outpatient-assessments'] as const,
   formInheritance: ['settings', 'form-inheritance'] as const,
@@ -235,6 +237,23 @@ export const dictationSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<DictationSettings>('/api/v1/settings/dictation', { signal }),
   update: (enabled: boolean) =>
     apiRequest<DictationSettings>('/api/v1/settings/dictation', { method: 'PUT', body: { enabled } }),
+}
+
+export interface EmrSettings {
+  /** HIS đang nối tới; `null`: máy chủ chưa cấu hình. */
+  target: EmrTarget | null
+  /** Đang cho đẩy PDF phiếu đã ký lên HIS (quyết định 196; mặc định tắt). */
+  enabled: boolean
+  updatedAtUtc: string | null
+}
+
+export const emrSettingsApi = {
+  get: (signal?: AbortSignal) => apiRequest<EmrSettings>('/api/v1/settings/emr', { signal }),
+  update: (enabled: boolean) => apiRequest<EmrSettings>('/api/v1/settings/emr', { method: 'PUT', body: { enabled } }),
+}
+
+export function useEmrSettings() {
+  return useQuery({ queryKey: settingsKeys.emr, queryFn: ({ signal }) => emrSettingsApi.get(signal) })
 }
 
 export interface FestiveOccasion {

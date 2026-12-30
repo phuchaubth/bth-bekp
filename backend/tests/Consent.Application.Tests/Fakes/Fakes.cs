@@ -282,6 +282,13 @@ internal sealed class InMemoryStore : IUnitOfWork
     /// <summary>Mã QR vừa ghi, chưa lưu: lưu thì kiểm tra khóa duy nhất như cơ sở dữ liệu.</summary>
     public List<AttendanceQrUse> PendingQrUses { get; } = [];
 
+    /// <summary>Đẩy PDF lên HIS (quyết định 196): nơi lưu, liên kết tài khoản, lần gửi.</summary>
+    public List<Consent.Domain.Emr.EmrFilingPlace> EmrFilingPlaces { get; } = [];
+
+    public List<Consent.Domain.Emr.HisAccountLink> HisAccountLinks { get; } = [];
+
+    public List<Consent.Domain.Emr.EmrSubmission> EmrSubmissions { get; } = [];
+
     public int SaveCount { get; private set; }
 
     /// <summary>

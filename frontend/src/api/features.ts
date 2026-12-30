@@ -14,6 +14,8 @@ export interface Features {
    * Máy chủ bản cũ không gửi trường này: coi như chưa bật.
    */
   signingFingerprint?: boolean
+  /** Máy chủ đã cấu hình HIS để đẩy PDF phiếu đã ký (quyết định 196). Máy chủ bản cũ không gửi trường này. */
+  emrFiling?: boolean
 }
 
 // Trong lúc chờ (hoặc lỗi) coi như chưa kết nối: không hiển thị thông tin HIS.
@@ -23,6 +25,7 @@ const notConnected: Features = {
   patientSource: false,
   departmentsFromHis: false,
   signingFingerprint: false,
+  emrFiling: false,
 }
 
 export const featuresApi = {

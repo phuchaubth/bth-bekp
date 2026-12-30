@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 196,
+    icon: '📤',
+    title: 'Đẩy PDF phiếu đã ký lên HIS, bản thử nghiệm',
+    items: [
+      'Trang Đẩy lên HIS trong menu Ngoại trú gửi PDF phiếu đăng ký khám bệnh, phiếu nhận định vào bệnh án của đúng lượt tiếp nhận.',
+      'Mỗi nhân viên liên kết tài khoản HIS một lần; mật khẩu không được lưu.',
+    ],
+  },
+  {
     id: 195,
     icon: '🪪',
     title: 'Kiosk báo rõ khi ngày sinh khác hồ sơ',

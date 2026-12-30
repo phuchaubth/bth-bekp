@@ -4,6 +4,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useDocSummary } from '../../api/documents'
 import { useDutyCounts } from '../../api/duty'
+import { useFeatures } from '../../api/features'
 import { useMeetingCounts } from '../../api/meetings'
 import { useOvertimePending } from '../../api/overtime'
 import { useRemoteAccessPendingCount } from '../../api/settings'
@@ -90,7 +91,8 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const { hasPermission } = useAuth()
 
-  const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission), [hasPermission])
+  const features = useFeatures()
+  const visibleItems = useMemo(() => filterNavItems(navItems, hasPermission, features), [hasPermission, features])
   // Quyết định 85a: số việc cần chú ý của phòng họp trên menu (lời mời chưa trả lời, người dự thay chờ duyệt, phòng không được duyệt,
   // cuộc họp có thay đổi chưa xem; Phòng HCQT: đặt phòng chờ duyệt). Quyết định 85c: biên bản chờ chủ trì duyệt, cuộc họp chưa chốt điểm
   // danh; việc sau họp mới giao, sắp đến hạn, quá hạn và việc đã báo xong chờ xác nhận.

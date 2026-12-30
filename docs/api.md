@@ -578,6 +578,26 @@ Quy tắc đặt tên: chữ cố định xen các trường trong ngoặc nhọ
 
 Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** của file cùng tên trong thư mục con với `sha256` của phiếu; trùng thì bỏ qua (đã xuất), khác thì thử tên thêm `_2`, `_3`… (tên trên Windows không phân biệt hoa thường). Mã nhận dạng của một file là giá trị `/ConsentSignedPdfSha256` cuối cùng trong file (PDF có watermark, quyết định 115), không có thì là SHA-256 của cả file (file xuất trước quyết định 115). File tải về có mã nhận dạng khác `sha256` thì không ghi. Chỉ ghi nhận đã xuất (`POST …/exported`) sau khi đã ghi file hoặc thấy đúng file trong thư mục; tải riêng một file không tính.
 
+
+### Đẩy PDF phiếu đã ký lên HIS (`/api/v1/emr`, quyết định 196)
+
+Gửi PDF đã ký vào bệnh án ngoại trú của đúng lượt tiếp nhận trên HIS. `kind`: `ConsentForm` (phiếu đăng ký khám bệnh) hoặc `Assessment` (phiếu nhận định ban đầu). Người dùng chỉ thấy, gửi được phiếu mình xem được: cần `consents.read` cho loại thứ nhất, một quyền phiếu nhận định cho loại thứ hai, phạm vi khoa như danh sách phiếu. `/api/v1/features` trả `emrFiling: true` khi máy chủ đã cấu hình.
+
+| Phương thức | Đường dẫn | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/emr/forms?from=&to=&departmentId=` | `emr.send` | Phiếu ký xong trong `[from, to]` (`yyyy-MM-dd`, giờ Việt Nam; mặc định hôm nay, tối đa 31 ngày) → `{ target, enabled, account, from, to, items, truncated, maxBatch }`. Mỗi mục có `state`: `Ready`, `NotReady` (thiếu lượt tiếp nhận, mã y tế, nơi lưu; xem `note`), `Sending`, `Failed`, `Sent`; `submissionId`, `attachmentId` (mã đối chiếu trên HIS), `sentAtUtc`, `sentByName`, `earlierVersionSent` (HIS còn bản của lần ký trước) |
+| POST | `/api/v1/emr/forms/send` | `emr.send` | `{ forms: [{ kind, formId }], allowExisting }`, tối đa `maxBatch` (10) phiếu → `{ items: [{ kind, formId, formNo, outcome, message }], stoppedReason }`. `outcome`: `Sent`, `AlreadySent`, `InProgress`, `NeedsConfirmation` (HIS đã có file cùng loại ở lượt đó: gửi lại với `allowExisting: true`), `NotReady`, `NotFound`, `Failed`. Lỗi mà phiếu nào cũng gặp thì dừng lô, ghi `stoppedReason`. `422 emr.disabled` (công tắc tắt), `422 emr.account_not_linked` |
+| GET | `/api/v1/emr/submissions/{id}/pdf` | `emr.send` | Đúng file PDF đã gửi lần đó (so mã băm trước khi trả); ghi nhật ký `Emr.PdfViewed` |
+| GET | `/api/v1/emr/account-link` | `emr.send` | Tài khoản HIS đã liên kết của mình: `{ target, linked, employeeId, employeeName, linkedAtUtc }` |
+| POST | `/api/v1/emr/account-link` | `emr.send` | `{ username, password }`: HIS xác nhận một lần, chỉ lưu mã và tên nhân viên HIS trả về. Sai → `400` lỗi trường `password`; HIS không trả lời → `422 emr.his_unavailable`. Tối đa 5 lần mỗi phút |
+| DELETE | `/api/v1/emr/account-link` | `emr.send` | Bỏ liên kết |
+| GET | `/api/v1/emr/catalog` | `templates.manage` | Loại tài liệu, thư mục đọc từ HIS: `{ documentTypes: [{ id, code, name }], folders: [{ id, name, groupName }] }`. HIS không trả lời → `422 emr.unavailable` |
+| GET | `/api/v1/emr/places` | `templates.manage` | Nơi lưu của từng mẫu phiếu: `[{ kind, templateCode, templateName, isActive, place }]` |
+| PUT | `/api/v1/emr/places` | `templates.manage` | `{ kind, templateCode, documentTypeId, folderId }`; ID phải có trong danh mục HIS trả về |
+| DELETE | `/api/v1/emr/places/{kind}/{templateCode}` | `templates.manage` | Bỏ nơi lưu |
+
+Mỗi bản ký (phiếu và thời điểm ký) có một mã đối chiếu. Trước khi ghi lại, máy chủ hỏi HIS đã có mã đó chưa, nên bấm lại hay bị ngắt giữa chừng không sinh file trùng. Ghi dòng đính kèm xong, máy chủ đọc lại bằng mã đối chiếu trong cùng giao dịch; không thấy thì hủy.
+
 ---
 
 ## 6e. Báo cáo thống kê và tổng quan
@@ -614,6 +634,8 @@ Trình duyệt không ghi đè file: trước khi ghi, so **mã nhận dạng** 
 | PUT | `/api/v1/settings/encounters` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt, **có hiệu lực ngay** (không cần khởi động lại). HIS lỗi thì tắt để nhân viên hoàn tất tiếp. Bật khi chưa cấu hình API → `422 settings.encounters_unavailable`. Lưu khóa `Encounters.Enabled`, ghi audit |
 | GET | `/api/v1/settings/dictation` | `settings.manage` | Nhập liệu bằng giọng nói tiếng Việt (quyết định 136): `{ enabled, updatedAtUtc }`. Mặc định `enabled = false` |
 | PUT | `/api/v1/settings/dictation` | `settings.manage` | `{ "enabled": true \| false }`: bật/tắt nút micro ở các ô nhập chữ; ghi nhật ký. Máy chủ không nhận, không lưu âm thanh hay lời đọc: trình duyệt tự nhận dạng |
+| GET | `/api/v1/settings/emr` | `settings.manage` | Đẩy PDF lên HIS (quyết định 196): `{ target, enabled, updatedAtUtc }`. `target`: `Simulated`, `Test`, `Production`, `null` khi máy chủ chưa cấu hình. Mặc định `enabled = false` |
+| PUT | `/api/v1/settings/emr` | `settings.manage` | `{ "enabled": true \| false }`; ghi nhật ký. Bật khi chưa cấu hình → `422 emr.not_configured` |
 | GET | `/api/v1/settings/festive` | `settings.manage` | Giao diện theo dịp lễ (quyết định 159): `{ enabled, foundingDate, occasions: [{ code, name, enabled, daysBefore, daysAfter, date, from, to }], updatedAtUtc }`. Mặc định `enabled = false`; `date`, `from`, `to` là lần đang hoặc sắp tới, `null` khi chưa đặt ngày thành lập |
 | PUT | `/api/v1/settings/festive` | `settings.manage` | `{ enabled, foundingDate, occasions?: [{ code, enabled, daysBefore, daysAfter }] }`; số ngày 0–30, ngày thành lập không ở tương lai, sai → `400`; bỏ `occasions` thì giữ như đang đặt. Ghi nhật ký |
 | GET | `/api/v1/settings/signing-times` | `settings.manage` | Hạn ký của nhân viên (quyết định 178): `{ limitMinutes, backdateMinutes, registrationBeforeReception, nurseBeforeExamination, doctorBeforeExamination, updatedAtUtc }`, mặc định 0 là không giới hạn, ba quy định thứ tự (quyết định 185, 186) mặc định `Off` |

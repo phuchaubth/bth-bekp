@@ -47,6 +47,15 @@ describe('navigation', () => {
     expect(filterNavItems(navItems, (p) => p === STAFF_ACCESS).map((i) => i.label)).toContain('Tổng quan')
   })
 
+  it('quyết định 196: mục Đẩy lên HIS cần quyền và chỉ hiện khi máy chủ đã nối HIS', () => {
+    const shown = (permission: string, emrFiling?: boolean) =>
+      flattenNavItems(filterNavItems(navItems, (p) => p === permission, { emrFiling })).some((i) => i.path === '/day-len-his')
+    expect(shown(Permissions.EmrSend, true)).toBe(true)
+    expect(shown(Permissions.EmrSend, false)).toBe(false)
+    expect(shown(Permissions.EmrSend)).toBe(false)
+    expect(shown(Permissions.ExportsRun, true)).toBe(false)
+  })
+
   it('quyết định 62, 176: phiếu đăng ký khám bệnh, phiếu nhận định chung menu Ngoại trú, đường dẫn và quyền giữ nguyên', () => {
     const consent = navItems.find((i) => i.label === 'Ngoại trú')!
 
@@ -59,6 +68,7 @@ describe('navigation', () => {
       ['Xuất dữ liệu', '/xuat-du-lieu', Permissions.ExportsRun],
       // Quyết định 113: xuất PDF phiếu đã ký ra thư mục, cùng quyền xuất dữ liệu.
       ['Xuất PDF', '/xuat-pdf', Permissions.ExportsRun],
+      ['Đẩy lên HIS', '/day-len-his', Permissions.EmrSend],
       ['Báo cáo thống kê', '/bao-cao', Permissions.ReportsRead],
     ])
     // Khóa nhóm không phải trang: không sinh route, không trùng trang danh sách phiếu.

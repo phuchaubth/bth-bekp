@@ -241,4 +241,13 @@ public static class AuditActions
 
     /// <summary>Người ký đã được cảnh báo sai thứ tự thời gian, xác nhận chịu trách nhiệm rồi ký (quyết định 186).</summary>
     public const string SigningOrderAccepted = "SigningTimes.OrderAccepted";
+
+    /// <summary>PDF của phiếu đã được ghi vào bệnh án trên HIS (quyết định 196); chi tiết ghi số phiếu, mã đối chiếu, HIS nào, nơi lưu.</summary>
+    public const string EmrFormSent = "Emr.FormSent";
+
+    /// <summary>Mở lại đúng bản PDF đã gửi lên HIS để đối chiếu; chi tiết ghi số phiếu, mã đối chiếu.</summary>
+    public const string EmrPdfViewed = "Emr.PdfViewed";
+
+    /// <summary>HIS từ chối tài khoản khi nhân viên liên kết (sai tài khoản hoặc mật khẩu); không ghi tên đăng nhập HIS.</summary>
+    public const string HisAccountLinkRejected = "Emr.AccountLinkRejected";
 }

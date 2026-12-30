@@ -3,6 +3,7 @@ using Consent.Api.Infrastructure;
 using Consent.Application.ConsentForms;
 using Consent.Application.Kiosk;
 using Consent.Application.Chat;
+using Consent.Application.Emr;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Settings;
 using Consent.Application.SigningTimes;
@@ -27,6 +28,7 @@ public sealed class SettingsController(
     SigningTimeSettingsService signingTimeSettings,
     ExaminationAlertSettingsService examinationAlerts,
     NurseAssessmentAlertSettingsService nurseAlerts,
+    EmrSettingsService emrSettings,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
 {
@@ -146,6 +148,17 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateDictation(UpdateDictationSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await dictationSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196): máy chủ đang nối tới HIS nào, đang bật hay tắt. Mặc định tắt.</summary>
+    [HttpGet("emr")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<EmrSettingsDto> GetEmr(CancellationToken cancellationToken) => emrSettings.GetAsync(cancellationToken);
+
+    /// <summary>Bật/tắt đẩy PDF lên HIS, có hiệu lực ngay; máy chủ chưa cấu hình HIS thì không bật được (<c>422</c>).</summary>
+    [HttpPut("emr")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateEmr(UpdateEmrSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await emrSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Phiếu nhận định ngoại trú (quyết định 141): số tháng tuổi phân nhóm bệnh nhi và người lớn.</summary>
     [HttpGet("outpatient-assessments")]

@@ -98,6 +98,10 @@ public static class DependencyInjection
         services.AddScoped<SigningTimes.SigningOrderRules>();
         services.AddScoped<SigningTimes.ApprovedSigningTimes>();
         services.AddScoped<SigningTimes.SigningTimeService>();
+        services.AddScoped<Emr.EmrSettingsService>();
+        services.AddScoped<Emr.EmrPlaceService>();
+        services.AddScoped<Emr.HisAccountLinkService>();
+        services.AddScoped<Emr.EmrFilingService>();
         services.AddScoped<Chat.ChatNotifier>();
         services.AddScoped<SigningTimes.ISigningTimeChat, Chat.SigningTimeChat>();
         services.AddScoped<EquipmentSettingsService>();

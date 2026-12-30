@@ -21,6 +21,8 @@ export const Permissions = {
   ReportsRead: 'reports.read',
   ExportsRun: 'exports.run',
   ExportsSensitive: 'exports.sensitive',
+  /** Đẩy PDF phiếu đã ký lên HIS (quyết định 196). */
+  EmrSend: 'emr.send',
   /** Lập và gửi báo cáo điều dưỡng hằng ngày của khoa mình (quyết định 31). */
   NursingReportsSubmit: 'nursingreports.submit',
   /** Xem báo cáo điều dưỡng mọi khoa và bảng tổng hợp, in PDF, xuất Excel. */

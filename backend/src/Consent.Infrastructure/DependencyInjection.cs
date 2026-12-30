@@ -9,6 +9,8 @@ using Consent.Application.NursingReports;
 using Consent.Application.Personnel;
 using Consent.Application.QualityControl;
 using Consent.Application.SampleRegistrations;
+using Consent.Domain.Emr;
+using Consent.Infrastructure.Emr;
 using Consent.Infrastructure.Exports;
 using Consent.Infrastructure.His;
 using Consent.Infrastructure.Pdf;
@@ -159,6 +161,20 @@ public static class DependencyInjection
         // Danh mục khoa/phòng (quyết định 42): đã bật nguồn thì chỉ cập nhật từ HIS, không thêm/sửa/xóa trong phần mềm.
         services.AddSingleton<IDepartmentSource>(sp => PatientSourceFor<IDepartmentSource, ApiDepartmentSource, DatabaseDepartmentSource>(
             sp, new DisabledDepartmentSource()));
+
+        // Đẩy PDF phiếu đã ký lên HIS (quyết định 196): mặc định tắt; bật khi phòng CNTT đặt các biến EmrSend__* (tài khoản SQL riêng chỉ đọc
+        // bảng tra cứu và ghi thêm bảng đính kèm). Đặt thiếu, sai quy tắc hoặc sai môi trường thì không khởi động.
+        services.AddOptions<EmrSendOptions>()
+            .Bind(configuration.GetSection(EmrSendOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<EmrSendOptions>>(new EmrSendOptionsValidator(configuration["App:EnvironmentLabel"]));
+        services.TryAddSingleton(_ => EmrSendHttp.CreateDefault());
+        services.AddSingleton<IEmrGateway>(sp => sp.GetRequiredService<IOptions<EmrSendOptions>>().Value.Target switch
+        {
+            null => new DisabledEmrGateway(),
+            EmrTarget.Simulated => new SimulatedEmrGateway(),
+            _ => ActivatorUtilities.CreateInstance<EmrGateway>(sp),
+        });
         // Y lệnh điều trị để bác sĩ chọn làm hướng xử trí kết quả nguy cấp (quyết định 135).
         services.AddSingleton<ITreatmentOrderSource>(sp =>
             PatientSourceFor<ITreatmentOrderSource, ApiTreatmentOrderSource, DatabaseTreatmentOrderSource>(sp, new DisabledTreatmentOrderSource()));

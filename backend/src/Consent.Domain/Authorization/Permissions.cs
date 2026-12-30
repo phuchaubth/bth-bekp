@@ -59,6 +59,11 @@ public static class Permissions
     /// <summary>Xem, in phiếu sàng lọc và nhận định ban đầu ngoại trú của khoa mình (toàn viện khi có <see cref="ScopeAllDepartments"/>).</summary>
     public const string AssessmentsRead = "assessments.read";
 
+    /// <summary>
+    /// Đẩy PDF phiếu đã ký lên HIS (quyết định 196), trong các phiếu mình xem được; bệnh viện cấp cho vai trò cần dùng, mặc định chỉ ADMIN.
+    /// </summary>
+    public const string EmrSend = "emr.send";
+
     /// <summary>Đề xuất thời gian ký trên phiếu đang chờ mình ký (quyết định 176); bệnh viện cấp cho vai trò cần dùng, mặc định chỉ ADMIN.</summary>
     public const string SigningTimePropose = "signingtime.propose";
 
@@ -313,6 +318,7 @@ public static class PermissionCatalog
     private const string NursingGroup = "Báo cáo điều dưỡng";
     private const string AssessmentGroup = "Phiếu nhận định ban đầu ngoại trú";
     private const string SigningTimeGroup = "Thời gian ký";
+    private const string EmrGroup = "Đẩy PDF lên HIS";
     private const string ScopeGroup = "Phạm vi dữ liệu";
     private const string TestingGroup = "Kiểm thử";
     private const string QcGroup = "Nội kiểm đường huyết";
@@ -355,6 +361,7 @@ public static class PermissionCatalog
         new(Permissions.AssessmentsRecord, "Điều dưỡng: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
         new(Permissions.AssessmentsRecordDoctor, "Bác sĩ: lập, sửa, ký hoàn tất, mở lại phiếu nhận định ban đầu ngoại trú dành cho bác sĩ", AssessmentGroup),
         new(Permissions.AssessmentsRead, "Xem, in phiếu nhận định ban đầu ngoại trú", AssessmentGroup),
+        new(Permissions.EmrSend, "Đẩy PDF phiếu đã ký lên HIS (phiếu trong phạm vi mình xem được)", EmrGroup),
         new(Permissions.SigningTimePropose, "Đề xuất thời gian ký trên phiếu đang chờ mình ký", SigningTimeGroup),
         new(Permissions.SigningTimeApproveDepartment, "Trưởng khoa: duyệt thời gian ký trên phiếu của khoa/phòng mình", SigningTimeGroup),
         new(Permissions.SigningTimeApprovePlanning, "Phòng KHTH: duyệt thời gian ký trên phiếu của mọi khoa/phòng", SigningTimeGroup),

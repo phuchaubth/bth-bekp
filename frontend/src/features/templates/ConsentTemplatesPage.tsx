@@ -1,14 +1,16 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { CloudUploadOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, Input, Modal, Select, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { Alert, App, Button, Card, Flex, Form, Input, Modal, Select, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { consentTemplatesApi, templateKeys, useConsentTemplates, type ConsentTemplateListItem, type TemplateInput } from '../../api/consentTemplates'
+import { useFeatures } from '../../api/features'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { EMR_PLACES_PATH } from '../emr/emrAccess'
 import { signerRoleLabel, signerRoleOptions } from './signerRoles'
 
 /** Màn hình 11: mẫu phiếu và trạng thái phát hành. */
@@ -17,6 +19,7 @@ export function ConsentTemplatesPage() {
   const canManage = hasPermission(Permissions.TemplatesManage)
   const { data, isPending, isError, error } = useConsentTemplates(true)
   const [creating, setCreating] = useState(false)
+  const { emrFiling } = useFeatures()
 
   const columns: TableColumnsType<ConsentTemplateListItem> = [
     {
@@ -66,9 +69,16 @@ export function ConsentTemplatesPage() {
         title="Mẫu phiếu"
         extra={
           canManage && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-              Thêm mẫu phiếu
-            </Button>
+            <Flex gap={8} wrap>
+              {emrFiling && (
+                <Link to={EMR_PLACES_PATH}>
+                  <Button icon={<CloudUploadOutlined />}>Nơi lưu trên HIS</Button>
+                </Link>
+              )}
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+                Thêm mẫu phiếu
+              </Button>
+            </Flex>
           )
         }
       />

@@ -5,6 +5,7 @@ import { PageHeader } from '../../../components/PageHeader'
 import { AssessmentInheritanceCard, AssessmentLateCard, AssessmentSettingsCard } from './AssessmentSettingsCard'
 import { ChatSettingsCard } from './ChatSettingsCard'
 import { DictationSettingsCard } from './DictationSettingsCard'
+import { EmrSettingsCard } from './EmrSettingsCard'
 import { EncounterSettingsCard } from './EncounterSettingsCard'
 import { FestiveSettingsCard } from './FestiveSettingsCard'
 import { FormInheritanceCard } from './FormInheritanceCard'
@@ -106,6 +107,7 @@ export function SettingsPage() {
         <Col xs={24} xl={12}>
           <EncounterSettingsCard />
           <DictationSettingsCard />
+          <EmrSettingsCard />
           <ChatSettingsCard />
         </Col>
         <Col xs={24} xl={12}>

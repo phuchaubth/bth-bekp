@@ -1,0 +1,118 @@
+using Consent.Application.Abstractions;
+using Consent.Domain.Auditing;
+using Consent.Domain.Emr;
+using Consent.Domain.Identity;
+using Consent.Shared;
+
+namespace Consent.Application.Emr;
+
+/// <param name="Target">HIS đang nối tới; <c>null</c> khi máy chủ chưa cấu hình.</param>
+/// <param name="EmployeeName">Họ tên nhân viên HIS trả về; <c>null</c> khi chưa liên kết hoặc HIS không trả họ tên.</param>
+public sealed record HisAccountLinkDto(
+    EmrTarget? Target, bool Linked, string? EmployeeId, string? EmployeeName, DateTimeOffset? LinkedAtUtc);
+
+/// <summary>Tài khoản HIS của chính người dùng; mật khẩu chỉ dùng để HIS xác nhận lần này, không lưu.</summary>
+public sealed record LinkHisAccountRequest(string? Username, string? Password)
+{
+    public const int UsernameMaxLength = 100;
+    public const int PasswordMaxLength = 200;
+
+    /// <summary>Không in tên đăng nhập, mật khẩu khi ghi nhật ký hay báo lỗi.</summary>
+    public override string ToString() => nameof(LinkHisAccountRequest);
+}
+
+/// <summary>
+/// Nhân viên liên kết tài khoản HIS của mình một lần (quyết định 196) để PDF mình gửi lên HIS đứng đúng tên mình. HIS xác nhận tài khoản,
+/// mật khẩu; phần mềm chỉ giữ mã nhân viên và họ tên HIS trả về. Mỗi người chỉ xem, đổi, bỏ được liên kết của chính mình.
+/// </summary>
+public sealed class HisAccountLinkService(
+    IEmrGateway gateway,
+    IEmrRepository emr,
+    IAuditLogRepository auditLogs,
+    IRequestContext requestContext,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ICurrentUser currentUser)
+{
+    private static readonly Error Rejected = Error.ValidationField("password", "HIS báo sai tài khoản hoặc mật khẩu.");
+
+    private static readonly Error Unavailable = Error.BusinessRule(
+        "emr.his_unavailable", "Không xác thực được với HIS. Thử lại sau ít phút.");
+
+    private Guid UserId => currentUser.UserId ?? throw new InvalidOperationException("Chưa đăng nhập.");
+
+    public async Task<HisAccountLinkDto> GetAsync(CancellationToken cancellationToken) =>
+        ToDto(gateway.Target is { } target
+            ? await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false)
+            : null);
+
+    public async Task<Result<HisAccountLinkDto>> LinkAsync(LinkHisAccountRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (gateway.Target is not { } target)
+        {
+            return EmrSettingsService.NotConfigured;
+        }
+
+        var username = request.Username?.Trim();
+        if (string.IsNullOrEmpty(username) || username.Length > LinkHisAccountRequest.UsernameMaxLength)
+        {
+            return Error.ValidationField("username", "Nhập tài khoản HIS.");
+        }
+
+        if (string.IsNullOrEmpty(request.Password) || request.Password.Length > LinkHisAccountRequest.PasswordMaxLength)
+        {
+            return Error.ValidationField("password", "Nhập mật khẩu HIS.");
+        }
+
+        var login = await gateway.LoginAsync(username, request.Password, cancellationToken).ConfigureAwait(false);
+        if (login.Status == HisLoginStatus.Rejected)
+        {
+            // Không ghi tên đăng nhập: người dùng có thể gõ nhầm mật khẩu vào ô này.
+            Audit(AuditActions.HisAccountLinkRejected);
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Rejected;
+        }
+
+        if (login.Status != HisLoginStatus.Success || login.EmployeeId is null)
+        {
+            return Unavailable;
+        }
+
+        var link = await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false);
+        if (link is null)
+        {
+            link = HisAccountLink.Create(target, UserId, login.EmployeeId, login.EmployeeName, clock.UtcNow);
+            emr.Add(link);
+        }
+        else
+        {
+            link.Change(login.EmployeeId, login.EmployeeName, clock.UtcNow);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ToDto(link);
+    }
+
+    public async Task<HisAccountLinkDto> UnlinkAsync(CancellationToken cancellationToken)
+    {
+        if (gateway.Target is { } target
+            && await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false) is { } link)
+        {
+            emr.Remove(link);
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ToDto(null);
+    }
+
+    private void Audit(string action) => auditLogs.Add(AuditLog.Create(
+        clock.UtcNow,
+        action,
+        new AuditActor(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId),
+        nameof(User),
+        UserId.ToString()));
+
+    private HisAccountLinkDto ToDto(HisAccountLink? link) =>
+        new(gateway.Target, link is not null, link?.EmployeeId, link?.EmployeeName, link?.LinkedAtUtc);
+}

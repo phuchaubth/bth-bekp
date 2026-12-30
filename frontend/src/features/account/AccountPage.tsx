@@ -1,19 +1,26 @@
-import { Card, Col, Descriptions, Row, Space, Tag, Typography } from 'antd'
+import { Alert, Card, Col, Descriptions, Row, Space, Tag, Typography } from 'antd'
 import { accountDepartments } from '../../api/auth'
+import { useHisAccountLink } from '../../api/emr'
+import { useFeatures } from '../../api/features'
 import { useSampleContext } from '../../api/sampleRegistrations'
 import { useAuth } from '../../auth/authContext'
-import { isSampleUnitAccount } from '../../auth/permissions'
+import { isSampleUnitAccount, Permissions } from '../../auth/permissions'
+import { errorMessage } from '../../utils/formErrors'
+import { HisAccountLinkStatus } from '../emr/HisAccountLinkStatus'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { AvatarCard } from './AvatarCard'
 import { PushSettings } from './PushSettings'
 import { SignatureSpecimenCard } from './SignatureSpecimen'
 
 export function AccountPage() {
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
   // Tài khoản đơn vị gửi mẫu (quyết định 118) là người ngoài bệnh viện: không thuộc khoa/phòng, không ký phiếu, không nhận thông báo
   // của bệnh viện; trang này chỉ có thông tin tài khoản và đổi mật khẩu.
   const isSampleUnit = isSampleUnitAccount(user?.permissions)
   const sampleUnit = useSampleContext(isSampleUnit).data?.unit
+  // Tài khoản HIS để đẩy PDF lên HIS (quyết định 196): chỉ người có quyền, khi máy chủ đã nối HIS.
+  const usesHisAccount = Boolean(useFeatures().emrFiling) && hasPermission(Permissions.EmrSend)
+  const hisAccount = useHisAccountLink(usesHisAccount)
   if (!user) {
     return null
   }
@@ -73,6 +80,14 @@ export function AccountPage() {
               </Card>
             </Col>
           </>
+        )}
+        {usesHisAccount && (
+          <Col xs={24} lg={12}>
+            <Card title="Tài khoản HIS" loading={hisAccount.isPending}>
+              {hisAccount.isError && <Alert type="error" showIcon title={errorMessage(hisAccount.error)} />}
+              {hisAccount.data && <HisAccountLinkStatus account={hisAccount.data} />}
+            </Card>
+          </Col>
         )}
         <Col xs={24} lg={12}>
           <Card title="Đổi mật khẩu">

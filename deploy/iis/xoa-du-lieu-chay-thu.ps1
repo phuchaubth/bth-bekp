@@ -86,6 +86,7 @@ $TenBang = [ordered]@{
     SigningTimeRequests         = 'Đề xuất thời gian ký'
     ExaminationAlerts           = 'Lượt đã báo bác sĩ chưa lập phiếu nhận định'
     NurseAssessmentAlerts       = 'Lượt, phiếu đã nhắc điều dưỡng về phiếu nhận định'
+    EmrSubmissions              = 'Lần đẩy PDF phiếu lên HIS (bản trên HIS giữ nguyên)'
 }
 
 function Write-Buoc([string]$noiDung) {

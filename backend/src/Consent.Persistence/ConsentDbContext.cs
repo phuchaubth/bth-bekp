@@ -8,6 +8,7 @@ using Consent.Domain.ConsentTemplates;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
 using Consent.Domain.Documents;
+using Consent.Domain.Emr;
 using Consent.Domain.Equipment;
 using Consent.Domain.Exports;
 using Consent.Domain.Identity;
@@ -292,6 +293,15 @@ public sealed class ConsentDbContext(DbContextOptions<ConsentDbContext> options,
     public DbSet<BonusSheet> BonusSheets => Set<BonusSheet>();
 
     public DbSet<BonusRow> BonusSheetRows => Set<BonusRow>();
+
+    /// <summary>Nơi lưu PDF trên HIS theo mẫu phiếu (quyết định 196).</summary>
+    public DbSet<EmrFilingPlace> EmrFilingPlaces => Set<EmrFilingPlace>();
+
+    /// <summary>Liên kết tài khoản với nhân viên trên HIS (quyết định 196); không có mật khẩu.</summary>
+    public DbSet<HisAccountLink> HisAccountLinks => Set<HisAccountLink>();
+
+    /// <summary>Các lần gửi PDF lên HIS (quyết định 196).</summary>
+    public DbSet<EmrSubmission> EmrSubmissions => Set<EmrSubmission>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

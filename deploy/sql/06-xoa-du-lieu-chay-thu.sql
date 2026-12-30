@@ -8,8 +8,8 @@
 --      (quyết định 114; file đã xuất trên máy người dùng không bị xóa); hồ sơ người bệnh và người đại diện (trừ khi
 --      @GiuNguoiBenh = 1); báo cáo điều dưỡng của khoa; số liệu HIS của báo cáo điều dưỡng (toàn viện và theo khoa);
 --      phiếu nhận định ban đầu ngoại trú; đề xuất thời gian ký;
---      lượt đã báo bác sĩ chưa lập phiếu nhận định.
--- GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, cấu hình hệ thống (logo, khung chữ ký, kiosk), khoa báo cáo và số giường,
+--      lượt đã báo bác sĩ chưa lập phiếu nhận định; lần đẩy PDF phiếu lên HIS (file đã nằm trên HIS không bị xóa).
+-- GIỮ: người dùng, vai trò, khoa/phòng, mẫu phiếu, nơi lưu trên HIS, liên kết tài khoản HIS, cấu hình hệ thống (logo, khung chữ ký, kiosk), khoa báo cáo và số giường,
 --      ủy quyền báo cáo, phân công kiểm thử, thông báo hệ thống, tin nhắn trao đổi nội bộ, lịch sử xuất dữ liệu, nhật ký hệ thống (chỉ ghi thêm: thêm một dòng
 --      Maintenance.TrialDataPurged ghi người chạy và số dòng đã xóa).
 --
@@ -64,6 +64,7 @@ BEGIN
     SELECT @Khoa = COUNT(*) FROM dbo.SigningTimeRequests WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.ExaminationAlerts WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.NurseAssessmentAlerts WITH (TABLOCKX, HOLDLOCK);
+    SELECT @Khoa = COUNT(*) FROM dbo.EmrSubmissions WITH (TABLOCKX, HOLDLOCK);
 END;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
@@ -132,9 +133,19 @@ SELECT 13, N'NurseAssessmentAlerts', COUNT(*),
        CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
 FROM dbo.NurseAssessmentAlerts;
 
+-- Lần đẩy PDF lên HIS (quyết định 196) đi theo phiếu; bản đã ghi trên HIS không đụng tới.
+INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
+SELECT 14, N'EmrSubmissions', COUNT(*),
+       CAST(MIN(SWITCHOFFSET(StartedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(StartedAtUtc, '+07:00')) AS date)
+FROM dbo.EmrSubmissions;
+
 SELECT Bang, SoDong, TuNgay, DenNgay FROM @Dem ORDER BY ThuTu;
 
-SELECT SignedPdfKey FROM dbo.ConsentForms WHERE SignedPdfKey IS NOT NULL ORDER BY SignedPdfKey;
+-- PDF phiếu nhận định chỉ được lưu khi đã đẩy lên HIS; phiếu đồng thuận đẩy lên HIS dùng chung file PDF đã ký (UNION bỏ trùng).
+SELECT SignedPdfKey FROM dbo.ConsentForms WHERE SignedPdfKey IS NOT NULL
+UNION
+SELECT PdfKey FROM dbo.EmrSubmissions WHERE PdfKey IS NOT NULL
+ORDER BY SignedPdfKey;
 
 IF @ThucHien = 1
 BEGIN
@@ -152,6 +163,7 @@ BEGIN
     DELETE FROM dbo.SigningTimeRequests;
     DELETE FROM dbo.ExaminationAlerts;
     DELETE FROM dbo.NurseAssessmentAlerts;
+    DELETE FROM dbo.EmrSubmissions;
 
     IF @GiuNguoiBenh = 0
     BEGIN

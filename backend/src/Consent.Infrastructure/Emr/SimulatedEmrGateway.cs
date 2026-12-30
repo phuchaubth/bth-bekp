@@ -1,0 +1,54 @@
+using System.Collections.Concurrent;
+using Consent.Application.Abstractions;
+using Consent.Domain.Emr;
+
+namespace Consent.Infrastructure.Emr;
+
+/// <summary>
+/// HIS giả lập để xem thử màn hình trước khi có HIS thử nghiệm (quyết định 196): danh mục mẫu, tài khoản nào cũng nhận, không gửi gì ra
+/// ngoài và quên hết khi khởi động lại. Gõ mật khẩu <see cref="WrongPassword"/> để xem câu báo sai mật khẩu.
+/// </summary>
+internal sealed class SimulatedEmrGateway : IEmrGateway
+{
+    public const string WrongPassword = "sai";
+
+    private static readonly EmrCatalog Catalog = new(
+        true,
+        [
+            new("1", "GL-DK", "Phiếu đăng ký khám bệnh (giả lập)"),
+            new("2", "GL-ND", "Phiếu nhận định ban đầu (giả lập)"),
+            new("3", "GL-KH", "Giấy tờ khác (giả lập)"),
+        ],
+        [
+            new("10", "Hồ sơ ngoại trú (giả lập)", "NT"),
+            new("11", "Hồ sơ ngoại trú / Phiếu khám (giả lập)", "PK"),
+        ]);
+
+    private readonly ConcurrentDictionary<string, byte> _attached = new(StringComparer.OrdinalIgnoreCase);
+
+    public EmrTarget? Target => EmrTarget.Simulated;
+
+    public Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken) => Task.FromResult(Catalog);
+
+    public Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken) =>
+        Task.FromResult(password == WrongPassword
+            ? HisLoginResult.Of(HisLoginStatus.Rejected)
+            : new HisLoginResult(HisLoginStatus.Success, "GIALAP", "Nhân viên HIS (giả lập)"));
+
+    public Task<EmrRecordResult> FindRecordAsync(
+        string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken) =>
+        Task.FromResult(new EmrRecordResult(EmrRecordStatus.Found, "1", "1"));
+
+    public Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
+        Task.FromResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
+
+    public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
+        Task.FromResult(new EmrUploadResult(EmrUploadStatus.Uploaded, "gia-lap/" + fileName));
+
+    public Task<EmrWriteResult> AttachAsync(EmrAttachment attachment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(attachment);
+        _attached[attachment.AttachmentId] = 0;
+        return Task.FromResult(new EmrWriteResult(EmrWriteStatus.Written));
+    }
+}

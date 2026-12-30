@@ -1,0 +1,148 @@
+using Consent.Domain.Emr;
+
+namespace Consent.Application.Abstractions;
+
+/// <summary>
+/// Đẩy PDF phiếu đã ký vào bệnh án trên HIS theo cách công cụ ghi file của HIS làm (quyết định 196): xác thực tài khoản HIS của nhân
+/// viên, tra lượt tiếp nhận, tải tệp lên dịch vụ lưu tệp, ghi bản đính kèm vào CSDL HIS. Địa chỉ dịch vụ, chuỗi kết nối và các câu SQL
+/// (tên bảng, cột, giá trị cố định của HIS) nằm trong cấu hình máy chủ do phòng CNTT bệnh viện viết, không nằm trong mã nguồn. Mật khẩu
+/// HIS chỉ dùng cho lần xác thực, không lưu, không ghi nhật ký.
+/// </summary>
+public interface IEmrGateway
+{
+    /// <summary>HIS máy chủ đang nối tới; <c>null</c> khi chưa cấu hình.</summary>
+    EmrTarget? Target { get; }
+
+    /// <summary>Danh mục loại tài liệu và cây thư mục bệnh án (hồ sơ ngoại trú) của HIS.</summary>
+    Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken);
+
+    Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tra lượt tiếp nhận ngoại trú theo số tiếp nhận và mã y tế (lấy ID người bệnh, ID tiếp nhận trên HIS), kèm số bản đính kèm cùng loại
+    /// tài liệu HIS đã có ở lượt đó.
+    /// </summary>
+    Task<EmrRecordResult> FindRecordAsync(string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken);
+
+    /// <summary>HIS đã có bản đính kèm mang mã <paramref name="attachmentId"/> chưa.</summary>
+    Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken);
+
+    /// <summary>Tải tệp lên dịch vụ lưu tệp của HIS, nhận về đường dẫn tệp.</summary>
+    Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken);
+
+    /// <summary>Ghi bản đính kèm vào CSDL HIS và kiểm tra lại bằng mã đính kèm trong cùng một giao dịch.</summary>
+    Task<EmrWriteResult> AttachAsync(EmrAttachment attachment, CancellationToken cancellationToken);
+}
+
+/// <summary>Một loại tài liệu bệnh án của HIS.</summary>
+public sealed record EmrDocumentType(string Id, string Code, string Name);
+
+/// <summary>Một thư mục trên cây bệnh án của HIS.</summary>
+public sealed record EmrFolder(string Id, string Name, string? GroupName);
+
+/// <param name="Available">Lấy được danh mục; <c>false</c>: HIS không trả lời hoặc câu truy vấn lỗi.</param>
+public sealed record EmrCatalog(bool Available, IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders)
+{
+    public static EmrCatalog Unavailable { get; } = new(false, [], []);
+}
+
+public enum HisLoginStatus
+{
+    Success,
+
+    /// <summary>HIS từ chối: sai tài khoản hoặc mật khẩu, tài khoản bị khóa.</summary>
+    Rejected,
+
+    /// <summary>Không gọi được HIS (mạng, quá thời gian, phản hồi lạ).</summary>
+    Unavailable,
+}
+
+/// <summary>Kết quả xác thực: mã nhân viên trên HIS (ghi vào người tạo bản đính kèm) và họ tên.</summary>
+public sealed record HisLoginResult(HisLoginStatus Status, string? EmployeeId, string? EmployeeName)
+{
+    public static HisLoginResult Of(HisLoginStatus status) => new(status, null, null);
+}
+
+public enum EmrRecordStatus
+{
+    Found,
+    NotFound,
+
+    /// <summary>Nhiều lượt tiếp nhận khác nhau cùng khớp: không tự chọn.</summary>
+    Ambiguous,
+    Unavailable,
+}
+
+/// <summary>ID người bệnh và ID tiếp nhận trên HIS (giữ dạng chữ như HIS trả về).</summary>
+/// <param name="ExistingDocuments">Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này (0 khi câu tra cứu không trả cột này).</param>
+public sealed record EmrRecordResult(EmrRecordStatus Status, string? PatientId, string? EncounterId, int ExistingDocuments = 0)
+{
+    public static EmrRecordResult Of(EmrRecordStatus status) => new(status, null, null);
+}
+
+public enum EmrCheckStatus
+{
+    Attached,
+    NotAttached,
+    Unavailable,
+}
+
+public enum EmrUploadStatus
+{
+    Uploaded,
+
+    /// <summary>Dịch vụ lưu tệp từ chối tệp này.</summary>
+    Failed,
+
+    /// <summary>Không gọi được dịch vụ lưu tệp (mạng, quá thời gian, lỗi máy chủ, phản hồi không dùng được).</summary>
+    Unavailable,
+}
+
+public sealed record EmrUploadResult(EmrUploadStatus Status, string? FilePath)
+{
+    public static EmrUploadResult Of(EmrUploadStatus status) => new(status, null);
+}
+
+public enum EmrWriteStatus
+{
+    Written,
+
+    /// <summary>Câu ghi chạy lỗi, không ghi đúng một dòng, hoặc câu kiểm tra không thấy bản vừa ghi (đã hoàn tác).</summary>
+    Failed,
+
+    /// <summary>Không kết nối được CSDL HIS.</summary>
+    Unavailable,
+}
+
+/// <param name="Detail">Lý do ngắn khi ghi lỗi (mã lỗi SQL, không có nội dung lỗi vì có thể chứa giá trị tham số).</param>
+public sealed record EmrWriteResult(EmrWriteStatus Status, string? Detail = null);
+
+/// <summary>
+/// Giá trị ghi vào bản đính kèm, truyền vào câu ghi cấu hình được dưới dạng tham số đặt tên (mọi giá trị đều là chuỗi, như công cụ
+/// ghi file của HIS).
+/// </summary>
+/// <param name="AttachmentId">Mã bản đính kèm (UUID v4).</param>
+/// <param name="FileName">Tên tệp có đuôi (tên gốc, tên gửi lên dịch vụ lưu tệp).</param>
+/// <param name="FileTitle">Tên tệp bỏ đuôi.</param>
+/// <param name="FileType">Đuôi tệp có dấu chấm (<c>.pdf</c>).</param>
+/// <param name="FilePath">Đường dẫn dịch vụ lưu tệp trả về.</param>
+/// <param name="ParentKey">Khóa cha của bản đính kèm: số tiếp nhận + ID thư mục + nhóm của thư mục + mã loại tài liệu.</param>
+public sealed record EmrAttachment(
+    string AttachmentId,
+    string DocumentTypeId,
+    string DocumentTypeCode,
+    string DocumentTypeName,
+    string FolderId,
+    string? FolderGroupName,
+    string PatientId,
+    string EncounterId,
+    string EncounterNo,
+    string PatientCode,
+    string FileName,
+    string FileTitle,
+    string FileType,
+    string FilePath,
+    string EmployeeId,
+    string ParentKey,
+    string FormNo,
+    string TemplateName);

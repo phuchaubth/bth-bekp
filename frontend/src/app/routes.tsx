@@ -45,6 +45,8 @@ import {
   DisposalDetailPage,
   DisposalReportPage,
   DisposalsPage,
+  EmrFilingPage,
+  EmrPlacesPage,
   EquipmentCatalogPage,
   EquipmentDashboardPage,
   HelpPage,
@@ -133,6 +135,7 @@ import {
   ASSESSMENT_PERMISSIONS,
   ASSESSMENT_RECORD_PERMISSIONS,
 } from '../features/assessments/assessmentAccess'
+import { EMR_FILING_PATH, EMR_PLACES_PATH } from '../features/emr/emrAccess'
 import { SIGNING_TIME_PATH } from '../features/signingTimes/signingTimeAccess'
 import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_RECEIVE_PATH, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
@@ -143,6 +146,7 @@ const implementedPages: Record<string, ReactNode> = {
   '/nguoi-benh': <PatientsPage />,
   '/xuat-du-lieu': <ExportsPage />,
   '/xuat-pdf': <PdfExportPage />,
+  [EMR_FILING_PATH]: <EmrFilingPage />,
   '/bao-cao': <ReportsPage />,
   [ASSESSMENT_LIST_PATH]: <AssessmentsPage />,
   [SIGNING_TIME_PATH]: <SigningTimeApprovalsPage />,
@@ -484,6 +488,17 @@ const pageRoutes: RouteObject[] = [
           <RequirePermission permission={SAMPLE_PERMISSIONS}>
             <Lazy>
               <SampleRegistrationDetailPage />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Đứng trước 'mau-phieu/:id' cho dễ đọc; React Router luôn chọn đường dẫn cố định trước tham số.
+      {
+        path: EMR_PLACES_PATH.slice(1),
+        element: (
+          <RequirePermission permission={Permissions.TemplatesManage}>
+            <Lazy>
+              <EmrPlacesPage />
             </Lazy>
           </RequirePermission>
         ),

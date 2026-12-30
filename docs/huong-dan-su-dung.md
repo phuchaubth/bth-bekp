@@ -217,6 +217,8 @@ Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản c�
 - **Thông báo trên điện thoại**: bật thông báo có chuông, chọn loại nhận (mục 1.9).
 - **Đổi mật khẩu**: đổi mật khẩu như mục 1.2.
 
+Tài khoản có quyền đẩy PDF lên HIS có thêm phần **Tài khoản HIS** để liên kết, đổi hoặc bỏ liên kết (mục 6.5).
+
 ![Trang Tài khoản của tôi](huong-dan-su-dung/07-tai-khoan-cua-toi.png)
 
 *Hình 1.7. Trang **Tài khoản của tôi**. Phần **Chữ ký mẫu** ở bên phải.*
@@ -1334,6 +1336,17 @@ Từ lúc này, phiếu mới dùng phiên bản vừa phát hành. Phiên bản
 
 **Thêm mẫu phiếu**: bấm **Thêm mẫu phiếu**, nhập **Mã mẫu** (in ở góc phiếu), **Tên mẫu**, chọn **Vai trò xác nhận phía bệnh viện**, bấm **Tạo**. Phần mềm tạo phiên bản nháp 1. Soạn nội dung (mục 5.4), cấu hình ký (mục 5.5) rồi phát hành.
 
+### 5.8. Nơi lưu trên HIS
+
+Khi bệnh viện dùng chức năng đẩy PDF lên HIS (mục 6.5), mỗi mẫu phiếu cần chọn PDF nằm ở đâu trong bệnh án trên HIS. Chưa chọn thì phiếu của mẫu đó chưa gửi được.
+
+1. Vào **Mẫu phiếu**, bấm **Nơi lưu trên HIS**. Không thấy nút là máy chủ chưa cấu hình nối HIS.
+2. Ở dòng của mẫu phiếu, bấm **Chọn nơi lưu** (đã chọn thì nút là **Đổi**).
+3. Chọn **Loại tài liệu** và **Thư mục**. Hai danh sách đọc thẳng từ HIS, gõ để tìm nhanh.
+4. Bấm **Lưu**.
+
+Đổi nơi lưu chỉ áp dụng cho phiếu gửi sau đó. File đã lên HIS nằm nguyên chỗ cũ.
+
 ---
 
 <a id="bao-cao"></a>
@@ -1444,6 +1457,40 @@ Lưu ý:
 | `{GioHoanTat}` | Giờ hoàn tất (giờ phút giây, giờ Việt Nam) | 093015 |
 
 Không ghi đuôi `.pdf` (phần mềm tự thêm) và không dùng các ký tự `\ / : * ? " < > |` trong quy tắc. Giá trị của phiếu có các ký tự này (ví dụ số tiếp nhận có dấu `/`) thì ký tự đó được thay bằng `_`. Quy tắc dài tối đa 150 ký tự.
+
+### 6.5. Đẩy PDF lên HIS
+
+Gửi PDF phiếu đã ký vào bệnh án của đúng lượt tiếp nhận trên HIS, không phải in hay tải lên bằng tay. Dùng cho **phiếu đăng ký khám bệnh** và **phiếu nhận định ban đầu** (điều dưỡng, bác sĩ). Cần quyền *Đẩy PDF phiếu đã ký lên HIS* và quản trị đã bật chức năng (mục 8.5).
+
+**Làm một lần: liên kết tài khoản HIS.**
+
+1. Vào **Ngoại trú** → **Đẩy lên HIS**, bấm **Liên kết tài khoản HIS** (hoặc ở trang **Tài khoản của tôi**).
+2. Nhập tài khoản, mật khẩu HIS của chính bạn, bấm **Liên kết**. HIS kiểm tra tài khoản. Phần mềm chỉ giữ mã và tên nhân viên, **không lưu mật khẩu**.
+
+File bạn gửi sẽ đứng tên bạn trên HIS.
+
+**Gửi phiếu.**
+
+1. Vào **Ngoại trú** → **Đẩy lên HIS**. Trang hiện phiếu ký xong hôm nay; đổi ngày, loại phiếu hoặc khoa ở phía trên.
+2. Ở mục **Chưa gửi**, chọn các phiếu rồi bấm **Gửi … phiếu lên HIS**, bấm **Gửi**.
+3. Xem kết quả từng phiếu. **Đã lên HIS** là xong.
+
+![Trang Đẩy PDF lên HIS](huong-dan-su-dung/day-len-his.png)
+
+*Hình 6.4. Trang **Đẩy PDF lên HIS** nối HIS giả lập (dữ liệu giả lập).*
+
+| Trạng thái | Nghĩa là | Cần làm |
+|---|---|---|
+| **Chưa gửi** | Đủ điều kiện, chưa lên HIS | Chọn và gửi |
+| **Chưa đủ điều kiện** | Còn thiếu lượt tiếp nhận, mã y tế hoặc nơi lưu của mẫu phiếu; dòng nhỏ ghi rõ thiếu gì | Bổ sung rồi bấm **Tải lại** |
+| **Gửi lỗi** | HIS không nhận; dòng nhỏ ghi lý do | Gửi lại. Vẫn lỗi thì báo phòng CNTT |
+| **Đã lên HIS** | HIS đã có file | Bấm **Xem PDF đã gửi** để xem đúng bản đã gửi |
+
+- Mỗi phiếu chỉ lên HIS **một lần**. Bấm gửi lại không sinh file trùng.
+- Báo **Chờ bạn xác nhận**: lượt tiếp nhận đã có file cùng loại trên HIS. Mở HIS xem file đó trước, vẫn cần thêm thì bấm **Vẫn gửi**.
+- Phiếu nhận định **mở lại rồi ký lại** là bản mới, phải gửi lại. Bản cũ vẫn nằm trên HIS, trang nhắc để người quản lý HIS gỡ.
+- Phần mềm **không gỡ được** file đã lên HIS. Gửi nhầm thì báo người quản lý HIS.
+- Dải chữ đầu trang cho biết đang nối HIS **giả lập**, **thử nghiệm** hay **đang chạy**.
 
 ---
 
@@ -1700,6 +1747,8 @@ Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** ch
 ![Cấu hình lượt tiếp nhận và kế thừa phiếu](huong-dan-su-dung/98-cau-hinh-luot-tiep-nhan-ke-thua.png)
 
 *Hình 8.9. Công tắc gắn lượt tiếp nhận đang bật; kế thừa phiếu lần trước 30 ngày.*
+
+**Đẩy PDF phiếu đã ký lên HIS** (quyết định 196). Công tắc **Cho đẩy PDF lên HIS**, mặc định tắt. Chỉ bật được khi phòng CNTT đã cấu hình máy chủ; dòng dưới công tắc cho biết đang nối HIS nào. Trước khi bật: chọn nơi lưu cho từng mẫu phiếu (mục 5.8) và cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho người gửi (mục 8.3). Tắt thì không ai gửi được nữa, các file đã lên HIS giữ nguyên.
 
 **Truy cập từ ngoài bệnh viện.** Giới hạn nhân viên chỉ dùng phần mềm trong mạng của bệnh viện: xem mục 8.8.
 

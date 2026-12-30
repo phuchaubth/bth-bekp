@@ -88,7 +88,7 @@ Mức ưu tiên: **M** = bắt buộc giai đoạn 1, **S** = nên có. Cột Sp
 |---|---|---|---|
 | FR-HIS-01 | Sau khi quét CCCD, tra cứu HIS để lấy mã người bệnh, đợt khám/tiếp nhận, đối tượng BHYT/dịch vụ, số thẻ BHYT, khoa/phòng khám | M | 2 (giả lập), khi có tài liệu API (thật) |
 | FR-HIS-02 | HIS lỗi/quá thời gian: vẫn nhập tay được, phiếu được đánh dấu "chưa đối chiếu HIS" | M | 2 |
-| FR-HIS-03 | Giai đoạn 1 chỉ đọc từ HIS, không ghi ngược | M | — |
+| FR-HIS-03 | Giai đoạn 1 chỉ đọc từ HIS, không ghi ngược. Ngoại lệ đã duyệt: thêm PDF phiếu đã ký vào bệnh án (quyết định 196) | M | — |
 
 ### 3.4. Mẫu phiếu (TPL)
 

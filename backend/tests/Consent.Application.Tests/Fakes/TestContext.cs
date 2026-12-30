@@ -946,6 +946,37 @@ internal sealed class AppTestContext
         Clock,
         CurrentUser);
 
+    /// <summary>HIS giả lập nhận PDF phiếu đã ký (quyết định 196).</summary>
+    public FakeEmrGateway Emr { get; } = new();
+
+    public Consent.Application.Emr.EmrSettingsService CreateEmrSettingsService() =>
+        new(new InMemorySystemSettingRepository(Store), Emr, Store, Clock);
+
+    public Consent.Application.Emr.EmrPlaceService CreateEmrPlaceService() =>
+        new(Emr, new InMemoryConsentTemplateRepository(Store), new InMemoryEmrRepository(Store), Store, Clock);
+
+    public Consent.Application.Emr.HisAccountLinkService CreateHisAccountLinkService() => new(
+        Emr, new InMemoryEmrRepository(Store), new InMemoryAuditLogRepository(Store), new FakeRequestContext(), Store, Clock, CurrentUser);
+
+    public Consent.Application.Emr.EmrFilingService CreateEmrFilingService() => new(
+        CreateConsentFormService(),
+        CreateConsentEncounterService(),
+        CreateOutpatientAssessmentService(),
+        new InMemoryPdfExportRepository(Store),
+        new InMemoryOutpatientAssessmentRepository(Store),
+        new InMemoryPatientRepository(Store),
+        new InMemoryUserRepository(Store),
+        new InMemoryConsentTemplateRepository(Store),
+        Documents,
+        Pdf,
+        Emr,
+        new InMemoryEmrRepository(Store),
+        CreateEmrSettingsService(),
+        CreateHisAccountLinkService(),
+        Store,
+        Clock,
+        CurrentUser);
+
     public AssessmentPdfExportService CreateAssessmentPdfExportService() => new(
         CreatePdfExportService(),
         CreateOutpatientAssessmentService(),

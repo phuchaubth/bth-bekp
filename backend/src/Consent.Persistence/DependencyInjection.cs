@@ -1,4 +1,5 @@
 using Consent.Application.Abstractions;
+using Consent.Application.Emr;
 using Consent.Application.CriticalResults;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.SampleRegistrations;
@@ -97,6 +98,7 @@ public static class DependencyInjection
         services.AddScoped<ILeaveNumberGenerator, LeaveNumberGenerator>();
         services.AddScoped<IDisposalRepository, DisposalRepository>();
         services.AddScoped<IDisposalNumberGenerator, DisposalNumberGenerator>();
+        services.AddScoped<IEmrRepository, EmrRepository>();
 
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DatabaseSeeder>();

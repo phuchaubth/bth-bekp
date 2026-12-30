@@ -28,6 +28,11 @@ public sealed class RateLimitingOptions
     /// <summary>Số tin nhắn Chat nội bộ tối đa của mỗi người dùng trong một cửa sổ thời gian (quyết định 145).</summary>
     public int ChatPermitLimit { get; set; } = 60;
 
+    /// <summary>
+    /// Số lần mỗi người dùng thử liên kết tài khoản HIS trong một cửa sổ thời gian (quyết định 196): không dùng phần mềm để dò mật khẩu HIS.
+    /// </summary>
+    public int HisLinkPermitLimit { get; set; } = 5;
+
     public int WindowSeconds { get; set; } = 60;
 }
 
@@ -38,6 +43,7 @@ internal static class RateLimitPolicies
     public const string Export = "export";
     public const string RemoteSigning = "remote-signing";
     public const string Chat = "chat";
+    public const string HisLink = "his-link";
 
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -51,6 +57,7 @@ internal static class RateLimitPolicies
             limiter.AddPolicy(Refresh, context => FixedWindowByIp(context, options.RefreshPermitLimit, window));
             limiter.AddPolicy(Export, context => FixedWindowByUser(context, options.ExportPermitLimit, window));
             limiter.AddPolicy(Chat, context => FixedWindowByUser(context, options.ChatPermitLimit, window));
+            limiter.AddPolicy(HisLink, context => FixedWindowByUser(context, options.HisLinkPermitLimit, window));
             limiter.AddPolicy(RemoteSigning, context => FixedWindowByIp(context, options.RemoteSigningPermitLimit, window));
             limiter.OnRejected = async (rejected, cancellationToken) =>
             {

@@ -37,6 +37,8 @@ export const RemoteSigningPage = lazy(() =>
 )
 export const KioskPage = lazy(() => import('../features/kiosk/KioskPage').then((m) => ({ default: m.KioskPage })))
 export const ExportsPage = lazy(() => import('../features/exports/ExportsPage').then((m) => ({ default: m.ExportsPage })))
+export const EmrFilingPage = lazy(() => import('../features/emr/EmrFilingPage').then((m) => ({ default: m.EmrFilingPage })))
+export const EmrPlacesPage = lazy(() => import('../features/emr/EmrPlacesPage').then((m) => ({ default: m.EmrPlacesPage })))
 export const PdfExportPage = lazy(() => import('../features/exports/PdfExportPage').then((m) => ({ default: m.PdfExportPage })))
 export const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 export const SampleRegistrationsPage = lazy(() =>

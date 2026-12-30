@@ -82,7 +82,7 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
     private async Task<string> PatientIdAsync(string token) =>
         (await OkAsync(HttpMethod.Get, "/api/v1/patients?keyword=001085000001", token)).GetProperty("items")[0].GetProperty("id").GetString()!;
 
-    private static object Complete(string weight = "55") => new
+    internal static object Complete(string weight = "55") => new
     {
         fallUnsteady = "no",
         fallHistory = "no",

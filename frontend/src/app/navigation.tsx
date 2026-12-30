@@ -14,6 +14,7 @@ import {
   ToolOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
+import type { Features } from '../api/features'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
 import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../features/assessments/assessmentAccess'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
@@ -24,6 +25,7 @@ import {
   SAMPLE_RECEIVE_PATH,
   SAMPLE_UNITS_PATH,
 } from '../features/samples/sampleAccess'
+import { EMR_FILING_PATH } from '../features/emr/emrAccess'
 import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../features/signingTimes/signingTimeAccess'
 
 export interface NavItem {
@@ -37,6 +39,8 @@ export interface NavItem {
   sprint?: number
   /** Quyền cần có để thấy mục menu và mở trang; danh sách là cần một trong các quyền. */
   permission?: string | readonly string[]
+  /** Chỉ hiện khi máy chủ đã cấu hình tính năng này (`/features`). */
+  feature?: 'emrFiling'
   children?: NavItem[]
 }
 
@@ -92,6 +96,8 @@ export const navItems: NavItem[] = [
       { path: '/xuat-du-lieu', label: 'Xuất dữ liệu', permission: Permissions.ExportsRun },
       // Quyết định 113: xuất PDF phiếu đã ký ra thư mục, tên file theo quy tắc cấu hình (thay gửi EMR).
       { path: '/xuat-pdf', label: 'Xuất PDF', permission: Permissions.ExportsRun },
+      // Quyết định 196: đẩy PDF phiếu đã ký vào bệnh án của lượt tiếp nhận trên HIS.
+      { path: EMR_FILING_PATH, label: 'Đẩy lên HIS', permission: Permissions.EmrSend, feature: 'emrFiling' },
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
     ],
   },
@@ -291,16 +297,23 @@ export const navItems: NavItem[] = [
   { path: '/ho-tro', label: 'Hỗ trợ', section: 'system', icon: <QuestionCircleOutlined /> },
 ]
 
-/** Lọc menu theo quyền; bỏ nhóm không còn mục con nào. */
-export function filterNavItems(items: NavItem[], hasPermission: (permission: string) => boolean): NavItem[] {
+/** Lọc menu theo quyền và tính năng máy chủ đã cấu hình; bỏ nhóm không còn mục con nào. */
+export function filterNavItems(
+  items: NavItem[],
+  hasPermission: (permission: string) => boolean,
+  features: Pick<Features, 'emrFiling'> = {},
+): NavItem[] {
   return items.flatMap((item) => {
+    if (item.feature && !features[item.feature]) {
+      return []
+    }
     if (item.permission && !hasAnyPermission(item.permission, hasPermission)) {
       return []
     }
     if (!item.children) {
       return [item]
     }
-    const children = filterNavItems(item.children, hasPermission)
+    const children = filterNavItems(item.children, hasPermission, features)
     return children.length > 0 ? [{ ...item, children }] : []
   })
 }

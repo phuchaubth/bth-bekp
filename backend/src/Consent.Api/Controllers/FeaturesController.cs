@@ -15,6 +15,7 @@ public sealed class FeaturesController(
     IHisGateway his,
     IPatientSource patientSource,
     IDepartmentSource departmentSource,
+    IEmrGateway emr,
     IOptions<SigningModeFingerprintOptions> signingFingerprint) : ControllerBase
 {
     // Ký số SmartCA tạm hoãn (chưa tích hợp); khi tích hợp, cờ này sẽ lấy từ cấu hình như HIS.
@@ -26,7 +27,8 @@ public sealed class FeaturesController(
             SmartCa: false,
             PatientSource: patientSource.IsEnabled,
             DepartmentsFromHis: departmentSource.IsEnabled,
-            SigningFingerprint: signingFingerprint.Value.Enabled);
+            SigningFingerprint: signingFingerprint.Value.Enabled,
+            EmrFiling: emr.Target is not null);
 
     /// <summary>
     /// Quản trị đã bật nhập liệu bằng giọng nói tiếng Việt chưa (quyết định 136; mặc định tắt). Tách khỏi <see cref="Get"/> vì đọc
@@ -49,5 +51,11 @@ public sealed record DictationFeatureResponse(bool Enabled);
 /// Máy chủ đã bật điểm chỉ ở chế độ ký trên máy của nhân viên (quyết định 132): hộp "Chuyển sang chế độ ký" hiện dòng kiểm tra
 /// máy đọc vân tay. Không cho biết gì về công tắc điểm chỉ của kiosk.
 /// </param>
+/// <param name="EmrFiling">Máy chủ đã cấu hình HIS để đẩy PDF phiếu đã ký (quyết định 196): hiện trang Đẩy lên HIS, Nơi lưu trên HIS.</param>
 public sealed record FeaturesResponse(
-    bool His, bool SmartCa, bool PatientSource = false, bool DepartmentsFromHis = false, bool SigningFingerprint = false);
+    bool His,
+    bool SmartCa,
+    bool PatientSource = false,
+    bool DepartmentsFromHis = false,
+    bool SigningFingerprint = false,
+    bool EmrFiling = false);

@@ -342,6 +342,36 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
     clearMicrophone()
   })
 
+  it('đẩy PDF lên HIS (quyết định 196): mặc định tắt, ghi rõ đang nối HIS nào; bật thì gọi API', async () => {
+    let enabled = false
+    const { calls } = mockApi({
+      ...routes,
+      'GET /api/v1/settings/emr': () => ({ target: 'Test', enabled, updatedAtUtc: null }),
+      'PUT /api/v1/settings/emr': (call) => {
+        enabled = (call.body as { enabled: boolean }).enabled
+        return { target: 'Test', enabled, updatedAtUtc: '2026-12-30T03:00:00Z' }
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const toggle = await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/Đang nối: .*thử nghiệm/i)).toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByText('Đã bật đẩy PDF lên HIS.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/emr')?.body).toEqual({ enabled: true })
+  })
+
+  it('đẩy PDF lên HIS: máy chủ chưa cấu hình HIS thì không bật được', async () => {
+    mockApi({ ...routes, 'GET /api/v1/settings/emr': () => ({ target: null, enabled: false, updatedAtUtc: null }) })
+    renderApp('/quan-tri/cau-hinh')
+
+    expect(await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })).toBeDisabled()
+    expect(screen.getByText(/Máy chủ chưa cấu hình HIS/)).toBeInTheDocument()
+  })
+
   it('chưa cấu hình API thông tin người bệnh: công tắc bị khóa, có hướng dẫn', async () => {
     mockApi({ ...routes, 'GET /api/v1/settings/encounters': { enabled: false, available: false, updatedAtUtc: null } })
     renderApp('/quan-tri/cau-hinh')

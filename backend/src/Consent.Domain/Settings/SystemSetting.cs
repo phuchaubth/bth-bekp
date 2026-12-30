@@ -317,6 +317,9 @@ public static class SettingKeys
 
     public const string NurseAlertsEnd = "NurseAssessmentAlerts.End";
 
+    /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
+    public const string EmrSendEnabled = "Emr.SendEnabled";
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -332,7 +335,7 @@ public static class SettingKeys
                 ExaminationAlertsEnabled, ExaminationAlertsWaitMinutes, ExaminationAlertsPollMinutes, ExaminationAlertsStart, ExaminationAlertsEnd,
                 AssessmentLateMinutes, AssessmentBackfillDays,
                 NurseAlertsUnsignedEnabled, NurseAlertsUnsignedMinutes, NurseAlertsMissingEnabled, NurseAlertsMissingMinutes, NurseAlertsMissingTo,
-                NurseAlertsStart, NurseAlertsEnd,
+                NurseAlertsStart, NurseAlertsEnd, EmrSendEnabled,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

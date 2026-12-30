@@ -1622,7 +1622,7 @@ Trang *Ngoại trú → Xuất PDF* ghi PDF đã ký của các phiếu hoàn t�
 - **Quyền:** cần quyền *Xuất dữ liệu* (`exports.run`; vai trò Báo cáo, Trưởng khoa có sẵn). Sửa quy tắc đặt tên cần quyền *Cấu hình hệ thống*. Mỗi file tải về ghi nhật ký `ConsentForms.PdfExported` kèm tên file.
 - **Cập nhật CSDL:** gói có migration `RemoveEmr`, xóa bảng `TemplateEmrMappings` (nơi lưu EMR theo mẫu) và `EmrSubmissions` (trạng thái gửi EMR). Phiếu, PDF đã ký, nhật ký giữ nguyên. Cài gói như thường lệ (mục 5.10), script cập nhật CSDL tự chạy migration.
 
-**Dọn cấu hình gửi EMR cũ (tùy chọn).** Các biến dưới đây không còn được đọc; để lại cũng không lỗi. Xóa cho gọn (Windows PowerShell **Run as Administrator**), rồi khởi động lại pool:
+**Dọn cấu hình gửi EMR cũ (tùy chọn).** Các biến dưới đây là của bản trước quyết định 113. Để lại cũng không lỗi: từ quyết định 196, các biến `EmrSend__*` chỉ được đọc khi có đặt `EmrSend__Target` (mục 5.87). **Đang dùng mục 5.87 thì không chạy khối này.** Xóa cho gọn (Windows PowerShell **Run as Administrator**), rồi khởi động lại pool:
 
 ```powershell
 Import-Module WebAdministration
@@ -1640,7 +1640,7 @@ foreach ($c in $cu) {
 }
 ```
 
-Có UAT thì làm thêm với `ConsentApi-UAT`, `PatientInfoApi-UAT` (máy UAT riêng dựng theo bố cục của Prod: chạy lệnh trên trên máy đó). Tài khoản SQL riêng dùng để ghi bản đính kèm EMR trên CSDL HIS (nếu đã tạo theo hướng dẫn gửi EMR) không còn dùng: phòng CNTT thu hồi quyền hoặc xóa tài khoản đó trên máy SQL của HIS.
+Có UAT thì làm thêm với `ConsentApi-UAT`, `PatientInfoApi-UAT` (máy UAT riêng dựng theo bố cục của Prod: chạy lệnh trên trên máy đó). Tài khoản SQL riêng dùng để ghi bản đính kèm EMR trên CSDL HIS (nếu đã tạo theo hướng dẫn gửi EMR) không còn dùng (trừ khi dùng lại ở mục 5.87): phòng CNTT thu hồi quyền hoặc xóa tài khoản đó trên máy SQL của HIS.
 
 ### 5.52. Trạng thái đã xuất PDF, thư mục con theo mã mẫu (quyết định 114)
 
@@ -2225,6 +2225,115 @@ Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` v
    Từ quyết định 186, mỗi quy định chọn **Tắt**, **Cảnh báo** hoặc **Chặn**; chỉ mức Chặn mới cần quyền đề xuất và duyệt. Quy định đã bật ở gói 306 thành **Chặn** sau khi nâng cấp: muốn cảnh báo thì chọn lại. Không có migration.
 
 HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
+
+### 5.87. Đẩy PDF phiếu đã ký lên HIS, đợt 1 (quyết định 196)
+
+Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS.
+
+**Hai lớp bảo vệ bệnh án thật:** `EmrSend__Target` phải ghi rõ nối tới HIS nào, và `ConsentApi` không khởi động nếu giá trị đó không khớp môi trường.
+
+| `EmrSend__Target` | Nối tới | Dùng ở |
+|---|---|---|
+| (không đặt) | Chức năng tắt; các biến `EmrSend__*` khác không được đọc | mọi máy |
+| `Simulated` | HIS giả lập trong phần mềm: không gọi mạng, không cần biến nào khác. Để tập thao tác | máy có `App__EnvironmentLabel` (UAT) |
+| `Test` | HIS thử nghiệm | máy có `App__EnvironmentLabel` (UAT) |
+| `Production` | HIS đang chạy | máy **không** có `App__EnvironmentLabel` |
+
+**A. Tập thao tác với HIS giả lập (UAT).** Windows PowerShell **Run as Administrator**, hàm `Set-PoolEnv` như mục 5.44:
+
+```powershell
+Set-PoolEnv ConsentApi 'EmrSend__Target' 'Simulated'
+Restart-WebAppPool ConsentApi
+```
+
+Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (mật khẩu `sai` để thử câu báo sai); **đừng nhập mật khẩu HIS thật**.
+
+**B. Nối HIS thử nghiệm (UAT).** Phòng CNTT chuẩn bị:
+
+1. **Tài khoản SQL riêng** trên CSDL HIS thử nghiệm, quyền tối thiểu. Không dùng tài khoản đọc của `PatientInfoApi`:
+
+   ```sql
+   -- Tên bảng là ví dụ: thay theo CSDL của HIS.
+   CREATE LOGIN emr_ghi WITH PASSWORD = '<mật khẩu mạnh>', CHECK_POLICY = ON;
+   USE CSDL_BENH_VIEN;
+   CREATE USER emr_ghi FOR LOGIN emr_ghi;
+   GRANT SELECT ON dbo.BANG_NGUOI_BENH TO emr_ghi;
+   GRANT SELECT ON dbo.BANG_TIEP_NHAN TO emr_ghi;
+   GRANT SELECT ON dbo.BANG_LOAI_TAI_LIEU TO emr_ghi;
+   GRANT SELECT ON dbo.BANG_THU_MUC TO emr_ghi;
+   GRANT SELECT, INSERT ON dbo.BANG_DINH_KEM TO emr_ghi;
+   DENY UPDATE, DELETE, ALTER, EXECUTE TO emr_ghi;
+   ```
+
+   Chỉ mục trên bảng đính kèm theo cột ghi `@AttachmentId` và theo lượt tiếp nhận giúp câu kiểm tra không quét cả bảng.
+2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
+
+   ```sql
+   -- DocumentTypeQuery
+   SELECT l.Id, l.Ma AS Code, l.Ten AS Name FROM dbo.BANG_LOAI_TAI_LIEU AS l ORDER BY l.Ten
+   -- FolderQuery: chỉ các thư mục ngoại trú đính kèm được
+   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName FROM dbo.BANG_THU_MUC AS m WHERE m.NgoaiTru = 1 ORDER BY m.ThuTu
+   -- RecordQuery: phải ra đúng một lượt; ExistingDocuments (nên có) để phần mềm hỏi lại khi lượt đã có file cùng loại
+   SELECT n.Id AS PatientId, t.Id AS EncounterId,
+          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
+   FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
+   WHERE t.SoTiepNhan = @EncounterNo AND n.MaNguoiBenh = @PatientCode
+   -- AttachedQuery
+   SELECT 1 FROM dbo.BANG_DINH_KEM WHERE MaDoiChieu = @AttachmentId
+   -- InsertCommand: giá trị cố định của HIS viết thẳng trong câu
+   INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, NgayTao)
+   VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE())
+   ```
+
+   Tham số của câu ghi, tất cả là chuỗi:
+
+   | Tham số | Giá trị |
+   |---|---|
+   | `@AttachmentId` | Mã đối chiếu phần mềm sinh cho mỗi bản ký (UUID). **Phải ghi vào một cột** để `AttachedQuery` tìm lại |
+   | `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName` | Loại tài liệu đã chọn cho mẫu phiếu |
+   | `@FolderId`, `@FolderGroupName` | Thư mục đã chọn và nhóm của thư mục (có thể trống) |
+   | `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery` |
+   | `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu |
+   | `@FileName`, `@FileTitle`, `@FileType` | Tên tệp có đuôi, tên không có đuôi, `.pdf` |
+   | `@FilePath` | Đường dẫn dịch vụ lưu tệp của HIS trả về |
+   | `@EmployeeId` | Mã nhân viên HIS của người gửi |
+   | `@ParentKey` | Số tiếp nhận + ID thư mục + nhóm + mã loại tài liệu |
+   | `@FormNo`, `@TemplateName` | Số phiếu, tên mẫu phiếu |
+
+3. **Hai địa chỉ dịch vụ của HIS**: xác thực tài khoản (POST JSON `username`, `password`; đúng khi trả `success`, `code` là `00`, có `data.employeeid`) và lưu tệp (POST `multipart/form-data`, trường `file`; trả đường dẫn tệp dạng văn bản). Phải là `https://`. Dịch vụ trong mạng nội bộ chưa có HTTPS thì đặt `EmrSend__AllowInsecureHttp` = `true`: khi đó mật khẩu HIS và PDF đi không mã hóa giữa hai máy chủ, chỉ chấp nhận trên mạng nội bộ tin cậy.
+4. **Đặt biến** cho pool `ConsentApi` rồi khởi động lại pool. Mật khẩu nhập ẩn, không ghi ra màn hình:
+
+   ```powershell
+   $pw = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau emr_ghi' -AsSecureString)).Password
+   Set-PoolEnv ConsentApi 'EmrSend__ConnectionString' "Server=tcp:MAY_SQL_HIS,1433;Database=CSDL_BENH_VIEN;User Id=emr_ghi;Password=$pw;Encrypt=True;TrustServerCertificate=True"
+   Remove-Variable pw
+   # Mỗi câu một dòng, lần lượt: DocumentTypeQuery, FolderQuery, RecordQuery, AttachedQuery, InsertCommand
+   Set-PoolEnv ConsentApi 'EmrSend__DocumentTypeQuery' '<câu 1>'
+   Set-PoolEnv ConsentApi 'EmrSend__FolderQuery' '<câu 2>'
+   Set-PoolEnv ConsentApi 'EmrSend__RecordQuery' '<câu 3>'
+   Set-PoolEnv ConsentApi 'EmrSend__AttachedQuery' '<câu 4>'
+   Set-PoolEnv ConsentApi 'EmrSend__InsertCommand' '<câu 5>'
+   Set-PoolEnv ConsentApi 'EmrSend__LoginUrl' 'https://<địa chỉ xác thực>'
+   Set-PoolEnv ConsentApi 'EmrSend__UploadUrl' 'https://<địa chỉ lưu tệp>'
+   Set-PoolEnv ConsentApi 'EmrSend__Target' 'Test'
+   Restart-WebAppPool ConsentApi
+   ```
+
+   `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 30, từ 5 đến 120. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại.
+
+**C. Bật và thử:**
+
+1. **Mẫu phiếu → Nơi lưu trên HIS**: chọn loại tài liệu, thư mục cho từng mẫu.
+2. **Quản trị → Vai trò**: cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho vai trò được gửi. Mặc định chỉ Quản trị hệ thống có. Người gửi chỉ thấy phiếu mình xem được.
+3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
+4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
+5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận, đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
+
+**Lỗi thường gặp:** `ConsentApi` không khởi động → nhật ký ghi tên biến còn thiếu hoặc sai quy tắc, không ghi giá trị. *Không lấy được danh mục từ HIS* → sai chuỗi kết nối hoặc thiếu `SELECT`. Lỗi SQL 229 khi gửi → thiếu quyền `INSERT`. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác). Nhật ký chỉ ghi mã HTTP, mã lỗi SQL; không ghi mật khẩu, mã người bệnh hay nội dung PDF.
+
+**Ngưng ngay:** tắt công tắc ở *Cấu hình hệ thống*. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có migration này.
+
+**PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản.
 
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
