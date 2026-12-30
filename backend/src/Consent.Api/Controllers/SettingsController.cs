@@ -25,7 +25,8 @@ public sealed class SettingsController(
     FestiveThemeService festiveThemes,
     FormInheritanceService formInheritance,
     SigningTimeSettingsService signingTimeSettings,
-    Consent.Application.OutpatientAssessments.ExaminationAlertSettingsService examinationAlerts,
+    ExaminationAlertSettingsService examinationAlerts,
+    NurseAssessmentAlertSettingsService nurseAlerts,
     NetworkAccessService networkAccess,
     RemoteAccessRequestService remoteAccess) : ControllerBase
 {
@@ -113,6 +114,17 @@ public sealed class SettingsController(
         Consent.Application.OutpatientAssessments.UpdateExaminationAlertSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await examinationAlerts.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Nhắc điều dưỡng về phiếu nhận định chưa ký, chưa lập (quyết định 184).</summary>
+    [HttpGet("nurse-assessment-alerts")]
+    [HasPermission(Permissions.SettingsManage)]
+    public Task<NurseAssessmentAlertSettingsDto> GetNurseAssessmentAlerts(CancellationToken cancellationToken) => nurseAlerts.GetAsync(cancellationToken);
+
+    [HttpPut("nurse-assessment-alerts")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> UpdateNurseAssessmentAlerts(
+        UpdateNurseAssessmentAlertSettingsRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await nurseAlerts.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
     /// <summary>Gắn phiếu với lượt tiếp nhận HIS khi ký hoàn tất (quyết định 25): đang bật hay tắt, bật được không.</summary>
     [HttpGet("encounters")]
     [HasPermission(Permissions.SettingsManage)]
@@ -141,7 +153,7 @@ public sealed class SettingsController(
     public Task<AssessmentSettingsDto> GetAssessmentSettings(CancellationToken cancellationToken) =>
         assessmentSettings.GetAsync(cancellationToken);
 
-    /// <summary>Đặt số tháng tuổi phân nhóm (12–252) và số ngày kế thừa phiếu lần trước (0–3650, bỏ trống thì giữ nguyên).</summary>
+    /// <summary>Đặt số tháng tuổi phân nhóm (12–252) và số ngày kế thừa phiếu lần trước (0–3650, bỏ trống thì giữ nguyên), quy định lập trễ, lập bù (quyết định 183).</summary>
     [HttpPut("outpatient-assessments")]
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateAssessmentSettings(UpdateAssessmentSettingsRequest request, CancellationToken cancellationToken) =>

@@ -449,6 +449,11 @@ Khi quản trị đã bật (mục **Cấu hình hệ thống**), nút **Trao đ
 
 **Nhắc bác sĩ lập phiếu nhận định** (quyết định 181, khi quản trị đã bật). Đã bắt đầu khám quá số phút quy định mà lượt đó chưa có phiếu nhận định của bác sĩ thì bác sĩ khám nhận một tin nhắn ghi số tiếp nhận, điện thoại báo như tin thường. Bấm **Lập phiếu nhận định** dưới tin để mở trang lập phiếu, người bệnh được chọn sẵn. Mỗi lượt chỉ nhắc một lần; đã có phiếu (kể cả phiếu nháp) thì không nhắc.
 
+**Nhắc điều dưỡng về phiếu nhận định** (quyết định 184, khi quản trị đã bật). Hai trường hợp, mỗi phiếu, mỗi lượt chỉ nhắc một lần:
+
+- Phiếu **đã lập mà chưa ký** quá số phút quy định: người lập phiếu nhận tin, bấm **Mở phiếu** để ký.
+- Lượt **đã ký xong phiếu đăng ký khám bệnh mà chưa có phiếu** của điều dưỡng: điều dưỡng của khoa (hoặc Trưởng khoa, tùy quản trị đặt) nhận tin, bấm **Lập phiếu nhận định**. Một người lập rồi thì tin của mọi người ghi *Đã có phiếu*.
+
 **Gọi nhóm cấp cứu.** Bấm **Gọi nhóm cấp cứu** (nút đỏ, có khi quản trị đã lập nhóm), chọn nhóm, ghi nơi cần hỗ trợ (khoa, phòng, giường; không ghi tên người bệnh), bấm **Gọi nhóm cấp cứu** rồi **Gọi ngay**. Mọi người trong nhóm nhận thông báo, trả lời trong cuộc trò chuyện của lần gọi đó. **Vẫn gọi điện thoại, báo động theo quy trình của bệnh viện:** máy tắt hoặc mất mạng thì không nhận được tin.
 
 **Gửi hình.** Bấm nút hình (hoặc dán hình đã chép). Trước khi gửi luôn có bước **Xem lại hình**:
@@ -484,6 +489,14 @@ Người nhận bấm **Mở phần che**, nhập **mật khẩu đăng nhập c
 Dùng khi nhân viên **quên ký hoặc ký trễ** (quyết định 176). Áp dụng cho phần ký của nhân viên trên phiếu đăng ký khám bệnh, các phiếu người bệnh ký khác và phiếu nhận định ban đầu. Người bệnh luôn ký theo giờ thực tế. Không đề xuất thì ký bình thường, phiếu ghi giờ thực tế.
 
 **Quá hạn ký** (quyết định 178): bệnh viện có thể đặt số phút được ký kể từ lúc tiếp nhận. Quá số phút đó, trang phiếu báo **Quá hạn ký** và nhân viên không ký được. Đề xuất thời gian ký, được duyệt đủ hai bước thì ký như thường lệ. Người bệnh vẫn ký được. Phiếu đăng ký khám bệnh tính theo lượt tiếp nhận bạn chọn khi ký hoàn tất.
+
+**Sai thứ tự thời gian** (quyết định 185, khi quản trị đã bật). Các phiếu ngoại trú phải đúng thứ tự:
+
+- Người bệnh ký **phiếu đăng ký khám bệnh** trước giờ tiếp nhận.
+- **Điều dưỡng** ký phiếu nhận định trước giờ khám và trước phiếu của bác sĩ.
+- **Bác sĩ** ký phiếu nhận định trước giờ khám.
+
+Sai thứ tự thì phần mềm ghi rõ sai ở đâu và chưa cho ký. Đề xuất thời gian ký kèm lý do, được duyệt đủ hai bước thì ký như thường lệ. Giờ người bệnh ký luôn là giờ thực tế, không sửa được.
 
 **Người ký** (tài khoản có quyền *Đề xuất thời gian ký*; không có quyền thì không thấy nút, báo quản trị khi cần):
 
@@ -1668,6 +1681,12 @@ Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** ch
 - **Hỏi HIS cách nhau (phút)**: 1 đến 30, mặc định 2. Không có lượt nào đang chờ thì không hỏi. HIS lỗi hoặc chậm thì tự giãn ra 5 phút, rồi 15 phút.
 - **Chạy từ lúc**, **Ngưng lúc**: mặc định 07:00 đến 17:00.
 - Cuối thẻ ghi lần hỏi HIS gần nhất và danh sách **bác sĩ chưa khai mã HIS**. Vào **Quản trị** → **Người dùng**, sửa tài khoản của bác sĩ, nhập đúng mã đó vào ô **Mã HIS** (mục 8.1). Từ lượt sau bác sĩ được báo.
+
+**Sai thứ tự thời gian thì phải được duyệt mới ký được** (quyết định 185). Ba ô chọn trong thẻ *Thời gian ký của nhân viên*, bật riêng từng quy định, **mặc định tắt** (mục 1.13). Bật quy định của bác sĩ thì **mọi phiếu bác sĩ ký sau khi đã bắt đầu khám đều phải duyệt**: nên thử với một khoa trên UAT trước.
+
+**Nhắc điều dưỡng về phiếu nhận định** (quyết định 184), **mặc định tắt**. Bật riêng từng trường hợp và đặt số phút (1–480, mặc định 10): phiếu đã lập mà chưa ký, lượt đã ký xong phiếu đăng ký mà chưa có phiếu điều dưỡng. Trường hợp sau chọn báo **Điều dưỡng của khoa** hoặc **Trưởng khoa**; khoa lấy theo phiếu đăng ký khám bệnh. Cần bật Trao đổi nội bộ.
+
+**Phiếu nhận định ngoại trú: lập trễ, lập bù** (quyết định 183). Hai số, **0 là không áp dụng** (mặc định): quá số phút này kể từ lúc tiếp nhận thì phải ghi lý do lập trễ; quá số ngày này thì không lập bù được (1 ngày là lượt hôm nay và hôm qua).
 
 **Phiếu nhận định ngoại trú: nhóm bệnh nhi.** Nhập số tháng tuổi phân nhóm (12–252, mặc định **192**), bấm **Lưu**. Người bệnh có số tháng tuổi **nhỏ hơn** số này làm phần dinh dưỡng của bệnh nhi (PNST), còn lại làm phần của người lớn (mục 19.4). Số tuổi in trên phiếu ("bệnh nhi < 16 tuổi") tự tính theo số tháng này. Có hiệu lực ngay với phiếu mới và phiếu nháp; phiếu đã ký giữ nguyên.
 
@@ -4326,6 +4345,8 @@ Mở menu **Ngoại trú → Nhận định ban đầu**. Danh sách hiện phi�
 Các trường hợp khác:
 
 - **Lượt đã có phiếu**: dòng đó không chọn được và có liên kết **Mở phiếu …** để mở phiếu đã lập (mỗi lượt tiếp nhận chỉ một phiếu).
+- **Lập trễ** (quyết định 183, khi bệnh viện đã đặt số phút): đã quá giờ quy định kể từ lúc tiếp nhận thì hiện ô **Lý do lập trễ**, ghi 5 đến 500 ký tự mới lập được. Phiếu hiện nhãn **Lập trễ** kèm lý do; bản in không có.
+- **Quá số ngày được lập bù**: lượt quá cũ, dòng đó không chọn được.
 - **Người bệnh không có cân nặng 3 tháng trước**: ở câu *Tỷ lệ % sụt cân trong 3 tháng* của người lớn, tự chọn mức theo lời kể của người bệnh (xem mục 19.4).
 - **Hôm nay chưa có lượt tiếp nhận**: người bệnh chưa được tiếp nhận trên HIS. Đề nghị quầy tiếp đón tiếp nhận trước, rồi bấm **Tải lại**. Cần lập cho lượt của ngày khác thì đổi ngày ở ô **Ngày tiếp nhận**.
 - **Không lấy được lượt tiếp nhận từ HIS** (HIS hoặc đường kết nối đang lỗi): phần mềm cho lập phiếu **chưa gắn lượt tiếp nhận** nhưng bắt buộc ghi **lý do** (5 đến 500 ký tự). Lý do được in trên phiếu và ghi nhật ký. Khi HIS chạy bình thường thì không dùng được cách này.

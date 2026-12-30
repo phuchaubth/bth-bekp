@@ -189,6 +189,7 @@ public sealed class OutpatientAssessmentService(
         var check = await priorSteps
             .LoadAsync(patientId, kind, [.. listed.Value.Items.Select(e => e.EncounterNo)], mustAttach: true, cancellationToken)
             .ConfigureAwait(false);
+        var rules = await assessmentSettings.GetAsync(cancellationToken).ConfigureAwait(false);
         List<AssessmentEncounterDto> items =
         [
             .. listed.Value.Items.Select(e =>
@@ -203,7 +204,9 @@ public sealed class OutpatientAssessmentService(
                     taken?.Number,
                     taken?.Status,
                     e.HisPatient,
-                    check.For(e.EncounterNo, e.ReceivedAt));
+                    check.For(e.EncounterNo, e.ReceivedAt),
+                    IsLate(e.ReceivedAt, rules),
+                    IsTooOld(e.ReceivedAt, rules));
             }),
         ];
         return new AssessmentEncounterListDto(AssessmentEncounterStatus.Found, day, items, listed.Value.SuggestedByName, null, []);
@@ -300,6 +303,22 @@ public sealed class OutpatientAssessmentService(
             };
         }
 
+        var rules = await assessmentSettings.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (encounter is not null && IsTooOld(encounter.ReceivedAt, rules))
+        {
+            return Error.ValidationField(
+                "encounterNo", $"Lượt tiếp nhận này đã quá {rules.BackfillDays} ngày nên không lập bù phiếu nhận định được.");
+        }
+
+        var late = encounter is not null && IsLate(encounter.ReceivedAt, rules);
+        var lateReason = late ? (request.LateReason ?? string.Empty).Trim() : null;
+        if (lateReason?.Length is < OutpatientAssessment.ReasonMinLength or > OutpatientAssessment.ReasonMaxLength)
+        {
+            return Error.ValidationField(
+                "lateReason",
+                $"Đã quá {rules.LateMinutes} phút kể từ lúc tiếp nhận: ghi lý do lập trễ (từ {OutpatientAssessment.ReasonMinLength} đến {OutpatientAssessment.ReasonMaxLength} ký tự).");
+        }
+
         var now = Now;
         var definitionVersion = OutpatientAssessmentDefinitions.CurrentVersionOf(kind);
         var definition = OutpatientAssessmentDefinitions.Get(definitionVersion, kind);
@@ -347,12 +366,13 @@ public sealed class OutpatientAssessmentService(
             userId,
             user.FullName,
             now,
-            kind);
+            kind,
+            lateReason);
         assessments.Add(assessment);
         AddAudit(
             AuditActions.OutpatientAssessmentCreated,
             assessment.Id,
-            new { number = assessment.Number, kind = kind.ToString(), encounter = encounter?.Number, noEncounterReason = reason, inheritedFrom = inheritedKeys.Count > 0 ? previous!.Number : null });
+            new { number = assessment.Number, kind = kind.ToString(), encounter = encounter?.Number, noEncounterReason = reason, late, inheritedFrom = inheritedKeys.Count > 0 ? previous!.Number : null });
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(assessment, cancellationToken).ConfigureAwait(false);
     }
@@ -463,6 +483,11 @@ public sealed class OutpatientAssessmentService(
         if (await signingTimes.CheckLimitAsync(approved.Value, limitStart, now, cancellationToken).ConfigureAwait(false) is { } overdue)
         {
             return overdue;
+        }
+
+        if (await signingTimes.CheckOrderAsync(approved.Value, assessment, cancellationToken).ConfigureAwait(false) is { } outOfOrder)
+        {
+            return outOfOrder;
         }
 
         assessment.Complete(
@@ -778,6 +803,7 @@ public sealed class OutpatientAssessmentService(
             assessment.EncounterPlace,
             assessment.EncounterReceivedBy,
             assessment.NoEncounterReason,
+            assessment.LateReason,
             await InheritedAsync(assessment, cancellationToken).ConfigureAwait(false),
             ageGroup is null ? null : await NurseFormAsync(assessment, IsPediatric(ageGroup), cancellationToken).ConfigureAwait(false),
             assessment.IsCompleted
@@ -807,6 +833,18 @@ public sealed class OutpatientAssessmentService(
                 CanReopen: canRecord && assessment.IsCompleted,
                 CanDelete: CanDelete(assessment)));
     }
+
+    /// <summary>Lập lúc này là trễ so với giờ tiếp nhận (quyết định 183).</summary>
+    private bool IsLate(DateTimeOffset receivedAt, AssessmentSettingsDto rules) =>
+        rules.LateMinutes > 0
+        // HIS chỉ trả ngày tiếp nhận thì không tính được số phút.
+        && receivedAt.ToOffset(ConsentFormService.VietnamOffset).TimeOfDay != TimeSpan.Zero
+        && Now > receivedAt.AddMinutes(rules.LateMinutes);
+
+    /// <summary>Lượt đã quá số ngày được lập bù; 1 ngày là hôm nay và hôm qua.</summary>
+    private bool IsTooOld(DateTimeOffset receivedAt, AssessmentSettingsDto rules) =>
+        rules.BackfillDays > 0
+        && DateOnly.FromDateTime(receivedAt.ToOffset(ConsentFormService.VietnamOffset).DateTime) < Today.AddDays(-rules.BackfillDays);
 
     /// <summary>
     /// Nhắc điều dưỡng kiểm tra lại các mục đã điền sẵn, khi phiếu còn nháp: phiếu lần trước và các mục lấy từ phiếu đó (tính lại

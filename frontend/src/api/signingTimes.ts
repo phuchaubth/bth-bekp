@@ -68,6 +68,8 @@ export interface SubjectSigningTimes {
   /** Giờ đề xuất được lùi tối đa số phút này; 0 là không giới hạn. */
   backdateMinutes: number
   limit: SigningLimit | null
+  /** Ký lúc này là sai thứ tự thời gian (quyết định 185): phải được duyệt mới ký được. */
+  orderIssue?: string | null
 }
 
 /** Hạn ký của phiếu (quyết định 178); `null` khi bệnh viện không đặt hạn hoặc chưa đến lượt tôi ký. */
@@ -118,8 +120,8 @@ export function useSigningTimeList(pending: boolean) {
   })
 }
 
-/** Chưa ký được: đề xuất của tôi đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt (máy chủ cũng chặn). */
-export const cannotSignYet = (data: SubjectSigningTimes | undefined) => isSigningTimePending(data?.current) || !!data?.limit?.blocked
+/** Chưa ký được: đề xuất của tôi đang chờ duyệt, hoặc quá hạn ký hoặc sai thứ tự thời gian mà chưa được duyệt (máy chủ cũng chặn). */
+export const cannotSignYet = (data: SubjectSigningTimes | undefined) => isSigningTimePending(data?.current) || !!data?.limit?.blocked || (!!data?.orderIssue && !data.current)
 
 export const isSigningTimePending = (item: SigningTime | null | undefined) =>
   item?.status === 'PendingDepartment' || item?.status === 'PendingPlanning'

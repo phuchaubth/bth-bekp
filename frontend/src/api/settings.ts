@@ -63,6 +63,7 @@ export const settingsKeys = {
   formInheritance: ['settings', 'form-inheritance'] as const,
   signingTimes: ['settings', 'signing-times'] as const,
   examinationAlerts: ['settings', 'examination-alerts'] as const,
+  nurseAlerts: ['settings', 'nurse-assessment-alerts'] as const,
   networkAccess: ['settings', 'network-access'] as const,
   remoteAccessRequests: ['settings', 'remote-access-requests'] as const,
   remoteAccessPending: ['settings', 'remote-access-requests', 'pending-count'] as const,
@@ -91,6 +92,10 @@ export function useFormInheritanceSettings() {
 export interface SigningTimeSettings {
   limitMinutes: number
   backdateMinutes: number
+  /** Thứ tự thời gian các phiếu ngoại trú (quyết định 185): bật thì sai thứ tự phải được duyệt mới ký được. */
+  registrationBeforeReception: boolean
+  nurseBeforeExamination: boolean
+  doctorBeforeExamination: boolean
   updatedAtUtc: string | null
 }
 
@@ -99,12 +104,41 @@ export const SIGNING_TIME_MAX_MINUTES = 43200
 
 export const signingTimeSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<SigningTimeSettings>('/api/v1/settings/signing-times', { signal }),
-  update: (input: { limitMinutes: number; backdateMinutes: number }) =>
+  update: (input: Omit<SigningTimeSettings, 'updatedAtUtc'>) =>
     apiRequest<SigningTimeSettings>('/api/v1/settings/signing-times', { method: 'PUT', body: input }),
 }
 
 export function useSigningTimeSettings() {
   return useQuery({ queryKey: settingsKeys.signingTimes, queryFn: ({ signal }) => signingTimeSettingsApi.get(signal) })
+}
+
+/** Nhắc điều dưỡng về phiếu nhận định chưa ký, chưa lập (quyết định 184). */
+export interface NurseAlertValues {
+  unsignedEnabled: boolean
+  unsignedMinutes: number
+  missingEnabled: boolean
+  missingMinutes: number
+  /** Lượt chưa có phiếu thì báo điều dưỡng của khoa, hoặc Trưởng khoa. */
+  missingTo: 'Nurses' | 'Heads'
+  start: string
+  end: string
+}
+
+export interface NurseAlertSettings {
+  settings: NurseAlertValues
+  chatEnabled: boolean
+}
+
+export const nurseAlertSettingsApi = {
+  update: (input: NurseAlertValues) =>
+    apiRequest<NurseAlertSettings>('/api/v1/settings/nurse-assessment-alerts', { method: 'PUT', body: input }),
+}
+
+export function useNurseAlertSettings() {
+  return useQuery({
+    queryKey: settingsKeys.nurseAlerts,
+    queryFn: ({ signal }) => apiRequest<NurseAlertSettings>('/api/v1/settings/nurse-assessment-alerts', { signal }),
+  })
 }
 
 /** Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181). */
@@ -163,6 +197,10 @@ export interface AssessmentSettings {
   pediatricMonths: number
   /** Phiếu lần trước cũ hơn số ngày này thì không điền sẵn, trừ dị ứng "Có" (quyết định 147; mặc định 365, 0 là không kế thừa). */
   inheritanceDays: number
+  /** Lập sau giờ tiếp nhận quá số phút này thì phải ghi lý do (quyết định 183); 0 là không áp dụng. */
+  lateMinutes?: number
+  /** Lập bù được cho lượt cách nay tối đa số ngày này; 0 là không giới hạn. */
+  backfillDays?: number
   updatedAtUtc: string | null
 }
 
@@ -170,11 +208,13 @@ export interface AssessmentSettings {
 export const PEDIATRIC_MONTHS_MIN = 12
 export const PEDIATRIC_MONTHS_MAX = 252
 export const ASSESSMENT_INHERITANCE_DAYS_MAX = 3650
+export const ASSESSMENT_LATE_MINUTES_MAX = 43200
+export const ASSESSMENT_BACKFILL_DAYS_MAX = 365
 
 export const assessmentSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { signal }),
-  /** Bỏ `inheritanceDays` thì máy chủ giữ số đang đặt. */
-  update: (input: { pediatricMonths: number; inheritanceDays?: number }) =>
+  /** Mục nào bỏ trống thì máy chủ giữ số đang đặt. */
+  update: (input: { pediatricMonths: number; inheritanceDays?: number; lateMinutes?: number; backfillDays?: number }) =>
     apiRequest<AssessmentSettings>('/api/v1/settings/outpatient-assessments', { method: 'PUT', body: input }),
 }
 

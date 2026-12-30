@@ -1,6 +1,6 @@
 import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, FileAddOutlined, FilePdfOutlined, SaveOutlined, SignatureOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Result, Space, Spin, Typography, type FormInstance } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Result, Space, Spin, Tag, Typography, type FormInstance } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { FormData } from '../../api/consentForms'
@@ -207,7 +207,10 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
         <Card>
           <Descriptions size="small" column={{ xs: 1, md: 2, xl: 3 }}>
             <Descriptions.Item label="Trạng thái">
-              <AssessmentStatusTag status={assessment.status} />
+              <Flex gap={4} wrap>
+                <AssessmentStatusTag status={assessment.status} />
+                {assessment.lateReason && <Tag color="orange">Lập trễ</Tag>}
+              </Flex>
             </Descriptions.Item>
             <Descriptions.Item label="Loại phiếu">Dành cho {assessmentKindLabels[assessment.kind].toLowerCase()}</Descriptions.Item>
             <Descriptions.Item label="Người bệnh">
@@ -228,6 +231,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
             <Descriptions.Item label="Người lập">
               {assessment.createdByName}, {formatDateTime(assessment.createdAtUtc)}
             </Descriptions.Item>
+            {assessment.lateReason && <Descriptions.Item label="Lý do lập trễ">{assessment.lateReason}</Descriptions.Item>}
             {assessment.completedAtUtc && (
               <Descriptions.Item label={`${assessmentKindLabels[assessment.kind]} ký hoàn tất`}>
                 {assessment.completedByName}

@@ -272,6 +272,13 @@ public static class SettingKeys
     /// <summary>Giờ ký đề xuất được lùi tối đa số phút này so với lúc gửi đề xuất (quyết định 178). Chưa đặt hoặc 0 là không giới hạn.</summary>
     public const string SigningBackdateMinutes = "SigningTimes.BackdateMinutes";
 
+    /// <summary>Thứ tự thời gian của phiếu ngoại trú (quyết định 185): <c>true</c> là sai thứ tự thì phải được duyệt mới ký được, mặc định tắt.</summary>
+    public const string SigningRegistrationBeforeReception = "SigningTimes.RegistrationBeforeReception";
+
+    public const string SigningNurseBeforeExamination = "SigningTimes.NurseBeforeExamination";
+
+    public const string SigningDoctorBeforeExamination = "SigningTimes.DoctorBeforeExamination";
+
     /// <summary>
     /// Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181): <c>true</c> là bật (mặc định tắt), số phút sau giờ khám, số phút
     /// giữa hai lần hỏi HIS, khung giờ chạy (<c>HH:mm</c>).
@@ -286,6 +293,30 @@ public static class SettingKeys
 
     public const string ExaminationAlertsEnd = "ExaminationAlerts.End";
 
+    /// <summary>
+    /// Lập phiếu nhận định sau giờ tiếp nhận quá số phút này thì phải ghi lý do; chỉ lập bù được cho lượt trong số ngày này (quyết định
+    /// 183). Chưa đặt hoặc 0 là không áp dụng.
+    /// </summary>
+    public const string AssessmentLateMinutes = "OutpatientAssessments.LateMinutes";
+
+    public const string AssessmentBackfillDays = "OutpatientAssessments.BackfillDays";
+
+    /// <summary>Nhắc điều dưỡng về phiếu nhận định chưa ký, chưa lập (quyết định 184), mặc định tắt.</summary>
+    public const string NurseAlertsUnsignedEnabled = "NurseAssessmentAlerts.UnsignedEnabled";
+
+    public const string NurseAlertsUnsignedMinutes = "NurseAssessmentAlerts.UnsignedMinutes";
+
+    public const string NurseAlertsMissingEnabled = "NurseAssessmentAlerts.MissingEnabled";
+
+    public const string NurseAlertsMissingMinutes = "NurseAssessmentAlerts.MissingMinutes";
+
+    /// <summary>Lượt chưa có phiếu thì báo ai: <c>Nurses</c> hoặc <c>Heads</c>.</summary>
+    public const string NurseAlertsMissingTo = "NurseAssessmentAlerts.MissingTo";
+
+    public const string NurseAlertsStart = "NurseAssessmentAlerts.Start";
+
+    public const string NurseAlertsEnd = "NurseAssessmentAlerts.End";
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -297,7 +328,11 @@ public static class SettingKeys
                 SignatureFrameStorageKey, SignatureFrameContentType, FormInheritanceDays, NursingHisEntryDepartments,
                 MaintenanceReason, MaintenanceExpectedEndAtUtc, MaintenanceStartedAtUtc, MaintenanceStartedBy,
                 NetworkAccessNetworks, NetworkAccessEnabled, NetworkAccessUpdatedBy, PdfExportFileNameRule, SigningLimitMinutes, SigningBackdateMinutes,
+                SigningRegistrationBeforeReception, SigningNurseBeforeExamination, SigningDoctorBeforeExamination,
                 ExaminationAlertsEnabled, ExaminationAlertsWaitMinutes, ExaminationAlertsPollMinutes, ExaminationAlertsStart, ExaminationAlertsEnd,
+                AssessmentLateMinutes, AssessmentBackfillDays,
+                NurseAlertsUnsignedEnabled, NurseAlertsUnsignedMinutes, NurseAlertsMissingEnabled, NurseAlertsMissingMinutes, NurseAlertsMissingTo,
+                NurseAlertsStart, NurseAlertsEnd,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

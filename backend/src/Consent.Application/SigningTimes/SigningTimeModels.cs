@@ -37,7 +37,8 @@ public sealed record SigningTimeDto(
 /// <paramref name="EarliestAtUtc"/> chỉ có khi người đang đăng nhập đang đến lượt ký; <paramref name="Limit"/> có thêm khi bệnh viện đặt hạn ký.
 /// </summary>
 public sealed record SubjectSigningTimesDto(
-    bool CanPropose, DateTimeOffset? EarliestAtUtc, SigningTimeDto? Current, IReadOnlyList<SigningTimeDto> Items, int BackdateMinutes, SigningLimitDto? Limit);
+    bool CanPropose, DateTimeOffset? EarliestAtUtc, SigningTimeDto? Current, IReadOnlyList<SigningTimeDto> Items, int BackdateMinutes, SigningLimitDto? Limit,
+    string? OrderIssue);
 
 /// <summary>
 /// Hạn ký của phiếu (quyết định 178). <paramref name="Blocked"/>: đã quá hạn và chưa được duyệt nên chưa ký được. <paramref name="Overdue"/>

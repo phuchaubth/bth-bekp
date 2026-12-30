@@ -2214,6 +2214,16 @@ Cần: `PatientInfoApi` cùng gói; phần mềm phiếu đọc HIS qua API (`Pa
 
 Có migration `AddChatSigningTimeRequest` (thêm một cột cho phép trống ở `ChatMessages`; dữ liệu cũ giữ nguyên). Không có cấu hình riêng: có hiệu lực khi đã bật **Trao đổi nội bộ**. Đang tắt thì người duyệt vẫn nhận thông báo đẩy như trước. Người duyệt cần có vai trò mang quyền duyệt; tài khoản chỉ có vai trò Quản trị hệ thống không được nhắn.
 
+### 5.86. Lập trễ, nhắc điều dưỡng, thứ tự thời gian (quyết định 183, 184, 185)
+
+Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` và một cột cho phép trống ở `OutpatientAssessments`; dữ liệu cũ giữ nguyên). Cài xong mọi mục đều **chưa áp dụng**. Bật ở **Quản trị → Cấu hình hệ thống**, UAT trước:
+
+1. **Lập trễ, lập bù**: đặt số phút và số ngày.
+2. **Nhắc điều dưỡng**: cần Trao đổi nội bộ đang bật.
+3. **Thứ tự thời gian** (thẻ *Thời gian ký của nhân viên*): trước khi bật, kiểm tra quyền đề xuất và duyệt như mục 5.81. Quy định của điều dưỡng, bác sĩ cần câu truy vấn giờ khám (mục 5.84); chưa cấu hình thì chỉ xét được *trước phiếu của bác sĩ*.
+
+HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
+
 ## 6. Hình thức B — Docker + SQL Server có sẵn
 
 1. Trên máy chủ Docker, sao chép repo (hoặc chỉ thư mục `backend`, `frontend`, `deploy`, `docs`; thư mục `docs` có hướng dẫn sử dụng cho trang Hỗ trợ, mục 5.27).

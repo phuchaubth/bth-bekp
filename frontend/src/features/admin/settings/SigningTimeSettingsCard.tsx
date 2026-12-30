@@ -1,16 +1,24 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Flex, InputNumber, Typography } from 'antd'
+import { Alert, App, Button, Card, Checkbox, Flex, InputNumber, Typography } from 'antd'
 import { useState } from 'react'
-import { SIGNING_TIME_MAX_MINUTES, settingsKeys, signingTimeSettingsApi, useSigningTimeSettings } from '../../../api/settings'
+import { SIGNING_TIME_MAX_MINUTES, settingsKeys, signingTimeSettingsApi, useSigningTimeSettings, type SigningTimeSettings } from '../../../api/settings'
 import { errorMessage } from '../../../utils/formErrors'
 import { formatDateTime } from '../../../utils/format'
 
-/** Hạn ký của nhân viên và thời gian lùi khi đề xuất giờ ký (quyết định 178). Có hiệu lực ngay sau khi lưu; 0 là không giới hạn. */
+type OrderRule = 'registrationBeforeReception' | 'nurseBeforeExamination' | 'doctorBeforeExamination'
+
+const ORDER_RULES: [OrderRule, string][] = [
+  ['registrationBeforeReception', 'Người bệnh ký phiếu đăng ký khám bệnh trước giờ tiếp nhận'],
+  ['nurseBeforeExamination', 'Điều dưỡng ký phiếu nhận định trước giờ khám và trước phiếu của bác sĩ'],
+  ['doctorBeforeExamination', 'Bác sĩ ký phiếu nhận định trước giờ khám'],
+]
+
+/** Hạn ký của nhân viên và thời gian lùi khi đề xuất giờ ký (quyết định 178), thứ tự thời gian các phiếu ngoại trú (quyết định 185). Có hiệu lực ngay sau khi lưu; 0 là không giới hạn. */
 export function SigningTimeSettingsCard() {
   const settings = useSigningTimeSettings()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
-  const [draft, setDraft] = useState<{ limitMinutes?: number | null; backdateMinutes?: number | null }>({})
+  const [draft, setDraft] = useState<{ limitMinutes?: number | null; backdateMinutes?: number | null } & Partial<Pick<SigningTimeSettings, OrderRule>>>({})
   const saved = settings.data
   const limitMinutes = draft.limitMinutes !== undefined ? draft.limitMinutes : (saved?.limitMinutes ?? 0)
   const backdateMinutes = draft.backdateMinutes !== undefined ? draft.backdateMinutes : (saved?.backdateMinutes ?? 0)
@@ -25,7 +33,10 @@ export function SigningTimeSettingsCard() {
     },
     onError: (error) => message.error(errorMessage(error)),
   })
-  const changed = limitMinutes !== saved?.limitMinutes || backdateMinutes !== saved?.backdateMinutes
+  const rule = (key: OrderRule) => draft[key] ?? saved?.[key] ?? false
+  const orderChanged = ORDER_RULES.some(([key]) => rule(key) !== (saved?.[key] ?? false))
+  const anyRule = ORDER_RULES.some(([key]) => rule(key))
+  const changed = orderChanged || limitMinutes !== saved?.limitMinutes || backdateMinutes !== saved?.backdateMinutes
 
   return (
     <Card title="Thời gian ký của nhân viên" loading={settings.isPending}>
@@ -58,12 +69,23 @@ export function SigningTimeSettingsCard() {
               style={{ width: 180, display: 'flex', marginTop: 4 }}
             />
           </div>
-          {!!limitMinutes && (
+          <Flex vertical gap={8}>
+            <Typography.Text>Sai thứ tự thời gian thì phải được duyệt mới ký được</Typography.Text>
+            {ORDER_RULES.map(([key, label]) => (
+              <Checkbox key={key} checked={rule(key)} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.checked }))}>
+                {label}
+              </Checkbox>
+            ))}
+            <Typography.Text type="secondary">
+              Giờ khám lấy từ HIS; HIS lỗi hoặc chưa cấu hình câu truy vấn giờ khám thì không chặn theo giờ khám.
+            </Typography.Text>
+          </Flex>
+          {(!!limitMinutes || anyRule) && (
             <Alert
               type="warning"
               showIcon
-              title="Cấp quyền trước khi đặt hạn ký"
-              description="Quá hạn thì nhân viên phải đề xuất, Trưởng khoa rồi Phòng KHTH duyệt mới ký được. Vai trò chưa có quyền “Đề xuất thời gian ký” (Quản trị → Vai trò và quyền) thì không đề xuất được."
+              title="Cấp quyền trước khi áp dụng"
+              description="Quá hạn hoặc sai thứ tự thì nhân viên phải đề xuất, Trưởng khoa rồi Phòng KHTH duyệt mới ký được. Vai trò chưa có quyền “Đề xuất thời gian ký” (Quản trị → Vai trò và quyền) thì không đề xuất được."
             />
           )}
           <div>
@@ -71,7 +93,15 @@ export function SigningTimeSettingsCard() {
               type="primary"
               loading={save.isPending}
               disabled={!changed || limitMinutes === null || backdateMinutes === null}
-              onClick={() => save.mutate({ limitMinutes: limitMinutes ?? 0, backdateMinutes: backdateMinutes ?? 0 })}
+              onClick={() =>
+                save.mutate({
+                  limitMinutes: limitMinutes ?? 0,
+                  backdateMinutes: backdateMinutes ?? 0,
+                  registrationBeforeReception: rule('registrationBeforeReception'),
+                  nurseBeforeExamination: rule('nurseBeforeExamination'),
+                  doctorBeforeExamination: rule('doctorBeforeExamination'),
+                })
+              }
             >
               Lưu
             </Button>

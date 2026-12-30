@@ -140,19 +140,25 @@ function ProposeModal({
   )
 }
 
-/** Hạn ký (quyết định 178): quá hạn thì phải đề xuất và được duyệt mới ký được. */
+/** Hạn ký (quyết định 178), thứ tự thời gian (quyết định 185): không đúng thì phải đề xuất và được duyệt mới ký được. */
 function SigningLimitAlert({ data }: { data: SubjectSigningTimes }) {
-  const { limit, current, canPropose } = data
-  if (!limit || current) {
+  const { limit, current, canPropose, orderIssue } = data
+  if (current || (!limit && !orderIssue)) {
+    return null
+  }
+  const next = canPropose
+    ? 'Bấm nút ⋯ cạnh nút ký → Đề xuất thời gian ký, Trưởng khoa rồi Phòng KHTH duyệt thì ký được.'
+    : 'Cần đề xuất thời gian ký và được duyệt, nhưng tài khoản của bạn chưa có quyền đề xuất: báo quản trị cấp quyền.'
+  if (orderIssue) {
+    return <Alert type="error" showIcon title={`${orderIssue}: chưa ký được`} description={next} />
+  }
+  if (!limit) {
     return null
   }
   const start = `lúc ${limit.fromEncounter ? 'tiếp nhận' : 'lập phiếu'} (${formatDateTime(limit.startAtUtc)})`
   if (!limit.overdue) {
     return <Alert type="info" showIcon title={`Ký trước ${formatDateTime(limit.deadlineAtUtc)}, trong ${limit.minutes} phút từ ${start}.`} />
   }
-  const next = canPropose
-    ? 'Bấm nút ⋯ cạnh nút ký → Đề xuất thời gian ký, Trưởng khoa rồi Phòng KHTH duyệt thì ký được.'
-    : 'Cần đề xuất thời gian ký và được duyệt, nhưng tài khoản của bạn chưa có quyền đề xuất: báo quản trị cấp quyền.'
   return limit.blocked ? (
     <Alert type="error" showIcon title={`Quá hạn ký: đã quá ${limit.minutes} phút từ ${start}`} description={next} />
   ) : (
@@ -187,7 +193,7 @@ export function SigningTimePanel({ data }: { data: SubjectSigningTimes | undefin
 
   const current = data.current
   // Quá hạn ký thì rút đề xuất rồi cũng không ký ngay được.
-  const overdue = !!data.limit?.overdue
+  const overdue = !!data.limit?.overdue || !!data.orderIssue
   return (
     <>
       {limitAlert}
@@ -208,7 +214,7 @@ export function SigningTimePanel({ data }: { data: SubjectSigningTimes | undefin
                     {isSigningTimePending(current) && !overdue && 'Muốn ký ngay theo giờ thực tế thì rút đề xuất.'}
                     <Popconfirm
                       title="Rút đề xuất thời gian ký?"
-                      description={overdue ? 'Phiếu đã quá hạn ký: sau khi rút phải đề xuất lại mới ký được.' : 'Sau khi rút, bạn ký theo giờ thực tế hoặc đề xuất lại.'}
+                      description={overdue ? 'Phiếu đang phải được duyệt mới ký được: sau khi rút phải đề xuất lại mới ký được.' : 'Sau khi rút, bạn ký theo giờ thực tế hoặc đề xuất lại.'}
                       okText="Rút đề xuất"
                       cancelText="Không"
                       onConfirm={() => withdraw.mutate(current.id)}

@@ -109,7 +109,8 @@ public sealed record OutpatientAssessmentContextDto(bool CanRecord, bool CanRead
 
 /// <summary>
 /// Một lượt tiếp nhận để chọn khi lập phiếu; <see cref="AssessmentId"/> có giá trị khi lượt đã có phiếu nhận định cùng loại.
-/// <see cref="PriorSteps"/>: các bước trước còn thiếu, để nhắc (quyết định 179).
+/// <see cref="PriorSteps"/>: các bước trước còn thiếu, để nhắc (quyết định 179). <see cref="Late"/>: lập lúc này phải ghi lý do lập trễ;
+/// <see cref="TooOld"/>: quá số ngày được lập bù (quyết định 183).
 /// </summary>
 public sealed record AssessmentEncounterDto(
     string EncounterNo,
@@ -120,7 +121,9 @@ public sealed record AssessmentEncounterDto(
     string? AssessmentNumber,
     OutpatientAssessmentStatus? AssessmentStatus,
     EncounterHisPatientDto? HisPatient,
-    IReadOnlyList<AssessmentPriorStepDto> PriorSteps);
+    IReadOnlyList<AssessmentPriorStepDto> PriorSteps,
+    bool Late,
+    bool TooOld);
 
 /// <summary>
 /// Lượt tiếp nhận của người bệnh trong ngày. <see cref="Status"/>: <c>found</c> (đã tra HIS, kể cả khi không có lượt nào),
@@ -146,7 +149,8 @@ public sealed record CreateOutpatientAssessmentRequest(
     string? EncounterNo,
     DateOnly? EncounterDate,
     string? NoEncounterReason,
-    OutpatientAssessmentKind Kind = OutpatientAssessmentKind.Nurse);
+    OutpatientAssessmentKind Kind = OutpatientAssessmentKind.Nurse,
+    string? LateReason = null);
 
 public sealed record SaveOutpatientAssessmentRequest(JsonObject? Data);
 
@@ -198,6 +202,7 @@ public sealed record OutpatientAssessmentDetailDto(
     string? EncounterPlace,
     string? EncounterReceivedBy,
     string? NoEncounterReason,
+    string? LateReason,
     AssessmentInheritedDto? Inherited,
     AssessmentNurseFormDto? NurseForm,
     IReadOnlyList<AssessmentPriorStepDto> PriorSteps,

@@ -3,7 +3,7 @@ using Consent.Application.OutpatientAssessments;
 namespace Consent.Api.Background;
 
 /// <summary>
-/// Báo bác sĩ đã khám mà chưa lập phiếu nhận định (quyết định 181). Mỗi 30 giây chỉ xem đã tới lúc chưa; số phút giữa hai lần hỏi HIS theo
+/// Nhắc bác sĩ (quyết định 181), điều dưỡng (quyết định 184) về phiếu nhận định. Mỗi 30 giây chỉ xem đã tới lúc chưa; số phút giữa hai lần hỏi HIS theo
 /// Cấu hình hệ thống. Lần trước chưa xong thì không chạy lần mới.
 /// </summary>
 internal sealed partial class ExaminationAlertWorker(IServiceScopeFactory scopes, ILogger<ExaminationAlertWorker> logger) : BackgroundService
@@ -17,17 +17,8 @@ internal sealed partial class ExaminationAlertWorker(IServiceScopeFactory scopes
             using var timer = new PeriodicTimer(Interval);
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
-                try
-                {
-                    await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<ExaminationAlerts>().RunAsync(stoppingToken).ConfigureAwait(false);
-                }
-#pragma warning disable CA1031 // Lỗi một lần (mất kết nối CSDL…) không được làm dừng việc báo; lượt sau làm lại.
-                catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-                {
-                    LogFailed(logger, ex);
-                }
+                await RunAsync<ExaminationAlerts>("bác sĩ", alerts => alerts.RunAsync(stoppingToken)).ConfigureAwait(false);
+                await RunAsync<NurseAssessmentAlerts>("điều dưỡng", alerts => alerts.RunAsync(stoppingToken)).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -36,6 +27,22 @@ internal sealed partial class ExaminationAlertWorker(IServiceScopeFactory scopes
         }
     }
 
-    [LoggerMessage(EventId = 18101, Level = LogLevel.Warning, Message = "Báo bác sĩ chưa lập phiếu nhận định không thành công, sẽ làm lại.")]
-    private static partial void LogFailed(ILogger logger, Exception exception);
+    private async Task RunAsync<T>(string who, Func<T, Task> run)
+        where T : notnull
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await run(scope.ServiceProvider.GetRequiredService<T>()).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Lỗi một lần (mất kết nối CSDL…) không được làm dừng việc nhắc; lượt sau làm lại.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            LogFailed(logger, who, ex);
+        }
+    }
+
+    [LoggerMessage(EventId = 18101, Level = LogLevel.Warning, Message = "Nhắc {Who} về phiếu nhận định không thành công, sẽ làm lại.")]
+    private static partial void LogFailed(ILogger logger, string who, Exception exception);
 }

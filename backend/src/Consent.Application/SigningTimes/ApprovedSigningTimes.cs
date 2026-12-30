@@ -1,5 +1,7 @@
 using System.Globalization;
 using Consent.Application.ConsentForms;
+using Consent.Domain.ConsentForms;
+using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.SigningTimes;
 using Consent.Shared;
 
@@ -9,7 +11,7 @@ namespace Consent.Application.SigningTimes;
 /// Giờ được duyệt áp dụng khi nhân viên ký (quyết định 176). Người ký có đề xuất đang chờ duyệt thì chưa ký được (rút đề xuất để ký theo
 /// giờ hiện tại); đã duyệt đủ thì ký với giờ đó; không có đề xuất thì ký như bình thường.
 /// </summary>
-public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, SigningTimeSettingsService settings)
+public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, SigningTimeSettingsService settings, SigningOrderRules order)
 {
     /// <summary>
     /// Hạn ký (quyết định 178): quá số phút quản trị đặt, tính từ <paramref name="start"/>, mà chưa có giờ được duyệt thì không ký được.
@@ -30,6 +32,21 @@ public sealed class ApprovedSigningTimes(ISigningTimeRepository requests, Signin
                 + "Hãy bấm nút ⋯ cạnh nút ký để đề xuất thời gian ký và chờ duyệt; không thấy nút thì báo quản trị cấp quyền.")
             : null;
     }
+
+    /// <summary>Phiếu đăng ký khám bệnh phải ký trước giờ tiếp nhận (quyết định 185); đã được duyệt thời gian ký thì không xét.</summary>
+    public async Task<Error?> CheckOrderAsync(
+        SigningTimeRequest? approved, ConsentForm form, string templateCode, DateTimeOffset? receivedAt, CancellationToken cancellationToken) =>
+        approved is null ? OutOfOrder(await order.RegistrationAsync(form, templateCode, receivedAt, cancellationToken).ConfigureAwait(false)) : null;
+
+    public async Task<Error?> CheckOrderAsync(
+        SigningTimeRequest? approved, OutpatientAssessment assessment, CancellationToken cancellationToken) =>
+        approved is null ? OutOfOrder(await order.AssessmentAsync(assessment, cancellationToken).ConfigureAwait(false)) : null;
+
+    private static Error? OutOfOrder(string? issue) => issue is null
+        ? null
+        : Error.Conflict(
+            "signing_times.out_of_order",
+            $"{issue} nên chưa ký được. Hãy bấm nút ⋯ cạnh nút ký để đề xuất thời gian ký và chờ duyệt; không thấy nút thì báo quản trị cấp quyền.");
 
     internal static bool IsOverdue(SigningLimitStart start, int minutes, DateTimeOffset nowUtc) => nowUtc > start.AtUtc.AddMinutes(minutes);
 

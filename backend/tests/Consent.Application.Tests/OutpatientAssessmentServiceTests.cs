@@ -380,6 +380,47 @@ public sealed class OutpatientAssessmentServiceTests
     }
 
     [Fact]
+    public async Task Lap_qua_so_phut_quy_dinh_thi_phai_ghi_ly_do_va_qua_so_ngay_thi_khong_lap_bu_duoc()
+    {
+        var scene = Create();
+        scene.LogIn(scene.S.Kkb);
+        var settings = scene.Ctx.CreateAssessmentSettingsService();
+        // Bây giờ là 15:00: TN-0001 đã 450 phút, TN-0002 mới 255 phút.
+        Assert.True((await settings.UpdateAsync(new(null, null, 300, 1), Ct)).IsSuccess is false);
+        Assert.True((await settings.UpdateAsync(new(192, null, 300, 1), Ct)).IsSuccess);
+        scene.Ctx.EncounterSource.Add("BN000125", "TN-CU", Today.AddDays(-2).ToDateTime(new TimeOnly(9, 0)), "Phòng khám 1", null);
+
+        var listed = (await scene.Service.ListEncountersAsync(scene.Patient.Id, null, OutpatientAssessmentKind.Nurse, Ct)).Value.Items;
+        var noReason = await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0001", null, null, LateReason: "abc"), Ct);
+        var late = await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0001", null, null, LateReason: "  Người bệnh đi xét nghiệm trước "), Ct);
+        var onTime = await scene.Service.CreateAsync(new(scene.Patient.Id, null, "TN-0002", null, null, LateReason: "Không cần ghi"), Ct);
+        var yesterday = await scene.Service.CreateAsync(
+            new(scene.Patient.Id, null, "TN-0000", Today.AddDays(-1), null, LateReason: "Quên lập hôm qua"), Ct);
+        var tooOld = await scene.Service.CreateAsync(
+            new(scene.Patient.Id, null, "TN-CU", Today.AddDays(-2), null, LateReason: "Quên lập hôm kia"), Ct);
+
+        Assert.Equal([("TN-0001", true), ("TN-0002", false)], listed.Select(i => (i.EncounterNo, i.Late)).Order());
+        Assert.DoesNotContain(listed, i => i.TooOld);
+        Assert.Contains("lateReason", noReason.Error!.FieldErrors!.Keys);
+        Assert.Equal("Người bệnh đi xét nghiệm trước", late.Value.LateReason);
+        Assert.Null(onTime.Value.LateReason);
+        Assert.Equal("Quên lập hôm qua", yesterday.Value.LateReason);
+        Assert.Contains("1 ngày", tooOld.Error!.FieldErrors!["encounterNo"][0], StringComparison.Ordinal);
+        Assert.Contains(scene.Ctx.Store.AuditLogs, a => a.Details?.Contains("\"late\":true", StringComparison.Ordinal) == true);
+    }
+
+    [Theory]
+    [InlineData(43201, 0, "lateMinutes")]
+    [InlineData(0, 366, "backfillDays")]
+    public async Task Tham_so_lap_tre_ngoai_khoang_thi_khong_luu(int late, int days, string field)
+    {
+        var service = Create().Ctx.CreateAssessmentSettingsService();
+
+        Assert.Contains(field, (await service.UpdateAsync(new(192, null, late, days), Ct)).Error!.FieldErrors!.Keys);
+        Assert.Equal(new AssessmentSettingsDto(192, 365, null), await service.GetAsync(Ct));
+    }
+
+    [Fact]
     public async Task Dang_bat_gan_luot_ma_khong_chon_luot_thi_khong_lap_duoc_du_co_ghi_ly_do()
     {
         var scene = Create();

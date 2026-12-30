@@ -63,6 +63,7 @@ BEGIN
     SELECT @Khoa = COUNT(*) FROM dbo.OutpatientAssessments WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.SigningTimeRequests WITH (TABLOCKX, HOLDLOCK);
     SELECT @Khoa = COUNT(*) FROM dbo.ExaminationAlerts WITH (TABLOCKX, HOLDLOCK);
+    SELECT @Khoa = COUNT(*) FROM dbo.NurseAssessmentAlerts WITH (TABLOCKX, HOLDLOCK);
 END;
 
 INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
@@ -125,6 +126,12 @@ SELECT 12, N'ExaminationAlerts', COUNT(*),
        CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
 FROM dbo.ExaminationAlerts;
 
+-- Lượt, phiếu đã nhắc điều dưỡng (quyết định 184): có mã người bệnh, số tiếp nhận.
+INSERT INTO @Dem (ThuTu, Bang, SoDong, TuNgay, DenNgay)
+SELECT 13, N'NurseAssessmentAlerts', COUNT(*),
+       CAST(MIN(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date), CAST(MAX(SWITCHOFFSET(CreatedAtUtc, '+07:00')) AS date)
+FROM dbo.NurseAssessmentAlerts;
+
 SELECT Bang, SoDong, TuNgay, DenNgay FROM @Dem ORDER BY ThuTu;
 
 SELECT SignedPdfKey FROM dbo.ConsentForms WHERE SignedPdfKey IS NOT NULL ORDER BY SignedPdfKey;
@@ -144,6 +151,7 @@ BEGIN
     DELETE FROM dbo.OutpatientAssessments;
     DELETE FROM dbo.SigningTimeRequests;
     DELETE FROM dbo.ExaminationAlerts;
+    DELETE FROM dbo.NurseAssessmentAlerts;
 
     IF @GiuNguoiBenh = 0
     BEGIN

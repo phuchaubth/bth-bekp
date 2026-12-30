@@ -316,7 +316,7 @@ internal sealed class AppTestContext
         new RevokeConsentFormRequestValidator(),
         CreateConsentEncounterService(),
         Microsoft.Extensions.Options.Options.Create(SigningFingerprint),
-        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store), CreateSigningTimeSettingsService()));
+        CreateApprovedSigningTimes());
 
     /// <summary>Đề xuất thời gian ký (quyết định 176).</summary>
     public Consent.Application.SigningTimes.SigningTimeService CreateSigningTimeService() => new(
@@ -335,7 +335,17 @@ internal sealed class AppTestContext
         CreatePushNotifier(),
         CreateSigningTimeSettingsService(),
         CreateEncounterSettingsService(),
-        SigningTimeChat);
+        SigningTimeChat,
+        CreateSigningOrderRules());
+
+    /// <summary>Giờ khám trên HIS: mặc định chưa có lượt nào được khám.</summary>
+    public StubExaminationSource Examinations { get; } = new();
+
+    public Consent.Application.SigningTimes.SigningOrderRules CreateSigningOrderRules() => new(
+        CreateSigningTimeSettingsService(), Examinations, new InMemoryOutpatientAssessmentRepository(Store), Clock);
+
+    private Consent.Application.SigningTimes.ApprovedSigningTimes CreateApprovedSigningTimes() =>
+        new(new InMemorySigningTimeRepository(Store), CreateSigningTimeSettingsService(), CreateSigningOrderRules());
 
     /// <summary>Nhắn người duyệt: mặc định Trao đổi nội bộ tắt.</summary>
     public FakeSigningTimeChat SigningTimeChat { get; } = new();
@@ -374,7 +384,7 @@ internal sealed class AppTestContext
         CurrentUser,
         new FakeRequestContext(),
         Clock,
-        new Consent.Application.SigningTimes.ApprovedSigningTimes(new InMemorySigningTimeRepository(Store), CreateSigningTimeSettingsService()),
+        CreateApprovedSigningTimes(),
         new Consent.Application.OutpatientAssessments.AssessmentPriorSteps(
             new InMemoryConsentFormRepository(Store), new InMemoryConsentTemplateRepository(Store), new InMemoryOutpatientAssessmentRepository(Store), CurrentUser));
 

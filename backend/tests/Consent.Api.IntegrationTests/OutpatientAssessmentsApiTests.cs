@@ -193,6 +193,103 @@ public sealed class OutpatientAssessmentsApiTests(SqlServerFixture sql) : IAsync
         Assert.True(thread.GetProperty("messages")[0].GetProperty("examination").GetProperty("done").GetBoolean());
     }
 
+    /// <summary>Nhắc điều dưỡng (quyết định 184): lượt đã đăng ký khám mà chưa có phiếu, rồi phiếu đã lập mà chưa ký.</summary>
+    [Fact]
+    public async Task Nurse_IsRemindedOnce_AboutAMissingForm_ThenAnUnsignedOne()
+    {
+        await SwitchEncountersAsync(true);
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = await LoginAsync("dieuduong.demo");
+        var reception = await LoginAsync("tiepdon.demo");
+        var patientId = await PatientIdAsync(nurse);
+        const string settings = "/api/v1/settings/nurse-assessment-alerts";
+        static object Config(bool unsigned, bool missing, string to = "Nurses") => new
+        {
+            unsignedEnabled = unsigned, unsignedMinutes = 10, missingEnabled = missing, missingMinutes = 10, missingTo = to, start = "00:00", end = "23:59",
+        };
+        var initial = (await OkAsync(HttpMethod.Get, settings, admin)).GetProperty("settings");
+        Assert.False(initial.GetProperty("unsignedEnabled").GetBoolean() || initial.GetProperty("missingEnabled").GetBoolean());
+        await RefusedAsync(HttpStatusCode.Forbidden, HttpMethod.Get, settings, nurse);
+        await OkAsync(HttpMethod.Put, "/api/v1/settings/chat", admin, new { enabled = true, retentionDays = 90 });
+
+        // Phiếu đăng ký khám bệnh ký hoàn tất, gắn lượt tiếp nhận đầu tiên, ở khoa của điều dưỡng.
+        var available = await OkAsync(HttpMethod.Get, "/api/v1/consent-templates/available", reception);
+        var templateId = available.EnumerateArray().Single(t => t.GetProperty("templateCode").GetString() == "QT-KNGT-BM03").GetProperty("templateId").GetString();
+        var formId = (await OkAsync(HttpMethod.Post, "/api/v1/consent-forms", reception, new { patientId, templateId })).GetProperty("id").GetString();
+        var form = $"/api/v1/consent-forms/{formId}";
+        await OkAsync(HttpMethod.Put, form, reception, new
+        {
+            data = new
+            {
+                ethnicity = "Kinh", educationLevel = "12/12", occupation = "Nhân viên văn phòng", nationality = "vietnam", religion = "none",
+                permanentAddress = "Số 9 Đường Thử Nghiệm, Phường Mẫu", contactPhone = "0900000125", examType = "onDemandInsurance",
+            },
+            signerKind = "Patient",
+        });
+        await OkAsync(HttpMethod.Post, $"{form}/submit", reception);
+        var session = await OkAsync(HttpMethod.Post, $"{form}/signing-session", reception);
+        await OkAsync(HttpMethod.Post, $"{form}/patient-signature", session.GetProperty("token").GetString()!, new { image = Image(), statement = "Tôi đã nghe, hiểu và đồng ý", choices = new { examType = "onDemandInsurance" } });
+        var encounters = (await OkAsync(HttpMethod.Get, $"{form}/encounters", reception));
+        var number = encounters.GetProperty("items")[0].GetProperty("encounterNo").GetString()!;
+        await OkAsync(HttpMethod.Post, $"{form}/complete", reception, new { image = Image(), encounterNo = number, encounterDate = encounters.GetProperty("from").GetString() });
+        await ExecuteAsync($"UPDATE ConsentForms SET DepartmentId = (SELECT DepartmentId FROM Users WHERE UserName = 'dieuduong.demo') WHERE Id = '{formId}'");
+
+        // Mặc định tắt, rồi chưa tới 10 phút: chưa nhắc.
+        await RunNurseAsync();
+        await OkAsync(HttpMethod.Put, settings, admin, Config(unsigned: true, missing: true));
+        await RunNurseAsync();
+        Assert.Empty(await RemindersAsync(nurse));
+
+        await ExecuteAsync($"UPDATE ConsentForms SET CompletedAtUtc = DATEADD(MINUTE, -15, CompletedAtUtc) WHERE Id = '{formId}'");
+        await RunNurseAsync();
+        await RunNurseAsync();
+        var missing = Assert.Single(await RemindersAsync(nurse));
+        Assert.Contains($"lượt tiếp nhận {number}", missing.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(("NurseMissing", false), Task(missing));
+
+        // Lập phiếu: tin cũ ghi đã xong. Quá 10 phút chưa ký thì nhắc người lập, tin đứng tên Trưởng khoa.
+        var created = await OkAsync(HttpMethod.Post, Base, nurse, new { patientId, encounterNo = number });
+        Assert.Equal(("NurseMissing", true), Task(Assert.Single(await RemindersAsync(nurse))));
+        await RunNurseAsync();
+        Assert.Single(await RemindersAsync(nurse));
+        await ExecuteAsync("UPDATE OutpatientAssessments SET CreatedAtUtc = DATEADD(MINUTE, -15, CreatedAtUtc)");
+        await RunNurseAsync();
+        await RunNurseAsync();
+        var unsigned = Assert.Single(await RemindersAsync(nurse), m => Task(m).Name == "NurseUnsigned");
+        Assert.Contains(created.GetProperty("number").GetString()!, unsigned.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(created.GetProperty("id").GetString(), unsigned.GetProperty("examination").GetProperty("assessmentId").GetString());
+        Assert.Equal(2, (await RemindersAsync(nurse)).Count);
+
+        static (string? Name, bool Done) Task(JsonElement message) =>
+            (message.GetProperty("examination").GetProperty("task").GetString(), message.GetProperty("examination").GetProperty("done").GetBoolean());
+    }
+
+    private async Task<List<JsonElement>> RemindersAsync(string token)
+    {
+        List<JsonElement> found = [];
+        foreach (var row in (await OkAsync(HttpMethod.Get, "/api/v1/chat/conversations", token)).EnumerateArray())
+        {
+            var thread = await OkAsync(HttpMethod.Get, $"/api/v1/chat/conversations/{row.GetProperty("id").GetString()}/messages", token);
+            found.AddRange(thread.GetProperty("messages").EnumerateArray().Where(m => m.GetProperty("examination").ValueKind == JsonValueKind.Object));
+        }
+
+        return found;
+    }
+
+    private async Task RunNurseAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<NurseAssessmentAlerts>().RunAsync(CancellationToken.None);
+    }
+
+    private async Task ExecuteAsync(string statement)
+    {
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(statement, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     /// <summary>Chạy một lần với bộ đếm mới, như đã tới lần hỏi kế tiếp.</summary>
     private async Task RunAsync()
     {

@@ -32,6 +32,16 @@ export interface ChatConversation {
   isEmergency: boolean
 }
 
+/** Việc mà tin tự động về phiếu nhận định nhắc làm (quyết định 181, 184). */
+export interface ChatExamination {
+  patientId: string
+  /** Đã có phiếu, hoặc phiếu đã ký. */
+  done: boolean
+  task?: 'DoctorMissing' | 'NurseMissing' | 'NurseUnsigned'
+  /** Phiếu chưa ký. */
+  assessmentId?: string | null
+}
+
 export interface ChatMessage {
   id: string
   sequence: number
@@ -52,7 +62,7 @@ export interface ChatMessage {
   /** Có khi phần mềm tự gửi tin này cho một kết quả nguy cấp (quyết định 156). */
   critical?: ChatCritical | null
   /** Có khi phần mềm tự nhắc bác sĩ lập phiếu nhận định (quyết định 181). `done`: lượt đó đã có phiếu bác sĩ. */
-  examination?: { patientId: string; done: boolean } | null
+  examination?: ChatExamination | null
   /** Có khi phần mềm tự nhắn người duyệt thời gian ký (quyết định 182): đề xuất đang ở bước nào. */
   signingTime?: SigningTimeStatus | null
 }

@@ -30,6 +30,7 @@ internal sealed class OutpatientAssessmentConfiguration : IEntityTypeConfigurati
         builder.Property(a => a.EncounterPlace).HasMaxLength(ConsentEncounter.TextMaxLength);
         builder.Property(a => a.EncounterReceivedBy).HasMaxLength(ConsentEncounter.TextMaxLength);
         builder.Property(a => a.NoEncounterReason).HasMaxLength(OutpatientAssessment.ReasonMaxLength);
+        builder.Property(a => a.LateReason).HasMaxLength(OutpatientAssessment.ReasonMaxLength);
         builder.Property(a => a.CreatedByName).HasMaxLength(OutpatientAssessment.ActorNameMaxLength).IsRequired();
         builder.Property(a => a.CompletedByName).HasMaxLength(OutpatientAssessment.ActorNameMaxLength);
         builder.Property(a => a.CompletedByTitle).HasMaxLength(User.TitleMaxLength);

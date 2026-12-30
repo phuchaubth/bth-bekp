@@ -82,20 +82,44 @@ internal sealed class ChatRepository(ConsentDbContext db) : IChatRepository
     }
 
     public async Task<IReadOnlyDictionary<Guid, ChatExaminationDto>> ListExaminationsAsync(
-        IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken) =>
-        alertIds.Count == 0
-            ? new Dictionary<Guid, ChatExaminationDto>()
-            : await db.ExaminationAlerts.AsNoTracking()
-                .Where(a => alertIds.Contains(a.Id))
-                .Select(a => new
-                {
-                    a.Id,
-                    a.PatientId,
-                    Done = db.OutpatientAssessments.Any(d =>
-                        d.PatientId == a.PatientId && d.EncounterNo == a.EncounterNo && d.Kind == OutpatientAssessmentKind.Doctor),
-                })
-                .ToDictionaryAsync(a => a.Id, a => new ChatExaminationDto(a.PatientId, a.Done), cancellationToken)
-                .ConfigureAwait(false);
+        IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken)
+    {
+        if (alertIds.Count == 0)
+        {
+            return new Dictionary<Guid, ChatExaminationDto>();
+        }
+
+        var doctors = await db.ExaminationAlerts.AsNoTracking()
+            .Where(a => alertIds.Contains(a.Id))
+            .Select(a => new
+            {
+                a.Id,
+                a.PatientId,
+                Done = db.OutpatientAssessments.Any(d =>
+                    d.PatientId == a.PatientId && d.EncounterNo == a.EncounterNo && d.Kind == OutpatientAssessmentKind.Doctor),
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var nurses = await db.NurseAssessmentAlerts.AsNoTracking()
+            .Where(a => alertIds.Contains(a.Id))
+            .Select(a => new
+            {
+                a.Id,
+                a.PatientId,
+                a.AssessmentId,
+                // Phiếu chưa ký mà đã bị xóa thì cũng hết việc.
+                Done = a.AssessmentId != null
+                    ? !db.OutpatientAssessments.Any(d => d.Id == a.AssessmentId && d.Status == OutpatientAssessmentStatus.Draft)
+                    : db.OutpatientAssessments.Any(d =>
+                        d.PatientId == a.PatientId && d.EncounterNo == a.EncounterNo && d.Kind == OutpatientAssessmentKind.Nurse),
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return doctors.Select(a => (a.Id, Dto: new ChatExaminationDto(a.PatientId, a.Done)))
+            .Concat(nurses.Select(a => (a.Id, Dto: new ChatExaminationDto(
+                a.PatientId, a.Done, a.AssessmentId is null ? ChatAssessmentTask.NurseMissing : ChatAssessmentTask.NurseUnsigned, a.AssessmentId))))
+            .ToDictionary(a => a.Id, a => a.Dto);
+    }
 
     public async Task<IReadOnlyDictionary<Guid, SigningTimeStatus>> ListSigningTimesAsync(
         IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken) =>

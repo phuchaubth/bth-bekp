@@ -140,8 +140,22 @@ public sealed record AddChatMembersRequest(IReadOnlyList<Guid>? MemberIds);
 
 public sealed record MarkChatReadRequest(long Sequence);
 
-/// <param name="Done">Lượt này đã có phiếu nhận định của bác sĩ.</param>
-public sealed record ChatExaminationDto(Guid PatientId, bool Done);
+/// <summary>Việc mà một tin tự động về phiếu nhận định nhắc làm.</summary>
+public enum ChatAssessmentTask
+{
+    /// <summary>Bác sĩ chưa lập phiếu (quyết định 181).</summary>
+    DoctorMissing,
+
+    /// <summary>Lượt chưa có phiếu điều dưỡng (quyết định 184).</summary>
+    NurseMissing,
+
+    /// <summary>Phiếu điều dưỡng chưa ký (quyết định 184).</summary>
+    NurseUnsigned,
+}
+
+/// <param name="Done">Việc đã làm xong: đã có phiếu, hoặc phiếu đã ký.</param>
+/// <param name="AssessmentId">Phiếu chưa ký.</param>
+public sealed record ChatExaminationDto(Guid PatientId, bool Done, ChatAssessmentTask Task = ChatAssessmentTask.DoctorMissing, Guid? AssessmentId = null);
 
 public sealed record ChatIdDto(Guid Id);
 
@@ -184,7 +198,7 @@ public interface IChatRepository
     /// <summary>Trạng thái các lần báo kết quả nguy cấp, theo mã lần báo.</summary>
     Task<IReadOnlyDictionary<Guid, ChatCriticalDto>> ListCriticalAsync(IReadOnlyCollection<Guid> notificationIds, CancellationToken cancellationToken);
 
-    /// <summary>Người bệnh của các tin nhắc bác sĩ lập phiếu nhận định (quyết định 181), theo mã lần nhắc.</summary>
+    /// <summary>Người bệnh của các tin nhắc làm phiếu nhận định (quyết định 181, 184), theo mã lần nhắc.</summary>
     Task<IReadOnlyDictionary<Guid, ChatExaminationDto>> ListExaminationsAsync(IReadOnlyCollection<Guid> alertIds, CancellationToken cancellationToken);
 
     /// <summary>Trạng thái hiện tại của các đề xuất thời gian ký (quyết định 182).</summary>

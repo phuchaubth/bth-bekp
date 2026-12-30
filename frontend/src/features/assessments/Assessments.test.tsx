@@ -382,6 +382,31 @@ describe('Phiếu nhận định: lập phiếu theo lượt tiếp nhận', () 
     expect(screen.getByRole('button', { name: /Lập phiếu$/ })).toBeEnabled()
   })
 
+  it('lượt đã quá giờ quy định thì phải ghi lý do lập trễ; quá số ngày lập bù thì không chọn được (quyết định 183)', async () => {
+    const list = encounters()
+    list.items[0].late = true
+    list.items[1] = { ...list.items[1], assessmentId: null, assessmentNumber: null, assessmentStatus: null, tooOld: true }
+    const { calls } = mockApi(
+      routes({ [`GET ${BASE}/encounters`]: list, [`POST ${BASE}`]: detail(), [`GET ${BASE}/a-1`]: detail({ lateReason: 'Đi xét nghiệm trước' }) }),
+    )
+    renderApp('/nhan-dinh-ngoai-tru/lap-phieu?patientId=p-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Quá số ngày được lập bù')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0001' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Chọn lượt tiếp nhận TN-0002' }))
+    const create = screen.getByRole('button', { name: /Lập phiếu$/ })
+    expect(create).toBeDisabled()
+    await user.type(await screen.findByLabelText(/Lý do lập trễ/), 'Đi xét nghiệm trước')
+    await user.click(create)
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST' && c.path === BASE)?.body).toMatchObject({ encounterNo: 'TN-0002', lateReason: 'Đi xét nghiệm trước' }),
+    )
+    expect(await screen.findByText('Lập trễ')).toBeInTheDocument()
+    expect(screen.getByText('Đi xét nghiệm trước')).toBeInTheDocument()
+  })
+
   it('hôm nay chưa có lượt tiếp nhận: nhắc tiếp nhận trước, không lập được', async () => {
     mockApi(routes({ [`GET ${BASE}/encounters`]: encounters({ items: [] }) }))
     renderApp('/nhan-dinh-ngoai-tru/lap-phieu?patientId=p-1')

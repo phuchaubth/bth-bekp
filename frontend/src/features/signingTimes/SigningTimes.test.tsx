@@ -220,6 +220,27 @@ describe('Hạn ký theo giờ tiếp nhận (quyết định 178)', () => {
   })
 })
 
+describe('Sai thứ tự thời gian (quyết định 185)', () => {
+  const orderIssue = 'Lượt này đã bắt đầu khám lúc 08:10 30/12/2026'
+
+  it('khóa nút ký, chỉ cách đề xuất', async () => {
+    openAssessment({ ...none, orderIssue })
+
+    expect(await screen.findByText(`${orderIssue}: chưa ký được`)).toBeInTheDocument()
+    expect(screen.getByText(/Bấm nút ⋯ cạnh nút ký/)).toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeDisabled())
+  })
+
+  it('đã được duyệt thì ký được', async () => {
+    const approved = item({ status: 'Approved' })
+    openAssessment({ ...none, canPropose: false, current: approved, items: [approved], orderIssue })
+
+    expect(await screen.findByText(/Đã duyệt: bạn ký thì phiếu ghi giờ/)).toBeInTheDocument()
+    expect(screen.queryByText(/chưa ký được/)).not.toBeInTheDocument()
+    signButtons().forEach((button) => expect(button).toBeEnabled())
+  })
+})
+
 describe('Còn hạn ký', () => {
   it('báo giờ cuối được ký', async () => {
     const deadline = createdAt.add(1, 'day')

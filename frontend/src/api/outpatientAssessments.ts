@@ -59,6 +59,9 @@ export interface AssessmentEncounter {
   assessmentNumber: string | null
   assessmentStatus: AssessmentStatus | null
   priorSteps?: AssessmentPriorStep[]
+  /** Lập lúc này là trễ: phải ghi lý do; `tooOld`: quá số ngày được lập bù (quyết định 183). */
+  late?: boolean
+  tooOld?: boolean
 }
 
 /**
@@ -114,6 +117,8 @@ export interface AssessmentDetail {
   encounterPlace: string | null
   encounterReceivedBy: string | null
   noEncounterReason: string | null
+  /** Lý do lập trễ, lập bù (quyết định 183). */
+  lateReason?: string | null
   inherited: AssessmentInherited | null
   /** Chỉ có trên phiếu bác sĩ còn nháp. */
   nurseForm: AssessmentNurseForm | null
@@ -153,6 +158,7 @@ export interface CreateAssessmentInput {
   encounterNo?: string | null
   encounterDate?: string | null
   noEncounterReason?: string | null
+  lateReason?: string | null
   /** Bỏ trống là phiếu điều dưỡng. */
   kind?: AssessmentKind
 }

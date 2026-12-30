@@ -104,6 +104,9 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
     /// <summary>Lý do lập phiếu khi không lấy được lượt tiếp nhận từ HIS.</summary>
     public string? NoEncounterReason { get; private set; }
 
+    /// <summary>Lý do lập trễ hoặc lập bù cho lượt đã qua (quyết định 183); <c>null</c> khi lập đúng hạn.</summary>
+    public string? LateReason { get; private set; }
+
     /// <summary>Phiếu lần trước của người bệnh đã dùng để điền sẵn các mục ít thay đổi (nếu có).</summary>
     public Guid? InheritedFromId { get; private set; }
 
@@ -181,7 +184,8 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
         Guid userId,
         string userName,
         DateTimeOffset nowUtc,
-        OutpatientAssessmentKind kind = OutpatientAssessmentKind.Nurse)
+        OutpatientAssessmentKind kind = OutpatientAssessmentKind.Nurse,
+        string? lateReason = null)
     {
         var cleanNumber = (number ?? string.Empty).Trim();
         if (cleanNumber.Length is 0 or > NumberMaxLength)
@@ -215,6 +219,12 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
             throw new DomainException($"Lý do chưa gắn lượt tiếp nhận từ {ReasonMinLength} đến {ReasonMaxLength} ký tự.");
         }
 
+        var late = string.IsNullOrWhiteSpace(lateReason) ? null : lateReason.Trim();
+        if (late is { Length: < ReasonMinLength or > ReasonMaxLength })
+        {
+            throw new DomainException($"Lý do lập trễ từ {ReasonMinLength} đến {ReasonMaxLength} ký tự.");
+        }
+
         var assessment = new OutpatientAssessment(
             Guid.CreateVersion7(), cleanNumber, patientId, departmentId, definitionVersion, userId, RequireName(userName), nowUtc, kind)
         {
@@ -223,6 +233,7 @@ public sealed class OutpatientAssessment : Entity, IAuditableEntity
             EncounterPlace = encounter?.Place,
             EncounterReceivedBy = encounter?.ReceivedBy,
             NoEncounterReason = reason,
+            LateReason = late,
             InheritedFromId = inheritedFromId,
         };
         assessment.SetData(dataJson);

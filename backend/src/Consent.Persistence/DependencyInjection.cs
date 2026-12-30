@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ISampleRegistrationRepository, SampleRegistrationRepository>();
         services.AddScoped<ISampleRegistrationNumberGenerator, SampleRegistrationNumberGenerator>();
         services.AddScoped<IOutpatientAssessmentRepository, OutpatientAssessmentRepository>();
+        services.AddScoped<Application.OutpatientAssessments.INurseAssessmentAlertRepository, NurseAssessmentAlertRepository>();
         services.AddScoped<Application.OutpatientAssessments.IExaminationAlertRepository, ExaminationAlertRepository>();
         services.AddScoped<Application.SigningTimes.ISigningTimeRepository, SigningTimeRepository>();
         services.AddScoped<IOutpatientAssessmentNumberGenerator, OutpatientAssessmentNumberGenerator>();

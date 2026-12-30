@@ -404,14 +404,21 @@ describe('Thời gian ký của nhân viên (quyết định 178)', () => {
     await user.clear(limit)
     expect(save).toBeDisabled()
     await user.type(limit, '120')
-    expect(within(card).getByText('Cấp quyền trước khi đặt hạn ký')).toBeInTheDocument()
+    expect(within(card).getByText('Cấp quyền trước khi áp dụng')).toBeInTheDocument()
     const backdate = within(card).getByRole('spinbutton', { name: 'Thời gian lùi tối đa (phút)' })
     await user.clear(backdate)
     await user.type(backdate, '60')
+    await user.click(within(card).getByRole('checkbox', { name: /Điều dưỡng ký phiếu nhận định trước giờ khám/ }))
     await user.click(save)
 
     expect(await screen.findByText('Đã lưu: quá 120 phút từ lúc tiếp nhận thì phải duyệt mới ký được.')).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/signing-times')!.body).toEqual({ limitMinutes: 120, backdateMinutes: 60 })
+    expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/v1/settings/signing-times')!.body).toEqual({
+      limitMinutes: 120,
+      backdateMinutes: 60,
+      registrationBeforeReception: false,
+      nurseBeforeExamination: true,
+      doctorBeforeExamination: false,
+    })
   })
 })
 
@@ -451,6 +458,54 @@ describe('Báo bác sĩ chưa lập phiếu nhận định (quyết định 181)
     renderApp('/quan-tri/cau-hinh')
     expect(await screen.findByRole('switch', { name: 'Bật báo bác sĩ' })).toBeDisabled()
     expect(screen.getByText('Chưa cấu hình API thông tin người bệnh nên chưa bật được.')).toBeInTheDocument()
+  })
+})
+
+describe('Nhắc điều dưỡng, lập trễ phiếu nhận định (quyết định 183, 184)', () => {
+  it('bật nhắc phiếu chưa ký, chọn báo Trưởng khoa rồi lưu', async () => {
+    const path = '/api/v1/settings/nurse-assessment-alerts'
+    const saved = { unsignedEnabled: false, unsignedMinutes: 10, missingEnabled: false, missingMinutes: 10, missingTo: 'Nurses', start: '07:00', end: '17:00' }
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      [`GET ${path}`]: { settings: saved, chatEnabled: false },
+      [`PUT ${path}`]: (call) => ({ settings: call.body, chatEnabled: false }),
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const toggle = await screen.findByRole('switch', { name: 'Nhắc phiếu đã lập mà chưa ký' })
+    const card = within(toggle.closest('.ant-card') as HTMLElement)
+    await user.click(toggle)
+    await user.click(card.getByRole('radio', { name: 'Trưởng khoa' }))
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Trao đổi nội bộ đang tắt nên chưa nhắc được.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === path)!.body).toEqual({ ...saved, unsignedEnabled: true, missingTo: 'Heads' })
+  })
+
+  it('đặt số phút lập trễ và số ngày lập bù', async () => {
+    const path = '/api/v1/settings/outpatient-assessments'
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      [`GET ${path}`]: { pediatricMonths: 192, inheritanceDays: 365, lateMinutes: 0, backfillDays: 0, updatedAtUtc: null },
+      [`PUT ${path}`]: { pediatricMonths: 192, inheritanceDays: 365, lateMinutes: 60, backfillDays: 1, updatedAtUtc: null },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+
+    const late = await screen.findByRole('spinbutton', { name: 'Số phút tính là lập trễ' })
+    const card = within(late.closest('.ant-card') as HTMLElement)
+    const days = card.getByRole('spinbutton', { name: 'Số ngày được lập bù' })
+    await user.clear(late)
+    await user.type(late, '60')
+    await user.clear(days)
+    await user.type(days, '1')
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Đã lưu quy định lập trễ, lập bù phiếu nhận định.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT' && c.path === path)!.body).toEqual({ pediatricMonths: 192, lateMinutes: 60, backfillDays: 1 })
   })
 })
 

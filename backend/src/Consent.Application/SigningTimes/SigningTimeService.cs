@@ -38,7 +38,8 @@ public sealed class SigningTimeService(
     PushNotifier push,
     SigningTimeSettingsService settings,
     EncounterSettingsService encounterSettings,
-    ISigningTimeChat chat)
+    ISigningTimeChat chat,
+    SigningOrderRules order)
 {
     public const string PagePath = "/duyet-thoi-gian-ky";
 
@@ -104,7 +105,8 @@ public sealed class SigningTimeService(
             open is null ? null : dtos.First(d => d.Id == open.Id),
             dtos,
             limits.BackdateMinutes,
-            located.Value is { } due && limits.LimitMinutes > 0 ? ToLimit(due, limits.LimitMinutes, open) : null);
+            located.Value is { } due && limits.LimitMinutes > 0 ? ToLimit(due, limits.LimitMinutes, open) : null,
+            await OrderIssueAsync(located.Value, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<Result<SigningTimeDto>> CreateAsync(CreateSigningTimeRequest request, CancellationToken cancellationToken)
@@ -368,6 +370,13 @@ public sealed class SigningTimeService(
             overdue,
             overdue && target.LimitStartIsFinal && open?.Status != SigningTimeStatus.Approved);
     }
+
+    /// <summary>Phiếu nhận định ký lúc này là sai thứ tự thời gian (quyết định 185), kể cả khi đã được duyệt. Phiếu đăng ký thì lúc chọn lượt tiếp nhận để ký mới biết.</summary>
+    private async Task<string?> OrderIssueAsync(SigningTimeTarget? target, CancellationToken cancellationToken) =>
+        target is { Subject: SigningTimeSubject.Assessment }
+        && await assessments.GetAsync(target.SubjectId, cancellationToken).ConfigureAwait(false) is { } assessment
+            ? await order.AssessmentAsync(assessment, cancellationToken).ConfigureAwait(false)
+            : null;
 
     private async Task<bool> StillWaitingAsync(SigningTimeRequest item, CancellationToken cancellationToken)
     {

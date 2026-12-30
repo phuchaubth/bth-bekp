@@ -185,7 +185,7 @@ public sealed class ChatMessage : Entity
     /// </summary>
     public Guid? CriticalNotificationId { get; private set; }
 
-    /// <summary>Có khi phần mềm tự nhắc bác sĩ lập phiếu nhận định (quyết định 181).</summary>
+    /// <summary>Có khi phần mềm tự nhắc bác sĩ (quyết định 181) hoặc điều dưỡng (quyết định 184) làm phiếu nhận định: mã lần nhắc ở một trong hai bảng.</summary>
     public Guid? ExaminationAlertId { get; private set; }
 
     /// <summary>Có khi phần mềm tự nhắn người duyệt thời gian ký (quyết định 182).</summary>

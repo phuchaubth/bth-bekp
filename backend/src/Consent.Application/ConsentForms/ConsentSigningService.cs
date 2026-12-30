@@ -467,6 +467,12 @@ public sealed class ConsentSigningService(
             return overdue;
         }
 
+        if (await signingTimes.CheckOrderAsync(approved.Value, form, template.Code, encounter?.ReceivedAt, cancellationToken).ConfigureAwait(false)
+            is { } outOfOrder)
+        {
+            return outOfOrder;
+        }
+
         var approvedAt = approved.Value?.ProposedAtUtc;
         var confirmation = new ConsentPdfConfirmation(
             user.FullName, user.Title, (approvedAt ?? now).ToOffset(ConsentFormService.VietnamOffset), signaturePng.Png);

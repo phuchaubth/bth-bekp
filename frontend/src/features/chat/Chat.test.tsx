@@ -697,6 +697,26 @@ describe('Nhắc bác sĩ lập phiếu nhận định (quyết định 181)', (
   })
 })
 
+describe('Nhắc điều dưỡng về phiếu nhận định (quyết định 184)', () => {
+  it('phiếu chưa ký thì bấm Mở phiếu tới đúng phiếu; lượt đã có phiếu thì chỉ ghi chú', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /api/v1/auth/refresh': session({ permissions: [Permissions.AssessmentsRecord, Permissions.AssessmentsRead] }),
+        [`GET ${T}`]: thread([
+          msg(1, { senderId: 'u-td', text: 'Nhắc 1', examination: { patientId: 'p-1', done: true, task: 'NurseMissing' } }),
+          msg(2, { senderId: 'u-td', text: 'Nhắc 2', examination: { patientId: 'p-1', done: false, task: 'NurseUnsigned', assessmentId: 'a-9' } }),
+        ]),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/')
+    await openThread(user)
+    expect(await screen.findByText('Đã có phiếu nhận định của điều dưỡng')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mở phiếu' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/outpatient-assessments/a-9')).toBe(true))
+  })
+})
+
 describe('Đề xuất thời gian ký trong Trao đổi nội bộ (quyết định 182)', () => {
   const proposal = (sequence: number, signingTime: SigningTimeStatus) => msg(sequence, { senderId: 'u-dd', text: `Đề xuất ${sequence}`, signingTime })
 

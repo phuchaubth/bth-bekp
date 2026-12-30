@@ -49,6 +49,7 @@ export function AssessmentCreatePage() {
   const [date, setDate] = useState<string | null>(null)
   const [encounterNo, setEncounterNo] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [lateReason, setLateReason] = useState('')
   const encounters = useAssessmentEncounters(patientId, date, kind)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -73,19 +74,23 @@ export function AssessmentCreatePage() {
     setPatientId(id)
     setEncounterNo(null)
     setReason('')
+    setLateReason('')
     setDate(null)
   }
 
   const status = encounters.data?.status
   const trimmedReason = reason.trim()
   const reasonOk = trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX
+  const chosen = status === 'found' ? encounters.data?.items.find((item) => item.encounterNo === encounterNo) : undefined
+  const late = !!chosen?.late
+  const trimmedLate = lateReason.trim()
   const ready =
     !!patientId &&
     !!departmentId &&
-    (status === 'disabled' || (status === 'found' && !!encounterNo) || (status === 'unavailable' && reasonOk))
+    (status === 'disabled' || (status === 'found' && !!encounterNo && (!late || trimmedLate.length >= REASON_MIN)) || (status === 'unavailable' && reasonOk))
   // Có lượt tiếp nhận thì nhắc theo lượt đang chọn.
   const priorSteps =
-    status === 'found' ? encounters.data?.items.find((item) => item.encounterNo === encounterNo)?.priorSteps : encounters.data?.priorSteps
+    status === 'found' ? chosen?.priorSteps : encounters.data?.priorSteps
   const submit = () =>
     create.mutate({
       patientId,
@@ -93,6 +98,7 @@ export function AssessmentCreatePage() {
       encounterNo: status === 'found' ? encounterNo : null,
       encounterDate: status === 'found' ? (encounters.data?.date ?? date) : null,
       noEncounterReason: status === 'unavailable' ? trimmedReason : null,
+      ...(late && { lateReason: trimmedLate }),
       kind,
     })
 
@@ -249,6 +255,26 @@ export function AssessmentCreatePage() {
               onReload={() => void encounters.refetch()}
             />
           )}
+          {late && (
+            <Form layout="vertical" style={{ marginTop: 16 }}>
+              <Form.Item
+                label="Lý do lập trễ"
+                htmlFor="assessment-late-reason"
+                required
+                extra={`Đã quá thời gian quy định kể từ lúc tiếp nhận. Từ ${REASON_MIN} đến ${REASON_MAX} ký tự; lưu cùng phiếu, không in ra giấy.`}
+                style={{ maxWidth: 640, marginBottom: 0 }}
+              >
+                <Input.TextArea
+                  id="assessment-late-reason"
+                  rows={2}
+                  maxLength={REASON_MAX}
+                  value={lateReason}
+                  onChange={(e) => setLateReason(e.target.value)}
+                  placeholder="Ví dụ: người bệnh đi làm xét nghiệm trước khi nhận định"
+                />
+              </Form.Item>
+            </Form>
+          )}
           {priorSteps && (
             <div style={{ marginTop: 16 }}>
               <PriorStepsAlert steps={priorSteps} patientId={patientId} />
@@ -301,7 +327,10 @@ function EncounterTable({
         )}
         {item.assessmentStatus && <AssessmentStatusTag status={item.assessmentStatus} />}
       </Flex>
+    ) : item.tooOld ? (
+      <Typography.Text type="danger">Quá số ngày được lập bù</Typography.Text>
     ) : null
+  const blocked = (item: AssessmentEncounter) => !!item.assessmentNumber || !!item.tooOld
 
   return (
     <section aria-label="Lượt tiếp nhận">
@@ -346,13 +375,13 @@ function EncounterTable({
           selectedRowKeys: value ? [value] : [],
           onChange: (keys) => onChange(keys[0] ? String(keys[0]) : null),
           getCheckboxProps: (item) => ({
-            disabled: !!item.assessmentNumber,
+            disabled: blocked(item),
             'aria-label': `Chọn lượt tiếp nhận ${item.encounterNo}`,
           }),
         }}
         onRow={(item) => ({
-          onClick: () => !item.assessmentNumber && onChange(item.encounterNo),
-          style: { cursor: item.assessmentNumber ? 'default' : 'pointer' },
+          onClick: () => !blocked(item) && onChange(item.encounterNo),
+          style: { cursor: blocked(item) ? 'default' : 'pointer' },
         })}
         locale={{
           emptyText: isToday

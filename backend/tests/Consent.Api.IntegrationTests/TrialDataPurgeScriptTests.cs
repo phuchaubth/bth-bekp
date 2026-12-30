@@ -29,6 +29,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         "SigningTimeRequests",
         // Lượt đã báo bác sĩ (quyết định 181): có mã người bệnh, số tiếp nhận.
         "ExaminationAlerts",
+        "NurseAssessmentAlerts",
     ];
 
     /// <summary>Bảng script giữ nguyên. Thêm bảng mới thì phải quyết định xóa hay giữ (test bên dưới báo).</summary>
@@ -126,6 +127,7 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         SELECT 'OutpatientAssessments', COUNT(*) FROM dbo.OutpatientAssessments UNION ALL
         SELECT 'SigningTimeRequests', COUNT(*) FROM dbo.SigningTimeRequests UNION ALL
         SELECT 'ExaminationAlerts', COUNT(*) FROM dbo.ExaminationAlerts UNION ALL
+        SELECT 'NurseAssessmentAlerts', COUNT(*) FROM dbo.NurseAssessmentAlerts UNION ALL
         SELECT 'Users', COUNT(*) FROM dbo.Users UNION ALL
         SELECT 'UserRoles', COUNT(*) FROM dbo.UserRoles UNION ALL
         SELECT 'UserDepartments', COUNT(*) FROM dbo.UserDepartments UNION ALL
@@ -462,6 +464,9 @@ public sealed class TrialDataPurgeScriptTests(SqlServerFixture sql) : IAsyncLife
         await ExecuteAsync(
             "INSERT INTO ExaminationAlerts (Id, EncounterNo, PatientId, StartedAt, DoctorCode, Outcome, CreatedAtUtc) " +
             $"VALUES (NEWID(), N'TN-GL-0001', '{patientId}', SYSDATETIMEOFFSET(), N'BS-GL-01', N'NoDoctor', SYSDATETIMEOFFSET())");
+        await ExecuteAsync(
+            "INSERT INTO NurseAssessmentAlerts (Id, Kind, PatientId, EncounterNo, Recipients, CreatedAtUtc) " +
+            $"VALUES (NEWID(), N'Missing', '{patientId}', N'TN-GL-0001', 1, SYSDATETIMEOFFSET())");
 
         var (patientCreated, patient) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, new
         {

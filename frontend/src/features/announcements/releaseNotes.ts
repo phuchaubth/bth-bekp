@@ -14,6 +14,27 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 185,
+    icon: '🕒',
+    title: 'Phiếu ngoại trú: đúng thứ tự thời gian',
+    items: [
+      'Khi quản trị đã bật: phiếu đăng ký khám bệnh ký trước giờ tiếp nhận; phiếu nhận định của điều dưỡng trước giờ khám và trước phiếu bác sĩ; phiếu của bác sĩ trước giờ khám.',
+      'Sai thứ tự thì đề xuất thời gian ký, được duyệt mới ký được.',
+    ],
+  },
+  {
+    id: 184,
+    icon: '🔔',
+    title: 'Nhắc điều dưỡng về phiếu nhận định',
+    items: ['Khi quản trị đã bật: nhắc phiếu đã lập mà chưa ký, lượt đã đăng ký khám mà chưa có phiếu.', 'Bấm nút dưới tin để mở phiếu hoặc lập phiếu.'],
+  },
+  {
+    id: 183,
+    icon: '📝',
+    title: 'Phiếu nhận định: ghi lý do khi lập trễ',
+    items: ['Lập quá số phút quy định từ lúc tiếp nhận thì ghi lý do lập trễ; lý do không in ra giấy.', 'Lượt quá số ngày quy định thì không lập bù được.'],
+  },
+  {
     id: 182,
     icon: '✍️',
     title: 'Duyệt thời gian ký: báo qua Trao đổi nội bộ',

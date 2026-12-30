@@ -6195,6 +6195,47 @@ namespace Consent.Persistence.Migrations
                     b.ToTable("ExaminationAlerts", (string)null);
                 });
 
+            modelBuilder.Entity("Consent.Domain.OutpatientAssessments.NurseAssessmentAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EncounterNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Recipients")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssessmentId")
+                        .IsUnique()
+                        .HasFilter("[AssessmentId] IS NOT NULL");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("EncounterNo")
+                        .IsUnique()
+                        .HasFilter("[EncounterNo] IS NOT NULL");
+
+                    b.ToTable("NurseAssessmentAlerts", (string)null);
+                });
+
             modelBuilder.Entity("Consent.Domain.OutpatientAssessments.OutpatientAssessment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6275,6 +6316,10 @@ namespace Consent.Persistence.Migrations
                     b.Property<string>("LastExportedPath")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LateReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("NoEncounterReason")
                         .HasMaxLength(500)
