@@ -39,7 +39,7 @@
 - **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (một câu xác nhận đã được tư vấn, ba chế độ khám); 2. Cổng thông tin
   chính thức của bệnh viện; lời cam kết.
 - **"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ"** (quyết định 105): **người ký chọn khi ký** (`signerChoice`),
-  bắt buộc: *Khám Bảo hiểm y tế*, *Khám theo yêu cầu (có sử dụng thẻ BHYT)* hoặc *Khám theo yêu cầu (không sử dụng thẻ
+  bắt buộc: *Khám Bảo hiểm y tế*, *Khám theo yêu cầu (có sử dụng thẻ BHYT)* hoặc *Khám theo yêu cầu (không có thẻ
   BHYT)*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
   bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.

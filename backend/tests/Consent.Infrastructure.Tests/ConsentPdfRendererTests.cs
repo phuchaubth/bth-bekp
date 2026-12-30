@@ -528,7 +528,7 @@ public sealed partial class ConsentPdfRendererTests
         // Quyết định 170: ba chế độ khám và dòng ghi chú (*) như bản giấy mới.
         Assert.Contains(vietnameseLines, l => l.Contains("☒ Khám Bảo hiểm y tế", StringComparison.Ordinal));
         Assert.Contains(vietnameseLines, l => l.Contains("☐ Khám theo yêu cầu (có sử dụng thẻ BHYT)", StringComparison.Ordinal));
-        Assert.Contains(vietnameseLines, l => l.Contains("☐ Khám theo yêu cầu (không sử dụng thẻ BHYT)", StringComparison.Ordinal));
+        Assert.Contains(vietnameseLines, l => l.Contains("☐ Khám theo yêu cầu (không có thẻ BHYT)", StringComparison.Ordinal));
         Assert.Contains("(*): Phần bắt buộc khai thông tin", vietnameseLines);
         var englishNationality = englishSection.Split('\n').Single(l => l.Contains("Nationality", StringComparison.Ordinal));
         Assert.Contains("☐ Vietnam", englishNationality, StringComparison.Ordinal);

@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 193,
+    icon: '📝',
+    title: 'Phiếu đăng ký khám bệnh: sửa chữ chế độ khám',
+    items: ['Lựa chọn thứ ba ghi là Khám theo yêu cầu (không có thẻ BHYT).'],
+  },
+  {
     id: 192,
     icon: '🪪',
     title: 'Kiosk: nhập số CCCD là tự tìm hồ sơ',

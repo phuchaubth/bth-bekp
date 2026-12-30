@@ -826,7 +826,7 @@ không tự đổi sang tiếng Anh nữa. PDF luôn in **cả hai bản**: ti�
 trong hồ sơ, chưa có thì lấy số CCCD; số không phải 12 (CCCD), 15 (thẻ cũ) hay 17 ký tự (thẻ mới) thì màn hình nhắc *Mã thẻ BHYT có đủ 17 ký tự*, vẫn lưu được (quyết định 177).
 **Dân tộc** (quyết định 172) chọn sẵn *Kinh*; bấm *Khác* thì chọn trong danh sách, gõ vài chữ để tìm. **Trình độ văn hóa** (quyết định 174) điền sẵn *12/12*, sửa được. **Nghề nghiệp** (quyết định 190) chọn trong danh mục của bệnh viện, gõ vài chữ để tìm, không cần dấu; không chọn sẵn nghề nào. Kiosk cũng vậy. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
 "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Khám Bảo hiểm y tế, Khám theo
-yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không sử dụng thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
+yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không có thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
 bấm được. Lựa chọn in lên PDF.
 Thông tin hành chính (họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú) lấy từ hồ sơ: quét QR căn cước khi
 tiếp nhận để điền đúng. Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.

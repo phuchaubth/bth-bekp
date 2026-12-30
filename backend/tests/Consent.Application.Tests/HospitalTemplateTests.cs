@@ -591,7 +591,7 @@ public sealed class HospitalTemplateTests
         var definition = Definition("QT-KNGT-BM03");
 
         Assert.Equal(
-            ["Khám Bảo hiểm y tế", "Khám theo yêu cầu (có sử dụng thẻ BHYT)", "Khám theo yêu cầu (không sử dụng thẻ BHYT)"],
+            ["Khám Bảo hiểm y tế", "Khám theo yêu cầu (có sử dụng thẻ BHYT)", "Khám theo yêu cầu (không có thẻ BHYT)"],
             definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Label));
     }
 

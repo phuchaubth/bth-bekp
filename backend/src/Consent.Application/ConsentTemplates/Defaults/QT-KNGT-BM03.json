@@ -538,7 +538,7 @@
             },
             {
               "value": "onDemandNoInsurance",
-              "label": "Khám theo yêu cầu (không sử dụng thẻ BHYT)"
+              "label": "Khám theo yêu cầu (không có thẻ BHYT)"
             }
           ],
           "signerChoice": true

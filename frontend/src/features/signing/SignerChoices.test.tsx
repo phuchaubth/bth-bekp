@@ -29,7 +29,7 @@ function option(labels: string[], label: string) {
 
 describe('SignerChoices', () => {
   it('lựa chọn dài xuống dòng được, không tràn màn hình điện thoại (quyết định 170)', () => {
-    const long = 'Khám theo yêu cầu (không sử dụng thẻ BHYT)'
+    const long = 'Khám theo yêu cầu (không có thẻ BHYT)'
     expect(option(['Khám Bảo hiểm y tế', long], long)).toHaveStyle({ whiteSpace: 'normal', height: 'auto' })
   })
 
