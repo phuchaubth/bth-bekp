@@ -30,7 +30,10 @@ public interface IEmrGateway
         string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken);
 
     /// <summary>HIS đã có bản đính kèm mang mã <paramref name="attachmentId"/> chưa.</summary>
-    Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken);
+    /// <param name="encounterNo">
+    /// Số tiếp nhận lúc ghi bản đó: bảng đính kèm của HIS rất lớn và thường không có chỉ mục theo mã đính kèm, nên câu tra chỉ xem file của lượt này.
+    /// </param>
+    Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken);
 
     /// <summary>Tải tệp lên dịch vụ lưu tệp của HIS, nhận về đường dẫn tệp.</summary>
     Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken);

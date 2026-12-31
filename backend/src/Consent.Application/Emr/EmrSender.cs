@@ -239,7 +239,8 @@ public sealed class EmrSender(
         if (retry)
         {
             // Lần trước có thể đã ghi vào HIS mà chưa kịp ghi nhận ở phần mềm: hỏi HIS theo mã đính kèm cũ.
-            var earlier = await gateway.IsAttachedAsync(submission.AttachmentId, CancellationToken.None).ConfigureAwait(false);
+            var earlier = await gateway.IsAttachedAsync(
+                submission.AttachmentId, submission.EncounterNo ?? encounterNo, CancellationToken.None).ConfigureAwait(false);
             switch (earlier.Status)
             {
                 case EmrCheckStatus.Attached:
@@ -397,7 +398,7 @@ public sealed class EmrSender(
         foreach (var attachmentId in await emr.ListOwnAttachmentIdsAsync(
             submission.Target, encounterNo, place.DocumentTypeId, place.FolderInpatient, CancellationToken.None).ConfigureAwait(false))
         {
-            var check = await gateway.IsAttachedAsync(attachmentId, CancellationToken.None).ConfigureAwait(false);
+            var check = await gateway.IsAttachedAsync(attachmentId, encounterNo, CancellationToken.None).ConfigureAwait(false);
             if (check.Status == EmrCheckStatus.Unavailable)
             {
                 return new OwnDocuments(EmrCheckStatus.Unavailable, count, check.Reason, check.Fault);
@@ -456,7 +457,8 @@ public sealed class EmrSender(
     /// </summary>
     internal async Task<EmrCheckResult> ConfirmAsync(EmrSourceForm form, EmrSubmission submission, CancellationToken cancellationToken)
     {
-        var check = await gateway.IsAttachedAsync(submission.AttachmentId, cancellationToken).ConfigureAwait(false);
+        var check = await gateway.IsAttachedAsync(
+            submission.AttachmentId, submission.EncounterNo ?? form.EncounterNo ?? string.Empty, cancellationToken).ConfigureAwait(false);
         if (check.Status == EmrCheckStatus.Attached)
         {
             submission.ConfirmOnHis(clock.UtcNow);

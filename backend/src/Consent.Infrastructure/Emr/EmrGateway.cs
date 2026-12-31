@@ -50,7 +50,7 @@ internal sealed class DisabledEmrGateway : IEmrGateway
         string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken) =>
         Task.FromResult(EmrRecordResult.Of(EmrRecordStatus.Unavailable));
 
-    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken) =>
         Task.FromResult(new EmrCheckResult(EmrCheckStatus.Unavailable));
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
@@ -383,12 +383,12 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         };
     }
 
-    public async Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
+    public async Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken)
     {
         try
         {
             var rows = await ReadAsync(
-                options.Value.AttachedQuery!, [Text("@AttachmentId", attachmentId)], [], 1, Stopwatch.GetTimestamp(), cancellationToken)
+                options.Value.AttachedQuery!, AttachedParameters(attachmentId, encounterNo), [], 1, Stopwatch.GetTimestamp(), cancellationToken)
                 .ConfigureAwait(false);
             return new EmrCheckResult(IsFound(rows) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
         }
@@ -425,36 +425,15 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
 
             try
             {
-                await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-                var command = attachment.InpatientId is null ? settings.InsertCommand! : settings.InpatientInsertCommand!;
-                await using var insert = Command(connection, transaction, command, settings);
-                insert.Parameters.AddRange(InsertParameters(attachment));
-                var written = await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                if (written < 1)
+                var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    LogNotWritten(logger, "câu ghi không ghi dòng nào");
-                    return new EmrWriteResult(EmrWriteStatus.Failed, "câu ghi không ghi dòng nào", EmrFault.Unclear);
+                    return await WriteAsync(connection, transaction, attachment, settings, cancellationToken).ConfigureAwait(false);
                 }
-
-                await using var check = Command(connection, transaction, settings.AttachedQuery!, settings);
-                check.Parameters.Add(Text("@AttachmentId", attachment.AttachmentId));
-                bool found;
-                await using (var reader = await check.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                finally
                 {
-                    found = IsFound(await RowsAsync(reader, [], 1, cancellationToken).ConfigureAwait(false));
+                    await EndAsync(transaction).ConfigureAwait(false);
                 }
-
-                if (!found)
-                {
-                    await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    LogNotWritten(logger, "câu kiểm tra không thấy bản vừa ghi");
-                    return new EmrWriteResult(
-                        EmrWriteStatus.Failed, "câu kiểm tra không thấy bản vừa ghi, cần phòng CNTT xem lại cấu hình", EmrFault.Configuration);
-                }
-
-                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return new EmrWriteResult(EmrWriteStatus.Written);
             }
             catch (SqlException ex) when (ex.Number != SqlTimeout && ex.Class < 20)
             {
@@ -469,6 +448,59 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             }
         }
     }
+
+    private async Task<EmrWriteResult> WriteAsync(
+        SqlConnection connection, SqlTransaction transaction, EmrAttachment attachment, EmrSendOptions settings, CancellationToken cancellationToken)
+    {
+        var command = attachment.InpatientId is null ? settings.InsertCommand! : settings.InpatientInsertCommand!;
+        await using var insert = Command(connection, transaction, command, settings);
+        insert.Parameters.AddRange(InsertParameters(attachment));
+        var written = await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (written < 1)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            LogNotWritten(logger, "câu ghi không ghi dòng nào");
+            return new EmrWriteResult(EmrWriteStatus.Failed, "câu ghi không ghi dòng nào", EmrFault.Unclear);
+        }
+
+        await using var check = Command(connection, transaction, settings.AttachedQuery!, settings);
+        check.Parameters.AddRange(AttachedParameters(attachment.AttachmentId, attachment.EncounterNo));
+        bool found;
+        await using (var reader = await check.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            found = IsFound(await RowsAsync(reader, [], 1, cancellationToken).ConfigureAwait(false));
+        }
+
+        if (!found)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            LogNotWritten(logger, "câu kiểm tra không thấy bản vừa ghi");
+            return new EmrWriteResult(
+                EmrWriteStatus.Failed, "câu kiểm tra không thấy bản vừa ghi, cần phòng CNTT xem lại cấu hình", EmrFault.Configuration);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new EmrWriteResult(EmrWriteStatus.Written);
+    }
+
+    /// <summary>
+    /// Đóng giao dịch. Kết nối đứt đúng lúc này thì SqlClient có khi tự lỗi (NullReferenceException), che mất lỗi thật là mất kết nối. Bỏ qua được: giao
+    /// dịch chưa xác nhận luôn được hoàn tác khi đóng kết nối ngay sau đó.
+    /// </summary>
+    private static async ValueTask EndAsync(SqlTransaction transaction)
+    {
+        try
+        {
+            await transaction.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (NullReferenceException)
+        {
+            // Lỗi thật đang trên đường về nơi gọi.
+        }
+    }
+
+    private static SqlParameter[] AttachedParameters(string attachmentId, string encounterNo) =>
+        [Text("@AttachmentId", attachmentId), Text("@EncounterNo", encounterNo)];
 
     /// <summary>Mọi giá trị là chuỗi, như công cụ ghi file của HIS; tham số không dùng trong câu thì SQL Server bỏ qua.</summary>
     internal static SqlParameter[] InsertParameters(EmrAttachment a) =>

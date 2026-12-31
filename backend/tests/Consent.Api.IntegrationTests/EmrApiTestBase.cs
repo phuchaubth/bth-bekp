@@ -89,7 +89,8 @@ public abstract class EmrApiTestBase(SqlServerFixture sql) : IAsyncLifetime
         ["EmrSend:RecordQuery"] =
             "SELECT p.ID AS PatientId, e.ID AS EncounterId, (SELECT COUNT(*) FROM dbo.HisAttachments a WHERE a.EncounterRef = e.ID AND a.TypeId = @DocumentTypeId) "
             + "AS ExistingDocuments FROM dbo.HisEncounters e JOIN dbo.HisPatients p ON p.ID = e.PatientRef WHERE e.No = @EncounterNo AND p.Code = @PatientCode",
-        ["EmrSend:AttachedQuery"] = attachedQuery ?? "SELECT TOP 1 RowId FROM dbo.HisAttachments WHERE SyncRef = @AttachmentId",
+        ["EmrSend:AttachedQuery"] = attachedQuery
+            ?? "SELECT TOP 1 a.RowId FROM dbo.HisEncounters e JOIN dbo.HisAttachments a ON a.EncounterRef = e.ID WHERE e.No = @EncounterNo AND a.SyncRef = @AttachmentId",
         ["EmrSend:InsertCommand"] =
             "INSERT INTO dbo.HisAttachments (SyncRef, TypeCode, TypeName, PatientRef, EncounterRef, RecordRef, PatientCode, OriginalName, FileTitle, "
             + "FileType, FilePath, UploadName, Description, CreatedBy, UpdatedBy, ParentKey, Kind, TypeId, FolderId, CreatedAt) VALUES (@AttachmentId, "

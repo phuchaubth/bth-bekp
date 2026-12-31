@@ -71,9 +71,11 @@ internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
             InpatientNo: admitted ? "BA-" + encounterNo : null));
     }
 
-    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken) =>
         Task.FromResult(IsSilent ? new EmrCheckResult(EmrCheckStatus.Unavailable, Silent)
-            : new EmrCheckResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
+            : new EmrCheckResult(_attached.TryGetValue(attachmentId, out var place) && place.EncounterNo == encounterNo
+                ? EmrCheckStatus.Attached
+                : EmrCheckStatus.NotAttached));
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
         Task.FromResult(IsSilent

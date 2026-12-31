@@ -50,7 +50,10 @@ public sealed class EmrSendOptions
     /// </summary>
     public string? RecordQuery { get; set; }
 
-    /// <summary>Câu SELECT tìm bản đính kèm theo <c>@AttachmentId</c> (mã phần mềm sinh cho mỗi lần gửi): có dòng là HIS đã có bản đính kèm.</summary>
+    /// <summary>
+    /// Câu SELECT tìm bản đính kèm theo <c>@AttachmentId</c> (mã phần mềm sinh cho mỗi lần gửi): có dòng là HIS đã có bản đính kèm. Nên lọc thêm
+    /// theo <c>@EncounterNo</c> (số tiếp nhận lúc ghi) khi bảng đính kèm không có chỉ mục theo cột ghi <c>@AttachmentId</c>.
+    /// </summary>
     public string? AttachedQuery { get; set; }
 
     /// <summary>

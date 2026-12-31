@@ -194,10 +194,13 @@ public sealed class EmrApiTests(SqlServerFixture sql) : EmrApiTestBase(sql)
         Assert.Empty(await HisAttachmentsAsync());
     }
 
-    [Fact]
-    public async Task Resend_WhenHisAlreadyHasTheAttachment_MarksItSent_WithoutAttachingTwice()
+    /// <summary>Câu kiểm tra lọc theo cả số tiếp nhận, hay chỉ theo mã đính kèm như cấu hình đã đặt từ trước, đều tìm ra bản cũ.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("SELECT TOP 1 RowId FROM dbo.HisAttachments WHERE SyncRef = @AttachmentId")]
+    public async Task Resend_WhenHisAlreadyHasTheAttachment_MarksItSent_WithoutAttachingTwice(string? attachedQuery)
     {
-        var app = await StartAsync();
+        var app = await StartAsync(attachedQuery);
         var formId = await CompletedConsentAsync(app);
         await LinkAsync(app, app.Receptionist);
         _his.UploadsDown = true;
@@ -206,7 +209,7 @@ public sealed class EmrApiTests(SqlServerFixture sql) : EmrApiTestBase(sql)
         Assert.False(string.IsNullOrEmpty(down.GetProperty("stoppedReason").GetString()));
         // Lần gửi trước (bị gián đoạn) đã ghi vào HIS mà phần mềm chưa kịp ghi nhận.
         var attachmentId = (string)(await RowsAsync(app.Factory.ConnectionString, "SELECT AttachmentId FROM EmrSubmissions")).Single()["AttachmentId"]!;
-        await ExecAsync(His, $"INSERT dbo.HisAttachments (SyncRef, FilePath) VALUES ('{attachmentId}', N'https://files.invalid/d/cu')");
+        await ExecAsync(His, $"INSERT dbo.HisAttachments (SyncRef, EncounterRef, FilePath) VALUES ('{attachmentId}', 201, N'https://files.invalid/d/cu')");
         _his.UploadsDown = false;
         // Gửi lại mà chưa hỏi được HIS thì dừng, câu báo có lý do SQL Server trả về; không gửi tiếp vì có thể thành hai bản.
         await ExecAsync(His, $"REVOKE SELECT ON dbo.HisAttachments FROM [{Writer}]");

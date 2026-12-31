@@ -182,7 +182,7 @@ internal sealed class InMemoryEmrRepository(InMemoryStore store) : IEmrRepositor
 
 /// <summary>
 /// HIS giả lập: xác thực, tra lượt tiếp nhận, lưu tệp, ghi bản đính kèm đều thành công trừ khi test đặt khác. Bản đính kèm đã ghi nằm ở
-/// <see cref="Attachments"/>; HIS "đã có" mã đính kèm khi mã đó có trong danh sách này.
+/// <see cref="Attachments"/>; HIS "đã có" mã đính kèm khi mã đó có trong danh sách này, ở đúng lượt tiếp nhận được hỏi.
 /// </summary>
 internal sealed class FakeEmrGateway : IEmrGateway
 {
@@ -245,11 +245,13 @@ internal sealed class FakeEmrGateway : IEmrGateway
         return Task.FromResult(Record);
     }
 
-    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken)
     {
         Checks.Add(attachmentId);
         return Task.FromResult(CheckOverride
-            ?? new(Attachments.Any(a => a.AttachmentId == attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
+            ?? new(Attachments.Any(a => a.AttachmentId == attachmentId && a.EncounterNo == encounterNo)
+                ? EmrCheckStatus.Attached
+                : EmrCheckStatus.NotAttached));
     }
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken)

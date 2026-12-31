@@ -18,7 +18,8 @@ public sealed class SimulatedEmrGatewayTests
     private Task<EmrRecordResult> FindAsync(string encounterNo = "TN-0001", string documentTypeId = "1", bool inpatient = false) =>
         _his.FindRecordAsync(encounterNo, "BN000125", documentTypeId, inpatient, CancellationToken.None);
 
-    private async Task<EmrCheckStatus> CheckAsync(string id) => (await _his.IsAttachedAsync(id, CancellationToken.None)).Status;
+    private async Task<EmrCheckStatus> CheckAsync(string id, string encounterNo = "TN-0001") =>
+        (await _his.IsAttachedAsync(id, encounterNo, CancellationToken.None)).Status;
 
     /// <summary>
     /// HIS không trả lời thì yêu cầu nào cũng báo mất kết nối, là lỗi tự hết chứ không phải sai cấu hình. HIS chạy lại thì bản đã ghi còn nguyên, bản gửi
@@ -37,7 +38,7 @@ public sealed class SimulatedEmrGatewayTests
         Assert.Equal(
             HisLoginResult.Of(HisLoginStatus.Unavailable, reason), await _his.LoginAsync("nv_demo", SimulatedEmrGateway.WrongPassword, CancellationToken.None));
         Assert.Equal(EmrRecordResult.Of(EmrRecordStatus.Unavailable, reason, EmrFault.Temporary), await FindAsync(inpatient: true));
-        Assert.Equal(new EmrCheckResult(EmrCheckStatus.Unavailable, reason, EmrFault.Temporary), await _his.IsAttachedAsync("ma-1", CancellationToken.None));
+        Assert.Equal(new EmrCheckResult(EmrCheckStatus.Unavailable, reason, EmrFault.Temporary), await _his.IsAttachedAsync("ma-1", "TN-0001", CancellationToken.None));
         Assert.Equal(EmrUploadResult.Of(EmrUploadStatus.Unavailable, reason, EmrFault.Temporary), await _his.UploadAsync("a.pdf", [1], CancellationToken.None));
         Assert.Equal(new EmrWriteResult(EmrWriteStatus.Unavailable, reason, EmrFault.Temporary), await AttachAsync("ma-2"));
 
@@ -91,6 +92,7 @@ public sealed class SimulatedEmrGatewayTests
         async Task<int?> CountAsync(string encounterNo, string documentTypeId) => (await FindAsync(encounterNo, documentTypeId)).ExistingDocuments;
         Assert.Equal((2, 1, 1), (await CountAsync("TN-0001", "1"), await CountAsync("TN-0001", "2"), await CountAsync("TN-0002", "1")));
         Assert.Equal((0, 0), (await CountAsync("TN-0002", "2"), await CountAsync("TN-0003", "1")));
+        Assert.Equal((EmrCheckStatus.Attached, EmrCheckStatus.NotAttached), (await CheckAsync("ma-4", "TN-0002"), await CheckAsync("ma-4")));
     }
 
     /// <summary>Hàng tự gửi chạy cùng lúc với nhiều người gửi tay: không mất bản nào.</summary>

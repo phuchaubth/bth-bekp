@@ -2302,7 +2302,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    DENY UPDATE, DELETE, ALTER, EXECUTE TO emr_ghi;
    ```
 
-   Chỉ mục trên bảng đính kèm theo cột ghi `@AttachmentId` và theo lượt tiếp nhận giúp câu kiểm tra không quét cả bảng.
+   Bảng đính kèm phải có chỉ mục theo lượt tiếp nhận: mỗi lần gửi, `RecordQuery` đếm file của lượt đó và `AttachedQuery` tìm lại bản đính kèm trong lượt đó. Không có chỉ mục thì SQL Server đọc cả bảng, làm chậm HIS: hỏi đơn vị HIS trước khi thêm.
 2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. **Tên cột kết quả phải đúng như ví dụ** (đặt bằng `AS`); chỉ `GroupName`, `ParentId`, `ExistingDocuments` là không bắt buộc; thiếu `ExistingDocuments` thì phần mềm không tự gửi (phần D). Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
 
    ```sql
@@ -2315,12 +2315,15 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
           (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
    FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
    WHERE t.MaLuot = @EncounterNo AND n.MaNguoiBenh = @PatientCode
-   -- AttachedQuery
-   SELECT 1 FROM dbo.BANG_DINH_KEM WHERE MaDoiChieu = @AttachmentId
+   -- AttachedQuery: @EncounterNo (nên có, từ gói 330) để chỉ xem file của lượt này, không cần chỉ mục theo cột ghi @AttachmentId
+   SELECT TOP 1 1 AS Co FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_DINH_KEM AS d ON d.TiepNhanId = t.Id
+   WHERE t.MaLuot = @EncounterNo AND d.MaDoiChieu = @AttachmentId
    -- InsertCommand: giá trị cố định của HIS viết thẳng trong câu
    INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, ThoiDiemGhi)
    VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE())
    ```
+
+   Máy đã đặt `EmrSend__AttachedQuery` chỉ lọc theo `@AttachmentId` thì vẫn chạy; nên đổi sang câu trên khi cột đó không có chỉ mục. Gói trước 330 chưa có `@EncounterNo` ở câu này: cài gói mới rồi mới đổi câu.
 
    Máy đã đặt `EmrSend__FolderQuery` trước quyết định 201: câu cũ vẫn chạy nhưng cây chỉ có một cấp; thêm cột `ParentId` rồi khởi động lại pool. Thư mục cha không có trong kết quả thì thư mục con đứng ở gốc, không phải lỗi: đừng bỏ điều kiện lọc để lấy thư mục cha.
 
@@ -2333,7 +2336,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    | `@FolderId`, `@FolderGroupName` | Thư mục đã chọn và nhóm của thư mục (có thể trống) |
    | `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery`; giấy nội trú thì của `InpatientRecordQuery` (bước 5) |
    | `@InpatientId` | ID bệnh án nội trú; phiếu ngoại trú thì luôn là `0`, kể cả khi lượt đó đã có bệnh án nội trú |
-   | `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu |
+   | `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu. `AttachedQuery` chỉ có `@AttachmentId` và `@EncounterNo` (số tiếp nhận lúc ghi bản đó) |
    | `@FileName`, `@FileTitle`, `@FileType` | Tên tệp có đuôi, tên không có đuôi, `.pdf` |
    | `@FilePath` | Đường dẫn dịch vụ lưu tệp của HIS trả về |
    | `@EmployeeId` | Mã nhân viên HIS của người gửi |

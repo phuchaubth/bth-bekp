@@ -573,7 +573,7 @@ public sealed class EmrGatewayTests
         var reason = EmrGateway.SqlReason(number, severity);
 
         var record = await gateway.FindRecordAsync("TN-0001", "BN000125", "1", inpatient: false, CancellationToken.None);
-        var check = await gateway.IsAttachedAsync("ma-1", CancellationToken.None);
+        var check = await gateway.IsAttachedAsync("ma-1", "TN-0001", CancellationToken.None);
         var (write, steps) = await AttachAsync(answers);
 
         Assert.Equal(EmrRecordResult.Of(EmrRecordStatus.Unavailable, reason, fault), record);
@@ -600,6 +600,25 @@ public sealed class EmrGatewayTests
                 "BEGIN INSERT SELECT ROLLBACK"),
             unseen);
         Assert.Equal(unseen, countedNone);
+    }
+
+    /// <summary>
+    /// Câu tìm lại bản đính kèm nhận cả số tiếp nhận lúc ghi, để chỉ xem file của lượt đó: bảng đính kèm của HIS đang chạy rất lớn và có thể không có
+    /// chỉ mục theo mã đính kèm. Hỏi trước khi gửi lại và kiểm tra ngay sau khi ghi đều dùng câu này.
+    /// </summary>
+    [Fact]
+    public async Task Attached_IsAskedWithTheVisitOfThatWrite()
+    {
+        using var server = new FakeSqlServer([]);
+        var gateway = Create(server);
+
+        await gateway.IsAttachedAsync("ma-1", "TN-0007", CancellationToken.None);
+        await gateway.AttachAsync(Attachment("ma-2"), CancellationToken.None);
+
+        var asked = server.Requests.Where(r => r.Contains("SyncRef = @AttachmentId", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, asked.Count);
+        Assert.All((string[])["@AttachmentId", "ma-1", "@EncounterNo", "TN-0007"], text => Assert.Contains(text, asked[0], StringComparison.Ordinal));
+        Assert.All((string[])["@AttachmentId", "ma-2", "@EncounterNo", "TN-0001"], text => Assert.Contains(text, asked[1], StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -722,9 +741,9 @@ public sealed class EmrGatewayTests
             catalog.Folders.Select(f => (f.Id, f.ParentId, f.Inpatient)));
         Assert.Equal(HisLoginStatus.Rejected, (await gateway.LoginAsync("ai-do", SimulatedEmrGateway.WrongPassword, CancellationToken.None)).Status);
         Assert.Equal("GIALAP", (await gateway.LoginAsync("ai-do", "gi-cung-duoc", CancellationToken.None)).EmployeeId);
-        Assert.Equal(EmrCheckStatus.NotAttached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
+        Assert.Equal(EmrCheckStatus.NotAttached, (await gateway.IsAttachedAsync(id, "TN-0001", CancellationToken.None)).Status);
         Assert.Equal(EmrWriteStatus.Written, (await gateway.AttachAsync(Attachment(id), CancellationToken.None)).Status);
-        Assert.Equal(EmrCheckStatus.Attached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
+        Assert.Equal(EmrCheckStatus.Attached, (await gateway.IsAttachedAsync(id, "TN-0001", CancellationToken.None)).Status);
     }
 
     /// <summary>Xem thử được cả lúc khoa chưa làm bệnh án nội trú: lần tra đầu của mỗi lượt báo chưa có, từ lần sau là có.</summary>
@@ -804,6 +823,9 @@ public sealed class EmrGatewayTests
         /// <summary>Các bước đã nhận; hai bước đầu của mỗi kết nối là PRELOGIN, LOGIN.</summary>
         public ConcurrentQueue<string> Steps { get; } = new();
 
+        /// <summary>Nội dung chữ của các câu đã nhận, gồm câu lệnh, tên và giá trị tham số.</summary>
+        public ConcurrentQueue<string> Requests { get; } = new();
+
         public string ConnectionString =>
             $"Server={_listener.LocalEndpoint.ToString()!.Replace(':', ',')};User Id=emr_writer;Password=not-a-real-password;"
             + "Encrypt=False;Pooling=False;ConnectRetryCount=0";
@@ -864,6 +886,7 @@ public sealed class EmrGatewayTests
                 while ((header[1] & 1) == 0);
 
                 var (step, usual) = Understand(header[0], request.ToArray());
+                Requests.Enqueue(TextOf(request.ToArray()));
                 Steps.Enqueue(step);
                 if ((_answers.TryGetValue(step, out var answer) ? answer : usual) is not { } reply)
                 {
@@ -874,6 +897,9 @@ public sealed class EmrGatewayTests
                 await stream.WriteAsync((byte[])[4, 1, (byte)(length >> 8), (byte)length, 0, 0, 1, 0, .. reply]);
             }
         }
+
+        // Chữ trong câu là UTF-16 nhưng có thể bắt đầu ở vị trí lẻ: ghép cả hai cách đọc.
+        private static string TextOf(byte[] request) => Encoding.Unicode.GetString(request) + Encoding.Unicode.GetString(request.AsSpan(1));
 
         private static (string Step, byte[] Usual) Understand(byte type, byte[] request) => type switch
         {
