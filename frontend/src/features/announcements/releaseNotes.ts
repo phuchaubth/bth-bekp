@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 199,
+    icon: '🎨',
+    title: 'Danh sách phiếu: nút Xác nhận và Chép thông tin khác màu',
+    items: ['Nút Xác nhận nền cam, nút Chép thông tin viền xanh dương, nhìn là phân biệt được ngay.'],
+  },
+  {
     id: 198,
     icon: '📖',
     title: 'Hỗ trợ: có mục hướng dẫn Chép thông tin',

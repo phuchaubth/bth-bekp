@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsentFormActions, ConsentFormDetail, ConsentFormListItem } from '../../api/consentForms'
 import type { TemplateDefinition } from '../../api/consentTemplates'
 import type { PatientDetail } from '../../api/patients'
+import { BRAND, CONFIRM_ORANGE } from '../../app/theme'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, departments, session } from '../../test/fixtures'
 import { json, mockApi, problem } from '../../test/mockApi'
@@ -787,6 +788,21 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
 
     expect(await screen.findByText('Đã xác nhận và hoàn tất phiếu PDT-2026-000001.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ image: 'TkhBTl9WSUVOX0tZ' })
+  })
+
+  it('danh sách phiếu: nút Xác nhận nền cam, nút Chép thông tin viền xanh dương, các nút khác giữ màu cũ (quyết định 199)', async () => {
+    const signer = session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const second = { ...listItem, id: 'f-2', formNo: 'PDT-2026-000002' }
+    mockApi({ ...baseRoutes(signer), 'GET /api/v1/consent-forms': page([listItem, second]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+
+    const confirms = await screen.findAllByRole('button', { name: /Xác nhận/ })
+    expect(confirms).toHaveLength(2)
+    for (const button of confirms) expect(button).toHaveStyle({ backgroundColor: CONFIRM_ORANGE[0], color: '#ffffff' })
+    for (const button of screen.getAllByRole('button', { name: /^Chép thông tin phiếu/ })) {
+      expect(button).toHaveStyle({ backgroundColor: '#ffffff', color: '#2f54eb' })
+    }
+    expect(screen.getByRole('button', { name: /Lập phiếu/ })).toHaveStyle({ backgroundColor: BRAND })
   })
 
   it('danh sách phiếu: mã quét không phải CCCD thì báo, không lọc; không có quyền ký thì không có nút Xác nhận', async () => {

@@ -941,15 +941,15 @@ Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trê
 
 - Ô tìm: gõ **họ tên** người bệnh, **số CCCD** (đủ 12 số), số phiếu hoặc mã người bệnh, rồi nhấn **Enter**. Tìm theo họ tên (quyết định 116): gõ có dấu hay không dấu đều được, gõ một phần họ tên cũng được, các chữ không cần liền nhau hay đúng thứ tự. Ví dụ `pham dung`, `Dung Phạm` hay `thi dung` đều ra phiếu của *Phạm Thị Dung*.
 - **Quét CCCD**: bấm nút rồi quét mã QR trên CCCD của người bệnh (máy quét 2D, camera hoặc chụp ảnh, như khi lập phiếu). Danh sách chỉ còn phiếu của người bệnh đó, phía trên ghi tên người bệnh vừa quét.
-- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** ở cuối dòng phiếu người bệnh đã ký xong, đang chờ bệnh viện xác nhận. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**. Phiếu người bệnh chưa ký thì chưa có nút (quyết định 117).
+- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** nền cam ở cuối dòng phiếu người bệnh đã ký xong, đang chờ bệnh viện xác nhận. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**. Phiếu người bệnh chưa ký thì chưa có nút (quyết định 117).
 - Lọc theo **Trạng thái**, **Mẫu phiếu**, khoảng ngày lập (**Từ ngày** – **Đến ngày**).
 - **Phiếu chờ bệnh viện ký xác nhận** (quyết định 117): ở ô **Trạng thái**, chọn **Chờ bệnh viện ký xác nhận** để chỉ còn phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận. Bấm **Xác nhận** ở từng dòng để ký, chọn lượt tiếp nhận khi bệnh viện bật gắn lượt tiếp nhận. Chọn **Chờ người bệnh ký** để xem phiếu người bệnh chưa ký, **Chờ ký (tất cả)** để xem cả hai. Cột **Trạng thái** của phiếu chờ ký ghi rõ dòng nhỏ **Chờ người bệnh ký** hay **Chờ bệnh viện xác nhận**.
 - Bấm số phiếu (hoặc bấm đúp vào dòng) để mở phiếu.
-- **Chép thông tin**: nút ở cuối dòng của phiếu, để đưa thông tin trên phiếu sang HIS mà không phải gõ lại. Cách dùng và hình nút này ở [mục 2.16](#chep-thong-tin).
+- **Chép thông tin**: nút viền xanh dương ở cuối dòng của phiếu, để đưa thông tin trên phiếu sang HIS mà không phải gõ lại. Cách dùng và hình nút này ở [mục 2.16](#chep-thong-tin).
 
-![Danh sách phiếu đồng thuận](huong-dan-su-dung/36-danh-sach-phieu.png)
+![Danh sách phiếu đăng ký khám bệnh ngoại trú](huong-dan-su-dung/36-danh-sach-phieu.png)
 
-*Hình 2.26. Danh sách phiếu: bộ lọc ở trên, cột **Trạng thái** có màu để dễ phân biệt. Hình chụp trước gói 320: nay có thêm nút **Quét CCCD** cạnh ô tìm và nút **Chép thông tin** ở cuối dòng.*
+*Hình 2.26. Danh sách phiếu: bộ lọc ở trên, cột **Trạng thái** có màu để dễ phân biệt. Cuối dòng có nút **Chép thông tin** viền xanh dương; phiếu chờ bệnh viện xác nhận có thêm nút **Xác nhận** nền cam (quyết định 199).*
 
 ### 2.15. Phiếu người bệnh tự làm tại kiosk
 
@@ -974,7 +974,7 @@ Sao chép (copy) thông tin trên phiếu đăng ký khám bệnh sang màn hìn
 
 #### Cách chép hằng ngày
 
-1. Vào **Ngoại trú → Phiếu đăng ký khám bệnh ngoại trú**. Tìm người bệnh (gõ họ tên rồi nhấn **Enter**, hoặc bấm **Quét CCCD**), bấm **Chép thông tin** ở cuối dòng. Khung chép mở ra bên phải. Có người trùng họ tên thì xem mã người bệnh dưới tên, hoặc quét CCCD cho chắc. Một người có nhiều phiếu thì lấy dòng trên cùng, đó là phiếu mới nhất.
+1. Vào **Ngoại trú → Phiếu đăng ký khám bệnh ngoại trú**. Tìm người bệnh (gõ họ tên rồi nhấn **Enter**, hoặc bấm **Quét CCCD**), bấm nút viền xanh dương **Chép thông tin** ở cuối dòng. Khung chép mở ra bên phải. Có người trùng họ tên thì xem mã người bệnh dưới tên, hoặc quét CCCD cho chắc. Một người có nhiều phiếu thì lấy dòng trên cùng, đó là phiếu mới nhất.
 2. Đối chiếu **họ tên, ngày sinh** ở đầu khung với hồ sơ đang mở trên HIS. Khác người thì không dán. Người bệnh mới, HIS còn trống, thì đối chiếu với CCCD hoặc hỏi lại người bệnh.
 3. Nhấn **Enter**, hoặc bấm nút xanh **Chép tiếp**. Ô ghi trên nút được chép và có dấu ✓, nút chuyển ngay sang ô kế tiếp. Dòng **Vừa chép** dưới nút cho biết sắp dán ô nào.
 4. Nhấn **Alt+Tab** sang HIS, bấm vào ô cần dán, nhấn **Ctrl+V**. Họ tên người bệnh dán vào ô vàng bên phải **Mã người bệnh**, không dán vào ô **Họ và tên** của người liên hệ. Ô nào trên HIS mang tên khác thì xem bảng *Ô nào dán vào ô nào của HIS* ở dưới.
@@ -982,7 +982,7 @@ Sao chép (copy) thông tin trên phiếu đăng ký khám bệnh sang màn hìn
 
 ![Danh sách phiếu và khung Chép thông tin](huong-dan-su-dung/chep-thong-tin.png)
 
-*Hình 2.28. Số 1: nút **Chép thông tin** ở cuối dòng. Số 2: họ tên, ngày sinh để đối chiếu. Số 3: nút **Chép tiếp**, ghi ô sắp chép.*
+*Hình 2.28. Số 1: nút **Chép thông tin** viền xanh dương ở cuối dòng. Số 2: họ tên, ngày sinh để đối chiếu. Số 3: nút **Chép tiếp**, ghi ô sắp chép.*
 
 #### Để không nhầm người bệnh
 

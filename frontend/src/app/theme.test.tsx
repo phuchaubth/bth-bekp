@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { Button, Checkbox, ConfigProvider, DatePicker, Input, InputNumber, Radio, Select, theme } from 'antd'
 import { describe, expect, it } from 'vitest'
-import { appTheme, FIELD_BORDER, PAGE_BG } from './theme'
+import { appTheme, CONFIRM_ORANGE, FIELD_BORDER, PAGE_BG } from './theme'
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -43,5 +43,11 @@ describe('Viền ô nhập liệu (quyết định 166)', () => {
     )
     expect(screen.getByLabelText('Chữ')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument()
+  })
+})
+
+describe('Nút Xác nhận trên danh sách phiếu (quyết định 199)', () => {
+  it('chữ trắng đọc rõ trên cả ba sắc cam: lúc thường, lúc rê chuột, lúc bấm', () => {
+    for (const orange of CONFIRM_ORANGE) expect(contrast(orange, '#ffffff')).toBeGreaterThanOrEqual(4.5)
   })
 })

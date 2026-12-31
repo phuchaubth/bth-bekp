@@ -27,6 +27,18 @@ const field = { colorBorder: FIELD_BORDER }
 export const SELECTED_TEXT = '#0a635d'
 export const SELECTED_BG = '#e3f2f0'
 
+/** Nền cam của nút Xác nhận trên danh sách phiếu, lần lượt lúc thường, lúc rê chuột, lúc bấm: chữ trắng đạt từ 4,5:1. */
+export const CONFIRM_ORANGE = ['#c74d00', '#ad4300', '#8f3700'] as const
+
+/**
+ * Nút Xác nhận trên danh sách phiếu (quyết định 199): nền cam để không lẫn với nút Chép thông tin viền xanh dương ngay trên nó. `key` cố
+ * định để mọi dòng dùng chung một bộ màu, không tạo lại cho từng dòng.
+ */
+export const confirmButtonTheme: ThemeConfig = {
+  cssVar: { key: 'confirm-button' },
+  components: { Button: { colorPrimary: CONFIRM_ORANGE[0], colorPrimaryHover: CONFIRM_ORANGE[1], colorPrimaryActive: CONFIRM_ORANGE[2] } },
+}
+
 /**
  * Giao diện chủ đạo (quyết định 73, phương án 3 "Điều hành"): xanh ngọc trên nền sáng, menu bên trái xanh đậm, bo góc gọn,
  * font Be Vietnam Pro (đóng gói kèm ứng dụng, thiết kế cho tiếng Việt).

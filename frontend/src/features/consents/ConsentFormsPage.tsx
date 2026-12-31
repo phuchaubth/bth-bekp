@@ -1,5 +1,5 @@
 import { CheckCircleOutlined, CopyOutlined, PlusOutlined, ScanOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, DatePicker, Flex, Grid, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
+import { Alert, Button, Card, ConfigProvider, DatePicker, Flex, Grid, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -12,6 +12,7 @@ import {
   type ConsentSigningStage,
 } from '../../api/consentForms'
 import { useConsentTemplates } from '../../api/consentTemplates'
+import { confirmButtonTheme } from '../../app/theme'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -178,6 +179,9 @@ export function ConsentFormsPage() {
         <Flex vertical gap={6} align="flex-start">
           <Button
             size="small"
+            // Hai nút khác màu để không bấm nhầm (quyết định 199).
+            color="geekblue"
+            variant="outlined"
             icon={<CopyOutlined />}
             aria-label={`Chép thông tin phiếu ${form.formNo}`}
             // Bấm đúp: khung vừa mở làm danh sách co lại, lần bấm sau có thể trúng nút của người khác. Lần đó cũng đã kéo bàn phím về nút
@@ -188,9 +192,11 @@ export function ConsentFormsPage() {
           </Button>
           {/* Bệnh viện chỉ ký xác nhận sau khi người bệnh đã ký (quyết định 117: phiếu người bệnh chưa ký không có nút). */}
           {canSign && form.status === 'PendingSignature' && form.awaitingHospital && (
-            <Button size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
-              Xác nhận
-            </Button>
+            <ConfigProvider theme={confirmButtonTheme}>
+              <Button type="primary" size="small" icon={<CheckCircleOutlined />} onClick={() => setConfirmId(form.id)}>
+                Xác nhận
+              </Button>
+            </ConfigProvider>
           )}
         </Flex>
       ),
