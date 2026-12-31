@@ -2370,7 +2370,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
    `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại. Tự gửi (phần D) đã bật lúc diễn thử thì tắt theo, phải bật lại.
 
-5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên: thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
+5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên (trừ `AttachedQuery` khi HIS mở lượt mới, xem bên dưới): thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
 
    ```sql
    -- Tên bảng, cột là ví dụ. Quyền đọc theo cột: chỉ ba cột cần dùng
@@ -2389,7 +2389,13 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    ```
 
    - Phải là `LEFT JOIN`: lượt chưa có bệnh án vẫn ra một dòng, phần mềm mới báo đúng là *chưa có bệnh án nội trú*. Bệnh án đã hủy thì loại ở phần `ON`, không loại ở `WHERE`; cột dùng để loại phải có trong lệnh `GRANT` ở trên. Chạy thử hai câu `SELECT` trong SSMS bằng chính `emr_ghi`.
-   - **Hỏi đơn vị HIS trước:** người bệnh từ Khoa Cấp cứu vào viện thì bệnh án nội trú gắn với chính lượt tiếp nhận ở Cấp cứu, hay HIS mở lượt mới. Mở lượt mới mà dùng câu mẫu thì giấy nào cũng báo chưa có bệnh án: `InpatientRecordQuery` phải tìm bệnh án của **đợt nhập viện đi sau lượt Cấp cứu đó** và trả `EncounterId` của lượt mang bệnh án. Bệnh án của các đợt trước phải loại ra, nếu không giấy vào nhầm bệnh án cũ; chưa có bệnh án thì vẫn trả dòng của lượt Cấp cứu, hai cột bệnh án để trống. `ExistingDocuments` cũng đếm theo lượt trả ở `EncounterId`.
+   - **Hỏi đơn vị HIS trước:** người bệnh từ Khoa Cấp cứu vào viện thì bệnh án nội trú gắn với chính lượt tiếp nhận ở Cấp cứu, hay HIS mở lượt mới. Mở lượt mới mà dùng câu mẫu thì giấy nào cũng báo chưa có bệnh án: `InpatientRecordQuery` phải tìm bệnh án của **đợt nhập viện đi sau lượt Cấp cứu đó** và trả `EncounterId` của lượt mang bệnh án. Bệnh án của các đợt trước phải loại ra, nếu không giấy vào nhầm bệnh án cũ; chưa có bệnh án thì vẫn trả dòng của lượt Cấp cứu, hai cột bệnh án để trống. `ExistingDocuments` cũng đếm theo lượt trả ở `EncounterId`. Khi đó file nằm ở lượt mới nên `AttachedQuery` ở bước 2 cũng phải tìm trên mọi lượt của người bệnh, nếu không thì lần nào gửi cũng báo không thấy bản vừa ghi (bảng tiếp nhận cần chỉ mục theo người bệnh):
+
+     ```sql
+     SELECT TOP 1 1 AS Co FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_TIEP_NHAN AS t2 ON t2.NguoiBenhId = t.NguoiBenhId
+     JOIN dbo.BANG_DINH_KEM AS d ON d.TiepNhanId = t2.Id WHERE t.MaLuot = @EncounterNo AND d.MaDoiChieu = @AttachmentId
+     ```
+
    - Nên có loại tài liệu riêng cho `40-BV2`. Phần mềm đếm file trùng theo lượt và loại tài liệu: dùng chung loại với phiếu đăng ký khám thì lần nào cũng hỏi lại.
 
    ```powershell
@@ -2452,7 +2458,7 @@ Hàng chờ nằm trong CSDL nên máy chủ khởi động lại không mất p
 | *HIS trả lời không đúng dạng* | Địa chỉ trỏ nhầm chỗ khác, hoặc HIS trả khác tài liệu: hỏi đơn vị HIS |
 | *HIS không trả mã nhân viên của tài khoản này* | Tài khoản HIS chưa gắn nhân viên: dùng tài khoản khác hoặc bổ sung trên HIS |
 
-*loại tài liệu: …* là lỗi ở `EmrSend__DocumentTypeQuery`, *cây bệnh án: …* là lỗi ở `EmrSend__FolderQuery`; riêng lỗi kết nối, đăng nhập, mở CSDL luôn hiện kèm *loại tài liệu* vì đó là câu chạy đầu tiên: sửa theo bảng trên, không sửa câu truy vấn. Sửa xong lỗi 4060, 18456 hoặc lỗi kết nối thì chờ khoảng một phút rồi bấm **Thử lại**, vì phần mềm nhớ lỗi kết nối một lúc. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác).
+*loại tài liệu: …* là lỗi ở `EmrSend__DocumentTypeQuery`, *cây bệnh án: …* là lỗi ở `EmrSend__FolderQuery`; riêng lỗi kết nối, đăng nhập, mở CSDL luôn hiện kèm *loại tài liệu* vì đó là câu chạy đầu tiên: sửa theo bảng trên, không sửa câu truy vấn. Sửa xong lỗi 4060, 18456 hoặc lỗi kết nối thì chờ khoảng một phút rồi bấm **Thử lại**, vì phần mềm nhớ lỗi kết nối một lúc. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác); chỉ giấy nội trú báo như vậy thì xem câu này có tìm cả ở lượt mang bệnh án không (phần B bước 5).
 
 Riêng giấy lưu ở cây nội trú:
 
@@ -2470,7 +2476,7 @@ Riêng giấy lưu ở cây nội trú:
 
 Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo về lượt tiếp nhận, bệnh án nội trú thì ghi số tiếp nhận, mã y tế hoặc số bệnh án để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
 
-**Ngưng ngay:** tắt công tắc **Cho đẩy PDF lên HIS** ở *Cấu hình hệ thống*: ngưng cả gửi tay và tự gửi. Chỉ muốn ngưng tự gửi thì tắt **Tự gửi** rồi bấm **Lưu**: vẫn gửi tay được. Bật lại công tắc chính thì tự gửi vẫn tắt, và khi bật lại tự gửi thì chỉ gửi phiếu ký từ lúc đó. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS; phiếu thu hồi hay ký lại trong lúc tắt vẫn vào mục *Cần gỡ trên HIS* và vẫn báo người phụ trách. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Về bản trước quyết định 206 thì dừng pool `ConsentApi` rồi chạy câu dưới đây trong SSMS, trên CSDL của phần mềm, trước khi chép lại bản sao lưu: bản đó không đọc được hai trạng thái mới, trang *Đẩy lên HIS* sẽ báo lỗi. Các phiếu này chuyển sang mục *Lỗi*, vẫn gửi tay được:
+**Ngưng ngay:** tắt công tắc **Cho đẩy PDF lên HIS** ở *Cấu hình hệ thống*: ngưng cả gửi tay và tự gửi. Chỉ muốn ngưng tự gửi thì tắt **Tự gửi** rồi bấm **Lưu**: vẫn gửi tay được. Bật lại công tắc chính thì tự gửi vẫn tắt, và khi bật lại tự gửi thì chỉ gửi phiếu ký từ lúc đó. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS; phiếu thu hồi hay ký lại trong lúc tắt vẫn vào mục *Cần gỡ trên HIS* và vẫn báo người phụ trách. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Gói trước 330 không hiểu `@EncounterNo` trong `AttachedQuery`, mọi lần gửi báo mã lỗi SQL 137: để tắt công tắc cho tới khi cài lại gói từ 330, hoặc đổi `EmrSend__AttachedQuery` về câu chỉ lọc theo `@AttachmentId` (cột đó phải có chỉ mục). Về bản trước quyết định 206 thì dừng pool `ConsentApi` rồi chạy câu dưới đây trong SSMS, trên CSDL của phần mềm, trước khi chép lại bản sao lưu: bản đó không đọc được hai trạng thái mới, trang *Đẩy lên HIS* sẽ báo lỗi. Các phiếu này chuyển sang mục *Lỗi*, vẫn gửi tay được:
 
 ```sql
 UPDATE dbo.EmrSubmissions SET Status = 'Failed' WHERE Status IN ('Waiting', 'Skipped');
