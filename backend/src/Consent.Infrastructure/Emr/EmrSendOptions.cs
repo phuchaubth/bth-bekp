@@ -14,12 +14,15 @@ public sealed class EmrSendOptions
 {
     public const string SectionName = "EmrSend";
 
-    /// <summary>Các tham số đặt tên câu ghi bản đính kèm nhận được (mọi giá trị đều là chuỗi).</summary>
+    /// <summary>
+    /// Các tham số đặt tên hai câu ghi bản đính kèm nhận được (mọi giá trị đều là chuỗi). <c>@InpatientId</c> là ID bệnh án nội trú, là "0" khi
+    /// ghi vào hồ sơ ngoại trú.
+    /// </summary>
     public static readonly IReadOnlyList<string> InsertParameters =
     [
         "@AttachmentId", "@DocumentTypeId", "@DocumentTypeCode", "@DocumentTypeName", "@FolderId", "@FolderGroupName", "@PatientId",
         "@EncounterId", "@EncounterNo", "@PatientCode", "@FileName", "@FileTitle", "@FileType", "@FilePath", "@EmployeeId", "@ParentKey",
-        "@FormNo", "@TemplateName",
+        "@FormNo", "@TemplateName", "@InpatientId",
     ];
 
     /// <summary>HIS nối tới: <c>Simulated</c>, <c>Test</c> (chỉ ở môi trường kiểm thử) hoặc <c>Production</c> (chỉ ở môi trường chạy thật).</summary>
@@ -56,6 +59,21 @@ public sealed class EmrSendOptions
     /// </summary>
     public string? InsertCommand { get; set; }
 
+    /// <summary>
+    /// Bệnh án nội trú (quyết định 205) dùng ba câu riêng, đủ cả ba mới gửi được giấy vào đó: thiếu hay sai thì phiếu ngoại trú vẫn gửi như cũ.
+    /// Câu này SELECT các thư mục nội trú đính kèm được, tên cột kết quả như <see cref="FolderQuery"/>.
+    /// </summary>
+    public string? InpatientFolderQuery { get; set; }
+
+    /// <summary>
+    /// Câu SELECT tra bệnh án nội trú của lượt tiếp nhận: tham số và tên cột như <see cref="RecordQuery"/>, thêm hai cột <c>InpatientId</c> (ID
+    /// bệnh án), <c>InpatientNo</c> (số bệnh án), để trống hoặc 0 khi lượt chưa có bệnh án. <c>EncounterId</c> là lượt mà bệnh án thuộc về.
+    /// </summary>
+    public string? InpatientRecordQuery { get; set; }
+
+    /// <summary>Câu INSERT ghi bản đính kèm vào bệnh án nội trú: như <see cref="InsertCommand"/>, bắt buộc thêm <c>@InpatientId</c>.</summary>
+    public string? InpatientInsertCommand { get; set; }
+
     /// <summary>Địa chỉ API xác thực tài khoản HIS của nhân viên (POST JSON <c>username</c>, <c>password</c>).</summary>
     public string? LoginUrl { get; set; }
 
@@ -70,7 +88,7 @@ public sealed class EmrSendOptions
     public bool AllowInsecureHttp { get; set; }
 
     /// <summary>
-    /// Thời gian chờ mỗi lần gọi dịch vụ HIS hoặc chạy câu SQL (giây; hai câu đọc danh mục dùng chung). Mặc định thấp hơn 30 giây ARR chờ, để
+    /// Thời gian chờ mỗi lần gọi dịch vụ HIS hoặc chạy câu SQL (giây; các câu đọc danh mục dùng chung). Mặc định thấp hơn 30 giây ARR chờ, để
     /// người dùng thấy lý do thay vì lỗi 502.
     /// </summary>
     public int TimeoutSeconds { get; set; } = 25;
@@ -86,6 +104,20 @@ public sealed class EmrSendOptions
     /// <summary>Tên các biến môi trường còn thiếu.</summary>
     public IReadOnlyList<string> Missing => [.. Required.Where(r => string.IsNullOrWhiteSpace(r.Value)).Select(r => $"{SectionName}__{r.Name}")];
 
+    /// <summary>
+    /// Tên các biến môi trường của bệnh án nội trú chưa đặt hoặc đặt chưa đúng quy tắc; trống khi ghi được vào bệnh án nội trú. Không chặn máy
+    /// chủ khởi động.
+    /// </summary>
+    public IReadOnlyList<string> InpatientMissing =>
+    [
+        .. new[]
+        {
+            (Name: nameof(InpatientFolderQuery), Valid: IsSingle(InpatientFolderQuery, out _, "SELECT", "WITH")),
+            (Name: nameof(InpatientRecordQuery), Valid: IsRecordQuery(InpatientRecordQuery)),
+            (Name: nameof(InpatientInsertCommand), Valid: IsInsertCommand(InpatientInsertCommand, "@InpatientId")),
+        }.Where(r => !r.Valid).Select(r => $"{SectionName}__{r.Name}"),
+    ];
+
     /// <summary>Nối tới HIS có thật (thử nghiệm hoặc đang chạy): phải đủ mục và đúng quy tắc.</summary>
     public bool IsReal => Target is EmrTarget.Test or EmrTarget.Production;
 
@@ -100,15 +132,13 @@ public sealed class EmrSendOptions
     public bool HasValidCatalogQueries => IsSingle(DocumentTypeQuery, out _, "SELECT", "WITH") && IsSingle(FolderQuery, out _, "SELECT", "WITH");
 
     /// <summary>Một câu SELECT (hoặc WITH … SELECT) dùng @EncounterNo và @PatientCode.</summary>
-    public bool HasValidRecordQuery =>
-        IsSingle(RecordQuery, out var query, "SELECT", "WITH") && Uses(query, "@EncounterNo", "@PatientCode");
+    public bool HasValidRecordQuery => IsRecordQuery(RecordQuery);
 
     /// <summary>Một câu SELECT (hoặc WITH … SELECT) dùng @AttachmentId.</summary>
     public bool HasValidAttachedQuery => IsSingle(AttachedQuery, out var query, "SELECT", "WITH") && Uses(query, "@AttachmentId");
 
     /// <summary>Một câu INSERT dùng @AttachmentId, @EncounterId, @FilePath.</summary>
-    public bool HasValidInsertCommand =>
-        IsSingle(InsertCommand, out var query, "INSERT") && Uses(query, "@AttachmentId", "@EncounterId", "@FilePath");
+    public bool HasValidInsertCommand => IsInsertCommand(InsertCommand);
 
     public bool HasValidUrls => IsValidUrl(LoginUrl) && IsValidUrl(UploadUrl);
 
@@ -135,6 +165,12 @@ public sealed class EmrSendOptions
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && (AllowInsecureHttp || uri.IsLoopback)))
         && string.IsNullOrEmpty(uri.UserInfo);
+
+    private static bool IsRecordQuery(string? value) =>
+        IsSingle(value, out var query, "SELECT", "WITH") && Uses(query, "@EncounterNo", "@PatientCode");
+
+    private static bool IsInsertCommand(string? value, params string[] more) =>
+        IsSingle(value, out var query, "INSERT") && Uses(query, ["@AttachmentId", "@EncounterId", "@FilePath", .. more]);
 
     /// <summary>
     /// Chỉ một câu, mở đầu bằng từ khóa cho phép, không có dấu chấm phẩy giữa câu. Đây là lớp kiểm tra cấu hình (chống dán nhầm); quyền

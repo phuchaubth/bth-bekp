@@ -6,11 +6,13 @@ namespace Consent.Domain.Emr;
 public sealed record EmrDocumentTypeRef(string Id, string Code, string Name);
 
 /// <summary>Thư mục trên cây bệnh án được chọn: ID, tên, nhóm như HIS trả về.</summary>
-public sealed record EmrFolderRef(string Id, string Name, string? GroupName);
+/// <param name="Inpatient">Nằm ở cây bệnh án nội trú; <c>false</c> là cây ngoại trú.</param>
+public sealed record EmrFolderRef(string Id, string Name, string? GroupName, bool Inpatient);
 
 /// <summary>
-/// Nơi lưu PDF của một mẫu phiếu trong bệnh án trên HIS (quyết định 196): loại tài liệu và thư mục của hồ sơ ngoại trú. Lưu bản chụp ID,
-/// mã, tên như HIS trả về lúc chọn, để gửi phiếu không phải tra lại danh mục. Mỗi mẫu phiếu có tối đa một nơi lưu trên mỗi HIS.
+/// Nơi lưu PDF của một mẫu phiếu trong bệnh án trên HIS (quyết định 196): loại tài liệu và thư mục của hồ sơ ngoại trú hoặc bệnh án nội trú
+/// (quyết định 205). Lưu bản chụp ID, mã, tên như HIS trả về lúc chọn, để gửi phiếu không phải tra lại danh mục. Mỗi mẫu phiếu có tối đa một
+/// nơi lưu trên mỗi HIS.
 /// </summary>
 public sealed class EmrFilingPlace : Entity, IAuditableEntity
 {
@@ -52,6 +54,9 @@ public sealed class EmrFilingPlace : Entity, IAuditableEntity
     /// <summary>Nhóm của thư mục (ghép vào khóa cha của bản đính kèm); có thể trống.</summary>
     public string? FolderGroupName { get; private set; }
 
+    /// <summary>Thư mục nằm ở cây bệnh án nội trú: phiếu phải gắn được với bệnh án nội trú của người bệnh thì mới gửi.</summary>
+    public bool FolderInpatient { get; private set; }
+
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
     public static EmrFilingPlace Create(
@@ -80,6 +85,7 @@ public sealed class EmrFilingPlace : Entity, IAuditableEntity
         FolderGroupName = string.IsNullOrWhiteSpace(folder.GroupName)
             ? null
             : EmrText.Required(folder.GroupName, GroupNameMaxLength, "Nhóm của thư mục");
+        FolderInpatient = folder.Inpatient;
         UpdatedAtUtc = nowUtc;
     }
 }

@@ -13,16 +13,21 @@ public interface IEmrGateway
     /// <summary>HIS máy chủ đang nối tới; <c>null</c> khi chưa cấu hình.</summary>
     EmrTarget? Target { get; }
 
-    /// <summary>Danh mục loại tài liệu và cây thư mục bệnh án (hồ sơ ngoại trú) của HIS.</summary>
+    /// <summary>Vì sao máy chủ chưa ghi được vào bệnh án nội trú (cấu hình còn thiếu gì, quyết định 205); <c>null</c> khi ghi được.</summary>
+    string? InpatientProblem { get; }
+
+    /// <summary>Danh mục loại tài liệu và cây thư mục bệnh án (nhánh ngoại trú, nhánh nội trú) của HIS.</summary>
     Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken);
 
     Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tra lượt tiếp nhận ngoại trú theo số tiếp nhận và mã y tế (lấy ID người bệnh, ID tiếp nhận trên HIS), kèm số bản đính kèm cùng loại
-    /// tài liệu HIS đã có ở lượt đó.
+    /// Tra lượt tiếp nhận theo số tiếp nhận và mã y tế (lấy ID người bệnh, ID tiếp nhận trên HIS), kèm số bản đính kèm cùng loại tài liệu HIS
+    /// đã có ở lượt đó.
     /// </summary>
-    Task<EmrRecordResult> FindRecordAsync(string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken);
+    /// <param name="inpatient">Tra cả bệnh án nội trú của lượt đó; <c>false</c> thì kết quả không có bệnh án nội trú, kể cả khi HIS đã có.</param>
+    Task<EmrRecordResult> FindRecordAsync(
+        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken);
 
     /// <summary>HIS đã có bản đính kèm mang mã <paramref name="attachmentId"/> chưa.</summary>
     Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken);
@@ -39,12 +44,21 @@ public sealed record EmrDocumentType(string Id, string Code, string Name);
 
 /// <summary>Một thư mục trên cây bệnh án của HIS.</summary>
 /// <param name="ParentId">ID thư mục cha; trống khi là gốc hoặc câu truy vấn không trả cột này. Cha có thể không nằm trong danh mục.</param>
-public sealed record EmrFolder(string Id, string Name, string? GroupName, string? ParentId = null);
+/// <param name="Inpatient">Nằm ở cây bệnh án nội trú; <c>false</c> là cây ngoại trú.</param>
+public sealed record EmrFolder(string Id, string Name, string? GroupName, string? ParentId = null, bool Inpatient = false);
 
 /// <param name="Available">Lấy được danh mục; <c>false</c>: HIS không trả lời hoặc câu truy vấn lỗi.</param>
 /// <param name="Reason">Lý do ngắn khi không lấy được (nghĩa của lỗi kèm mã lỗi SQL).</param>
+/// <param name="InpatientProblem">
+/// Vì sao danh mục chưa có cây nội trú (máy chủ chưa cấu hình, câu truy vấn lỗi); <c>null</c> khi đã đọc được. Loại tài liệu và cây ngoại trú
+/// không phụ thuộc vào phần này.
+/// </param>
 public sealed record EmrCatalog(
-    bool Available, IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders, string? Reason = null)
+    bool Available,
+    IReadOnlyList<EmrDocumentType> DocumentTypes,
+    IReadOnlyList<EmrFolder> Folders,
+    string? Reason = null,
+    string? InpatientProblem = null)
 {
     public static EmrCatalog Unavailable { get; } = new(false, [], []);
 }
@@ -72,7 +86,7 @@ public enum EmrRecordStatus
     Found,
     NotFound,
 
-    /// <summary>Nhiều lượt tiếp nhận khác nhau cùng khớp: không tự chọn.</summary>
+    /// <summary>Nhiều lượt tiếp nhận (hoặc nhiều bệnh án nội trú) khác nhau cùng khớp: không tự chọn.</summary>
     Ambiguous,
     Unavailable,
 }
@@ -80,8 +94,16 @@ public enum EmrRecordStatus
 /// <summary>ID người bệnh và ID tiếp nhận trên HIS (giữ dạng chữ như HIS trả về).</summary>
 /// <param name="ExistingDocuments">Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này (0 khi câu tra cứu không trả cột này).</param>
 /// <param name="Reason">Lý do ngắn khi <see cref="EmrRecordStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
+/// <param name="InpatientId">ID bệnh án nội trú trên HIS; <c>null</c> khi HIS chưa có bệnh án của lượt này hoặc không tra bệnh án nội trú.</param>
+/// <param name="InpatientNo">Số bệnh án nội trú; có hay trống cùng lúc với <paramref name="InpatientId"/>.</param>
 public sealed record EmrRecordResult(
-    EmrRecordStatus Status, string? PatientId, string? EncounterId, int ExistingDocuments = 0, string? Reason = null)
+    EmrRecordStatus Status,
+    string? PatientId,
+    string? EncounterId,
+    int ExistingDocuments = 0,
+    string? Reason = null,
+    string? InpatientId = null,
+    string? InpatientNo = null)
 {
     public static EmrRecordResult Of(EmrRecordStatus status, string? reason = null) => new(status, null, null, 0, reason);
 }
@@ -138,7 +160,10 @@ public sealed record EmrWriteResult(EmrWriteStatus Status, string? Detail = null
 /// <param name="FileTitle">Tên tệp bỏ đuôi.</param>
 /// <param name="FileType">Đuôi tệp có dấu chấm (<c>.pdf</c>).</param>
 /// <param name="FilePath">Đường dẫn dịch vụ lưu tệp trả về.</param>
-/// <param name="ParentKey">Khóa cha của bản đính kèm: số tiếp nhận + ID thư mục + nhóm của thư mục + mã loại tài liệu.</param>
+/// <param name="ParentKey">
+/// Khóa cha của bản đính kèm: số tiếp nhận (bệnh án nội trú thì số bệnh án) + ID thư mục + nhóm của thư mục + mã loại tài liệu.
+/// </param>
+/// <param name="InpatientId">ID bệnh án nội trú trên HIS; <c>null</c> khi ghi vào hồ sơ ngoại trú, kể cả khi lượt đó đã có bệnh án nội trú.</param>
 public sealed record EmrAttachment(
     string AttachmentId,
     string DocumentTypeId,
@@ -157,4 +182,5 @@ public sealed record EmrAttachment(
     string EmployeeId,
     string ParentKey,
     string FormNo,
-    string TemplateName);
+    string TemplateName,
+    string? InpatientId);

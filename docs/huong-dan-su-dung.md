@@ -945,7 +945,7 @@ Bấm **Ngoại trú** → **Phiếu đăng ký khám bệnh ngoại trú** trê
 
 - Ô tìm: gõ **họ tên** người bệnh, **số CCCD** (đủ 12 số), số phiếu hoặc mã người bệnh, rồi nhấn **Enter**. Tìm theo họ tên (quyết định 116): gõ có dấu hay không dấu đều được, gõ một phần họ tên cũng được, các chữ không cần liền nhau hay đúng thứ tự. Ví dụ `pham dung`, `Dung Phạm` hay `thi dung` đều ra phiếu của *Phạm Thị Dung*.
 - **Quét CCCD**: bấm nút rồi quét mã QR trên CCCD của người bệnh (máy quét 2D, camera hoặc chụp ảnh, như khi lập phiếu). Danh sách chỉ còn phiếu của người bệnh đó, phía trên ghi tên người bệnh vừa quét.
-- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** nền cam ở cuối dòng phiếu người bệnh đã ký xong, đang chờ bệnh viện xác nhận. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Bước đó do người khác xác nhận thì hộp báo lại và có liên kết **Mở phiếu**. Phiếu người bệnh chưa ký thì chưa có nút (quyết định 117).
+- **Xác nhận ký nhanh**: tài khoản có quyền ký phiếu phía bệnh viện thấy nút **Xác nhận** nền cam ở cuối dòng phiếu người bệnh đã ký xong, đang chờ bệnh viện xác nhận. Bấm nút là mở ngay hộp ký xác nhận (chữ ký mẫu hoặc ký tay, chọn lượt tiếp nhận nếu bệnh viện bật), không phải mở phiếu. Chưa đến lượt bạn thì hộp nói rõ phiếu đang chờ vai trò nào, tài khoản của bạn có vai trò đó chưa (quyết định 205), và có liên kết **Mở phiếu**. Phiếu người bệnh chưa ký thì chưa có nút (quyết định 117).
 - Lọc theo **Trạng thái**, **Mẫu phiếu**, khoảng ngày lập (**Từ ngày** – **Đến ngày**).
 - **Phiếu chờ bệnh viện ký xác nhận** (quyết định 117): ở ô **Trạng thái**, chọn **Chờ bệnh viện ký xác nhận** để chỉ còn phiếu người bệnh đã ký xong mà bệnh viện chưa ký xác nhận. Bấm **Xác nhận** ở từng dòng để ký, chọn lượt tiếp nhận khi bệnh viện bật gắn lượt tiếp nhận. Chọn **Chờ người bệnh ký** để xem phiếu người bệnh chưa ký, **Chờ ký (tất cả)** để xem cả hai. Cột **Trạng thái** của phiếu chờ ký ghi rõ dòng nhỏ **Chờ người bệnh ký** hay **Chờ bệnh viện xác nhận**.
 - Bấm số phiếu (hoặc bấm đúp vào dòng) để mở phiếu.
@@ -1076,6 +1076,8 @@ Dùng khi người bệnh từ Khoa Cấp cứu vào nội trú (mẫu 40/BV2). 
 - **Thân nhân ký thay:** thêm người đại diện vào hồ sơ (mục 2.3), rồi chọn **Người đại diện ký thay** trước khi trình ký.
 - **Không thấy menu Nội trú:** tải lại trang. Vẫn không thấy thì mẫu chưa phát hành hoặc chưa mở cho khoa của bạn, báo người quản lý mẫu phiếu.
 - **Không thấy giấy đã lập:** tìm ở menu **Nội trú**. Lập bằng nút **Lập phiếu** của danh sách phiếu đăng ký khám hay của hồ sơ người bệnh thì giấy vẫn nằm ở menu **Nội trú**, không nằm trong danh sách phiếu đăng ký khám.
+- **Chọn lượt tiếp nhận:** lấy lượt người bệnh vào Cấp cứu lần này. Vào viện từ hôm trước thì bấm **Chọn ngày khác**, đừng tiếp nhận lại trên HIS: giấy gắn lượt khác thì không tìm được bệnh án nội trú để đẩy lên.
+- **Đẩy lên HIS** (mục 6.5): giấy nằm trong bệnh án nội trú, nên gửi sau khi khoa đã làm bệnh án nội trú trên HIS.
 - Bản in dài 4 trang A4. Chép thông tin, hủy, thu hồi, phiếu thay thế, xuất PDF dùng như phiếu đăng ký khám.
 
 ---
@@ -1459,7 +1461,7 @@ Vào **Mẫu phiếu**, bấm **Nơi lưu trên HIS** (không thấy nút là m�
 
 1. **Xác thực với HIS.** Bấm **Liên kết tài khoản HIS**, nhập tài khoản và mật khẩu HIS của chính bạn. HIS kiểm tra, phần mềm không lưu mật khẩu. Chỉ làm một lần, lần sau trang tự vào bước 2.
 2. **Lấy danh mục từ HIS.** Loại tài liệu và cây bệnh án tự tải về ngay khi xác thực xong. HIS vừa thêm loại tài liệu hay thư mục thì bấm **Lấy lại**.
-3. **Chọn nơi lưu cho từng mẫu phiếu.** Ở dòng của mẫu, bấm **Chọn nơi lưu** (đã chọn thì nút là **Đổi**), chọn **Loại tài liệu** và **Vị trí trên cây bệnh án**, bấm **Lưu**. Gõ vào ô để tìm nhanh.
+3. **Chọn nơi lưu cho từng mẫu phiếu.** Ở dòng của mẫu, bấm **Chọn nơi lưu** (đã chọn thì nút là **Đổi**), chọn **Loại tài liệu** và **Vị trí trên cây bệnh án**, bấm **Lưu**. Gõ vào ô để tìm nhanh. Cây có hai nhánh **Ngoại trú** và **Nội trú** (quyết định 205): giấy cam kết nhập viện chỉ chọn được vị trí nội trú; phiếu đăng ký khám và phiếu nhận định chỉ chọn được vị trí ngoại trú.
 
 ![Trang Nơi lưu trên HIS](huong-dan-su-dung/noi-luu-tren-his.png)
 
@@ -1468,8 +1470,11 @@ Vào **Mẫu phiếu**, bấm **Nơi lưu trên HIS** (không thấy nút là m�
 - Báo *"HIS báo sai tài khoản hoặc mật khẩu."*: nhập lại; chắc chắn đúng mà vẫn báo thì hỏi phòng CNTT, có thể tài khoản HIS đang bị khóa.
 - Báo *"Không xác thực được với HIS (…)"* hoặc *"Không lấy được danh mục từ HIS (…)"*: gửi nguyên câu trong ngoặc cho phòng CNTT, câu đó cho biết phải sửa chỗ nào.
 - Hiện *Không còn trên HIS, chọn lại*: HIS đã bỏ loại tài liệu hoặc thư mục đó. Bấm **Đổi** để chọn cái khác.
+- Hiện *Phải nằm ở nội trú, chọn lại*: nơi lưu chọn từ trước nằm sai nhánh nên phiếu của mẫu chưa gửi được. Bấm **Đổi** để chọn lại.
+- Hiện *HIS đã đổi nhánh của vị trí này, chọn lại*: thư mục đó vừa chuyển sang nhánh kia. Bấm **Đổi** để chọn lại, nếu không phiếu vẫn ghi theo nhánh cũ.
+- Báo *"Chưa lấy được vị trí nội trú (…)"*: máy chủ chưa đọc được cây nội trú, gửi câu trong ngoặc cho phòng CNTT. Mẫu ở ngoại trú vẫn chọn và gửi như thường.
 
-Đổi nơi lưu chỉ áp dụng cho phiếu gửi sau đó. File đã lên HIS nằm nguyên chỗ cũ.
+Đổi nơi lưu chỉ áp dụng cho phiếu gửi sau đó. File đã lên HIS nằm nguyên chỗ cũ, trang **Đẩy lên HIS** vẫn ghi chỗ cũ đó.
 
 ---
 
@@ -1584,7 +1589,7 @@ Không ghi đuôi `.pdf` (phần mềm tự thêm) và không dùng các ký t�
 
 ### 6.5. Đẩy PDF lên HIS
 
-Gửi PDF phiếu đã ký vào bệnh án của đúng lượt tiếp nhận trên HIS, không phải in hay tải lên bằng tay. Dùng cho **phiếu đăng ký khám bệnh**, **giấy cam kết nhập viện nội trú** và **phiếu nhận định ban đầu** (điều dưỡng, bác sĩ). Cần quyền *Đẩy PDF phiếu đã ký lên HIS* và quản trị đã bật chức năng (mục 8.5).
+Gửi PDF phiếu đã ký vào bệnh án của đúng lượt tiếp nhận trên HIS, không phải in hay tải lên bằng tay. Giấy cam kết nhập viện vào **bệnh án nội trú**, phiếu đăng ký khám và phiếu nhận định vào hồ sơ ngoại trú. Dùng cho **phiếu đăng ký khám bệnh**, **giấy cam kết nhập viện nội trú** và **phiếu nhận định ban đầu** (điều dưỡng, bác sĩ). Cần quyền *Đẩy PDF phiếu đã ký lên HIS* và quản trị đã bật chức năng (mục 8.5).
 
 **Làm một lần: liên kết tài khoản HIS.**
 
@@ -1597,7 +1602,7 @@ File bạn gửi sẽ đứng tên bạn trên HIS.
 
 **Gửi phiếu.**
 
-1. Vào **Ngoại trú** → **Đẩy lên HIS**. Trang hiện phiếu ký xong hôm nay; đổi ngày, loại phiếu hoặc khoa ở phía trên.
+1. Vào **Ngoại trú** → **Đẩy lên HIS**. Trang hiện phiếu ký xong hôm nay; đổi ngày (có nút **Hôm qua và hôm nay**, **7 ngày qua**), loại phiếu hoặc khoa ở phía trên.
 2. Ở mục **Chưa gửi**, chọn các phiếu rồi bấm **Gửi … phiếu lên HIS**, bấm **Gửi**.
 3. Xem kết quả từng phiếu. **Đã lên HIS** là xong.
 
@@ -1608,11 +1613,12 @@ File bạn gửi sẽ đứng tên bạn trên HIS.
 | Trạng thái | Nghĩa là | Cần làm |
 |---|---|---|
 | **Chưa gửi** | Đủ điều kiện, chưa lên HIS | Chọn và gửi |
-| **Chưa đủ điều kiện** | Còn thiếu lượt tiếp nhận, mã y tế hoặc nơi lưu của mẫu phiếu; dòng nhỏ ghi rõ thiếu gì | Bổ sung rồi bấm **Tải lại** |
+| **Chưa đủ điều kiện** | Còn thiếu lượt tiếp nhận, mã y tế hoặc nơi lưu của mẫu phiếu, hoặc nơi lưu phải chọn lại; dòng nhỏ ghi rõ thiếu gì | Bổ sung rồi bấm **Tải lại** |
 | **Gửi lỗi** | HIS không nhận; dòng nhỏ ghi lý do | Gửi lại. Vẫn lỗi thì gửi dòng lý do cho phòng CNTT (dòng có số tiếp nhận hoặc mã y tế thì chỉ gửi trong kênh nội bộ của bệnh viện) |
 | **Đã lên HIS** | HIS đã có file | Bấm **Xem PDF đã gửi** để xem đúng bản đã gửi |
 
 - Mỗi phiếu chỉ lên HIS **một lần**. Bấm gửi lại không sinh file trùng.
+- Báo *HIS chưa có bệnh án nội trú của lượt tiếp nhận …* (chỉ gặp ở phiếu lưu trong bệnh án nội trú, như **giấy cam kết nhập viện**): không phải lỗi, khoa làm bệnh án trên HIS xong thì gửi lại. Giấy vẫn ở mục **Chưa gửi** (đã có lần gửi lỗi trước đó thì ở mục **Lỗi**); sang hôm khác thì bấm **7 ngày qua** để thấy lại giấy. Khoa đã làm bệnh án mà vẫn báo thì xem lại số tiếp nhận của phiếu: gắn nhầm lượt thì thu hồi rồi lập phiếu thay thế (mục 4.1, 4.2); đúng lượt thì báo phòng CNTT, gửi câu báo trong kênh nội bộ của bệnh viện.
 - Báo **Chờ bạn xác nhận**: lượt tiếp nhận đã có file cùng loại trên HIS. Mở HIS xem file đó trước, vẫn cần thêm thì bấm **Vẫn gửi**.
 - Phiếu nhận định **mở lại rồi ký lại** là bản mới, phải gửi lại. Bản cũ vẫn nằm trên HIS, trang nhắc để người quản lý HIS gỡ.
 - Phần mềm **không gỡ được** file đã lên HIS. Gửi nhầm thì báo người quản lý HIS.
@@ -1751,7 +1757,9 @@ Bấm **Quản trị** → **Vai trò và quyền**. Cột trái liệt kê các
 4. Bấm **Lưu**. Vai trò mới được chọn ngay ở cột trái. Đánh dấu, bỏ dấu quyền cho đúng việc rồi bấm **Lưu thay đổi**.
 5. Gán vai trò cho nhân viên ở **Quản trị → Người dùng** (mục 8.1).
 
-Mã vai trò được tạo tự động từ tên, bắt đầu bằng `VT_` (ví dụ `VT_DUOC_SI_LAM_SANG`), và không đổi về sau. Vai trò mới chọn được ở cấu hình ký của mẫu phiếu, như vai trò có sẵn.
+Mã vai trò được tạo tự động từ tên, bắt đầu bằng `VT_` (ví dụ `VT_DUOC_SI_LAM_SANG`), và không đổi về sau.
+
+**Bước xác nhận của mẫu phiếu chỉ chọn được bốn vai trò có sẵn:** Bác sĩ, Điều dưỡng, Tiếp đón, Trưởng khoa; ô chọn không có vai trò tự tạo. Nhân viên cần ký xác nhận thì gán thêm vai trò có sẵn đó cho tài khoản, cùng với vai trò tự tạo.
 
 **Sửa tên, mô tả:** chọn vai trò, bấm **Sửa tên, mô tả**, sửa rồi bấm **Lưu**. Đổi được cả tên vai trò có sẵn. Mã vai trò giữ nguyên, nên tài khoản và mẫu phiếu đang dùng vai trò không bị ảnh hưởng.
 
@@ -4714,7 +4722,7 @@ Phiên ký kết thúc, màn hình báo *"Không có phiên ký đang mở"*. B�
 Nếu phiếu chưa hoàn tất: bấm **Trả về nháp**, sửa, rồi trình ký lại. Chữ ký của người bệnh (nếu đã ký) bị bỏ, phải ký lại. Nếu phiếu đã hoàn tất: nhờ trưởng khoa thu hồi rồi lập phiếu thay thế (mục 4.1, 4.2).
 
 **Vì sao tôi không thấy nút xác nhận trên phiếu?**
-Kiểm tra: bạn có đúng vai trò của bước đang chờ không; các bước trước đã xác nhận xong chưa; bạn đã xác nhận một bước khác trên phiếu này chưa (mỗi bước một người khác nhau); phiếu có thuộc khoa của bạn không. Khung xanh trên trang phiếu ghi rõ đang chờ vai trò nào.
+Kiểm tra: bạn có đúng vai trò của bước đang chờ không; các bước trước đã xác nhận xong chưa; bạn đã xác nhận một bước khác trên phiếu này chưa (mỗi bước một người khác nhau); phiếu có thuộc khoa của bạn không. Khung xanh trên trang phiếu ghi rõ đang chờ vai trò nào. Nút **Xác nhận** ở danh sách phiếu bấm vào cũng nói rõ: tài khoản chưa có vai trò đó thì nhờ người có vai trò xác nhận, hoặc nhờ quản trị gán thêm vai trò ở **Quản trị → Người dùng** rồi đăng nhập lại.
 
 **Phiếu có trong "Chờ tôi xác nhận" nhưng mở ra không có nút xác nhận?**
 Danh sách tính theo bước đang chờ của từng phiếu. Nếu vừa có người khác xác nhận bước đó (hoặc phiếu vừa được trả về nháp), hãy tải lại trang Tổng quan. Nếu vẫn thấy, kiểm tra quyền của bạn với phiếu đó (mục 2.10).

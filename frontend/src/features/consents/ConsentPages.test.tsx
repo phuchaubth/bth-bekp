@@ -790,6 +790,78 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ image: 'TkhBTl9WSUVOX0tZ' })
   })
 
+  describe('danh sách phiếu: bấm Xác nhận mà chưa làm được thì nói rõ phiếu đang chờ ai (quyết định 205)', () => {
+    const receptionist = { id: 'r-rec', code: 'RECEPTIONIST', name: 'Tiếp đón' }
+    const nurseRole = { id: 'r-nurse', code: 'NURSE', name: 'Điều dưỡng' }
+    const step = (confirmed: boolean) => ({
+      key: 'nurse',
+      label: 'Người tư vấn',
+      roleCode: 'NURSE',
+      roleName: 'Điều dưỡng',
+      isNext: !confirmed,
+      confirmation: confirmed ? { ...hospitalSignature, role: 'Staff' as const, stepKey: 'nurse' } : null,
+    })
+
+    it.each([
+      {
+        name: 'thiếu vai trò xác nhận cuối',
+        roles: [nurseRole],
+        form: () => signedByPatient(false),
+        text: 'Người bệnh đã ký, phiếu đang chờ nhân viên có vai trò Tiếp đón xác nhận. Tài khoản của bạn chưa có vai trò này: nhờ người có vai trò đó xác nhận, hoặc nhờ quản trị gán thêm vai trò cho bạn rồi đăng nhập lại.',
+      },
+      {
+        name: 'thiếu vai trò của bước giữa',
+        roles: [receptionist],
+        form: () => ({ ...signedByPatient(false), steps: [step(false)] }),
+        text: 'phiếu đang chờ nhân viên có vai trò Điều dưỡng xác nhận bước “Người tư vấn”. Tài khoản của bạn chưa có vai trò này',
+      },
+      {
+        name: 'đủ vai trò nhưng đã xác nhận bước khác',
+        roles: [nurseRole, receptionist],
+        form: () => ({ ...signedByPatient(false), steps: [step(true)] }),
+        text: 'Bạn đã xác nhận một bước khác của phiếu này. Phiếu đang chờ một nhân viên khác có vai trò Tiếp đón xác nhận.',
+      },
+      {
+        name: 'đã xác nhận bước giữa, thiếu vai trò xác nhận cuối: gán thêm vai trò cũng không xác nhận được',
+        roles: [nurseRole],
+        form: () => ({ ...signedByPatient(false), steps: [step(true)] }),
+        text: 'Tài khoản của bạn chưa có vai trò này: nhờ người có vai trò đó xác nhận (mỗi bước phải một người khác nhau).',
+      },
+      {
+        name: 'vừa được gán vai trò lúc hộp đang mở, chưa xác nhận bước nào',
+        roles: [receptionist],
+        form: () => signedByPatient(false),
+        text: 'Phiếu đang chờ nhân viên có vai trò Tiếp đón xác nhận. Tài khoản của bạn vừa có vai trò này: đóng hộp rồi bấm Xác nhận lại.',
+      },
+      {
+        name: 'người bệnh phải ký lại',
+        roles: [receptionist],
+        form: () => detail({ status: 'PendingSignature', actions: actions() }),
+        text: 'Người bệnh chưa ký phiếu này. Người bệnh ký xong thì nhân viên mới xác nhận được.',
+      },
+      {
+        name: 'người khác vừa hoàn tất',
+        roles: [receptionist],
+        form: () => completed({ actions: actions() }),
+        text: 'Phiếu đang ở trạng thái Hoàn tất, không còn chờ xác nhận.',
+      },
+    ])('$name', async ({ roles, form, text }) => {
+      mockApi({
+        ...baseRoutes(session({ ...nurse().user, roles, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })),
+        'GET /api/v1/consent-forms': page([listItem]),
+        'GET /api/v1/consent-templates': [],
+        'GET /api/v1/consent-forms/f-1': form,
+      })
+      renderApp('/phieu-dong-thuan')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận/ }))
+      const link = await screen.findByRole('link', { name: 'Mở phiếu' })
+      expect(link).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
+      expect(link.closest('[role="dialog"]')).toHaveTextContent(text)
+    })
+  })
+
   it('danh sách phiếu: nút Xác nhận nền cam, nút Chép thông tin viền xanh dương, các nút khác giữ màu cũ (quyết định 199)', async () => {
     const signer = session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
     const second = { ...listItem, id: 'f-2', formNo: 'PDT-2026-000002' }

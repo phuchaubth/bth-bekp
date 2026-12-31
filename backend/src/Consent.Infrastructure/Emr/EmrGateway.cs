@@ -39,13 +39,15 @@ internal sealed class DisabledEmrGateway : IEmrGateway
 {
     public EmrTarget? Target => null;
 
+    public string? InpatientProblem => "chưa cấu hình";
+
     public Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken) => Task.FromResult(EmrCatalog.Unavailable);
 
     public Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken) =>
         Task.FromResult(HisLoginResult.Of(HisLoginStatus.Unavailable));
 
     public Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken) =>
+        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken) =>
         Task.FromResult(EmrRecordResult.Of(EmrRecordStatus.Unavailable));
 
     public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
@@ -77,8 +79,10 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     /// <summary>Số loại tài liệu, số thư mục tối đa đọc từ HIS.</summary>
     private const int MaxCatalogRows = 1000;
 
-    /// <summary>Số dòng tối đa đọc khi tra lượt tiếp nhận (đủ để nhận ra trùng).</summary>
-    private const int MaxRecordRows = 20;
+    /// <summary>
+    /// Số dòng tối đa đọc khi tra lượt tiếp nhận. Rộng vì câu tra bệnh án nội trú có thể trả mỗi lượt của người bệnh một dòng.
+    /// </summary>
+    internal const int MaxRecordRows = 1000;
 
     /// <summary>Mã lỗi SQL quá thời gian chờ.</summary>
     private const int SqlTimeout = -2;
@@ -90,16 +94,22 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
 
     private static readonly string[] RecordColumns = ["PatientId", "EncounterId"];
 
+    private static readonly string[] InpatientRecordColumns = [.. RecordColumns, "InpatientId", "InpatientNo"];
+
     private static readonly string[] TruthyValues = ["true", "1", "yes", "success"];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public EmrTarget? Target => options.Value.Target;
 
+    public string? InpatientProblem => options.Value.InpatientMissing is { Count: > 0 } missing
+        ? "chưa đặt hoặc đặt chưa đúng " + string.Join(", ", missing)
+        : null;
+
     public async Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken)
     {
         var reading = "loại tài liệu";
-        // Hai câu dùng chung một hạn chờ: cộng lại vẫn trả lời kịp trước khi máy chủ web ngắt.
+        // Các câu dùng chung một hạn chờ: cộng lại vẫn trả lời kịp trước khi máy chủ web ngắt.
         var startedAt = Stopwatch.GetTimestamp();
         try
         {
@@ -113,20 +123,44 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
                 .DistinctBy(d => d.Id)
                 .ToList();
             reading = "cây bệnh án";
-            var folders = (await ReadAsync(options.Value.FolderQuery!, [], FolderColumns, MaxCatalogRows, startedAt, cancellationToken)
-                .ConfigureAwait(false))
-                .Select(r => HisRow.Text(r, "Id") is { } id
-                    ? new EmrFolder(id, HisRow.Text(r, "Name") ?? id, HisRow.Text(r, "GroupName"), HisRow.Text(r, "ParentId"))
-                    : null)
-                .OfType<EmrFolder>()
-                .DistinctBy(f => f.Id)
-                .ToList();
-            return new EmrCatalog(true, documentTypes, folders);
+            var folders = await ReadFoldersAsync(options.Value.FolderQuery!, inpatient: false, startedAt, cancellationToken).ConfigureAwait(false);
+            var (inpatientFolders, inpatientProblem) = await ReadInpatientFoldersAsync(startedAt, cancellationToken).ConfigureAwait(false);
+            // Cây ngoại trú đứng trước: câu nội trú viết nhầm thành cây ngoại trú thì các dòng trùng bị bỏ, không thành vị trí nội trú giả.
+            return new EmrCatalog(
+                true, documentTypes, [.. folders.Concat(inpatientFolders).DistinctBy(f => f.Id)], InpatientProblem: inpatientProblem);
         }
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, "đọc danh mục bệnh án", HisDatabaseReader.ErrorCode(ex));
             return EmrCatalog.Unavailable with { Reason = $"{reading}: {SqlReason(ex)}" };
+        }
+    }
+
+    private async Task<IReadOnlyList<EmrFolder>> ReadFoldersAsync(
+        string query, bool inpatient, long startedAt, CancellationToken cancellationToken) =>
+        [.. (await ReadAsync(query, [], FolderColumns, MaxCatalogRows, startedAt, cancellationToken).ConfigureAwait(false))
+            .Select(r => HisRow.Text(r, "Id") is { } id
+                ? new EmrFolder(id, HisRow.Text(r, "Name") ?? id, HisRow.Text(r, "GroupName"), HisRow.Text(r, "ParentId"), inpatient)
+                : null)
+            .OfType<EmrFolder>()];
+
+    /// <summary>Cây nội trú; chưa cấu hình hoặc câu truy vấn lỗi thì trả lý do, danh mục của phiếu ngoại trú vẫn dùng được.</summary>
+    private async Task<(IReadOnlyList<EmrFolder> Folders, string? Problem)> ReadInpatientFoldersAsync(
+        long startedAt, CancellationToken cancellationToken)
+    {
+        if (InpatientProblem is { } problem)
+        {
+            return ([], problem);
+        }
+
+        try
+        {
+            return (await ReadFoldersAsync(options.Value.InpatientFolderQuery!, inpatient: true, startedAt, cancellationToken).ConfigureAwait(false), null);
+        }
+        catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
+        {
+            LogSqlFailed(logger, "đọc cây bệnh án nội trú", HisDatabaseReader.ErrorCode(ex));
+            return ([], SqlReason(ex));
         }
     }
 
@@ -289,36 +323,63 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     }
 
     public async Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken)
+        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
     {
         try
         {
             var rows = await ReadAsync(
-                options.Value.RecordQuery!,
+                inpatient ? options.Value.InpatientRecordQuery! : options.Value.RecordQuery!,
                 [Text("@EncounterNo", encounterNo), Text("@PatientCode", patientCode), Text("@DocumentTypeId", documentTypeId)],
-                RecordColumns,
+                inpatient ? InpatientRecordColumns : RecordColumns,
                 MaxRecordRows,
                 Stopwatch.GetTimestamp(),
                 cancellationToken)
                 .ConfigureAwait(false);
-            var matches = rows
-                .Select(r => (PatientId: HisRow.Text(r, "PatientId"), EncounterId: HisRow.Text(r, "EncounterId"), Existing: Count(r, "ExistingDocuments")))
-                .Where(m => m.PatientId is not null && m.EncounterId is not null)
-                .GroupBy(m => (m.PatientId, m.EncounterId))
-                .Select(g => (g.Key.PatientId, g.Key.EncounterId, Existing: g.Max(m => m.Existing)))
-                .ToList();
-            return matches.Count switch
-            {
-                0 => EmrRecordResult.Of(EmrRecordStatus.NotFound),
-                1 => new EmrRecordResult(EmrRecordStatus.Found, matches[0].PatientId, matches[0].EncounterId, matches[0].Existing),
-                _ => EmrRecordResult.Of(EmrRecordStatus.Ambiguous),
-            };
+            return ToRecord(rows, inpatient);
         }
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
-            LogSqlFailed(logger, "tra lượt tiếp nhận", HisDatabaseReader.ErrorCode(ex));
+            LogSqlFailed(logger, inpatient ? "tra bệnh án nội trú" : "tra lượt tiếp nhận", HisDatabaseReader.ErrorCode(ex));
             return EmrRecordResult.Of(EmrRecordStatus.Unavailable, SqlReason(ex));
         }
+    }
+
+    /// <summary>
+    /// Kết quả của câu tra. Tra nội trú thì chỉ dùng dòng có đủ ID và số bệnh án (HIS để 0 khi chưa có), lấy mọi giá trị từ cùng một dòng vì
+    /// bệnh án có thể thuộc lượt khác lượt đã tra; có lượt mà chưa có bệnh án thì trả về lượt đó, không kèm bệnh án. Dòng của hai người bệnh,
+    /// hoặc đủ số dòng tối đa (có thể còn bệnh án chưa đọc tới) thì không chọn dòng nào, kể cả khi chỉ một dòng có bệnh án.
+    /// </summary>
+    internal static EmrRecordResult ToRecord(IReadOnlyList<IReadOnlyDictionary<string, object?>> rows, bool inpatient)
+    {
+        string? InpatientValue(IReadOnlyDictionary<string, object?> row, string column) =>
+            inpatient && HisRow.Text(row, column) is { } value && value != "0" ? value : null;
+
+        var encounters = rows
+            .Select(r => new EmrRecordResult(
+                EmrRecordStatus.Found,
+                HisRow.Text(r, "PatientId"),
+                HisRow.Text(r, "EncounterId"),
+                Count(r, "ExistingDocuments"),
+                InpatientId: InpatientValue(r, "InpatientId"),
+                InpatientNo: InpatientValue(r, "InpatientNo")))
+            .Where(r => r.PatientId is not null && r.EncounterId is not null)
+            .Select(r => r.InpatientId is null || r.InpatientNo is null ? r with { InpatientId = null, InpatientNo = null } : r)
+            .GroupBy(r => r with { ExistingDocuments = 0 })
+            .Select(g => g.Key with { ExistingDocuments = g.Max(r => r.ExistingDocuments) })
+            .ToList();
+        if (inpatient && (rows.Count >= MaxRecordRows || encounters.DistinctBy(r => r.PatientId).Count() > 1))
+        {
+            return EmrRecordResult.Of(EmrRecordStatus.Ambiguous);
+        }
+
+        var matches = inpatient ? encounters.FindAll(r => r.InpatientId is not null) : encounters;
+        return matches.Count switch
+        {
+            1 => matches[0],
+            > 1 => EmrRecordResult.Of(EmrRecordStatus.Ambiguous),
+            _ when encounters.Count > 0 => encounters[0],
+            _ => EmrRecordResult.Of(EmrRecordStatus.NotFound),
+        };
     }
 
     public async Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
@@ -357,7 +418,8 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             try
             {
                 await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-                await using var insert = Command(connection, transaction, settings.InsertCommand!, settings);
+                var command = attachment.InpatientId is null ? settings.InsertCommand! : settings.InpatientInsertCommand!;
+                await using var insert = Command(connection, transaction, command, settings);
                 insert.Parameters.AddRange(InsertParameters(attachment));
                 var written = await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 if (written < 1)
@@ -415,6 +477,8 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         Text("@ParentKey", a.ParentKey),
         Text("@FormNo", a.FormNo),
         Text("@TemplateName", a.TemplateName),
+        // Hồ sơ ngoại trú ghi "0", như công cụ ghi file của HIS.
+        Text("@InpatientId", a.InpatientId ?? "0"),
     ];
 
     private static int Count(IReadOnlyDictionary<string, object?> row, string column) =>

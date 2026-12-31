@@ -70,6 +70,17 @@ public sealed class EmrSubmission : Entity
     /// <summary>Mã nhân viên trên HIS của người gửi, ghi vào người tạo bản đính kèm.</summary>
     public string? HisEmployeeId { get; private set; }
 
+    /// <summary>
+    /// Tên loại tài liệu và thư mục của lần ghi vào HIS, lưu ngay trước khi ghi: sau đó mẫu phiếu có đổi nơi lưu thì file vẫn nằm ở đây.
+    /// <c>null</c> khi chưa ghi lần nào, hoặc gửi trước quyết định 205.
+    /// </summary>
+    public string? DocumentTypeName { get; private set; }
+
+    public string? FolderName { get; private set; }
+
+    /// <summary>Lần ghi đó vào cây bệnh án nội trú; <c>null</c> cùng lúc với <see cref="FolderName"/>.</summary>
+    public bool? FolderInpatient { get; private set; }
+
     /// <summary>Khóa của đúng bản PDF gửi đi trong kho tài liệu, để đối chiếu và để lần thử lại gửi đúng bản đó.</summary>
     public string? PdfKey { get; private set; }
 
@@ -145,11 +156,15 @@ public sealed class EmrSubmission : Entity
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Người sẽ đứng tên người tạo bản đính kèm trên HIS.</summary>
-    public void UseEmployee(string hisEmployeeId, DateTimeOffset nowUtc)
+    /// <summary>Sắp ghi vào HIS: ghi ở đâu, ai đứng tên người tạo bản đính kèm.</summary>
+    public void UsePlace(EmrFilingPlace place, string hisEmployeeId, DateTimeOffset nowUtc)
     {
+        ArgumentNullException.ThrowIfNull(place);
         EnsureSending();
         HisEmployeeId = EmrText.Required(hisEmployeeId, HisAccountLink.EmployeeIdMaxLength, "Mã nhân viên HIS");
+        DocumentTypeName = place.DocumentTypeName;
+        FolderName = place.FolderName;
+        FolderInpatient = place.FolderInpatient;
         UpdatedAtUtc = nowUtc;
     }
 

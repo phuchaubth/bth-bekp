@@ -563,6 +563,7 @@ describe('Trang Đẩy lên HIS (quyết định 202)', () => {
       encounterNo: 'TN000001',
       documentTypeName: 'Loại tài liệu (giả lập)',
       folderName: 'Thư mục (giả lập)',
+      folderInpatient: templateCode === inpatient.templateCode,
       state: 'Ready',
       note: null,
       submissionId: null,

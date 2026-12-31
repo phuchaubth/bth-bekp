@@ -4,20 +4,25 @@ import { Link } from 'react-router'
 import {
   consentFormKeys,
   consentFormsApi,
+  formStatusLabels,
+  isPatientSignature,
   useConsentForm,
+  type ConsentFormDetail,
   type EncounterChoice,
   type StaffSignatureInput,
 } from '../../api/consentForms'
 import { useFeatures } from '../../api/features'
+import { useAuth } from '../../auth/authContext'
 import { errorMessage, fieldErrorMessage } from '../../utils/formErrors'
 import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
+import { signerRoleLabel } from '../templates/signerRoles'
 import { formPath } from './formPaths'
 import { StaffSignModal } from './SigningActions'
 
 /**
  * Xác nhận ký nhanh từ danh sách phiếu (quyết định 110): nhân viên quét CCCD ra phiếu của người bệnh rồi ký xác nhận ngay
  * trên danh sách, không phải mở từng phiếu. Tải phiếu để biết bước tiếp theo (máy chủ quyết định ai được xác nhận): hoàn tất
- * phiếu, hoặc bước xác nhận trung gian; chưa đến lượt thì báo và cho mở phiếu.
+ * phiếu, hoặc bước xác nhận trung gian; chưa đến lượt thì nói rõ phiếu đang chờ ai và cho mở phiếu.
  */
 export function QuickConfirm({ formId, onClose }: { formId: string; onClose: () => void }) {
   const { data: form, isPending, isError, error } = useConsentForm(formId)
@@ -94,9 +99,46 @@ export function QuickConfirm({ formId, onClose }: { formId: string; onClose: () 
   return (
     <Modal open title={`Phiếu ${form.formNo}`} footer={null} onCancel={onClose}>
       <Typography.Paragraph>
-        Phiếu chưa đến lượt bạn xác nhận: người bệnh chưa ký xong, hoặc bước này do người khác xác nhận.
+        <WaitingFor form={form} />
       </Typography.Paragraph>
       <Link to={formPath(form.templateCode, form.id)}>Mở phiếu</Link>
     </Modal>
+  )
+}
+
+/**
+ * Phiếu đang chờ ai và vì sao tài khoản này chưa xác nhận được (quyết định 205), xét cùng thứ tự với máy chủ. Có quyền ký xác nhận nhưng
+ * thiếu vai trò của mẫu phiếu thì nút Xác nhận vẫn hiện, nên phải nói ra tên vai trò.
+ */
+function WaitingFor({ form }: { form: ConsentFormDetail }) {
+  const { user } = useAuth()
+  if (form.status !== 'PendingSignature') {
+    return `Phiếu đang ở trạng thái ${formStatusLabels[form.status]}, không còn chờ xác nhận.`
+  }
+  if (!form.signatures.some(isPatientSignature)) {
+    return 'Người bệnh chưa ký phiếu này. Người bệnh ký xong thì nhân viên mới xác nhận được.'
+  }
+  const step = form.steps.find((s) => s.isNext)
+  const roleCode = step?.roleCode ?? form.hospitalSignerRoleCode
+  const role = <Typography.Text strong>{step?.roleName ?? signerRoleLabel(roleCode)}</Typography.Text>
+  const task = step ? ` bước “${step.label}”` : ''
+  // Mỗi bước phải một người khác nhau: người đã xác nhận bước trước có thêm vai trò cũng không xác nhận được nữa.
+  const started = form.steps.some((s) => s.confirmation)
+  if (user?.roles.some((r) => r.code === roleCode)) {
+    return started ? (
+      <>
+        Bạn đã xác nhận một bước khác của phiếu này. Phiếu đang chờ một nhân viên khác có vai trò {role} xác nhận{task}.
+      </>
+    ) : (
+      <>
+        Phiếu đang chờ nhân viên có vai trò {role} xác nhận{task}. Tài khoản của bạn vừa có vai trò này: đóng hộp rồi bấm Xác nhận lại.
+      </>
+    )
+  }
+  return (
+    <>
+      Người bệnh đã ký, phiếu đang chờ nhân viên có vai trò {role} xác nhận{task}. Tài khoản của bạn chưa có vai trò này: nhờ người có vai trò
+      đó xác nhận{started ? ' (mỗi bước phải một người khác nhau)' : ', hoặc nhờ quản trị gán thêm vai trò cho bạn rồi đăng nhập lại'}.
+    </>
   )
 }

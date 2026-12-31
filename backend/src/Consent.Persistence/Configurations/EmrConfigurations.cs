@@ -58,6 +58,8 @@ internal sealed class EmrSubmissionConfiguration : IEntityTypeConfiguration<EmrS
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
         builder.Property(s => s.StartedByName).HasMaxLength(EmrSubmission.NameMaxLength).IsRequired();
         builder.Property(s => s.HisEmployeeId).HasMaxLength(HisAccountLink.EmployeeIdMaxLength);
+        builder.Property(s => s.DocumentTypeName).HasMaxLength(EmrFilingPlace.NameMaxLength);
+        builder.Property(s => s.FolderName).HasMaxLength(EmrFilingPlace.NameMaxLength);
         builder.Property(s => s.PdfKey).HasMaxLength(EmrSubmission.PdfKeyMaxLength).IsUnicode(false);
         builder.Property(s => s.PdfSha256).HasMaxLength(64).IsUnicode(false);
         builder.Property(s => s.FileName).HasMaxLength(EmrSubmission.FileNameMaxLength);

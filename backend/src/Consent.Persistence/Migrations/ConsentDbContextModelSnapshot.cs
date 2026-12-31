@@ -2971,6 +2971,9 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<bool>("FolderInpatient")
+                        .HasColumnType("bit");
+
                     b.Property<string>("FolderName")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -3020,6 +3023,10 @@ namespace Consent.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<string>("DocumentTypeName")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Error")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3031,6 +3038,13 @@ namespace Consent.Persistence.Migrations
                     b.Property<string>("FilePath")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool?>("FolderInpatient")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FolderName")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<Guid>("FormId")
                         .HasColumnType("uniqueidentifier");

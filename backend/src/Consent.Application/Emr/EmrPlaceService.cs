@@ -1,4 +1,5 @@
 using Consent.Application.Abstractions;
+using Consent.Application.ConsentTemplates;
 using Consent.Application.OutpatientAssessments;
 using Consent.Domain.Emr;
 using Consent.Domain.OutpatientAssessments;
@@ -7,22 +8,35 @@ using Consent.Shared;
 namespace Consent.Application.Emr;
 
 /// <summary>Danh mục của HIS để chọn nơi lưu PDF.</summary>
-public sealed record EmrCatalogDto(IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders);
+/// <param name="InpatientProblem">Vì sao chưa có cây nội trú (máy chủ chưa cấu hình, câu truy vấn lỗi); trống khi đã đọc được.</param>
+public sealed record EmrCatalogDto(
+    IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders, string? InpatientProblem);
 
 /// <summary>Nơi lưu đã chọn cho một mẫu phiếu.</summary>
+/// <param name="FolderInpatient">Vị trí nằm ở cây bệnh án nội trú; <c>false</c> là cây ngoại trú.</param>
 public sealed record EmrPlaceDto(
-    string DocumentTypeId, string DocumentTypeCode, string DocumentTypeName, string FolderId, string FolderName, DateTimeOffset UpdatedAtUtc);
+    string DocumentTypeId,
+    string DocumentTypeCode,
+    string DocumentTypeName,
+    string FolderId,
+    string FolderName,
+    bool FolderInpatient,
+    DateTimeOffset UpdatedAtUtc);
 
 /// <summary>Một mẫu phiếu và nơi lưu PDF trên HIS (<see cref="Place"/> trống: chưa chọn, phiếu theo mẫu này chưa gửi được).</summary>
-public sealed record EmrTemplatePlaceDto(EmrFormKind Kind, string TemplateCode, string TemplateName, bool IsActive, EmrPlaceDto? Place);
+/// <param name="Inpatient">
+/// Mẫu chỉ được nằm ở cây nội trú (<c>true</c>), chỉ ở cây ngoại trú (<c>false</c>), hay chọn được cả hai (<c>null</c>).
+/// </param>
+public sealed record EmrTemplatePlaceDto(
+    EmrFormKind Kind, string TemplateCode, string TemplateName, bool IsActive, bool? Inpatient, EmrPlaceDto? Place);
 
 /// <summary>Chọn loại tài liệu và thư mục cho một mẫu phiếu (ID như HIS trả về).</summary>
 public sealed record SetEmrPlaceRequest(EmrFormKind Kind, string? TemplateCode, string? DocumentTypeId, string? FolderId);
 
 /// <summary>
-/// Nơi lưu PDF trên HIS theo từng mẫu phiếu (quyết định 196, 201): loại tài liệu và vị trí trên cây bệnh án của hồ sơ ngoại trú, cho mẫu
-/// phiếu của bệnh viện và hai phiếu nhận định ban đầu. Như công cụ ghi file của HIS, người chọn phải xác thực với HIS trước rồi mới lấy được
-/// danh mục. Lựa chọn được kiểm tra lại với danh mục HIS lúc lưu.
+/// Nơi lưu PDF trên HIS theo từng mẫu phiếu (quyết định 196, 201, 205): loại tài liệu và vị trí trên cây bệnh án ngoại trú hoặc nội trú, cho
+/// mẫu phiếu của bệnh viện và hai phiếu nhận định ban đầu. Như công cụ ghi file của HIS, người chọn phải xác thực với HIS trước rồi mới lấy
+/// được danh mục. Lựa chọn được kiểm tra lại với danh mục HIS lúc lưu.
 /// </summary>
 public sealed class EmrPlaceService(
     IEmrGateway gateway,
@@ -62,8 +76,25 @@ public sealed class EmrPlaceService(
         }
 
         var catalog = await gateway.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
-        return catalog.Available ? new EmrCatalogDto(catalog.DocumentTypes, catalog.Folders) : CatalogUnavailable(catalog);
+        return catalog.Available
+            ? new EmrCatalogDto(catalog.DocumentTypes, catalog.Folders, catalog.InpatientProblem)
+            : CatalogUnavailable(catalog);
     }
+
+    /// <summary>
+    /// Cây bệnh án bắt buộc của mẫu (quyết định 205): giấy cam kết nhập viện nằm trong bệnh án nội trú; phiếu đăng ký khám và hai phiếu nhận
+    /// định là hồ sơ ngoại trú; mẫu khác (<c>null</c>) do người quản lý mẫu chọn.
+    /// </summary>
+    private static bool? RequiredTree(EmrFormKind kind, string templateCode) => (kind, templateCode) switch
+    {
+        (EmrFormKind.ConsentForm, DefaultConsentTemplates.InpatientAdmissionCode) => true,
+        (EmrFormKind.ConsentForm, not DefaultConsentTemplates.OutpatientRegistrationCode) => null,
+        _ => false,
+    };
+
+    /// <summary>Tên cây mà mẫu phải nằm ở đó khi vị trí đã chọn ở cây kia; <c>null</c> khi vị trí dùng được.</summary>
+    internal static string? WrongTree(EmrFormKind kind, string templateCode, bool folderInpatient) =>
+        RequiredTree(kind, templateCode) is { } inpatient && inpatient != folderInpatient ? inpatient ? "nội trú" : "ngoại trú" : null;
 
     /// <summary>Hai phiếu nhận định rồi tới mọi mẫu phiếu của bệnh viện (kể cả ngừng dùng), kèm nơi lưu đã chọn.</summary>
     public async Task<Result<IReadOnlyList<EmrTemplatePlaceDto>>> ListAsync(CancellationToken cancellationToken)
@@ -76,7 +107,7 @@ public sealed class EmrPlaceService(
         var places = (await emr.ListPlacesAsync(target, cancellationToken).ConfigureAwait(false))
             .ToDictionary(p => (p.FormKind, p.TemplateCode));
         EmrTemplatePlaceDto Row(EmrFormKind kind, string code, string name, bool active) =>
-            new(kind, code, name, active, places.TryGetValue((kind, code), out var place) ? ToDto(place) : null);
+            new(kind, code, name, active, RequiredTree(kind, code), places.TryGetValue((kind, code), out var place) ? ToDto(place) : null);
 
         var all = await templates.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false);
         return Result<IReadOnlyList<EmrTemplatePlaceDto>>.Success(
@@ -127,11 +158,20 @@ public sealed class EmrPlaceService(
 
         if (catalog.Value.Folders.FirstOrDefault(f => f.Id == folderId) is not { } folder)
         {
-            return FolderNotFound;
+            // Cây nội trú vừa không đọc được thì vị trí nội trú nào cũng như không còn: nói lý do để thử lại, không bắt chọn chỗ khác.
+            return catalog.Value.InpatientProblem is { } problem && RequiredTree(request.Kind, template.Code) is not false
+                ? Error.ValidationField(
+                    "folderId", $"Không thấy vị trí này trên HIS, và chưa lấy được vị trí nội trú ({problem}). Tải lại danh mục rồi thử lại.")
+                : FolderNotFound;
+        }
+
+        if (WrongTree(request.Kind, template.Code, folder.Inpatient) is { } tree)
+        {
+            return Error.ValidationField("folderId", $"Mẫu phiếu này phải nằm ở cây {tree}. Chọn một vị trí {tree}.");
         }
 
         var documentTypeRef = new EmrDocumentTypeRef(documentType.Id, documentType.Code, documentType.Name);
-        var folderRef = new EmrFolderRef(folder.Id, folder.Name, folder.GroupName);
+        var folderRef = new EmrFolderRef(folder.Id, folder.Name, folder.GroupName, folder.Inpatient);
         var place = await emr.GetPlaceAsync(target, request.Kind, template.Code, cancellationToken).ConfigureAwait(false);
         if (place is null)
         {
@@ -144,7 +184,8 @@ public sealed class EmrPlaceService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new EmrTemplatePlaceDto(request.Kind, template.Code, template.Name, template.IsActive, ToDto(place));
+        return new EmrTemplatePlaceDto(
+            request.Kind, template.Code, template.Name, template.IsActive, RequiredTree(request.Kind, template.Code), ToDto(place));
     }
 
     /// <summary>Bỏ nơi lưu của mẫu phiếu: phiếu theo mẫu này không gửi được nữa. Bản đã có trên HIS giữ nguyên.</summary>
@@ -181,5 +222,5 @@ public sealed class EmrPlaceService(
     }
 
     private static EmrPlaceDto ToDto(EmrFilingPlace place) => new(
-        place.DocumentTypeId, place.DocumentTypeCode, place.DocumentTypeName, place.FolderId, place.FolderName, place.UpdatedAtUtc);
+        place.DocumentTypeId, place.DocumentTypeCode, place.DocumentTypeName, place.FolderId, place.FolderName, place.FolderInpatient, place.UpdatedAtUtc);
 }

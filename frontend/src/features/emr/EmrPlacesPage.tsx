@@ -26,13 +26,14 @@ import {
   useEmrPlaces,
   useHisAccountLink,
   type EmrCatalog,
+  type EmrPlace,
   type EmrTemplatePlace,
 } from '../../api/emr'
 import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { EmrTargetBanner } from './EmrTargetBanner'
-import { folderTree } from './folderTree'
+import { branchName, folderTree } from './folderTree'
 import { HisAccountLinkStatus } from './HisAccountLinkStatus'
 
 interface PlaceValues {
@@ -40,9 +41,15 @@ interface PlaceValues {
   folderId: string
 }
 
+/** Mẫu phiếu có được nằm ở nhánh này của cây bệnh án không (máy chủ cho biết mẫu nào chỉ được một nhánh, quyết định 205). */
+const allows = (row: EmrTemplatePlace, inpatient: boolean) => row.inpatient === null || row.inpatient === inpatient
+
+/** Nơi lưu chọn từ trước mà nay sai nhánh: phiếu chưa gửi được cho tới khi chọn lại. */
+const misplaced = (row: EmrTemplatePlace) => row.place !== null && !allows(row, row.place.folderInpatient)
+
 /**
- * Quyết định 196, 201: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy loại tài liệu
- * và cây bệnh án ngoại trú, rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
+ * Quyết định 196, 201, 205: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy loại
+ * tài liệu và cây bệnh án (nhánh ngoại trú, nhánh nội trú), rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
  */
 export function EmrPlacesPage() {
   const account = useHisAccountLink(true)
@@ -58,8 +65,8 @@ export function EmrPlacesPage() {
     <>
       <PageHeader title="Nơi lưu trên HIS" />
       <Typography.Paragraph type="secondary">
-        Chọn cho từng mẫu phiếu: PDF đã ký mang loại tài liệu nào và nằm ở vị trí nào trên cây bệnh án ngoại trú của HIS. Phiếu đã lên HIS rồi
-        không bị chuyển chỗ khi đổi nơi lưu.
+        Chọn cho từng mẫu phiếu: PDF đã ký mang loại tài liệu nào và nằm ở vị trí nào trên cây bệnh án của HIS. Giấy cam kết nhập viện nằm ở
+        nhánh nội trú; phiếu đăng ký khám và phiếu nhận định nằm ở nhánh ngoại trú. Phiếu đã lên HIS rồi không bị chuyển chỗ khi đổi nơi lưu.
       </Typography.Paragraph>
       <Flex vertical gap={16}>
         <Card title="1. Xác thực với HIS" loading={account.isPending}>
@@ -116,9 +123,12 @@ function CatalogSummary({
   loading: boolean
   onReload: () => void
 }) {
+  const inpatient = catalog.folders.filter((folder) => folder.inpatient).length
+  const outpatient = catalog.folders.length - inpatient
   const empty = [
     catalog.documentTypes.length === 0 && 'loại tài liệu',
-    catalog.folders.length === 0 && 'vị trí ngoại trú trên cây bệnh án',
+    outpatient === 0 && 'vị trí ngoại trú',
+    inpatient === 0 && !catalog.inpatientProblem && 'vị trí nội trú',
   ].filter(Boolean)
   return (
     <>
@@ -126,14 +136,24 @@ function CatalogSummary({
         <Alert
           type="warning"
           showIcon
-          title={`HIS chưa có ${empty.join(' và ')} nào. Báo Phòng CNTT tạo trên HIS rồi bấm Lấy lại.`}
+          title={`Chưa lấy được ${empty.join(', ')} nào từ HIS. Báo Phòng CNTT xem danh mục trên HIS và câu truy vấn trên máy chủ, rồi bấm Lấy lại.`}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {catalog.inpatientProblem && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Chưa lấy được vị trí nội trú (${catalog.inpatientProblem}). Báo Phòng CNTT.`}
+          description="Giấy cam kết nhập viện chưa chọn được nơi lưu. Mẫu ở ngoại trú vẫn chọn và gửi như thường."
           style={{ marginBottom: 16 }}
         />
       )}
       <Flex gap={8} wrap align="center">
         <Typography.Text>
-          Đã lấy <Typography.Text strong>{catalog.documentTypes.length}</Typography.Text> loại tài liệu và{' '}
-          <Typography.Text strong>{catalog.folders.length}</Typography.Text> vị trí trên cây bệnh án
+          Đã lấy <Typography.Text strong>{catalog.documentTypes.length}</Typography.Text> loại tài liệu,{' '}
+          <Typography.Text strong>{outpatient}</Typography.Text> vị trí ngoại trú và <Typography.Text strong>{inpatient}</Typography.Text> vị
+          trí nội trú trên cây bệnh án
           <Typography.Text type="secondary"> (lúc {dayjs(loadedAt).format('HH:mm')})</Typography.Text>
         </Typography.Text>
         <Button size="small" loading={loading} onClick={onReload}>
@@ -161,9 +181,15 @@ function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
     },
     onError: (error) => message.error(errorMessage(error)),
   })
-  const missing = places.data?.filter((row) => row.isActive && !row.place).length ?? 0
+  const missing = places.data?.filter((row) => row.isActive && (!row.place || misplaced(row))).length ?? 0
   const folders = catalog && folderTree(catalog.folders).nodes
   const gone = <Tag color="red">Không còn trên HIS, chọn lại</Tag>
+  // Chưa đọc được cây nội trú thì chưa biết vị trí đó còn hay không.
+  const folderGone = ({ folderId, folderInpatient }: EmrPlace) =>
+    folders && !folders.has(folderId) && !(folderInpatient && catalog?.inpatientProblem)
+  // Câu lấy cây vừa sửa nên vị trí đã chọn nay thuộc nhánh kia: máy chủ vẫn ghi theo nhánh lúc chọn cho tới khi chọn lại.
+  const branchChanged = ({ folderId, folderInpatient }: EmrPlace) =>
+    catalog?.folders.some((folder) => folder.id === folderId && folder.inpatient !== folderInpatient)
 
   const columns: TableColumnsType<EmrTemplatePlace> = [
     {
@@ -196,11 +222,17 @@ function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
       title: 'Vị trí trên cây bệnh án',
       key: 'folder',
       width: 240,
-      render: (_, { place }) =>
-        place ? (
+      render: (_, row) =>
+        row.place ? (
           <Space orientation="vertical" size={0}>
-            {folders?.get(place.folderId)?.value ?? place.folderName}
-            {folders && !folders.has(place.folderId) && gone}
+            {folders?.get(row.place.folderId)?.value ?? `${branchName(row.place.folderInpatient)} › ${row.place.folderName}`}
+            {branchChanged(row.place) ? (
+              <Tag color="red">HIS đã đổi nhánh của vị trí này, chọn lại</Tag>
+            ) : misplaced(row) ? (
+              <Tag color="red">Phải nằm ở {branchName(!row.place.folderInpatient).toLowerCase()}, chọn lại</Tag>
+            ) : (
+              folderGone(row.place) && gone
+            )}
           </Space>
         ) : (
           '—'
@@ -249,7 +281,7 @@ function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
         <Alert
           type="warning"
           showIcon
-          title={`${missing} mẫu đang dùng chưa chọn nơi lưu: phiếu của các mẫu này chưa đẩy lên HIS được.`}
+          title={`${missing} mẫu đang dùng chưa có nơi lưu dùng được: phiếu của các mẫu này chưa đẩy lên HIS được.`}
           style={{ marginBottom: 16 }}
         />
       )}
@@ -271,7 +303,9 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
   const [form] = Form.useForm<PlaceValues>()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
-  const { roots, nodes } = folderTree(catalog.folders)
+  const folders = catalog.folders.filter((folder) => allows(row, folder.inpatient))
+  const { roots, nodes } = folderTree(folders)
+  const tree = row.inpatient === null ? 'cây bệnh án' : `cây bệnh án ${branchName(row.inpatient).toLowerCase()}`
   const folderId = Form.useWatch('folderId', form)
   // Lỗi đứng yên trong hộp cho tới lần lưu sau: câu báo có lý do để đọc hoặc chép gửi phòng CNTT.
   const [problem, setProblem] = useState<string | null>(null)
@@ -305,6 +339,17 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
       confirmLoading={save.isPending}
     >
       <Typography.Paragraph>{row.templateName}</Typography.Paragraph>
+      {folders.length === 0 && (
+        <Alert type="warning" showIcon title={`Chưa lấy được vị trí nào trên ${tree} từ HIS. Xem lý do ở bước 2.`} style={{ marginBottom: 16 }} />
+      )}
+      {folders.length > 0 && row.place?.folderInpatient && catalog.inpatientProblem && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Chưa lấy được vị trí nội trú nên vị trí đang dùng không có trong danh sách. Xem lý do ở bước 2."
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {problem && <Alert type="error" showIcon title={problem} style={{ marginBottom: 16 }} />}
       <Form<PlaceValues>
         form={form}
@@ -313,7 +358,7 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
         // Loại tài liệu, vị trí đã chọn mà HIS không còn thì để trống cho người dùng chọn lại.
         initialValues={{
           documentTypeId: catalog.documentTypes.find((d) => d.id === row.place?.documentTypeId)?.id,
-          folderId: catalog.folders.find((f) => f.id === row.place?.folderId)?.id,
+          folderId: folders.find((f) => f.id === row.place?.folderId)?.id,
         }}
       >
         <Form.Item label="Loại tài liệu" name="documentTypeId" rules={[{ required: true, message: 'Vui lòng chọn loại tài liệu.' }]}>
@@ -325,9 +370,9 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
           />
         </Form.Item>
         <Form.Item
-          label="Vị trí trên cây bệnh án"
+          label={`Vị trí trên ${tree}`}
           name="folderId"
-          rules={[{ required: true, message: 'Vui lòng chọn vị trí trên cây bệnh án.' }]}
+          rules={[{ required: true, message: `Vui lòng chọn vị trí trên ${tree}.` }]}
           // Ô chỉ đủ chỗ cho tên thư mục; cả đường trên cây ghi ở dòng dưới để kiểm tra trước khi lưu.
           extra={folderId && nodes.get(folderId)?.value}
         >

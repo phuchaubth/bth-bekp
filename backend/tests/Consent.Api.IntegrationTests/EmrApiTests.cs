@@ -47,6 +47,7 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
             CREATE TABLE dbo.HisFolders (ID int PRIMARY KEY, Name nvarchar(200), GroupName nvarchar(50), IsOutpatient bit, Ord int, ParentRef int);
             CREATE TABLE dbo.HisPatients (ID int PRIMARY KEY, Code nvarchar(50));
             CREATE TABLE dbo.HisEncounters (ID int PRIMARY KEY, No nvarchar(30), PatientRef int);
+            CREATE TABLE dbo.HisAdmissions (ID int PRIMARY KEY, No nvarchar(30), EncounterRef int);
             CREATE TABLE dbo.HisAttachments (RowId int IDENTITY PRIMARY KEY, SyncRef varchar(36), TypeCode nvarchar(50), TypeName nvarchar(200),
                 PatientRef int, EncounterRef int, RecordRef int, PatientCode nvarchar(50), OriginalName nvarchar(200), FileTitle nvarchar(200),
                 FileType nvarchar(10), FilePath nvarchar(1000), UploadName nvarchar(200), Description nvarchar(200), CreatedBy nvarchar(50),
@@ -56,10 +57,12 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
             INSERT dbo.HisFolders VALUES (43, N'Hồ sơ ngoại trú (giả lập)', N'G1', 1, 2, 45), (44, N'Phiếu khám (giả lập)', NULL, 1, 1, 43),
                 (45, N'Bệnh án (giả lập)', N'NT', 0, 0, NULL);
             INSERT dbo.HisPatients VALUES (101, N'{PatientCode}');
-            INSERT dbo.HisEncounters VALUES (201, N'{EncounterNo}', 101);
+            INSERT dbo.HisEncounters VALUES (201, N'{EncounterNo}', 101), (202, N'TN-EMR-CU', 101);
+            INSERT dbo.HisAdmissions VALUES (302, N'25.000777', 202);
             CREATE USER [{Writer}] FOR LOGIN [{Writer}];
             GRANT SELECT ON dbo.HisDocumentTypes TO [{Writer}]; GRANT SELECT ON dbo.HisFolders TO [{Writer}];
             GRANT SELECT ON dbo.HisPatients TO [{Writer}]; GRANT SELECT ON dbo.HisEncounters TO [{Writer}];
+            GRANT SELECT ON dbo.HisAdmissions (ID, No, EncounterRef) TO [{Writer}];
             GRANT SELECT, INSERT ON dbo.HisAttachments TO [{Writer}]; GRANT SELECT ON dbo.HisOther TO [{Writer}];
             """);
     }
@@ -94,13 +97,31 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         ["EmrSend:UploadUrl"] = FakeHisServices.UploadUrl,
     };
 
+    /// <summary>Ba câu của bệnh án nội trú (quyết định 205); câu ghi là câu ngoại trú, ID bệnh án nội trú thay cho số 0 viết sẵn.</summary>
+    private Dictionary<string, string?> InpatientSettings() => new()
+    {
+        ["EmrSend:InpatientFolderQuery"] = "SELECT ID AS Id, Name, GroupName FROM dbo.HisFolders WHERE IsOutpatient = 0 ORDER BY Ord",
+        ["EmrSend:InpatientRecordQuery"] =
+            "SELECT p.ID AS PatientId, e.ID AS EncounterId, ISNULL(a.ID, 0) AS InpatientId, ISNULL(a.No, '0') AS InpatientNo FROM dbo.HisEncounters e "
+            + "JOIN dbo.HisPatients p ON p.ID = e.PatientRef LEFT JOIN dbo.HisAdmissions a ON a.EncounterRef = e.ID "
+            + "WHERE e.No = @EncounterNo AND p.Code = @PatientCode",
+        ["EmrSend:InpatientInsertCommand"] =
+            Settings()["EmrSend:InsertCommand"]!.Replace("@EncounterId, '0'", "@EncounterId, @InpatientId", StringComparison.Ordinal),
+    };
+
     /// <summary>
     /// Khởi động phần mềm phiếu đã nối HIS giả lập trên SQL Server, cấp quyền đẩy lên HIS cho tiếp đón và điều dưỡng, bật công tắc, quản trị
     /// xác thực với HIS rồi chọn nơi lưu cho hai mẫu, đăng nhập tiếp đón demo.
     /// </summary>
-    private async Task<App> StartAsync(string? attachedQuery = null, string? folderQuery = null, string? documentTypeQuery = null)
+    private async Task<App> StartAsync(
+        string? attachedQuery = null, string? folderQuery = null, string? documentTypeQuery = null, Dictionary<string, string?>? more = null)
     {
         var settings = Settings(attachedQuery);
+        foreach (var (key, value) in more ?? [])
+        {
+            settings[key] = value;
+        }
+
         settings["EmrSend:FolderQuery"] = folderQuery ?? settings["EmrSend:FolderQuery"];
         settings["EmrSend:DocumentTypeQuery"] = documentTypeQuery ?? settings["EmrSend:DocumentTypeQuery"];
         var factory = new DatabaseApiFactory(sql, settings, services => services.Replace(ServiceDescriptor.Singleton(new EmrSendHttp(_his))));
@@ -235,7 +256,7 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         var upload = Assert.Single(_his.Uploads);
         Assert.Equal(fileName, upload.FileName);
         Assert.Equal(form["SignedPdfSha256"], Convert.ToHexStringLower(SHA256.HashData(upload.Content)));
-        Assert.Equal(("Test", "Sent", "701"), (submission["Target"], submission["Status"], submission["HisEmployeeId"]));
+        Assert.Equal(("Test", "Sent", "701", false), (submission["Target"], submission["Status"], submission["HisEmployeeId"], submission["FolderInpatient"]));
         Assert.Single(await RowsAsync(app.Factory.ConnectionString, $"SELECT 1 FROM AuditLogs WHERE Action = 'Emr.FormSent' AND EntityId = '{formId}'"));
 
         // Bấm lại không đính kèm lần hai; mở lại đúng bản đã gửi.
@@ -289,6 +310,95 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         // Tiếp đón không có quyền xem phiếu nhận định thì không thấy phiếu này.
         var forms = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/forms", app.Receptionist);
         Assert.DoesNotContain(forms.GetProperty("items").EnumerateArray(), i => i.GetProperty("formId").GetString() == id);
+    }
+
+    /// <summary>
+    /// Nơi lưu ở cây nội trú (quyết định 205): chưa có bệnh án của lượt đó thì chưa gửi gì, kể cả khi người bệnh có bệnh án của lượt khác; có
+    /// rồi thì ghi đúng ID bệnh án, tên tệp và khóa cha theo số bệnh án. Phiếu ngoại trú cùng lượt vẫn ghi như cũ.
+    /// </summary>
+    [Fact]
+    public async Task InpatientPlace_WritesTheInpatientRecordOfThatVisit_OnceItExists()
+    {
+        var app = await StartAsync(more: InpatientSettings());
+        var catalog = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", app.Admin);
+        Assert.Equal(JsonValueKind.Null, catalog.GetProperty("inpatientProblem").ValueKind);
+        Assert.Equal([("44", false), ("43", false), ("45", true)],
+            catalog.GetProperty("folders").EnumerateArray().Select(f => (f.GetProperty("id").GetString(), f.GetProperty("inpatient").GetBoolean())));
+        // Giấy cam kết nhập viện không nhận vị trí ngoại trú.
+        var (refused, problem) = await app.Client.SendJsonAsync(HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = "40-BV2", documentTypeId = "14", folderId = "43" });
+        Assert.Equal(HttpStatusCode.BadRequest, refused);
+        Assert.Equal("Mẫu phiếu này phải nằm ở cây nội trú. Chọn một vị trí nội trú.", problem.GetProperty("errors").GetProperty("folderId")[0].GetString());
+        var admission = await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = "40-BV2", documentTypeId = "14", folderId = "45" });
+        Assert.True(admission.GetProperty("inpatient").GetBoolean() && admission.GetProperty("place").GetProperty("folderInpatient").GetBoolean());
+
+        var formId = await CompletedConsentAsync(app);
+        var outpatientId = await CompletedConsentAsync(app);
+        await LinkAsync(app, app.Receptionist);
+        await SendAsync(app, app.Receptionist, "ConsentForm", outpatientId);
+        await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "14", folderId = "45" });
+
+        var early = (await SendAsync(app, app.Receptionist, "ConsentForm", formId)).GetProperty("items")[0];
+        Assert.Equal("NotReady", early.GetProperty("outcome").GetString());
+        Assert.StartsWith($"HIS chưa có bệnh án nội trú của lượt tiếp nhận {EncounterNo}.", early.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Single(_his.Uploads);
+        Assert.Single(await RowsAsync(app.Factory.ConnectionString, "SELECT 1 AS X FROM EmrSubmissions"));
+        var waiting = await ItemAsync(app, app.Receptionist, formId);
+        Assert.Equal(("Ready", true), (waiting.GetProperty("state").GetString(), waiting.GetProperty("folderInpatient").GetBoolean()));
+
+        await ExecAsync(His, "INSERT dbo.HisAdmissions VALUES (301, N'26.000901', 201)");
+        var sent = (await SendAsync(app, app.Receptionist, "ConsentForm", formId)).GetProperty("items")[0];
+        Assert.Equal(("Sent", "Đã đẩy lên HIS, bệnh án nội trú số 26.000901."), (sent.GetProperty("outcome").GetString(), sent.GetProperty("message").GetString()));
+
+        var formNo = (await RowsAsync(app.Factory.ConnectionString, $"SELECT FormNo FROM ConsentForms WHERE Id = '{formId}'")).Single()["FormNo"];
+        var rows = await HisAttachmentsAsync();
+        Assert.Equal(
+            [(0, 201, 43, $"{EncounterNo}43G1PGL"), (301, 201, 45, "26.00090145NTPGL")],
+            rows.Select(r => ((int)r["RecordRef"]!, (int)r["EncounterRef"]!, (int)r["FolderId"]!, (string)r["ParentKey"]!)));
+        Assert.Equal($"26.000901-{PatientCode}-{formNo}.pdf", rows[1]["OriginalName"]);
+        Assert.Equal((string)rows[1]["OriginalName"]!, _his.Uploads[1].FileName);
+    }
+
+    /// <summary>Câu nội trú đặt sai hoặc thiếu quyền chỉ giữ lại phần nội trú: danh mục, nơi lưu và phiếu ngoại trú vẫn chạy.</summary>
+    [Fact]
+    public async Task InpatientStatementsThatFail_LeaveTheOutpatientFormsAlone()
+    {
+        var settings = InpatientSettings();
+        settings["EmrSend:InpatientFolderQuery"] = "SELECT ID AS Id, No AS Name FROM dbo.HisAdmissions";
+        await ExecAsync(His, $"REVOKE SELECT ON dbo.HisAdmissions (ID, No, EncounterRef) FROM [{Writer}]");
+        var app = await StartAsync(more: settings);
+
+        var catalog = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", app.Admin);
+        var formId = await CompletedConsentAsync(app);
+        await LinkAsync(app, app.Receptionist);
+        var sent = await SendAsync(app, app.Receptionist, "ConsentForm", formId);
+
+        Assert.Equal("tài khoản SQL chưa có quyền trên bảng, mã lỗi 229", catalog.GetProperty("inpatientProblem").GetString());
+        Assert.Equal([("44", null), ("43", null)], Folders(catalog));
+        Assert.Equal("Sent", sent.GetProperty("items")[0].GetProperty("outcome").GetString());
+        Assert.Equal(0, Assert.Single(await HisAttachmentsAsync())["RecordRef"]);
+    }
+
+    /// <summary>Dán nhầm câu tra lượt tiếp nhận ngoại trú: báo thiếu cột, không báo "chưa có bệnh án" để khoa chờ mãi.</summary>
+    [Fact]
+    public async Task InpatientRecordQuery_WithoutTheRecordColumns_SaysWhichAreMissing()
+    {
+        var settings = InpatientSettings();
+        settings["EmrSend:InpatientRecordQuery"] = Settings()["EmrSend:RecordQuery"];
+        var app = await StartAsync(more: settings);
+        var formId = await CompletedConsentAsync(app);
+        await LinkAsync(app, app.Receptionist);
+        await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "14", folderId = "45" });
+
+        var sent = (await SendAsync(app, app.Receptionist, "ConsentForm", formId)).GetProperty("items")[0];
+
+        Assert.Equal(
+            ("Failed", "Không tra được bệnh án nội trú trên HIS (kết quả câu truy vấn thiếu cột InpatientId, InpatientNo)."),
+            (sent.GetProperty("outcome").GetString(), sent.GetProperty("message").GetString()));
+        Assert.Empty(await HisAttachmentsAsync());
     }
 
     [Fact]
@@ -355,12 +465,15 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Catalog_Places_Switch_AndPermissions()
     {
+        const string folderQuery = "SELECT ID AS Id, Name, GroupName, ParentRef AS ParentId FROM dbo.HisFolders WHERE IsOutpatient = 1 ORDER BY Ord";
+        // Câu lấy cây nội trú dán nhầm câu của cây ngoại trú: không có vị trí nội trú giả nào để chọn.
         var app = await StartAsync(
-            folderQuery: "SELECT ID AS Id, Name, GroupName, ParentRef AS ParentId FROM dbo.HisFolders WHERE IsOutpatient = 1 ORDER BY Ord");
+            folderQuery: folderQuery, more: new(InpatientSettings()) { ["EmrSend:InpatientFolderQuery"] = folderQuery });
 
         var catalog = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", app.Admin);
         Assert.Equal(["14", "15"], catalog.GetProperty("documentTypes").EnumerateArray().Select(d => d.GetProperty("id").GetString()));
         Assert.Equal([("44", "43"), ("43", "45")], Folders(catalog));
+        Assert.All(catalog.GetProperty("folders").EnumerateArray(), f => Assert.False(f.GetProperty("inpatient").GetBoolean()));
         var places = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/places", app.Admin);
         Assert.Equal([ConsentTemplate, AssessmentTemplate], places.EnumerateArray()
             .Where(p => p.GetProperty("place").ValueKind == JsonValueKind.Object).Select(p => p.GetProperty("templateCode").GetString()));

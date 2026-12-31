@@ -79,6 +79,123 @@ public sealed class EmrGatewayTests
         Assert.DoesNotContain(wrong, e => e.Contains("not-a-real-password", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Bệnh án nội trú dùng ba câu riêng (quyết định 205): chưa đủ hoặc sai câu nào thì nói tên biến đó, máy chủ vẫn khởi động và phiếu ngoại trú
+    /// vẫn gửi như cũ.
+    /// </summary>
+    [Fact]
+    public void Inpatient_NeedsAllThreeStatements_ButNeverBlocksTheServer()
+    {
+        const string all = "chưa đặt hoặc đặt chưa đúng EmrSend__InpatientFolderQuery, EmrSend__InpatientRecordQuery, EmrSend__InpatientInsertCommand";
+        const string insertOnly = "chưa đặt hoặc đặt chưa đúng EmrSend__InpatientInsertCommand";
+        (Action<EmrSendOptions> Change, string? Problem)[] cases =
+        [
+            (_ => { }, null),
+            (o => o.InpatientFolderQuery = o.InpatientRecordQuery = o.InpatientInsertCommand = null, all),
+            (o => o.InpatientFolderQuery = "DELETE FROM dbo.HisFolders", "chưa đặt hoặc đặt chưa đúng EmrSend__InpatientFolderQuery"),
+            (o => o.InpatientRecordQuery = "SELECT 1 AS PatientId WHERE @EncounterNo = '1'", "chưa đặt hoặc đặt chưa đúng EmrSend__InpatientRecordQuery"),
+            // Chép nguyên câu ghi của ngoại trú: ghi được nhưng không gắn với bệnh án nội trú nào.
+            (o => o.InpatientInsertCommand = o.InsertCommand, insertOnly),
+            (o => o.InpatientInsertCommand = "UPDATE A SET R = @InpatientId, E = @EncounterId, F = @FilePath WHERE S = @AttachmentId", insertOnly),
+        ];
+
+        Assert.All(cases, c =>
+        {
+            var options = WithInpatient(c.Change);
+            Assert.Equal(c.Problem, Create(new StubHandler(HttpStatusCode.OK, string.Empty), options).InpatientProblem);
+            Assert.Empty(Errors("UAT", options));
+        });
+    }
+
+    private static EmrSendOptions WithInpatient(Action<EmrSendOptions> change) => Complete(o =>
+    {
+        o.InpatientFolderQuery = "SELECT ID AS Id, Name, GroupName FROM dbo.HisFolders WHERE IsOutpatient = 0";
+        o.InpatientRecordQuery = "SELECT 1 AS PatientId, 2 AS EncounterId, 3 AS InpatientId, 'BA1' AS InpatientNo WHERE @EncounterNo <> @PatientCode";
+        o.InpatientInsertCommand =
+            "INSERT INTO dbo.HisAttachments (SyncRef, EncounterRef, RecordRef, FilePath) VALUES (@AttachmentId, @EncounterId, @InpatientId, @FilePath)";
+        change(o);
+    });
+
+    /// <summary>
+    /// Mỗi dòng: ID người bệnh, ID tiếp nhận, ID và số bệnh án nội trú, số file cùng loại. HIS để 0 khi chưa có bệnh án; bệnh án có thể thuộc
+    /// lượt khác lượt đã tra (HIS mở lượt mới khi nhập viện), khi đó mọi giá trị lấy từ dòng có bệnh án.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "", EmrRecordStatus.NotFound, null)]
+    [InlineData(true, "101 201 301 BA1 0", EmrRecordStatus.Found, "101 201 301 BA1 0")]
+    [InlineData(true, "101 201 301 BA1 0|101 201 301 BA1 2", EmrRecordStatus.Found, "101 201 301 BA1 2")]
+    [InlineData(true, "101 201 0 0 1", EmrRecordStatus.Found, "101 201 - - 1")]
+    [InlineData(true, "101 201 - - 0", EmrRecordStatus.Found, "101 201 - - 0")]
+    [InlineData(true, "101 201 301 - 0", EmrRecordStatus.Found, "101 201 - - 0")]
+    [InlineData(true, "101 201 0 BA1 0", EmrRecordStatus.Found, "101 201 - - 0")]
+    [InlineData(true, "101 201 301 0 0", EmrRecordStatus.Found, "101 201 - - 0")]
+    [InlineData(true, "101 201 0 0 0|101 202 301 BA1 0", EmrRecordStatus.Found, "101 202 301 BA1 0")]
+    [InlineData(true, "101 201 301 BA1 0|101 201 302 BA2 0", EmrRecordStatus.Ambiguous, null)]
+    [InlineData(true, "101 201 301 BA1 0|101 202 301 BA1 0", EmrRecordStatus.Ambiguous, null)]
+    // Câu tra viết sai nên trả cả người bệnh khác: không ghi vào bệnh án của người đó, dù chỉ người đó có bệnh án.
+    [InlineData(true, "101 201 0 0 0|102 202 301 BA1 0", EmrRecordStatus.Ambiguous, null)]
+    // Hồ sơ ngoại trú không xét bệnh án nội trú: có hai bệnh án vẫn là một lượt.
+    [InlineData(false, "101 201 301 BA1 0|101 201 302 BA2 3", EmrRecordStatus.Found, "101 201 - - 3")]
+    [InlineData(false, "101 201 - - 0|101 202 - - 0", EmrRecordStatus.Ambiguous, null)]
+    [InlineData(false, "- 201 - - 0|101 - - - 0", EmrRecordStatus.NotFound, null)]
+    public void Record_ReadsOneEncounter_AndItsInpatientRecord(bool inpatient, string rows, EmrRecordStatus status, string? expected)
+    {
+        static string? Value(string cell) => cell == "-" ? null : cell;
+        var result = EmrGateway.ToRecord(
+            [.. rows.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Split(' ')).Select(c => new Dictionary<string, object?>
+            {
+                ["PatientId"] = Value(c[0]),
+                ["EncounterId"] = Value(c[1]),
+                ["InpatientId"] = Value(c[2]),
+                ["InpatientNo"] = Value(c[3]),
+                ["ExistingDocuments"] = int.Parse(c[4], CultureInfo.InvariantCulture),
+            })],
+            inpatient);
+
+        Assert.Equal(status, result.Status);
+        Assert.Equal(expected, status == EmrRecordStatus.Found
+            ? $"{result.PatientId} {result.EncounterId} {result.InpatientId ?? "-"} {result.InpatientNo ?? "-"} {result.ExistingDocuments}"
+            : null);
+    }
+
+    /// <summary>
+    /// Người bệnh có nhiều lượt cũ vẫn ra đúng bệnh án; đọc đủ số dòng tối đa thì có thể còn bệnh án khác chưa đọc tới, không ghi vào bệnh án duy
+    /// nhất đã thấy.
+    /// </summary>
+    [Theory]
+    [InlineData(EmrGateway.MaxRecordRows - 2, EmrRecordStatus.Found)]
+    [InlineData(EmrGateway.MaxRecordRows - 1, EmrRecordStatus.Ambiguous)]
+    public void InpatientRecord_WhenRowsMayBeCutOff_IsNotChosen(int visitsWithoutRecord, EmrRecordStatus status)
+    {
+        static Dictionary<string, object?> Row(int encounterId, int inpatientId) => new()
+        {
+            ["PatientId"] = 101,
+            ["EncounterId"] = encounterId,
+            ["InpatientId"] = inpatientId,
+            ["InpatientNo"] = inpatientId == 0 ? "0" : "BA1",
+        };
+
+        var rows = Enumerable.Range(202, visitsWithoutRecord).Select(id => Row(id, 0)).Prepend(Row(201, 301)).ToList();
+
+        Assert.Equal(status, EmrGateway.ToRecord(rows, inpatient: true).Status);
+    }
+
+    /// <summary>Hai câu ghi nhận đúng các tham số ghi trong tài liệu triển khai; hồ sơ ngoại trú có mã bệnh án nội trú là "0".</summary>
+    [Fact]
+    public void InsertParameters_AreTheDocumentedOnes_WithZeroForAnOutpatientFile()
+    {
+        var outpatient = EmrGateway.InsertParameters(Attachment("ma-1"));
+        var inpatient = EmrGateway.InsertParameters(Attachment("ma-1") with { InpatientId = "301" });
+
+        Assert.Equal(EmrSendOptions.InsertParameters.Order(), outpatient.Select(p => p.ParameterName).Order());
+        Assert.Equal("0", outpatient.Single(p => p.ParameterName == "@InpatientId").Value);
+        Assert.Equal("301", inpatient.Single(p => p.ParameterName == "@InpatientId").Value);
+    }
+
+    private static EmrAttachment Attachment(string id) => new(
+        id, "1", "GL-DK", "Phiếu (giả lập)", "10", null, "1", "1", "TN-0001", "BN000125", "a.pdf", "a", ".pdf", "gia-lap/a.pdf", "GIALAP", "x", "P1", "Mẫu",
+        InpatientId: null);
+
     private static List<string> Errors(string? environmentLabel, EmrSendOptions options) =>
         [.. new EmrSendOptionsValidator(environmentLabel).Validate(null, options).Failures ?? []];
 
@@ -408,18 +525,36 @@ public sealed class EmrGatewayTests
     {
         var gateway = new SimulatedEmrGateway();
         var id = Guid.NewGuid().ToString("D");
-        var attachment = new EmrAttachment(
-            id, "1", "GL-DK", "Phiếu (giả lập)", "10", null, "1", "1", "TN-0001", "BN000125", "a.pdf", "a", ".pdf", "gia-lap/a.pdf", "GIALAP", "x", "P1", "Mẫu");
 
         Assert.Equal(EmrTarget.Simulated, gateway.Target);
         var catalog = await gateway.GetCatalogAsync(CancellationToken.None);
         Assert.True(catalog.DocumentTypes.Count > 0);
-        Assert.Equal([("10", null), ("11", "10"), ("12", "10")], catalog.Folders.Select(f => (f.Id, f.ParentId)));
+        Assert.Equal(
+            [("10", null, false), ("11", "10", false), ("12", "10", false), ("20", null, true), ("21", "20", true)],
+            catalog.Folders.Select(f => (f.Id, f.ParentId, f.Inpatient)));
         Assert.Equal(HisLoginStatus.Rejected, (await gateway.LoginAsync("ai-do", SimulatedEmrGateway.WrongPassword, CancellationToken.None)).Status);
         Assert.Equal("GIALAP", (await gateway.LoginAsync("ai-do", "gi-cung-duoc", CancellationToken.None)).EmployeeId);
         Assert.Equal(EmrCheckStatus.NotAttached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
-        Assert.Equal(EmrWriteStatus.Written, (await gateway.AttachAsync(attachment, CancellationToken.None)).Status);
+        Assert.Equal(EmrWriteStatus.Written, (await gateway.AttachAsync(Attachment(id), CancellationToken.None)).Status);
         Assert.Equal(EmrCheckStatus.Attached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
+    }
+
+    /// <summary>Xem thử được cả lúc khoa chưa làm bệnh án nội trú: lần tra đầu của mỗi lượt báo chưa có, từ lần sau là có.</summary>
+    [Fact]
+    public async Task Simulated_HasNoInpatientRecordTheFirstTime()
+    {
+        var gateway = new SimulatedEmrGateway();
+        Task<EmrRecordResult> Find(string encounterNo, bool inpatient) =>
+            gateway.FindRecordAsync(encounterNo, "BN000125", "1", inpatient, CancellationToken.None);
+
+        Assert.Null(gateway.InpatientProblem);
+        Assert.Null((await Find("TN-0001", inpatient: false)).InpatientId);
+        Assert.Equal((EmrRecordStatus.Found, null, null), Inpatient(await Find("TN-0001", inpatient: true)));
+        Assert.Equal((EmrRecordStatus.Found, "1", "BA-TN-0001"), Inpatient(await Find("TN-0001", inpatient: true)));
+        Assert.Null((await Find("TN-0002", inpatient: true)).InpatientId);
+        Assert.Null((await Find("TN-0001", inpatient: false)).InpatientId);
+
+        static (EmrRecordStatus Status, string? Id, string? No) Inpatient(EmrRecordResult r) => (r.Status, r.InpatientId, r.InpatientNo);
     }
 
     private sealed record SentRequest(HttpMethod Method, string Url, string? ContentType, string Body);

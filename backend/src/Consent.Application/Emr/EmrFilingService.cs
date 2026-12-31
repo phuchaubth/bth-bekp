@@ -17,7 +17,8 @@ namespace Consent.Application.Emr;
 /// HIS làm. Với từng phiếu: tra lượt tiếp nhận trên HIS theo số tiếp nhận và mã y tế, tải PDF lên dịch vụ lưu tệp của HIS lấy đường dẫn,
 /// rồi ghi bản đính kèm vào đúng loại tài liệu và thư mục đã chọn cho mẫu phiếu. Người tạo bản đính kèm là nhân viên HIS đã liên kết với
 /// tài khoản người gửi. Mỗi bản ký chỉ gửi một lần: trạng thái lưu trước khi gửi, lần thử lại hỏi HIS đã có mã đính kèm cũ chưa.
-/// Chỉ hồ sơ ngoại trú; PDF không đóng watermark, không ký số.
+/// Mẫu có nơi lưu ở cây nội trú thì ghi vào bệnh án nội trú của lượt tiếp nhận, chỉ khi HIS đã có bệnh án đó (quyết định 205). PDF không
+/// đóng watermark, không ký số.
 /// </summary>
 public sealed class EmrFilingService(
     ConsentFormService formService,
@@ -181,11 +182,11 @@ public sealed class EmrFilingService(
     }
 
     /// <summary>
-    /// Tên tệp gửi lên: số tiếp nhận - mã y tế - số phiếu (phần đầu như quy ước tên tệp của công cụ ghi file của HIS). Chỉ giữ chữ, số
-    /// không dấu, dấu chấm, gạch ngang; ký tự khác đổi thành gạch dưới.
+    /// Tên tệp gửi lên: số tiếp nhận (bệnh án nội trú thì số bệnh án) - mã y tế - số phiếu (phần đầu như quy ước tên tệp của công cụ ghi file
+    /// của HIS). Chỉ giữ chữ, số không dấu, dấu chấm, gạch ngang; ký tự khác đổi thành gạch dưới.
     /// </summary>
-    public static string FileNameOf(string encounterNo, string patientCode, string formNo) =>
-        $"{Safe(encounterNo)}-{Safe(patientCode)}-{Safe(formNo)}.pdf";
+    public static string FileNameOf(string recordNo, string patientCode, string formNo) =>
+        $"{Safe(recordNo)}-{Safe(patientCode)}-{Safe(formNo)}.pdf";
 
     private static string Safe(string value) =>
         string.Concat(value.Trim().Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' ? c : '_'));
@@ -194,7 +195,7 @@ public sealed class EmrFilingService(
     {
         var current = submissions.FirstOrDefault(s => s.SignedAtUtc == record.CompletedAtUtc);
         var hasPdf = kind == EmrFormKind.Assessment || record.SignedPdfSha256 is not null;
-        var missing = MissingFor(place is not null, record.EncounterNo, record.PatientCode, hasPdf);
+        var missing = MissingFor(place, record.EncounterNo, record.PatientCode, hasPdf);
         var (state, note) = current switch
         {
             { Status: EmrSubmissionStatus.Sent } => (EmrFormState.Sent, (string?)null),
@@ -204,6 +205,10 @@ public sealed class EmrFilingService(
             not null => (EmrFormState.Failed, "Lần gửi trước bị gián đoạn. Gửi lại sẽ kiểm tra trên HIS trước."),
             _ => (EmrFormState.Ready, record.PatientCode is null ? "Hồ sơ chưa có mã y tế, sẽ lấy từ HIS lúc gửi." : null),
         };
+        // Đổi nơi lưu không chuyển phiếu đã lên HIS: phiếu đã gửi thì ghi chỗ file đang nằm.
+        var (documentType, folder, inpatient) = state == EmrFormState.Sent
+            ? (current!.DocumentTypeName, current.FolderName, current.FolderInpatient)
+            : (place?.DocumentTypeName, place?.FolderName, place?.FolderInpatient);
         return new EmrFormDto(
             kind,
             record.FormId,
@@ -215,8 +220,9 @@ public sealed class EmrFilingService(
             record.DepartmentName,
             record.CompletedAtUtc,
             record.EncounterNo,
-            place?.DocumentTypeName,
-            place?.FolderName,
+            documentType,
+            folder,
+            inpatient,
             state,
             note,
             current?.PdfKey is null ? null : current.Id,
@@ -227,8 +233,11 @@ public sealed class EmrFilingService(
     }
 
     /// <summary>Phiếu còn thiếu gì nên chưa gửi được; <c>null</c> khi đủ. Thiếu mã y tế thì vẫn gửi được nếu lấy được từ HIS lúc gửi.</summary>
-    private string? MissingFor(bool hasPlace, string? encounterNo, string? patientCode, bool hasPdf) =>
-        !hasPlace ? "Mẫu phiếu chưa chọn nơi lưu trên HIS (Mẫu phiếu → Nơi lưu trên HIS)."
+    private string? MissingFor(EmrFilingPlace? place, string? encounterNo, string? patientCode, bool hasPdf) =>
+        place is null ? "Mẫu phiếu chưa chọn nơi lưu trên HIS (Mẫu phiếu → Nơi lưu trên HIS)."
+        : EmrPlaceService.WrongTree(place.FormKind, place.TemplateCode, place.FolderInpatient) is { } tree
+            ? $"Mẫu phiếu này phải nằm ở cây {tree}, cần chọn lại nơi lưu (Mẫu phiếu → Nơi lưu trên HIS)."
+        : place.FolderInpatient && gateway.InpatientProblem is not null ? "Máy chủ chưa cấu hình ghi vào bệnh án nội trú, báo Phòng CNTT."
         : string.IsNullOrWhiteSpace(encounterNo) ? "Phiếu chưa gắn lượt tiếp nhận."
         : string.IsNullOrWhiteSpace(patientCode) && !encounters.CanLookUpHis ? "Hồ sơ người bệnh chưa có mã y tế."
         : !hasPdf ? "Phiếu chưa có PDF đã ký."
@@ -303,7 +312,7 @@ public sealed class EmrFilingService(
 
         var place = await emr.GetPlaceAsync(batch.Target, key.Kind, form.TemplateCode, cancellationToken).ConfigureAwait(false);
         var patient = await patients.GetByIdAsync(form.PatientId, cancellationToken).ConfigureAwait(false);
-        if (MissingFor(place is not null, form.EncounterNo, patient?.PatientCode, form.RenderAsync is not null || form.SignedPdfKey is not null)
+        if (MissingFor(place, form.EncounterNo, patient?.PatientCode, form.RenderAsync is not null || form.SignedPdfKey is not null)
             is { } missing)
         {
             return Item(EmrSendOutcome.NotReady, missing);
@@ -333,6 +342,19 @@ public sealed class EmrFilingService(
             return Item(EmrSendOutcome.InProgress, "Phiếu đang được gửi (có người vừa bấm gửi).");
         }
 
+        // Khoa làm bệnh án nội trú sau khi người bệnh ký, nên chưa có bệnh án là chuyện hằng ngày: hỏi HIS trước khi ghi nhận lần gửi để phiếu
+        // vẫn ở mục Chưa gửi, không thành phiếu lỗi.
+        EmrRecordResult? record = null;
+        if (submission is null && place!.FolderInpatient)
+        {
+            record = await gateway.FindRecordAsync(
+                form.EncounterNo!, patient.PatientCode, place.DocumentTypeId, inpatient: true, cancellationToken).ConfigureAwait(false);
+            if (NotAdmittedYet(place, record, form.EncounterNo!) is { } notYet)
+            {
+                return Item(EmrSendOutcome.NotReady, notYet);
+            }
+        }
+
         var retry = submission is not null;
         if (submission is null)
         {
@@ -357,12 +379,22 @@ public sealed class EmrFilingService(
 
         // Từ đây làm cho xong phiếu này dù người dùng đóng trang, để không dừng giữa lúc tải tệp và lúc ghi vào HIS. Mỗi lần gọi HIS đều
         // có thời gian chờ riêng nên không treo.
-        return await SendStartedAsync(new Sending(form, submission, place!, form.EncounterNo!, patient.PatientCode), retry, batch).ConfigureAwait(false);
+        return await SendStartedAsync(
+            new Sending(form, submission, place!, form.EncounterNo!, patient.PatientCode), record, retry, batch).ConfigureAwait(false);
     }
 
-    private async Task<EmrSendItemDto> SendStartedAsync(Sending sending, bool retry, Batch batch)
+    /// <summary>Câu báo khi phiếu phải vào bệnh án nội trú mà HIS chưa có bệnh án của lượt tiếp nhận; <c>null</c> khi gửi được.</summary>
+    private static string? NotAdmittedYet(EmrFilingPlace place, EmrRecordResult record, string encounterNo) =>
+        place.FolderInpatient && record.Status == EmrRecordStatus.Found && (record.InpatientId is null || record.InpatientNo is null)
+            ? $"HIS chưa có bệnh án nội trú của lượt tiếp nhận {encounterNo}. Khoa làm bệnh án xong thì gửi lại; đã làm rồi mà vẫn báo thì kiểm tra "
+                + "lượt tiếp nhận gắn với phiếu."
+            : null;
+
+    /// <param name="found">Lượt tiếp nhận đã tra trước khi bắt đầu gửi; <c>null</c> thì tra ở đây.</param>
+    private async Task<EmrSendItemDto> SendStartedAsync(Sending sending, EmrRecordResult? found, bool retry, Batch batch)
     {
         var (form, submission, place, encounterNo, patientCode) = sending;
+        var inpatient = place.FolderInpatient;
         if (retry)
         {
             // Lần trước có thể đã ghi vào HIS mà chưa kịp ghi nhận ở phần mềm: hỏi HIS theo mã đính kèm cũ.
@@ -376,16 +408,30 @@ public sealed class EmrFilingService(
             }
         }
 
-        var record = await gateway.FindRecordAsync(encounterNo, patientCode, place.DocumentTypeId, CancellationToken.None).ConfigureAwait(false);
+        var record = found ?? await gateway.FindRecordAsync(
+            encounterNo, patientCode, place.DocumentTypeId, inpatient, CancellationToken.None).ConfigureAwait(false);
         switch (record.Status)
         {
             case EmrRecordStatus.NotFound:
-                return await FailAsync(sending, $"HIS không có lượt tiếp nhận ngoại trú {encounterNo} của mã y tế {patientCode}.").ConfigureAwait(false);
+                return await FailAsync(sending, $"HIS không có lượt tiếp nhận {encounterNo} của mã y tế {patientCode}.").ConfigureAwait(false);
             case EmrRecordStatus.Ambiguous:
-                return await FailAsync(sending, $"HIS có nhiều lượt cùng số tiếp nhận {encounterNo}, cần Phòng CNTT kiểm tra.").ConfigureAwait(false);
+                return await FailAsync(
+                    sending,
+                    inpatient
+                        ? $"HIS có nhiều bệnh án nội trú của lượt tiếp nhận {encounterNo}, cần Phòng CNTT kiểm tra."
+                        : $"HIS có nhiều lượt cùng số tiếp nhận {encounterNo}, cần Phòng CNTT kiểm tra.").ConfigureAwait(false);
             case EmrRecordStatus.Unavailable:
-                return await FailAsync(sending, batch.Stop($"Không tra được lượt tiếp nhận trên HIS{EmrReason.InBrackets(record.Reason)}.")).ConfigureAwait(false);
+                var looked = inpatient ? "bệnh án nội trú" : "lượt tiếp nhận";
+                return await FailAsync(sending, batch.Stop($"Không tra được {looked} trên HIS{EmrReason.InBrackets(record.Reason)}.")).ConfigureAwait(false);
         }
+
+        if (NotAdmittedYet(place, record, encounterNo) is { } notYet)
+        {
+            return await FailAsync(sending, notYet, EmrSendOutcome.NotReady).ConfigureAwait(false);
+        }
+
+        // Bệnh án nội trú thì tên tệp và khóa cha theo số bệnh án, như công cụ ghi file của HIS.
+        var recordNo = inpatient ? record.InpatientNo! : encounterNo;
 
         if (record.ExistingDocuments > 0 && !batch.AllowExisting)
         {
@@ -400,7 +446,7 @@ public sealed class EmrFilingService(
             return await FailAsync(sending, "Không đọc được PDF của phiếu hoặc file không khớp mã băm. Hãy báo quản trị hệ thống.").ConfigureAwait(false);
         }
 
-        var fileName = FileNameOf(encounterNo, patientCode, form.FormNo);
+        var fileName = FileNameOf(recordNo, patientCode, form.FormNo);
         if (!submission.HasUploaded(fileName))
         {
             var upload = await gateway.UploadAsync(fileName, pdf, CancellationToken.None).ConfigureAwait(false);
@@ -415,7 +461,7 @@ public sealed class EmrFilingService(
             submission.Uploaded(fileName, upload.FilePath!, clock.UtcNow);
         }
 
-        submission.UseEmployee(batch.EmployeeId, clock.UtcNow);
+        submission.UsePlace(place, batch.EmployeeId, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
 
         var write = await gateway.AttachAsync(
@@ -435,13 +481,15 @@ public sealed class EmrFilingService(
                 ".pdf",
                 submission.FilePath!,
                 batch.EmployeeId,
-                string.Concat(encounterNo, place.FolderId, place.FolderGroupName, place.DocumentTypeCode),
+                string.Concat(recordNo, place.FolderId, place.FolderGroupName, place.DocumentTypeCode),
                 form.FormNo,
-                form.TemplateName),
+                form.TemplateName,
+                inpatient ? record.InpatientId : null),
             CancellationToken.None).ConfigureAwait(false);
         return write.Status switch
         {
-            EmrWriteStatus.Written => await SentAsync(sending, "Đã đẩy lên HIS.").ConfigureAwait(false),
+            EmrWriteStatus.Written => await SentAsync(
+                sending, inpatient ? $"Đã đẩy lên HIS, bệnh án nội trú số {recordNo}." : "Đã đẩy lên HIS.").ConfigureAwait(false),
             EmrWriteStatus.Failed => await FailAsync(
                 sending, batch.Stop($"HIS không ghi được bản đính kèm ({write.Detail ?? "không rõ lý do"}).")).ConfigureAwait(false),
             _ => await FailAsync(sending, batch.Stop($"Mất kết nối CSDL HIS lúc ghi bản đính kèm{EmrReason.InBrackets(write.Detail)}.")).ConfigureAwait(false),
@@ -491,15 +539,16 @@ public sealed class EmrFilingService(
 
     private async Task<EmrSendItemDto> SentAsync(Sending sending, string message)
     {
-        var (form, submission, place, _, _) = sending;
+        var (form, submission) = (sending.Form, sending.Submission);
         submission.MarkSent(clock.UtcNow);
         form.Audit(AuditActions.EmrFormSent, new
         {
             number = form.FormNo,
             attachmentId = submission.AttachmentId,
             target = submission.Target.ToString(),
-            documentType = place.DocumentTypeName,
-            folder = place.FolderName,
+            documentType = submission.DocumentTypeName,
+            folder = submission.FolderName,
+            inpatient = submission.FolderInpatient,
         });
         await unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         return new EmrSendItemDto(form.Key.Kind, form.Key.FormId, form.FormNo, EmrSendOutcome.Sent, message);

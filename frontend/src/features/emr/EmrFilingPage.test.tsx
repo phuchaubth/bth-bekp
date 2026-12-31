@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import dayjs from 'dayjs'
 import { describe, expect, it } from 'vitest'
 import type { EmrFormItem, EmrFormList, EmrSendItem, HisAccountLink } from '../../api/emr'
 import { Permissions } from '../../auth/permissions'
@@ -30,6 +31,7 @@ const item = (n: number, overrides: Partial<EmrFormItem> = {}): EmrFormItem => (
   encounterNo: `TN000${n}`,
   documentTypeName: 'Loại tài liệu (giả lập)',
   folderName: 'Thư mục (giả lập)',
+  folderInpatient: false,
   state: 'Ready',
   note: null,
   submissionId: null,
@@ -79,7 +81,7 @@ async function selectAll(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getAllByRole('checkbox')[0])
 }
 
-describe('Đẩy PDF lên HIS (quyết định 196)', () => {
+describe('Đẩy PDF lên HIS (quyết định 196, 205)', () => {
   it('chia phiếu theo trạng thái, nói rõ đang nối HIS nào, phiếu nào thiếu gì, và chỉ cho chọn phiếu gửi được', async () => {
     mockApi(
       routes(
@@ -167,6 +169,45 @@ describe('Đẩy PDF lên HIS (quyết định 196)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Vẫn gửi 1 phiếu chờ xác nhận' }))
     expect(await within(dialog).findByText('Đã lên HIS 2/2 phiếu.')).toBeInTheDocument()
     expect(sends(calls)[1]).toEqual({ forms: [{ kind: 'ConsentForm', formId: 'f-2' }], allowExisting: true })
+  })
+
+  it('giấy nhập viện mà HIS chưa có bệnh án nội trú: gửi sau phiếu ngoại trú, nói lý do, không mời gửi tiếp; phiếu khác vẫn lên', async () => {
+    const reason = 'HIS chưa có bệnh án nội trú của lượt tiếp nhận TN0001. Khoa làm bệnh án xong thì gửi lại.'
+    const { calls } = mockApi(
+      routes(list([item(1, { templateCode: '40-BV2', folderInpatient: true }), item(2), item(3)]), {
+        'POST /api/v1/emr/forms/send': sendRoute((id) => (id === 'f-1' ? { outcome: 'NotReady', message: reason } : {})),
+      }),
+    )
+    renderApp('/day-len-his')
+    const user = userEvent.setup()
+
+    await selectAll(user)
+    expect(screen.getByText('Nội trú › Thư mục (giả lập)')).toBeInTheDocument()
+    expect(screen.getAllByText('Ngoại trú › Thư mục (giả lập)')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: /Gửi 3 phiếu lên HIS/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /^.*Gửi$/ }))
+
+    expect(await within(dialog).findByText('Đã lên HIS 2/3 phiếu.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Chưa đủ điều kiện')).toBeInTheDocument()
+    expect(within(dialog).getByText(reason)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Gửi tiếp/ })).not.toBeInTheDocument()
+    expect(sends(calls).map((s) => s.forms.map((f) => f.formId))).toEqual([['f-2', 'f-3', 'f-1']])
+  })
+
+  it('chọn nhanh khoảng ngày để xem lại phiếu của những ngày trước', async () => {
+    const { calls } = mockApi(routes(list([item(1)])))
+    renderApp('/day-len-his')
+    const user = userEvent.setup()
+
+    await screen.findByText('PDT-2026-000001')
+    await user.click(screen.getByRole('button', { name: '7 ngày qua' }))
+
+    const day = (ago: number) => dayjs().subtract(ago, 'day').format('YYYY-MM-DD')
+    await waitFor(() => {
+      const query = new URLSearchParams(calls.filter((c) => c.path === '/api/v1/emr/forms').at(-1)?.search)
+      expect([query.get('from'), query.get('to')]).toEqual([day(6), day(0)])
+    })
   })
 
   it('HIS lỗi giữa chừng thì dừng, không gửi lô sau', async () => {

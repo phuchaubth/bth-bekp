@@ -62,7 +62,9 @@ public sealed class EmrTests
     {
         Assert.Throws<DomainException>(() => EmrSubmission.Start(EmrTarget.Test, EmrFormKind.Assessment, Guid.Empty, Now, UserId, "A", Now));
         Assert.Throws<DomainException>(() => EmrSubmission.Start(EmrTarget.Test, EmrFormKind.Assessment, Guid.NewGuid(), Now, Guid.Empty, "A", Now));
-        Assert.Throws<DomainException>(() => Start().UseEmployee(" ", Now));
+        var place = EmrFilingPlace.Create(
+            EmrTarget.Test, EmrFormKind.ConsentForm, "CK-01", new("14", "DEMO", "Phiếu mẫu"), new("43", "Hồ sơ mẫu", null, false), Now);
+        Assert.Throws<DomainException>(() => Start().UsePlace(place, " ", Now));
         Assert.Throws<DomainException>(() => Start().Uploaded("a.pdf", new string('x', EmrSubmission.FilePathMaxLength + 1), Now));
     }
 
@@ -70,13 +72,13 @@ public sealed class EmrTests
     public void Place_KeepsTheValuesFromHis_AndChecksThem()
     {
         var place = EmrFilingPlace.Create(
-            EmrTarget.Test, EmrFormKind.ConsentForm, " CK-01 ", new(" 14 ", "DEMO", "Phiếu mẫu"), new("43", "Hồ sơ mẫu", " "), Now);
+            EmrTarget.Test, EmrFormKind.ConsentForm, " CK-01 ", new(" 14 ", "DEMO", "Phiếu mẫu"), new("43", "Hồ sơ mẫu", " ", false), Now);
 
-        Assert.Equal(("CK-01", "14", (string?)null), (place.TemplateCode, place.DocumentTypeId, place.FolderGroupName));
-        place.Change(new("15", "DEMO2", "Phiếu khác"), new("44", "Thư mục khác", "PK"), Now.AddDays(1));
-        Assert.Equal(("DEMO2", "PK", Now.AddDays(1)), (place.DocumentTypeCode, place.FolderGroupName, place.UpdatedAtUtc));
-        Assert.Throws<DomainException>(() => place.Change(new("15", " ", "Phiếu"), new("44", "Thư mục", null), Now));
-        Assert.Throws<DomainException>(() => place.Change(new("15", "D", "Phiếu"), new(new string('4', 51), "Thư mục", null), Now));
+        Assert.Equal(("CK-01", "14", (string?)null, false), (place.TemplateCode, place.DocumentTypeId, place.FolderGroupName, place.FolderInpatient));
+        place.Change(new("15", "DEMO2", "Phiếu khác"), new("44", "Thư mục khác", "PK", true), Now.AddDays(1));
+        Assert.Equal(("DEMO2", "PK", true, Now.AddDays(1)), (place.DocumentTypeCode, place.FolderGroupName, place.FolderInpatient, place.UpdatedAtUtc));
+        Assert.Throws<DomainException>(() => place.Change(new("15", " ", "Phiếu"), new("44", "Thư mục", null, false), Now));
+        Assert.Throws<DomainException>(() => place.Change(new("15", "D", "Phiếu"), new(new string('4', 51), "Thư mục", null, false), Now));
     }
 
     [Fact]

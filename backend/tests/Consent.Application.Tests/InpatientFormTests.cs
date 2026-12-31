@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Emr;
 using Consent.Application.Reports;
 using Consent.Application.SigningTimes;
 using Consent.Application.Tests.Fakes;
@@ -8,6 +9,7 @@ using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Departments;
+using Consent.Domain.Emr;
 using Consent.Domain.Identity;
 using Consent.Domain.Settings;
 
@@ -99,6 +101,44 @@ public sealed class InpatientFormTests
         Assert.Equal(("Khoa Cấp cứu", "TN-0202"), (printed.DepartmentName, printed.Encounter!.Number));
         Assert.NotNull(printed.PatientSignature);
         Assert.NotNull(printed.HospitalConfirmation);
+    }
+
+    /// <summary>
+    /// Nơi lưu chọn từ trước quyết định 205 nằm ở cây ngoại trú: phiếu không được gửi vào đó, phải chọn lại ở cây nội trú.
+    /// </summary>
+    [Fact]
+    public async Task OnHis_TheAdmissionFormGoesIntoTheInpatientRecord_NeverIntoTheOutpatientTree()
+    {
+        var (s, emergency, template) = Create();
+        s.Ctx.TurnOnEncounters();
+        s.Ctx.EncounterSource.Add(
+            "BN000125", "TN-0202", Today.ToDateTime(new TimeOnly(10, 45)), "Khoa Cấp cứu", "Trần Tiếp Đón (giả lập)");
+        s.Ctx.Store.SystemSettings.Add(SystemSetting.Create(SettingKeys.EmrSendEnabled, "true", s.Ctx.Clock.UtcNow));
+        s.LogIn(emergency);
+        var formId = await SubmittedAsync(s, template);
+        await PatientSignsAsync(s, formId);
+        Assert.True((await s.Signing.CompleteAsync(formId, new(SignaturePng, EncounterNo: "TN-0202", EncounterDate: Today), Ct)).IsSuccess);
+        var place = EmrFilingPlace.Create(
+            EmrTarget.Test, EmrFormKind.ConsentForm, template.Code, new("14", "DEMO", "Giấy cam kết (giả lập)"),
+            new("43", "Hồ sơ ngoại trú (giả lập)", "PK", Inpatient: false), s.Ctx.Clock.UtcNow);
+        s.Ctx.Store.EmrFilingPlaces.Add(place);
+        var sender = s.LogIn(emergency, Permissions.EmrSend);
+        s.Ctx.Store.HisAccountLinks.Add(HisAccountLink.Create(EmrTarget.Test, sender.Id, "701", null, s.Ctx.Clock.UtcNow));
+        var service = s.Ctx.CreateEmrFilingService();
+        SendEmrFormsRequest request = new([new(EmrFormKind.ConsentForm, formId)]);
+
+        var listed = Assert.Single((await service.ListAsync(new(), Ct)).Value.Items);
+        var refused = Assert.Single((await service.SendAsync(request, Ct)).Value.Items);
+        var askedHis = s.Ctx.Emr.Lookups.Count;
+        place.Change(new("14", "DEMO", "Giấy cam kết (giả lập)"), new("42", "Bệnh án nội trú (giả lập)", "HS", Inpatient: true), s.Ctx.Clock.UtcNow);
+        var sent = Assert.Single((await service.SendAsync(request, Ct)).Value.Items);
+
+        const string note = "Mẫu phiếu này phải nằm ở cây nội trú, cần chọn lại nơi lưu (Mẫu phiếu → Nơi lưu trên HIS).";
+        Assert.Equal((EmrFormState.NotReady, note), (listed.State, listed.Note));
+        Assert.Equal((EmrSendOutcome.NotReady, note, 0), (refused.Outcome, refused.Message, askedHis));
+        Assert.Equal(EmrSendOutcome.Sent, sent.Outcome);
+        var attachment = Assert.Single(s.Ctx.Emr.Attachments);
+        Assert.Equal(("301", "42", "TN-0202"), (attachment.InpatientId, attachment.FolderId, attachment.EncounterNo));
     }
 
     [Fact]

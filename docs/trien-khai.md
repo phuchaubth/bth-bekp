@@ -248,8 +248,9 @@ lập giấy trên máy tính, điện thoại.
 Giấy này không theo **Thứ tự thời gian** (mục 5.86) nhưng có theo **hạn ký của nhân viên** (mục 5.81): nhân viên ký quá số phút kể từ giờ
 tiếp nhận thì phải được duyệt giờ ký. Người bệnh nằm theo dõi ở Khoa Cấp cứu vài giờ rồi mới nhập viện dễ vượt mức này.
 
-Máy có bật đẩy PDF lên HIS thì chọn nơi lưu cho cả mẫu `40-BV2`. PDF nằm ở cây **ngoại trú** của lượt tiếp nhận, như phiếu đăng ký khám;
-phần mềm chưa ghi vào bệnh án nội trú. Không có migration, không đổi biến môi trường.
+Máy có bật đẩy PDF lên HIS thì chọn nơi lưu cho cả mẫu `40-BV2`. Từ quyết định 205, giấy này nằm trong **bệnh án nội trú**: chỉ chọn được
+vị trí ở cây nội trú, máy chủ cần thêm ba câu truy vấn (mục 5.87, phần B bước 5). Riêng quyết định 202 không có migration, không đổi biến
+môi trường.
 
 **Hai mẫu theo bản giấy mới (quyết định 203, 204).** Cài gói trước, vì bản cũ không biết các tùy chọn mới (`paperFormStyle`, `mark`, `note`)
 và bỏ mất chúng khi lưu. Sau đó:
@@ -2264,7 +2265,7 @@ HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm
 
 ### 5.87. Đẩy PDF phiếu đã ký lên HIS, đợt 1 (quyết định 196)
 
-Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS.
+Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS.
 
 **Hai lớp bảo vệ bệnh án thật:** `EmrSend__Target` phải ghi rõ nối tới HIS nào, và `ConsentApi` không khởi động nếu giá trị đó không khớp môi trường.
 
@@ -2282,7 +2283,7 @@ Set-PoolEnv ConsentApi 'EmrSend__Target' 'Simulated'
 Restart-WebAppPool ConsentApi
 ```
 
-Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (mật khẩu `sai` để thử câu báo sai); **đừng nhập mật khẩu HIS thật**.
+Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (mật khẩu `sai` để thử câu báo sai); **đừng nhập mật khẩu HIS thật**. Giấy cam kết nhập viện: lần gửi đầu của mỗi lượt tiếp nhận luôn báo HIS chưa có bệnh án nội trú, gửi lại thì lên, để tập cả hai tình huống.
 
 **B. Nối HIS thử nghiệm (UAT).** Phòng CNTT chuẩn bị:
 
@@ -2313,11 +2314,11 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    SELECT n.Id AS PatientId, t.Id AS EncounterId,
           (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
    FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
-   WHERE t.SoTiepNhan = @EncounterNo AND n.MaNguoiBenh = @PatientCode
+   WHERE t.MaLuot = @EncounterNo AND n.MaNguoiBenh = @PatientCode
    -- AttachedQuery
    SELECT 1 FROM dbo.BANG_DINH_KEM WHERE MaDoiChieu = @AttachmentId
    -- InsertCommand: giá trị cố định của HIS viết thẳng trong câu
-   INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, NgayTao)
+   INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, ThoiDiemGhi)
    VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE())
    ```
 
@@ -2330,12 +2331,13 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    | `@AttachmentId` | Mã đối chiếu phần mềm sinh cho mỗi bản ký (UUID). **Phải ghi vào một cột** để `AttachedQuery` tìm lại |
    | `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName` | Loại tài liệu đã chọn cho mẫu phiếu |
    | `@FolderId`, `@FolderGroupName` | Thư mục đã chọn và nhóm của thư mục (có thể trống) |
-   | `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery` |
+   | `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery`; giấy nội trú thì của `InpatientRecordQuery` (bước 5) |
+   | `@InpatientId` | ID bệnh án nội trú; phiếu ngoại trú thì luôn là `0`, kể cả khi lượt đó đã có bệnh án nội trú |
    | `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu |
    | `@FileName`, `@FileTitle`, `@FileType` | Tên tệp có đuôi, tên không có đuôi, `.pdf` |
    | `@FilePath` | Đường dẫn dịch vụ lưu tệp của HIS trả về |
    | `@EmployeeId` | Mã nhân viên HIS của người gửi |
-   | `@ParentKey` | Số tiếp nhận + ID thư mục + nhóm + mã loại tài liệu |
+   | `@ParentKey` | Số tiếp nhận (giấy nội trú: số bệnh án) + ID thư mục + nhóm + mã loại tài liệu |
    | `@FormNo`, `@TemplateName` | Số phiếu, tên mẫu phiếu |
 
 3. **Hai địa chỉ dịch vụ của HIS thử nghiệm**, chép nguyên (kể cả dấu `/` ở cuối). Tài liệu của HIS không ghi địa chỉ thuộc hệ thống thử nghiệm hay đang chạy thì hỏi đơn vị HIS trước khi đặt; UAT không dùng địa chỉ của HIS đang chạy:
@@ -2365,13 +2367,44 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
    `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại.
 
+5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên: thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
+
+   ```sql
+   -- Tên bảng, cột là ví dụ. Quyền đọc theo cột: chỉ ba cột cần dùng
+   GRANT SELECT ON dbo.BANG_NOI_TRU (Id, SoNoiTru, TiepNhanId) TO emr_ghi;
+   -- InpatientFolderQuery: chỉ các thư mục nội trú đính kèm được
+   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName, m.ThuMucChaId AS ParentId FROM dbo.BANG_THU_MUC AS m WHERE m.NoiTru = 1 ORDER BY m.ThuTu
+   -- InpatientRecordQuery: như RecordQuery, thêm InpatientId, InpatientNo (ID và số bệnh án), trống hoặc 0 khi lượt chưa có bệnh án
+   SELECT n.Id AS PatientId, t.Id AS EncounterId, b.Id AS InpatientId, b.SoNoiTru AS InpatientNo,
+          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
+   FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
+   LEFT JOIN dbo.BANG_NOI_TRU AS b ON b.TiepNhanId = t.Id
+   WHERE t.MaLuot = @EncounterNo AND n.MaNguoiBenh = @PatientCode
+   -- InpatientInsertCommand: như InsertCommand, @InpatientId ghi vào cột ID bệnh án nội trú
+   INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, NoiTruId, TenTep, DuongDan, NguoiTao, ThoiDiemGhi)
+   VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @InpatientId, @FileName, @FilePath, @EmployeeId, GETDATE())
+   ```
+
+   - Phải là `LEFT JOIN`: lượt chưa có bệnh án vẫn ra một dòng, phần mềm mới báo đúng là *chưa có bệnh án nội trú*. Bệnh án đã hủy thì loại ở phần `ON`, không loại ở `WHERE`; cột dùng để loại phải có trong lệnh `GRANT` ở trên. Chạy thử hai câu `SELECT` trong SSMS bằng chính `emr_ghi`.
+   - **Hỏi đơn vị HIS trước:** người bệnh từ Khoa Cấp cứu vào viện thì bệnh án nội trú gắn với chính lượt tiếp nhận ở Cấp cứu, hay HIS mở lượt mới. Mở lượt mới mà dùng câu mẫu thì giấy nào cũng báo chưa có bệnh án: `InpatientRecordQuery` phải tìm bệnh án của **đợt nhập viện đi sau lượt Cấp cứu đó** và trả `EncounterId` của lượt mang bệnh án. Bệnh án của các đợt trước phải loại ra, nếu không giấy vào nhầm bệnh án cũ; chưa có bệnh án thì vẫn trả dòng của lượt Cấp cứu, hai cột bệnh án để trống. `ExistingDocuments` cũng đếm theo lượt trả ở `EncounterId`.
+   - Nên có loại tài liệu riêng cho `40-BV2`. Phần mềm đếm file trùng theo lượt và loại tài liệu: dùng chung loại với phiếu đăng ký khám thì lần nào cũng hỏi lại.
+
+   ```powershell
+   Set-PoolEnv ConsentApi 'EmrSend__InpatientFolderQuery' '<câu lấy cây nội trú>'
+   Set-PoolEnv ConsentApi 'EmrSend__InpatientRecordQuery' '<câu tra bệnh án nội trú>'
+   Set-PoolEnv ConsentApi 'EmrSend__InpatientInsertCommand' '<câu ghi vào bệnh án nội trú>'
+   Restart-WebAppPool ConsentApi
+   ```
+
+   Trang *Nơi lưu trên HIS*, bước 2, phải đếm được vị trí nội trú; khi đó mới chọn nơi lưu cho `40-BV2`. Gửi thử bốn lần: người bệnh chưa có bệnh án (báo chưa có, HIS không có dòng nào), chính người đó sau khi khoa làm bệnh án (đúng ID bệnh án, đúng thư mục), người đã có bệnh án của đợt trước mà đợt này chưa có (vẫn phải báo chưa có), và một phiếu đăng ký khám (ID bệnh án trống hoặc 0, như trước khi làm bước này).
+
 **C. Bật và thử:**
 
 1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
 2. **Quản trị → Vai trò**: cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho vai trò được gửi. Mặc định chỉ Quản trị hệ thống có. Người gửi chỉ thấy phiếu mình xem được.
 3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
 4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
-5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận, đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
+5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận (giấy cam kết nhập viện: đúng bệnh án nội trú), đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
 
 **Lỗi thường gặp.** `ConsentApi` không khởi động → nhật ký ghi tên biến còn thiếu hoặc sai quy tắc, không ghi giá trị. Đã khởi động mà nối HIS không được thì câu báo trên màn hình ghi luôn lý do trong ngoặc (quyết định 200):
 
@@ -2398,9 +2431,23 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 *loại tài liệu: …* là lỗi ở `EmrSend__DocumentTypeQuery`, *cây bệnh án: …* là lỗi ở `EmrSend__FolderQuery`; riêng lỗi kết nối, đăng nhập, mở CSDL luôn hiện kèm *loại tài liệu* vì đó là câu chạy đầu tiên: sửa theo bảng trên, không sửa câu truy vấn. Sửa xong lỗi 4060, 18456 hoặc lỗi kết nối thì chờ khoảng một phút rồi bấm **Thử lại**, vì phần mềm nhớ lỗi kết nối một lúc. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác).
 
-Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo HIS không có, hoặc có nhiều lượt tiếp nhận thì ghi số tiếp nhận, mã y tế để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
+Riêng giấy lưu ở cây nội trú:
 
-**Ngưng ngay:** tắt công tắc ở *Cấu hình hệ thống*. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có migration này.
+| Câu báo | Cách xử lý |
+|---|---|
+| *Máy chủ chưa cấu hình ghi vào bệnh án nội trú* | Thiếu hoặc sai một trong ba biến ở phần B bước 5; bước 2 của trang *Nơi lưu trên HIS* ghi tên biến |
+| *Chưa lấy được vị trí nội trú (…)* | Trong ngoặc ghi *chưa đặt hoặc đặt chưa đúng …*: sửa đúng biến có tên trong ngoặc (phần B bước 5). Lý do khác: lỗi ở `EmrSend__InpatientFolderQuery`, tra ở bảng trên |
+| *Chưa lấy được vị trí nội trú nào từ HIS …* (không có lý do trong ngoặc) | `EmrSend__InpatientFolderQuery` lọc sai; hoặc `EmrSend__FolderQuery` đang lấy cả thư mục nội trú (thư mục có ở cả hai câu thì tính là ngoại trú); hoặc HIS chưa có thư mục nội trú cho đính kèm |
+| *HIS đã đổi nhánh của vị trí này, chọn lại* | Vừa sửa câu lấy cây nên vị trí đã chọn chuyển sang nhánh kia. Chọn lại nơi lưu của mẫu đó: chưa chọn lại thì phiếu vẫn ghi theo nhánh cũ |
+| *Mẫu phiếu này phải nằm ở cây nội trú …* | Nơi lưu của mẫu chọn từ trước ở cây ngoại trú: chọn lại |
+| *HIS chưa có bệnh án nội trú của lượt tiếp nhận …* | Không phải lỗi, chờ khoa làm bệnh án rồi gửi lại. Đã làm mà vẫn báo: chạy `EmrSend__InpatientRecordQuery` trong SSMS với số tiếp nhận đó |
+| *HIS không có lượt tiếp nhận …* mà phiếu ngoại trú cùng lượt vẫn gửi được | `EmrSend__InpatientRecordQuery` dùng `JOIN` thay vì `LEFT JOIN`, hoặc lọc bệnh án ở `WHERE` |
+| *HIS có nhiều bệnh án nội trú …* | Chạy `EmrSend__InpatientRecordQuery` trong SSMS với số tiếp nhận và mã y tế đó. Ra bệnh án đã hủy hoặc của đợt trước: thêm điều kiện loại ra ở phần `ON` (phần B bước 5), cấp quyền đọc cột dùng để lọc. Ra dòng của người bệnh khác: sửa điều kiện theo `@PatientCode` |
+| *Không tra được bệnh án nội trú trên HIS (…)* | Lỗi ở `EmrSend__InpatientRecordQuery`. Lượt gửi dừng ở đó; các phiếu ngoại trú đã chọn cùng thì đã gửi trước |
+
+Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo về lượt tiếp nhận, bệnh án nội trú thì ghi số tiếp nhận, mã y tế hoặc số bệnh án để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
+
+**Ngưng ngay:** tắt công tắc ở *Cấu hình hệ thống*. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Về bản trước quyết định 205 thì bấm **Bỏ** nơi lưu của `40-BV2` và mọi mẫu đang ở cây nội trú **trước khi chép lại bản sao lưu** (mục 5.10; script không cài gói cũ đè lên được vì CSDL đã có migration mới): bản đó coi vị trí nội trú là ngoại trú, ghi sai chỗ mà vẫn báo đã lên HIS.
 
 **PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản. Hai địa chỉ dịch vụ phải là `https://`; chỉ có `http://` thì bệnh viện phải đồng ý riêng điểm này bằng văn bản.
 

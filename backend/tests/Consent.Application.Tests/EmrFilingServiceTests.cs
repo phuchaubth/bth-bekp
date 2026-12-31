@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Consent.Application.Abstractions;
+using Consent.Application.ConsentTemplates;
 using Consent.Application.Emr;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Tests.Fakes;
@@ -54,7 +55,12 @@ public sealed class EmrFilingServiceTests
 
     private static void AddPlace(ConsentScenario s, EmrFormKind kind, string code, EmrTarget target = EmrTarget.Test) =>
         s.Ctx.Store.EmrFilingPlaces.Add(EmrFilingPlace.Create(
-            target, kind, code, new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("43", "Hồ sơ ngoại trú (giả lập)", "PK"), s.Ctx.Clock.UtcNow));
+            target, kind, code, new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("43", "Hồ sơ ngoại trú (giả lập)", "PK", false), s.Ctx.Clock.UtcNow));
+
+    /// <summary>Chuyển nơi lưu của mẫu CK-01 sang cây bệnh án nội trú.</summary>
+    private static void MoveCk01ToTheInpatientTree(ConsentScenario s) =>
+        s.Ctx.Store.EmrFilingPlaces.Single(p => p.TemplateCode == "CK-01").Change(
+            new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("42", "Bệnh án nội trú (giả lập)", "HS", true), s.Ctx.Clock.UtcNow);
 
     /// <summary>Tiếp đón khoa Khám bệnh lập, cho ký và xác nhận một phiếu CK-01.</summary>
     private static async Task<ConsentForm> CompletedConsent(ConsentScenario s, string? encounterNo = "TN-0001")
@@ -173,9 +179,9 @@ public sealed class EmrFilingServiceTests
         EmrFormDto Item(Guid id) => list.Items.Single(i => i.FormId == id);
         Assert.Equal(3, list.Items.Count);
         Assert.Equal((EmrFormState.NotReady, "Phiếu chưa gắn lượt tiếp nhận."), (Item(noEncounter.Id).State, Item(noEncounter.Id).Note));
-        Assert.Equal((EmrFormState.Ready, "CK-01", "TN-0001", "BN000125", "Phiếu mẫu (giả lập)", "Hồ sơ ngoại trú (giả lập)"),
+        Assert.Equal((EmrFormState.Ready, "CK-01", "TN-0001", "BN000125", "Phiếu mẫu (giả lập)", "Hồ sơ ngoại trú (giả lập)", false),
             (Item(ready.Id).State, Item(ready.Id).TemplateCode, Item(ready.Id).EncounterNo, Item(ready.Id).PatientCode, Item(ready.Id).DocumentTypeName,
-                Item(ready.Id).FolderName));
+                Item(ready.Id).FolderName, Item(ready.Id).FolderInpatient));
         Assert.Equal((EmrFormState.Ready, EmrFormKind.Assessment, AssessmentCode, OutpatientAssessmentDefinitions.NameOf(AssessmentCode)),
             (Item(assessment.Id).State, Item(assessment.Id).Kind, Item(assessment.Id).TemplateCode, Item(assessment.Id).TemplateName));
     }
@@ -248,7 +254,7 @@ public sealed class EmrFilingServiceTests
         Assert.Equal(EmrSendOutcome.Sent, Assert.Single(result.Items).Outcome);
         Assert.Null(result.StoppedReason);
         Assert.Equal(1, savesBeforeCallingHis);
-        Assert.Equal(("TN-0001", "BN000125", "14"), Assert.Single(s.Ctx.Emr.Lookups));
+        Assert.Equal(("TN-0001", "BN000125", "14", false), Assert.Single(s.Ctx.Emr.Lookups));
         Assert.Empty(s.Ctx.Emr.Logins);
         Assert.Empty(s.Ctx.Emr.Checks);
         var upload = Assert.Single(s.Ctx.Emr.Uploads);
@@ -260,7 +266,7 @@ public sealed class EmrFilingServiceTests
         Assert.Equal(
             new EmrAttachment(
                 submission.AttachmentId, "14", "DEMO", "Phiếu mẫu (giả lập)", "43", "PK", "101", "201", "TN-0001", "BN000125",
-                fileName, fileName[..^4], ".pdf", "https://files.invalid/d/1", "701", "TN-000143PKDEMO", form.FormNo, s.Ck01.Name),
+                fileName, fileName[..^4], ".pdf", "https://files.invalid/d/1", "701", "TN-000143PKDEMO", form.FormNo, s.Ck01.Name, InpatientId: null),
             Assert.Single(s.Ctx.Emr.Attachments));
         Assert.Equal((EmrSubmissionStatus.Sent, "701", sender.FullName, form.SignedPdfSha256),
             (submission.Status, submission.HisEmployeeId, submission.StartedByName, submission.PdfSha256));
@@ -297,6 +303,244 @@ public sealed class EmrFilingServiceTests
         Assert.Single(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.EmrPdfViewed);
         LogInAsSender(s, s.Noi);
         Assert.Equal(ErrorType.NotFound, (await s.Ctx.CreateEmrFilingService().GetPdfAsync(submission.Id, Ct)).Error!.Type);
+    }
+
+    /// <summary>Nơi lưu ở cây nội trú thì ghi vào bệnh án nội trú của đúng lượt tiếp nhận (quyết định 205).</summary>
+    [Fact]
+    public async Task Send_ToTheInpatientTree_AttachesToTheInpatientRecord_UnderItsNumber()
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        Assert.Equal((EmrFormState.Ready, "Bệnh án nội trú (giả lập)", true), await StateAndPlace(s));
+
+        var item = Assert.Single((await Send(s, Consent(form))).Value.Items);
+
+        Assert.Equal((EmrSendOutcome.Sent, "Đã đẩy lên HIS, bệnh án nội trú số 26.000901."), (item.Outcome, item.Message));
+        // Tra một lần, chỉ tra bệnh án nội trú.
+        Assert.Equal(("TN-0001", "BN000125", "14", true), Assert.Single(s.Ctx.Emr.Lookups));
+        var submission = Assert.Single(s.Ctx.Store.EmrSubmissions);
+        var fileName = $"26.000901-BN000125-{form.FormNo}.pdf";
+        Assert.Equal(
+            new EmrAttachment(
+                submission.AttachmentId, "14", "DEMO", "Phiếu mẫu (giả lập)", "42", "HS", "101", "201", "TN-0001", "BN000125",
+                fileName, fileName[..^4], ".pdf", "https://files.invalid/d/1", "701", "26.00090142HSDEMO", form.FormNo, s.Ck01.Name, InpatientId: "301"),
+            Assert.Single(s.Ctx.Emr.Attachments));
+        var details = Assert.Single(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.EmrFormSent).Details!;
+        Assert.Contains("\"inpatient\":true", details, StringComparison.Ordinal);
+        Assert.DoesNotContain("26.000901", details, StringComparison.Ordinal);
+    }
+
+    private static async Task<(EmrFormState State, string? Folder, bool? Inpatient)> StateAndPlace(ConsentScenario s)
+    {
+        var item = await OnlyItem(s);
+        return (item.State, item.FolderName, item.FolderInpatient);
+    }
+
+    /// <summary>
+    /// Khoa làm bệnh án nội trú sau khi người bệnh ký: lúc chưa có bệnh án thì phiếu vẫn ở mục Chưa gửi, không thành phiếu lỗi và không giữ
+    /// các phiếu khác lại. Có ID mà thiếu số bệnh án (hoặc ngược lại) cũng là chưa có.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("301", null)]
+    [InlineData(null, "26.000901")]
+    public async Task Send_BeforeTheInpatientRecordExists_LeavesTheFormUnsent(string? inpatientId, string? inpatientNo)
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        var assessment = await CompletedAssessment(s);
+        LogInAsSender(s);
+        var admitted = s.Ctx.Emr.Record;
+        s.Ctx.Emr.Record = admitted with { InpatientId = inpatientId, InpatientNo = inpatientNo };
+
+        var early = (await Send(s, Consent(form), Assessment(assessment))).Value;
+        var listed = (await s.Ctx.CreateEmrFilingService().ListAsync(new(), Ct)).Value.Items.Single(i => i.FormId == form.Id);
+        var kept = s.Ctx.Store.EmrSubmissions.Select(x => x.FormId).ToList();
+        s.Ctx.Emr.Record = admitted;
+        var later = (await Send(s, Consent(form))).Value;
+
+        Assert.Equal([EmrSendOutcome.NotReady, EmrSendOutcome.Sent], early.Items.Select(i => i.Outcome));
+        Assert.StartsWith("HIS chưa có bệnh án nội trú của lượt tiếp nhận TN-0001.", early.Items[0].Message, StringComparison.Ordinal);
+        Assert.Null(early.StoppedReason);
+        Assert.Equal((EmrFormState.Ready, (string?)null), (listed.State, listed.Note));
+        Assert.Equal([assessment.Id], kept);
+        Assert.Equal(EmrSendOutcome.Sent, Assert.Single(later.Items).Outcome);
+        Assert.Equal([(string?)null, "301"], s.Ctx.Emr.Attachments.Select(a => a.InpatientId));
+    }
+
+    /// <summary>Phiếu đã gửi lỗi một lần thì hỏi mã đính kèm cũ trước; bệnh án bị hủy giữa chừng thì không ghi gì.</summary>
+    [Fact]
+    public async Task Resend_WhenTheInpatientRecordIsGone_WritesNothing_AndSaysWhy()
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.UploadStatus = EmrUploadStatus.Failed;
+        await Send(s, Consent(form));
+        s.Ctx.Emr.UploadStatus = EmrUploadStatus.Uploaded;
+        s.Ctx.Emr.Record = new(EmrRecordStatus.Found, "101", "201");
+
+        var result = (await Send(s, Consent(form))).Value;
+        var item = await OnlyItem(s);
+
+        Assert.Equal((EmrSendOutcome.NotReady, (string?)null), (result.Items[0].Outcome, result.StoppedReason));
+        Assert.Equal((EmrFormState.Failed, result.Items[0].Message), (item.State, item.Note));
+        Assert.Single(s.Ctx.Emr.Checks);
+        Assert.Single(s.Ctx.Emr.Uploads);
+        Assert.Empty(s.Ctx.Emr.AttachAttempts);
+    }
+
+    [Theory]
+    [InlineData(EmrRecordStatus.NotFound, "HIS không có lượt tiếp nhận TN-0001 của mã y tế BN000125.", false)]
+    [InlineData(EmrRecordStatus.Ambiguous, "HIS có nhiều bệnh án nội trú của lượt tiếp nhận TN-0001, cần Phòng CNTT kiểm tra.", false)]
+    [InlineData(EmrRecordStatus.Unavailable, "Không tra được bệnh án nội trú trên HIS (mã lỗi 229).", true)]
+    public async Task Send_WhenTheInpatientRecordCannotBeUsed_SaysWhy(EmrRecordStatus status, string message, bool stops)
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.Record = EmrRecordResult.Of(status, "mã lỗi 229");
+
+        var result = (await Send(s, Consent(form))).Value;
+
+        Assert.Equal((EmrSendOutcome.Failed, message), (result.Items[0].Outcome, result.Items[0].Message));
+        Assert.Equal(stops ? message : null, result.StoppedReason);
+        Assert.Single(s.Ctx.Emr.Lookups);
+        Assert.Empty(s.Ctx.Emr.Uploads);
+        Assert.Empty(s.Ctx.Emr.AttachAttempts);
+    }
+
+    [Fact]
+    public async Task Inpatient_WhenTheServerCannotWriteThere_OnlyThoseFormsWait()
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        var assessment = await CompletedAssessment(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.InpatientProblem = "chưa đặt hoặc đặt chưa đúng EmrSend__InpatientInsertCommand";
+
+        var listed = (await s.Ctx.CreateEmrFilingService().ListAsync(new(), Ct)).Value.Items;
+        var result = (await Send(s, Consent(form), Assessment(assessment))).Value;
+
+        const string note = "Máy chủ chưa cấu hình ghi vào bệnh án nội trú, báo Phòng CNTT.";
+        Assert.Equal((EmrFormState.NotReady, note), listed.Where(i => i.FormId == form.Id).Select(i => (i.State, i.Note)).Single());
+        Assert.Equal(EmrFormState.Ready, listed.Single(i => i.FormId == assessment.Id).State);
+        Assert.Equal([(EmrSendOutcome.NotReady, note), (EmrSendOutcome.Sent, "Đã đẩy lên HIS.")], result.Items.Select(i => (i.Outcome, i.Message)));
+        Assert.False(Assert.Single(s.Ctx.Emr.Lookups).Inpatient);
+    }
+
+    /// <summary>
+    /// Lần đầu chưa ghi được (dịch vụ lưu tệp không trả lời, hoặc HIS đã có file cùng loại nên phải hỏi lại): lần sau vẫn tra và ghi vào bệnh án
+    /// nội trú.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Resend_ToTheInpatientTree_StillWritesToTheInpatientRecord(bool hisHasTheSameKind)
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.UploadStatus = hisHasTheSameKind ? EmrUploadStatus.Uploaded : EmrUploadStatus.Unavailable;
+        s.Ctx.Emr.Record = s.Ctx.Emr.Record with { ExistingDocuments = hisHasTheSameKind ? 1 : 0 };
+
+        var first = (await Send(s, Consent(form))).Value;
+        s.Ctx.Emr.UploadStatus = EmrUploadStatus.Uploaded;
+        var again = (await s.Ctx.CreateEmrFilingService().SendAsync(new([Consent(form)], AllowExisting: hisHasTheSameKind), Ct)).Value;
+
+        Assert.Equal(hisHasTheSameKind ? EmrSendOutcome.NeedsConfirmation : EmrSendOutcome.Failed, first.Items[0].Outcome);
+        Assert.Equal(EmrSendOutcome.Sent, again.Items[0].Outcome);
+        Assert.Equal([true, true], s.Ctx.Emr.Lookups.Select(l => l.Inpatient));
+        Assert.Equal("301", Assert.Single(s.Ctx.Emr.Attachments).InpatientId);
+    }
+
+    /// <summary>Đổi nơi lưu không chuyển phiếu đã lên HIS: danh sách vẫn ghi chỗ file đang nằm.</summary>
+    [Fact]
+    public async Task List_AFormSentBeforeThePlaceChanged_ShowsWhereItWasSent()
+    {
+        var s = Scenario();
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        await Send(s, Consent(form));
+        Assert.Equal((EmrFormState.Sent, "Hồ sơ ngoại trú (giả lập)", false), await StateAndPlace(s));
+
+        s.Ctx.Clock.UtcNow = s.Ctx.Clock.UtcNow.AddMinutes(1);
+        MoveCk01ToTheInpatientTree(s);
+
+        Assert.Equal((EmrFormState.Sent, "Hồ sơ ngoại trú (giả lập)", false), await StateAndPlace(s));
+        Assert.Equal("Phiếu mẫu (giả lập)", (await OnlyItem(s)).DocumentTypeName);
+    }
+
+    /// <summary>
+    /// HIS đã ghi vào hồ sơ ngoại trú rồi mới mất kết nối, sau đó mẫu đổi sang nội trú: gửi lại thấy file đã có, danh sách và nhật ký ghi chỗ
+    /// file đang nằm, kể cả khi giữa chừng còn một lần gửi lại bị lỗi.
+    /// </summary>
+    [Fact]
+    public async Task Resend_AfterThePlaceChanged_SaysWhereHisHasTheFile()
+    {
+        var s = Scenario();
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.Write = new(EmrWriteStatus.Unavailable);
+        await Send(s, Consent(form));
+        s.Ctx.Emr.Attachments.Add(s.Ctx.Emr.AttachAttempts[0]);
+        s.Ctx.Clock.UtcNow = s.Ctx.Clock.UtcNow.AddMinutes(1);
+        MoveCk01ToTheInpatientTree(s);
+        s.Ctx.Clock.UtcNow = s.Ctx.Clock.UtcNow.AddMinutes(1);
+        s.Ctx.Emr.CheckOverride = new(EmrCheckStatus.Unavailable);
+        await Send(s, Consent(form));
+        s.Ctx.Emr.CheckOverride = null;
+
+        var again = (await Send(s, Consent(form))).Value;
+
+        Assert.Equal("Đã có trên HIS từ lần gửi trước.", again.Items[0].Message);
+        Assert.Equal((EmrFormState.Sent, "Hồ sơ ngoại trú (giả lập)", false), await StateAndPlace(s));
+        Assert.Equal(("Phiếu mẫu (giả lập)", "Hồ sơ ngoại trú (giả lập)", false), AuditedPlace(s));
+        Assert.Single(s.Ctx.Emr.AttachAttempts);
+    }
+
+    /// <summary>HIS không nhận, mẫu đổi nơi lưu rồi gửi lại: file vào nơi lưu mới, danh sách và nhật ký ghi chỗ mới, không giữ chỗ của lần lỗi.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Resend_AfterAFailedWriteAndANewPlace_GoesToTheNewPlace(bool toInpatient)
+    {
+        var s = Scenario();
+        var place = s.Ctx.Store.EmrFilingPlaces.Single(p => p.TemplateCode == "CK-01");
+        var outpatient = (Type: new EmrDocumentTypeRef("14", "DEMO", "Phiếu mẫu (giả lập)"), Folder: new EmrFolderRef("43", "Hồ sơ ngoại trú (giả lập)", "PK", false));
+        var inpatient = (Type: new EmrDocumentTypeRef("15", "DEMO2", "Phiếu khác (giả lập)"), Folder: new EmrFolderRef("42", "Bệnh án nội trú (giả lập)", "HS", true));
+        var (before, after) = toInpatient ? (outpatient, inpatient) : (inpatient, outpatient);
+        place.Change(before.Type, before.Folder, s.Ctx.Clock.UtcNow);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.Write = new(EmrWriteStatus.Failed, "mã lỗi 547");
+        await Send(s, Consent(form));
+
+        place.Change(after.Type, after.Folder, s.Ctx.Clock.UtcNow);
+        Assert.Equal((EmrFormState.Failed, after.Folder.Name, toInpatient), await StateAndPlace(s));
+        s.Ctx.Emr.Write = new(EmrWriteStatus.Written);
+        await Send(s, Consent(form));
+
+        var written = Assert.Single(s.Ctx.Emr.Attachments);
+        Assert.Equal((after.Type.Id, after.Folder.Id, toInpatient ? "301" : null), (written.DocumentTypeId, written.FolderId, written.InpatientId));
+        Assert.StartsWith(toInpatient ? "26.000901-" : "TN-0001-", written.FileName, StringComparison.Ordinal);
+        Assert.Equal((EmrFormState.Sent, after.Folder.Name, toInpatient), await StateAndPlace(s));
+        Assert.Equal(after.Type.Name, (await OnlyItem(s)).DocumentTypeName);
+        Assert.Equal((after.Type.Name, after.Folder.Name, toInpatient), AuditedPlace(s));
+    }
+
+    /// <summary>Chỗ lưu ghi trong nhật ký của lần gửi được.</summary>
+    private static (string? DocumentType, string? Folder, bool? Inpatient) AuditedPlace(ConsentScenario s)
+    {
+        var details = JsonNode.Parse(Assert.Single(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.EmrFormSent).Details!)!;
+        return ((string?)details["documentType"], (string?)details["folder"], (bool?)details["inpatient"]);
     }
 
     [Fact]
@@ -724,6 +968,61 @@ public sealed class EmrFilingServiceTests
         Assert.Empty(s.Ctx.Store.EmrFilingPlaces);
     }
 
+    /// <summary>Lúc lưu mà cây nội trú không đọc được: nói lý do thay vì báo vị trí không còn. Mẫu chỉ ở ngoại trú thì không liên quan.</summary>
+    [Theory]
+    [InlineData("CK-01", "Không thấy vị trí này trên HIS, và chưa lấy được vị trí nội trú (quá thời gian chờ, mã lỗi -2). Tải lại danh mục rồi thử lại.")]
+    [InlineData(DefaultConsentTemplates.OutpatientRegistrationCode, "Vị trí này không còn trên cây bệnh án của HIS. Tải lại danh mục rồi chọn lại.")]
+    public async Task Places_WhenTheInpatientTreeCannotBeReadWhileSaving_SayWhy(string code, string message)
+    {
+        var s = Scenario(places: false);
+        s.AddHospitalTemplate(DefaultConsentTemplates.OutpatientRegistrationCode);
+        LogInAsTemplateManager(s);
+        s.Ctx.Emr.Catalog = s.Ctx.Emr.Catalog with
+        {
+            Folders = [.. s.Ctx.Emr.Catalog.Folders.Where(f => !f.Inpatient)],
+            InpatientProblem = "quá thời gian chờ, mã lỗi -2",
+        };
+
+        var result = await s.Ctx.CreateEmrPlaceService().SetAsync(new(EmrFormKind.ConsentForm, code, "14", "42"), Ct);
+
+        Assert.Equal([message], result.Error!.FieldErrors!["folderId"]);
+    }
+
+    /// <summary>
+    /// Giấy cam kết nhập viện chỉ nằm ở cây nội trú; phiếu đăng ký khám, hai phiếu nhận định chỉ ở cây ngoại trú; mẫu khác chọn được cả hai
+    /// (quyết định 205). Chọn sai cây thì nơi lưu cũ giữ nguyên.
+    /// </summary>
+    [Theory]
+    [InlineData(EmrFormKind.ConsentForm, DefaultConsentTemplates.InpatientAdmissionCode, true)]
+    [InlineData(EmrFormKind.ConsentForm, DefaultConsentTemplates.OutpatientRegistrationCode, false)]
+    [InlineData(EmrFormKind.Assessment, OutpatientAssessmentDefinitions.Code, false)]
+    [InlineData(EmrFormKind.Assessment, OutpatientAssessmentDefinitions.DoctorCode, false)]
+    [InlineData(EmrFormKind.ConsentForm, "CK-01", null)]
+    public async Task Places_KeepEachTemplateInItsOwnTree(EmrFormKind kind, string code, bool? inpatient)
+    {
+        var s = Scenario(places: false);
+        s.AddHospitalTemplate(DefaultConsentTemplates.InpatientAdmissionCode);
+        s.AddHospitalTemplate(DefaultConsentTemplates.OutpatientRegistrationCode);
+        LogInAsTemplateManager(s);
+        var service = s.Ctx.CreateEmrPlaceService();
+
+        Assert.Equal(inpatient, (await service.ListAsync(Ct)).Value.Single(r => r.TemplateCode == code).Inpatient);
+        // Cây dùng được trước, cây kia sau: mẫu có quy định thì lần chọn sau bị từ chối.
+        var first = inpatient ?? false;
+        var allowed = (await service.SetAsync(new(kind, code, "14", first ? "42" : "43"), Ct)).Value;
+        var other = await service.SetAsync(new(kind, code, "14", first ? "43" : "42"), Ct);
+
+        Assert.Equal((inpatient, first), (allowed.Inpatient, allowed.Place!.FolderInpatient));
+        Assert.Equal(inpatient is null, other.IsSuccess);
+        if (inpatient is not null)
+        {
+            var tree = first ? "nội trú" : "ngoại trú";
+            Assert.Equal([$"Mẫu phiếu này phải nằm ở cây {tree}. Chọn một vị trí {tree}."], other.Error!.FieldErrors!["folderId"]);
+        }
+
+        Assert.Equal(inpatient is null ? !first : first, s.Ctx.Store.EmrFilingPlaces.Single().FolderInpatient);
+    }
+
     /// <summary>Như công cụ ghi file của HIS: xác thực với HIS trước, rồi mới lấy được loại tài liệu và cây bệnh án (quyết định 201).</summary>
     [Theory]
     [InlineData(null)]
@@ -749,7 +1048,7 @@ public sealed class EmrFilingServiceTests
         Assert.True((await service.ClearAsync(EmrFormKind.ConsentForm, "CK-01", Ct)).IsSuccess);
 
         Assert.True((await s.Ctx.CreateHisAccountLinkService().LinkAsync(new("ql_demo", "mat-khau-gia-lap"), Ct)).IsSuccess);
-        Assert.Equal(["43", "44"], (await service.GetCatalogAsync(Ct)).Value.Folders.Select(f => f.Id));
+        Assert.Equal(["43", "44", "42"], (await service.GetCatalogAsync(Ct)).Value.Folders.Select(f => f.Id));
         Assert.True((await service.SetAsync(new(EmrFormKind.ConsentForm, "TN-01", "14", "43"), Ct)).IsSuccess);
     }
 
@@ -762,6 +1061,9 @@ public sealed class EmrFilingServiceTests
 
         Assert.Equal(ErrorType.NotFound, (await service.SetAsync(new(EmrFormKind.ConsentForm, AssessmentCode, "14", "43"), Ct)).Error!.Type);
         Assert.Equal(ErrorType.NotFound, (await service.SetAsync(new(EmrFormKind.Assessment, "CK-01", "14", "43"), Ct)).Error!.Type);
+        // Đọc được danh mục mà thiếu cây nội trú thì vẫn chọn nơi lưu ngoại trú được, kèm lý do để báo CNTT.
+        s.Ctx.Emr.Catalog = s.Ctx.Emr.Catalog with { InpatientProblem = "không có bảng này, có thể chọn nhầm CSDL, mã lỗi 208" };
+        Assert.Equal(s.Ctx.Emr.Catalog.InpatientProblem, (await service.GetCatalogAsync(Ct)).Value.InpatientProblem);
         s.Ctx.Emr.Catalog = EmrCatalog.Unavailable with { Reason = "cây bệnh án: tài khoản SQL chưa có quyền trên bảng, mã lỗi 229" };
         Assert.Equal("emr.unavailable", (await service.SetAsync(new(EmrFormKind.ConsentForm, "CK-01", "14", "43"), Ct)).Error!.Code);
         var unavailable = (await service.GetCatalogAsync(Ct)).Error!;

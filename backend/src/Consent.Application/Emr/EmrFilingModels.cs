@@ -23,6 +23,11 @@ public enum EmrFormState
     Sent,
 }
 
+/// <param name="FolderName">
+/// Thư mục trên cây bệnh án: phiếu đã gửi thì là chỗ file đang nằm, phiếu khác là nơi lưu đang chọn của mẫu. Loại tài liệu cũng vậy. Trống khi
+/// chưa có nơi lưu, hoặc phiếu gửi trước quyết định 205.
+/// </param>
+/// <param name="FolderInpatient">Thư mục đó ở cây bệnh án nội trú (<c>false</c>: ngoại trú).</param>
 /// <param name="Note">Lý do chưa gửi được, lỗi lần gửi gần nhất, hoặc điều cần biết trước khi gửi.</param>
 /// <param name="SubmissionId">Lần gửi của bản ký này, để mở đúng bản PDF đã gửi.</param>
 /// <param name="AttachmentId">Mã đối chiếu của bản đính kèm trên HIS.</param>
@@ -40,6 +45,7 @@ public sealed record EmrFormDto(
     string? EncounterNo,
     string? DocumentTypeName,
     string? FolderName,
+    bool? FolderInpatient,
     EmrFormState State,
     string? Note,
     Guid? SubmissionId,

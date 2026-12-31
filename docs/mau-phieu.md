@@ -60,8 +60,8 @@
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.
 - **Chỗ sửa so với bản giấy (quyết định 203):** bỏ dấu cách thừa trước dấu hỏi ("khẩn cấp không ?"), thêm dấu cách sau dấu ba chấm ("kỹ
   thuật…Người bệnh").
-- **Cần bệnh viện xác nhận (quyết định 203):** bản giấy mới chỉ có tiếng Việt, nên lời tiếng Anh của hai ghi chú chi phí là bản dịch của
-  nhóm phát triển.
+- **Bệnh viện đã chốt (quyết định 205):** bản giấy mới chỉ có tiếng Việt, lời tiếng Anh của hai ghi chú chi phí dùng bản dịch của nhóm phát
+  triển; ghi chú (\*\*\*) giữ nguyên như giấy.
 
 ## 0b. 40-BV2 – Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú (từ 31/12/2026)
 
@@ -89,8 +89,8 @@
 - **Chỗ sửa so với bản Word:** "Indepence" → "Independence"; điều 3 trong 8 điều cam kết của cơ sở khám bệnh (phần II) bị cụt ("trong
   khám bệnh,") → "trong khám bệnh, chữa bệnh."; thừa dấu cách ở "minh /Căn cước"; "Bệnh viện truyền máu" → "Bệnh viện Truyền máu"; dấu
   chấm, dấu hai chấm, dấu ngoặc và dấu nháy của phần tiếng Anh viết cho thống nhất. Không chỗ nào đổi nghĩa.
-- **Cần bệnh viện xem lại (quyết định 204):** câu cuối phần III của bản cập nhật vẫn ghi "đã được tư vấn đầy đủ và tự nguyện lựa chọn hình
-  thức khám chữa bệnh nêu trên" dù mục lựa chọn đã bỏ. Phần mềm in đúng câu này; muốn bỏ thì sửa trong định nghĩa mẫu.
+- **Bệnh viện đã chốt (quyết định 205):** câu cuối phần III giữ nguyên như giấy ("đã được tư vấn đầy đủ và tự nguyện lựa chọn hình thức
+  khám chữa bệnh nêu trên") dù mục lựa chọn đã bỏ.
 - **Giả định (quyết định 202), cần bệnh viện xác nhận:** mục Tôn giáo có thêm ô "Không (None)", bản giấy chỉ có Phật giáo, Thiên chúa giáo
   và Khác (mục này bắt buộc nên người không theo đạo cần một ô để chọn, giống phiếu đăng ký khám); các mục bắt buộc giống phiếu đăng ký
   khám dù bản giấy này không có dấu (*); mục 9 để trống thì tự điền số CCCD như phiếu đăng ký khám.
@@ -273,8 +273,8 @@ rất cao).
     "(Ký và ghi rõ họ tên)", "(Ghi rõ quan hệ với người bệnh)", và "Người tư vấn (*) (Consultant)"; tên ô ký đậm, giữ chữ
     thường. Người tư vấn là **người xác nhận cuối**: bỏ bước trung gian "Người tư vấn" (Tiếp đón) và ô "Điều dưỡng khoa" của
     bản trước. Bản giấy ghi người tư vấn là nhân viên chăm sóc khách hàng (người bệnh ngoại trú khám lần đầu) hoặc điều dưỡng
-    nội trú (người bệnh nội trú nhập viện lần đầu): đặt vai trò xác nhận cuối ở *Sửa thông tin mẫu*, ví dụ một vai trò tự tạo
-    "Người tư vấn" gán thêm cho các nhân viên này (quyết định 40);
+    nội trú (người bệnh nội trú nhập viện lần đầu): chọn vai trò xác nhận cuối ở *Sửa thông tin mẫu* là Điều dưỡng hoặc
+    Tiếp đón rồi gán thêm vai trò đó cho các nhân viên này (ô chọn không có vai trò tự tạo);
   - "Hướng dẫn thực hiện phiếu (Instructions for completing the form)" in cuối phiếu, chữ nhỏ nghiêng (`footnote`);
   - 3 trang như bản giấy.
   - Khác bản giấy: mã QR (mã đáp ứng nhanh, tải ứng dụng) chưa in, vì định nghĩa mẫu chưa hỗ trợ hình ảnh; câu "Chân thành

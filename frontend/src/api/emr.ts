@@ -27,8 +27,11 @@ export interface EmrFormItem {
   departmentName: string
   completedAtUtc: string
   encounterNo: string | null
+  /** Phiếu đã gửi: chỗ file đang nằm trên HIS. Phiếu khác: nơi lưu đang chọn của mẫu. `null` khi chưa có nơi lưu. */
   documentTypeName: string | null
   folderName: string | null
+  /** Thư mục đó nằm ở cây bệnh án nội trú. */
+  folderInpatient: boolean | null
   state: EmrFormState
   /** Lý do chưa gửi được, lỗi lần gửi gần nhất. */
   note: string | null
@@ -87,11 +90,15 @@ export interface EmrFolder {
   name: string
   groupName: string | null
   parentId: string | null
+  /** Nằm ở cây bệnh án nội trú; `false` là cây ngoại trú. */
+  inpatient: boolean
 }
 
 export interface EmrCatalog {
   documentTypes: EmrDocumentType[]
   folders: EmrFolder[]
+  /** Vì sao chưa có cây nội trú; `null` khi đã đọc được. */
+  inpatientProblem: string | null
 }
 
 export interface EmrPlace {
@@ -100,6 +107,7 @@ export interface EmrPlace {
   documentTypeName: string
   folderId: string
   folderName: string
+  folderInpatient: boolean
   updatedAtUtc: string
 }
 
@@ -108,6 +116,8 @@ export interface EmrTemplatePlace {
   templateCode: string
   templateName: string
   isActive: boolean
+  /** Mẫu chỉ được nằm ở cây nội trú (`true`), chỉ ở cây ngoại trú (`false`), hay chọn được cả hai (`null`). */
+  inpatient: boolean | null
   place: EmrPlace | null
 }
 

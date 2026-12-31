@@ -15,6 +15,7 @@ import { assessmentDetailPath } from '../assessments/assessmentAccess'
 import { formPath } from '../consents/formPaths'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { EmrTargetBanner } from './EmrTargetBanner'
+import { branchName } from './folderTree'
 import { HisAccountLinkStatus } from './HisAccountLinkStatus'
 import { SendToHisModal } from './SendToHisModal'
 
@@ -43,6 +44,16 @@ const canSend = (item: EmrFormItem) => item.state === 'Ready' || item.state === 
 const rowKeyOf = (item: { kind: EmrFormKind; formId: string }) => `${item.kind}:${item.formId}`
 
 const small = { fontSize: 12 }
+
+/**
+ * Chọn nhanh khoảng ngày: khoa có khi làm bệnh án nội trú vào hôm sau, nên hay phải mở lại phiếu của những ngày trước. Nút nằm trên trang vì
+ * bảng lịch rộng hơn màn hình điện thoại.
+ */
+const quickDates: [label: string, days: number][] = [
+  ['Hôm nay', 1],
+  ['Hôm qua và hôm nay', 2],
+  ['7 ngày qua', 7],
+]
 
 function StateCell({ item, onOpenPdf }: { item: EmrFormItem; onOpenPdf: () => void }) {
   const earlier = item.earlierVersionSent && (
@@ -169,7 +180,7 @@ export function EmrFilingPage() {
       render: (_, item) =>
         item.documentTypeName ? (
           <Flex vertical>
-            <Typography.Text>{item.folderName}</Typography.Text>
+            <Typography.Text>{`${branchName(item.folderInpatient === true)} › ${item.folderName}`}</Typography.Text>
             <Typography.Text type="secondary" style={small}>
               {item.documentTypeName}
             </Typography.Text>
@@ -189,7 +200,8 @@ export function EmrFilingPage() {
             type="primary"
             icon={<CloudUploadOutlined />}
             disabled={!ready || !data?.account.linked || chosen.length === 0}
-            onClick={() => setSending(chosen)}
+            // Phiếu ngoại trú gửi trước: HIS lỗi riêng ở phần bệnh án nội trú làm dừng lượt gửi thì các phiếu này đã lên rồi.
+            onClick={() => setSending([...chosen].sort((a, b) => Number(a.folderInpatient) - Number(b.folderInpatient)))}
           >
             {chosen.length > 0 ? `Gửi ${chosen.length} phiếu lên HIS` : 'Gửi lên HIS'}
           </Button>
@@ -198,7 +210,8 @@ export function EmrFilingPage() {
       <Card>
         <Typography.Paragraph type="secondary">
           Phiếu đăng ký khám, giấy cam kết nhập viện và phiếu nhận định ban đầu đã ký xong. Chọn phiếu rồi bấm gửi: PDF đã ký được đính
-          kèm vào bệnh án của đúng lượt tiếp nhận trên HIS, đứng tên bạn. Mỗi phiếu chỉ lên một lần, bấm lại không bị trùng.
+          kèm vào bệnh án của đúng lượt tiếp nhận trên HIS, đứng tên bạn. Mỗi phiếu chỉ lên một lần, bấm lại không bị trùng. Giấy cam kết nhập
+          viện nằm trong bệnh án nội trú nên chỉ gửi được khi khoa đã làm bệnh án trên HIS.
         </Typography.Paragraph>
         {data && !data.target && (
           <Alert type="warning" showIcon title="Máy chủ chưa cấu hình nối HIS để đẩy PDF. Liên hệ phòng CNTT." style={{ marginBottom: 16 }} />
@@ -228,6 +241,17 @@ export function EmrFilingPage() {
               change({ from: from?.format('YYYY-MM-DD'), to: to?.format('YYYY-MM-DD') })
             }}
           />
+          <Flex gap={4} wrap>
+            {quickDates.map(([label, days]) => (
+              <Button
+                key={label}
+                size="small"
+                onClick={() => change({ from: dayjs().subtract(days - 1, 'day').format('YYYY-MM-DD'), to: dayjs().format('YYYY-MM-DD') })}
+              >
+                {label}
+              </Button>
+            ))}
+          </Flex>
           <Select<EmrFormKind>
             allowClear
             placeholder="Loại phiếu (tất cả)"

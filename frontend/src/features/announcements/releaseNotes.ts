@@ -14,6 +14,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 205,
+    icon: '🏥',
+    title: 'Giấy cam kết nhập viện lên HIS nằm trong bệnh án nội trú',
+    items: [
+      'Đẩy lên HIS: giấy cam kết nhập viện vào bệnh án nội trú. HIS chưa có bệnh án thì giấy vẫn ở mục Chưa gửi, khoa làm bệnh án xong thì gửi lại.',
+      'Nơi lưu trên HIS: cây bệnh án chia hai nhánh Ngoại trú, Nội trú. Giấy cam kết nhập viện chỉ chọn được nhánh Nội trú, phiếu đăng ký khám và phiếu nhận định chỉ chọn được nhánh Ngoại trú.',
+      'Danh sách phiếu: bấm Xác nhận mà chưa đến lượt bạn thì hộp nói rõ phiếu đang chờ vai trò nào.',
+    ],
+  },
+  {
     id: 204,
     icon: '🏥',
     title: 'Giấy cam kết nhập viện nội trú theo bản giấy cập nhật',

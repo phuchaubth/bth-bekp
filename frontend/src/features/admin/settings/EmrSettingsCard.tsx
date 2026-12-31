@@ -41,9 +41,9 @@ export function EmrSettingsCard() {
             {data.target ? `Đang nối: ${emrTargetLabels[data.target]}.` : 'Máy chủ chưa cấu hình HIS để đẩy PDF nên chưa bật được.'}
           </Typography.Text>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Khi bật, nhân viên có quyền “Đẩy PDF phiếu đã ký lên HIS” gửi được PDF phiếu đăng ký khám, giấy cam kết nhập viện, phiếu nhận định
-            ban đầu vào bệnh án ngoại trú trên HIS. Trước đó cần chọn nơi lưu cho từng mẫu ở trang Mẫu phiếu. File đã lên HIS không gỡ được từ
-            phần mềm này.
+            Khi bật, nhân viên có quyền “Đẩy PDF phiếu đã ký lên HIS” gửi được PDF phiếu đăng ký khám, phiếu nhận định ban đầu vào hồ sơ ngoại
+            trú và giấy cam kết nhập viện vào bệnh án nội trú trên HIS. Trước đó cần chọn nơi lưu cho từng mẫu ở trang Mẫu phiếu. File đã lên
+            HIS không gỡ được từ phần mềm này.
           </Typography.Paragraph>
           <Typography.Text type="secondary">
             {data.updatedAtUtc ? `Đổi lần cuối ${formatDateTime(data.updatedAtUtc)}.` : 'Chưa bật lần nào.'} Mọi thay đổi được ghi nhật ký hệ

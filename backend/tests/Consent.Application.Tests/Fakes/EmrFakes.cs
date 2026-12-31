@@ -48,14 +48,20 @@ internal sealed class FakeEmrGateway : IEmrGateway
 {
     public EmrTarget? Target { get; set; } = EmrTarget.Test;
 
+    public string? InpatientProblem { get; set; }
+
     public EmrCatalog Catalog { get; set; } = new(
         true,
         [new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("15", "DEMO2", "Phiếu khác (giả lập)")],
-        [new("43", "Hồ sơ ngoại trú (giả lập)", "PK"), new("44", "Không nhóm (giả lập)", null)]);
+        [
+            new("43", "Hồ sơ ngoại trú (giả lập)", "PK"), new("44", "Không nhóm (giả lập)", null),
+            new("42", "Bệnh án nội trú (giả lập)", "HS", Inpatient: true),
+        ]);
 
     public HisLoginResult Login { get; set; } = new(HisLoginStatus.Success, "701", "Nhân viên mẫu (giả lập)");
 
-    public EmrRecordResult Record { get; set; } = new(EmrRecordStatus.Found, "101", "201");
+    /// <summary>Lượt này đã có bệnh án nội trú: phiếu thuộc hồ sơ ngoại trú không được dùng tới.</summary>
+    public EmrRecordResult Record { get; set; } = new(EmrRecordStatus.Found, "101", "201", InpatientId: "301", InpatientNo: "26.000901");
 
     /// <summary>Đặt để giả lập lỗi khi hỏi HIS đã có bản đính kèm chưa.</summary>
     public EmrCheckResult? CheckOverride { get; set; }
@@ -72,7 +78,7 @@ internal sealed class FakeEmrGateway : IEmrGateway
 
     public List<(string UserName, string Password)> Logins { get; } = [];
 
-    public List<(string EncounterNo, string PatientCode, string DocumentTypeId)> Lookups { get; } = [];
+    public List<(string EncounterNo, string PatientCode, string DocumentTypeId, bool Inpatient)> Lookups { get; } = [];
 
     public List<string> Checks { get; } = [];
 
@@ -92,10 +98,10 @@ internal sealed class FakeEmrGateway : IEmrGateway
     }
 
     public Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken)
+        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
     {
         OnFindRecord?.Invoke();
-        Lookups.Add((encounterNo, patientCode, documentTypeId));
+        Lookups.Add((encounterNo, patientCode, documentTypeId, inpatient));
         return Task.FromResult(Record);
     }
 
