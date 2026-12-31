@@ -20,4 +20,9 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Kiểm tra công cụ dotnet-ef cùng phiên bản với các gói EF Core. -->
+    <EmbeddedResource Include="..\..\Directory.Packages.props" LogicalName="Build.Directory.Packages.props" />
+    <EmbeddedResource Include="..\..\dotnet-tools.json" LogicalName="Build.dotnet-tools.json" />
+  </ItemGroup>
 </Project>
