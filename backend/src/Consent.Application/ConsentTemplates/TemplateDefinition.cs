@@ -58,6 +58,15 @@ public sealed record TemplateDefinition(
     public bool MedicalRecordStyle { get; init; }
 
     /// <summary>
+    /// PDF trình bày như tờ phiếu giấy của quy trình TTNB (quyết định 203, bản giấy QT-KNGT/BM03 lần 08): logo bên trái và mã tài liệu
+    /// bên phải, tên phiếu trên dòng riêng bên dưới, không có quốc hiệu; các ô lựa chọn thẳng cột, chỗ trống kẻ chấm tới lề phải, dòng
+    /// phụ in nghiêng. Nội dung khai dài thì dòng in khít lại để phần <see cref="TemplateSection.NewPage"/> vẫn bắt đầu đúng trang như
+    /// bản giấy. Dùng cùng <see cref="DocumentControl"/> có mã số, không dùng <see cref="TemplateDocumentControl.TitleInHead"/> hay
+    /// <see cref="MedicalRecordStyle"/>. Màn hình nhập liệu không đổi.
+    /// </summary>
+    public bool PaperFormStyle { get; init; }
+
+    /// <summary>
     /// Ghi chú in cuối phiếu, sau khối chữ ký, chữ nhỏ nghiêng, có đường kẻ phía trên, như phần "Hướng dẫn thực hiện phiếu" của
     /// bản giấy QĐ-VHTT-BM02 (quyết định 43); "\n" là xuống dòng. Màn hình nhập liệu không hiện.
     /// </summary>
@@ -241,7 +250,8 @@ public sealed record TemplateBlock
     /// thành một hàng của bảng kẻ ô (câu hỏi, rồi mỗi lựa chọn một ô), các câu <c>row</c> liền nhau cùng một bảng, như bảng
     /// "Có/Không" của bản giấy BM10 (quyết định 43); màn hình nhập liệu in các lựa chọn trên một dòng. <c>start</c> (đoạn văn
     /// tiêu đề, <see cref="Heading"/>): PDF in đậm, canh trái, giữ chữ thường như bản giấy QT-KNGT/BM03 lần 08 (quyết định
-    /// 104), thay cho kiểu mặc định canh giữa, chữ hoa.
+    /// 104), thay cho kiểu mặc định canh giữa, chữ hoa. <c>note</c> (đoạn văn): PDF in thành ghi chú chữ nhỏ, nghiêng, dưới một đường
+    /// kẻ, như dòng "(*): Phần bắt buộc khai thông tin" (quyết định 203).
     /// </summary>
     public string? Layout { get; init; }
 
@@ -249,6 +259,7 @@ public sealed record TemplateBlock
     public const string LayoutOrdered = "ordered";
     public const string LayoutRow = "row";
     public const string LayoutStart = "start";
+    public const string LayoutNote = "note";
 
     /// <summary>
     /// Danh sách cố định: PDF in trong khung nền xám, <see cref="Label"/> là tiêu đề khung (canh giữa, đậm nghiêng), các mục
@@ -312,7 +323,20 @@ public sealed record TemplateBlock
 /// <summary>Lựa chọn; <see cref="Score"/> có giá trị khi là câu hỏi tính điểm.</summary>
 /// <param name="Min">Khi câu hỏi có <see cref="TemplateBlock.ValueFrom"/>: giá trị nguồn ≥ Min (bỏ trống: không giới hạn dưới).</param>
 /// <param name="Max">Khi câu hỏi có <see cref="TemplateBlock.ValueFrom"/>: giá trị nguồn &lt; Max (bỏ trống: không giới hạn trên).</param>
-public sealed record TemplateOption(string Value, string Label, int? Score = null, decimal? Min = null, decimal? Max = null);
+/// <param name="Mark">
+/// Dấu ghi chú của lựa chọn, ví dụ "(**)" (quyết định 203): PDF in chữ nhỏ, cao, màu đỏ sau nhãn. Luôn đi cùng <paramref name="Note"/>;
+/// nhãn không kèm dấu nên file Excel, "Chép thông tin" và tên lựa chọn trên màn hình không đổi.
+/// </param>
+/// <param name="Note">
+/// Lời giải thích của lựa chọn, ví dụ người bệnh trả những khoản nào. Màn hình ký, kiosk và phiếu hiện ngay dưới lựa chọn; PDF in màu đỏ
+/// ở chỗ ghi chú dưới câu hỏi, sau các đoạn <see cref="TemplateBlock.LayoutNote"/> đứng liền câu hỏi.
+/// </param>
+public sealed record TemplateOption(
+    string Value, string Label, int? Score = null, decimal? Min = null, decimal? Max = null, string? Mark = null, string? Note = null)
+{
+    public const int MaxMarkLength = 10;
+    public const int MaxNoteLength = 1000;
+}
 
 public sealed record TemplateColumn(
     string Key, string Label, bool Required = false, int? MaxLength = null, string? Pattern = null, string? PatternMessage = null);

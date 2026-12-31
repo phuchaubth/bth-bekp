@@ -251,6 +251,20 @@ tiếp nhận thì phải được duyệt giờ ký. Người bệnh nằm theo
 Máy có bật đẩy PDF lên HIS thì chọn nơi lưu cho cả mẫu `40-BV2`. PDF nằm ở cây **ngoại trú** của lượt tiếp nhận, như phiếu đăng ký khám;
 phần mềm chưa ghi vào bệnh án nội trú. Không có migration, không đổi biến môi trường.
 
+**Hai mẫu theo bản giấy mới (quyết định 203, 204).** Cài gói trước, vì bản cũ không biết các tùy chọn mới (`paperFormStyle`, `mark`, `note`)
+và bỏ mất chúng khi lưu. Sau đó:
+
+1. `QT-KNGT-BM03`: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên bản mới → Soạn định nghĩa (JSON)*, dán đè nội dung file `QT-KNGT-BM03.json` của
+   bản mới → **Lưu phiên bản nháp** → *Xem trước* cả hai ngôn ngữ → **Phát hành**. Cấu hình ký đã sửa trên phiên bản cũ (nếu có) cần sửa lại.
+2. `40-BV2`: máy đã cài bản có quyết định 202 thì đang giữ nội dung giấy cũ (còn mục chọn hình thức khám).
+   - Mẫu **đã phát hành**: làm như bước 1 với file `40-BV2.json`. Mẫu này chỉ có một bản song ngữ.
+   - Mẫu **còn nháp**: mở bản nháp, dán đè nội dung file `40-BV2.json` → **Lưu phiên bản nháp**, rồi làm phần *Đưa Giấy cam kết nhập viện
+     nội trú vào dùng* ở trên: chọn Khoa Cấp cứu trước, phát hành sau.
+   - Máy chưa từng cài bản đó: mẫu được tạo sẵn theo giấy mới, chỉ làm phần *Đưa Giấy cam kết nhập viện nội trú vào dùng*.
+3. Máy kiosk đang mở: đóng trang rồi mở lại để nhận phiên bản mới.
+
+Phiếu đã lập giữ phiên bản cũ, vẫn ký và in được theo phiên bản đó. Không có migration, không đổi biến môi trường.
+
 ### 5.5. API thông tin người bệnh (tùy chọn, quyết định 22)
 
 Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL của bệnh viện (HIS) theo mã người bệnh hoặc CCCD. Phần mềm phiếu đồng thuận **chỉ gọi API này**, không giữ chuỗi kết nối CSDL bệnh viện. Không cài thì phần mềm vẫn chạy bình thường (nhập tay/quét CCCD).

@@ -1,11 +1,12 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Card, Checkbox, DatePicker, Flex, Form, Input, Radio, Segmented, Tag, Typography, type FormInstance } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { FormData, ScoreResult } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock, type TemplateDefinition, type TemplateOption } from '../../api/consentTemplates'
 import { Bilingual } from './Bilingual'
 import { ChoiceField } from './ChoiceField'
+import { OptionNote } from './OptionNote'
 import { evaluate, levelIndex, textWarning } from './templateLogic'
 import { fieldInputMode } from './fieldKeyboard'
 
@@ -145,8 +146,10 @@ export function DynamicForm({
               if (when && !(visible.has(when.field) && when.in?.includes(String(values?.[when.field])))) {
                 return null
               }
+              // Ghi chú dưới câu hỏi (quyết định 203): chữ nhỏ, nghiêng như bản giấy.
+              const noteStyle = block.layout === 'note' ? { fontSize: '0.875em', fontStyle: 'italic' } : undefined
               return (
-                <Typography.Paragraph key={key} style={{ textAlign: 'justify' }} strong={block.heading}>
+                <Typography.Paragraph key={key} style={{ textAlign: 'justify', ...noteStyle }} strong={block.heading}>
                   <Bilingual text={block.text} />
                 </Typography.Paragraph>
               )
@@ -203,8 +206,9 @@ export function DynamicForm({
   )
 }
 
-/** Lựa chọn trên một dòng: `inline`, và `row` (PDF in thành hàng của bảng kẻ ô). */
-const onOneLine = (block: TemplateBlock) => block.layout === 'inline' || block.layout === 'row'
+/** Lựa chọn trên một dòng: `inline`, và `row` (PDF in thành hàng của bảng kẻ ô); lựa chọn có lời giải thích thì xếp dọc. */
+const onOneLine = (block: TemplateBlock) =>
+  (block.layout === 'inline' || block.layout === 'row') && !block.options?.some((option) => option.note)
 
 function Field({
   block,
@@ -220,6 +224,8 @@ function Field({
   warning?: string | null
   derivedFrom?: string
 }) {
+  const id = useId()
+  const noteId = (option: TemplateOption, index: number) => (option.note ? `${id}-${index}` : undefined)
   const common = {
     name: block.key!,
     label: block.type === 'confirm' ? undefined : <Bilingual text={block.label} />,
@@ -270,9 +276,10 @@ function Field({
         >
           <Radio.Group disabled={derivedFrom || block.signerChoice ? true : undefined}>
             <Flex vertical={!onOneLine(block)} wrap gap={onOneLine(block) ? 16 : 4}>
-              {block.options?.map((option) => (
-                <Radio key={option.value} value={option.value}>
+              {block.options?.map((option, i) => (
+                <Radio key={option.value} value={option.value} aria-describedby={noteId(option, i)}>
                   {optionLabel(option)}
+                  {option.note && <OptionNote id={noteId(option, i)!} text={option.note} />}
                 </Radio>
               ))}
             </Flex>
@@ -284,9 +291,10 @@ function Field({
         <Form.Item {...common}>
           <Checkbox.Group>
             <Flex vertical={!onOneLine(block)} wrap gap={onOneLine(block) ? 16 : 4}>
-              {block.options?.map((option) => (
-                <Checkbox key={option.value} value={option.value}>
+              {block.options?.map((option, i) => (
+                <Checkbox key={option.value} value={option.value} aria-describedby={noteId(option, i)}>
                   <Bilingual text={option.label} />
+                  {option.note && <OptionNote id={noteId(option, i)!} text={option.note} />}
                 </Checkbox>
               ))}
             </Flex>

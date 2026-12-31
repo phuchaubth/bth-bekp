@@ -37,7 +37,6 @@ describe('Chép thông tin giấy cam kết nhập viện nội trú (quyết đ
         submittedInsuranceCard: 'no',
         submittedReferral: 'yes',
         submittedOther: 'Phim chụp',
-        examType: 'insurance',
       },
       scores: {},
       patient: {
@@ -89,7 +88,6 @@ describe('Chép thông tin giấy cam kết nhập viện nội trú (quyết đ
           'Trình độ văn hóa: 12/12',
           'Chỗ ở hiện nay: Số 5, Đường Thử Nghiệm, Phường Giả Lập, Tỉnh Mẫu',
           'Giấy tờ khác nộp khi nhập viện: Phim chụp',
-          'Hình thức khám: Khám Bảo hiểm y tế',
         ],
       ],
     ])

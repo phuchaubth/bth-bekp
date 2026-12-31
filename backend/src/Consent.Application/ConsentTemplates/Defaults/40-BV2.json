@@ -251,61 +251,7 @@
       ]
     },
     {
-      "title": "II. Tư vấn (Counseling)",
-      "blocks": [
-        {
-          "type": "paragraph",
-          "heading": true,
-          "text": "1. Lựa chọn hình thức khám bệnh (Selection of Examination Type)",
-          "layout": "start"
-        },
-        {
-          "type": "choice",
-          "key": "examType",
-          "label": "Tôi xác nhận đã được tư vấn các loại hình khám chữa bệnh và chế độ thanh toán chi phí tại Bệnh viện Truyền máu Huyết học. Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ:\n(I hereby confirm that I have been consulted on the types of medical examination and treatment services, as well as the payment policies at the Blood Transfusion Hematology Hospital (BTH). I have clearly understood the information and choose to receive medical care under the following scheme)",
-          "required": true,
-          "options": [
-            { "value": "insurance", "label": "Khám Bảo hiểm y tế/ Health Insurance examination" },
-            {
-              "value": "onDemandInsurance",
-              "label": "Khám theo yêu cầu (có sử dụng thẻ BHYT)/ On-demand examination (with Health Insurance card)"
-            },
-            {
-              "value": "onDemandNoInsurance",
-              "label": "Khám theo yêu cầu (không có thẻ BHYT)/ On-demand examination (without Health Insurance card)"
-            }
-          ],
-          "signerChoice": true
-        },
-        {
-          "type": "paragraph",
-          "heading": true,
-          "text": "2. Cổng thông tin chính thức của bệnh viện (Counseling on official hospital information channels)",
-          "layout": "start"
-        },
-        {
-          "type": "paragraph",
-          "text": "Bệnh viện Truyền máu Huyết học hiện đang triển khai các cổng thông tin chính thức phục vụ Người bệnh/Thân nhân:\n(The Blood Transfusion Hematology Hospital (BTH) currently operates the following official information portals for patients and their relatives:)"
-        },
-        {
-          "type": "list",
-          "items": [
-            "Đường dây nóng tiếp nhận thông tin/ Hotline for receiving information/feedback",
-            "Kênh cung cấp thông tin và đăng ký khám chữa bệnh/ Information and medical appointment registration channel"
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "Tôi đã được nhân viên y tế tư vấn trực tiếp về các cổng thông tin trên và đã nhận Tờ rơi hướng dẫn chi tiết để liên hệ khi cần thiết. (I have been directly consulted by healthcare staff regarding the above portals and have received the detailed instruction leaflet for reference when needed.)"
-        },
-        {
-          "type": "paragraph",
-          "text": "Tôi, người ký tên dưới đây, xin cam kết toàn bộ thông tin tôi cung cấp trong phiếu này là đúng sự thật, đồng thời xác nhận đã được tư vấn đầy đủ và tự nguyện lựa chọn hình thức khám chữa bệnh nêu trên. (I, the undersigned, hereby certify that all information provided by me in this form is true and accurate, and I confirm that I have been fully consulted and have voluntarily chosen the aforementioned medical examination and treatment option.)"
-        }
-      ]
-    },
-    {
-      "title": "III. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
+      "title": "II. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
       "signer": "hospital",
       "blocks": [
         {
@@ -336,6 +282,30 @@
             "Tôi đã dành đủ thời gian để người bệnh/thân nhân đặt các câu hỏi liên quan đến mẫu đơn và nội dung của mẫu đơn hoặc bất kỳ mối quan tâm nào khác và nhân viên đã trả lời các câu hỏi/mối quan tâm đó.\n(I have allowed sufficient time for the patient/guardian to ask questions about the form or any other concerns, and I have answered them satisfactorily.)",
             "Tôi tin rằng người bệnh/thân nhân hiểu những điều đã giải thích.\n(I believe that the patient/guardian understands what I have explained.)"
           ]
+        }
+      ]
+    },
+    {
+      "title": "III. Giới thiệu cổng thông tin chính thức của bệnh viện (Counseling)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Bệnh viện Truyền máu Huyết học hiện đang triển khai các cổng thông tin chính thức phục vụ Người bệnh/Thân nhân:\n(The Blood Transfusion Hematology Hospital (BTH) currently operates the following official information portals for patients and their relatives:)"
+        },
+        {
+          "type": "list",
+          "items": [
+            "Đường dây nóng tiếp nhận thông tin/ Hotline for receiving information/feedback",
+            "Kênh cung cấp thông tin và đăng ký khám chữa bệnh/ Information and medical appointment registration channel"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi đã được nhân viên y tế tư vấn trực tiếp về các cổng thông tin trên và đã nhận Tờ rơi hướng dẫn chi tiết để liên hệ khi cần thiết. (I have been directly consulted by healthcare staff regarding the above portals and have received the detailed instruction leaflet for reference when needed.)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi, người ký tên dưới đây, xin cam kết toàn bộ thông tin tôi cung cấp trong phiếu này là đúng sự thật, đồng thời xác nhận đã được tư vấn đầy đủ và tự nguyện lựa chọn hình thức khám chữa bệnh nêu trên. (I, the undersigned, hereby certify that all information provided by me in this form is true and accurate, and I confirm that I have been fully consulted and have voluntarily chosen the aforementioned medical examination and treatment option.)"
         }
       ]
     },

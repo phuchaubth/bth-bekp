@@ -37,6 +37,27 @@ body {
   color: inherit;
 }
 
+/* Lời giải thích dưới một lựa chọn (quyết định 203): chữ nhỏ, không đậm, cùng màu với lựa chọn. */
+.option-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.875em;
+  font-weight: 400;
+}
+
+/* Phiếu chỉ xem, câu người ký chọn khi ký: antd in chữ ô bị khóa rất nhạt, còn lựa chọn có lời giải thích thì vẫn phải đọc được. */
+.ant-radio-group:has(.option-note) .ant-radio-wrapper-disabled .ant-radio-label,
+.ant-checkbox-group:has(.option-note) .ant-checkbox-wrapper-disabled .ant-checkbox-label {
+  color: rgba(0, 0, 0, 0.82);
+}
+
+/* Ô tròn, ô vuông đứng ngang tên lựa chọn, không tụt xuống giữa lời giải thích. */
+.ant-radio-wrapper:has(.option-note) .ant-radio,
+.ant-checkbox-wrapper:has(.option-note) .ant-checkbox {
+  align-self: flex-start;
+  margin-top: 0.2em;
+}
+
 /* Lời xác nhận của người ký ("Tôi đã nghe, hiểu và đồng ý"): đỏ, chữ đậm nghiêng (giống PDF). */
 .signer-statement,
 .signer-statement textarea {

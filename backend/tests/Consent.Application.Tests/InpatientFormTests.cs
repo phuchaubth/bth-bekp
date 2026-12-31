@@ -60,11 +60,8 @@ public sealed class InpatientFormTests
     {
         Assert.True((await s.Signing.StartSigningAsync(formId, Ct)).IsSuccess);
         var staffLogsInAgain = s.UseSigningToken();
-        // Mẫu không hỏi đồng ý hay không đồng ý (chữ ký là lời cam kết ở phần IV); hình thức khám ở phần II do người ký chọn.
-        var signed = await s.Signing.SignAsPatientAsync(
-            formId,
-            new(null, SignaturePng, "Tôi đã nghe, hiểu và đồng ý", new Dictionary<string, string> { ["examType"] = "insurance" }),
-            Ct);
+        // Mẫu không hỏi đồng ý hay không đồng ý (chữ ký là lời cam kết ở phần IV), người bệnh không phải chọn gì khi ký (quyết định 204).
+        var signed = await s.Signing.SignAsPatientAsync(formId, new(null, SignaturePng, "Tôi đã nghe, hiểu và đồng ý"), Ct);
         staffLogsInAgain();
         Assert.True(signed.IsSuccess, signed.Error?.Message);
     }

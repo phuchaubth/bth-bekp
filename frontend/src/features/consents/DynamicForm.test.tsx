@@ -284,3 +284,55 @@ describe('DynamicForm – chọn trong danh sách (quyết định 172)', () => 
     expect(screen.getByRole('status')).toHaveTextContent('Tên khác (giả lập)')
   })
 })
+
+describe('DynamicForm – ghi chú của lựa chọn (quyết định 203)', () => {
+  const noted: TemplateDefinition = {
+    title: 'Phiếu (giả lập)',
+    sections: [
+      {
+        blocks: [
+          {
+            type: 'choice',
+            key: 'scheme',
+            label: 'Chế độ khám',
+            layout: 'inline',
+            options: [
+              { value: 'a', label: 'Khám BHYT', mark: '(**)', note: 'Trả phần cùng chi trả' },
+              { value: 'b', label: 'Khám tự trả' },
+            ],
+          },
+          { type: 'paragraph', text: '(*): Phần bắt buộc khai thông tin', layout: 'note' },
+          {
+            type: 'multiChoice',
+            key: 'papers',
+            label: 'Giấy tờ',
+            options: [{ value: 'c', label: 'Căn cước', mark: '(1)', note: 'Bản sao' }],
+          },
+        ],
+      },
+    ],
+  }
+
+  function Noted({ disabled = false }: { disabled?: boolean }) {
+    const [form] = Form.useForm<FormData>()
+    return <DynamicForm definition={noted} form={form} disabled={disabled} initialValues={{ scheme: 'a' }} />
+  }
+
+  it.each([false, true])('hiện dưới từng lựa chọn, tên lựa chọn vẫn ngắn (chỉ xem: %s)', (disabled) => {
+    render(<Noted disabled={disabled} />)
+
+    const first = screen.getByRole('radio', { name: 'Khám BHYT' })
+    expect(first).toHaveAccessibleDescription('Trả phần cùng chi trả')
+    expect(screen.getByRole('radio', { name: 'Khám tự trả' })).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByRole('checkbox', { name: 'Căn cước' })).toHaveAccessibleDescription('Bản sao')
+    expect(screen.getByText('Trả phần cùng chi trả')).toBeInTheDocument()
+    // Lựa chọn có lời giải thích thì xếp dọc dù mẫu khai "inline".
+    expect(first.closest('.ant-flex')).toHaveClass('ant-flex-vertical')
+  })
+
+  it('đoạn ghi chú dưới câu hỏi chữ nhỏ, nghiêng', () => {
+    render(<Noted />)
+
+    expect(screen.getByText('(*): Phần bắt buộc khai thông tin').closest('.ant-typography')).toHaveStyle({ fontStyle: 'italic' })
+  })
+})

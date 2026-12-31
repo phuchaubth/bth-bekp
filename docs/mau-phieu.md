@@ -18,6 +18,11 @@
   dữ liệu và chữ ký.
 - **Bản giấy mới (quyết định 170, 29/12/2026):** bảng và phần II dưới đây đã theo bản này. Bản tiếng Anh theo
   bản tiếng Anh bệnh viện gửi cùng ngày.
+- **Bản giấy trình Giám đốc bệnh viện (quyết định 203, 31/12/2026):** thêm hai ghi chú chi phí cho hai hình thức khám có thẻ BHYT
+  (xem phần II) và in theo đúng cách trình bày của tờ giấy này (`paperFormStyle`): logo bên trái, mã số, lần ban hành, ngày hiệu lực
+  bên phải, tên phiếu ở dòng riêng bên dưới; các ô lựa chọn thẳng cột, chỗ trống kẻ chấm tới lề phải, dòng phụ in nghiêng. Mỗi bản
+  luôn 2 trang (cả hai bản là 4 trang): trang 1 gồm phần I, mục 1 của phần II và các ghi chú; trang 2 từ mục "2. Cổng thông tin chính
+  thức của bệnh viện" tới chữ ký. Khai dài thì dòng in khít lại để vẫn đúng 2 trang.
 - **Phần I. Đăng ký thông tin** (17 dòng đánh số như bản giấy):
 
 | Dòng | Lấy từ | Bắt buộc (*) |
@@ -38,26 +43,36 @@
 
 - **Phần II. Tư vấn:** 1. Lựa chọn hình thức khám bệnh (một câu xác nhận đã được tư vấn, ba chế độ khám); 2. Cổng thông tin
   chính thức của bệnh viện; lời cam kết.
+- **Ghi chú chi phí (quyết định 203):** *Khám Bảo hiểm y tế* có ghi chú (\*\*), *Khám theo yêu cầu (có sử dụng thẻ BHYT)* có ghi chú
+  (\*\*\*), nói người bệnh phải trả những khoản nào. Màn hình ký, kiosk và trang phiếu hiện ghi chú **ngay dưới lựa chọn**, đọc được trước
+  khi chọn; bản in đặt dấu chữ nhỏ màu đỏ sau tên lựa chọn và in ghi chú màu đỏ ở cuối trang 1 như bản giấy. Trong định nghĩa mẫu, ghi
+  chú nằm ở `mark` và `note` của lựa chọn, nên tên lựa chọn, file Excel và *Chép thông tin* không đổi.
 - **"Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ"** (quyết định 105): **người ký chọn khi ký** (`signerChoice`),
   bắt buộc: *Khám Bảo hiểm y tế*, *Khám theo yêu cầu (có sử dụng thẻ BHYT)* hoặc *Khám theo yêu cầu (không có thẻ
   BHYT)*. Nhân viên không điền câu này; màn hình ký hiện các lựa chọn, người ký
   chọn rồi mới ký được; lựa chọn in lên PDF. Muốn đổi chữ, thêm hoặc xóa lựa chọn: *Mẫu phiếu → QT-KNGT-BM03 → Tạo phiên
-  bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng giá trị `value`), rồi phát hành.
+  bản mới*, sửa `options` của câu `examType` ở cả bản tiếng Việt và bản tiếng Anh (cùng `value`, cùng dấu `mark`), rồi phát hành.
 - **Quyết định 171 (29/12/2026):** bỏ `languageBy` (quyết định 107, 112): phiếu mở ra bằng tiếng Việt, người dùng tự chọn ngôn
   ngữ, PDF luôn in cả hai bản. Dòng 12 để trống thì PDF in địa chỉ thường trú (`printWhenEmpty`). Dòng 9 không phải 12, 15 hay 17 ký tự (quyết định 177) thì
   màn hình cảnh báo, vẫn lưu và ký được (`warnPattern`).
 - **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.
+- **Chỗ sửa so với bản giấy (quyết định 203):** bỏ dấu cách thừa trước dấu hỏi ("khẩn cấp không ?"), thêm dấu cách sau dấu ba chấm ("kỹ
+  thuật…Người bệnh").
+- **Cần bệnh viện xác nhận (quyết định 203):** bản giấy mới chỉ có tiếng Việt, nên lời tiếng Anh của hai ghi chú chi phí là bản dịch của
+  nhóm phát triển.
 
 ## 0b. 40-BV2 – Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú (từ 31/12/2026)
 
-- **Nguồn:** bản Word song ngữ bệnh viện gửi ngày 31/12/2026 cho Khoa Cấp cứu (không đưa vào mã nguồn, kể cả logo). Định nghĩa ở
-  `backend/src/Consent.Application/ConsentTemplates/Defaults/40-BV2.json`. Tiếng Anh in xen dưới tiếng Việt như bản giấy, không có
-  bản tiếng Anh riêng nên màn hình không có nút *Tiếng Việt / English*.
+- **Nguồn:** bản Word song ngữ bệnh viện gửi ngày 31/12/2026 cho Khoa Cấp cứu, rồi bản cập nhật gửi cùng ngày (quyết định 204); không đưa
+  vào mã nguồn, kể cả logo. Định nghĩa ở `backend/src/Consent.Application/ConsentTemplates/Defaults/40-BV2.json`. Tiếng Anh in xen
+  dưới tiếng Việt như bản giấy, không có bản tiếng Anh riêng nên màn hình không có nút *Tiếng Việt / English*.
+- **Bản cập nhật (quyết định 204)** khác bản đầu ở ba chỗ: bỏ mục *Lựa chọn hình thức khám bệnh*; cam kết của cơ sở khám bệnh chuyển lên
+  phần II; phần III chỉ còn giới thiệu cổng thông tin chính thức của bệnh viện.
 - **Thứ tự ký:** người bệnh (hoặc thân nhân) ký trước, ở cuối phần IV; sau đó nhân viên y tế ký ô "Người cung cấp thông tin" ở
-  cuối phần III và chọn lượt tiếp nhận trên HIS, như phiếu đăng ký khám của Khoa Khám bệnh. Người bệnh chỉ ký, không chọn Đồng
-  ý/Từ chối. Vai trò ký phía bệnh viện mặc định là Điều dưỡng, đổi ở *Sửa thông tin mẫu*.
+  cuối phần II và chọn lượt tiếp nhận trên HIS, như phiếu đăng ký khám của Khoa Khám bệnh. Người bệnh chỉ ký: không chọn hình thức
+  khám, không chọn Đồng ý/Từ chối. Vai trò ký phía bệnh viện mặc định là Điều dưỡng, đổi ở *Sửa thông tin mẫu*.
 - **Phần I. Thông tin hành chính** (17 mục đánh số). Mục 1 đến 16 lấy và tự điền như phiếu đăng ký khám ở mục 0: cùng trường, cùng
   danh mục dân tộc, nghề nghiệp, cùng mục bắt buộc. Mục 17 là của riêng mẫu này, không bắt buộc:
 
@@ -66,15 +81,16 @@
 | Bản sao căn cước/hộ chiếu; Thẻ Bảo hiểm y tế; Giấy chuyển viện | Có / Không cho từng loại |
 | Khác | Ghi tên giấy tờ |
 
-- **Phần II. Tư vấn:** hình thức khám bệnh **người bệnh chọn khi ký** (`signerChoice`, bắt buộc, ba lựa chọn như mục 0) và cổng thông
-  tin chính thức của bệnh viện. **Phần III. Cam kết của cơ sở khám bệnh, chữa bệnh** (8 điều, 3 điều xác nhận của người cung cấp thông
-  tin). **Phần IV. Cam kết của người bệnh** (5 điều).
-- **Bản in** thường 4 trang A4 (`medicalRecordStyle`): logo kèm dòng khoa, quốc hiệu hai thứ tiếng, mã "MS: 40/BV2"; tên phần trên dải nền xám.
-  Bản giấy dài 5 trang vì giãn dòng rộng hơn; nội dung in đủ, thứ tự giữ nguyên. Khai nhiều và có khung chữ ký thì có thể sang trang 5,
-  nhất là khi thân nhân ký thay. Số phiếu và lượt tiếp nhận ở chân trang.
-- **Chỗ sửa so với bản Word:** "Indepence" → "Independence"; điều 3 trong 8 điều cam kết của cơ sở khám bệnh (phần III) bị cụt ("trong
+- **Phần II. Cam kết của cơ sở khám bệnh, chữa bệnh** (8 điều, 3 điều xác nhận của người cung cấp thông tin). **Phần III. Giới thiệu cổng
+  thông tin chính thức của bệnh viện.** **Phần IV. Cam kết của người bệnh** (5 điều).
+- **Bản in** 4 trang A4 như bản giấy (`medicalRecordStyle`): logo kèm dòng khoa, quốc hiệu hai thứ tiếng, mã "MS: 40/BV2"; tên phần trên
+  dải nền xám. Dòng in khít hơn bản giấy; khai nhiều, có khung chữ ký, thân nhân ký thay hay ký chung với phiếu khác thì khít thêm để vẫn
+  gọn trong 4 trang. Số phiếu và lượt tiếp nhận ở chân trang.
+- **Chỗ sửa so với bản Word:** "Indepence" → "Independence"; điều 3 trong 8 điều cam kết của cơ sở khám bệnh (phần II) bị cụt ("trong
   khám bệnh,") → "trong khám bệnh, chữa bệnh."; thừa dấu cách ở "minh /Căn cước"; "Bệnh viện truyền máu" → "Bệnh viện Truyền máu"; dấu
-  chấm đặt trong ngoặc của bản tiếng Anh.
+  chấm, dấu hai chấm, dấu ngoặc và dấu nháy của phần tiếng Anh viết cho thống nhất. Không chỗ nào đổi nghĩa.
+- **Cần bệnh viện xem lại (quyết định 204):** câu cuối phần III của bản cập nhật vẫn ghi "đã được tư vấn đầy đủ và tự nguyện lựa chọn hình
+  thức khám chữa bệnh nêu trên" dù mục lựa chọn đã bỏ. Phần mềm in đúng câu này; muốn bỏ thì sửa trong định nghĩa mẫu.
 - **Giả định (quyết định 202), cần bệnh viện xác nhận:** mục Tôn giáo có thêm ô "Không (None)", bản giấy chỉ có Phật giáo, Thiên chúa giáo
   và Khác (mục này bắt buộc nên người không theo đạo cần một ô để chọn, giống phiếu đăng ký khám); các mục bắt buộc giống phiếu đăng ký
   khám dù bản giấy này không có dấu (*); mục 9 để trống thì tự điền số CCCD như phiếu đăng ký khám.

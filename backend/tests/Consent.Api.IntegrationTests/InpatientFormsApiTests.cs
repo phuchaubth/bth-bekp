@@ -124,7 +124,6 @@ public sealed class InpatientFormsApiTests(SqlServerFixture sql) : IAsyncLifetim
         {
             image,
             statement = "Tôi đã nghe, hiểu và đồng ý",
-            choices = new { examType = "insurance" },
         });
         Assert.Equal([id], await ListAsync("inpatient=true&stage=AwaitingHospital", nurse));
         Assert.Empty(await ListAsync("inpatient=false&stage=AwaitingHospital", nurse));

@@ -599,6 +599,54 @@ public sealed class HospitalTemplateTests
             definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Label));
     }
 
+    /// <summary>
+    /// Quyết định 203: bản giấy trình duyệt cho người bệnh biết phần tự trả ở hai chế độ dùng thẻ BHYT, phần cổng thông tin sang trang hai.
+    /// Hai bản cùng dấu ghi chú; tên lựa chọn không kèm dấu.
+    /// </summary>
+    [Fact]
+    public void OutpatientRegistration_FollowsThePaperForm_WithCostNotes()
+    {
+        var definition = Definition("QT-KNGT-BM03");
+
+        foreach (var version in new[] { definition, definition.English! })
+        {
+            Assert.True(version.PaperFormStyle);
+            Assert.False(version.DocumentControl!.TitleInHead);
+            Assert.Equal([false, false, true], version.Sections.Select(s => s.NewPage));
+            Assert.Null(version.Sections[2].Title);
+            Assert.All(version.Sections[2].Blocks, b => Assert.Null(b.Key));
+
+            // Ghi chú "(*)" đứng ngay dưới câu chọn chế độ khám nên in cùng chỗ với hai ghi chú chi phí.
+            var blocks = version.Sections[1].Blocks;
+            Assert.Equal(["(**)", "(***)", null], blocks[1].Options!.Select(o => o.Mark));
+            Assert.DoesNotContain(blocks[1].Options!, o => o.Label.Contains('*', StringComparison.Ordinal));
+            Assert.Equal(TemplateBlock.LayoutNote, blocks[2].Layout);
+            Assert.StartsWith("(*): ", blocks[2].Text, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(
+            [
+                "Người bệnh được thanh toán chi phí BHYT theo mức hưởng trên thẻ BHYT và mức chi trả của BHYT về thuốc, vật tư y tế, dịch vụ "
+                + "kỹ thuật… Người bệnh cần thanh toán phần cùng chi trả BHYT và các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT.",
+                "Người bệnh vẫn được hưởng chế độ BHYT đầy đủ theo mức hưởng trên thẻ BHYT. Bên cạnh đó, người bệnh cần thanh toán phần cùng "
+                + "chi trả BHYT, các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT và phần chênh lệch giữa giá dịch vụ theo yêu cầu và "
+                + "mức thanh toán của Quỹ BHYT.",
+                null,
+            ],
+            definition.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Note));
+        Assert.Equal(
+            [
+                "The Health Insurance Fund pays the patient's costs according to the benefit level on the Health Insurance card and its payment "
+                + "rates for medicines, medical supplies, technical services… The patient pays the Health Insurance co-payment and the costs "
+                + "outside the payment scope of the Health Insurance Fund.",
+                "The patient still receives full Health Insurance benefits according to the benefit level on the Health Insurance card. In "
+                + "addition, the patient pays the Health Insurance co-payment, the costs outside the payment scope of the Health Insurance "
+                + "Fund, and the difference between the on-demand service price and the amount paid by the Health Insurance Fund.",
+                null,
+            ],
+            definition.English!.InputBlocks.Single(b => b.Key == "examType").Options!.Select(o => o.Note));
+    }
+
     /// <summary>Quyết định 171, 177: số không phải 12 (CCCD), 15 (thẻ cũ), 17 ký tự (thẻ mới) chỉ bị cảnh báo trên màn hình, máy chủ vẫn nhận.</summary>
     [Theory]
     [InlineData("001085000001", true)]
@@ -619,7 +667,10 @@ public sealed class HospitalTemplateTests
         Assert.StartsWith("Mã thẻ BHYT có đủ 17 ký tự.", block.WarnMessage, StringComparison.Ordinal);
     }
 
-    /// <summary>Giấy cam kết nhập viện nội trú theo bản giấy mã số 40/BV2 (quyết định 202): 17 mục hành chính, bốn phần, hai chỗ ký.</summary>
+    /// <summary>
+    /// Giấy cam kết nhập viện nội trú theo bản giấy mã số 40/BV2 (quyết định 202, bản cập nhật 31/12/2026 ở quyết định 204): 17 mục hành
+    /// chính, bốn phần, hai chỗ ký; người bệnh chỉ ký, không chọn hình thức khám.
+    /// </summary>
     [Fact]
     public void InpatientAdmission_FollowsThePaperForm()
     {
@@ -650,20 +701,22 @@ public sealed class HospitalTemplateTests
             ],
             definition.PatientLines!.Select(line =>
                 (line[0].Indent ? "- " : string.Empty) + string.Join('+', line.Select(item => item.Patient ?? item.Field ?? item.Label))));
-        // Mọi trường nhập liệu in ở phần I, trừ hình thức khám người bệnh chọn khi ký ở phần II.
+        // Mọi trường nhập liệu in ở phần I; bản cập nhật không còn hỏi hình thức khám bệnh khi ký.
         var printed = definition.PatientLines!.SelectMany(l => l).SelectMany(i => new[] { i.Field, i.Other }).OfType<string>().ToHashSet();
-        Assert.Equal(["examType"], definition.InputBlocks.Where(b => !printed.Contains(b.Key!)).Select(b => b.Key!));
-        Assert.True(definition.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
+        Assert.DoesNotContain(definition.InputBlocks, b => !printed.Contains(b.Key!));
+        Assert.DoesNotContain(definition.InputBlocks, b => b.SignerChoice);
 
-        // Người cung cấp thông tin ký cuối phần III, người bệnh/thân nhân ký cuối phần IV; không hỏi đồng ý hay không đồng ý.
+        // Người cung cấp thông tin ký cuối phần II, người bệnh/thân nhân ký cuối phần IV; không hỏi đồng ý hay không đồng ý.
         Assert.Equal(
             [
-                null, "II. Tư vấn (Counseling)", "III. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
-                "IV. Cam kết của người bệnh (Patient's Commitment)",
+                null, "II. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
+                "III. Giới thiệu cổng thông tin chính thức của bệnh viện (Counseling)", "IV. Cam kết của người bệnh (Patient's Commitment)",
             ],
             definition.Sections.Select(s => s.Title));
-        Assert.Equal([null, null, "hospital", "patient"], definition.Sections.Select(s => s.Signer));
-        Assert.Equal([8, 3], definition.Sections[2].Blocks.Where(b => b.Type == BlockTypes.List).Select(b => b.Items!.Count));
+        Assert.Equal([null, "hospital", null, "patient"], definition.Sections.Select(s => s.Signer));
+        Assert.Equal([8, 3], definition.Sections[1].Blocks.Where(b => b.Type == BlockTypes.List).Select(b => b.Items!.Count));
+        Assert.Equal(
+            [BlockTypes.Paragraph, BlockTypes.List, BlockTypes.Paragraph, BlockTypes.Paragraph], definition.Sections[2].Blocks.Select(b => b.Type));
         Assert.Equal(5, definition.Sections[3].Blocks.Single(b => b.Type == BlockTypes.List).Items!.Count);
         var signatures = definition.Signatures!;
         Assert.Null(signatures.Steps);
@@ -674,7 +727,8 @@ public sealed class HospitalTemplateTests
 
     /// <summary>
     /// Trường trùng với phiếu đăng ký khám bệnh ngoại trú có cùng mã, cùng danh mục, cùng cách tự điền và cùng yêu cầu bắt buộc, nên
-    /// thông tin người bệnh, "Chép thông tin" và kiosk dùng được như nhau. Bốn trường giấy tờ nộp là của riêng mẫu này, không bắt buộc.
+    /// thông tin người bệnh, "Chép thông tin" và kiosk dùng được như nhau. Bốn trường giấy tờ nộp là của riêng mẫu này, không bắt buộc;
+    /// hình thức khám bệnh chỉ có ở phiếu đăng ký khám.
     /// </summary>
     [Fact]
     public void InpatientAdmission_SharesItsFieldsWithTheOutpatientRegistration()
@@ -685,8 +739,8 @@ public sealed class HospitalTemplateTests
         Assert.Equal(
             ["submittedId", "submittedInsuranceCard", "submittedOther", "submittedReferral"],
             inpatient.Keys.Except(outpatient.Keys).Order(StringComparer.Ordinal));
-        Assert.Empty(outpatient.Keys.Except(inpatient.Keys));
-        Assert.All(outpatient.Values, source =>
+        Assert.Equal(["examType"], outpatient.Keys.Except(inpatient.Keys));
+        Assert.All(outpatient.Values.Where(source => source.Key != "examType"), source =>
         {
             var copy = inpatient[source.Key!];
             Assert.Equal(
@@ -700,8 +754,9 @@ public sealed class HospitalTemplateTests
 
         var result = FormDataEvaluator.Evaluate(Definition("40-BV2"), OutpatientRegistration());
         Assert.True(result.IsValid, string.Join("; ", result.Errors.Keys));
+        Assert.Null(result.Data["examType"]);
         Assert.Equal(
-            ["contactPhone", "educationLevel", "ethnicity", "examType", "nationality", "occupation", "permanentAddress", "religion"],
+            ["contactPhone", "educationLevel", "ethnicity", "nationality", "occupation", "permanentAddress", "religion"],
             FormDataEvaluator.Evaluate(Definition("40-BV2"), new JsonObject()).Errors.Keys.Order(StringComparer.Ordinal));
     }
 

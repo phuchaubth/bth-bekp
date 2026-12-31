@@ -80,6 +80,19 @@ public sealed class TemplateDefinitionTests
     [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\",\"box\":true}]}]}", "\"box\" (in trong khung) chỉ dùng cho danh sách")]
     [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"list\",\"items\":[\"A\"],\"heading\":true}]}]}", "\"heading\" (in thành tiêu đề mục) chỉ dùng cho đoạn văn")]
     [InlineData("{\"title\":\"T\",\"documentControl\":{\"code\":\"QT-01\",\"unitInHead\":true},\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"unitInHead\" (tên đơn vị trên logo) chỉ dùng kèm")]
+    [InlineData("{\"title\":\"T\",\"paperFormStyle\":true,\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"paperFormStyle\"")]
+    [InlineData("{\"title\":\"T\",\"paperFormStyle\":true,\"documentControl\":{\"code\":\"01\",\"titleInHead\":true},\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"paperFormStyle\"")]
+    [InlineData("{\"title\":\"T\",\"paperFormStyle\":true,\"medicalRecordStyle\":true,\"documentControl\":{\"code\":\"01\"},\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"paperFormStyle\"")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"list\",\"items\":[\"A\"],\"layout\":\"note\"}]}]}", "\"note\" (ghi chú chữ nhỏ dưới đường kẻ)")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\",\"heading\":true,\"layout\":\"note\"}]}]}", "\"note\" (ghi chú chữ nhỏ dưới đường kẻ)")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\"}]}]}]}", "ghi chú của lựa chọn gồm dấu")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"note\":\"Ghi chú\"}]}]}]}", "ghi chú của lựa chọn gồm dấu")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\",\"note\":\" \"}]}]}]}", "ghi chú của lựa chọn gồm dấu")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*********)\",\"note\":\"Ghi chú\"}]}]}]}", "ghi chú của lựa chọn gồm dấu")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"},{\"value\":\"y\",\"label\":\"Y\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"}]}]}]}", "dấu ghi chú (\"mark\") bị trùng")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"}]},{\"type\":\"choice\",\"key\":\"b\",\"label\":\"B\",\"options\":[{\"value\":\"y\",\"label\":\"Y\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"}]}]}]}", "dấu ghi chú (\"mark\") bị trùng")]
+    [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"layout\":\"row\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"},{\"value\":\"y\",\"label\":\"Y\"}]}]}]}", "lựa chọn có ghi chú (\"note\") không dùng cùng \"layout\": \"row\"")]
+    [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"field\":\"a\"}]],\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"a\",\"label\":\"A\",\"options\":[{\"value\":\"x\",\"label\":\"X\",\"mark\":\"(*)\",\"note\":\"Ghi chú\"}]}]}]}", "có ghi chú ở lựa chọn (\"note\") nên phải in ở thân phiếu")]
     public void InvalidDefinitions_AreRejected_WithVietnameseMessage(string json, string expectedFragment)
     {
         var (definition, errors) = TemplateDefinitionValidator.Parse(json);
@@ -288,7 +301,7 @@ public sealed class TemplateDefinitionTests
                  {
                      "documentControl", "patientLines", "printOptionsOnly", "hospitalFirst", "plainTitles", "numberedPatientLines", "patientHint",
                      "centerDate", "paperHints", "\"indent\":", "\"other\":", "banner", "newPage", "signer", "\"box\":", "heading",
-                     "unitInHead", "footnote", "boldTitles", "medicalRecordStyle",
+                     "unitInHead", "footnote", "boldTitles", "medicalRecordStyle", "paperFormStyle", "\"mark\":", "\"note\":",
                  })
         {
             Assert.DoesNotContain(option, plain, StringComparison.Ordinal);
@@ -355,6 +368,29 @@ public sealed class TemplateDefinitionTests
         Assert.Equal([false, true, false], saved.PatientLines!.Select(line => line[0].IsLabelOnly));
         Assert.Equal("Giấy tờ nộp", saved.PatientLines![1][0].Label);
         Assert.DoesNotContain("labelOnly", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Kiểu tờ phiếu giấy và ghi chú của lựa chọn (quyết định 203) giữ nguyên khi lưu và đọc lại.</summary>
+    [Fact]
+    public void PaperFormOptions_AreKeptWhenSaved()
+    {
+        const string json = """
+            {"title":"T","paperFormStyle":true,"documentControl":{"code":"QT-01"},
+             "sections":[{"blocks":[
+               {"type":"choice","key":"a","label":"A","options":[
+                 {"value":"x","label":"X","mark":"(**)","note":"Người bệnh trả phần chênh lệch"},{"value":"y","label":"Y"}]},
+               {"type":"paragraph","text":"(*): Phần bắt buộc khai","layout":"note"}]}]}
+            """;
+
+        var (definition, errors) = TemplateDefinitionValidator.Parse(json);
+        var saved = TemplateDefinitionValidator.Parse(TemplateJson.Serialize(definition!)).Definition!;
+
+        Assert.Empty(errors);
+        Assert.True(saved.PaperFormStyle);
+        var blocks = saved.Sections[0].Blocks;
+        Assert.Equal(
+            [new TemplateOption("x", "X", Mark: "(**)", Note: "Người bệnh trả phần chênh lệch"), new TemplateOption("y", "Y")], blocks[0].Options!);
+        Assert.Equal(TemplateBlock.LayoutNote, blocks[1].Layout);
     }
 
     [Fact]

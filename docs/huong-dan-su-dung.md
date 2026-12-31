@@ -717,7 +717,7 @@ Khi người bệnh làm lại **cùng mẫu phiếu**, **ở cùng khoa**, tron
 
 - Trên trang phiếu nháp có khung vàng *"Đã điền sẵn theo phiếu … (hoàn tất …): kiểm tra lại trước khi trình ký."* Khung còn đó khi mở lại phiếu hoặc tải lại trang, cho đến khi trình ký. Với bộ phiếu, thanh bộ phiếu cũng ghi phiếu nào được điền sẵn.
 - Hãy kiểm tra lại từng câu trước khi bấm **Trình ký**.
-- Không kế thừa: ý kiến Đồng ý/Không đồng ý, lời xác nhận và chữ ký. Người bệnh vẫn chọn và ký lại.
+- Không kế thừa: ý kiến Đồng ý/Không đồng ý, câu người ký chọn khi ký (hình thức khám chữa bệnh), lời xác nhận và chữ ký. Người bệnh vẫn chọn và ký lại.
 - Phiếu nháp, phiếu đã hủy, phiếu đã thu hồi không được dùng để điền sẵn.
 
 ![Thông báo đã điền sẵn theo phiếu lần trước](huong-dan-su-dung/21-ke-thua-phieu.png)
@@ -832,7 +832,8 @@ trong hồ sơ, chưa có thì lấy số CCCD; số không phải 12 (CCCD), 15
 **Dân tộc** (quyết định 172) chọn sẵn *Kinh*; bấm *Khác* thì chọn trong danh sách, gõ vài chữ để tìm. **Trình độ văn hóa** (quyết định 174) điền sẵn *12/12*, sửa được. **Nghề nghiệp** (quyết định 190) chọn trong danh mục của bệnh viện, gõ vài chữ để tìm, không cần dấu; không chọn sẵn nghề nào. Kiosk cũng vậy. Từ quyết định 170, trình độ văn hóa và nghề nghiệp là mục bắt buộc. Trường có dấu **(\*)** là bắt buộc nhập. Câu
 "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ" do **người ký chọn trên màn hình ký** (Khám Bảo hiểm y tế, Khám theo
 yêu cầu có sử dụng thẻ BHYT, hoặc Khám theo yêu cầu không có thẻ BHYT); khi soạn phiếu câu này ghi "Người ký chọn khi ký" và không chọn được. Chưa chọn thì nút *Xác nhận chữ ký* chưa
-bấm được. Lựa chọn in lên PDF.
+bấm được. Lựa chọn in lên PDF. **Từ quyết định 203:** dưới hai lựa chọn có thẻ BHYT có dòng chữ nhỏ ghi người bệnh phải trả những khoản nào; nhắc người bệnh đọc trước khi chọn. Bản in ghi lại các
+dòng này bằng chữ đỏ ở cuối trang 1 và mỗi bản (tiếng Việt, tiếng Anh) dài 2 trang.
 Thông tin hành chính (họ tên, giới tính, ngày sinh, số căn cước, địa chỉ thường trú) lấy từ hồ sơ: quét QR căn cước khi
 tiếp nhận để điền đúng. Khung trên trang phiếu luôn cho biết bước nào đang chờ, vai trò nào cần xác nhận.
 
@@ -1065,8 +1066,8 @@ Dùng khi người bệnh từ Khoa Cấp cứu vào nội trú (mẫu 40/BV2). 
 
 1. Bấm **Nội trú** → **Giấy cam kết nhập viện nội trú**, bấm **Lập phiếu**. Chọn người bệnh, rồi bấm **Lập phiếu** ở dòng mẫu 40-BV2 (chi tiết ở mục 2.4).
 2. Điền nội dung. Dân tộc, nghề nghiệp, địa chỉ, điện thoại, thẻ BHYT tự điền từ hồ sơ nếu hồ sơ đã có: xem lại, rồi điền các ô có dấu **(\*)** còn trống, thường là **Quốc tịch** và **Tôn giáo**. Ở các ô **Giấy tờ nộp khi nhập viện**, chọn **Có** hoặc **Không** cho từng loại.
-3. Bấm **Trình ký**, đưa máy cho người bệnh hoặc hiện mã QR (mục 2.8). Người bệnh đọc giấy, chọn **hình thức khám bệnh** rồi ký.
-4. Nhân viên bấm **Xác nhận và hoàn tất**, chọn lượt tiếp nhận (mục 2.11), rồi bấm **Ký và hoàn tất**. Chữ ký này in ở ô **Người cung cấp thông tin**.
+3. Bấm **Trình ký**, đưa máy cho người bệnh hoặc hiện mã QR (mục 2.8). Người bệnh đọc giấy rồi ký, không phải chọn gì thêm.
+4. Nhân viên bấm **Xác nhận và hoàn tất**, chọn lượt tiếp nhận (mục 2.11), rồi bấm **Ký và hoàn tất**. Chữ ký này in ở ô **Người cung cấp thông tin**, cuối phần II của giấy.
 
 ![Lập giấy cam kết nhập viện nội trú](huong-dan-su-dung/cam-ket-nhap-vien.png)
 
@@ -1075,7 +1076,7 @@ Dùng khi người bệnh từ Khoa Cấp cứu vào nội trú (mẫu 40/BV2). 
 - **Thân nhân ký thay:** thêm người đại diện vào hồ sơ (mục 2.3), rồi chọn **Người đại diện ký thay** trước khi trình ký.
 - **Không thấy menu Nội trú:** tải lại trang. Vẫn không thấy thì mẫu chưa phát hành hoặc chưa mở cho khoa của bạn, báo người quản lý mẫu phiếu.
 - **Không thấy giấy đã lập:** tìm ở menu **Nội trú**. Lập bằng nút **Lập phiếu** của danh sách phiếu đăng ký khám hay của hồ sơ người bệnh thì giấy vẫn nằm ở menu **Nội trú**, không nằm trong danh sách phiếu đăng ký khám.
-- Bản in thường dài 4 trang A4; khai nhiều và có khung chữ ký thì có thể sang trang 5, nhất là khi thân nhân ký thay. Chép thông tin, hủy, thu hồi, phiếu thay thế, xuất PDF dùng như phiếu đăng ký khám.
+- Bản in dài 4 trang A4. Chép thông tin, hủy, thu hồi, phiếu thay thế, xuất PDF dùng như phiếu đăng ký khám.
 
 ---
 
@@ -1196,7 +1197,7 @@ Nếu ông/bà đã làm các phiếu này gần đây, máy hỏi **Thông tin 
 - **Không thay đổi, giữ như lần trước**: máy dùng lại câu trả lời lần trước (không hiện lại câu trả lời cũ), chỉ hỏi các câu còn lại;
 - **Có thay đổi, trả lời lại**: trả lời lại từ đầu.
 
-Câu Đồng ý/Không đồng ý và chữ ký luôn làm lại.
+Câu Đồng ý/Không đồng ý, câu người ký chọn khi ký (hình thức khám chữa bệnh) và chữ ký luôn làm lại.
 
 <p>
 <img src="huong-dan-su-dung/54-kiosk-xac-nhan-thong-tin.png" alt="Kiosk: xác nhận thông tin" width="250">

@@ -367,6 +367,7 @@ describe('Phiên bản mẫu phiếu (màn hình 12)', () => {
         centerDate: true,
         paperHints: true,
         boldTitles: true,
+        place: 'Tỉnh Giả Lập',
       },
     }
     const { calls } = mockApi({
@@ -394,6 +395,7 @@ describe('Phiên bản mẫu phiếu (màn hình 12)', () => {
       centerDate: true,
       paperHints: true,
       boldTitles: true,
+      place: 'Tỉnh Giả Lập',
     })
   })
 

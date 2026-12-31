@@ -14,6 +14,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 204,
+    icon: '🏥',
+    title: 'Giấy cam kết nhập viện nội trú theo bản giấy cập nhật',
+    items: [
+      'Người bệnh chỉ đọc rồi ký, không còn chọn hình thức khám bệnh; các bước còn lại như cũ.',
+      'Bản in gọn 4 trang, thứ tự các phần theo giấy mới.',
+    ],
+  },
+  {
+    id: 203,
+    icon: '📝',
+    title: 'Phiếu đăng ký khám ngoại trú theo bản giấy mới',
+    items: [
+      'Khi chọn hình thức khám, dưới lựa chọn có thẻ BHYT có dòng ghi người bệnh phải trả những khoản nào.',
+      'Bản in trình bày theo tờ giấy mới, mỗi bản tiếng Việt, tiếng Anh 2 trang.',
+    ],
+  },
+  {
     id: 202,
     icon: '🏥',
     title: 'Khoa Cấp cứu: giấy cam kết nhập viện nội trú',

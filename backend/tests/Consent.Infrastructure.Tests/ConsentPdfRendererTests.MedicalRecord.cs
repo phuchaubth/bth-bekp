@@ -27,7 +27,6 @@ public sealed partial class ConsentPdfRendererTests
         ["submittedId"] = "yes",
         ["submittedInsuranceCard"] = "yes",
         ["submittedReferral"] = "no",
-        ["examType"] = "insurance",
     };
 
     private static ConsentPdfDocument InpatientDocument(JsonObject? data = null, bool isFinal = true)
@@ -66,7 +65,6 @@ public sealed partial class ConsentPdfRendererTests
         data["emergencyRelationship"] = "Em gái ruột của người bệnh";
         data["emergencyPhone"] = "0900000888";
         data["submittedOther"] = "Giấy ra viện, kết quả xét nghiệm của bệnh viện tuyến trước, phim X-quang (giả lập)";
-        data["examType"] = "onDemandInsurance";
         return data;
     }
 
@@ -193,8 +191,8 @@ public sealed partial class ConsentPdfRendererTests
 
         string[] titles =
         [
-            "I. Thông tin hành chính (Administrative Information)", "II. Tư vấn (Counseling)",
-            "III. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)", "IV. Cam kết của người bệnh (Patient's Commitment)",
+            "I. Thông tin hành chính (Administrative Information)", "II. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
+            "III. Giới thiệu cổng thông tin chính thức của bệnh viện (Counseling)", "IV. Cam kết của người bệnh (Patient's Commitment)",
         ];
         Assert.All(titles, title =>
         {
@@ -206,9 +204,7 @@ public sealed partial class ConsentPdfRendererTests
             Assert.Equal(MigraDocConsentPdfRenderer.RecordEnglish, english.Color);
         });
 
-        Assert.Contains("1.\tLựa chọn hình thức khám bệnh (Selection of Examination Type)", lines);
-        Assert.Contains("☒ Khám Bảo hiểm y tế/ Health Insurance examination", lines);
-        Assert.Contains("☐ Khám theo yêu cầu (không có thẻ BHYT)/ On-demand examination (without Health Insurance card)", lines);
+        Assert.DoesNotContain(lines, l => l.Contains("hình thức khám bệnh", StringComparison.Ordinal));
         // Đoạn canh đều hai lề không có dấu xuống dòng ở giữa (dòng trước dấu đó sẽ bị kéo giãn ra hết bề ngang).
         Assert.All(
             paragraphs.Where(p => p.Format.Alignment == Mdom.ParagraphAlignment.Justify),
@@ -220,12 +216,23 @@ public sealed partial class ConsentPdfRendererTests
         // Cả hai đoạn đi cùng ô ký phía sau; thẳng cột với nhau.
         Assert.True(paragraphs[statement].Format.KeepWithNext);
         Assert.True(paragraphs[statement + 1].Format.KeepWithNext);
-        Assert.Equal(paragraphs[statement].Format.LeftIndent.Point, paragraphs[statement + 1].Format.LeftIndent.Point);
+        var textColumn = paragraphs[statement].Format.LeftIndent.Point;
+        Assert.Equal(textColumn, paragraphs[statement + 1].Format.LeftIndent.Point);
+        Assert.True(textColumn > 0);
+
+        // Phần III không có mục đánh số thì chữ thụt vào thẳng cột chữ, gạch đầu dòng thụt thêm một cột; lời mở đầu phần IV ở lề trái
+        // (bản cập nhật 31/12/2026, quyết định 204).
+        double Indent(string start) => paragraphs[lines.FindIndex(l => l.StartsWith(start, StringComparison.Ordinal))].Format.LeftIndent.Point;
+        Assert.Equal(textColumn, Indent("Sau khi cung cấp các thông tin nêu trên"));
+        Assert.Equal(textColumn, Indent("Bệnh viện Truyền máu Huyết học hiện đang triển khai"));
+        Assert.Equal(textColumn, Indent("Tôi đã được nhân viên y tế tư vấn trực tiếp"));
+        Assert.Equal(textColumn * 2, Indent("–\tĐường dây nóng tiếp nhận thông tin"), precision: 3);
+        Assert.Equal(0, Indent("Bằng việc ký vào mẫu đơn này"));
     }
 
     /// <summary>
-    /// Phiếu thường gọn trong bốn trang (hai tờ in hai mặt), kể cả khi khai nhiều; khai nhiều và có khung chữ ký thì có thể sang trang
-    /// năm, nhất là khi thân nhân ký thay. Người cung cấp thông tin ký ngay dưới phần III, người bệnh ký ngay dưới phần IV.
+    /// Phiếu gọn trong bốn trang như bản giấy (hai tờ in hai mặt), kể cả khi khai nhiều, có khung chữ ký, thân nhân ký thay. Người cung cấp
+    /// thông tin ký ngay dưới phần II, người bệnh ký ngay dưới phần IV.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -239,14 +246,10 @@ public sealed partial class ConsentPdfRendererTests
         var text = SectionText(MigraDocConsentPdfRenderer.Build(signed).Sections[0]);
 
         Assert.Equal(4, PageCount(bytes));
-        Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(signed with { SignatureFrame = TestFrame() })));
-        Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(signed with { Representative = Spouse })));
-        Assert.InRange(
-            PageCount(new MigraDocConsentPdfRenderer().Render(signed with { SignatureFrame = TestFrame(), Representative = Spouse })), 4, 5);
         var order = new[]
         {
-            "III. Cam kết của cơ sở", "Người cung cấp thông tin (Information provider)", "Điều dưỡng giả lập",
-            "IV. Cam kết của người bệnh", "Người bệnh/thân nhân (Patient/Representative)", "Phạm Thị Dung (giả lập)",
+            "II. Cam kết của cơ sở", "Người cung cấp thông tin (Information provider)", "Điều dưỡng giả lập",
+            "III. Giới thiệu cổng thông tin", "IV. Cam kết của người bệnh", "Người bệnh/thân nhân (Patient/Representative)", "Phạm Thị Dung (giả lập)",
         }.Select(part => text.IndexOf(part, StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, order);
         Assert.Equal(order.Order(), order);
@@ -261,6 +264,52 @@ public sealed partial class ConsentPdfRendererTests
             File.WriteAllBytes(
                 Path.Combine(output, "40-BV2-blank.pdf"), new MigraDocConsentPdfRenderer().Render(InpatientDocument([], isFinal: false)));
         }
+    }
+
+    /// <summary>Bốn trang như bản giấy, hai tờ in hai mặt, trong mọi cách ký, có hay chưa có logo, khai ít hay nhiều.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void InpatientForm_FitsOnFourPages_HoweverItIsSigned(bool longAnswers, bool signedTogether)
+    {
+        var signed = CrowdedInpatientForm(longAnswers, signedTogether);
+
+        foreach (var form in new[] { signed, signed with { Logo = null } })
+        {
+            Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(form with { SignatureFrame = null })));
+            Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(form)));
+            Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(form with { SignatureFrame = null, Representative = Spouse })));
+            Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(form with { Representative = Spouse })));
+        }
+    }
+
+    /// <summary>Phiếu thường in ở mức giãn dòng thưa nhất; chỉ phiếu quá bốn trang mới khít lại.</summary>
+    [Fact]
+    public void InpatientForm_TightensTheLines_OnlyToStayOnFourPages()
+    {
+        var usual = MigraDocConsentPdfRenderer.LayOutMedicalRecord(SignedInpatientForm());
+        var crowded = MigraDocConsentPdfRenderer.LayOutMedicalRecord(CrowdedInpatientForm(longAnswers: true, signedTogether: true));
+
+        Assert.Equal((4, 1.15), (usual.Renderer.PageCount, usual.LineSpacing));
+        Assert.Equal(4, crowded.Renderer.PageCount);
+        Assert.InRange(crowded.LineSpacing, 1.0, 1.1);
+    }
+
+    /// <summary>Phiếu có logo, khung chữ ký; ký chung thì thêm dòng ghi các phiếu ký cùng lần.</summary>
+    private static ConsentPdfDocument CrowdedInpatientForm(bool longAnswers, bool signedTogether)
+    {
+        var signed = SignedInpatientForm(longAnswers ? LongInpatientData() : null);
+        return signed with
+        {
+            Logo = LogoImage.Read(TestPng.Rgba(800, 280, (x, y) => (x / 40 + y / 40) % 2 == 0, whiteBackground: true)),
+            SignatureFrame = TestFrame(),
+            PatientSignature = signed.PatientSignature! with
+            {
+                SignedTogether = signedTogether ? "Ký chung một lần cho 2 phiếu: PDT-2026-000201, PDT-2026-000202" : null,
+            },
+        };
     }
 
     /// <summary>Chỉ mẫu khai "medicalRecordStyle" in kiểu này: in mẫu nhập viện trước không đổi bản in của mẫu khác sau đó.</summary>

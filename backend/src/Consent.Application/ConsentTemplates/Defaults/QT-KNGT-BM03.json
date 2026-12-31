@@ -1,11 +1,11 @@
 {
   "title": "Phiếu đăng ký khám bệnh ngoại trú",
   "hideDepartment": true,
+  "paperFormStyle": true,
   "documentControl": {
     "code": "QT-KNGT/BM03",
     "issueNo": "08",
     "effectiveDate": "",
-    "titleInHead": true,
     "codeLabel": "Mã số",
     "issueNoLabel": "Lần ban hành",
     "effectiveDateLabel": "Ngày hiệu lực"
@@ -16,7 +16,7 @@
     [
       {
         "patient": "fullName",
-        "label": "Họ và tên (*)"
+        "label": "Họ và Tên (*)"
       }
     ],
     [
@@ -104,7 +104,7 @@
     [
       {
         "field": "familyName",
-        "label": "Họ và tên người nhà"
+        "label": "Họ và Tên người nhà"
       }
     ],
     [
@@ -127,7 +127,7 @@
     [
       {
         "field": "emergencyName",
-        "label": "Họ và tên người liên hệ khẩn cấp",
+        "label": "Họ và Tên người liên hệ khẩn cấp",
         "indent": true
       }
     ],
@@ -530,11 +530,15 @@
           "options": [
             {
               "value": "insurance",
-              "label": "Khám Bảo hiểm y tế"
+              "label": "Khám Bảo hiểm y tế",
+              "mark": "(**)",
+              "note": "Người bệnh được thanh toán chi phí BHYT theo mức hưởng trên thẻ BHYT và mức chi trả của BHYT về thuốc, vật tư y tế, dịch vụ kỹ thuật… Người bệnh cần thanh toán phần cùng chi trả BHYT và các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT."
             },
             {
               "value": "onDemandInsurance",
-              "label": "Khám theo yêu cầu (có sử dụng thẻ BHYT)"
+              "label": "Khám theo yêu cầu (có sử dụng thẻ BHYT)",
+              "mark": "(***)",
+              "note": "Người bệnh vẫn được hưởng chế độ BHYT đầy đủ theo mức hưởng trên thẻ BHYT. Bên cạnh đó, người bệnh cần thanh toán phần cùng chi trả BHYT, các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT và phần chênh lệch giữa giá dịch vụ theo yêu cầu và mức thanh toán của Quỹ BHYT."
             },
             {
               "value": "onDemandNoInsurance",
@@ -545,8 +549,14 @@
         },
         {
           "type": "paragraph",
-          "text": "(*): Phần bắt buộc khai thông tin"
-        },
+          "text": "(*): Phần bắt buộc khai thông tin",
+          "layout": "note"
+        }
+      ]
+    },
+    {
+      "newPage": true,
+      "blocks": [
         {
           "type": "paragraph",
           "heading": true,
@@ -580,7 +590,7 @@
     "representative": "Người khai (ký tên, ghi rõ họ tên)",
     "patientHint": "Nếu không phải người bệnh, ghi rõ quan hệ với người bệnh",
     "hospital": "Nhân viên tiếp nhận",
-    "hospitalHint": "!(đã đối chiếu thông tin trên giấy tờ tùy thân)",
+    "hospitalHint": "(đã đối chiếu thông tin trên giấy tờ tùy thân)",
     "decision": "none",
     "hospitalFirst": true,
     "plainTitles": true,
@@ -591,11 +601,11 @@
     "title": "Outpatient Medical Examination Registration Form",
     "language": "en",
     "hideDepartment": true,
+    "paperFormStyle": true,
     "documentControl": {
       "code": "QT-KNGT/BM03",
       "issueNo": "08",
       "effectiveDate": "",
-      "titleInHead": true,
       "codeLabel": "Code",
       "issueNoLabel": "Issue No.",
       "effectiveDateLabel": "Effective date"
@@ -1120,11 +1130,15 @@
             "options": [
               {
                 "value": "insurance",
-                "label": "Health Insurance examination"
+                "label": "Health Insurance examination",
+                "mark": "(**)",
+                "note": "The Health Insurance Fund pays the patient's costs according to the benefit level on the Health Insurance card and its payment rates for medicines, medical supplies, technical services… The patient pays the Health Insurance co-payment and the costs outside the payment scope of the Health Insurance Fund."
               },
               {
                 "value": "onDemandInsurance",
-                "label": "On-demand examination (with Health Insurance card)"
+                "label": "On-demand examination (with Health Insurance card)",
+                "mark": "(***)",
+                "note": "The patient still receives full Health Insurance benefits according to the benefit level on the Health Insurance card. In addition, the patient pays the Health Insurance co-payment, the costs outside the payment scope of the Health Insurance Fund, and the difference between the on-demand service price and the amount paid by the Health Insurance Fund."
               },
               {
                 "value": "onDemandNoInsurance",
@@ -1135,8 +1149,14 @@
           },
           {
             "type": "paragraph",
-            "text": "(*): Required field"
-          },
+            "text": "(*): Required field",
+            "layout": "note"
+          }
+        ]
+      },
+      {
+        "newPage": true,
+        "blocks": [
           {
             "type": "paragraph",
             "heading": true,
@@ -1170,7 +1190,7 @@
       "representative": "Declarant (signature, full name)",
       "patientHint": "If not the patient, state relationship to the patient",
       "hospital": "Receiving Staff",
-      "hospitalHint": "!(verified against identification documents)",
+      "hospitalHint": "(verified against identification documents)",
       "decision": "none",
       "hospitalFirst": true,
       "plainTitles": true,

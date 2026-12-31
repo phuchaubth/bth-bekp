@@ -179,6 +179,59 @@ public sealed partial class KioskServiceTests
         Assert.Contains(previous, audit.Details, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Quyết định 203: câu người ký chọn khi ký (hình thức khám, có lời giải thích chi phí) không lấy theo lần trước. Bấm "Không thay đổi"
+    /// thì kiosk vẫn hỏi câu này, các câu khác giữ như cũ.
+    /// </summary>
+    [Fact]
+    public async Task SignerChoice_IsAskedAgain_WhenThePatientChangesNothing()
+    {
+        var ct = CancellationToken.None;
+        var s = ConsentScenario.Create();
+        var template = s.AddHospitalTemplate("QT-KNGT-BM03");
+        Assert.True((await s.Ctx.CreateKioskSettingsService().UpdateAsync(new([template.Id]), ct)).IsSuccess);
+        var account = s.Ctx.AddUser("kiosk.kkb", SystemRoles.Kiosk, departmentId: s.Kkb.Id);
+        s.Ctx.SetInheritanceDays(30);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var previous = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), ct)).Value;
+        var data = new JsonObject
+        {
+            ["ethnicity"] = "Kinh",
+            ["nationality"] = "vietnam",
+            ["religion"] = "none",
+            ["educationLevel"] = "12/12",
+            ["occupation"] = "Nhân viên văn phòng",
+            ["permanentAddress"] = "Số 9 Đường Thử Nghiệm",
+            ["contactPhone"] = "0900000125",
+        };
+        Assert.True((await s.Service.UpdateAsync(previous.Id, new(data, ConsentSignerKind.Patient, null), ct)).IsSuccess);
+        Assert.True((await s.Service.SubmitAsync(previous.Id, ct)).IsSuccess);
+        Assert.True((await s.Signing.StartSigningAsync(previous.Id, ct)).IsSuccess);
+        var staffLogsInAgain = s.UseSigningToken();
+        var insurance = new Dictionary<string, string> { ["examType"] = "insurance" };
+        Assert.True((await s.Signing.SignAsPatientAsync(previous.Id, new(null, SignaturePng, Choices: insurance), ct)).IsSuccess);
+        staffLogsInAgain();
+        Assert.True((await s.Signing.CompleteAsync(previous.Id, new(SignaturePng), ct)).IsSuccess);
+        LogInKiosk(s, account);
+        var kiosk = s.Ctx.CreateKioskService();
+
+        var identity = (await kiosk.IdentifyAsync(ByCode(), ct)).Value;
+        var notChosen = await kiosk.SubmitAsync(
+            new(ByCode(), null, [new(template.Id, [], null)], null, SignaturePng, KeepPrevious: true), ct);
+        var chosen = await kiosk.SubmitAsync(
+            new(ByCode(), null, [new(template.Id, new JsonObject { ["examType"] = "onDemandNoInsurance" }, null)], null, SignaturePng, KeepPrevious: true),
+            ct);
+
+        var keys = Assert.Single(identity.Inherited!).Keys;
+        Assert.Contains("ethnicity", keys);
+        Assert.DoesNotContain("examType", keys);
+        Assert.Equal(["QT-KNGT-BM03.examType"], notChosen.Error!.FieldErrors!.Keys);
+        Assert.True(chosen.IsSuccess, chosen.Error?.Message);
+        var stored = JsonNode.Parse(s.Ctx.Store.ConsentForms.Single(f => f.Id == chosen.Value.Forms[0].Id).DataJson)!;
+        Assert.Equal("onDemandNoInsurance", stored["examType"]!.GetValue<string>());
+        Assert.Equal("Kinh", stored["ethnicity"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task NothingIsOffered_WhenInheritanceIsOff()
     {

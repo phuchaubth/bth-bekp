@@ -22,6 +22,10 @@ export interface TemplateOption {
   /** Khi câu hỏi có `valueFrom`: giá trị nguồn ≥ min và < max (bỏ trống: không giới hạn). */
   min?: number
   max?: number
+  /** Dấu ghi chú trên PDF, ví dụ "(**)"; đi cùng `note` (quyết định 203). */
+  mark?: string
+  /** Lời giải thích của lựa chọn: màn hình hiện ngay dưới lựa chọn, PDF in ở chỗ ghi chú dưới câu hỏi. */
+  note?: string
 }
 
 export interface TemplateColumn {
@@ -72,9 +76,10 @@ export interface TemplateBlock {
   defaultValue?: string
   /**
    * `inline`: các lựa chọn trên một dòng; `ordered`: danh sách đánh số; `row` (câu hỏi chọn một, 2–4 lựa chọn): PDF in thành
-   * một hàng của bảng kẻ ô (bảng Có/Không của bản giấy BM10), màn hình hiện lựa chọn trên một dòng.
+   * một hàng của bảng kẻ ô (bảng Có/Không của bản giấy BM10), màn hình hiện lựa chọn trên một dòng; `note` (đoạn văn): ghi chú chữ nhỏ
+   * dưới câu hỏi, ví dụ "(*): Phần bắt buộc khai thông tin" (quyết định 203).
    */
-  layout?: 'inline' | 'ordered' | 'row'
+  layout?: 'inline' | 'ordered' | 'row' | 'note'
   /** Danh sách cố định in trong khung, `label` là tiêu đề khung (khung lưu ý của bản giấy QĐ-VHTT-BM02; PDF nền xám). */
   box?: boolean
   /** Đoạn văn: tiêu đề mục (PDF in đậm, canh giữa, chữ hoa; màn hình in đậm), ví dụ "A - Nguy cơ té ngã (Fall risk)". */
@@ -142,6 +147,8 @@ export interface TemplateDefinition {
   patientTitle?: string
   /** PDF trình bày như tờ song ngữ trong hồ sơ bệnh án (quyết định 202, bản giấy 40/BV2); màn hình nhập liệu không đổi. */
   medicalRecordStyle?: boolean
+  /** PDF trình bày như tờ phiếu giấy của quy trình TTNB (quyết định 203, bản giấy QT-KNGT/BM03); màn hình nhập liệu không đổi. */
+  paperFormStyle?: boolean
   /** Ngôn ngữ của định nghĩa: bỏ trống/`vi` tiếng Việt, `en` tiếng Anh (quyết định 104). */
   language?: FormLanguage
   /**
@@ -272,6 +279,8 @@ export interface TemplateSignatures {
   paperHints?: boolean
   /** PDF in tên ô ký đậm, giữ chữ thường như đã ghi (bản giấy QĐ-VHTT-BM02, BM10). */
   boldTitles?: boolean
+  /** Địa danh của dòng ngày tháng trên PDF, thay địa danh trong cài đặt bệnh viện (QT-KNGT/BM03). */
+  place?: string
 }
 
 export interface TemplateStatement {

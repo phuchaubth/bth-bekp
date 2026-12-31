@@ -522,8 +522,8 @@ public sealed partial class ConsentPdfRendererTests
         // Quyết định 112 chỉ đổi màn hình: PDF in lựa chọn quốc tịch nguyên chữ của từng bản như mẫu.
         var vietnameseLines = SectionText(vietnameseSection).Split('\n');
         var vietnameseNationality = vietnameseLines.Single(l => l.Contains("Quốc tịch", StringComparison.Ordinal));
-        Assert.Contains("☒ Việt Nam", vietnameseNationality, StringComparison.Ordinal);
-        Assert.Contains("☐ Khác, ghi rõ", vietnameseNationality, StringComparison.Ordinal);
+        Assert.Contains("☒\u00A0Việt Nam", vietnameseNationality, StringComparison.Ordinal);
+        Assert.Contains("☐\u00A0Khác, ghi rõ", vietnameseNationality, StringComparison.Ordinal);
         Assert.DoesNotContain("Other", vietnameseNationality, StringComparison.Ordinal);
         // Quyết định 170: ba chế độ khám và dòng ghi chú (*) như bản giấy mới.
         Assert.Contains(vietnameseLines, l => l.Contains("☒ Khám Bảo hiểm y tế", StringComparison.Ordinal));
@@ -531,8 +531,8 @@ public sealed partial class ConsentPdfRendererTests
         Assert.Contains(vietnameseLines, l => l.Contains("☐ Khám theo yêu cầu (không có thẻ BHYT)", StringComparison.Ordinal));
         Assert.Contains("(*): Phần bắt buộc khai thông tin", vietnameseLines);
         var englishNationality = englishSection.Split('\n').Single(l => l.Contains("Nationality", StringComparison.Ordinal));
-        Assert.Contains("☐ Vietnam", englishNationality, StringComparison.Ordinal);
-        Assert.Contains("☒ Other, specify: Nhật Bản (giả lập)", englishNationality, StringComparison.Ordinal);
+        Assert.Contains("☐\u00A0Vietnam", englishNationality, StringComparison.Ordinal);
+        Assert.Contains("☒\u00A0Other, specify: Nhật Bản (giả lập)", englishNationality, StringComparison.Ordinal);
         Assert.DoesNotContain("Việt Nam", englishNationality, StringComparison.Ordinal);
 
         var bytes = new MigraDocConsentPdfRenderer().Render(document);

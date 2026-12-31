@@ -29,7 +29,7 @@ public sealed class TemplateLanguageTests
                         ? b with { Options = [.. b.Options!.Select(o => o.Value == "none" ? o with { Value = "noReligion" } : o)] }
                         : b)],
                 },
-                english.Sections[1],
+                .. english.Sections.Skip(1),
             ],
         });
 
@@ -49,11 +49,55 @@ public sealed class TemplateLanguageTests
                 {
                     Blocks = [.. english.Sections[0].Blocks.Select(b => b.Key == "educationLevel" ? b with { Required = false } : b)],
                 },
-                english.Sections[1],
+                .. english.Sections.Skip(1),
             ],
         });
 
         Assert.Contains(TemplateDefinitionValidator.Validate(definition), e => e.Contains("educationLevel", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Quyết định 203: định nghĩa dán vào còn sót một phần tử <c>null</c> ở bản tiếng Việt thì chỉ ra chỗ sai, không lỗi máy chủ.
+    /// </summary>
+    [Theory]
+    [InlineData("$.sections[1].blocks[1].options", "mỗi lựa chọn phải có giá trị và nhãn")]
+    [InlineData("$.sections[1].blocks", "kiểu khối không hợp lệ")]
+    [InlineData("$.sections", "thiếu danh sách khối")]
+    [InlineData("$.patientLines", "có 1 hoặc 2 mục")]
+    [InlineData("$.signatures.steps", "bước")]
+    public void NullElement_IsReported(string list, string expected)
+    {
+        var json = JsonNode.Parse(SampleConsentTemplates.Get("QT-KNGT-BM03").ContentJson)!;
+        json["signatures"]!["steps"] ??= new JsonArray();
+        var names = list.Split('.').Skip(1).SelectMany(part => part.Split('[', ']').Where(name => name.Length > 0));
+        var node = names.Aggregate(json, (at, name) => int.TryParse(name, out var index) ? at[index]! : at[name]!);
+        ((JsonArray)node).Add(null);
+
+        var (definition, errors) = TemplateDefinitionValidator.Parse(json.ToJsonString());
+
+        Assert.Null(definition);
+        Assert.Contains(errors, e => e.Contains(expected, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Quyết định 203: dấu ghi chú của lựa chọn phải giống nhau ở hai bản, lời ghi chú thì dịch.</summary>
+    [Fact]
+    public void EnglishVersion_WithDifferentNoteMark_IsRejected()
+    {
+        var definition = WithEnglish(english => english with
+        {
+            Sections =
+            [
+                .. english.Sections.Select(s => s with
+                {
+                    Blocks = [.. s.Blocks.Select(b => b.Key == "examType"
+                        ? b with { Options = [.. b.Options!.Select(o => o.Value == "insurance" ? o with { Mark = "(1)" } : o)] }
+                        : b)],
+                }),
+            ],
+        });
+
+        Assert.Contains(TemplateDefinitionValidator.Validate(definition), e => e.Contains("examType", StringComparison.Ordinal));
+        Assert.Empty(TemplateDefinitionValidator.Validate(Bm03()));
     }
 
     [Fact]

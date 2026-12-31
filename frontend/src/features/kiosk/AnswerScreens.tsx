@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ConfigProvider, Form, Modal } from 'antd'
-import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import type { ConsentDecision, FingerPosition } from '../../api/consentForms'
 import { inLanguage, languageFromAnswer, type FormLanguage, type TemplateBlock } from '../../api/consentTemplates'
 import { ApiError } from '../../api/http'
@@ -14,6 +14,7 @@ import {
 } from '../../api/kiosk'
 import { Bilingual } from '../consents/Bilingual'
 import { DynamicForm, FormLanguagePicker } from '../consents/DynamicForm'
+import { OptionNote } from '../consents/OptionNote'
 import { choiceTexts, matchesChoice, textWarning, withCurrentChoice } from '../consents/templateLogic'
 import { fieldInputMode, fieldKeyboard } from '../consents/fieldKeyboard'
 import { fingerprintFieldError } from '../fingerprint/fingerprintErrors'
@@ -51,6 +52,12 @@ const CUSTOM_STATEMENT = '__custom__'
 /** Chọn đáp án xong thì chờ khoảng này (ms) rồi tự sang câu sau: đủ để thấy dấu ✓ đã chọn. */
 export const AUTO_NEXT_MS = 400
 
+/** Dòng trên các lựa chọn có lời giải thích (quyết định 203), theo ngôn ngữ đang xem. */
+const optionCount: Record<FormLanguage, (count: number) => string> = {
+  vi: (count) => `Có ${count} lựa chọn, ông/bà xem hết rồi hãy chọn.`,
+  en: (count) => `There are ${count} options. Please read them all before choosing.`,
+}
+
 /** Nội dung phiếu (chỉ xem) với câu trả lời hiện có; trường lấy từ hồ sơ ghi "Đã có trong hồ sơ". */
 export function FormPreview({
   template,
@@ -84,7 +91,8 @@ export function FormPreview({
         </button>
       }
     >
-      <ConfigProvider theme={{ token: { fontSize: 20 } }}>
+      {/* Khóa nhưng phải dễ đọc, như màn hình ký. */}
+      <ConfigProvider theme={{ token: { fontSize: 20, colorTextDisabled: 'rgba(0, 0, 0, 0.82)' } }}>
         <DynamicForm
           definition={template.definition}
           form={form}
@@ -155,6 +163,20 @@ function typedNumber(text: string, symbols: string[], maxLength: number): string
 }
 
 /**
+ * Thông báo nằm dưới nội dung: kiosk cầm ngang, hay câu có lựa chọn kèm lời giải thích dài, phải cuộn mới thấy, nên cuộn tới khi có thông
+ * báo mới.
+ */
+function useErrorInView(error: string | null) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error && box.current && typeof box.current.scrollIntoView === 'function') {
+      box.current.scrollIntoView({ block: 'nearest' })
+    }
+  }, [error])
+  return box
+}
+
+/**
  * Một câu hỏi mỗi màn hình: chọn bằng nút lớn, chữ nhập bằng bàn phím màn hình; điện thoại, máy tính bảng thì gõ bằng bàn phím
  * của máy, phím Tiếp của máy sang câu sau (quyết định 128).
  */
@@ -187,8 +209,10 @@ export function QuestionScreen({
   onBack: () => void
 }) {
   const device = useDeviceKeyboard()
+  const id = useId()
   const question = questions[index]
   const [error, setError] = useState<string | null>(null)
+  const errorBox = useErrorInView(error)
   const [preview, setPreview] = useState(false)
   const key = questionKey(question)
   // Màn hình được dựng lại cho mỗi câu (key theo câu hỏi), nên nháp ngày lấy từ câu trả lời đã có ngay khi mở câu.
@@ -245,6 +269,8 @@ export function QuestionScreen({
         closeDeviceKeyboard()
       }
       setError(problem)
+      // Dòng báo còn đó mà đã cuộn đi chỗ khác thì bấm lần nữa cũng cuộn về (useErrorInView chỉ cuộn khi câu báo đổi).
+      errorBox.current?.scrollIntoView?.({ block: 'nearest' })
       return
     }
     if (answer !== saved) {
@@ -348,15 +374,18 @@ export function QuestionScreen({
     if (block.type === 'choice' || block.type === 'multiChoice') {
       const multiple = block.type === 'multiChoice'
       const selected = multiple ? (Array.isArray(value) ? (value as string[]) : []) : value
-      const long = (block.options ?? []).some((option) => option.label.length > 28)
-      body = (
+      // Lựa chọn có lời giải thích (quyết định 203, ví dụ người bệnh trả những khoản nào): mỗi lựa chọn một hàng, lời giải thích trong nút.
+      const noted = (block.options ?? []).some((option) => option.note)
+      const long = noted || (block.options ?? []).some((option) => option.label.length > 28)
+      const choices = (
         <div
-          className={`kiosk-choices${long ? ' single' : ''}`}
+          className={`kiosk-choices${long ? ' single' : ''}${noted ? ' noted' : ''}`}
           role={multiple ? 'group' : 'radiogroup'}
           aria-label={block.label ?? block.key}
         >
-          {(block.options ?? []).map((option) => {
+          {(block.options ?? []).map((option, i) => {
             const isOn = multiple ? (selected as string[]).includes(option.value) : selected === option.value
+            const noteId = option.note ? `${id}-${i}` : undefined
             return (
               <button
                 key={option.value}
@@ -364,6 +393,7 @@ export function QuestionScreen({
                 role={multiple ? undefined : 'radio'}
                 aria-checked={multiple ? undefined : isOn}
                 aria-pressed={multiple ? isOn : undefined}
+                aria-describedby={noteId}
                 className="kiosk-choice"
                 onClick={() => {
                   set(
@@ -380,10 +410,20 @@ export function QuestionScreen({
               >
                 {isOn ? '✓ ' : ''}
                 <Bilingual text={option.label} />
+                {noteId && <OptionNote id={noteId} text={option.note!} />}
               </button>
             )
           })}
         </div>
+      )
+      // Kiosk trên điện thoại không đủ chỗ cho mọi lựa chọn kèm lời giải thích: nói trước có mấy lựa chọn để người bệnh cuộn xem hết.
+      body = noted ? (
+        <>
+          <p className="kiosk-hint kiosk-option-count">{optionCount[language](block.options!.length)}</p>
+          {choices}
+        </>
+      ) : (
+        choices
       )
     } else if (block.type === 'confirm') {
       body = (
@@ -605,7 +645,7 @@ export function QuestionScreen({
           </p>
         )}
         {error && !picks && (
-          <div className="kiosk-error" role="alert">
+          <div ref={errorBox} className="kiosk-error" role="alert">
             {error}
           </div>
         )}
@@ -852,14 +892,7 @@ export function SignScreen({
       heading.current?.focus()
     }
   }, [step, stepped])
-  // Thông báo nằm cuối trang: kiosk cầm ngang (máy tính bảng) có thể phải cuộn mới thấy, nên cuộn tới khi có thông báo mới.
-  const errorBox = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const box = errorBox.current
-    if (error && box && typeof box.scrollIntoView === 'function') {
-      box.scrollIntoView({ block: 'nearest' })
-    }
-  }, [error])
+  const errorBox = useErrorInView(error)
   // Bàn phím của máy: lời tự nhập chuẩn hóa (dựng sẵn dấu, bỏ dấu cách thừa) như bàn phím của kiosk.
   const statement = choice === CUSTOM_STATEMENT ? (device ? tidyText(custom) : custom.trim()) : choice
   const count = config.templates.length

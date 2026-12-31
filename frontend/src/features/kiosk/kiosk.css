@@ -651,6 +651,29 @@
   font-weight: 700;
 }
 
+/*
+ * Lựa chọn có lời giải thích (quyết định 203): chữ canh trái cho dễ đọc. Kiosk trên điện thoại hay màn hình ngang thu nhỏ theo
+ * `--k`; hai cỡ chữ đều có mức nhỏ nhất để đoạn giải thích đọc được mà vẫn nhỏ hơn tên lựa chọn.
+ */
+.kiosk-choices.noted .kiosk-choice {
+  font-size: max(16px, calc(var(--k) * 32));
+  text-align: start;
+}
+
+.kiosk-choice .option-note {
+  margin-top: calc(var(--k) * 8);
+  font-size: max(14px, calc(var(--k) * 24));
+}
+
+.kiosk-option-count {
+  font-size: max(14px, calc(var(--k) * 26));
+}
+
+/* Tên câu nhỏ lại để người bệnh thấy đủ các lựa chọn trên kiosk màn hình đứng, không phải cuộn mới biết còn lựa chọn cuối. */
+.kiosk-question:has(+ .kiosk-option-count) {
+  font-size: max(18px, calc(var(--k) * 36));
+}
+
 /* Danh sách dài (dân tộc, quyết định 172): ba cột, cuộn theo trang. */
 .kiosk-choice-list {
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -96,6 +96,71 @@ describe('Kiosk – mẫu có bản tiếng Anh (quyết định 104)', () => {
   })
 })
 
+describe('Kiosk – lời giải thích của lựa chọn (quyết định 203)', () => {
+  const withNote = (source: TemplateDefinition, note: string): TemplateDefinition => ({
+    ...source,
+    sections: source.sections.map((section) => ({
+      blocks: section.blocks.map((block) => ({
+        ...block,
+        options: block.options?.map((option) => (option.value === 'buddhism' ? { ...option, mark: '(**)', note } : option)),
+      })),
+    })),
+  })
+  const noted: KioskTemplate = {
+    ...template,
+    definition: { ...withNote(definition, 'Lời giải thích (giả lập)'), english: withNote(definition.english!, 'Explanation') },
+  }
+
+  it('hiện trong nút chọn, mỗi lựa chọn một hàng; chạm vào lời giải thích cũng là chọn', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    const { container } = render(<Harness onAnswer={onAnswer} kioskTemplate={noted} />)
+
+    expect(screen.getByRole('radio', { name: 'Phật giáo' })).toHaveAccessibleDescription('Lời giải thích (giả lập)')
+    expect(screen.getByRole('radio', { name: 'Không' })).not.toHaveAttribute('aria-describedby')
+    expect(container.querySelector('.kiosk-choices')).toHaveClass('single', 'noted')
+    // Điện thoại làm kiosk không thấy hết các lựa chọn cùng lúc: nói trước có mấy lựa chọn.
+    expect(screen.getByText('Có 2 lựa chọn, ông/bà xem hết rồi hãy chọn.')).toBeInTheDocument()
+    await user.click(screen.getByText(/Lời giải thích/))
+    expect(onAnswer).toHaveBeenCalledWith('t-1', 'religion', 'buddhism')
+
+    await user.click(screen.getByText('English'))
+    expect(screen.getByRole('radio', { name: 'Buddhism' })).toHaveAccessibleDescription('Explanation')
+    expect(screen.getByText('There are 2 options. Please read them all before choosing.')).toBeInTheDocument()
+  })
+
+  it('chưa chọn mà bấm Tiếp tục: báo lỗi và cuộn tới dòng báo, vì lời giải thích dài đẩy dòng này xuống dưới', async () => {
+    // jsdom không có scrollIntoView: gắn tạm để biết màn hình có cuộn.
+    const scroll = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scroll
+    try {
+      const user = userEvent.setup()
+      const onNext = vi.fn()
+      render(<Harness onAnswer={vi.fn()} kioskTemplate={noted} onNext={onNext} />)
+      expect(scroll).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+
+      expect(onNext).not.toHaveBeenCalled()
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+      expect(scroll.mock.contexts).toEqual([screen.getByRole('alert')])
+
+      // Cuộn đi rồi bấm lần nữa: cuộn về dòng báo lần nữa.
+      await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+      expect(scroll).toHaveBeenCalledTimes(2)
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+    }
+  })
+
+  it('câu không có lời giải thích giữ cách xếp cũ', () => {
+    const { container } = render(<Harness onAnswer={vi.fn()} />)
+
+    expect(container.querySelector('.kiosk-choices')?.className).toBe('kiosk-choices')
+    expect(screen.queryByText(/^Có \d+ lựa chọn/)).not.toBeInTheDocument()
+  })
+})
+
 describe('Kiosk – ngôn ngữ theo câu trả lời (quyết định 107)', () => {
   it('mẫu chọn ngôn ngữ theo câu trả lời: chọn giá trị tiếng Anh thì chuyển sang tiếng Anh', async () => {
     const user = userEvent.setup()

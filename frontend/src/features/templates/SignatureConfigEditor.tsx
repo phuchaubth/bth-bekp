@@ -64,8 +64,8 @@ function toValues(signatures: TemplateSignatures | undefined): SignatureValues {
 
 /**
  * Dựng lại khối `signatures`: bỏ ô trống (dùng nhãn mặc định), giữ mã bước cũ, tạo mã cho bước mới. Cách in ô ký trên PDF
- * (`hospitalFirst`, `plainTitles`, `patientHint`, `centerDate`, `paperHints`, `boldTitles`, sửa trong JSON) không có trên biểu
- * mẫu này nên giữ nguyên như trước khi lưu.
+ * (`hospitalFirst`, `plainTitles`, `patientHint`, `centerDate`, `paperHints`, `boldTitles`, `place`, sửa trong JSON) không có trên
+ * biểu mẫu này nên giữ nguyên như trước khi lưu.
  */
 function toSignatures(values: SignatureValues, previous?: TemplateSignatures): TemplateSignatures | undefined {
   const used = new Set(values.steps.map((s) => s.key).filter(Boolean))
@@ -105,6 +105,7 @@ function toSignatures(values: SignatureValues, previous?: TemplateSignatures): T
     centerDate: previous?.centerDate || undefined,
     paperHints: previous?.paperHints || undefined,
     boldTitles: previous?.boldTitles || undefined,
+    place: previous?.place || undefined,
   }
   const entries = Object.entries(signatures).filter(([, v]) => v !== undefined)
   return entries.length > 0 ? (Object.fromEntries(entries) as TemplateSignatures) : undefined

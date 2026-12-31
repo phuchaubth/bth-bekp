@@ -83,6 +83,13 @@ public static partial class TemplateDefinitionValidator
             errors.Add("Kiểu tờ hồ sơ bệnh án (\"medicalRecordStyle\") cần mã số ở \"documentControl\" và không dùng cùng \"titleInHead\".");
         }
 
+        if (definition.PaperFormStyle
+            && (definition.MedicalRecordStyle || definition.DocumentControl is not { TitleInHead: false, Code.Length: > 0 }))
+        {
+            errors.Add(
+                "Kiểu tờ phiếu giấy (\"paperFormStyle\") cần mã số ở \"documentControl\", không dùng cùng \"titleInHead\" hoặc \"medicalRecordStyle\".");
+        }
+
         ValidatePatientLines(definition.PatientLines, declared, errors);
         if (definition.PatientTitle is { } patientTitle
             && (definition.PatientLines is null || patientTitle.Length is 0 or > MaxLabelLength))
@@ -140,9 +147,10 @@ public static partial class TemplateDefinitionValidator
             return;
         }
 
-        var englishErrors = Validate(english);
-        errors.AddRange(englishErrors.Select(e => $"Bản tiếng Anh: {e}"));
-        if (englishErrors.Count == 0)
+        errors.AddRange(Validate(english).Select(e => $"Bản tiếng Anh: {e}"));
+
+        // Bản nào còn lỗi thì báo lỗi đó trước, chưa so hai bản.
+        if (errors.Count == 0)
         {
             errors.AddRange(StructureDifferences(definition, english).Select(e => $"Bản tiếng Anh khác cấu trúc bản tiếng Việt: {e}"));
         }
@@ -196,7 +204,7 @@ public static partial class TemplateDefinitionValidator
         {
             if (StructureKey(vi[i]) != StructureKey(en[i]))
             {
-                yield return $"trường thứ {i + 1} (\"{en[i].Key}\") phải cùng tên, kiểu, bắt buộc, lựa chọn, điều kiện hiển thị như trường \"{vi[i].Key}\".";
+                yield return $"trường thứ {i + 1} (\"{en[i].Key}\") phải cùng tên, kiểu, bắt buộc, lựa chọn (kể cả dấu ghi chú \"mark\"), điều kiện hiển thị như trường \"{vi[i].Key}\".";
             }
         }
 
@@ -232,7 +240,7 @@ public static partial class TemplateDefinitionValidator
         block.Formula,
         string.Join(",", block.Inputs ?? []),
         string.Join(",", block.SumOf ?? []),
-        string.Join(",", (block.Options ?? []).Select(o => $"{o.Value}:{o.Score}:{o.Min}:{o.Max}")),
+        string.Join(",", (block.Options ?? []).Select(o => $"{o.Value}:{o.Score}:{o.Min}:{o.Max}:{o.Mark}")),
         string.Join(",", (block.Columns ?? []).Select(c => c.Key)),
         string.Join(",", (block.Levels ?? []).Select(l => $"{l.Code}:{l.Min}")),
         block.VisibleWhen is { } w ? $"{w.Field}:{string.Join(",", w.In ?? [])}:{w.MinLevel}" : string.Empty);
@@ -258,7 +266,7 @@ public static partial class TemplateDefinitionValidator
     private static void ValidateSectionSigners(TemplateDefinition definition, List<string> errors)
     {
         var known = new HashSet<string>(StringComparer.Ordinal) { TemplateSection.PatientSigner, TemplateSection.HospitalSigner };
-        known.UnionWith(definition.Signatures?.Steps?.Select(step => step.Key).OfType<string>() ?? []);
+        known.UnionWith(definition.Signatures?.Steps?.Select(step => step?.Key).OfType<string>() ?? []);
         var placed = new HashSet<string>(StringComparer.Ordinal);
         for (var s = 0; s < definition.Sections.Count; s++)
         {
@@ -360,6 +368,10 @@ public static partial class TemplateDefinitionValidator
             else if (!fields.Add(key))
             {
                 errors.Add($"{where}: trường \"{key}\" đã in ở dòng khác.");
+            }
+            else if (field.Options?.Any(o => o?.Note is not null) == true)
+            {
+                errors.Add($"{where}: câu hỏi \"{key}\" có ghi chú ở lựa chọn (\"note\") nên phải in ở thân phiếu.");
             }
         }
 
@@ -555,6 +567,11 @@ public static partial class TemplateDefinitionValidator
             errors.Add($"{where}: kiểu trình bày \"start\" chỉ dùng cho đoạn văn tiêu đề (\"heading\").");
         }
 
+        if (block.Layout == TemplateBlock.LayoutNote && (block.Type != BlockTypes.Paragraph || block.Heading))
+        {
+            errors.Add($"{where}: kiểu trình bày \"note\" (ghi chú chữ nhỏ dưới đường kẻ) chỉ dùng cho đoạn văn, không kèm \"heading\".");
+        }
+
         if (block.Layout == TemplateBlock.LayoutRow
             && (block.Type != BlockTypes.Choice || block.PrintOptionsOnly || block.Options is not { Count: >= 2 and <= MaxRowOptions }))
         {
@@ -643,6 +660,7 @@ public static partial class TemplateDefinitionValidator
             case BlockTypes.Choice:
             case BlockTypes.MultiChoice:
                 ValidateOptions(block, where, errors);
+                ValidateOptionNotes(block, where, declared, errors);
                 ValidateValueFrom(block, where, declared, errors);
                 break;
             case BlockTypes.Repeater:
@@ -690,6 +708,37 @@ public static partial class TemplateDefinitionValidator
         if (scored != 0 && (scored != block.Options.Count || block.Type != BlockTypes.Choice))
         {
             errors.Add($"{where}: câu hỏi tính điểm phải là chọn một và có điểm cho mọi lựa chọn.");
+        }
+    }
+
+    /// <summary>Ghi chú của lựa chọn (quyết định 203): dấu và lời ghi chú đi cùng nhau, mỗi dấu dùng cho một lựa chọn trong cả mẫu.</summary>
+    private static void ValidateOptionNotes(
+        TemplateBlock block, string where, Dictionary<string, TemplateBlock> declared, List<string> errors)
+    {
+        var noted = (block.Options ?? []).Where(o => o is not null && (o.Mark is not null || o.Note is not null)).ToList();
+        if (noted.Count == 0)
+        {
+            return;
+        }
+
+        if (block.Layout == TemplateBlock.LayoutRow)
+        {
+            errors.Add($"{where}: lựa chọn có ghi chú (\"note\") không dùng cùng \"layout\": \"row\".");
+        }
+
+        if (noted.Any(o => string.IsNullOrWhiteSpace(o.Mark) || o.Mark.Length > TemplateOption.MaxMarkLength
+                || string.IsNullOrWhiteSpace(o.Note) || o.Note.Length > TemplateOption.MaxNoteLength))
+        {
+            errors.Add(
+                $"{where}: ghi chú của lựa chọn gồm dấu (\"mark\", tối đa {TemplateOption.MaxMarkLength} ký tự) và lời ghi chú (\"note\", tối đa {TemplateOption.MaxNoteLength} ký tự), không để trống mục nào.");
+            return;
+        }
+
+        var others = declared.Values.SelectMany(b => b.Options ?? []).Select(o => o?.Mark).OfType<string>();
+        var marks = noted.Select(o => o.Mark!).ToList();
+        if (marks.Distinct(StringComparer.Ordinal).Count() != marks.Count || marks.Intersect(others, StringComparer.Ordinal).Any())
+        {
+            errors.Add($"{where}: dấu ghi chú (\"mark\") bị trùng, mỗi lựa chọn có ghi chú phải có dấu riêng.");
         }
     }
 

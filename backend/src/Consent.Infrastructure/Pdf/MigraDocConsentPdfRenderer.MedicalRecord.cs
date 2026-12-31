@@ -2,6 +2,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using MigraDoc.Rendering;
 using PdfSharp.Drawing;
 using PdfSharp.Events;
 
@@ -10,7 +11,8 @@ namespace Consent.Infrastructure.Pdf;
 /// <summary>
 /// Kiểu tờ song ngữ trong hồ sơ bệnh án (<c>medicalRecordStyle</c>, quyết định 202), theo bản giấy mã số 40/BV2: lề trang của bản giấy,
 /// đầu phiếu ba cột (logo và khoa, quốc hiệu hai thứ tiếng, mã số), tên phần trên dải nền xám, ô lựa chọn thẳng cột, chỗ trống kẻ chấm
-/// tới lề phải. Các mẫu khác không dùng phần này.
+/// tới lề phải. Cách in dòng thông tin, đoạn văn, tiêu đề dùng chung với kiểu tờ phiếu giấy TTNB (<c>paperFormStyle</c>, file PaperForm);
+/// các mẫu khác không dùng phần này.
 /// </summary>
 internal sealed partial class MigraDocConsentPdfRenderer
 {
@@ -36,8 +38,14 @@ internal sealed partial class MigraDocConsentPdfRenderer
     /// <summary>Cột của ô ký cuối phần: rộng hơn các mẫu khác để tên ô ký hai thứ tiếng nằm trên một dòng như bản giấy.</summary>
     private const double RecordSignerColumnMm = 100;
 
-    /// <summary>Giãn dòng: bản giấy giãn 1,5; ở đây giãn vừa đủ để phiếu gọn trong bốn trang (hai tờ in hai mặt).</summary>
-    private const double RecordLineSpacing = 1.05;
+    /// <summary>
+    /// Các mức giãn dòng, thưa trước, khít sau: bản giấy giãn 1,5; ở đây giãn vừa đủ để phiếu gọn trong <see cref="RecordPages"/> trang. Mức
+    /// cuối là mức của mọi mẫu khác.
+    /// </summary>
+    private static readonly double[] RecordLineSpacings = [1.15, 1.05, 1.0];
+
+    /// <summary>Số trang của bản giấy: hai tờ in hai mặt.</summary>
+    private const int RecordPages = 4;
 
     /// <summary>Cỡ ô đánh dấu, to hơn chữ như ô vuông của bản giấy.</summary>
     private const double RecordBoxSize = 13;
@@ -46,6 +54,38 @@ internal sealed partial class MigraDocConsentPdfRenderer
     internal static readonly Color RecordEnglish = new(0x02, 0x41, 0x82);
 
     private static Color EnglishColor => recordStyle ? RecordEnglish : English;
+
+    /// <summary>
+    /// Dàn trang tờ hồ sơ bệnh án ở mức giãn dòng thưa nhất mà vừa số trang của bản giấy: phiếu khai nhiều, có khung chữ ký, ký chung với
+    /// phiếu khác, hay lập theo phiên bản cũ của mẫu thì chữ khít lại. Không mức nào vừa thì lấy mức ít trang nhất.
+    /// </summary>
+    internal static (PdfDocumentRenderer Renderer, double LineSpacing) LayOutMedicalRecord(ConsentPdfDocument document)
+    {
+        var pages = RecordPages * document.Definition.PrintedVersions(document.Data).Count;
+        var best = LayOut(RecordLineSpacings[0]);
+        foreach (var lineSpacing in RecordLineSpacings.Skip(1))
+        {
+            if (best.Renderer.PageCount <= pages)
+            {
+                break;
+            }
+
+            var tighter = LayOut(lineSpacing);
+            if (tighter.Renderer.PageCount < best.Renderer.PageCount)
+            {
+                best = tighter;
+            }
+        }
+
+        return best;
+
+        (PdfDocumentRenderer Renderer, double LineSpacing) LayOut(double lineSpacing)
+        {
+            var renderer = new PdfDocumentRenderer { Document = Build(document, recordLineSpacing: lineSpacing) };
+            renderer.PrepareRenderPages();
+            return (renderer, lineSpacing);
+        }
+    }
 
     /// <summary>
     /// Đầu phiếu của bản giấy: logo (chưa tải thì tên đơn vị) và dòng khoa bên trái, quốc hiệu tiếng Việt rồi tiếng Anh ở giữa, mã số
@@ -131,8 +171,10 @@ internal sealed partial class MigraDocConsentPdfRenderer
         foreach (var items in lines)
         {
             var line = section.AddParagraph();
-            line.Format.SpaceAfter = Unit.FromPoint(3);
+            line.Format.SpaceAfter = Unit.FromPoint(paperForm?.SpaceAfter ?? 3);
             line.Format.LeftIndent = Unit.FromMillimeter(LineNumberColumnMm);
+            // Bản giấy TTNB in nghiêng các dòng phụ (họ tên, quan hệ, số điện thoại người liên hệ khẩn cấp).
+            line.Format.Font.Italic = paperForm is not null && items[0].Indent;
             if (document.Definition.NumberedPatientLines && !items[0].Indent)
             {
                 AddHangingNumber(line, $"{++number}.");
@@ -177,6 +219,12 @@ internal sealed partial class MigraDocConsentPdfRenderer
     /// </summary>
     private static void AddRecordOptions(Paragraph line, LineOptions options)
     {
+        if (paperForm is not null)
+        {
+            AddPaperFormOptions(line, options);
+            return;
+        }
+
         foreach (var column in RecordOptionColumnsMm)
         {
             line.Format.TabStops.AddTabStop(Unit.FromMillimeter(column));
@@ -260,31 +308,32 @@ internal sealed partial class MigraDocConsentPdfRenderer
         }
         else
         {
-            line.AddFormattedText(value, bold ? TextFormat.Bold : TextFormat.NotBold);
+            line.AddFormattedText(value, (bold ? TextFormat.Bold : TextFormat.NotBold) | TextFormat.NotItalic);
         }
     }
 
-    /// <summary>Bề rộng (mm) của chữ song ngữ cỡ 12 trên trang.</summary>
-    private static double WidthMm(string text)
+    /// <summary>Bề rộng (mm) của chữ song ngữ trên trang.</summary>
+    private static double WidthMm(string text, double size = 12)
     {
         EnsureFontResolver();
         using var measure = XGraphics.CreateMeasureContext(
             new XSize(2000, 2000), XGraphicsUnit.Point, XPageDirection.Downwards, new RenderEvents());
         return XUnit.FromPoint(BilingualText.Split(text).Sum(segment => measure.MeasureString(
             segment.Text,
-            new XFont(EmbeddedFontResolver.FamilyName, 12, segment.IsEnglish ? XFontStyleEx.Italic : XFontStyleEx.Regular)).Width)).Millimeter;
+            new XFont(EmbeddedFontResolver.FamilyName, size, segment.IsEnglish ? XFontStyleEx.Italic : XFontStyleEx.Regular)).Width)).Millimeter;
     }
 
     /// <summary>
     /// In một khối chữ của phần (tiêu đề mục, đoạn văn, danh sách) kiểu bản giấy; khối khác (trường nhập liệu) trả về <c>false</c> để in
-    /// như mọi mẫu. <paramref name="underNumberedHeading"/>: đang ở dưới một tiêu đề mục có số ("1. Lựa chọn …"), nội dung thụt vào
-    /// thẳng chữ của tiêu đề. Đoạn văn dẫn một danh sách đi cùng trang với mục đầu của danh sách.
+    /// như mọi mẫu. <paramref name="inTextColumn"/>: nội dung thụt vào thẳng cột chữ của các mục đánh số, như khi đứng dưới một tiêu đề mục
+    /// có số ("1. Lựa chọn …"). Đoạn văn dẫn một danh sách đi cùng trang với mục đầu của danh sách. Tờ phiếu giấy TTNB: đoạn văn thụt đầu
+    /// dòng, danh sách thụt vào, không thụt cả khối theo tiêu đề mục.
     /// </summary>
-    private static bool AddRecordBlock(Section section, TemplateBlock block, TemplateBlock? next, ref bool underNumberedHeading)
+    private static bool AddRecordBlock(Section section, TemplateBlock block, TemplateBlock? next, ref bool inTextColumn)
     {
         if (block is { Type: BlockTypes.Paragraph, Heading: true, Layout: TemplateBlock.LayoutStart })
         {
-            underNumberedHeading = AddRecordHeading(section, block.Text ?? string.Empty);
+            inTextColumn = AddRecordHeading(section, block.Text ?? string.Empty) && paperForm is null;
             return true;
         }
 
@@ -293,12 +342,23 @@ internal sealed partial class MigraDocConsentPdfRenderer
         {
             case { Type: BlockTypes.Paragraph, Heading: false }:
                 AddRecordText(section, block.Text ?? string.Empty, keepWithNext: next?.Type == BlockTypes.List);
+                if (paperForm is not null)
+                {
+                    ((Paragraph)section.Elements[first]!).Format.FirstLineIndent = Unit.FromMillimeter(PaperFormFirstLineMm);
+                }
+
                 break;
             case { Type: BlockTypes.List, Box: false }:
                 var items = block.Items ?? [];
+                var bullet = paperForm is null ? "–" : "-";
                 for (var i = 0; i < items.Count; i++)
                 {
-                    AddRecordText(section, items[i], marker: block.Layout == TemplateBlock.LayoutOrdered ? $"{i + 1}." : "–");
+                    AddRecordText(section, items[i], marker: block.Layout == TemplateBlock.LayoutOrdered ? $"{i + 1}." : bullet);
+                }
+
+                if (paperForm is not null)
+                {
+                    IndentParagraphs(section, first, PaperFormListIndentMm);
                 }
 
                 break;
@@ -306,9 +366,9 @@ internal sealed partial class MigraDocConsentPdfRenderer
                 return false;
         }
 
-        if (underNumberedHeading)
+        if (inTextColumn)
         {
-            IndentParagraphs(section, first);
+            IndentParagraphs(section, first, LineNumberColumnMm);
         }
 
         return true;
@@ -347,7 +407,7 @@ internal sealed partial class MigraDocConsentPdfRenderer
 
     /// <summary>
     /// Tiêu đề mục trong phần: tiếng Việt đậm như bản giấy, tiếng Anh nghiêng không đậm (bộ chữ nhúng không có kiểu đậm nghiêng). Tiêu
-    /// đề có số ("1. Lựa chọn …") thì số treo ở lề trái và trả về <c>true</c>.
+    /// đề có số ("1. Lựa chọn …") thì số treo ở lề trái và trả về <c>true</c>; không có số thì chữ đứng thẳng cột chữ của các mục đánh số.
     /// </summary>
     private static bool AddRecordHeading(Section section, string text)
     {
@@ -360,19 +420,23 @@ internal sealed partial class MigraDocConsentPdfRenderer
         {
             AddHangingNumber(paragraph, text[..space], TextFormat.Bold);
         }
+        else
+        {
+            paragraph.Format.LeftIndent = Unit.FromMillimeter(LineNumberColumnMm);
+        }
 
         AddBilingual(paragraph, numbered ? text[(space + 1)..] : text, TextFormat.Bold, lightEnglish: true);
         return numbered;
     }
 
-    /// <summary>Thụt các đoạn văn từ phần tử <paramref name="first"/> của trang vào thẳng chữ của tiêu đề mục có số.</summary>
-    private static void IndentParagraphs(Section section, int first)
+    /// <summary>Thụt các đoạn văn từ phần tử <paramref name="first"/> của trang vào thêm <paramref name="widthMm"/>.</summary>
+    private static void IndentParagraphs(Section section, int first, double widthMm)
     {
         for (var i = first; i < section.Elements.Count; i++)
         {
             if (section.Elements[i] is Paragraph paragraph)
             {
-                paragraph.Format.LeftIndent = Unit.FromMillimeter(paragraph.Format.LeftIndent.Millimeter + LineNumberColumnMm);
+                paragraph.Format.LeftIndent = Unit.FromMillimeter(paragraph.Format.LeftIndent.Millimeter + widthMm);
                 if (paragraph.Format.FirstLineIndent.Millimeter < 0)
                 {
                     paragraph.Format.TabStops.AddTabStop(paragraph.Format.LeftIndent);
