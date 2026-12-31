@@ -14,6 +14,7 @@ const outcomeTags: Record<EmrSendOutcome, { label: string; color: string }> = {
   NotReady: { label: 'Chưa đủ điều kiện', color: 'warning' },
   NotFound: { label: 'Không tìm thấy', color: 'default' },
   Failed: { label: 'Lỗi', color: 'error' },
+  Skipped: { label: 'Không gửi', color: 'default' },
 }
 
 /** Kết quả gửi lại được ngay: chưa gửi tới, đang có người gửi hoặc lỗi. Phiếu chờ xác nhận có nút riêng. */
@@ -40,6 +41,9 @@ export function SendToHisModal({ items, maxBatch, onClose }: { items: EmrFormIte
   const remaining = items.filter((item) => canRetry(outcomeOf(item)))
   const asking = items.filter((item) => outcomeOf(item) === 'NeedsConfirmation')
   const sent = items.filter((item) => outcomeOf(item) === 'Sent' || outcomeOf(item) === 'AlreadySent').length
+  // Trạng thái lúc chọn phiếu (quyết định 206).
+  const skipped = items.filter((item) => item.state === 'Skipped').length
+  const sendsItself = items.some((item) => item.state === 'Waiting' || item.state === 'AwaitingLink')
 
   const send = async (targets: EmrFormItem[], allowExisting: boolean) => {
     const next = new Map(results)
@@ -118,8 +122,17 @@ export function SendToHisModal({ items, maxBatch, onClose }: { items: EmrFormIte
       ]}
     >
       <Typography.Paragraph type="secondary">
-        File trên HIS ghi bạn là người tạo. Phần mềm này không gỡ được file đã lên HIS: gửi nhầm thì báo người quản lý HIS gỡ.
+        File trên HIS ghi bạn là người tạo{sendsItself && ', kể cả phiếu đang chờ tự gửi'}. Phần mềm này không gỡ được file đã lên HIS: gửi nhầm
+        thì báo người quản lý HIS gỡ.
       </Typography.Paragraph>
+      {skipped > 0 && !started && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`${skipped} phiếu đã được đánh dấu không gửi. Bấm Gửi thì các phiếu này cũng lên HIS.`}
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       {asking.length > 0 && !sending && (
         <Alert

@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
+using Consent.Application.Emr;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Emr;
 using Consent.Domain.Exports;
 using Consent.Domain.Settings;
 using Consent.Shared;
@@ -27,6 +29,8 @@ public sealed class PdfExportService(
     IDocumentStore documents,
     IUserRepository users,
     IPdfWatermarker watermarker,
+    IEmrGateway gateway,
+    IEmrRepository emr,
     IUnitOfWork unitOfWork,
     IClock clock,
     ICurrentUser currentUser)
@@ -91,7 +95,7 @@ public sealed class PdfExportService(
 
     /// <summary>Phiếu hoàn tất trong khoảng ngày kèm tên file theo quy tắc, hoặc lý do không xuất được.</summary>
     public Task<Result<PdfExportListDto>> ListAsync(PdfExportQuery query, CancellationToken cancellationToken) =>
-        ListAsync(query, exports.ListAsync, cancellationToken);
+        ListAsync(query, EmrFormKind.ConsentForm, exports.ListAsync, cancellationToken);
 
     /// <summary>
     /// Phần chung của mọi loại phiếu xuất được: kiểm tra khoảng ngày, đặt tên file theo quy tắc, giới hạn số phiếu;
@@ -99,6 +103,7 @@ public sealed class PdfExportService(
     /// </summary>
     internal async Task<Result<PdfExportListDto>> ListAsync(
         PdfExportQuery query,
+        EmrFormKind kind,
         Func<PdfExportSearch, CancellationToken, Task<IReadOnlyList<PdfExportRecord>>> read,
         CancellationToken cancellationToken)
     {
@@ -130,7 +135,16 @@ public sealed class PdfExportService(
                 MaxItems + 1),
             cancellationToken).ConfigureAwait(false);
         var canFill = encounters.CanLookUpHis && PdfFileNameRule.UsesPatientCode(rule);
-        var items = records.Take(MaxItems).Select(record => ToItem(record, rule, canFill)).ToList();
+        var shown = records.Take(MaxItems).ToList();
+        // Phiếu đã đẩy lên HIS (quyết định 206) thì không cần xuất ra thư mục để CNTT nhập tay nữa.
+        var onHis = gateway.Target is { } target
+            ? (await emr.ListSubmissionsAsync(target, kind, [.. shown.Select(r => r.FormId)], cancellationToken).ConfigureAwait(false))
+                .Where(s => s.IsOnHis)
+                .ToDictionary(s => (s.FormId, s.SignedAtUtc), s => s.SentAtUtc)
+            : [];
+        var items = shown
+            .Select(r => ToItem(r, rule, canFill) with { SentToHisAtUtc = onHis.GetValueOrDefault((r.FormId, r.CompletedAtUtc)) })
+            .ToList();
         return new PdfExportListDto(rule, from, to, items, records.Count > MaxItems, MaxItems);
     }
 

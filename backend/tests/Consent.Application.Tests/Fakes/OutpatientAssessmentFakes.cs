@@ -1,5 +1,6 @@
 using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
+using Consent.Domain.Emr;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
 
@@ -66,6 +67,8 @@ internal sealed class InMemoryOutpatientAssessmentRepository(InMemoryStore store
             .Where(a => a.CompletedAtUtc >= search.FromUtc && a.CompletedAtUtc < search.ToUtc)
             .Where(a => search.DepartmentId is null || a.DepartmentId == search.DepartmentId)
             .Where(a => search.Exported is null || (a.LastExportedAtUtc >= a.CompletedAtUtc) == search.Exported)
+            .Where(a => search.NotOnHis is not { } target || !store.EmrSubmissions.Exists(s =>
+                s.FormId == a.Id && s.Target == target && s.SignedAtUtc == a.CompletedAtUtc && s.Status == EmrSubmissionStatus.Sent))
             .Take(search.Limit)
             .Select(Record)]);
 

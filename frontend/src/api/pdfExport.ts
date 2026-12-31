@@ -61,6 +61,8 @@ export interface PdfExportItem {
   canFillPatientCode: boolean
   /** Phiếu được mở lại và ký lại sau lần xuất gần nhất (phiếu nhận định): file đã xuất là bản cũ, tính là chưa xuất. */
   exportOutdated: boolean
+  /** Lúc bản đang ký được đẩy lên HIS (quyết định 206): phiếu này không cần tải tay lên HIS nữa; null: chưa lên HIS. */
+  sentToHisAtUtc: string | null
 }
 
 /** Lý do chưa lấy được mã y tế từ HIS cho một phiếu (quyết định 127). */

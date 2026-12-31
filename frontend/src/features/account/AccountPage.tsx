@@ -4,8 +4,9 @@ import { useHisAccountLink } from '../../api/emr'
 import { useFeatures } from '../../api/features'
 import { useSampleContext } from '../../api/sampleRegistrations'
 import { useAuth } from '../../auth/authContext'
-import { isSampleUnitAccount, Permissions } from '../../auth/permissions'
+import { hasAnyPermission, isSampleUnitAccount, Permissions } from '../../auth/permissions'
 import { errorMessage } from '../../utils/formErrors'
+import { HIS_SIGNER_PERMISSIONS } from '../emr/emrAccess'
 import { HisAccountLinkStatus } from '../emr/HisAccountLinkStatus'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { AvatarCard } from './AvatarCard'
@@ -18,9 +19,13 @@ export function AccountPage() {
   // của bệnh viện; trang này chỉ có thông tin tài khoản và đổi mật khẩu.
   const isSampleUnit = isSampleUnitAccount(user?.permissions)
   const sampleUnit = useSampleContext(isSampleUnit).data?.unit
-  // Tài khoản HIS để đẩy PDF lên HIS (quyết định 196): chỉ người có quyền, khi máy chủ đã nối HIS.
-  const usesHisAccount = Boolean(useFeatures().emrFiling) && hasPermission(Permissions.EmrSend)
+  // Tài khoản HIS (quyết định 196), khi máy chủ đã nối HIS: người đẩy PDF lên HIS luôn có thẻ này. Phiếu tự gửi đứng tên người ký (quyết
+  // định 206) nên người ký cũng có, nhưng chỉ khi việc đẩy PDF đang bật.
+  const sendsToHis = hasPermission(Permissions.EmrSend)
+  const signs = hasAnyPermission(HIS_SIGNER_PERMISSIONS, hasPermission)
+  const usesHisAccount = Boolean(useFeatures().emrFiling) && (sendsToHis || signs)
   const hisAccount = useHisAccountLink(usesHisAccount)
+  const showsHisAccount = usesHisAccount && (sendsToHis || Boolean(hisAccount.data?.target && hisAccount.data.enabled))
   if (!user) {
     return null
   }
@@ -81,7 +86,7 @@ export function AccountPage() {
             </Col>
           </>
         )}
-        {usesHisAccount && (
+        {showsHisAccount && (
           <Col xs={24} lg={12}>
             <Card title="Tài khoản HIS" loading={hisAccount.isPending}>
               {hisAccount.isError && <Alert type="error" showIcon title={errorMessage(hisAccount.error)} />}

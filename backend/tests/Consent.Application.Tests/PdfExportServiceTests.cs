@@ -154,7 +154,8 @@ public sealed class PdfExportServiceTests
         var stub = new StubPdfExportRepository(records);
         var service = new PdfExportService(
             s.Service, s.Ctx.CreateConsentEncounterService(), stub, new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
-            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
+            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Emr, new InMemoryEmrRepository(s.Ctx.Store), s.Ctx.Store, s.Ctx.Clock,
+            s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(Exported: false), Ct)).Value;
 
@@ -421,7 +422,8 @@ public sealed class PdfExportServiceTests
         var service = new PdfExportService(
             s.Service, s.Ctx.CreateConsentEncounterService(), new StubPdfExportRepository(records),
             new InMemorySystemSettingRepository(s.Ctx.Store), s.Ctx.Documents,
-            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Store, s.Ctx.Clock, s.Ctx.CurrentUser);
+            new InMemoryUserRepository(s.Ctx.Store), s.Ctx.Watermarker, s.Ctx.Emr, new InMemoryEmrRepository(s.Ctx.Store), s.Ctx.Store, s.Ctx.Clock,
+            s.Ctx.CurrentUser);
 
         var list = (await service.ListAsync(new(), Ct)).Value;
 

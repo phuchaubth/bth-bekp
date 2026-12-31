@@ -571,16 +571,19 @@ describe('Trang Đẩy lên HIS (quyết định 202)', () => {
       sentAtUtc: null,
       sentByName: null,
       earlierVersionSent: false,
+      automatic: false,
+      plannedAtUtc: null,
     })
     const forms: EmrFormList = {
       target: 'Test',
       enabled: true,
-      account: { target: 'Test', linked: false, employeeId: null, employeeName: null, linkedAtUtc: null },
+      account: { target: 'Test', enabled: true, linked: false, employeeId: null, employeeName: null, linkedAtUtc: null, waitingForms: 0 },
       from: '2026-12-30',
       to: '2026-12-30',
       items: [item('f-nt', outpatient), item('f-nv', inpatient)],
       truncated: false,
       maxBatch: 10,
+      auto: null,
     }
     mockApi({
       ...baseRoutes(session({ permissions: [Permissions.ConsentsRead, Permissions.EmrSend] })),

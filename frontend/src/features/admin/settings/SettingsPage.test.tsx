@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import dayjs from 'dayjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SystemSettings } from '../../../api/settings'
+import type { EmrAutoSettings, EmrSettings, SystemSettings } from '../../../api/settings'
 import { adminSession, baseRoutes, session } from '../../../test/fixtures'
 import { json, mockApi, problem } from '../../../test/mockApi'
 import { renderApp } from '../../../test/renderApp'
+import { formatDateTime } from '../../../utils/format'
 
 const settings: SystemSettings = {
   hospital: { parentAgency: 'SỞ Y TẾ [TỈNH/THÀNH PHỐ]', name: 'BỆNH VIỆN [TÊN BỆNH VIỆN]', place: '[Địa danh]', updatedAtUtc: null },
@@ -15,6 +17,17 @@ const settings: SystemSettings = {
   retentionPolicy: 'Theo thời hạn lưu trữ hồ sơ bệnh án; hệ thống không tự động xóa phiếu.',
   signatureFrame: null,
 }
+
+/** Cấu hình đẩy PDF lên HIS: đang nối HIS thử, chưa bật gì. */
+const emr = (overrides: Partial<EmrSettings> = {}): EmrSettings => ({
+  target: 'Test',
+  enabled: false,
+  updatedAtUtc: null,
+  auto: { enabled: false, since: null, startsAtUtc: null, waitMinutes: 15, alertTo: [] },
+  people: [],
+  simulation: null,
+  ...overrides,
+})
 
 describe('Cấu hình hệ thống (màn hình 19)', () => {
   it('hiển thị giá trị mẫu, lưu tên đơn vị và báo thành công', async () => {
@@ -346,10 +359,10 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
     let enabled = false
     const { calls } = mockApi({
       ...routes,
-      'GET /api/v1/settings/emr': () => ({ target: 'Test', enabled, updatedAtUtc: null }),
+      'GET /api/v1/settings/emr': () => emr({ enabled }),
       'PUT /api/v1/settings/emr': (call) => {
         enabled = (call.body as { enabled: boolean }).enabled
-        return { target: 'Test', enabled, updatedAtUtc: '2026-12-30T03:00:00Z' }
+        return emr({ enabled, updatedAtUtc: '2026-12-30T03:00:00Z' })
       },
     })
     renderApp('/quan-tri/cau-hinh')
@@ -365,7 +378,7 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
   })
 
   it('đẩy PDF lên HIS: máy chủ chưa cấu hình HIS thì không bật được', async () => {
-    mockApi({ ...routes, 'GET /api/v1/settings/emr': () => ({ target: null, enabled: false, updatedAtUtc: null }) })
+    mockApi({ ...routes, 'GET /api/v1/settings/emr': () => emr({ target: null }) })
     renderApp('/quan-tri/cau-hinh')
 
     expect(await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })).toBeDisabled()
@@ -378,6 +391,217 @@ describe('Gắn phiếu với lượt tiếp nhận (quyết định 25)', () =>
 
     expect(await screen.findByRole('switch', { name })).toBeDisabled()
     expect(screen.getByText('Chưa cấu hình API thông tin người bệnh nên chưa bật được.')).toBeInTheDocument()
+  })
+})
+
+describe('Tự gửi phiếu ký xong lên HIS (quyết định 206)', () => {
+  const people = [
+    { id: 'u-1', fullName: 'Nguyễn Thử Một (giả lập)', title: 'Phòng KHTH', receivesNotices: true },
+    { id: 'u-2', fullName: 'Trần Thử Hai (giả lập)', title: 'Phòng CNTT', receivesNotices: false },
+  ]
+  const day = (fromToday: number) => dayjs().add(fromToday, 'day')
+
+  /** Mở trang với cấu hình đó; `put` trả lời khi lưu. */
+  async function openCard(saved: EmrSettings, put: (body: { enabled?: boolean; auto?: EmrAutoSettings }) => unknown = () => saved) {
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/emr': saved,
+      'PUT /api/v1/settings/emr': (call) => put(call.body as { enabled?: boolean; auto?: EmrAutoSettings }),
+      'PUT /api/v1/settings/emr/simulation': (call) => ({ ...saved, ...(call.body as Pick<EmrSettings, 'simulation'>) }),
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const main = await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })
+    return { main, card: within(main.closest<HTMLElement>('.ant-card')!), puts: () => calls.filter((c) => c.method === 'PUT') }
+  }
+
+  it('công tắc chính tắt thì chưa đặt được; bật tự gửi từ hôm nay, chọn người nhận báo lỗi rồi lưu', async () => {
+    const off = await openCard(emr())
+    expect(off.card.getByRole('switch', { name: 'Tự gửi' })).toBeDisabled()
+    expect(off.card.getByRole('button', { name: 'Lưu' })).toBeDisabled()
+    expect(off.card.queryByText('Diễn thử với HIS giả lập')).not.toBeInTheDocument()
+    cleanup()
+
+    const startsAtUtc = dayjs().toISOString()
+    const { card, puts } = await openCard(emr({ enabled: true, people, updatedAtUtc: '2026-12-31T01:00:00Z' }), ({ auto }) =>
+      emr({ enabled: true, people, auto: { ...auto!, startsAtUtc } }),
+    )
+    const user = userEvent.setup()
+    expect(card.getByLabelText('Tự gửi phiếu ký từ ngày')).toHaveValue(day(0).format('DD/MM/YYYY'))
+    expect(card.queryByText(/Đang tự gửi/)).not.toBeInTheDocument()
+
+    await user.click(card.getByRole('switch', { name: 'Tự gửi' }))
+    const minutes = card.getByRole('spinbutton', { name: 'Gửi sau khi ký (phút)' })
+    expect(minutes).toHaveValue('15')
+    await user.clear(minutes)
+    await user.type(minutes, '30')
+    await user.click(card.getByRole('combobox', { name: 'Người nhận báo lỗi' }))
+    expect(await screen.findByTitle('Nguyễn Thử Một (giả lập) – Phòng KHTH')).toBeInTheDocument()
+    await user.click(screen.getByTitle('Trần Thử Hai (giả lập) (chưa bật nhận thông báo) – Phòng CNTT'))
+    // Phần tự gửi chỉ lưu khi bấm Lưu.
+    expect(puts()).toEqual([])
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Đã lưu: ký xong 30 phút thì tự gửi.')).toBeInTheDocument()
+    // Không gửi công tắc chính: người khác vừa tắt thì bấm Lưu ở đây không bật lại.
+    expect(puts().map((c) => c.body)).toEqual([
+      { auto: { enabled: true, since: day(0).format('YYYY-MM-DD'), waitMinutes: 30, alertTo: ['u-2'] }, updatedAtUtc: '2026-12-31T01:00:00Z' },
+    ])
+    expect(card.getByText(`Đang tự gửi phiếu ký từ ${formatDateTime(startsAtUtc)}.`)).toBeInTheDocument()
+  })
+
+  it('ngày bắt đầu từ hôm nay đến 60 ngày tới; chưa tới ngày đó thì ghi là sẽ tự gửi', async () => {
+    const { card } = await openCard(emr({ enabled: true, people }), ({ auto }) =>
+      emr({ enabled: true, people, auto: { ...auto!, startsAtUtc: dayjs(auto!.since).toISOString() } }),
+    )
+    const user = userEvent.setup()
+    const since = card.getByLabelText('Tự gửi phiếu ký từ ngày')
+    const enter = async (date: dayjs.Dayjs) => {
+      await user.clear(since)
+      await user.type(since, `${date.format('DD/MM/YYYY')}{Enter}`)
+      await user.tab()
+    }
+
+    for (const outside of [day(-1), day(61)]) {
+      await enter(outside)
+      expect(since).toHaveValue(day(0).format('DD/MM/YYYY'))
+    }
+    await enter(day(60))
+    expect(since).toHaveValue(day(60).format('DD/MM/YYYY'))
+
+    await user.click(card.getByRole('switch', { name: 'Tự gửi' }))
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+    expect(await card.findByText(`Sẽ tự gửi phiếu ký từ ${formatDateTime(day(60).startOf('day').toISOString())}.`)).toBeInTheDocument()
+  })
+
+  it('lỗi máy chủ trả cho từng ô hiện ngay dưới ô đó', async () => {
+    const errors = {
+      'auto.since': ['Ngày bắt đầu không hợp lệ (giả lập).'],
+      'auto.waitMinutes': ['Số phút không hợp lệ (giả lập).'],
+      'auto.alertTo': ['Chọn ít nhất một người nhận báo lỗi trước khi bật tự gửi.'],
+    }
+    const { card } = await openCard(emr({ enabled: true, people }), () => problem(400, 'Dữ liệu không hợp lệ.', { errors }))
+    const user = userEvent.setup()
+
+    await user.click(card.getByRole('switch', { name: 'Tự gửi' }))
+    await user.click(card.getByRole('button', { name: 'Lưu' }))
+    for (const [label, text] of [
+      ['Tự gửi phiếu ký từ ngày', errors['auto.since'][0]],
+      ['Gửi sau khi ký (phút)', errors['auto.waitMinutes'][0]],
+      ['Người nhận báo lỗi', errors['auto.alertTo'][0]],
+    ]) {
+      const field = (await card.findByText(text)).closest<HTMLElement>('.ant-form-item')!
+      expect(within(field).getByLabelText(label)).toBeInTheDocument()
+    }
+
+    await user.click(card.getByRole('combobox', { name: 'Người nhận báo lỗi' }))
+    await user.click(await screen.findByTitle('Nguyễn Thử Một (giả lập) – Phòng KHTH'))
+    await waitFor(() => expect(card.queryByText(errors['auto.alertTo'][0])).not.toBeInTheDocument())
+  })
+
+  it('đang tự gửi thì giữ ngày đã lưu; tắt công tắc chính thì phần tự gửi tắt và khóa theo', async () => {
+    const auto: EmrAutoSettings = {
+      enabled: true,
+      since: day(-10).format('YYYY-MM-DD'),
+      startsAtUtc: day(-10).toISOString(),
+      waitMinutes: 20,
+      alertTo: ['u-1'],
+    }
+    const { main, card, puts } = await openCard(emr({ enabled: true, people, auto }), ({ enabled }) =>
+      emr({ enabled, people, auto: { ...auto, enabled: false, startsAtUtc: null } }),
+    )
+    const user = userEvent.setup()
+    expect(card.getByLabelText('Tự gửi phiếu ký từ ngày')).toHaveValue(day(-10).format('DD/MM/YYYY'))
+    expect(card.getByText('Nguyễn Thử Một (giả lập) – Phòng KHTH')).toBeInTheDocument()
+    expect(card.getByText(/Tắt công tắc này thì việc tự gửi dưới đây cũng tắt/)).toBeInTheDocument()
+
+    await user.click(main)
+    expect(await screen.findByText('Đã tắt đẩy PDF lên HIS.')).toBeInTheDocument()
+    expect(puts().map((c) => c.body)).toEqual([{ enabled: false }])
+    expect(card.getByRole('switch', { name: 'Tự gửi' })).not.toBeChecked()
+    expect(card.getByRole('switch', { name: 'Tự gửi' })).toBeDisabled()
+    expect(card.queryByText(/Đang tự gửi/)).not.toBeInTheDocument()
+    // Ngày cũ đã qua nên không dùng lại được.
+    expect(card.getByLabelText('Tự gửi phiếu ký từ ngày')).toHaveValue(day(0).format('DD/MM/YYYY'))
+  })
+
+  it('người khác vừa tắt công tắc chính: báo lỗi và hiện đúng là đang tắt', async () => {
+    let saved = emr({ enabled: true, people })
+    mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/emr': () => saved,
+      'PUT /api/v1/settings/emr': () => {
+        saved = emr({ people })
+        return problem(422, 'Việc đẩy PDF lên HIS đang tắt (giả lập).')
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+    const main = await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })
+    expect(main).toBeChecked()
+
+    await user.click(within(main.closest<HTMLElement>('.ant-card')!).getByRole('button', { name: 'Lưu' }))
+    expect(await screen.findByText('Việc đẩy PDF lên HIS đang tắt (giả lập).')).toBeInTheDocument()
+    await waitFor(() => expect(main).not.toBeChecked())
+  })
+
+  it('người khác vừa tắt tự gửi: lưu từ trang cũ bị từ chối, các ô theo giá trị mới', async () => {
+    const running: EmrAutoSettings = { enabled: true, since: day(0).format('YYYY-MM-DD'), startsAtUtc: day(0).toISOString(), waitMinutes: 15, alertTo: ['u-1'] }
+    let saved = emr({ enabled: true, people, auto: running, updatedAtUtc: '2026-12-31T01:00:00Z' })
+    const { calls } = mockApi({
+      ...baseRoutes(adminSession()),
+      'GET /api/v1/settings': settings,
+      'GET /api/v1/settings/emr': () => saved,
+      'PUT /api/v1/settings/emr': (call) => {
+        const { auto, updatedAtUtc } = call.body as { auto: EmrAutoSettings; updatedAtUtc: string }
+        if (updatedAtUtc !== saved.updatedAtUtc) return problem(409, 'Cấu hình vừa được người khác đổi (giả lập).')
+        saved = { ...saved, auto: { ...auto, startsAtUtc: null }, updatedAtUtc: '2026-12-31T03:00:00Z' }
+        return saved
+      },
+    })
+    renderApp('/quan-tri/cau-hinh')
+    const user = userEvent.setup()
+    const card = within((await screen.findByRole('switch', { name: 'Cho đẩy PDF lên HIS' })).closest<HTMLElement>('.ant-card')!)
+    const minutes = card.getByRole('spinbutton', { name: 'Gửi sau khi ký (phút)' })
+    const change = async (value: string) => {
+      await user.clear(minutes)
+      await user.type(minutes, value)
+      await user.click(card.getByRole('button', { name: 'Lưu' }))
+    }
+    expect(card.getByRole('switch', { name: 'Tự gửi' })).toBeChecked()
+    saved = { ...saved, auto: { ...running, enabled: false, startsAtUtc: null, waitMinutes: 40 }, updatedAtUtc: '2026-12-31T02:00:00Z' }
+
+    await change('20')
+    expect(await screen.findByText('Cấu hình vừa được người khác đổi (giả lập).')).toBeInTheDocument()
+    await waitFor(() => expect(card.getByRole('switch', { name: 'Tự gửi' })).not.toBeChecked())
+    expect(minutes).toHaveValue('40')
+
+    await change('25')
+    expect(await screen.findByText('Đã lưu: không tự gửi.')).toBeInTheDocument()
+    const sent = calls.filter((c) => c.method === 'PUT').map((c) => c.body as { auto: EmrAutoSettings; updatedAtUtc: string })
+    expect(sent.map(({ auto, updatedAtUtc }) => [auto.enabled, auto.waitMinutes, updatedAtUtc])).toEqual([
+      [true, 20, '2026-12-31T01:00:00Z'],
+      [false, 25, '2026-12-31T02:00:00Z'],
+    ])
+  })
+
+  it('chưa có ai đủ quyền nhận báo lỗi thì nói cần những quyền nào', async () => {
+    const { card } = await openCard(emr({ enabled: true }))
+    expect(card.getByText(/“Đẩy PDF phiếu đã ký lên HIS”, “Xem dữ liệu toàn viện” và xem được cả hai loại phiếu/)).toBeInTheDocument()
+  })
+
+  it('nối HIS giả lập thì chọn được tình huống diễn thử, lưu ngay', async () => {
+    const { card, puts } = await openCard(emr({ target: 'Simulated', enabled: true, simulation: 'Normal' }))
+    const user = userEvent.setup()
+
+    const select = card.getByRole('combobox', { name: 'Diễn thử với HIS giả lập' })
+    expect(select.closest('.ant-select')).toHaveTextContent('Bình thường')
+    await user.click(select)
+    await user.click(await screen.findByTitle('HIS ghi xong nhưng mất trả lời'))
+    expect(await screen.findByText('Đã đổi tình huống diễn thử.')).toBeInTheDocument()
+    expect(puts().map((c) => [c.path, c.body])).toEqual([['/api/v1/settings/emr/simulation', { simulation: 'LostReply' }]])
+    expect(select.closest('.ant-select')).toHaveTextContent('HIS ghi xong nhưng mất trả lời')
   })
 })
 

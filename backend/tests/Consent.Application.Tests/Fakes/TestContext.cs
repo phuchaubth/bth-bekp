@@ -272,7 +272,7 @@ internal sealed class AppTestContext
         Store,
         Clock,
         CurrentUser,
-        new FakeRequestContext(),
+        Request,
         new CreateConsentFormRequestValidator(),
         new UpdateConsentFormRequestValidator(),
         new CancelConsentFormRequestValidator(),
@@ -382,7 +382,7 @@ internal sealed class AppTestContext
         new InMemoryAuditLogRepository(Store),
         Store,
         CurrentUser,
-        new FakeRequestContext(),
+        Request,
         Clock,
         CreateApprovedSigningTimes(),
         new Consent.Application.OutpatientAssessments.AssessmentPriorSteps(
@@ -942,6 +942,8 @@ internal sealed class AppTestContext
         Documents,
         new InMemoryUserRepository(Store),
         Watermarker,
+        Emr,
+        new InMemoryEmrRepository(Store),
         Store,
         Clock,
         CurrentUser);
@@ -949,33 +951,84 @@ internal sealed class AppTestContext
     /// <summary>HIS giả lập nhận PDF phiếu đã ký (quyết định 196).</summary>
     public FakeEmrGateway Emr { get; } = new();
 
-    public Consent.Application.Emr.EmrSettingsService CreateEmrSettingsService() =>
-        new(new InMemorySystemSettingRepository(Store), Emr, Store, Clock);
+    /// <summary>Hàng tự gửi đang chạy hay nghỉ (quyết định 206).</summary>
+    public Consent.Application.Emr.EmrQueueState EmrQueue { get; } = new();
+
+    public Consent.Application.Emr.EmrSettingsService CreateEmrSettingsService() => new(
+        new InMemorySystemSettingRepository(Store),
+        Emr,
+        new Consent.Application.Emr.EmrContacts(
+            new InMemoryRoleRepository(Store), new InMemoryUserRepository(Store), new InMemoryPushSubscriptionRepository(Store), PushSender),
+        EmrQueue,
+        Store,
+        Clock);
+
+    public Consent.Application.Emr.EmrAutoForms CreateEmrAutoForms() =>
+        new(Emr, new InMemoryEmrRepository(Store), CreateEmrSettingsService(), CreateConsentEncounterService(), Clock);
 
     public Consent.Application.Emr.EmrPlaceService CreateEmrPlaceService() =>
         new(Emr, new InMemoryConsentTemplateRepository(Store), new InMemoryEmrRepository(Store), Store, Clock, CurrentUser);
 
     public Consent.Application.Emr.HisAccountLinkService CreateHisAccountLinkService() => new(
-        Emr, new InMemoryEmrRepository(Store), new InMemoryAuditLogRepository(Store), new FakeRequestContext(), Store, Clock, CurrentUser);
+        Emr, new InMemoryEmrRepository(Store), CreateEmrSettingsService(), CreateEmrAutoForms(), new InMemoryAuditLogRepository(Store),
+        new FakeRequestContext(), Store, Clock, CurrentUser);
+
+    public Consent.Application.Emr.EmrFormReader CreateEmrFormReader() => new(
+        new InMemoryConsentTemplateRepository(Store),
+        Pdf,
+        new InMemoryConsentFormRepository(Store),
+        new InMemoryOutpatientAssessmentRepository(Store),
+        CreateConsentFormService(),
+        CreateOutpatientAssessmentService());
+
+    public Consent.Application.Emr.EmrFormAccess CreateEmrFormAccess() =>
+        new(CreateConsentFormService(), CreateOutpatientAssessmentService(), CreateEmrFormReader(), CurrentUser);
+
+    public Consent.Application.Emr.EmrSender CreateEmrSender() => new(
+        CreateConsentEncounterService(),
+        new InMemoryPatientRepository(Store),
+        Documents,
+        Emr,
+        new InMemoryEmrRepository(Store),
+        EmrQueue,
+        Store,
+        Clock);
 
     public Consent.Application.Emr.EmrFilingService CreateEmrFilingService() => new(
-        CreateConsentFormService(),
-        CreateConsentEncounterService(),
-        CreateOutpatientAssessmentService(),
+        CreateEmrFormAccess(),
         new InMemoryPdfExportRepository(Store),
         new InMemoryOutpatientAssessmentRepository(Store),
         new InMemoryPatientRepository(Store),
         new InMemoryUserRepository(Store),
-        new InMemoryConsentTemplateRepository(Store),
-        Documents,
-        Pdf,
         Emr,
         new InMemoryEmrRepository(Store),
         CreateEmrSettingsService(),
         CreateHisAccountLinkService(),
+        CreateEmrSender(),
+        EmrQueue,
         Store,
         Clock,
         CurrentUser);
+
+    public Consent.Application.Emr.EmrReconciliation CreateEmrReconciliation() => new(
+        CreateEmrFormAccess(), Emr, new InMemoryEmrRepository(Store), CreateEmrSettingsService(), CreateEmrSender(), EmrQueue, Store, Clock);
+
+    public Consent.Application.Emr.EmrAutoSender CreateEmrAutoSender() => new(
+        CreateEmrAutoForms(),
+        CreateEmrFormReader(),
+        CreateEmrSender(),
+        CreateEmrSettingsService(),
+        Emr,
+        new InMemoryEmrRepository(Store),
+        new InMemoryUserRepository(Store),
+        Store,
+        Clock);
+
+    public Consent.Application.Emr.EmrNotices CreateEmrNotices() => new(
+        CreateEmrSettingsService(), CreateEmrReconciliation(), Emr, new InMemoryEmrRepository(Store), EmrQueue, CreatePushNotifier(), Store, Clock);
+
+    /// <summary>Một lượt của hàng tự gửi (quyết định 206), mỗi việc trong một phạm vi riêng như trên máy chủ.</summary>
+    public Consent.Application.Emr.EmrQueueRunner CreateEmrQueueRunner() => new(new EmrScopes(this), EmrQueue, Clock);
 
     public AssessmentPdfExportService CreateAssessmentPdfExportService() => new(
         CreatePdfExportService(),

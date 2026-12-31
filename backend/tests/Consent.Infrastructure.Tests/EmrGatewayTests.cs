@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Data;
 using System.Globalization;
 using System.Net;
@@ -39,7 +41,7 @@ public sealed class EmrGatewayTests
         return options;
     }
 
-    private static EmrGateway Create(StubHandler handler, EmrSendOptions? settings = null) =>
+    private static EmrGateway Create(HttpMessageHandler handler, EmrSendOptions? settings = null) =>
         new(new EmrSendHttp(handler), Options.Create(settings ?? Complete()), NullLogger<EmrGateway>.Instance);
 
     [Fact]
@@ -180,6 +182,23 @@ public sealed class EmrGatewayTests
         Assert.Equal(status, EmrGateway.ToRecord(rows, inpatient: true).Status);
     }
 
+    /// <summary>
+    /// Câu tra không trả cột ExistingDocuments, hoặc trả giá trị không phải số, thì số file đã có là chưa biết chứ không phải 0: hàng tự gửi không được
+    /// hiểu thành HIS chưa có file nào (quyết định 206).
+    /// </summary>
+    [Fact]
+    public void Record_WithoutAUsableCount_SaysUnknown_NotZero()
+    {
+        static int? Count(params object?[] counts) => EmrGateway.ToRecord(
+            [.. counts.Select(c => new Dictionary<string, object?> { ["PatientId"] = 101, ["EncounterId"] = 201, ["ExistingDocuments"] = c })],
+            inpatient: false).ExistingDocuments;
+        var noColumn = EmrGateway.ToRecord([new Dictionary<string, object?> { ["PatientId"] = 101, ["EncounterId"] = 201 }], inpatient: false);
+
+        Assert.Equal((EmrRecordStatus.Found, (int?)null), (noColumn.Status, noColumn.ExistingDocuments));
+        Assert.Equal([null, null, null, null], (int?[])[Count((object?)null), Count("có"), Count(""), Count(long.MaxValue)]);
+        Assert.Equal([0, 3, 2], (int?[])[Count(0), Count(3L), Count(null, 2)]);
+    }
+
     /// <summary>Hai câu ghi nhận đúng các tham số ghi trong tài liệu triển khai; hồ sơ ngoại trú có mã bệnh án nội trú là "0".</summary>
     [Fact]
     public void InsertParameters_AreTheDocumentedOnes_WithZeroForAnOutpatientFile()
@@ -312,27 +331,67 @@ public sealed class EmrGatewayTests
         Assert.Contains("%PDF-1.4 gia lap", request.Body, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Nói vì sao không tải lên được và lỗi thuộc loại nào (quyết định 206): HIS trả lời lạ thì phiếu nào cũng vậy tới khi có người sửa; HIS từ chối
+    /// tệp này thì chưa rõ do tệp hay do cấu hình.
+    /// </summary>
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "Tệp không hợp lệ", EmrUploadStatus.Failed, "mã HTTP 400")]
-    [InlineData(HttpStatusCode.RequestEntityTooLarge, "", EmrUploadStatus.Failed, "mã HTTP 413")]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "", EmrUploadStatus.Unavailable, "mã HTTP 503")]
-    [InlineData(HttpStatusCode.NotFound, "", EmrUploadStatus.Unavailable, "mã HTTP 404")]
-    [InlineData(HttpStatusCode.OK, "  \"\"  ", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "<!DOCTYPE html><html></html>", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "thu-muc/dong 1\ndong 2", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "null", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "-1", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "Upload failed", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, @"Access to the path 'D:\tep\a.pdf' is denied.", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, "Không lưu được tệp lúc 31/12/2026", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, """{"path":"https://files.invalid/d/901"}""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(HttpStatusCode.OK, """["https://files.invalid/d/901"]""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
-    [InlineData(null, "", EmrUploadStatus.Unavailable, "không kết nối được")]
-    public async Task Upload_Problems_AreFailedOrUnavailable_AndSayWhy(HttpStatusCode? status, string body, EmrUploadStatus expected, string reason)
+    [InlineData(HttpStatusCode.BadRequest, "Tệp không hợp lệ", EmrUploadStatus.Failed, "mã HTTP 400", EmrFault.Unclear)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, "", EmrUploadStatus.Failed, "mã HTTP 413", EmrFault.Unclear)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", EmrUploadStatus.Unavailable, "mã HTTP 503", EmrFault.Temporary)]
+    [InlineData(HttpStatusCode.NotFound, "", EmrUploadStatus.Unavailable, "mã HTTP 404", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "  \"\"  ", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "<!DOCTYPE html><html></html>", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "thu-muc/dong 1\ndong 2", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "null", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "-1", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "Upload failed", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, @"Access to the path 'D:\tep\a.pdf' is denied.", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, "Không lưu được tệp lúc 31/12/2026", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, """{"path":"https://files.invalid/d/901"}""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(HttpStatusCode.OK, """["https://files.invalid/d/901"]""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng", EmrFault.Configuration)]
+    [InlineData(null, "", EmrUploadStatus.Unavailable, "không kết nối được", EmrFault.Temporary)]
+    public async Task Upload_Problems_AreFailedOrUnavailable_AndSayWhy(
+        HttpStatusCode? status, string body, EmrUploadStatus expected, string reason, EmrFault fault)
     {
         var result = await Create(new StubHandler(status, body)).UploadAsync("a.pdf", [1], CancellationToken.None);
 
-        Assert.Equal(EmrUploadResult.Of(expected, reason), result);
+        Assert.Equal(EmrUploadResult.Of(expected, reason, fault), result);
+    }
+
+    /// <summary>
+    /// Mã HTTP nào phải có người sửa, mã nào lát nữa thử lại là được: hàng tự gửi chỉ báo người phụ trách ở loại đầu (quyết định 206). Phần mềm không tự
+    /// theo chuyển hướng, nên mã 3xx là sai địa chỉ như 404.
+    /// </summary>
+    [Theory]
+    [InlineData(EmrUploadStatus.Failed, EmrFault.Unclear, 400, 413, 415, 422)]
+    [InlineData(EmrUploadStatus.Unavailable, EmrFault.Configuration, 301, 302, 307, 308, 401, 403, 404, 405, 407, 410)]
+    [InlineData(EmrUploadStatus.Unavailable, EmrFault.Temporary, 408, 429, 500, 502, 503, 504)]
+    public async Task Upload_HttpStatus_TellsWhetherSomeoneMustFixIt(EmrUploadStatus expected, EmrFault fault, params int[] codes)
+    {
+        foreach (var code in codes)
+        {
+            var result = await Create(new StubHandler((HttpStatusCode)code, string.Empty)).UploadAsync("a.pdf", [1], CancellationToken.None);
+
+            Assert.Equal(EmrUploadResult.Of(expected, string.Create(CultureInfo.InvariantCulture, $"mã HTTP {code}"), fault), result);
+        }
+    }
+
+    /// <summary>Không gọi được HIS thì hai dịch vụ nói cùng một lý do; chỉ lỗi HTTPS (chứng chỉ, nhầm http) là phải có người sửa.</summary>
+    [Theory]
+    [InlineData(HttpRequestError.ConnectionError, "không kết nối được", EmrFault.Temporary)]
+    [InlineData(HttpRequestError.NameResolutionError, "không tìm thấy tên máy chủ", EmrFault.Temporary)]
+    [InlineData(HttpRequestError.SecureConnectionError, "không thiết lập được kết nối HTTPS", EmrFault.Configuration)]
+    [InlineData(null, "quá thời gian chờ", EmrFault.Temporary)]
+    public async Task NoAnswer_FromEitherService_SaysWhy(HttpRequestError? error, string reason, EmrFault fault)
+    {
+        var gateway = Create(new SilentHandler(error), Complete(o => o.TimeoutSeconds = error is null ? 0 : o.TimeoutSeconds));
+
+        var login = await gateway.LoginAsync("nv_demo", "mat-khau-gia-lap", CancellationToken.None);
+        var upload = await gateway.UploadAsync("a.pdf", [1], CancellationToken.None);
+
+        Assert.Equal(HisLoginResult.Of(HisLoginStatus.Unavailable, reason), login);
+        Assert.Equal(EmrUploadResult.Of(EmrUploadStatus.Unavailable, reason, fault), upload);
     }
 
     /// <summary>
@@ -476,6 +535,135 @@ public sealed class EmrGatewayTests
         Assert.Equal(expected, EmrGateway.SqlReason(number, severity));
 
     /// <summary>
+    /// Mã lỗi SQL nào phải có người sửa (quyết định 206), kèm mức nghiêm trọng SQL Server dùng cho mã đó. Giá trị của phiếu luôn đi bằng tham số, nên câu
+    /// lệnh sai cú pháp, sai tên, sai số cột thì phiếu nào cũng lỗi; còn giá trị trống, quá dài, sai kiểu, trùng thì có thể chỉ do một phiếu.
+    /// </summary>
+    [Theory]
+    [InlineData(EmrFault.Configuration, 14, 229, 230, 300, 916, 18452, 18456, 18470, 18486, 18487, 18488)]
+    [InlineData(EmrFault.Configuration, 11, 4060)]
+    [InlineData(EmrFault.Configuration, 15, 102, 105, 109, 110, 137, 156, 195)]
+    [InlineData(EmrFault.Configuration, 16, 207, 208, 209, 213, 243, 262, 264, 297, 544, 911, 3906, 4104, 4121, 8120)]
+    // Chưa tin chứng chỉ của SQL Server.
+    [InlineData(EmrFault.Configuration, 20, -2146893019)]
+    [InlineData(EmrFault.Unclear, 14, 2601, 2627)]
+    [InlineData(EmrFault.Unclear, 16, 245, 512, 515, 547, 2628, 8114, 8152, 50000)]
+    [InlineData(EmrFault.Temporary, 11, -2)]
+    [InlineData(EmrFault.Temporary, 13, 1205)]
+    [InlineData(EmrFault.Temporary, 14, 921, 922, 942, 18401)]
+    [InlineData(EmrFault.Temporary, 16, 1222, 3960, 17142, 17187)]
+    [InlineData(EmrFault.Temporary, 17, 1105, 9002)]
+    [InlineData(EmrFault.Temporary, 20, 0, 10054, 10061)]
+    public void SqlFault_TellsWhetherSomeoneMustFixIt(EmrFault expected, byte severity, params int[] numbers) =>
+        Assert.All(numbers, number => Assert.Equal(expected, EmrGateway.FaultOf(number, severity)));
+
+    /// <summary>Lỗi SQL lúc tra lượt tiếp nhận, lúc hỏi bản đã gửi hay lúc ghi đều nói lý do và loại lỗi; lúc ghi thì không xác nhận giao dịch.</summary>
+    [Theory]
+    [InlineData(true, 18456, 14, EmrFault.Configuration, EmrWriteStatus.Unavailable, "")]
+    [InlineData(false, 229, 14, EmrFault.Configuration, EmrWriteStatus.Failed, "BEGIN INSERT ROLLBACK")]
+    [InlineData(false, 245, 16, EmrFault.Unclear, EmrWriteStatus.Failed, "BEGIN INSERT ROLLBACK")]
+    [InlineData(false, 1205, 13, EmrFault.Temporary, EmrWriteStatus.Failed, "BEGIN INSERT ROLLBACK")]
+    [InlineData(false, -2, 11, EmrFault.Temporary, EmrWriteStatus.Unavailable, "BEGIN INSERT ROLLBACK")]
+    public async Task SqlErrors_InEveryDatabaseCall_SayWhy_AndWhatKind(
+        bool atLogin, int number, byte severity, EmrFault fault, EmrWriteStatus written, string writeSteps)
+    {
+        var error = FakeSqlServer.Error(number, severity);
+        Dictionary<string, byte[]?> answers = atLogin ? new() { ["LOGIN"] = error } : new() { ["SELECT"] = error, ["INSERT"] = error };
+        using var server = new FakeSqlServer(answers);
+        var gateway = Create(server);
+        var reason = EmrGateway.SqlReason(number, severity);
+
+        var record = await gateway.FindRecordAsync("TN-0001", "BN000125", "1", inpatient: false, CancellationToken.None);
+        var check = await gateway.IsAttachedAsync("ma-1", CancellationToken.None);
+        var (write, steps) = await AttachAsync(answers);
+
+        Assert.Equal(EmrRecordResult.Of(EmrRecordStatus.Unavailable, reason, fault), record);
+        Assert.Equal(new EmrCheckResult(EmrCheckStatus.Unavailable, reason, fault), check);
+        Assert.Equal((new EmrWriteResult(written, reason, fault), writeSteps), (write, steps));
+    }
+
+    /// <summary>
+    /// Chỉ xác nhận giao dịch khi câu ghi có ghi và câu kiểm tra thấy bản vừa ghi. Không thì hoàn tác, để HIS không có bản nào mà phần mềm không biết;
+    /// câu kiểm tra không thấy là sai cấu hình, câu ghi không ghi dòng nào thì có thể do riêng phiếu này.
+    /// </summary>
+    [Fact]
+    public async Task Attach_CommitsOnlyWhatWasWritten_AndFoundAgain()
+    {
+        var written = await AttachAsync([]);
+        var nothing = await AttachAsync(new() { ["INSERT"] = FakeSqlServer.Done(0) });
+        var unseen = await AttachAsync(new() { ["SELECT"] = FakeSqlServer.Rows("A") });
+        var countedNone = await AttachAsync(new() { ["SELECT"] = FakeSqlServer.Rows("A", "0") });
+
+        Assert.Equal((new EmrWriteResult(EmrWriteStatus.Written), "BEGIN INSERT SELECT COMMIT"), written);
+        Assert.Equal((new EmrWriteResult(EmrWriteStatus.Failed, "câu ghi không ghi dòng nào", EmrFault.Unclear), "BEGIN INSERT ROLLBACK"), nothing);
+        Assert.Equal(
+            (new EmrWriteResult(EmrWriteStatus.Failed, "câu kiểm tra không thấy bản vừa ghi, cần phòng CNTT xem lại cấu hình", EmrFault.Configuration),
+                "BEGIN INSERT SELECT ROLLBACK"),
+            unseen);
+        Assert.Equal(unseen, countedNone);
+    }
+
+    /// <summary>
+    /// Câu kiểm tra viết bằng COUNT luôn trả một dòng: số 0 hay trống là HIS chưa có bản đó, nếu không phần mềm coi như đã gửi mà HIS không có gì.
+    /// </summary>
+    [Fact]
+    public void Attached_NeedsARowThatSaysSo()
+    {
+        static bool Found(params object?[] values) =>
+            EmrGateway.IsFound([values.Select((value, i) => (Key: $"c{i}", value)).ToDictionary(c => c.Key, c => c.value)]);
+
+        Assert.False(EmrGateway.IsFound([]));
+        Assert.Equal([false, false, false, false, false], (bool[])[Found(0), Found(0L), Found((object?)null), Found(" "), Found(false)]);
+        Assert.Equal([true, true, true, true, true], (bool[])[Found(1), Found(2L), Found("ma-1"), Found(null, "ma-1"), Found(true)]);
+    }
+
+    /// <summary>
+    /// Đứt kết nối giữa chừng, kể cả ngay sau khi gửi lệnh xác nhận: HIS có thể đã ghi rồi, nên báo mất kết nối chứ không báo là HIS không ghi được.
+    /// </summary>
+    [Theory]
+    [InlineData("BEGIN")]
+    [InlineData("INSERT")]
+    [InlineData("SELECT")]
+    [InlineData("COMMIT")]
+    public async Task Attach_WhenTheConnectionIsLost_DoesNotClaimThatHisRefused(string step)
+    {
+        var (result, steps) = await AttachAsync(new() { [step] = null });
+
+        Assert.EndsWith(step, steps, StringComparison.Ordinal);
+        Assert.Equal((EmrWriteStatus.Unavailable, EmrFault.Temporary), (result.Status, result.Fault));
+        Assert.StartsWith("không kết nối được máy chủ SQL", result.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Câu tra cũ, chưa có cột ExistingDocuments, vẫn tra được lượt tiếp nhận để gửi tay; thiếu cột bắt buộc thì phải có người sửa câu tra.
+    /// </summary>
+    [Fact]
+    public async Task Record_NeedsItsIds_ButNotTheCount()
+    {
+        async Task<EmrRecordResult> FindAsync(string columns, string row)
+        {
+            using var server = new FakeSqlServer(new() { ["SELECT"] = FakeSqlServer.Rows(columns, row) });
+            return await Create(server).FindRecordAsync("TN-0001", "BN000125", "1", inpatient: false, CancellationToken.None);
+        }
+
+        Assert.Equal(new EmrRecordResult(EmrRecordStatus.Found, "101", "201", 2), await FindAsync("PatientId EncounterId ExistingDocuments", "101 201 2"));
+        Assert.Equal(new EmrRecordResult(EmrRecordStatus.Found, "101", "201", null), await FindAsync("PatientId EncounterId", "101 201"));
+        Assert.Equal(
+            EmrRecordResult.Of(EmrRecordStatus.Unavailable, "kết quả câu truy vấn thiếu cột EncounterId", EmrFault.Configuration),
+            await FindAsync("PatientId ExistingDocuments", "101 2"));
+    }
+
+    private static EmrGateway Create(FakeSqlServer server) =>
+        Create(new StubHandler(null, string.Empty), Complete(o => o.ConnectionString = server.ConnectionString));
+
+    /// <summary>Ghi một bản đính kèm qua SQL Server giả lập; trả về kết quả và các bước phần mềm đã làm sau khi đăng nhập.</summary>
+    private static async Task<(EmrWriteResult Result, string Steps)> AttachAsync(Dictionary<string, byte[]?> answers)
+    {
+        using var server = new FakeSqlServer(answers);
+        var result = await Create(server).AttachAsync(Attachment("ma-1"), CancellationToken.None);
+        return (result, string.Join(' ', server.Steps.Skip(2)));
+    }
+
+    /// <summary>
     /// Câu truy vấn đặt sai tên cột thì nói thiếu cột nào, kể cả khi không có dòng nào, thay vì báo HIS chưa có dữ liệu. Tên cột không phân biệt
     /// hoa thường; tên lặp lại thì lấy cột đầu.
     /// </summary>
@@ -575,5 +763,131 @@ public sealed class EmrGatewayTests
 
             return new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "text/plain") };
         }
+    }
+
+    /// <summary>Lỗi trước khi HIS trả lời; <c>null</c> là HIS im lặng cho tới khi hết hạn chờ.</summary>
+    private sealed class SilentHandler(HttpRequestError? error) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (error is { } kind)
+            {
+                throw new HttpRequestException(kind);
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("Không tới được đây.");
+        }
+    }
+
+    /// <summary>
+    /// SQL Server giả lập trên máy này, nói vừa đủ giao thức TDS để SqlClient kết nối, mở giao dịch và chạy câu cấu hình được: xem được phần mềm xác nhận
+    /// hay hoàn tác, và nói gì khi HIS lỗi. Bình thường câu ghi được một dòng, câu tra có một dòng; <c>answers</c> đổi câu trả lời của một bước (LOGIN,
+    /// BEGIN, INSERT, SELECT, COMMIT, ROLLBACK), <c>null</c> là đứt kết nối ở bước đó.
+    /// </summary>
+    private sealed class FakeSqlServer : IDisposable
+    {
+        // Mở đầu mỗi phần của câu trả lời: E3 đổi trạng thái kết nối, AD nhận đăng nhập, AA lỗi, 81 tên cột, D1 một dòng, FD hết và số dòng đã ghi.
+        private static readonly byte[] Collation = [9, 4, 208, 0, 52];
+        private static readonly byte[] TransactionId = [1, 0, 0, 0, 0, 0, 0, 0];
+
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly Dictionary<string, byte[]?> _answers;
+
+        public FakeSqlServer(Dictionary<string, byte[]?> answers)
+        {
+            _answers = answers;
+            _listener.Start();
+            _ = ServeAsync();
+        }
+
+        /// <summary>Các bước đã nhận; hai bước đầu của mỗi kết nối là PRELOGIN, LOGIN.</summary>
+        public ConcurrentQueue<string> Steps { get; } = new();
+
+        public string ConnectionString =>
+            $"Server={_listener.LocalEndpoint.ToString()!.Replace(':', ',')};User Id=emr_writer;Password=not-a-real-password;"
+            + "Encrypt=False;Pooling=False;ConnectRetryCount=0";
+
+        public void Dispose() => _listener.Stop();
+
+        public static byte[] Done(long rows) => [0xFD, 0x10, 0, 0xC3, 0, .. BitConverter.GetBytes(rows)];
+
+        public static byte[] Error(int number, byte severity) =>
+            [0xAA, 14, 0, .. BitConverter.GetBytes(number), 1, severity, 0, 0, 0, 0, 1, 0, 0, 0, .. Done(0)];
+
+        /// <summary>Kết quả có các cột chữ này và nhiều nhất một dòng; tên cột, giá trị cách nhau bằng dấu cách.</summary>
+        public static byte[] Rows(string columns, string? row = null)
+        {
+            var names = columns.Split(' ');
+            return
+            [
+                0x81, (byte)names.Length, 0,
+                .. names.SelectMany(n => (byte[])[0, 0, 0, 0, 0, 0, 0xE7, 0x40, 0x1F, .. Collation, (byte)n.Length, .. Encoding.Unicode.GetBytes(n)]),
+                .. row is null ? [] : (byte[])[0xD1, .. row.Split(' ').SelectMany(v => (byte[])[(byte)(v.Length * 2), 0, .. Encoding.Unicode.GetBytes(v)])],
+                .. Done(0),
+            ];
+        }
+
+        private async Task ServeAsync()
+        {
+            while (true)
+            {
+                try
+                {
+                    using var client = await _listener.AcceptTcpClientAsync();
+                    await TalkAsync(client.GetStream());
+                }
+                catch (IOException)
+                {
+                    // Phần mềm đã đóng kết nối này.
+                }
+                catch (Exception ex) when (ex is SocketException or InvalidOperationException)
+                {
+                    return;
+                }
+            }
+        }
+
+        private async Task TalkAsync(NetworkStream stream)
+        {
+            var header = new byte[8];
+            while (true)
+            {
+                using var request = new MemoryStream();
+                do
+                {
+                    await stream.ReadExactlyAsync(header);
+                    var part = new byte[BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2)) - header.Length];
+                    await stream.ReadExactlyAsync(part);
+                    request.Write(part);
+                }
+                while ((header[1] & 1) == 0);
+
+                var (step, usual) = Understand(header[0], request.ToArray());
+                Steps.Enqueue(step);
+                if ((_answers.TryGetValue(step, out var answer) ? answer : usual) is not { } reply)
+                {
+                    return;
+                }
+
+                var length = reply.Length + header.Length;
+                await stream.WriteAsync((byte[])[4, 1, (byte)(length >> 8), (byte)length, 0, 0, 1, 0, .. reply]);
+            }
+        }
+
+        private static (string Step, byte[] Usual) Understand(byte type, byte[] request) => type switch
+        {
+            // Không mã hóa.
+            0x12 => ("PRELOGIN", [1, 0, 6, 0, 1, 0xFF, 2]),
+            0x10 => ("LOGIN", [0xE3, 8, 0, 7, 5, .. Collation, 0, 0xAD, 10, 0, 1, 0x74, 0, 0, 4, 0, 16, 0, 0, 0, .. Done(0)]),
+            // Yêu cầu về giao dịch: loại yêu cầu nằm sau phần đầu, bốn byte đầu là độ dài phần đó.
+            0x0E => request[BitConverter.ToInt32(request)] switch
+            {
+                5 => ("BEGIN", [0xE3, 11, 0, 8, 8, .. TransactionId, 0, .. Done(0)]),
+                7 => ("COMMIT", [0xE3, 11, 0, 9, 0, 8, .. TransactionId, .. Done(0)]),
+                _ => ("ROLLBACK", [0xE3, 11, 0, 10, 0, 8, .. TransactionId, .. Done(0)]),
+            },
+            _ => request.AsSpan().IndexOf(Encoding.Unicode.GetBytes("INSERT")) >= 0 ? ("INSERT", Done(1)) : ("SELECT", Rows("A", "1")),
+        };
     }
 }

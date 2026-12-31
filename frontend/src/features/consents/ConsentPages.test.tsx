@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsentFormActions, ConsentFormDetail, ConsentFormListItem } from '../../api/consentForms'
 import type { TemplateDefinition } from '../../api/consentTemplates'
+import type { EmrFormStatus } from '../../api/emr'
 import type { PatientDetail } from '../../api/patients'
 import { BRAND, CONFIRM_ORANGE } from '../../app/theme'
 import { Permissions } from '../../auth/permissions'
@@ -1112,6 +1113,84 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     )
     expect(await screen.findByText('Thu hồi: Ghi sai hình thức khám')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Lập phiếu thay thế/ })).toBeInTheDocument()
+  })
+
+  // Quyết định 206: phần mềm tự gửi PDF lên HIS sau khi ký, trang phiếu cho biết đã lên chưa.
+  describe('trạng thái trên HIS', () => {
+    const STATUS = '/api/v1/emr/forms/ConsentForm/f-1/status'
+    const his = (overrides: Partial<EmrFormStatus>): EmrFormStatus => ({
+      state: null,
+      note: null,
+      plannedAtUtc: null,
+      sentAtUtc: null,
+      sentByName: null,
+      automatic: false,
+      earlierVersionOnHis: false,
+      canLink: false,
+      ...overrides,
+    })
+    const hisRoutes = (status: object) => ({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrFiling: true },
+      [`GET ${STATUS}`]: status,
+    })
+
+    it('chỉ hỏi HIS khi phiếu đã hoàn tất: ký xong thì thấy phiếu đang chờ gửi', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
+      URL.revokeObjectURL = vi.fn()
+      let current = signedByPatient(true)
+      const { calls } = mockApi({
+        ...hisRoutes(his({ state: 'Waiting' })),
+        'GET /api/v1/consent-forms/f-1': () => current,
+        'GET /api/v1/account/signature-specimen': () => new Response('PNG-gia-lap', { headers: { 'Content-Type': 'image/png' } }),
+        'POST /api/v1/consent-forms/f-1/complete': () => (current = completed({ actions: actions() })),
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ }))
+      const dialog = await screen.findByRole('dialog', { name: /Ký xác nhận và hoàn tất phiếu/ })
+      await within(dialog).findByRole('img', { name: 'Chữ ký mẫu của bạn' })
+      expect(calls.some((c) => c.path === STATUS)).toBe(false)
+      await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+
+      expect(await screen.findByText('Chờ gửi lên HIS')).toBeInTheDocument()
+    })
+
+    it('thu hồi phiếu đã lên HIS thì báo ngay HIS còn bản cũ phải gỡ', async () => {
+      let current = completed()
+      let status = his({ state: 'Sent', sentAtUtc: '2026-11-11T03:25:00Z', sentByName: 'Tiếp đón Demo', automatic: true })
+      mockApi({
+        ...hisRoutes(() => status),
+        'GET /api/v1/consent-forms/f-1': () => current,
+        'POST /api/v1/consent-forms/f-1/revoke': () => {
+          status = his({ earlierVersionOnHis: true })
+          return (current = completed({ status: 'Revoked', revokedAtUtc: '2026-11-11T05:00:00Z', revokeReason: 'Ghi sai nội dung', actions: actions() }))
+        },
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      expect(await screen.findByText(/^Đã lên HIS lúc .*, Tiếp đón Demo \(tự gửi\)$/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Thu hồi/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(within(dialog).getByLabelText('Lý do thu hồi'), 'Ghi sai nội dung')
+      await user.click(within(dialog).getByRole('button', { name: 'Thu hồi' }))
+
+      expect(await screen.findByText('HIS còn bản cũ của phiếu này, cần gỡ trên HIS.')).toBeInTheDocument()
+      expect(screen.queryByText(/^Đã lên HIS/)).not.toBeInTheDocument()
+    })
+
+    it('không lấy được trạng thái thì trang phiếu vẫn đủ như thường, không báo lỗi', async () => {
+      const { calls } = mockApi({ ...hisRoutes(() => problem(500, 'Máy chủ gặp lỗi (giả lập).')), 'GET /api/v1/consent-forms/f-1': completed() })
+      const { queryClient } = renderApp('/phieu-dong-thuan/f-1')
+
+      expect(await screen.findByText('Phiếu đã hoàn tất')).toBeInTheDocument()
+      await waitFor(() => expect(calls.some((c) => c.path === STATUS)).toBe(true))
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      expect(screen.queryByText(/HIS/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Máy chủ gặp lỗi/)).not.toBeInTheDocument()
+    })
   })
 
   it('lập phiếu thay thế cho phiếu đã thu hồi: cùng người bệnh, cùng mẫu, cùng khoa, tham chiếu phiếu cũ', async () => {

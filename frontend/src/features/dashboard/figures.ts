@@ -9,6 +9,8 @@ export interface Figure {
   value: ReactNode
   /** Việc cần chú ý: số tô màu khi khác 0. */
   attention?: boolean
+  /** Trang mở khi bấm vào con số. */
+  to?: string
   loading: boolean
   error: string | null
 }

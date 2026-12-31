@@ -7,9 +7,17 @@ using Consent.Shared;
 namespace Consent.Application.Emr;
 
 /// <param name="Target">HIS đang nối tới; <c>null</c> khi máy chủ chưa cấu hình.</param>
+/// <param name="Enabled">Việc đẩy PDF lên HIS đang bật.</param>
 /// <param name="EmployeeName">Họ tên nhân viên HIS trả về; <c>null</c> khi chưa liên kết hoặc HIS không trả họ tên.</param>
+/// <param name="WaitingForms">Số phiếu mình đã ký mà phần mềm chưa tự gửi được vì mình chưa liên kết (quyết định 206).</param>
 public sealed record HisAccountLinkDto(
-    EmrTarget? Target, bool Linked, string? EmployeeId, string? EmployeeName, DateTimeOffset? LinkedAtUtc);
+    EmrTarget? Target,
+    bool Enabled,
+    bool Linked,
+    string? EmployeeId,
+    string? EmployeeName,
+    DateTimeOffset? LinkedAtUtc,
+    int WaitingForms);
 
 /// <summary>Tài khoản HIS của chính người dùng; mật khẩu chỉ dùng để HIS xác nhận lần này, không lưu.</summary>
 public sealed record LinkHisAccountRequest(string? Username, string? Password)
@@ -22,12 +30,14 @@ public sealed record LinkHisAccountRequest(string? Username, string? Password)
 }
 
 /// <summary>
-/// Nhân viên liên kết tài khoản HIS của mình một lần (quyết định 196) để PDF mình gửi lên HIS đứng đúng tên mình. HIS xác nhận tài khoản,
+/// Nhân viên liên kết tài khoản HIS của mình một lần (quyết định 196) để PDF mình gửi, hoặc phần mềm tự gửi sau khi mình ký, đứng đúng tên mình. HIS xác nhận tài khoản,
 /// mật khẩu; phần mềm chỉ giữ mã nhân viên và họ tên HIS trả về. Mỗi người chỉ xem, đổi, bỏ được liên kết của chính mình.
 /// </summary>
 public sealed class HisAccountLinkService(
     IEmrGateway gateway,
     IEmrRepository emr,
+    EmrSettingsService settings,
+    EmrAutoForms autoForms,
     IAuditLogRepository auditLogs,
     IRequestContext requestContext,
     IUnitOfWork unitOfWork,
@@ -43,9 +53,9 @@ public sealed class HisAccountLinkService(
     private Guid UserId => currentUser.UserId ?? throw new InvalidOperationException("Chưa đăng nhập.");
 
     public async Task<HisAccountLinkDto> GetAsync(CancellationToken cancellationToken) =>
-        ToDto(gateway.Target is { } target
-            ? await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false)
-            : null);
+        await DescribeAsync(
+            gateway.Target is { } target ? await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false) : null,
+            cancellationToken).ConfigureAwait(false);
 
     public async Task<Result<HisAccountLinkDto>> LinkAsync(LinkHisAccountRequest request, CancellationToken cancellationToken)
     {
@@ -92,7 +102,7 @@ public sealed class HisAccountLinkService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ToDto(link);
+        return await DescribeAsync(link, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<HisAccountLinkDto> UnlinkAsync(CancellationToken cancellationToken)
@@ -104,7 +114,7 @@ public sealed class HisAccountLinkService(
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return ToDto(null);
+        return await DescribeAsync(null, cancellationToken).ConfigureAwait(false);
     }
 
     private void Audit(string action) => auditLogs.Add(AuditLog.Create(
@@ -114,6 +124,18 @@ public sealed class HisAccountLinkService(
         nameof(User),
         UserId.ToString()));
 
-    private HisAccountLinkDto ToDto(HisAccountLink? link) =>
-        new(gateway.Target, link is not null, link?.EmployeeId, link?.EmployeeName, link?.LinkedAtUtc);
+    private async Task<HisAccountLinkDto> DescribeAsync(HisAccountLink? link, CancellationToken cancellationToken)
+    {
+        var waiting = link is null && await autoForms.CurrentAsync(cancellationToken).ConfigureAwait(false) is { } current
+            ? await emr.CountAwaitingLinkAsync(current.Search, UserId, cancellationToken).ConfigureAwait(false)
+            : 0;
+        return new HisAccountLinkDto(
+            gateway.Target,
+            await settings.IsActiveAsync(cancellationToken).ConfigureAwait(false),
+            link is not null,
+            link?.EmployeeId,
+            link?.EmployeeName,
+            link?.LinkedAtUtc,
+            waiting);
+    }
 }

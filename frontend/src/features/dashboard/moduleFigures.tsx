@@ -1,10 +1,12 @@
 import { useQueries, useQuery, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
+import { Alert } from 'antd'
 import dayjs from 'dayjs'
 import { attendanceApi, attendanceKeys, formatPresenceRate } from '../../api/attendance'
 import { accountDepartments } from '../../api/auth'
 import { criticalApi, criticalKeys } from '../../api/critical'
 import { documentKeys, documentsApi } from '../../api/documents'
 import { dutyApi, dutyKeys } from '../../api/duty'
+import { emrApi, emrKeys, type EmrSummary } from '../../api/emr'
 import { equipmentDashboardApi, equipmentDashboardKeys } from '../../api/equipmentDashboard'
 import { formatDays, leaveApi, leaveKeys } from '../../api/leave'
 import { meetingKeys, meetingsApi } from '../../api/meetings'
@@ -18,6 +20,8 @@ import { signingTimeKeys, signingTimesApi } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
 import { Permissions, hasAnyPermission } from '../../auth/permissions'
 import { formatNumber } from '../../components/chartUtils'
+import { EMR_FILING_PATH } from '../emr/emrAccess'
+import { countDays, type EmrView } from '../emr/emrStates'
 import { DUTY_PERMISSIONS, LEAVE_APPROVAL_PERMISSIONS, OVERTIME_APPROVAL_PERMISSIONS } from './attendanceOverviewAccess'
 import { figure, type Figure } from './figures'
 import { OverviewFigures } from './OverviewFigures'
@@ -83,6 +87,45 @@ export function SigningTimeFigures() {
         figure('Đang chờ duyệt', query, (d) => d.length),
       ]}
     />
+  )
+}
+
+/** Vì sao phiếu đang không tự lên HIS; không có gì phải báo thì `null`. */
+function emrProblem({ enabled, auto }: EmrSummary): string | null {
+  if (!enabled) {
+    return 'Việc đẩy PDF lên HIS đang tắt.'
+  }
+  if (!auto?.stopped) {
+    return null
+  }
+  const { needsFix, nextTryAtUtc } = auto.stopped
+  return needsFix
+    ? 'Tạm ngừng tự gửi lên HIS. Báo Phòng CNTT kiểm tra.'
+    : `HIS chưa nhận phiếu, phần mềm tự thử lại ${nextTryAtUtc ? `từ ${dayjs(nextTryAtUtc).format('HH:mm')}` : 'khi có phiếu tới lượt'}.`
+}
+
+/** Phiếu ký xong hôm nay (máy chủ tự lấy hôm nay khi không chọn ngày); bản cần gỡ thì tính mọi ngày. */
+export function EmrFigures() {
+  const query = useFigure([...emrKeys.summary, {}], (signal) => emrApi.summary({}, signal))
+  const problem = query.data && emrProblem(query.data)
+  // Đếm như nhãn các mục trên trang Đẩy PDF lên HIS: bấm vào số thì thấy đúng bấy nhiêu phiếu.
+  const { sent = 0, waiting = 0, failed = 0, notReady = 0 } = countDays(query.data?.days ?? [])
+  const view = (name: EmrView) => `${EMR_FILING_PATH}?tab=phieu&xem=${name}`
+  return (
+    <>
+      <OverviewFigures
+        items={[
+          { ...figure('Đã lên HIS', query, () => sent), to: view('sent') },
+          { ...figure('Đang chờ', query, () => waiting), to: view('waiting') },
+          { ...figure('Lỗi', query, () => failed, true), to: view('failed') },
+          // Không tô màu: gồm cả phiếu của mẫu bệnh viện chưa dùng với HIS.
+          { ...figure('Chưa đủ điều kiện', query, () => notReady), to: view('notReady') },
+          { ...figure('Cần gỡ', query, (d) => d.removals, true), to: `${EMR_FILING_PATH}?tab=can-go` },
+        ]}
+        note="Phiếu ký xong hôm nay. Cần gỡ là bản cũ còn trên HIS, tính mọi ngày."
+      />
+      {problem && <Alert type="warning" showIcon title={problem} style={{ marginTop: 12 }} />}
+    </>
   )
 }
 

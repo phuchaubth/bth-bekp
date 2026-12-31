@@ -16,6 +16,7 @@ import { FestiveBanner } from '../festive/FestiveDecor'
 import { InspectionReminder } from '../equipment/InspectionReminder'
 import { MeetingReminder } from '../meetings/MeetingReminder'
 import { COMPLETED_COLOR, CREATED_COLOR } from './dashboardColors'
+import { HisLinkReminder } from './HisLinkReminder'
 import { ModuleOverview } from './ModuleOverview'
 import { OutpatientTimelineCard } from './OutpatientTimelineCard'
 import { SystemStatus } from './SystemStatus'
@@ -60,6 +61,8 @@ export function DashboardPage() {
       <InspectionReminder />
       {/* Quyết định 85a: nhắc cuộc họp hôm nay, lời mời chưa trả lời, người dự thay chờ duyệt, đặt phòng chờ duyệt. */}
       <MeetingReminder />
+      {/* Quyết định 206: phiếu tôi đã ký đang chờ tôi liên kết tài khoản HIS. */}
+      <HisLinkReminder />
       {/* Quyết định 143: số liệu của mọi chức năng tài khoản có quyền; phần dưới là việc phiếu đồng thuận của tôi. */}
       <ModuleOverview />
       {/* Quyết định 180: phiếu ngoại trú theo từng mốc thời gian. */}

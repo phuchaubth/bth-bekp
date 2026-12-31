@@ -1,3 +1,4 @@
+using Consent.Domain.ConsentForms;
 using Consent.Domain.Emr;
 using Consent.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -65,10 +66,15 @@ internal sealed class EmrSubmissionConfiguration : IEntityTypeConfiguration<EmrS
         builder.Property(s => s.FileName).HasMaxLength(EmrSubmission.FileNameMaxLength);
         builder.Property(s => s.FilePath).HasMaxLength(EmrSubmission.FilePathMaxLength);
         builder.Property(s => s.Error).HasMaxLength(EmrSubmission.ErrorMaxLength);
+        builder.Property(s => s.EncounterNo).HasMaxLength(ConsentEncounter.NumberMaxLength);
+        builder.Property(s => s.DocumentTypeId).HasMaxLength(EmrFilingPlace.IdMaxLength);
 
         // FormId trỏ tới một trong hai bảng phiếu nên không có khóa ngoại.
         builder.HasIndex(s => new { s.FormId, s.Target, s.FormKind, s.SignedAtUtc }).IsUnique();
         builder.HasIndex(s => s.AttachmentId).IsUnique();
+        // Phiếu đang chờ tự gửi lại, lần gửi bị gián đoạn (quyết định 206); file phần mềm đã gửi cho một lượt tiếp nhận.
+        builder.HasIndex(s => new { s.Status, s.NextAttemptAtUtc });
+        builder.HasIndex(s => s.EncounterNo).HasFilter("[EncounterNo] IS NOT NULL");
         builder.HasRowVersion();
     }
 }

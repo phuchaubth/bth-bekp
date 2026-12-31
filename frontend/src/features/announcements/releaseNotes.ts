@@ -14,6 +14,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 206,
+    icon: '🚀',
+    title: 'Phiếu ký xong tự lên HIS',
+    items: [
+      'Phiếu đăng ký khám và phiếu nhận định ký xong một lúc thì tự lên HIS, đứng tên người ký (khi quản trị bật). Mỗi người ký liên kết tài khoản HIS một lần ở Tài khoản của tôi.',
+      'Trang phiếu có dòng cho biết phiếu đã lên HIS chưa, vì sao chưa.',
+      'Trang Đẩy lên HIS: thêm mục Không gửi, thẻ Cần gỡ trên HIS và thẻ Đối chiếu theo ngày. Nút gửi tay vẫn dùng như cũ.',
+      'Xuất PDF ghi rõ phiếu nào đã lên HIS.',
+    ],
+  },
+  {
     id: 205,
     icon: '🏥',
     title: 'Giấy cam kết nhập viện lên HIS nằm trong bệnh án nội trú',

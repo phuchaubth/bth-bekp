@@ -7,5 +7,6 @@ public interface IRequestContext
 
     string? UserAgent { get; }
 
+    /// <summary>Mã của yêu cầu đang xử lý; <c>null</c> khi không có yêu cầu nào (việc chạy nền).</summary>
     string? CorrelationId { get; }
 }

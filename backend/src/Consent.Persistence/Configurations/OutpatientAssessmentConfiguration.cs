@@ -46,6 +46,11 @@ internal sealed class OutpatientAssessmentConfiguration : IEntityTypeConfigurati
         builder.HasIndex(a => new { a.PatientId, a.Status, a.CompletedAtUtc });
         builder.HasIndex(a => new { a.DepartmentId, a.CreatedAtUtc });
         builder.HasIndex(a => a.CreatedAtUtc);
+        // Quyết định 206: tìm phiếu tới lượt tự gửi lên HIS (mỗi phút), đếm đối chiếu; phiếu mở lại thì bản đã lên HIS phải gỡ.
+        builder.HasIndex(a => a.CompletedAtUtc).HasFilter("[CompletedAtUtc] IS NOT NULL")
+            .IncludeProperties(a => new { a.Status, a.Kind, a.DepartmentId, a.PatientId, a.EncounterNo, a.CompletedByUserId });
+        builder.HasIndex(a => a.ReopenedAtUtc).HasFilter("[ReopenedAtUtc] IS NOT NULL")
+            .IncludeProperties(a => new { a.Status, a.CompletedAtUtc, a.DepartmentId });
         builder.HasOne<Patient>().WithMany().HasForeignKey(a => a.PatientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Department>().WithMany().HasForeignKey(a => a.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(a => a.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);

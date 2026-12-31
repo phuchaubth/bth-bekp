@@ -190,6 +190,7 @@ Trang có:
   | Giấy cam kết nhập viện nội trú (khoa dùng mẫu này) | Phiếu nháp, chờ ký, hoàn tất hôm nay, thu hồi 30 ngày qua |
   | Nhận định ban đầu | Phiếu nháp, phiếu lập hôm nay, trong đó đã hoàn tất |
   | Duyệt thời gian ký (Trưởng khoa, Phòng KHTH) | Đề xuất chờ tôi duyệt, đang chờ duyệt |
+  | Đẩy lên HIS (người có quyền gửi, khi bệnh viện dùng chức năng này) | Phiếu ký hôm nay: đã lên HIS, đang chờ, lỗi, chưa đủ điều kiện; bản cần gỡ trên HIS mọi ngày. Bấm vào số để mở đúng các phiếu đó |
   | Gửi mẫu CLS (nhân viên bệnh viện) | Chờ nhận mẫu, quá hạn nhận mẫu, phiếu lập hôm nay |
   | Báo cáo điều dưỡng | Phòng Điều dưỡng: số khoa đã gửi hôm nay, số NB hiện tại, số khoa có nội dung không ổn. Người lập báo cáo: khoa mình đã gửi hôm nay chưa |
   | Nội kiểm đường huyết | Tháng này: ngày đã ghi trên ngày phải ghi, ngày không đạt, không đạt chưa chạy lại, ngày chờ xem xét |
@@ -206,6 +207,7 @@ Trang có:
 - **Chờ tôi xác nhận**: bảng các phiếu người bệnh đã ký và **bước xác nhận đang chờ thuộc vai trò của bạn** (bước giữa hoặc bước cuối), gồm số phiếu, người bệnh, mẫu phiếu, lúc người bệnh ký; tài khoản làm ở nhiều khoa có thêm cột **Khoa**. Tên mẫu dài được rút gọn bằng dấu "…", di chuột vào để xem đủ. Phiếu còn chờ một bước trước của vai trò khác chưa hiện ở đây; phiếu bạn đã xác nhận một bước cũng không hiện nữa (mỗi bước một người khác nhau). Bấm số phiếu để mở.
 - **Phiếu tôi lập chưa hoàn tất**: phiếu bạn lập còn ở trạng thái nháp hoặc chờ ký. Nhiều phiếu hơn số đang hiện thì bấm **Xem tất cả** để mở danh sách phiếu; khoa dùng giấy cam kết nhập viện thì có hai liên kết **Ngoại trú** và **Nội trú**, mỗi liên kết mở một danh sách.
 - **Trạng thái hệ thống**: **Máy chủ đang hoạt động** nghĩa là phần mềm kết nối bình thường.
+- Dải nhắc **tài khoản HIS**: hiện khi phiếu bạn đã ký đang chờ bạn liên kết để lên HIS. Bấm **Liên kết ngay** (mục 1.5).
 - Dải nhắc **Phòng họp** (khi có việc): số cuộc họp hôm nay, lời mời chưa trả lời, đề nghị cử người thay chờ bạn duyệt, cuộc họp không được duyệt phòng, cuộc họp có thay đổi; Phòng HCQT thấy thêm số đặt phòng chờ duyệt. Bấm **Cuộc họp của tôi** hoặc **Duyệt đặt phòng** ở cuối dải để mở (mục 16).
 - **Phiếu lập và hoàn tất – 14 ngày gần nhất**: số phiếu lập (cột xanh dương) và số phiếu hoàn tất (cột cam) mỗi ngày; tổng của 14 ngày ghi ở góc phải. Di chuột vào cột để xem số.
 
@@ -219,7 +221,7 @@ Bấm vào tên của bạn ở cuối menu bên trái, chọn **Tài khoản c�
 - **Thông báo trên điện thoại**: bật thông báo có chuông, chọn loại nhận (mục 1.9).
 - **Đổi mật khẩu**: đổi mật khẩu như mục 1.2.
 
-Tài khoản có quyền đẩy PDF lên HIS có thêm phần **Tài khoản HIS** để liên kết, đổi hoặc bỏ liên kết (mục 6.5).
+Người ký phiếu và người có quyền đẩy PDF lên HIS có thêm phần **Tài khoản HIS** khi bệnh viện dùng chức năng này (xem cuối mục này).
 
 ![Trang Tài khoản của tôi](huong-dan-su-dung/07-tai-khoan-cua-toi.png)
 
@@ -259,6 +261,15 @@ Khi đã có chữ ký mẫu (vẽ hay tải ảnh), mỗi lần ký xác nhận
 Hình hiện ở Trao đổi nội bộ (danh sách trò chuyện, tìm người, người đang trực, tin trong nhóm) và cuối menu. Máy của người khác đang mở sẵn phần mềm thấy hình mới sau vài phút. Chưa chọn thì hiện chữ viết tắt của tên, mỗi người một màu.
 
 Phần mềm chỉ có hình vẽ sẵn, **không tải lên, không chụp ảnh người thật** để tránh lưu dữ liệu cá nhân nhạy cảm.
+
+**Tài khoản HIS** (quyết định 196, 206). Khi bệnh viện bật tự gửi, phiếu ngoại trú bạn ký hoàn tất tự lên HIS và đứng tên bạn, nên mỗi người ký liên kết tài khoản HIS của mình **một lần**. Chưa bật thì người có quyền gửi phải gửi tay, đứng tên người đó; người gửi cũng liên kết một lần.
+
+1. Trong phần **Tài khoản HIS**, bấm **Liên kết tài khoản HIS**. Khi có phiếu bạn đã ký đang chờ liên kết, trang phiếu cũng có nút này, trang Tổng quan có liên kết **Liên kết ngay**.
+2. Nhập tài khoản, mật khẩu HIS của chính bạn, bấm **Liên kết**. HIS kiểm tra tài khoản. Phần mềm chỉ giữ mã và tên nhân viên, **không lưu mật khẩu**.
+
+Báo *"HIS báo sai tài khoản hoặc mật khẩu."* thì nhập lại; chắc chắn đúng mà vẫn báo thì hỏi phòng CNTT, có thể tài khoản HIS đang bị khóa. Báo *"Không xác thực được với HIS (…)"* thì mật khẩu không có lỗi: gửi câu trong ngoặc cho phòng CNTT.
+
+**Phiếu đã lên HIS chưa?** Mở phiếu, xem dòng ngay dưới khung thông tin phiếu: *Chờ gửi lên HIS, dự kiến từ …*, *Đã lên HIS lúc …*, *Chưa gửi lên HIS* (phải có người gửi tay), hoặc vì sao chưa gửi được. Không có dòng này là bệnh viện chưa dùng chức năng. HIS tạm ngưng không ảnh hưởng việc ký: phiếu đang chờ tự gửi thì HIS chạy lại sẽ tự lên.
 
 ### 1.6. Đăng xuất
 
@@ -345,7 +356,7 @@ Phần mềm gửi thông báo về điện thoại, máy tính của bạn kể
 | **Kết quả nguy cấp** (luôn nhận) | Khoa có kết quả nguy cấp mới; người báo biết khoa nhận đã trả lại. Rung dài, thông báo nằm lại trên màn hình đến khi bấm |
 | **Phòng họp** | Lời mời họp, đổi giờ, hủy họp; đặt phòng chờ duyệt (Phòng HCQT), kết quả duyệt, thu hồi phòng; biên bản chờ duyệt, cần sửa, đã duyệt |
 | **Nghỉ phép, làm thêm giờ, đổi trực** | Đơn chờ bạn duyệt; kết quả duyệt đơn của bạn; đề nghị đổi trực gửi tới bạn |
-| **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp |
+| **Trình ký văn bản, việc sau họp** | Việc soạn được giao, hồ sơ chờ bạn ký, hồ sơ bị trả lại, đã ký duyệt, chờ ban hành (văn thư), đã ban hành; việc mới giao sau họp. Người nhận báo lỗi đẩy lên HIS (mục 8.5): phiếu lỗi, phiếu chưa lên HIS, bản cần gỡ |
 | **Tin nhắn Trao đổi nội bộ** | Mỗi tin mới, kể cả khi còn tin chưa đọc (trừ khi bạn đang mở đúng cuộc trò chuyện đó, hoặc đang bật Không làm phiền: khi đó chỉ báo tin ưu tiên). Thông báo chỉ ghi "Bạn có tin nhắn mới", không có nội dung |
 
 Thông báo **không có tên, mã người bệnh**; họp kín không hiện tên cuộc họp; trình ký chỉ ghi mã hồ sơ (TK-năm-số). Bạn tự thao tác thì không nhận thông báo của chính thao tác đó.
@@ -1541,7 +1552,7 @@ Dùng **Google Chrome** hoặc **Microsoft Edge** trên máy tính và mở ph�
 1. Bấm **Ngoại trú** → **Xuất PDF** trên menu.
 2. Ở đầu dòng lọc chọn **Chưa xuất** (mặc định), **Đã xuất** hoặc **Tất cả**; chọn khoảng **ngày hoàn tất** (mặc định hôm nay, dài nhất 31 ngày), **Mẫu phiếu**, **Khoa/phòng** nếu cần. Bảng liệt kê phiếu hoàn tất:
    - cột **Tên file** là nơi sẽ ghi trong thư mục bạn chọn: thư mục con theo mã mẫu (chữ mờ, ví dụ `CK-01\`) rồi tên file;
-   - cột **Đã xuất** ghi **Chưa xuất**, hoặc **Đã xuất** (**Đã xuất 2 lần**…) kèm thời điểm lần gần nhất. Đưa chuột vào để xem người xuất và nơi đã ghi file (tên thư mục đã chọn, thư mục con, tên file).
+   - cột **Đã xuất** ghi **Chưa xuất**, hoặc **Đã xuất** (**Đã xuất 2 lần**…) kèm thời điểm lần gần nhất; phiếu đã đẩy lên HIS (mục 6.5) có thêm dòng *Đã lên HIS …*, không cần nhập lại vào HIS bằng tay. Đưa chuột vào để xem người xuất và nơi đã ghi file (tên thư mục đã chọn, thư mục con, tên file).
 3. Mặc định chọn mọi phiếu xuất được. Bỏ dấu ở phiếu không cần xuất (mũi tên cạnh ô đầu bảng có **Chọn tất cả**, **Bỏ chọn tất cả**).
 4. Bấm **Chọn thư mục và xuất … phiếu**. Nếu trong các phiếu đã chọn có phiếu **đã xuất** trước đây (lọc **Đã xuất** hoặc **Tất cả**), hộp **Xuất lại phiếu đã xuất?** hiện số phiếu và danh sách các phiếu đó (tối đa 10 phiếu, kèm lần xuất gần nhất) để xác nhận trước khi xuất:
    - **Chỉ xuất … phiếu chưa xuất**: bỏ phiếu đã xuất, chỉ xuất phiếu chưa xuất (không có nút này khi mọi phiếu đã chọn đều đã xuất);
@@ -1589,21 +1600,19 @@ Không ghi đuôi `.pdf` (phần mềm tự thêm) và không dùng các ký t�
 
 ### 6.5. Đẩy PDF lên HIS
 
-Gửi PDF phiếu đã ký vào bệnh án của đúng lượt tiếp nhận trên HIS, không phải in hay tải lên bằng tay. Giấy cam kết nhập viện vào **bệnh án nội trú**, phiếu đăng ký khám và phiếu nhận định vào hồ sơ ngoại trú. Dùng cho **phiếu đăng ký khám bệnh**, **giấy cam kết nhập viện nội trú** và **phiếu nhận định ban đầu** (điều dưỡng, bác sĩ). Cần quyền *Đẩy PDF phiếu đã ký lên HIS* và quản trị đã bật chức năng (mục 8.5).
+PDF phiếu đã ký vào bệnh án của đúng lượt tiếp nhận trên HIS, không phải in hay tải lên bằng tay. Giấy cam kết nhập viện vào **bệnh án nội trú**, phiếu đăng ký khám và phiếu nhận định vào hồ sơ ngoại trú. Dùng cho **phiếu đăng ký khám bệnh**, **giấy cam kết nhập viện nội trú** và **phiếu nhận định ban đầu** (điều dưỡng, bác sĩ), khi quản trị đã bật chức năng (mục 8.5).
 
-**Làm một lần: liên kết tài khoản HIS.**
+Có hai cách, dùng cùng lúc được:
 
-1. Vào **Ngoại trú** → **Đẩy lên HIS**, bấm **Liên kết tài khoản HIS** (hoặc ở trang **Tài khoản của tôi**).
-2. Nhập tài khoản, mật khẩu HIS của chính bạn, bấm **Liên kết**. HIS kiểm tra tài khoản. Phần mềm chỉ giữ mã và tên nhân viên, **không lưu mật khẩu**.
+- **Phần mềm tự gửi** (quyết định 206): phiếu ngoại trú ký xong 15 phút (bệnh viện đổi được) thì tự lên HIS, đứng tên **người ký hoàn tất phiếu**. Quản trị phải bật riêng phần này.
+- **Gửi tay**: người có quyền *Đẩy PDF phiếu đã ký lên HIS* chọn phiếu rồi bấm gửi, file đứng tên **người bấm gửi**. Giấy cam kết nhập viện luôn gửi tay.
 
-*"HIS báo sai tài khoản hoặc mật khẩu."*: nhập lại; chắc chắn đúng mà vẫn báo thì hỏi phòng CNTT, có thể tài khoản HIS đang bị khóa. *"Không xác thực được với HIS (…)"* thì mật khẩu không có lỗi: gửi câu trong ngoặc cho phòng CNTT.
+Người ký phiếu và người gửi tay liên kết tài khoản HIS **một lần** ở *Tài khoản của tôi* (mục 1.5). Trang phiếu có một dòng cho biết phiếu đã lên HIS chưa.
 
-File bạn gửi sẽ đứng tên bạn trên HIS.
-
-**Gửi phiếu.**
+**Gửi tay.**
 
 1. Vào **Ngoại trú** → **Đẩy lên HIS**. Trang hiện phiếu ký xong hôm nay; đổi ngày (có nút **Hôm qua và hôm nay**, **7 ngày qua**), loại phiếu hoặc khoa ở phía trên.
-2. Ở mục **Chưa gửi**, chọn các phiếu rồi bấm **Gửi … phiếu lên HIS**, bấm **Gửi**.
+2. Ở mục **Chờ gửi** (hoặc **Lỗi**), chọn các phiếu rồi bấm **Gửi … phiếu lên HIS**, bấm **Gửi**. Phiếu đang chờ tự gửi cũng gửi ngay được.
 3. Xem kết quả từng phiếu. **Đã lên HIS** là xong.
 
 ![Trang Đẩy PDF lên HIS](huong-dan-su-dung/day-len-his.png)
@@ -1612,17 +1621,30 @@ File bạn gửi sẽ đứng tên bạn trên HIS.
 
 | Trạng thái | Nghĩa là | Cần làm |
 |---|---|---|
-| **Chưa gửi** | Đủ điều kiện, chưa lên HIS | Chọn và gửi |
-| **Chưa đủ điều kiện** | Còn thiếu lượt tiếp nhận, mã y tế hoặc nơi lưu của mẫu phiếu, hoặc nơi lưu phải chọn lại; dòng nhỏ ghi rõ thiếu gì | Bổ sung rồi bấm **Tải lại** |
-| **Gửi lỗi** | HIS không nhận; dòng nhỏ ghi lý do | Gửi lại. Vẫn lỗi thì gửi dòng lý do cho phòng CNTT (dòng có số tiếp nhận hoặc mã y tế thì chỉ gửi trong kênh nội bộ của bệnh viện) |
-| **Đã lên HIS** | HIS đã có file | Bấm **Xem PDF đã gửi** để xem đúng bản đã gửi |
+| **Chờ tự gửi** | Phần mềm sẽ tự gửi; dòng nhỏ ghi giờ dự kiến, và lý do nếu lần thử trước chưa được | Không cần làm gì |
+| **Chờ liên kết** | Người ký chưa liên kết tài khoản HIS; dòng nhỏ ghi tên người ký | Nhắc người ký liên kết, hoặc chọn và gửi tay |
+| **Chưa gửi** | Đủ điều kiện nhưng phần mềm không tự gửi | Chọn và gửi |
+| **Chưa đủ điều kiện** | Còn thiếu lượt tiếp nhận, mã y tế hoặc nơi lưu của mẫu phiếu, hoặc nơi lưu phải chọn lại; dòng nhỏ ghi rõ thiếu gì | Bổ sung rồi bấm **Tải lại**. Phiếu không cần lên HIS thì chọn rồi bấm **Không gửi** |
+| **Gửi lỗi** | HIS không nhận, phần mềm không tự gửi lại; dòng nhỏ ghi lý do | Sửa theo lý do rồi gửi lại. Vẫn lỗi thì gửi dòng lý do cho phòng CNTT (dòng có số tiếp nhận hoặc mã y tế thì chỉ gửi trong kênh nội bộ của bệnh viện) |
+| **Đã lên HIS** | HIS đã có file. Có chữ *(tự gửi)* là do phần mềm gửi | Bấm **Xem PDF đã gửi** để xem đúng bản đã gửi |
+| **Không gửi** | Có người đánh dấu không gửi phiếu này; dòng nhỏ ghi lý do | Đổi ý thì chọn rồi gửi tay |
 
 - Mỗi phiếu chỉ lên HIS **một lần**. Bấm gửi lại không sinh file trùng.
-- Báo *HIS chưa có bệnh án nội trú của lượt tiếp nhận …* (chỉ gặp ở phiếu lưu trong bệnh án nội trú, như **giấy cam kết nhập viện**): không phải lỗi, khoa làm bệnh án trên HIS xong thì gửi lại. Giấy vẫn ở mục **Chưa gửi** (đã có lần gửi lỗi trước đó thì ở mục **Lỗi**); sang hôm khác thì bấm **7 ngày qua** để thấy lại giấy. Khoa đã làm bệnh án mà vẫn báo thì xem lại số tiếp nhận của phiếu: gắn nhầm lượt thì thu hồi rồi lập phiếu thay thế (mục 4.1, 4.2); đúng lượt thì báo phòng CNTT, gửi câu báo trong kênh nội bộ của bệnh viện.
-- Báo **Chờ bạn xác nhận**: lượt tiếp nhận đã có file cùng loại trên HIS. Mở HIS xem file đó trước, vẫn cần thêm thì bấm **Vẫn gửi**.
-- Phiếu nhận định **mở lại rồi ký lại** là bản mới, phải gửi lại. Bản cũ vẫn nằm trên HIS, trang nhắc để người quản lý HIS gỡ.
-- Phần mềm **không gỡ được** file đã lên HIS. Gửi nhầm thì báo người quản lý HIS.
-- Dải chữ đầu trang cho biết đang nối HIS **giả lập**, **thử nghiệm** hay **đang chạy**.
+- Phần mềm chỉ tự gửi phiếu ký **từ lúc bật tự gửi**. Phiếu ký trước đó, hoặc ký quá 30 ngày mà chưa lên thì gửi tay.
+- Phiếu không cần đưa lên HIS (HIS đã có file do khoa tải lên, người bệnh không nhập viện…): chọn phiếu, bấm **Không gửi**, chọn lý do. Phần mềm thôi tự gửi phiếu đó.
+- Ký nhầm mà phần mềm chưa gửi thì mở lại hoặc thu hồi phiếu trong thời gian chờ, bản đó không lên HIS.
+- Báo *HIS chưa có bệnh án nội trú của lượt tiếp nhận …* (chỉ gặp ở phiếu lưu trong bệnh án nội trú, như **giấy cam kết nhập viện**): không phải lỗi, khoa làm bệnh án trên HIS xong thì gửi lại. Giấy vẫn ở mục **Chờ gửi** (đã có lần gửi lỗi trước đó thì ở mục **Lỗi**); sang hôm khác thì bấm **7 ngày qua** để thấy lại giấy. Khoa đã làm bệnh án mà vẫn báo thì xem lại số tiếp nhận của phiếu: gắn nhầm lượt thì thu hồi rồi lập phiếu thay thế (mục 4.1, 4.2); đúng lượt thì báo phòng CNTT, gửi câu báo trong kênh nội bộ của bệnh viện.
+- Báo **Chờ bạn xác nhận**: lượt tiếp nhận đã có file cùng loại trên HIS, không phải do phần mềm gửi. Mở HIS xem file đó trước, vẫn cần thêm thì bấm **Vẫn gửi**. Lúc tự gửi mà gặp vậy thì phiếu vào mục **Lỗi** để có người xem.
+- Dải chữ đầu trang cho biết đang nối HIS **giả lập**, **thử nghiệm** hay **đang chạy**. Bên dưới là tình trạng tự gửi: chạy từ lúc nào, có đang dừng vì HIS lỗi không.
+
+**Cần gỡ trên HIS.** Phiếu đã lên HIS rồi bị thu hồi, mở lại hoặc ký lại thì bản cũ vẫn nằm trên HIS, phần mềm **không gỡ được**. Thẻ **Cần gỡ trên HIS** liệt kê các bản đó, kèm lý do và **mã đối chiếu** để tìm đúng file.
+
+1. Gỡ file trên HIS, hoặc gửi mã đối chiếu cho người quản lý HIS gỡ. Gửi nhầm phiếu thì cũng báo người quản lý HIS.
+2. Gỡ xong mới bấm **Đã gỡ trên HIS** → **Đã gỡ**. Phần mềm ghi nhật ký người đánh dấu.
+
+**Đối chiếu theo ngày.** Thẻ **Đối chiếu theo ngày** đếm phiếu ký xong từng ngày: bao nhiêu phiếu đã lên HIS, đang chờ, lỗi, chưa đủ điều kiện, không gửi. Bấm vào số để mở danh sách phiếu ngày đó; ba cột chờ tự gửi, chờ liên kết, chưa gửi cùng mở mục **Chờ gửi**, xem cột trạng thái để phân biệt. Ngày nào **Ký xong** bằng **Đã lên HIS** cộng **Không gửi** là ngày đó xong.
+
+**Người nhận báo lỗi** (chọn ở mục 8.5) nhận thông báo trên thiết bị (loại **Trình ký văn bản, việc sau họp**, mục 1.9) khi có phiếu lỗi, phiếu ký quá 24 giờ chưa lên HIS hoặc bản cần gỡ: mỗi ngày nhiều nhất một tin nhắc, từ 8 giờ đến 20 giờ; có bản mới cần gỡ thì báo ngay trong giờ đó. Phiếu của mẫu chưa chọn nơi lưu trên HIS không tính vào tin nhắc. Tin chỉ có số lượng, không có thông tin người bệnh.
 
 ---
 
@@ -1883,6 +1905,15 @@ Trước khi đặt hạn ký, cấp quyền **Đề xuất thời gian ký** ch
 *Hình 8.9. Công tắc gắn lượt tiếp nhận đang bật; kế thừa phiếu lần trước 30 ngày.*
 
 **Đẩy PDF phiếu đã ký lên HIS** (quyết định 196). Công tắc **Cho đẩy PDF lên HIS**, mặc định tắt. Chỉ bật được khi phòng CNTT đã cấu hình máy chủ; dòng dưới công tắc cho biết đang nối HIS nào. Trước khi bật: chọn nơi lưu cho từng mẫu phiếu (mục 5.8) và cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho người gửi (mục 8.3). Tắt thì không ai gửi được nữa, các file đã lên HIS giữ nguyên.
+
+Phần **Tự gửi phiếu ký xong** (quyết định 206) ở cùng thẻ, mặc định tắt, chỉ chỉnh được khi công tắc trên đang bật:
+
+- **Tự gửi**: bật thì phiếu ngoại trú ký xong sẽ tự lên HIS. Chỉ tính phiếu ký từ lúc bật.
+- **Tự gửi phiếu ký từ ngày**: hôm nay, hoặc một ngày trong 60 ngày tới.
+- **Gửi sau khi ký (phút)**: mặc định 15, từ 1 đến 1440. Khoảng này để kịp mở lại hoặc thu hồi phiếu ký nhầm.
+- **Người nhận báo lỗi**: 1 đến 10 người. Danh sách chỉ có người gửi được phiếu lên HIS và xem được phiếu mọi khoa. Người có ghi chú *chưa bật nhận thông báo* thì phải bật thông báo trên thiết bị và chọn loại **Trình ký văn bản, việc sau họp** (mục 1.9), nếu không sẽ không thấy tin báo.
+
+Bấm **Lưu**. Tắt **Cho đẩy PDF lên HIS** thì tự gửi tắt theo; bật lại công tắc đó thì tự gửi vẫn tắt cho đến khi bạn bật lại. Máy chủ nối HIS giả lập có thêm ô **Diễn thử với HIS giả lập** để tập trước tình huống HIS lỗi.
 
 **Truy cập từ ngoài bệnh viện.** Giới hạn nhân viên chỉ dùng phần mềm trong mạng của bệnh viện: xem mục 8.8.
 

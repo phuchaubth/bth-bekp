@@ -1,3 +1,5 @@
+using Consent.Domain.Emr;
+
 namespace Consent.Application.Exports;
 
 /// <summary>
@@ -9,6 +11,7 @@ public sealed record PdfExportQuery(
     DateOnly? From = null, DateOnly? To = null, Guid? TemplateId = null, Guid? DepartmentId = null, bool? Exported = null);
 
 /// <summary>Truy vấn đã chuẩn hóa: phiếu hoàn tất trong [<see cref="FromUtc"/>, <see cref="ToUtc"/>), trong phạm vi khoa của người dùng.</summary>
+/// <param name="NotOnHis">Chỉ phiếu mà bản đang ký chưa có trên HIS này (quyết định 206); <c>null</c> là không lọc.</param>
 public sealed record PdfExportSearch(
     DateTimeOffset FromUtc,
     DateTimeOffset ToUtc,
@@ -18,7 +21,8 @@ public sealed record PdfExportSearch(
     bool ScopeAll,
     IReadOnlyList<Guid> ScopeDepartmentIds,
     Guid? ScopeUserId,
-    int Limit);
+    int Limit,
+    EmrTarget? NotOnHis = null);
 
 /// <summary>
 /// Một phiếu đã hoàn tất như đọc từ CSDL. <see cref="SignedPdfSha256"/> null: phiếu chưa có PDF đã ký.
@@ -59,6 +63,7 @@ public sealed record PdfExportRecord(
 /// <param name="ExportOutdated">
 /// Phiếu được mở lại và ký lại sau lần xuất gần nhất (phiếu nhận định ngoại trú, quyết định 142): file đã xuất là bản cũ, cần xuất lại.
 /// </param>
+/// <param name="SentToHisAtUtc">Bản đang ký đã được phần mềm đẩy lên HIS lúc này (quyết định 206); null: chưa đẩy.</param>
 public sealed record PdfExportItemDto(
     Guid FormId,
     string FormNo,
@@ -78,7 +83,8 @@ public sealed record PdfExportItemDto(
     string? LastExportedPath,
     string? LastExportedByName,
     bool CanFillPatientCode = false,
-    bool ExportOutdated = false);
+    bool ExportOutdated = false,
+    DateTimeOffset? SentToHisAtUtc = null);
 
 /// <param name="Rule">Quy tắc đặt tên đang dùng.</param>
 /// <param name="Truncated">Có nhiều hơn <paramref name="MaxItems"/> phiếu: chỉ trả các phiếu hoàn tất sớm nhất, thu hẹp khoảng ngày.</param>

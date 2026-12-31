@@ -41,6 +41,9 @@ export function HisAccountLinkStatus({ account }: { account: HisAccountLink }) {
       ) : (
         <>
           <Typography.Text type="warning">Chưa liên kết tài khoản HIS.</Typography.Text>
+          {account.waitingForms > 0 && (
+            <Typography.Text>{account.waitingForms} phiếu bạn đã ký đang chờ bạn liên kết để lên HIS.</Typography.Text>
+          )}
           <Button size="small" type="primary" onClick={() => setLinking(true)}>
             Liên kết tài khoản HIS
           </Button>

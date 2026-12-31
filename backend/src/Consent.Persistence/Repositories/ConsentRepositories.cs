@@ -6,6 +6,7 @@ using Consent.Application.ConsentTemplates;
 using Consent.Application.Exports;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
+using Consent.Domain.Emr;
 using Consent.Domain.Exports;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Patients;
@@ -36,6 +37,12 @@ internal sealed class PdfExportRepository(ConsentDbContext db) : IPdfExportRepos
             false => forms.Where(f => !db.ConsentFormPdfExports.Any(x => x.FormId == f.Id)),
             null => forms,
         };
+        if (search.NotOnHis is { } target)
+        {
+            forms = forms.Where(f => !db.EmrSubmissions.Any(s => s.FormId == f.Id && s.Target == target && s.FormKind == EmrFormKind.ConsentForm
+                && s.SignedAtUtc == f.CompletedAtUtc && s.Status == EmrSubmissionStatus.Sent));
+        }
+
         return await Records(forms).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 

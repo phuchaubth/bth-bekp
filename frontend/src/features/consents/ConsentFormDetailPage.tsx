@@ -28,6 +28,7 @@ import {
   type SignerKind,
   type StaffSignatureInput,
 } from '../../api/consentForms'
+import { emrKeys } from '../../api/emr'
 import { useFeatures } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { usePatient } from '../../api/patients'
@@ -38,6 +39,7 @@ import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage, fieldErrorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { HisStatusLine } from '../emr/HisStatusLine'
 import { maskCitizenId } from '../patients/cccd'
 import { relationshipLabels } from '../patients/labels'
 import { signerRoleLabel } from '../templates/signerRoles'
@@ -234,6 +236,12 @@ export function ConsentFormDetailPage() {
         {bundle.data && <BundleBar form={form} bundle={bundle.data} />}
         <FormSummary form={form} />
         <SigningTimePanel data={signingTimes.data} />
+        <HisStatusLine
+          kind="ConsentForm"
+          formId={form.id}
+          enabled={form.status === 'Completed' || form.status === 'Revoked'}
+          completedAtUtc={form.completedAtUtc}
+        />
         {/* Khóa theo phiếu: sang phiếu khác của bộ mà phiếu đó đã tải trước thì ô nhập không giữ nội dung của phiếu vừa xem. */}
         {canManage && form.actions.canEdit ? (
           <DraftEditor key={form.id} form={form} nextDraftPath={nextDraftInBundle(bundle.data, form.id)} />
@@ -261,7 +269,16 @@ export function ConsentFormDetailPage() {
           onClose={() => setRemoteOpen(false)}
         />
       )}
-      {revokeOpen && <RevokeFormModal form={form} onClose={() => setRevokeOpen(false)} />}
+      {revokeOpen && (
+        <RevokeFormModal
+          form={form}
+          onClose={() => {
+            setRevokeOpen(false)
+            // Phiếu vừa thu hồi: phiếu đang chờ thì không gửi nữa, bản đã lên HIS thì thành bản cũ phải gỡ.
+            void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
+          }}
+        />
+      )}
       {staffSign === 'step' && nextStep && (
         <StaffSignModal
           title={`Ký xác nhận: ${nextStep.label}`}

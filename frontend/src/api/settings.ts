@@ -245,11 +245,48 @@ export interface EmrSettings {
   /** Đang cho đẩy PDF phiếu đã ký lên HIS (quyết định 196; mặc định tắt). */
   enabled: boolean
   updatedAtUtc: string | null
+  /** Tự gửi phiếu ký xong (quyết định 206; mặc định tắt, chỉ chạy khi `enabled`). */
+  auto: EmrAutoSettings
+  /** Những người chọn được để nhận báo lỗi. */
+  people: EmrPerson[]
+  /** Tình huống HIS giả lập đang diễn; `null` khi máy chủ nối HIS thật. */
+  simulation: EmrSimulation | null
 }
+
+export interface EmrAutoSettings {
+  enabled: boolean
+  /** Ngày bắt đầu đã chọn (yyyy-MM-dd). */
+  since: string | null
+  /** Chỉ tự gửi phiếu ký từ lúc này: đầu ngày bắt đầu hoặc lúc bật công tắc, lấy mốc muộn hơn. `null` khi đang tắt. */
+  startsAtUtc: string | null
+  /** Ký xong bao nhiêu phút thì gửi (1–1440). */
+  waitMinutes: number
+  /** Người nhận báo lỗi (ID tài khoản). */
+  alertTo: string[]
+}
+
+export interface EmrPerson {
+  id: string
+  fullName: string
+  title: string | null
+  /** Đã bật nhận thông báo trên ít nhất một thiết bị. */
+  receivesNotices: boolean
+}
+
+export type EmrSimulation = 'Normal' | 'NotResponding' | 'NoPermission' | 'LostReply'
+
+export type EmrAutoSettingsInput = Pick<EmrAutoSettings, 'enabled' | 'since' | 'waitMinutes' | 'alertTo'>
 
 export const emrSettingsApi = {
   get: (signal?: AbortSignal) => apiRequest<EmrSettings>('/api/v1/settings/emr', { signal }),
-  update: (enabled: boolean) => apiRequest<EmrSettings>('/api/v1/settings/emr', { method: 'PUT', body: { enabled } }),
+  /**
+   * Phần nào không gửi thì giữ nguyên; tắt `enabled` thì phần tự gửi luôn tắt theo. `updatedAtUtc`: lần đổi cuối mà trang đang hiện, người khác vừa
+   * đổi thì máy chủ không lưu.
+   */
+  update: (input: { enabled: boolean } | { auto: EmrAutoSettingsInput; updatedAtUtc: string | null }) =>
+    apiRequest<EmrSettings>('/api/v1/settings/emr', { method: 'PUT', body: input }),
+  simulate: (simulation: EmrSimulation) =>
+    apiRequest<EmrSettings>('/api/v1/settings/emr/simulation', { method: 'PUT', body: { simulation } }),
 }
 
 export function useEmrSettings() {

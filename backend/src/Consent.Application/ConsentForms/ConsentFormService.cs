@@ -956,6 +956,11 @@ public sealed class ConsentFormService(
     internal void AddPatientAudit(string action, Guid patientId, string? details = null) =>
         auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(Patient), patientId.ToString(), details));
 
-    private AuditActor Actor() =>
-        new(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
+    /// <summary>
+    /// Việc phần mềm tự làm (tự gửi phiếu lên HIS, quyết định 206) không thuộc yêu cầu nào: ghi là hệ thống. Người bệnh mở mã để ký trên điện thoại
+    /// cũng không đăng nhập, nhưng vẫn phải ghi địa chỉ và thiết bị.
+    /// </summary>
+    private AuditActor Actor() => requestContext.CorrelationId is null
+        ? AuditActor.System
+        : new(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
 }

@@ -81,6 +81,19 @@ public sealed record HisLoginResult(HisLoginStatus Status, string? EmployeeId, s
     public static HisLoginResult Of(HisLoginStatus status, string? reason = null) => new(status, null, null, reason);
 }
 
+/// <summary>Lỗi của HIS thuộc loại nào, để việc tự gửi biết nên thử lại, dừng hẳn hay chỉ bỏ qua một phiếu (quyết định 206).</summary>
+public enum EmrFault
+{
+    /// <summary>HIS đang tắt, quá tải hoặc mạng chập chờn: lát nữa thử lại là được.</summary>
+    Temporary,
+
+    /// <summary>Sai địa chỉ, câu truy vấn, tài khoản hay quyền: phiếu nào cũng lỗi cho tới khi có người sửa.</summary>
+    Configuration,
+
+    /// <summary>Chưa rõ do cấu hình hay do dữ liệu của riêng phiếu này.</summary>
+    Unclear,
+}
+
 public enum EmrRecordStatus
 {
     Found,
@@ -92,20 +105,25 @@ public enum EmrRecordStatus
 }
 
 /// <summary>ID người bệnh và ID tiếp nhận trên HIS (giữ dạng chữ như HIS trả về).</summary>
-/// <param name="ExistingDocuments">Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này (0 khi câu tra cứu không trả cột này).</param>
+/// <param name="ExistingDocuments">
+/// Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này; <c>null</c> khi câu tra cứu không trả cột này hoặc trả giá trị không phải số.
+/// </param>
 /// <param name="Reason">Lý do ngắn khi <see cref="EmrRecordStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
 /// <param name="InpatientId">ID bệnh án nội trú trên HIS; <c>null</c> khi HIS chưa có bệnh án của lượt này hoặc không tra bệnh án nội trú.</param>
 /// <param name="InpatientNo">Số bệnh án nội trú; có hay trống cùng lúc với <paramref name="InpatientId"/>.</param>
+/// <param name="Fault">Loại lỗi khi không tra được.</param>
 public sealed record EmrRecordResult(
     EmrRecordStatus Status,
     string? PatientId,
     string? EncounterId,
-    int ExistingDocuments = 0,
+    int? ExistingDocuments = null,
     string? Reason = null,
     string? InpatientId = null,
-    string? InpatientNo = null)
+    string? InpatientNo = null,
+    EmrFault Fault = EmrFault.Temporary)
 {
-    public static EmrRecordResult Of(EmrRecordStatus status, string? reason = null) => new(status, null, null, 0, reason);
+    public static EmrRecordResult Of(EmrRecordStatus status, string? reason = null, EmrFault fault = EmrFault.Temporary) =>
+        new(status, null, null, null, reason, Fault: fault);
 }
 
 public enum EmrCheckStatus
@@ -116,7 +134,7 @@ public enum EmrCheckStatus
 }
 
 /// <param name="Reason">Lý do ngắn khi <see cref="EmrCheckStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
-public sealed record EmrCheckResult(EmrCheckStatus Status, string? Reason = null);
+public sealed record EmrCheckResult(EmrCheckStatus Status, string? Reason = null, EmrFault Fault = EmrFault.Temporary);
 
 public enum EmrUploadStatus
 {
@@ -130,16 +148,17 @@ public enum EmrUploadStatus
 }
 
 /// <param name="Reason">Lý do ngắn khi không tải lên được (mã HTTP, không có nội dung phản hồi).</param>
-public sealed record EmrUploadResult(EmrUploadStatus Status, string? FilePath, string? Reason = null)
+public sealed record EmrUploadResult(EmrUploadStatus Status, string? FilePath, string? Reason = null, EmrFault Fault = EmrFault.Temporary)
 {
-    public static EmrUploadResult Of(EmrUploadStatus status, string? reason = null) => new(status, null, reason);
+    public static EmrUploadResult Of(EmrUploadStatus status, string? reason = null, EmrFault fault = EmrFault.Temporary) =>
+        new(status, null, reason, fault);
 }
 
 public enum EmrWriteStatus
 {
     Written,
 
-    /// <summary>Câu ghi chạy lỗi, không ghi đúng một dòng, hoặc câu kiểm tra không thấy bản vừa ghi (đã hoàn tác).</summary>
+    /// <summary>Câu ghi chạy lỗi, không ghi dòng nào, hoặc câu kiểm tra không thấy bản vừa ghi (đã hoàn tác).</summary>
     Failed,
 
     /// <summary>Không kết nối được CSDL HIS.</summary>
@@ -149,7 +168,7 @@ public enum EmrWriteStatus
 /// <param name="Detail">
 /// Lý do ngắn khi không ghi được (nghĩa của lỗi kèm mã lỗi SQL, không có nội dung lỗi vì có thể chứa giá trị tham số).
 /// </param>
-public sealed record EmrWriteResult(EmrWriteStatus Status, string? Detail = null);
+public sealed record EmrWriteResult(EmrWriteStatus Status, string? Detail = null, EmrFault Fault = EmrFault.Temporary);
 
 /// <summary>
 /// Giá trị ghi vào bản đính kèm, truyền vào câu ghi cấu hình được dưới dạng tham số đặt tên (mọi giá trị đều là chuỗi, như công cụ
@@ -184,3 +203,24 @@ public sealed record EmrAttachment(
     string FormNo,
     string TemplateName,
     string? InpatientId);
+
+/// <summary>Tình huống HIS giả lập diễn lại, để xem thử việc tự gửi khi HIS trục trặc (quyết định 206).</summary>
+public enum EmrSimulation
+{
+    Normal,
+
+    /// <summary>Không trả lời yêu cầu nào.</summary>
+    NotResponding,
+
+    /// <summary>Tài khoản SQL thiếu quyền ghi bản đính kèm.</summary>
+    NoPermission,
+
+    /// <summary>Đã ghi bản đính kèm nhưng mất kết nối trước khi trả lời: lần sau phải hỏi lại HIS, không được ghi thêm bản nữa.</summary>
+    LostReply,
+}
+
+/// <summary>HIS giả lập: đổi được tình huống để diễn thử. HIS thật không cài giao diện này.</summary>
+public interface IEmrSimulator
+{
+    EmrSimulation Simulation { get; set; }
+}

@@ -4,6 +4,7 @@ import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popco
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { FormData } from '../../api/consentForms'
+import { emrKeys } from '../../api/emr'
 import { ApiError } from '../../api/http'
 import {
   assessmentKeys,
@@ -20,6 +21,7 @@ import { errorMessage } from '../../utils/formErrors'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { DynamicForm } from '../consents/DynamicForm'
 import { StaffSignModal } from '../consents/SigningActions'
+import { HisStatusLine } from '../emr/HisStatusLine'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { genderLabels } from '../patients/labels'
 import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
@@ -90,6 +92,11 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
     queryClient.setQueryData(assessmentKeys.detail(assessment.id), updated)
     void queryClient.invalidateQueries({ queryKey: assessmentKeys.all })
   }
+  /** Ký hoàn tất, mở lại: bản trên HIS thành bản cũ, hoặc có bản mới chờ gửi. */
+  const storeSigning = (updated: AssessmentDetail) => {
+    store(updated)
+    void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
+  }
   // true: lấy cả giá trị của trường đang ẩn (máy chủ giữ lại trong bản nháp).
   const values = () => antForm.getFieldsValue(true) as FormData
 
@@ -108,7 +115,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
     onSuccess: (updated) => {
       setSigning(false)
       setErrors(undefined)
-      store(updated)
+      storeSigning(updated)
       message.success('Đã ký hoàn tất. Phiếu đã được khóa.')
     },
     onError: (e, { signature }) => {
@@ -254,6 +261,12 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
         </Card>
 
         <SigningTimePanel data={signingTimes.data} />
+        <HisStatusLine
+          kind="Assessment"
+          formId={assessment.id}
+          enabled={!draft || assessment.reopenedAtUtc !== null}
+          completedAtUtc={assessment.completedAtUtc}
+        />
         {actions.canEdit && <PriorStepsAlert steps={assessment.priorSteps} patientId={assessment.patient.id} />}
 
         {draft && inherited && inheritedNames.length > 0 && (
@@ -347,7 +360,7 @@ function Loaded({ assessment }: { assessment: AssessmentDetail }) {
           onClose={() => setSigning(false)}
         />
       )}
-      {reopening && <ReopenModal assessment={assessment} onDone={store} onClose={() => setReopening(false)} />}
+      {reopening && <ReopenModal assessment={assessment} onDone={storeSigning} onClose={() => setReopening(false)} />}
       <PdfModal
         open={pdfOpen}
         title={`Phiếu nhận định ${assessment.number}`}

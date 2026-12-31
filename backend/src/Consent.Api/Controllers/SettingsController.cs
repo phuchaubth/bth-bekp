@@ -149,7 +149,7 @@ public sealed class SettingsController(
     public async Task<IActionResult> UpdateDictation(UpdateDictationSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await dictationSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
 
-    /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196): máy chủ đang nối tới HIS nào, đang bật hay tắt. Mặc định tắt.</summary>
+    /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 206): máy chủ đang nối tới HIS nào, công tắc, tham số tự gửi. Mặc định tắt.</summary>
     [HttpGet("emr")]
     [HasPermission(Permissions.SettingsManage)]
     public Task<EmrSettingsDto> GetEmr(CancellationToken cancellationToken) => emrSettings.GetAsync(cancellationToken);
@@ -159,6 +159,12 @@ public sealed class SettingsController(
     [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> UpdateEmr(UpdateEmrSettingsRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await emrSettings.UpdateAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Chọn tình huống cho HIS giả lập diễn (không trả lời, thiếu quyền…) để chạy thử; nối HIS thật thì từ chối (<c>422</c>).</summary>
+    [HttpPut("emr/simulation")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> SetEmrSimulation(SetEmrSimulationRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await emrSettings.SimulateAsync(request, cancellationToken).ConfigureAwait(false));
 
     /// <summary>Phiếu nhận định ngoại trú (quyết định 141): số tháng tuổi phân nhóm bệnh nhi và người lớn.</summary>
     [HttpGet("outpatient-assessments")]

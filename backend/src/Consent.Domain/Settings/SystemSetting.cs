@@ -320,6 +320,24 @@ public static class SettingKeys
     /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196): <c>true</c> hoặc <c>false</c>; chưa đặt là tắt.</summary>
     public const string EmrSendEnabled = "Emr.SendEnabled";
 
+    /// <summary>
+    /// Tự gửi phiếu ký xong lên HIS (quyết định 206): tên HIS đang nối lúc bật, hoặc <c>false</c>; mặc định tắt, chỉ chạy khi
+    /// <see cref="EmrSendEnabled"/> bật. Máy chủ đổi sang HIS khác thì coi như đang tắt. Lúc bật cũng là mốc bắt đầu: phiếu ký trước đó không tự gửi.
+    /// </summary>
+    public const string EmrAutoEnabled = "Emr.AutoEnabled";
+
+    /// <summary>Chỉ tự gửi phiếu ký hoàn tất từ ngày này (<c>yyyy-MM-dd</c>, giờ Việt Nam).</summary>
+    public const string EmrAutoSince = "Emr.AutoSince";
+
+    /// <summary>Ký xong bao nhiêu phút thì tự gửi, để người ký kịp mở lại hoặc thu hồi khi thấy sai.</summary>
+    public const string EmrAutoWaitMinutes = "Emr.AutoWaitMinutes";
+
+    /// <summary>Tài khoản nhận báo lỗi khi đẩy lên HIS: các ID ngăn nhau bằng dấu phẩy, <c>-</c> là chưa chọn ai.</summary>
+    public const string EmrAlertTo = "Emr.AlertTo";
+
+    /// <summary>Lần gần nhất phần mềm báo người phụ trách về việc đẩy lên HIS; phần mềm tự ghi, không sửa ở giao diện.</summary>
+    public const string EmrNoticeAtUtc = "Emr.NoticeAtUtc";
+
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
             [
@@ -335,7 +353,8 @@ public static class SettingKeys
                 ExaminationAlertsEnabled, ExaminationAlertsWaitMinutes, ExaminationAlertsPollMinutes, ExaminationAlertsStart, ExaminationAlertsEnd,
                 AssessmentLateMinutes, AssessmentBackfillDays,
                 NurseAlertsUnsignedEnabled, NurseAlertsUnsignedMinutes, NurseAlertsMissingEnabled, NurseAlertsMissingMinutes, NurseAlertsMissingTo,
-                NurseAlertsStart, NurseAlertsEnd, EmrSendEnabled,
+                NurseAlertsStart, NurseAlertsEnd,
+                EmrSendEnabled, EmrAutoEnabled, EmrAutoSince, EmrAutoWaitMinutes, EmrAlertTo, EmrNoticeAtUtc,
                 .. CriticalNames.Select(name => CriticalPrefix + name),
                 .. EquipmentNames.Select(name => EquipmentPrefix + name),
                 .. AttendanceNames.Select(name => AttendancePrefix + name),

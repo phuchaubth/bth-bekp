@@ -417,32 +417,38 @@ function PdfExportContent({ kindView, switcher }: { kindView: KindView; switcher
       title: 'Đã xuất',
       key: 'exported',
       width: 150,
-      render: (_, item) =>
-        item.lastExportedAtUtc ? (
-          <Tooltip
-            title={
-              <>
-                Lần gần nhất: {formatDateTime(item.lastExportedAtUtc)}
-                {item.lastExportedByName && `, ${item.lastExportedByName}`}
-                {item.lastExportedPath && <div style={{ wordBreak: 'break-all' }}>{item.lastExportedPath}</div>}
-                {item.exportOutdated && <div>Phiếu đã ký lại sau lần xuất này: file cũ không còn đúng, xuất lại rồi bỏ file cũ.</div>}
-              </>
-            }
-          >
-            <Flex vertical align="start">
-              {item.exportOutdated ? (
-                <Tag color="warning">Ký lại, cần xuất lại</Tag>
-              ) : (
-                <Tag color="success">{item.exportCount > 1 ? `Đã xuất ${item.exportCount} lần` : 'Đã xuất'}</Tag>
-              )}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {formatDateTime(item.lastExportedAtUtc)}
-              </Typography.Text>
-            </Flex>
-          </Tooltip>
-        ) : (
-          <Tag>Chưa xuất</Tag>
-        ),
+      render: (_, item) => (
+        <Flex vertical align="start">
+          {item.lastExportedAtUtc ? (
+            <Tooltip
+              title={
+                <>
+                  Lần gần nhất: {formatDateTime(item.lastExportedAtUtc)}
+                  {item.lastExportedByName && `, ${item.lastExportedByName}`}
+                  {item.lastExportedPath && <div style={{ wordBreak: 'break-all' }}>{item.lastExportedPath}</div>}
+                  {item.exportOutdated && <div>Phiếu đã ký lại sau lần xuất này: file cũ không còn đúng, xuất lại rồi bỏ file cũ.</div>}
+                </>
+              }
+            >
+              <Flex vertical align="start">
+                {item.exportOutdated ? (
+                  <Tag color="warning">Ký lại, cần xuất lại</Tag>
+                ) : (
+                  <Tag color="success">{item.exportCount > 1 ? `Đã xuất ${item.exportCount} lần` : 'Đã xuất'}</Tag>
+                )}
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {formatDateTime(item.lastExportedAtUtc)}
+                </Typography.Text>
+              </Flex>
+            </Tooltip>
+          ) : (
+            <Tag>Chưa xuất</Tag>
+          )}
+          {item.sentToHisAtUtc && (
+            <Typography.Text style={{ fontSize: 12 }}>Đã lên HIS {formatDateTime(item.sentToHisAtUtc)}</Typography.Text>
+          )}
+        </Flex>
+      ),
     },
     { title: 'Hoàn tất', dataIndex: 'completedAtUtc', width: 130, render: (value: string) => formatDateTime(value) },
     { title: 'Lượt tiếp nhận', dataIndex: 'encounterNo', width: 140, render: (value: string | null) => value ?? '—' },

@@ -1,4 +1,5 @@
 using Consent.Domain.Common;
+using Consent.Domain.ConsentForms;
 
 namespace Consent.Domain.Emr;
 
@@ -11,8 +12,20 @@ public enum EmrSubmissionStatus
     /// <summary>HIS đã ghi bản đính kèm.</summary>
     Sent,
 
-    /// <summary>Lần gửi gần nhất lỗi; gửi lại được (kiểm tra trên HIS trước).</summary>
+    /// <summary>Lần gửi gần nhất lỗi; gửi lại được (kiểm tra trên HIS trước). Phần mềm không tự gửi lại, phải có người xem.</summary>
     Failed,
+
+    /// <summary>
+    /// Chưa gửi được vì còn chờ HIS (HIS không trả lời, chưa có bệnh án nội trú…): phần mềm tự gửi lại từ lúc
+    /// <see cref="EmrSubmission.NextAttemptAtUtc"/> (quyết định 206).
+    /// </summary>
+    Waiting,
+
+    /// <summary>
+    /// Không gửi bản này: có người quyết định như vậy (HIS đã có file, người bệnh không nhập viện…), hoặc phiếu đã mở lại, thu hồi trước khi
+    /// lên HIS. Phần mềm không tự gửi, người dùng vẫn gửi tay lại được.
+    /// </summary>
+    Skipped,
 }
 
 /// <summary>
@@ -58,12 +71,22 @@ public sealed class EmrSubmission : Entity
 
     public EmrSubmissionStatus Status { get; private set; }
 
-    /// <summary>Lần gửi gần nhất bắt đầu lúc, do ai.</summary>
+    /// <summary>Lần gửi gần nhất bắt đầu lúc.</summary>
     public DateTimeOffset StartedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Người đứng tên bản trên HIS (<see cref="HisEmployeeId"/>), tức người của lần <b>ghi</b> gần nhất: lần sau chỉ hỏi lại mà HIS báo đã có file thì
+    /// file vẫn đứng tên người cũ. Chưa ghi lần nào thì là người của lần gửi gần nhất.
+    /// </summary>
     public Guid StartedByUserId { get; private set; }
 
     public string StartedByName { get; private set; }
+
+    /// <summary>Lần đó do phần mềm tự gửi, đứng tên người ký phiếu (quyết định 206); <c>false</c> là có người bấm gửi.</summary>
+    public bool Automatic { get; private set; }
+
+    /// <summary>Phần mềm tự gửi lại từ lúc này; chỉ có khi <see cref="Status"/> là <see cref="EmrSubmissionStatus.Waiting"/>.</summary>
+    public DateTimeOffset? NextAttemptAtUtc { get; private set; }
 
     public DateTimeOffset? SentAtUtc { get; private set; }
 
@@ -81,6 +104,14 @@ public sealed class EmrSubmission : Entity
     /// <summary>Lần ghi đó vào cây bệnh án nội trú; <c>null</c> cùng lúc với <see cref="FolderName"/>.</summary>
     public bool? FolderInpatient { get; private set; }
 
+    /// <summary>
+    /// Số tiếp nhận và ID loại tài liệu của lần ghi đó: khi HIS báo lượt này đã có file cùng loại thì biết file nào là của chính phần mềm.
+    /// <c>null</c> khi chưa ghi lần nào, hoặc gửi trước quyết định 206.
+    /// </summary>
+    public string? EncounterNo { get; private set; }
+
+    public string? DocumentTypeId { get; private set; }
+
     /// <summary>Khóa của đúng bản PDF gửi đi trong kho tài liệu, để đối chiếu và để lần thử lại gửi đúng bản đó.</summary>
     public string? PdfKey { get; private set; }
 
@@ -93,20 +124,29 @@ public sealed class EmrSubmission : Entity
     /// <summary>Đường dẫn dịch vụ lưu tệp trả về (HIS dùng để mở tệp).</summary>
     public string? FilePath { get; private set; }
 
-    /// <summary>Lỗi của lần gửi gần nhất (khi <see cref="Status"/> là <see cref="EmrSubmissionStatus.Failed"/>).</summary>
+    /// <summary>Vì sao bản này chưa lên HIS (lỗi, đang chờ gì) hoặc vì sao không gửi.</summary>
     public string? Error { get; private set; }
+
+    /// <summary>Có người ghi nhận đã gỡ bản này trên HIS (phiếu mở lại hoặc thu hồi sau khi gửi); phần mềm không tự gỡ được.</summary>
+    public DateTimeOffset? RemovedAtUtc { get; private set; }
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
+    /// <summary>Bản này đang nằm trên HIS (chưa có ai ghi nhận là đã gỡ).</summary>
+    public bool IsOnHis => Status == EmrSubmissionStatus.Sent && RemovedAtUtc is null;
+
     /// <summary>Lần gửi đang chạy (chưa quá <see cref="StaleAfter"/>): người khác không gửi trùng.</summary>
     public bool IsInProgress(DateTimeOffset nowUtc) => Status == EmrSubmissionStatus.Sending && nowUtc - StartedAtUtc < StaleAfter;
+
+    /// <summary>Phần mềm không tự gửi nữa: lỗi phải có người xem, hoặc có người đánh dấu không gửi. Gửi tay thì vẫn được.</summary>
+    public bool IsLeftToPeople => Status is EmrSubmissionStatus.Failed or EmrSubmissionStatus.Skipped;
 
     /// <summary>Bắt đầu gửi được: chưa gửi xong và không có lần gửi khác đang chạy.</summary>
     public bool CanStart(DateTimeOffset nowUtc) => Status != EmrSubmissionStatus.Sent && !IsInProgress(nowUtc);
 
     /// <summary>Lần gửi đầu tiên của một bản ký: sinh mã đính kèm mới.</summary>
     public static EmrSubmission Start(
-        EmrTarget target, EmrFormKind formKind, Guid formId, DateTimeOffset signedAtUtc, Guid userId, string userName, DateTimeOffset nowUtc)
+        EmrTarget target, EmrFormKind formKind, Guid formId, DateTimeOffset signedAtUtc, Guid userId, string userName, bool automatic, DateTimeOffset nowUtc)
     {
         if (formId == Guid.Empty)
         {
@@ -114,19 +154,28 @@ public sealed class EmrSubmission : Entity
         }
 
         var submission = new EmrSubmission(Guid.CreateVersion7(), target, formKind, formId, signedAtUtc, Guid.NewGuid().ToString("D"));
-        submission.Begin(userId, userName, nowUtc);
+        submission.Begin(userId, userName, automatic, nowUtc);
+        return submission;
+    }
+
+    /// <summary>Bản ký chưa gửi lần nào mà có người quyết định không gửi.</summary>
+    public static EmrSubmission StartSkipped(
+        EmrTarget target, EmrFormKind formKind, Guid formId, DateTimeOffset signedAtUtc, Guid userId, string userName, string reason, DateTimeOffset nowUtc)
+    {
+        var submission = Start(target, formKind, formId, signedAtUtc, userId, userName, automatic: false, nowUtc);
+        submission.Stop(EmrSubmissionStatus.Skipped, EmrText.Required(reason, ErrorMaxLength, "Lý do không gửi"), nowUtc);
         return submission;
     }
 
     /// <summary>Gửi lại (lần trước lỗi hoặc bị gián đoạn): giữ mã đính kèm, bản PDF và tệp đã tải lên.</summary>
-    public void Restart(Guid userId, string userName, DateTimeOffset nowUtc)
+    public void Restart(Guid userId, string userName, bool automatic, DateTimeOffset nowUtc)
     {
         if (!CanStart(nowUtc))
         {
             throw new DomainException(Status == EmrSubmissionStatus.Sent ? "Phiếu đã có trên HIS." : "Phiếu đang được gửi lên HIS.");
         }
 
-        Begin(userId, userName, nowUtc);
+        Begin(userId, userName, automatic, nowUtc);
     }
 
     /// <summary>Ghi lại đúng bản PDF sẽ gửi. Đổi bản PDF thì tệp đã tải lên trước đó không dùng lại.</summary>
@@ -156,15 +205,19 @@ public sealed class EmrSubmission : Entity
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Sắp ghi vào HIS: ghi ở đâu, ai đứng tên người tạo bản đính kèm.</summary>
-    public void UsePlace(EmrFilingPlace place, string hisEmployeeId, DateTimeOffset nowUtc)
+    /// <summary>Sắp ghi vào HIS: ghi ở đâu, lượt nào, ai đứng tên người tạo bản đính kèm.</summary>
+    public void UsePlace(
+        EmrFilingPlace place, string encounterNo, string hisEmployeeId, Guid userId, string userName, bool automatic, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(place);
         EnsureSending();
+        InNameOf(userId, userName, automatic);
         HisEmployeeId = EmrText.Required(hisEmployeeId, HisAccountLink.EmployeeIdMaxLength, "Mã nhân viên HIS");
         DocumentTypeName = place.DocumentTypeName;
         FolderName = place.FolderName;
         FolderInpatient = place.FolderInpatient;
+        EncounterNo = EmrText.Required(encounterNo, ConsentEncounter.NumberMaxLength, "Số tiếp nhận");
+        DocumentTypeId = place.DocumentTypeId;
         UpdatedAtUtc = nowUtc;
     }
 
@@ -181,25 +234,95 @@ public sealed class EmrSubmission : Entity
     public void MarkFailed(string error, DateTimeOffset nowUtc)
     {
         EnsureSending();
-        var text = error?.Trim() ?? string.Empty;
-        Status = EmrSubmissionStatus.Failed;
-        Error = text.Length == 0 ? "Gửi lỗi." : text.Length > ErrorMaxLength ? text[..ErrorMaxLength] : text;
+        Stop(EmrSubmissionStatus.Failed, error, nowUtc);
+    }
+
+    /// <summary>Chưa gửi được nhưng không cần ai xem: phần mềm tự gửi lại từ <paramref name="nextAttemptAtUtc"/>.</summary>
+    public void MarkWaiting(string reason, DateTimeOffset nextAttemptAtUtc, DateTimeOffset nowUtc)
+    {
+        EnsureSending();
+        Stop(EmrSubmissionStatus.Waiting, reason, nowUtc);
+        NextAttemptAtUtc = nextAttemptAtUtc;
+    }
+
+    /// <summary>
+    /// Đã gọi HIS ghi bản này nhưng chưa biết kết quả (mất kết nối, máy chủ dừng đúng lúc ghi). Phiếu không còn đúng bản ký này thì không ai gửi
+    /// lại nữa, nên phải hỏi HIS: có thì xem như đã gửi để đưa vào danh sách cần gỡ.
+    /// </summary>
+    public bool IsUnconfirmed(DateTimeOffset nowUtc) =>
+        HisEmployeeId is not null && Status is not (EmrSubmissionStatus.Sent or EmrSubmissionStatus.Skipped) && !IsInProgress(nowUtc);
+
+    /// <summary>Hỏi lại thì thấy HIS đã có bản này từ lần ghi chưa rõ kết quả.</summary>
+    public void ConfirmOnHis(DateTimeOffset nowUtc)
+    {
+        if (!IsUnconfirmed(nowUtc))
+        {
+            throw new DomainException("Bản này không chờ hỏi lại HIS.");
+        }
+
+        Status = EmrSubmissionStatus.Sent;
+        SentAtUtc = nowUtc;
+        NextAttemptAtUtc = null;
+        Error = null;
         UpdatedAtUtc = nowUtc;
     }
 
-    private void Begin(Guid userId, string userName, DateTimeOffset nowUtc)
+    /// <summary>Không gửi bản này, kèm lý do.</summary>
+    public void Skip(string reason, DateTimeOffset nowUtc)
+    {
+        if (!CanStart(nowUtc))
+        {
+            throw new DomainException(Status == EmrSubmissionStatus.Sent ? "Phiếu đã có trên HIS." : "Phiếu đang được gửi lên HIS.");
+        }
+
+        Stop(EmrSubmissionStatus.Skipped, EmrText.Required(reason, ErrorMaxLength, "Lý do không gửi"), nowUtc);
+    }
+
+    /// <summary>Người phụ trách ghi nhận đã gỡ bản này trên HIS.</summary>
+    public void MarkRemoved(DateTimeOffset nowUtc)
+    {
+        if (!IsOnHis)
+        {
+            throw new DomainException("Bản này không còn trên HIS.");
+        }
+
+        RemovedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    private void Stop(EmrSubmissionStatus status, string reason, DateTimeOffset nowUtc)
+    {
+        var text = reason?.Trim() ?? string.Empty;
+        Status = status;
+        Error = text.Length == 0 ? "Gửi lỗi." : text.Length > ErrorMaxLength ? text[..ErrorMaxLength] : text;
+        NextAttemptAtUtc = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    private void Begin(Guid userId, string userName, bool automatic, DateTimeOffset nowUtc)
+    {
+        if (HisEmployeeId is null)
+        {
+            InNameOf(userId, userName, automatic);
+        }
+
+        Status = EmrSubmissionStatus.Sending;
+        StartedAtUtc = nowUtc;
+        NextAttemptAtUtc = null;
+        Error = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    private void InNameOf(Guid userId, string userName, bool automatic)
     {
         if (userId == Guid.Empty)
         {
             throw new DomainException("Thiếu người gửi.");
         }
 
-        Status = EmrSubmissionStatus.Sending;
-        StartedAtUtc = nowUtc;
         StartedByUserId = userId;
         StartedByName = EmrText.Required(userName, NameMaxLength, "Tên người gửi");
-        Error = null;
-        UpdatedAtUtc = nowUtc;
+        Automatic = automatic;
     }
 
     private void EnsureSending()

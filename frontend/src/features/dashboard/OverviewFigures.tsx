@@ -1,4 +1,5 @@
 import { Alert, Statistic, Typography } from 'antd'
+import { Link } from 'react-router'
 import { ATTENTION_COLOR } from './dashboardColors'
 import type { Figure } from './figures'
 
@@ -13,7 +14,15 @@ export function OverviewFigures({ items, note }: { items: Figure[]; note?: strin
             key={item.label}
             title={item.label}
             value={0}
-            formatter={() => item.value}
+            formatter={() =>
+              item.to ? (
+                <Link to={item.to} aria-label={`${item.label}: ${item.value}`} style={item.attention ? { color: 'inherit' } : undefined}>
+                  {item.value}
+                </Link>
+              ) : (
+                item.value
+              )
+            }
             loading={item.loading}
             // Tên dài xuống hai dòng: con số vẫn thẳng hàng với các số bên cạnh.
             style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}

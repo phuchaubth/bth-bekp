@@ -248,6 +248,12 @@ public static class AuditActions
     /// <summary>PDF của phiếu đã được ghi vào bệnh án trên HIS (quyết định 196); chi tiết ghi số phiếu, mã đối chiếu, HIS nào, nơi lưu.</summary>
     public const string EmrFormSent = "Emr.FormSent";
 
+    /// <summary>Có người quyết định không gửi phiếu lên HIS (quyết định 206); chi tiết ghi số phiếu, lý do.</summary>
+    public const string EmrFormSkipped = "Emr.FormSkipped";
+
+    /// <summary>Có người ghi nhận đã gỡ trên HIS bản của phiếu đã thu hồi hoặc mở lại (quyết định 206); chi tiết ghi số phiếu, mã đối chiếu.</summary>
+    public const string EmrCopyRemoved = "Emr.CopyRemoved";
+
     /// <summary>Mở lại đúng bản PDF đã gửi lên HIS để đối chiếu; chi tiết ghi số phiếu, mã đối chiếu.</summary>
     public const string EmrPdfViewed = "Emr.PdfViewed";
 

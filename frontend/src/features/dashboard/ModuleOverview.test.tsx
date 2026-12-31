@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import dayjs from 'dayjs'
 import { describe, expect, it } from 'vitest'
+import type { EmrAutoStatus, EmrSummary } from '../../api/emr'
 import { filterNavItems, flattenNavItems, navItems } from '../../app/navigation'
 import { Permissions, hasAnyPermission } from '../../auth/permissions'
 import { adminSession, baseRoutes, session } from '../../test/fixtures'
@@ -83,6 +84,18 @@ const routes = {
   'GET /api/v1/signing-times': [{ canDecide: true }, { canDecide: false }],
   'GET /api/v1/documents/summary': { todo: 4, canAssign: false, canIssue: false, canSeeAll: false },
 }
+
+const emrFeatures = { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrFiling: true }
+const emrSummary = (overrides: Partial<EmrSummary> = {}): EmrSummary => ({
+  target: 'Test',
+  enabled: true,
+  auto: null,
+  from: today,
+  to: today,
+  days: [],
+  removals: 0,
+  ...overrides,
+})
 
 const card = (label: string) => screen.findByRole('group', { name: `Tổng quan ${label}` })
 const cardNames = () => screen.getAllByRole('group', { name: /^Tổng quan / }).map((c) => c.getAttribute('aria-label')!.replace('Tổng quan ', ''))
@@ -175,6 +188,88 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
     await expectFigures('Phòng họp', { 'Cuộc họp hôm nay': '1' })
     expect(cardNames()).toEqual(names)
     expect(calls.map((c) => c.path)).not.toContain('/api/v1/dashboard/inpatient')
+  })
+
+  it('quyết định 206: thẻ Đẩy lên HIS cộng số các ngày; bấm vào số thì mở đúng mục của trang', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.EmrSend] })),
+      ...routes,
+      'GET /api/v1/features': emrFeatures,
+      'GET /api/v1/emr/summary': emrSummary({
+        days: [
+          { date: today, signed: 23, sent: 10, waiting: 3, awaitingLink: 2, ready: 1, failed: 1, notReady: 1, skipped: 5 },
+          { date: today, signed: 6, sent: 2, waiting: 1, awaitingLink: 1, ready: 1, failed: 0, notReady: 1, skipped: 0 },
+        ],
+        removals: 2,
+      }),
+    })
+    renderApp('/')
+
+    await expectFigures('Đẩy lên HIS', {
+      'Đã lên HIS': '12',
+      'Đang chờ': '9',
+      Lỗi: '1',
+      'Chưa đủ điều kiện': '2',
+      'Cần gỡ': '2',
+    })
+    const box = await card('Đẩy lên HIS')
+    const link = (name: string) => within(box).getByRole('link', { name })
+    expect(link('Đã lên HIS: 12')).toHaveAttribute('href', '/day-len-his?tab=phieu&xem=sent')
+    expect(link('Đang chờ: 9')).toHaveAttribute('href', '/day-len-his?tab=phieu&xem=waiting')
+    expect(link('Lỗi: 1')).toHaveAttribute('href', '/day-len-his?tab=phieu&xem=failed')
+    expect(link('Chưa đủ điều kiện: 2')).toHaveAttribute('href', '/day-len-his?tab=phieu&xem=notReady')
+    expect(link('Cần gỡ: 2')).toHaveAttribute('href', '/day-len-his?tab=can-go')
+    expect(link('Xem Đẩy lên HIS')).toHaveAttribute('href', '/day-len-his')
+    // Không gửi ngày: máy chủ tự lấy hôm nay.
+    expect(calls.find((c) => c.path === '/api/v1/emr/summary')!.search).toBe('')
+    expect(within(box).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  const stopped = (needsFix: boolean, nextTry: string | null = `${today}T09:30:00`): EmrAutoStatus => ({
+    startsAtUtc: dayjs(`${today}T00:00:00`).toISOString(),
+    waitMinutes: 15,
+    lastRunAtUtc: dayjs(`${today}T09:05:00`).toISOString(),
+    stopped: {
+      sinceUtc: dayjs(`${today}T09:00:00`).toISOString(),
+      nextTryAtUtc: nextTry && dayjs(nextTry).toISOString(),
+      reason: 'Lý do (giả lập)',
+      needsFix,
+    },
+  })
+
+  it.each<[string, Partial<EmrSummary>, string]>([
+    ['HIS không trả lời', { auto: stopped(false) }, 'HIS chưa nhận phiếu, phần mềm tự thử lại từ 09:30.'],
+    ['đã tới giờ thử lại', { auto: stopped(false, null) }, 'HIS chưa nhận phiếu, phần mềm tự thử lại khi có phiếu tới lượt.'],
+    ['việc tự gửi phải có người sửa', { auto: stopped(true) }, 'Tạm ngừng tự gửi lên HIS. Báo Phòng CNTT kiểm tra.'],
+    ['công tắc đang tắt', { enabled: false }, 'Việc đẩy PDF lên HIS đang tắt.'],
+  ])('quyết định 206: %s thì thẻ có câu báo', async (_, overrides, text) => {
+    mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.EmrSend] })),
+      ...routes,
+      'GET /api/v1/features': emrFeatures,
+      'GET /api/v1/emr/summary': emrSummary(overrides),
+    })
+    renderApp('/')
+
+    expect(await within(await card('Đẩy lên HIS')).findByRole('alert')).toHaveTextContent(text)
+  })
+
+  it.each([
+    ['máy chủ chưa nối HIS', [Permissions.EmrSend], false],
+    ['tài khoản không có quyền đẩy PDF lên HIS', [Permissions.ConsentsRead], true],
+  ])('quyết định 206: %s thì không có thẻ Đẩy lên HIS, không xin số liệu', async (_, permissions, emrFiling) => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions })),
+      ...routes,
+      'GET /api/v1/features': { ...emrFeatures, emrFiling },
+      'GET /api/v1/emr/summary': emrSummary(),
+    })
+    const { queryClient } = renderApp('/')
+
+    await waitFor(() => expect(queryClient.getQueryData(['features'])).toBeDefined())
+    await expectFigures('Phòng họp', { 'Cuộc họp hôm nay': '1' })
+    expect(cardNames()).not.toContain('Đẩy lên HIS')
+    expect(calls.map((c) => c.path).filter((path) => path.startsWith('/api/v1/emr'))).toEqual([])
   })
 
   it('chỉ hiện chức năng tài khoản có quyền, không gọi API của chức năng khác', async () => {

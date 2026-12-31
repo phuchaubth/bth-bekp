@@ -6,11 +6,14 @@ namespace Consent.Infrastructure.Emr;
 
 /// <summary>
 /// HIS giả lập để xem thử màn hình trước khi có HIS thử nghiệm (quyết định 196): danh mục mẫu, tài khoản nào cũng nhận, không gửi gì ra
-/// ngoài và quên hết khi khởi động lại. Gõ mật khẩu <see cref="WrongPassword"/> để xem câu báo sai mật khẩu.
+/// ngoài và quên hết khi khởi động lại. Gõ mật khẩu <see cref="WrongPassword"/> để xem câu báo sai mật khẩu; đổi <see cref="Simulation"/>
+/// để xem phần mềm làm gì khi HIS trục trặc (quyết định 206).
 /// </summary>
-internal sealed class SimulatedEmrGateway : IEmrGateway
+internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
 {
     public const string WrongPassword = "sai";
+
+    private const string Silent = "không kết nối được, giả lập";
 
     private static readonly EmrCatalog Catalog = new(
         true,
@@ -27,7 +30,8 @@ internal sealed class SimulatedEmrGateway : IEmrGateway
             new("21", "Giấy cam kết (giả lập)", "CK", "20", Inpatient: true),
         ]);
 
-    private readonly ConcurrentDictionary<string, byte> _attached = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Mã bản đính kèm đã ghi, kèm lượt tiếp nhận và loại tài liệu.</summary>
+    private readonly ConcurrentDictionary<string, (string EncounterNo, string DocumentTypeId)> _attached = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ConcurrentDictionary<string, byte> _admitted = new(StringComparer.OrdinalIgnoreCase);
 
@@ -35,10 +39,16 @@ internal sealed class SimulatedEmrGateway : IEmrGateway
 
     public string? InpatientProblem => null;
 
-    public Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken) => Task.FromResult(Catalog);
+    public EmrSimulation Simulation { get; set; }
+
+    private bool IsSilent => Simulation == EmrSimulation.NotResponding;
+
+    public Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(IsSilent ? EmrCatalog.Unavailable with { Reason = Silent } : Catalog);
 
     public Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken) =>
-        Task.FromResult(password == WrongPassword
+        Task.FromResult(IsSilent ? HisLoginResult.Of(HisLoginStatus.Unavailable, Silent)
+            : password == WrongPassword
             ? HisLoginResult.Of(HisLoginStatus.Rejected)
             : new HisLoginResult(HisLoginStatus.Success, "GIALAP", "Nhân viên HIS (giả lập)"));
 
@@ -46,21 +56,44 @@ internal sealed class SimulatedEmrGateway : IEmrGateway
     public Task<EmrRecordResult> FindRecordAsync(
         string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
     {
+        if (IsSilent)
+        {
+            return Task.FromResult(EmrRecordResult.Of(EmrRecordStatus.Unavailable, Silent));
+        }
+
         var admitted = inpatient && !_admitted.TryAdd(encounterNo, 0);
         return Task.FromResult(new EmrRecordResult(
-            EmrRecordStatus.Found, "1", "1", InpatientId: admitted ? "1" : null, InpatientNo: admitted ? "BA-" + encounterNo : null));
+            EmrRecordStatus.Found,
+            "1",
+            "1",
+            _attached.Values.Count(a => a == (encounterNo, documentTypeId)),
+            InpatientId: admitted ? "1" : null,
+            InpatientNo: admitted ? "BA-" + encounterNo : null));
     }
 
     public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
-        Task.FromResult(new EmrCheckResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
+        Task.FromResult(IsSilent ? new EmrCheckResult(EmrCheckStatus.Unavailable, Silent)
+            : new EmrCheckResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
-        Task.FromResult(new EmrUploadResult(EmrUploadStatus.Uploaded, "gia-lap/" + fileName));
+        Task.FromResult(IsSilent
+            ? EmrUploadResult.Of(EmrUploadStatus.Unavailable, Silent)
+            : new EmrUploadResult(EmrUploadStatus.Uploaded, "gia-lap/" + fileName));
 
     public Task<EmrWriteResult> AttachAsync(EmrAttachment attachment, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(attachment);
-        _attached[attachment.AttachmentId] = 0;
-        return Task.FromResult(new EmrWriteResult(EmrWriteStatus.Written));
+        switch (Simulation)
+        {
+            case EmrSimulation.NotResponding:
+                return Task.FromResult(new EmrWriteResult(EmrWriteStatus.Unavailable, Silent));
+            case EmrSimulation.NoPermission:
+                return Task.FromResult(new EmrWriteResult(EmrWriteStatus.Failed, "tài khoản thiếu quyền ghi, giả lập", EmrFault.Configuration));
+        }
+
+        _attached[attachment.AttachmentId] = (attachment.EncounterNo, attachment.DocumentTypeId);
+        return Task.FromResult(Simulation == EmrSimulation.LostReply
+            ? new EmrWriteResult(EmrWriteStatus.Unavailable, "mất kết nối trước khi HIS trả lời, giả lập")
+            : new EmrWriteResult(EmrWriteStatus.Written));
     }
 }

@@ -3,6 +3,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.Exports;
 using Consent.Application.OutpatientAssessments;
 using Consent.Application.Reports;
+using Consent.Domain.Emr;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -133,6 +134,12 @@ internal sealed class OutpatientAssessmentRepository(ConsentDbContext db) : IOut
             false => query.Where(a => a.LastExportedAtUtc == null || a.LastExportedAtUtc < a.CompletedAtUtc),
             null => query,
         };
+        if (search.NotOnHis is { } target)
+        {
+            query = query.Where(a => !db.EmrSubmissions.Any(s => s.FormId == a.Id && s.Target == target && s.FormKind == EmrFormKind.Assessment
+                && s.SignedAtUtc == a.CompletedAtUtc && s.Status == EmrSubmissionStatus.Sent));
+        }
+
         return await ExportRecords(query).Take(search.Limit).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 

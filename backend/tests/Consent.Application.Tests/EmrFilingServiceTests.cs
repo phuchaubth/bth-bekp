@@ -15,150 +15,16 @@ using Consent.Domain.Identity;
 using Consent.Domain.OutpatientAssessments;
 using Consent.Domain.Settings;
 using Consent.Shared;
+using static Consent.Application.Tests.Fakes.EmrScenario;
 
 namespace Consent.Application.Tests;
 
 /// <summary>Đẩy PDF phiếu đã ký lên HIS (quyết định 196). HIS, người bệnh, tài khoản đều giả lập.</summary>
 public sealed class EmrFilingServiceTests
 {
-    private const string Statement = "Tôi đã nghe, hiểu và đồng ý";
-    private const string AssessmentCode = OutpatientAssessmentDefinitions.Code;
+    private static EmrFormKey Consent(ConsentForm form) => KeyOf(form);
 
-    private static readonly string SignaturePng = Convert.ToBase64String(TestPng.Signature());
-
-    /// <summary>Hôm nay theo giờ bệnh viện (đồng hồ giả lập: 08:00 UTC ngày 11/11/2026).</summary>
-    private static readonly DateOnly Today = new(2026, 11, 11);
-
-    private static readonly CancellationToken Ct = CancellationToken.None;
-
-    /// <summary>
-    /// Người bệnh BN000125 có lượt TN-0001 hôm nay; công tắc đã bật; mẫu CK-01 và phiếu nhận định điều dưỡng đã chọn nơi lưu.
-    /// </summary>
-    private static ConsentScenario Scenario(bool enabled = true, bool places = true)
-    {
-        var s = ConsentScenario.Create();
-        s.Ctx.TurnOnEncounters();
-        s.Ctx.EncounterSource.Add("BN000125", "TN-0001", Today.ToDateTime(new TimeOnly(7, 30)), "Phòng khám 1", "Nguyễn Tiếp Đón (giả lập)");
-        if (enabled)
-        {
-            s.Ctx.Store.SystemSettings.Add(SystemSetting.Create(SettingKeys.EmrSendEnabled, "true", s.Ctx.Clock.UtcNow));
-        }
-
-        if (places)
-        {
-            AddPlace(s, EmrFormKind.ConsentForm, "CK-01");
-            AddPlace(s, EmrFormKind.Assessment, AssessmentCode);
-        }
-
-        return s;
-    }
-
-    private static void AddPlace(ConsentScenario s, EmrFormKind kind, string code, EmrTarget target = EmrTarget.Test) =>
-        s.Ctx.Store.EmrFilingPlaces.Add(EmrFilingPlace.Create(
-            target, kind, code, new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("43", "Hồ sơ ngoại trú (giả lập)", "PK", false), s.Ctx.Clock.UtcNow));
-
-    /// <summary>Chuyển nơi lưu của mẫu CK-01 sang cây bệnh án nội trú.</summary>
-    private static void MoveCk01ToTheInpatientTree(ConsentScenario s) =>
-        s.Ctx.Store.EmrFilingPlaces.Single(p => p.TemplateCode == "CK-01").Change(
-            new("14", "DEMO", "Phiếu mẫu (giả lập)"), new("42", "Bệnh án nội trú (giả lập)", "HS", true), s.Ctx.Clock.UtcNow);
-
-    /// <summary>Tiếp đón khoa Khám bệnh lập, cho ký và xác nhận một phiếu CK-01.</summary>
-    private static async Task<ConsentForm> CompletedConsent(ConsentScenario s, string? encounterNo = "TN-0001")
-    {
-        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
-        var form = (await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), Ct)).Value;
-        Assert.True((await s.Service.UpdateAsync(form.Id, new(ConsentScenario.CompleteCk01(), ConsentSignerKind.Patient, null), Ct)).IsSuccess);
-        Assert.True((await s.Service.SubmitAsync(form.Id, Ct)).IsSuccess);
-        Assert.True((await s.Signing.StartSigningAsync(form.Id, Ct)).IsSuccess);
-        var staffLogsInAgain = s.UseSigningToken();
-        Assert.True((await s.Signing.SignAsPatientAsync(form.Id, new(ConsentDecision.Agreed, SignaturePng, Statement), Ct)).IsSuccess);
-        staffLogsInAgain();
-        if (encounterNo is null)
-        {
-            s.Ctx.Store.SystemSettings.RemoveAll(x => x.Key == SettingKeys.EncountersEnabled);
-        }
-
-        var completed = await s.Signing.CompleteAsync(
-            form.Id, new(SignaturePng, EncounterNo: encounterNo, EncounterDate: encounterNo is null ? null : Today), Ct);
-        Assert.True(completed.IsSuccess, completed.Error?.Message);
-        return s.Ctx.Store.ConsentForms.Single(f => f.Id == form.Id);
-    }
-
-    /// <summary>Phiếu nhận định điều dưỡng đã ký hoàn tất cho lượt TN-0001 (nội dung không quan trọng với việc gửi).</summary>
-    private static async Task<OutpatientAssessment> CompletedAssessment(ConsentScenario s)
-    {
-        LogInAsNurse(s);
-        var service = s.Ctx.CreateOutpatientAssessmentService();
-        var created = await service.CreateAsync(new(s.Patient.Id, null, "TN-0001", null, null), Ct);
-        Assert.True(created.IsSuccess, created.Error?.Message);
-        var done = await service.CompleteAsync(created.Value.Id, new(AdultAnswers(), SignaturePng, false), Ct);
-        Assert.True(done.IsSuccess, done.Error?.Message + string.Join("; ", done.Error?.FieldErrors?.Keys ?? []));
-        return s.Ctx.Store.OutpatientAssessments.Single(a => a.Id == created.Value.Id);
-    }
-
-    private static JsonObject AdultAnswers() => new()
-    {
-        ["fallUnsteady"] = "no",
-        ["fallHistory"] = "no",
-        ["fallWorried"] = "no",
-        ["infectionSymptoms"] = "no",
-        ["visitReason"] = "followUp",
-        ["allergies"] = "yes",
-        ["allergiesDetail"] = "Dị ứng thuốc X (giả lập)",
-        ["mentalStatusAppropriate"] = "no",
-        ["barrierLanguage"] = "no",
-        ["barrierCognitive"] = "no",
-        ["barrierSensory"] = "no",
-        ["barrierReligious"] = "no",
-        ["barrierCultural"] = "no",
-        ["barrierMobility"] = "no",
-        ["livingStatus"] = "withFamily",
-        ["currentPain"] = "no",
-        ["height"] = "160",
-        ["weight"] = "55",
-        ["nutritionGroup"] = "adult",
-        ["adultWeightLossScore"] = "below5",
-        ["adultAcuteIllnessScore"] = "no",
-        ["nurseEduFall"] = "provided",
-        ["nurseEduWound"] = "notNeeded",
-    };
-
-    private static User LogInAsNurse(ConsentScenario s) =>
-        s.LogIn(s.Kkb, [.. SystemRoles.Defaults.Single(r => r.Code == SystemRoles.Nurse).Permissions]);
-
-    /// <summary>Đăng nhập người có quyền đẩy lên HIS, đã liên kết tài khoản HIS (mã nhân viên 701).</summary>
-    private static User LogInAsSender(ConsentScenario s, Department? department = null, bool linked = true)
-    {
-        var user = s.LogIn(department ?? s.Kkb, Permissions.EmrSend, Permissions.AssessmentsRead);
-        if (linked)
-        {
-            s.Ctx.Store.HisAccountLinks.Add(HisAccountLink.Create(EmrTarget.Test, user.Id, "701", "Nhân viên mẫu (giả lập)", s.Ctx.Clock.UtcNow));
-        }
-
-        return user;
-    }
-
-    /// <summary>Đăng nhập người quản lý mẫu phiếu (không có quyền đẩy lên HIS), mặc định đã xác thực với HIS.</summary>
-    private static User LogInAsTemplateManager(ConsentScenario s, EmrTarget? linkedTo = EmrTarget.Test)
-    {
-        var user = s.LogIn(s.Kkb, Permissions.TemplatesManage);
-        if (linkedTo is { } target)
-        {
-            s.Ctx.Store.HisAccountLinks.Add(HisAccountLink.Create(target, user.Id, "702", null, s.Ctx.Clock.UtcNow));
-        }
-
-        return user;
-    }
-
-    private static Task<Result<EmrSendResultDto>> Send(ConsentScenario s, params EmrFormKey[] keys) =>
-        s.Ctx.CreateEmrFilingService().SendAsync(new(keys), Ct);
-
-    private static EmrFormKey Consent(ConsentForm form) => new(EmrFormKind.ConsentForm, form.Id);
-
-    private static EmrFormKey Assessment(OutpatientAssessment assessment) => new(EmrFormKind.Assessment, assessment.Id);
-
-    private static async Task<EmrFormDto> OnlyItem(ConsentScenario s) =>
-        Assert.Single((await s.Ctx.CreateEmrFilingService().ListAsync(new(), Ct)).Value.Items);
+    private static EmrFormKey Assessment(OutpatientAssessment assessment) => KeyOf(assessment);
 
     // ----- Danh sách -----
 
@@ -461,6 +327,27 @@ public sealed class EmrFilingServiceTests
         Assert.Equal("301", Assert.Single(s.Ctx.Emr.Attachments).InpatientId);
     }
 
+    /// <summary>
+    /// HIS mở lượt mới lúc nhập viện và đếm file theo lượt đó: file cùng loại do phần mềm gửi vào hồ sơ ngoại trú không nằm trong số này, nên file
+    /// khoa vừa tải lên bằng tay vẫn phải hỏi lại.
+    /// </summary>
+    [Fact]
+    public async Task Send_ToTheInpatientTree_DoesNotTakeAHandMadeCopyForItsOwnOutpatientFile()
+    {
+        var s = Scenario();
+        MoveCk01ToTheInpatientTree(s);
+        var assessment = await CompletedAssessment(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        Assert.Equal(EmrSendOutcome.Sent, Assert.Single((await Send(s, Assessment(assessment))).Value.Items).Outcome);
+        s.Ctx.Emr.Record = s.Ctx.Emr.Record with { EncounterId = "999", ExistingDocuments = 1 };
+
+        var result = Assert.Single((await Send(s, Consent(form))).Value.Items);
+
+        Assert.Equal(EmrSendOutcome.NeedsConfirmation, result.Outcome);
+        Assert.Equal("201", Assert.Single(s.Ctx.Emr.Attachments).EncounterId);
+    }
+
     /// <summary>Đổi nơi lưu không chuyển phiếu đã lên HIS: danh sách vẫn ghi chỗ file đang nằm.</summary>
     [Fact]
     public async Task List_AFormSentBeforeThePlaceChanged_ShowsWhereItWasSent()
@@ -749,7 +636,8 @@ public sealed class EmrFilingServiceTests
         var form = await CompletedConsent(s);
         LogInAsSender(s);
         var running = EmrSubmission.Start(
-            EmrTarget.Test, EmrFormKind.ConsentForm, form.Id, form.CompletedAtUtc!.Value, Guid.NewGuid(), "Người khác (giả lập)", s.Ctx.Clock.UtcNow);
+            EmrTarget.Test, EmrFormKind.ConsentForm, form.Id, form.CompletedAtUtc!.Value, Guid.NewGuid(), "Người khác (giả lập)", automatic: false,
+            s.Ctx.Clock.UtcNow);
         s.Ctx.Store.EmrSubmissions.Add(running);
 
         var busy = (await Send(s, Consent(form))).Value;
@@ -841,7 +729,7 @@ public sealed class EmrFilingServiceTests
     [InlineData("TN260901.00001", "99000002", "PDT-2026-000001", "TN260901.00001-99000002-PDT-2026-000001.pdf")]
     [InlineData(" TN/1 ", "BN 2", "PĐ:3", "TN_1-BN_2-P__3.pdf")]
     public void FileName_HasOnlySafeCharacters(string encounterNo, string patientCode, string formNo, string expected) =>
-        Assert.Equal(expected, EmrFilingService.FileNameOf(encounterNo, patientCode, formNo));
+        Assert.Equal(expected, EmrSender.FileNameOf(encounterNo, patientCode, formNo));
 
     // ----- Liên kết tài khoản HIS -----
 
@@ -923,7 +811,9 @@ public sealed class EmrFilingServiceTests
         var s = Scenario(enabled: false);
         var service = s.Ctx.CreateEmrSettingsService();
 
-        Assert.Equal(new EmrSettingsDto(EmrTarget.Test, false, null), await service.GetAsync(Ct));
+        var initial = await service.GetAsync(Ct);
+        Assert.Equal((EmrTarget.Test, false, (DateTimeOffset?)null), (initial.Target, initial.Enabled, initial.UpdatedAtUtc));
+        Assert.Equal((false, (DateOnly?)null, 15), (initial.Auto.Enabled, initial.Auto.Since, initial.Auto.WaitMinutes));
         Assert.True((await service.UpdateAsync(new(true), Ct)).Value.Enabled);
         Assert.False((await service.UpdateAsync(new(false), Ct)).Value.Enabled);
         s.Ctx.Emr.Target = null;

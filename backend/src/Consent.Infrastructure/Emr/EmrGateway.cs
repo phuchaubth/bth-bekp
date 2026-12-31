@@ -282,20 +282,21 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
                 or HttpStatusCode.UnsupportedMediaType or HttpStatusCode.UnprocessableEntity)
             {
                 LogHttpFailed(logger, "lưu tệp", (int)response.StatusCode);
-                return EmrUploadResult.Of(EmrUploadStatus.Failed, HttpReason(response.StatusCode));
+                return EmrUploadResult.Of(EmrUploadStatus.Failed, HttpReason(response.StatusCode), EmrFault.Unclear);
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 LogHttpFailed(logger, "lưu tệp", (int)response.StatusCode);
-                return EmrUploadResult.Of(EmrUploadStatus.Unavailable, HttpReason(response.StatusCode));
+                return EmrUploadResult.Of(
+                    EmrUploadStatus.Unavailable, HttpReason(response.StatusCode), FaultOf(response.StatusCode));
             }
 
             var path = FilePathOf(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
             if (path is null)
             {
                 LogBadResponse(logger, "lưu tệp");
-                return EmrUploadResult.Of(EmrUploadStatus.Unavailable, BadResponse);
+                return EmrUploadResult.Of(EmrUploadStatus.Unavailable, BadResponse, EmrFault.Configuration);
             }
 
             return new EmrUploadResult(EmrUploadStatus.Uploaded, path);
@@ -303,7 +304,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         catch (Exception ex) when (IsHttpError(ex, cancellationToken))
         {
             LogHttpUnreachable(logger, "lưu tệp", ex.GetType().Name);
-            return EmrUploadResult.Of(EmrUploadStatus.Unavailable, HttpReason(ex));
+            return EmrUploadResult.Of(EmrUploadStatus.Unavailable, HttpReason(ex), FaultOf(ex));
         }
     }
 
@@ -340,7 +341,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, inpatient ? "tra bệnh án nội trú" : "tra lượt tiếp nhận", HisDatabaseReader.ErrorCode(ex));
-            return EmrRecordResult.Of(EmrRecordStatus.Unavailable, SqlReason(ex));
+            return EmrRecordResult.Of(EmrRecordStatus.Unavailable, SqlReason(ex), FaultOf(ex));
         }
     }
 
@@ -364,7 +365,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
                 InpatientNo: InpatientValue(r, "InpatientNo")))
             .Where(r => r.PatientId is not null && r.EncounterId is not null)
             .Select(r => r.InpatientId is null || r.InpatientNo is null ? r with { InpatientId = null, InpatientNo = null } : r)
-            .GroupBy(r => r with { ExistingDocuments = 0 })
+            .GroupBy(r => r with { ExistingDocuments = null })
             .Select(g => g.Key with { ExistingDocuments = g.Max(r => r.ExistingDocuments) })
             .ToList();
         if (inpatient && (rows.Count >= MaxRecordRows || encounters.DistinctBy(r => r.PatientId).Count() > 1))
@@ -389,14 +390,21 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             var rows = await ReadAsync(
                 options.Value.AttachedQuery!, [Text("@AttachmentId", attachmentId)], [], 1, Stopwatch.GetTimestamp(), cancellationToken)
                 .ConfigureAwait(false);
-            return new EmrCheckResult(rows.Count > 0 ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
+            return new EmrCheckResult(IsFound(rows) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
         }
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, "kiểm tra bản đính kèm", HisDatabaseReader.ErrorCode(ex));
-            return new EmrCheckResult(EmrCheckStatus.Unavailable, SqlReason(ex));
+            return new EmrCheckResult(EmrCheckStatus.Unavailable, SqlReason(ex), FaultOf(ex));
         }
     }
+
+    /// <summary>
+    /// Câu kiểm tra có thấy bản đính kèm không. Câu đếm (COUNT) luôn trả một dòng, kể cả khi không có bản nào: dòng chỉ có số 0 hoặc trống thì
+    /// tính là không thấy, nếu không phần mềm báo đã lên HIS trong khi HIS không có gì.
+    /// </summary>
+    internal static bool IsFound(IReadOnlyList<IReadOnlyDictionary<string, object?>> rows) =>
+        rows.Any(row => row.Keys.Any(column => HisRow.Text(row, column) is not (null or "0" or "False")));
 
     public async Task<EmrWriteResult> AttachAsync(EmrAttachment attachment, CancellationToken cancellationToken)
     {
@@ -412,7 +420,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
             {
                 LogSqlFailed(logger, "ghi bản đính kèm (kết nối)", HisDatabaseReader.ErrorCode(ex));
-                return new EmrWriteResult(EmrWriteStatus.Unavailable, SqlReason(ex));
+                return new EmrWriteResult(EmrWriteStatus.Unavailable, SqlReason(ex), FaultOf(ex));
             }
 
             try
@@ -426,27 +434,33 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
                 {
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     LogNotWritten(logger, "câu ghi không ghi dòng nào");
-                    return new EmrWriteResult(EmrWriteStatus.Failed, "câu ghi không ghi dòng nào");
+                    return new EmrWriteResult(EmrWriteStatus.Failed, "câu ghi không ghi dòng nào", EmrFault.Unclear);
                 }
 
                 await using var check = Command(connection, transaction, settings.AttachedQuery!, settings);
                 check.Parameters.Add(Text("@AttachmentId", attachment.AttachmentId));
-                var found = await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
+                bool found;
+                await using (var reader = await check.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    found = IsFound(await RowsAsync(reader, [], 1, cancellationToken).ConfigureAwait(false));
+                }
+
                 if (!found)
                 {
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     LogNotWritten(logger, "câu kiểm tra không thấy bản vừa ghi");
-                    return new EmrWriteResult(EmrWriteStatus.Failed, "câu kiểm tra không thấy bản vừa ghi, cần phòng CNTT xem lại cấu hình");
+                    return new EmrWriteResult(
+                        EmrWriteStatus.Failed, "câu kiểm tra không thấy bản vừa ghi, cần phòng CNTT xem lại cấu hình", EmrFault.Configuration);
                 }
 
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return new EmrWriteResult(EmrWriteStatus.Written);
             }
-            catch (SqlException ex) when (ex.Number != SqlTimeout)
+            catch (SqlException ex) when (ex.Number != SqlTimeout && ex.Class < 20)
             {
-                // Giao dịch chưa xác nhận được hoàn tác khi đóng kết nối.
+                // Giao dịch chưa xác nhận được hoàn tác khi đóng kết nối. Đứt kết nối (mức từ 20) thì không biết HIS đã ghi hay chưa.
                 LogSqlFailed(logger, "ghi bản đính kèm", HisDatabaseReader.ErrorCode(ex));
-                return new EmrWriteResult(EmrWriteStatus.Failed, SqlReason(ex));
+                return new EmrWriteResult(EmrWriteStatus.Failed, SqlReason(ex), FaultOf(ex));
             }
             catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
             {
@@ -481,8 +495,8 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         Text("@InpatientId", a.InpatientId ?? "0"),
     ];
 
-    private static int Count(IReadOnlyDictionary<string, object?> row, string column) =>
-        int.TryParse(HisRow.Text(row, column), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ? count : 0;
+    private static int? Count(IReadOnlyDictionary<string, object?> row, string column) =>
+        int.TryParse(HisRow.Text(row, column), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ? count : null;
 
     private static SqlParameter Text(string name, string? value) =>
         new(name, SqlDbType.NVarChar, 4000) { Value = (object?)value ?? DBNull.Value };
@@ -565,6 +579,31 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         SqlException sql => SqlReason(sql.Number, sql.Class),
         MissingColumnsException => ex.Message,
         _ => "không kết nối được máy chủ SQL",
+    };
+
+    private static EmrFault FaultOf(Exception ex) => ex switch
+    {
+        SqlException sql => FaultOf(sql.Number, sql.Class),
+        MissingColumnsException => EmrFault.Configuration,
+        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => EmrFault.Configuration,
+        _ => EmrFault.Temporary,
+    };
+
+    /// <summary>Địa chỉ sai (kể cả khi HIS chỉ sang địa chỉ khác), hoặc dịch vụ không cho máy chủ này gọi, thì phải có người sửa.</summary>
+    private static EmrFault FaultOf(HttpStatusCode status) =>
+        (int)status is >= 500 or 408 or 425 or 429 ? EmrFault.Temporary : EmrFault.Configuration;
+
+    /// <param name="severity">15 là câu lệnh cấu hình sai cú pháp; từ 17 là máy chủ SQL hết tài nguyên hoặc mất kết nối.</param>
+    internal static EmrFault FaultOf(int number, byte severity) => number switch
+    {
+        // Thiếu quyền; sai bảng, cột, hàm, cú pháp, tham số; không vào, không ghi được CSDL; tài khoản SQL sai, bị khóa, hết hạn; chưa tin chứng chỉ.
+        229 or 230 or 262 or 297 or 300
+            or 102 or 137 or 156 or 170 or 201 or 207 or 208 or 209 or 213 or 243 or 264 or 544 or 2812 or 4104 or 4121 or 8120 or 8144
+            or 916 or 911 or 3906 or 4060
+            or 18452 or 18456 or 18470 or 18486 or 18487 or 18488 or -2146893019 => EmrFault.Configuration,
+        // Khóa chết, chờ khóa, xung đột phiên bản; CSDL hoặc máy chủ SQL đang khởi động, khôi phục, bảo trì.
+        SqlTimeout or 1205 or 1222 or 3960 or 921 or 922 or 924 or 927 or 942 or 945 or 17142 or 17187 or 18401 => EmrFault.Temporary,
+        _ => severity switch { 15 => EmrFault.Configuration, >= 17 => EmrFault.Temporary, _ => EmrFault.Unclear },
     };
 
     /// <summary>Nghĩa của các mã lỗi SQL hay gặp khi nối HIS, để biết phải sửa gì mà không phải mở nhật ký máy chủ.</summary>

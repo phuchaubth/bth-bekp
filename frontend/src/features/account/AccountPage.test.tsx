@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { HisAccountLink } from '../../api/emr'
+import { Permissions } from '../../auth/permissions'
 import { baseRoutes, session } from '../../test/fixtures'
 import { mockApi, noContent } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
@@ -168,5 +170,97 @@ describe('Tài khoản của tôi: chữ ký mẫu', () => {
     await user.upload(within(dialog).getByLabelText('Chọn ảnh chữ ký'), new File(['x'], 'trang.png', { type: 'image/png' }))
     expect(await within(dialog).findByText(/Không tách được chữ ký khỏi nền/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Lưu chữ ký mẫu' })).toBeDisabled()
+  })
+})
+
+// Phiếu tự gửi lên HIS đứng tên người ký nên người ký cũng liên kết tài khoản HIS được ở trang này (quyết định 206).
+describe('Tài khoản của tôi: tài khoản HIS', () => {
+  const ACCOUNT = '/api/v1/emr/account-link'
+  const account = (overrides: Partial<HisAccountLink> = {}): HisAccountLink => ({
+    target: 'Test',
+    enabled: true,
+    linked: false,
+    employeeId: null,
+    employeeName: null,
+    linkedAtUtc: null,
+    waitingForms: 0,
+    ...overrides,
+  })
+  const open = (permissions: string[], routes: Parameters<typeof mockApi>[0], emrFiling = true) => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions })),
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrFiling },
+      ...routes,
+    })
+    const { queryClient, unmount } = renderApp('/tai-khoan')
+    return {
+      calls,
+      unmount,
+      asked: () => calls.some((c) => c.path === ACCOUNT),
+      /** Trang đã hiện, máy chủ đã trả lời hết: từ đây thẻ không hiện thêm nữa. */
+      settled: async () => {
+        expect(await screen.findByRole('heading', { name: 'Tài khoản của tôi' })).toBeInTheDocument()
+        await waitFor(() => expect(queryClient.getQueryData(['features'])).toBeDefined())
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      },
+    }
+  }
+
+  it('người ký có phiếu đang chờ: thẻ nói rõ số phiếu; liên kết xong thì hết nhắc', async () => {
+    let saved = account({ waitingForms: 4 })
+    const { calls } = open([Permissions.ConsentsRead, Permissions.ConsentsSign], {
+      [`GET ${ACCOUNT}`]: () => saved,
+      [`POST ${ACCOUNT}`]: () =>
+        (saved = account({ linked: true, employeeId: 'GL-01', employeeName: 'Nhân viên HIS (giả lập)', linkedAtUtc: '2026-12-31T01:00:00Z' })),
+    })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('4 phiếu bạn đã ký đang chờ bạn liên kết để lên HIS.')).toBeInTheDocument()
+    expect(screen.getByText('Tài khoản HIS')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Liên kết tài khoản HIS' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Tài khoản HIS'), 'nv.gialap')
+    await user.type(within(dialog).getByLabelText('Mật khẩu HIS'), 'mat-khau-gia-lap')
+    await user.click(within(dialog).getByRole('button', { name: 'Liên kết' }))
+
+    expect(await screen.findByText('Nhân viên HIS (giả lập)')).toBeInTheDocument()
+    expect(screen.queryByText(/đang chờ bạn liên kết/)).not.toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === ACCOUNT)?.body).toEqual({ username: 'nv.gialap', password: 'mat-khau-gia-lap' })
+  })
+
+  it.each([
+    ['nhận định của điều dưỡng', Permissions.AssessmentsRecord],
+    ['nhận định của bác sĩ', Permissions.AssessmentsRecordDoctor],
+  ])('người ký phiếu %s cũng có thẻ; chưa có phiếu chờ thì không nói số phiếu', async (_, permission) => {
+    open([permission], { [`GET ${ACCOUNT}`]: account() })
+
+    expect(await screen.findByRole('button', { name: 'Liên kết tài khoản HIS' })).toBeInTheDocument()
+    expect(screen.queryByText(/phiếu bạn đã ký/)).not.toBeInTheDocument()
+  })
+
+  it.each<[string, Partial<HisAccountLink>]>([
+    ['việc đẩy PDF lên HIS đang tắt', { enabled: false }],
+    ['máy chủ chưa cấu hình nối HIS', { target: null }],
+  ])('%s: người ký không có thẻ, người đẩy PDF lên HIS vẫn có như trước', async (_, overrides) => {
+    const routes = { [`GET ${ACCOUNT}`]: account(overrides) }
+    const signer = open([Permissions.ConsentsSign], routes)
+    await signer.settled()
+    expect(signer.asked()).toBe(true)
+    expect(screen.queryByText('Tài khoản HIS')).not.toBeInTheDocument()
+    signer.unmount()
+
+    open([Permissions.EmrSend], routes)
+    expect(await screen.findByRole('button', { name: 'Liên kết tài khoản HIS' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['tài khoản không ký phiếu, không đẩy PDF lên HIS', [Permissions.ConsentsRead], true],
+    ['máy chủ chưa nối HIS', [Permissions.ConsentsSign, Permissions.EmrSend], false],
+  ])('%s: không có thẻ, không hỏi tài khoản HIS', async (_, permissions, emrFiling) => {
+    const { asked, settled } = open(permissions, { [`GET ${ACCOUNT}`]: account() }, emrFiling)
+
+    await settled()
+    expect(asked()).toBe(false)
+    expect(screen.queryByText('Tài khoản HIS')).not.toBeInTheDocument()
   })
 })

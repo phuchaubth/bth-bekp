@@ -33,6 +33,7 @@ const item = async (n: number, overrides: Partial<PdfExportItem> = {}): Promise<
   lastExportedByName: null,
   canFillPatientCode: false,
   exportOutdated: false,
+  sentToHisAtUtc: null,
   ...overrides,
 })
 
@@ -300,6 +301,28 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
         'PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('phiếu đã lên HIS thì cột Đã xuất ghi rõ lúc nào, để không tải tay lên HIS lần nữa (quyết định 206)', async () => {
+    const items = [
+      await item(1, { sentToHisAtUtc: new Date('2026-12-12T09:20:00').toISOString() }),
+      await item(2, {
+        sentToHisAtUtc: new Date('2026-12-12T09:21:00').toISOString(),
+        lastExportedAtUtc: new Date('2026-12-12T08:00:00').toISOString(),
+        exportCount: 1,
+      }),
+      await item(3),
+    ]
+    mockApi(pageRoutes(reporterSession(), list(items)))
+    renderApp('/xuat-pdf')
+
+    const row = (formNo: string) => within(screen.getByText(formNo).closest('tr')!)
+    expect(await screen.findByText('PDT-2026-000001')).toBeInTheDocument()
+    expect(row('PDT-2026-000001').getByText('Chưa xuất')).toBeInTheDocument()
+    expect(row('PDT-2026-000001').getByText('Đã lên HIS 12/12/2026 09:20')).toBeInTheDocument()
+    expect(row('PDT-2026-000002').getByText('Đã xuất')).toBeInTheDocument()
+    expect(row('PDT-2026-000002').getByText('Đã lên HIS 12/12/2026 09:21')).toBeInTheDocument()
+    expect(row('PDT-2026-000003').queryByText(/Đã lên HIS/)).not.toBeInTheDocument()
   })
 
   it('đóng hộp chọn thư mục: không xuất gì', async () => {

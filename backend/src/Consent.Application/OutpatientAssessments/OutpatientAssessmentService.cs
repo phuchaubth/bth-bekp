@@ -955,8 +955,11 @@ public sealed class OutpatientAssessmentService(
 
     internal void AddAudit(string action, Guid assessmentId, object details)
     {
-        var actor = new AuditActor(
-            currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
+        // Việc phần mềm tự làm (tự gửi phiếu lên HIS, quyết định 206) không thuộc yêu cầu nào: ghi là hệ thống.
+        var actor = requestContext.CorrelationId is null
+            ? AuditActor.System
+            : new AuditActor(
+                currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
         auditLogs.Add(AuditLog.Create(
             Now,
             action,

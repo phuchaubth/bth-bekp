@@ -51,8 +51,8 @@ export function LinkHisAccountModal({ target, onClose }: { target: EmrTarget | n
       destroyOnHidden
     >
       <Typography.Paragraph type="secondary">
-        Chỉ làm một lần. HIS kiểm tra tài khoản; phần mềm chỉ lưu mã và tên nhân viên, không lưu mật khẩu. File trên HIS đứng tên người bấm
-        gửi.
+        Chỉ làm một lần. Mật khẩu chỉ dùng lần này để HIS kiểm tra tài khoản; phần mềm chỉ lưu mã và tên nhân viên, không lưu mật khẩu. Phiếu
+        bạn ký mà phần mềm tự gửi, hoặc phiếu bạn bấm gửi, sẽ đứng tên bạn trên HIS.
       </Typography.Paragraph>
       {target === 'Simulated' && (
         <Alert

@@ -2263,9 +2263,9 @@ Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` v
 
 HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
 
-### 5.87. Đẩy PDF phiếu đã ký lên HIS, đợt 1 (quyết định 196)
+### 5.87. Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 205, 206)
 
-Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS.
+Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Quyết định 206 thêm migration `AddEmrAutomaticSending` (năm cột ở `EmrSubmissions`; chỉ mục để tìm phiếu tới lượt gửi và để đối chiếu, trong đó hai chỉ mục đang có được tạo lại). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS. Máy đang bật gửi tay thì vẫn gửi tay như cũ, phần **tự gửi** (phần D) tắt.
 
 **Hai lớp bảo vệ bệnh án thật:** `EmrSend__Target` phải ghi rõ nối tới HIS nào, và `ConsentApi` không khởi động nếu giá trị đó không khớp môi trường.
 
@@ -2276,14 +2276,14 @@ Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLink
 | `Test` | HIS thử nghiệm | máy có `App__EnvironmentLabel` (UAT) |
 | `Production` | HIS đang chạy | máy **không** có `App__EnvironmentLabel` |
 
-**A. Tập thao tác với HIS giả lập (UAT).** Windows PowerShell **Run as Administrator**, hàm `Set-PoolEnv` như mục 5.44. UAT chung máy với Prod thì trong các lệnh ở phần A và B thay `ConsentApi` bằng `ConsentApi-UAT`; để nguyên là đổi cấu hình của Prod, `ConsentApi` của Prod không khởi động được:
+**A. Tập thao tác với HIS giả lập (UAT).** Windows PowerShell **Run as Administrator**, hàm `Set-PoolEnv` như mục 5.44. UAT chung máy với Prod thì ở mọi lệnh, mọi chỗ ghi tên pool trong mục này, thay `ConsentApi` bằng `ConsentApi-UAT`; để nguyên là đổi cấu hình của Prod, `ConsentApi` của Prod không khởi động được:
 
 ```powershell
 Set-PoolEnv ConsentApi 'EmrSend__Target' 'Simulated'
 Restart-WebAppPool ConsentApi
 ```
 
-Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (mật khẩu `sai` để thử câu báo sai); **đừng nhập mật khẩu HIS thật**. Giấy cam kết nhập viện: lần gửi đầu của mỗi lượt tiếp nhận luôn báo HIS chưa có bệnh án nội trú, gửi lại thì lên, để tập cả hai tình huống.
+Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (mật khẩu `sai` để thử câu báo sai); **đừng nhập mật khẩu HIS thật**. Giấy cam kết nhập viện: lần gửi đầu của mỗi lượt tiếp nhận luôn báo HIS chưa có bệnh án nội trú, gửi lại thì lên, để tập cả hai tình huống. Khi nối HIS giả lập, *Cấu hình hệ thống* có thêm ô **Diễn thử với HIS giả lập** để xem phần mềm làm gì khi HIS không trả lời, từ chối quyền, hoặc ghi xong nhưng mất trả lời.
 
 **B. Nối HIS thử nghiệm (UAT).** Phòng CNTT chuẩn bị:
 
@@ -2303,14 +2303,14 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    ```
 
    Chỉ mục trên bảng đính kèm theo cột ghi `@AttachmentId` và theo lượt tiếp nhận giúp câu kiểm tra không quét cả bảng.
-2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. **Tên cột kết quả phải đúng như ví dụ** (đặt bằng `AS`); chỉ `GroupName`, `ParentId`, `ExistingDocuments` là không bắt buộc. Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
+2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. **Tên cột kết quả phải đúng như ví dụ** (đặt bằng `AS`); chỉ `GroupName`, `ParentId`, `ExistingDocuments` là không bắt buộc; thiếu `ExistingDocuments` thì phần mềm không tự gửi (phần D). Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
 
    ```sql
    -- DocumentTypeQuery
    SELECT l.Id, l.Ma AS Code, l.Ten AS Name FROM dbo.BANG_LOAI_TAI_LIEU AS l ORDER BY l.Ten
    -- FolderQuery: chỉ các thư mục ngoại trú đính kèm được; ParentId (nên có) là ID thư mục cha, để trang chọn nơi lưu hiện thành cây
    SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName, m.ThuMucChaId AS ParentId FROM dbo.BANG_THU_MUC AS m WHERE m.NgoaiTru = 1 ORDER BY m.ThuTu
-   -- RecordQuery: phải ra đúng một lượt; ExistingDocuments (nên có) để phần mềm hỏi lại khi lượt đã có file cùng loại
+   -- RecordQuery: phải ra đúng một lượt; ExistingDocuments (nên có; muốn tự gửi thì phải có) để phần mềm hỏi lại khi lượt đã có file cùng loại
    SELECT n.Id AS PatientId, t.Id AS EncounterId,
           (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
    FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
@@ -2365,7 +2365,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    Restart-WebAppPool ConsentApi
    ```
 
-   `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại.
+   `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại. Tự gửi (phần D) đã bật lúc diễn thử thì tắt theo, phải bật lại.
 
 5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên: thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
 
@@ -2405,6 +2405,26 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
 4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
 5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận (giấy cam kết nhập viện: đúng bệnh án nội trú), đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
+
+**D. Tự gửi (quyết định 206).** Làm sau khi gửi tay ở phần C đã đạt. Mặc định tắt. Phiếu ngoại trú ký xong đủ số phút chờ thì phần mềm tự gửi, đứng tên người ký hoàn tất phiếu. Phiếu nằm trong bệnh án nội trú vẫn phải có người bấm gửi.
+
+1. `EmrSend__RecordQuery` phải trả cột `ExistingDocuments` (phần B bước 2): không ai xem trước khi gửi nên phần mềm phải biết lượt đó đã có file cùng loại chưa. Thiếu cột thì tự gửi dừng, báo *Câu tra lượt tiếp nhận trên máy chủ chưa trả cột ExistingDocuments nên phần mềm không tự gửi (gửi tay vẫn được).*
+2. Người ký hoàn tất phiếu (điều dưỡng, bác sĩ, tiếp đón) vào **Tài khoản của tôi**, phần **Tài khoản HIS**, liên kết một lần. Chưa liên kết thì phiếu ở trạng thái *Chờ liên kết*; người có quyền gửi vẫn gửi tay được.
+3. **Quản trị → Cấu hình hệ thống**, thẻ **Đẩy PDF phiếu đã ký lên HIS**, phần **Tự gửi phiếu ký xong**: bật **Tự gửi**, chọn ngày bắt đầu, số phút chờ (mặc định 15), **Người nhận báo lỗi**, bấm **Lưu**. Chỉ chọn được người có đủ quyền *Đẩy PDF phiếu đã ký lên HIS*, *Xem dữ liệu toàn viện*, *Xem phiếu* và quyền xem phiếu nhận định; người đó phải bật thông báo trên thiết bị, loại *Trình ký văn bản, việc sau họp* (mục 1.9 của hướng dẫn sử dụng); chưa bật thì tên trong danh sách có ghi chú.
+4. Chạy thử 3 đến 5 ngày. Mỗi ngày mở **Đẩy lên HIS → Đối chiếu theo ngày**, so số phiếu *Đã lên HIS* với số file trên HIS thử nghiệm. Giữa chừng dừng HIS thử nghiệm một lần: việc ký phiếu không ảnh hưởng, HIS chạy lại thì phiếu đang chờ tự lên, không phiếu nào có hai file.
+
+| Tình huống | Phần mềm làm gì |
+|---|---|
+| Không có phiếu tới lượt | Không gọi HIS. Mỗi phút xem hàng chờ trong CSDL của phần mềm, mỗi lượt tối đa 50 phiếu |
+| Không gửi được phiếu nào vì HIS không trả lời, sai cấu hình hoặc HIS từ chối | Phần mềm chỉ thử tối đa hai phiếu rồi cả hàng nghỉ 5, 10, 20 rồi 30 phút mỗi lần, không thử liên tục. Có người gửi tay được, hoặc quản trị bấm **Lưu** ở phần D bước 3 thì thử lại ngay. Trang *Đẩy lên HIS* ghi lý do và lúc thử lại |
+| HIS từ chối một phiếu (kể cả dịch vụ lưu tệp không nhận tệp), phiếu khác vẫn gửi được | Phiếu đó thử lại sau 30 phút; ký quá 6 giờ thì mỗi 2 giờ, quá 24 giờ thì mỗi 6 giờ. Các phiếu khác vẫn gửi |
+| Lỗi phải có người xem: HIS không có lượt tiếp nhận, lượt đã có file cùng loại không phải do phần mềm gửi | Không tự gửi lại; phiếu ở mục *Lỗi* |
+| Phiếu ký trước khi bật, hoặc ký quá 30 ngày | Không tự gửi. Gửi tay được |
+| Phiếu đã lên HIS rồi bị thu hồi, mở lại hoặc ký lại | Bản cũ vào mục **Cần gỡ trên HIS** kèm mã đối chiếu (giá trị của `@AttachmentId`) để tìm đúng dòng đính kèm. Phần mềm không tự gỡ. Ký lại thì bản mới lên HIS như phiếu mới |
+
+Báo người phụ trách bằng thông báo trên thiết bị, chỉ có số lượng, không có thông tin người bệnh: từ 8 giờ đến 20 giờ, mỗi ngày nhiều nhất một tin nhắc khi có phiếu lỗi, phiếu ký quá 24 giờ chưa lên HIS hoặc bản cần gỡ. Trong giờ đó còn báo thêm ngay khi có bản mới cần gỡ, hoặc khi hàng dừng quá 30 phút vì sai cấu hình; xảy ra ban đêm thì 8 giờ sáng mới báo.
+
+Hàng chờ nằm trong CSDL nên máy chủ khởi động lại không mất phiếu. Pool `ConsentApi` phải luôn chạy (*Start Mode* = AlwaysRunning, *Idle Time-out* = 0, mục 5.2): pool ngủ thì không ai gửi. Lỗi ngoài dự kiến ghi ở Windows Event Log *Application*, nguồn `.NET Runtime`, trong lời nhắn có `EventId: 20601`: `Get-WinEvent -LogName Application -MaxEvents 500 | Where-Object { $_.ProviderName -eq '.NET Runtime' -and $_.Message -like '*EventId: 20601*' } | Select-Object -First 5 TimeCreated, Message | Format-List`.
 
 **Lỗi thường gặp.** `ConsentApi` không khởi động → nhật ký ghi tên biến còn thiếu hoặc sai quy tắc, không ghi giá trị. Đã khởi động mà nối HIS không được thì câu báo trên màn hình ghi luôn lý do trong ngoặc (quyết định 200):
 
@@ -2447,7 +2467,13 @@ Riêng giấy lưu ở cây nội trú:
 
 Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo về lượt tiếp nhận, bệnh án nội trú thì ghi số tiếp nhận, mã y tế hoặc số bệnh án để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
 
-**Ngưng ngay:** tắt công tắc ở *Cấu hình hệ thống*. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Về bản trước quyết định 205 thì bấm **Bỏ** nơi lưu của `40-BV2` và mọi mẫu đang ở cây nội trú **trước khi chép lại bản sao lưu** (mục 5.10; script không cài gói cũ đè lên được vì CSDL đã có migration mới): bản đó coi vị trí nội trú là ngoại trú, ghi sai chỗ mà vẫn báo đã lên HIS.
+**Ngưng ngay:** tắt công tắc **Cho đẩy PDF lên HIS** ở *Cấu hình hệ thống*: ngưng cả gửi tay và tự gửi. Chỉ muốn ngưng tự gửi thì tắt **Tự gửi** rồi bấm **Lưu**: vẫn gửi tay được. Bật lại công tắc chính thì tự gửi vẫn tắt, và khi bật lại tự gửi thì chỉ gửi phiếu ký từ lúc đó. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS; phiếu thu hồi hay ký lại trong lúc tắt vẫn vào mục *Cần gỡ trên HIS* và vẫn báo người phụ trách. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Về bản trước quyết định 206 thì dừng pool `ConsentApi` rồi chạy câu dưới đây trong SSMS, trên CSDL của phần mềm, trước khi chép lại bản sao lưu: bản đó không đọc được hai trạng thái mới, trang *Đẩy lên HIS* sẽ báo lỗi. Các phiếu này chuyển sang mục *Lỗi*, vẫn gửi tay được:
+
+```sql
+UPDATE dbo.EmrSubmissions SET Status = 'Failed' WHERE Status IN ('Waiting', 'Skipped');
+```
+
+Về bản trước quyết định 205 thì bấm **Bỏ** nơi lưu của `40-BV2` và mọi mẫu đang ở cây nội trú **trước khi chép lại bản sao lưu** (mục 5.10; script không cài gói cũ đè lên được vì CSDL đã có migration mới): bản đó coi vị trí nội trú là ngoại trú, ghi sai chỗ mà vẫn báo đã lên HIS.
 
 **PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản. Hai địa chỉ dịch vụ phải là `https://`; chỉ có `http://` thì bệnh viện phải đồng ý riêng điểm này bằng văn bản.
 

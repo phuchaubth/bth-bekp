@@ -1837,7 +1837,7 @@ namespace Consent.Persistence.Migrations
                     b.HasIndex("CompletedAtUtc")
                         .HasFilter("[CompletedAtUtc] IS NOT NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompletedAtUtc"), new[] { "DepartmentId", "CreatedByUserId" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompletedAtUtc"), new[] { "DepartmentId", "CreatedByUserId", "Status", "TemplateId", "PatientId", "EncounterNo" });
 
                     b.HasIndex("CreatedAtUtc");
 
@@ -1941,6 +1941,8 @@ namespace Consent.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FormId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FormId"), new[] { "Role", "UserId" });
 
                     b.HasIndex("UserId");
 
@@ -3023,9 +3025,20 @@ namespace Consent.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<bool>("Automatic")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DocumentTypeId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("DocumentTypeName")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("EncounterNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("Error")
                         .HasMaxLength(500)
@@ -3059,6 +3072,9 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTimeOffset?>("NextAttemptAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("PdfKey")
                         .HasMaxLength(300)
                         .IsUnicode(false)
@@ -3068,6 +3084,9 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(64)
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset?>("RemovedAtUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -3110,6 +3129,11 @@ namespace Consent.Persistence.Migrations
 
                     b.HasIndex("AttachmentId")
                         .IsUnique();
+
+                    b.HasIndex("EncounterNo")
+                        .HasFilter("[EncounterNo] IS NOT NULL");
+
+                    b.HasIndex("Status", "NextAttemptAtUtc");
 
                     b.HasIndex("FormId", "Target", "FormKind", "SignedAtUtc")
                         .IsUnique();
@@ -6595,12 +6619,22 @@ namespace Consent.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompletedAtUtc")
+                        .HasFilter("[CompletedAtUtc] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompletedAtUtc"), new[] { "Status", "Kind", "DepartmentId", "PatientId", "EncounterNo", "CompletedByUserId" });
+
                     b.HasIndex("CreatedAtUtc");
 
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ReopenedAtUtc")
+                        .HasFilter("[ReopenedAtUtc] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ReopenedAtUtc"), new[] { "Status", "CompletedAtUtc", "DepartmentId" });
 
                     b.HasIndex("DepartmentId", "CreatedAtUtc");
 

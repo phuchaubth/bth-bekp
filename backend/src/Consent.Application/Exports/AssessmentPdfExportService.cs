@@ -4,6 +4,7 @@ using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
 using Consent.Application.OutpatientAssessments;
 using Consent.Domain.Auditing;
+using Consent.Domain.Emr;
 using Consent.Domain.Exports;
 using Consent.Shared;
 
@@ -39,6 +40,7 @@ public sealed class AssessmentPdfExportService(
 
         return await common.ListAsync(
             query,
+            EmrFormKind.Assessment,
             async (search, token) =>
                 [.. (await assessments.ListForExportAsync(search, token).ConfigureAwait(false)).Select(WithTemplate)],
             cancellationToken).ConfigureAwait(false);

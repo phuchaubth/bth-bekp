@@ -13,7 +13,7 @@ export const PUSH_TOPICS: { value: PushTopic; label: string; hint: string }[] = 
   { value: 'critical', label: 'Kết quả nguy cấp', hint: 'Khoa có kết quả mới, kết quả bị trả lại. Luôn nhận.' },
   { value: 'meetings', label: 'Phòng họp', hint: 'Lời mời, đổi giờ, hủy họp, duyệt phòng, biên bản.' },
   { value: 'personnel', label: 'Nghỉ phép, làm thêm giờ, đổi trực', hint: 'Đơn chờ duyệt và kết quả duyệt.' },
-  { value: 'work', label: 'Trình ký văn bản, việc sau họp', hint: 'Hồ sơ chờ ký, bị trả lại, đã ban hành; việc mới giao.' },
+  { value: 'work', label: 'Trình ký văn bản, việc sau họp', hint: 'Hồ sơ chờ ký, bị trả lại, đã ban hành; việc mới giao; phiếu chưa lên HIS (người phụ trách).' },
   { value: 'chat', label: 'Trao đổi nội bộ', hint: 'Có tin nhắn mới. Không ghi người gửi, nội dung.' },
 ]
 

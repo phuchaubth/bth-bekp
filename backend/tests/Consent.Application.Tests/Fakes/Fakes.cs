@@ -16,6 +16,7 @@ using Consent.Application.Users;
 using Consent.Domain.Auditing;
 using Consent.Domain.CriticalResults;
 using Consent.Domain.Departments;
+using Consent.Domain.Emr;
 using Consent.Domain.Identity;
 using Consent.Domain.NursingReports;
 using Consent.Domain.Patients;
@@ -80,9 +81,9 @@ internal sealed class FakeRequestContext : IRequestContext
     /// <summary>Địa chỉ máy gửi yêu cầu (đổi được để giả lập máy trong hoặc ngoài mạng bệnh viện, quyết định 80).</summary>
     public string? IpAddress { get; set; } = "127.0.0.1";
 
-    public string? UserAgent => "unit-test";
+    public string? UserAgent { get; set; } = "unit-test";
 
-    public string? CorrelationId => "trace-unit-test";
+    public string? CorrelationId { get; set; } = "trace-unit-test";
 }
 
 internal sealed class FakeCurrentUser : ICurrentUser
@@ -856,6 +857,8 @@ internal sealed class InMemoryPdfExportRepository(InMemoryStore store) : IPdfExp
             .. InMemoryConsentFormRepository.Filter(store, scope)
                 .Where(f => f.CompletedAtUtc >= search.FromUtc && f.CompletedAtUtc < search.ToUtc)
                 .Where(f => search.Exported is not { } exported || store.ConsentFormPdfExports.Any(x => x.FormId == f.Id) == exported)
+                .Where(f => search.NotOnHis is not { } target || !store.EmrSubmissions.Exists(s =>
+                    s.FormId == f.Id && s.Target == target && s.SignedAtUtc == f.CompletedAtUtc && s.Status == EmrSubmissionStatus.Sent))
                 .OrderBy(f => f.CompletedAtUtc)
                 .ThenBy(f => f.FormNo, StringComparer.Ordinal)
                 .Take(search.Limit)

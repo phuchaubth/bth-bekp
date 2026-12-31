@@ -112,8 +112,9 @@ internal sealed class ConsentFormConfiguration : IEntityTypeConfiguration<Consen
         {
             f.DepartmentId, f.TemplateId, f.Status, f.Decision, f.SignerKind, f.CreatedByUserId, f.CompletedAtUtc,
         });
+        // Kèm các cột để tìm phiếu tới lượt tự gửi lên HIS (mỗi phút) và đếm đối chiếu (quyết định 206).
         builder.HasIndex(f => f.CompletedAtUtc).HasFilter("[CompletedAtUtc] IS NOT NULL")
-            .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId });
+            .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId, f.Status, f.TemplateId, f.PatientId, f.EncounterNo });
         builder.HasIndex(f => f.RevokedAtUtc).HasFilter("[RevokedAtUtc] IS NOT NULL")
             .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId });
         builder.HasIndex(f => new { f.CreatedByUserId, f.Status });
@@ -153,7 +154,8 @@ internal sealed class ConsentSignatureConfiguration : IEntityTypeConfiguration<C
         builder.Property(s => s.FingerprintConsentVersion)
             .HasMaxLength(ConsentSignature.FingerprintConsentVersionMaxLength).IsUnicode(false);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(s => s.FormId);
+        // Kèm vai trò, người ký để tìm người ký hoàn tất của nhiều phiếu mà không đọc tới ảnh chữ ký (quyết định 206).
+        builder.HasIndex(s => s.FormId).IncludeProperties(s => new { s.Role, s.UserId });
         // Mỗi bước xác nhận chỉ một lần trên một phiếu, kể cả khi hai người bấm cùng lúc.
         builder.HasIndex(s => new { s.FormId, s.StepKey }).IsUnique().HasFilter("[StepKey] IS NOT NULL");
     }

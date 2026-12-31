@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { TemplateDefinition } from '../../api/consentTemplates'
+import type { EmrFormStatus } from '../../api/emr'
 import type { AssessmentDetail, AssessmentEncounterList, AssessmentListItem } from '../../api/outpatientAssessments'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, session } from '../../test/fixtures'
@@ -642,6 +643,80 @@ describe('Phiếu nhận định: nhập, ký hoàn tất, mở lại', () => {
     expect(screen.getByRole('radio', { name: 'Không dị ứng' })).toBeEnabled()
     // Phiếu đã từng hoàn tất: không có nút xóa.
     expect(screen.queryByRole('button', { name: /Xóa phiếu nháp/ })).not.toBeInTheDocument()
+  })
+
+  // Quyết định 206: phần mềm tự gửi PDF lên HIS sau khi ký, trang phiếu cho biết đã lên chưa.
+  describe('trạng thái trên HIS', () => {
+    const STATUS = '/api/v1/emr/forms/Assessment/a-1/status'
+    const his = (overrides: Partial<EmrFormStatus>): EmrFormStatus => ({
+      state: null,
+      note: null,
+      plannedAtUtc: null,
+      sentAtUtc: null,
+      sentByName: null,
+      automatic: false,
+      earlierVersionOnHis: false,
+      canLink: false,
+      ...overrides,
+    })
+    const emrFiling = {
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrFiling: true },
+    }
+
+    it('phiếu đã lên HIS: mở lại thì báo ngay HIS còn bản cũ, ký lại thì thêm bản mới đang chờ gửi', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
+      URL.revokeObjectURL = vi.fn()
+      let current = completedDetail()
+      let status = his({ state: 'Sent', sentAtUtc: '2026-12-23T04:36:00Z', sentByName: 'Điều dưỡng Demo', automatic: true })
+      mockApi(
+        routes({
+          ...emrFiling,
+          [`GET ${STATUS}`]: () => status,
+          [`GET ${BASE}/a-1`]: () => current,
+          'GET /api/v1/account/signature-specimen': () => new Response('PNG-gia-lap', { headers: { 'Content-Type': 'image/png' } }),
+          [`POST ${BASE}/a-1/reopen`]: () => {
+            status = his({ earlierVersionOnHis: true })
+            return (current = detail({ data: current.data, reopenedAtUtc: '2026-12-23T05:00:00Z', reopenReason: 'Ghi nhầm chiều cao' }))
+          },
+          [`POST ${BASE}/a-1/complete`]: () => {
+            status = his({ state: 'Waiting', earlierVersionOnHis: true })
+            return (current = completedDetail({ completedAtUtc: '2026-12-23T05:10:00Z', reopenedAtUtc: '2026-12-23T05:00:00Z' }))
+          },
+        }),
+      )
+      const { queryClient } = renderApp('/nhan-dinh-ngoai-tru/a-1')
+      // Như ứng dụng thật: số liệu vừa tải thì chưa tải lại, nên trang phải tự báo trạng thái đã cũ.
+      queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } })
+      const user = userEvent.setup()
+
+      expect(await screen.findByText(/^Đã lên HIS lúc .*, Điều dưỡng Demo \(tự gửi\)$/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Mở lại để sửa/ }))
+      const reopen = await screen.findByRole('dialog', { name: 'Mở lại phiếu NDNT-2026-000002' })
+      await user.type(within(reopen).getByLabelText('Lý do mở lại'), 'Ghi nhầm chiều cao')
+      await user.click(within(reopen).getByRole('button', { name: 'Mở lại' }))
+
+      expect(await screen.findByText('HIS còn bản cũ của phiếu này, cần gỡ trên HIS.')).toBeInTheDocument()
+      expect(screen.queryByText(/^Đã lên HIS/)).not.toBeInTheDocument()
+
+      await user.click((await screen.findAllByRole('button', { name: /Ký hoàn tất/ }))[0])
+      const sign = await screen.findByRole('dialog', { name: /Ký hoàn tất phiếu NDNT-2026-000002/ })
+      await within(sign).findByRole('img', { name: 'Chữ ký mẫu của bạn' })
+      await user.click(within(sign).getByRole('button', { name: 'Ký hoàn tất' }))
+
+      expect(await screen.findByText('Chờ gửi lên HIS')).toBeInTheDocument()
+      expect(screen.getByText('HIS còn bản cũ của phiếu này, cần gỡ trên HIS.')).toBeInTheDocument()
+    })
+
+    it('phiếu nháp chưa ký lần nào thì không hỏi trạng thái trên HIS', async () => {
+      const { calls } = mockApi(routes({ ...emrFiling, [`GET ${STATUS}`]: his({ state: 'Ready' }), [`GET ${BASE}/a-1`]: detail() }))
+      const { queryClient } = renderApp('/nhan-dinh-ngoai-tru/a-1')
+
+      expect(await screen.findByRole('heading', { name: 'Phiếu nhận định NDNT-2026-000002' })).toBeInTheDocument()
+      await waitFor(() => expect(queryClient.getQueryData(['features'])).toBeDefined())
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      expect(calls.some((c) => c.path === STATUS)).toBe(false)
+      expect(screen.queryByText('Chưa gửi lên HIS')).not.toBeInTheDocument()
+    })
   })
 
   it('người chỉ xem: nội dung khóa, không có nút lưu, ký, mở lại, xóa', async () => {

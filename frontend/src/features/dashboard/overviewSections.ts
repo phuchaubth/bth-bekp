@@ -3,6 +3,7 @@ import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSION
 import { Permissions } from '../../auth/permissions'
 import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../assessments/assessmentAccess'
 import { INPATIENT_FORMS_PATH, OUTPATIENT_FORMS_PATH } from '../consents/formPaths'
+import { EMR_FILING_PATH } from '../emr/emrAccess'
 import { EQUIPMENT_PERMISSIONS } from '../equipment/equipmentAccess'
 import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_LIST_PATH } from '../samples/sampleAccess'
 import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../signingTimes/signingTimeAccess'
@@ -13,6 +14,7 @@ import {
   ConsentFigures,
   CriticalFigures,
   DocumentFigures,
+  EmrFigures,
   EquipmentFigures,
   InpatientFormFigures,
   MeetingFigures,
@@ -53,6 +55,8 @@ export const OVERVIEW_SECTIONS: readonly OverviewSection[] = [
   },
   { navPath: ASSESSMENT_LIST_PATH, permission: ASSESSMENT_PERMISSIONS, links: [ASSESSMENT_LIST_PATH], Figures: AssessmentFigures },
   { navPath: SIGNING_TIME_PATH, permission: SIGNING_TIME_PERMISSIONS, links: [SIGNING_TIME_PATH], Figures: SigningTimeFigures },
+  // Quyết định 206: phiếu ký hôm nay đã lên HIS chưa.
+  { navPath: EMR_FILING_PATH, permission: Permissions.EmrSend, feature: 'emrFiling', links: [EMR_FILING_PATH], Figures: EmrFigures },
   { navPath: '/gui-mau-cls', permission: SAMPLE_HOSPITAL_PERMISSIONS, links: [SAMPLE_LIST_PATH], Figures: SampleFigures },
   {
     navPath: '/dieu-duong',
