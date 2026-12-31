@@ -183,6 +183,7 @@ public sealed partial class ConsentPdfRendererTests
         Assert.Equal((4, true), PagesAndBreak(twoLine with { SignatureFrame = TestFrame(), Representative = Spouse }));
         Assert.Equal((4, false), PagesAndBreak(tooLong));
         Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(normal)));
+        Assert.Equal(4, PageCount(new MigraDocConsentPdfRenderer().Render(tooLong)));
         Assert.Equal(
             [true, true, true, false],
             MigraDocConsentPdfRenderer.PaperFormFits.Select(fit => MigraDocConsentPdfRenderer.Build(tooLong, fit).Sections[0].Elements

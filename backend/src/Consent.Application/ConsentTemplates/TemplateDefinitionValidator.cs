@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Consent.Application.ConsentTemplates;
@@ -26,9 +27,30 @@ public static partial class TemplateDefinitionValidator
             return (null, [error ?? "Định nghĩa mẫu không hợp lệ."]);
         }
 
+        using var document = JsonDocument.Parse(json);
+        if (NullItem(document.RootElement) is { } place)
+        {
+            return (null, [$"Định nghĩa mẫu còn sót chữ null ở {place[1..]} (đếm từ 0): xóa chữ này."]);
+        }
+
         var errors = Validate(definition);
         return errors.Count == 0 ? (definition, errors) : (null, errors);
     }
+
+    /// <summary>
+    /// Chỗ đầu tiên có phần tử <c>null</c> nằm trong một danh sách, ví dụ <c>.sections[1].blocks[0].options[2]</c>. Không danh
+    /// sách nào của định nghĩa được có phần tử trống, nên các phép kiểm tra phía sau không phải xét từng danh sách.
+    /// </summary>
+    private static string? NullItem(JsonElement node, string place = "") => node.ValueKind switch
+    {
+        JsonValueKind.Object => node.EnumerateObject()
+            .Select(property => NullItem(property.Value, $"{place}.{property.Name}"))
+            .FirstOrDefault(found => found is not null),
+        JsonValueKind.Array => node.EnumerateArray()
+            .Select((item, index) => item.ValueKind == JsonValueKind.Null ? $"{place}[{index}]" : NullItem(item, $"{place}[{index}]"))
+            .FirstOrDefault(found => found is not null),
+        _ => null,
+    };
 
     public static IReadOnlyList<string> Validate(TemplateDefinition definition)
     {

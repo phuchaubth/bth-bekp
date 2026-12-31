@@ -316,13 +316,17 @@ public sealed partial class ConsentPdfRendererTests
     [Fact]
     public void InpatientForm_DoesNotChangeHowOtherFormsPrint()
     {
-        var outpatient = HospitalDocument("TTNB-NGOAITRU");
-        var before = Layout(MigraDocConsentPdfRenderer.Build(outpatient));
+        // Phiếu nhận định in theo đường riêng, không tự đặt lại kiểu in, nên quên trả lại kiểu in là lộ ở phiếu này.
+        var others = new[] { HospitalDocument("TTNB-NGOAITRU"), AssessmentDocument(completed: true) };
+        var before = others.Select(Layout).ToList();
 
-        MigraDocConsentPdfRenderer.Build(InpatientDocument());
+        Assert.All(others.Zip(before), other =>
+        {
+            MigraDocConsentPdfRenderer.Build(InpatientDocument());
+            Assert.Equal(other.Second, Layout(other.First));
+        });
 
-        Assert.Equal(before, Layout(MigraDocConsentPdfRenderer.Build(outpatient)));
-
-        static string Layout(Mdom.Document document) => MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
+        static string Layout(ConsentPdfDocument document) =>
+            MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(MigraDocConsentPdfRenderer.Build(document));
     }
 }

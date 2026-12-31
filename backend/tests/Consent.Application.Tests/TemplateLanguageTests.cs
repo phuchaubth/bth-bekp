@@ -57,26 +57,37 @@ public sealed class TemplateLanguageTests
     }
 
     /// <summary>
-    /// Quyết định 203: định nghĩa dán vào còn sót một phần tử <c>null</c> ở bản tiếng Việt thì chỉ ra chỗ sai, không lỗi máy chủ.
+    /// Quyết định 203: định nghĩa dán vào còn sót chữ <c>null</c> trong danh sách nào, ở đầu hay ở cuối, thì chỉ đúng chỗ, không lỗi
+    /// máy chủ.
     /// </summary>
-    [Theory]
-    [InlineData("$.sections[1].blocks[1].options", "mỗi lựa chọn phải có giá trị và nhãn")]
-    [InlineData("$.sections[1].blocks", "kiểu khối không hợp lệ")]
-    [InlineData("$.sections", "thiếu danh sách khối")]
-    [InlineData("$.patientLines", "có 1 hoặc 2 mục")]
-    [InlineData("$.signatures.steps", "bước")]
-    public void NullElement_IsReported(string list, string expected)
+    [Fact]
+    public void NullItem_InAnyList_IsReportedWithItsPlace()
     {
-        var json = JsonNode.Parse(SampleConsentTemplates.Get("QT-KNGT-BM03").ContentJson)!;
-        json["signatures"]!["steps"] ??= new JsonArray();
-        var names = list.Split('.').Skip(1).SelectMany(part => part.Split('[', ']').Where(name => name.Length > 0));
-        var node = names.Aggregate(json, (at, name) => int.TryParse(name, out var index) ? at[index]! : at[name]!);
-        ((JsonArray)node).Add(null);
+        foreach (var template in SampleConsentTemplates.All.Concat(DefaultConsentTemplates.All))
+        {
+            var json = JsonNode.Parse(template.ContentJson)!;
+            foreach (var list in Lists(json).ToList())
+            {
+                foreach (var index in new[] { 0, list.Count })
+                {
+                    list.Insert(index, null);
+                    var (definition, errors) = TemplateDefinitionValidator.Parse(json.ToJsonString());
+                    list.RemoveAt(index);
 
-        var (definition, errors) = TemplateDefinitionValidator.Parse(json.ToJsonString());
+                    Assert.Null(definition);
+                    Assert.Contains($" {list.GetPath()[2..]}[{index}] ", Assert.Single(errors), StringComparison.Ordinal);
+                }
+            }
 
-        Assert.Null(definition);
-        Assert.Contains(errors, e => e.Contains(expected, StringComparison.OrdinalIgnoreCase));
+            Assert.Empty(TemplateDefinitionValidator.Parse(json.ToJsonString()).Errors);
+        }
+
+        static IEnumerable<JsonArray> Lists(JsonNode? node) => node switch
+        {
+            JsonArray list => list.SelectMany(Lists).Prepend(list),
+            JsonObject item => item.SelectMany(property => Lists(property.Value)),
+            _ => [],
+        };
     }
 
     /// <summary>Quyết định 203: dấu ghi chú của lựa chọn phải giống nhau ở hai bản, lời ghi chú thì dịch.</summary>
