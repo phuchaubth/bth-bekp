@@ -28,6 +28,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   { path: '/tai-khoan', topic: '1.5' },
   { path: '/phieu-dong-thuan', topic: '2.14', child: '2.6' },
   { path: '/phieu-dong-thuan/tao-moi', topic: '2.4' },
+  { path: '/phieu-nhap-vien', topic: '2.17', child: '2.6' },
+  { path: '/phieu-nhap-vien/tao-moi', topic: '2.17' },
   { path: '/duyet-thoi-gian-ky', topic: '1.13' },
   { path: '/nguoi-benh', topic: '2.1', child: '2.3' },
   { path: '/nguoi-benh/tiep-nhan', topic: '2.2' },

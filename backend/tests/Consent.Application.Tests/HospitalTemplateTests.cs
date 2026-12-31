@@ -7,22 +7,25 @@ using Consent.Tests.Samples;
 namespace Consent.Application.Tests;
 
 /// <summary>
-/// Mẫu phiếu thật được khởi tạo sẵn (QT-KNGT-BM03, quyết định 104) và bốn mẫu bản giấy trước đây (nay là mẫu minh họa của
-/// kiểm thử).
+/// Mẫu phiếu thật được khởi tạo sẵn (QT-KNGT-BM03, quyết định 104; 40-BV2, quyết định 202) và bốn mẫu bản giấy trước đây (nay
+/// là mẫu minh họa của kiểm thử).
 /// </summary>
 public sealed class HospitalTemplateTests
 {
-    public static TheoryData<string> Codes => new() { "QT-KNGT-BM03", "QT-KNGT-BM02", "TTNB-NGOAITRU", "QT-KNGT-BM10", "TUVAN-CONGTT" };
+    public static TheoryData<string> Codes =>
+        new() { "QT-KNGT-BM03", "40-BV2", "QT-KNGT-BM02", "TTNB-NGOAITRU", "QT-KNGT-BM10", "TUVAN-CONGTT" };
 
     private static TemplateDefinition Definition(string code) =>
         TemplateDefinitionValidator.Parse(SampleConsentTemplates.Get(code).ContentJson).Definition!;
 
     [Fact]
-    public void DefaultTemplates_AreOnlyTheOutpatientRegistrationForm_ConfirmedByReception()
+    public void DefaultTemplates_AreTheOutpatientRegistration_AndTheInpatientAdmissionForm()
     {
         var roles = DefaultConsentTemplates.All.ToDictionary(t => t.Code, t => t.HospitalSignerRoleCode);
 
-        Assert.Equal(new Dictionary<string, string> { ["QT-KNGT-BM03"] = SystemRoles.Receptionist }, roles);
+        Assert.Equal(
+            new Dictionary<string, string> { ["QT-KNGT-BM03"] = SystemRoles.Receptionist, ["40-BV2"] = SystemRoles.Nurse }, roles);
+        Assert.Equal("40-BV2", DefaultConsentTemplates.InpatientAdmissionCode);
         Assert.All(DefaultConsentTemplates.All, t =>
         {
             Assert.Equal(ConsentTemplate.NormalizeCode(t.Code), t.Code);
@@ -43,6 +46,7 @@ public sealed class HospitalTemplateTests
 
     [Theory]
     [InlineData("QT-KNGT-BM03", false)]
+    [InlineData("40-BV2", false)]
     [InlineData("QT-KNGT-BM02", false)]
     [InlineData("TTNB-NGOAITRU", false)]
     [InlineData("QT-KNGT-BM10", false)]
@@ -613,6 +617,92 @@ public sealed class HospitalTemplateTests
         Assert.Null(block.Pattern);
         Assert.Equal(usualLength, System.Text.RegularExpressions.Regex.IsMatch(number, block.WarnPattern!));
         Assert.StartsWith("Mã thẻ BHYT có đủ 17 ký tự.", block.WarnMessage, StringComparison.Ordinal);
+    }
+
+    /// <summary>Giấy cam kết nhập viện nội trú theo bản giấy mã số 40/BV2 (quyết định 202): 17 mục hành chính, bốn phần, hai chỗ ký.</summary>
+    [Fact]
+    public void InpatientAdmission_FollowsThePaperForm()
+    {
+        var definition = Definition("40-BV2");
+
+        Assert.True(definition.MedicalRecordStyle);
+        Assert.True(definition.Bilingual);
+        Assert.False(definition.HideDepartment);
+        Assert.Null(definition.English);
+        Assert.Equal(new TemplateDocumentControl("40/BV2", CodeLabel: "MS"), definition.DocumentControl);
+        Assert.Equal(
+            [
+                "Giấy cung cấp thông tin và cam kết chung", "về nhập viện nội trú", "Information and general consent form",
+                "for inpatient admission",
+            ],
+            definition.Title.Split('\n'));
+
+        // 17 mục đánh số; ba thông tin về người liên hệ khẩn cấp và bốn giấy tờ nộp là dòng phụ.
+        Assert.True(definition.NumberedPatientLines);
+        Assert.Equal(17, definition.PatientLines!.Count(line => !line[0].Indent));
+        Assert.Equal(
+            [
+                "fullName", "gender", "dateOfBirth", "ethnicity", "nationality", "religion", "educationLevel", "citizenId",
+                "healthInsuranceNumber", "occupation", "permanentAddress", "currentAddress", "contactPhone", "familyName",
+                "familyRelationship+familyPhone", "familyIsEmergencyContact", "- emergencyName", "- emergencyRelationship+emergencyPhone",
+                "Các giấy tờ người bệnh/thân nhân nộp khi nhập viện (Documents submitted upon admission)",
+                "- submittedId", "- submittedInsuranceCard", "- submittedReferral", "- submittedOther",
+            ],
+            definition.PatientLines!.Select(line =>
+                (line[0].Indent ? "- " : string.Empty) + string.Join('+', line.Select(item => item.Patient ?? item.Field ?? item.Label))));
+        // Mọi trường nhập liệu in ở phần I, trừ hình thức khám người bệnh chọn khi ký ở phần II.
+        var printed = definition.PatientLines!.SelectMany(l => l).SelectMany(i => new[] { i.Field, i.Other }).OfType<string>().ToHashSet();
+        Assert.Equal(["examType"], definition.InputBlocks.Where(b => !printed.Contains(b.Key!)).Select(b => b.Key!));
+        Assert.True(definition.InputBlocks.Single(b => b.Key == "examType").SignerChoice);
+
+        // Người cung cấp thông tin ký cuối phần III, người bệnh/thân nhân ký cuối phần IV; không hỏi đồng ý hay không đồng ý.
+        Assert.Equal(
+            [
+                null, "II. Tư vấn (Counseling)", "III. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
+                "IV. Cam kết của người bệnh (Patient's Commitment)",
+            ],
+            definition.Sections.Select(s => s.Title));
+        Assert.Equal([null, null, "hospital", "patient"], definition.Sections.Select(s => s.Signer));
+        Assert.Equal([8, 3], definition.Sections[2].Blocks.Where(b => b.Type == BlockTypes.List).Select(b => b.Items!.Count));
+        Assert.Equal(5, definition.Sections[3].Blocks.Single(b => b.Type == BlockTypes.List).Items!.Count);
+        var signatures = definition.Signatures!;
+        Assert.Null(signatures.Steps);
+        Assert.Equal("Người bệnh/thân nhân (Patient/Representative)", signatures.Patient);
+        Assert.Equal(signatures.Patient, signatures.Representative);
+        Assert.Equal("Người cung cấp thông tin (Information provider)", signatures.Hospital);
+    }
+
+    /// <summary>
+    /// Trường trùng với phiếu đăng ký khám bệnh ngoại trú có cùng mã, cùng danh mục, cùng cách tự điền và cùng yêu cầu bắt buộc, nên
+    /// thông tin người bệnh, "Chép thông tin" và kiosk dùng được như nhau. Bốn trường giấy tờ nộp là của riêng mẫu này, không bắt buộc.
+    /// </summary>
+    [Fact]
+    public void InpatientAdmission_SharesItsFieldsWithTheOutpatientRegistration()
+    {
+        var outpatient = Definition("QT-KNGT-BM03").InputBlocks.ToDictionary(b => b.Key!);
+        var inpatient = Definition("40-BV2").InputBlocks.ToDictionary(b => b.Key!);
+
+        Assert.Equal(
+            ["submittedId", "submittedInsuranceCard", "submittedOther", "submittedReferral"],
+            inpatient.Keys.Except(outpatient.Keys).Order(StringComparer.Ordinal));
+        Assert.Empty(outpatient.Keys.Except(inpatient.Keys));
+        Assert.All(outpatient.Values, source =>
+        {
+            var copy = inpatient[source.Key!];
+            Assert.Equal(
+                (source.Type, source.Required, source.Prefill, source.DefaultValue, source.Pattern, source.WarnPattern, source.PrintWhenEmpty),
+                (copy.Type, copy.Required, copy.Prefill, copy.DefaultValue, copy.Pattern, copy.WarnPattern, copy.PrintWhenEmpty));
+            Assert.Equal(source.Choices, copy.Choices);
+            // Bản giấy nhập viện không có ô "Không" ở mục Tôn giáo; mẫu thêm ô này sau "Thiên chúa giáo": thứ tự ô khác, giá trị lưu như nhau.
+            Assert.Equal((source.Options ?? []).Select(o => o.Value).Order(), (copy.Options ?? []).Select(o => o.Value).Order());
+            Assert.Equal(source.VisibleWhen?.Field, copy.VisibleWhen?.Field);
+        });
+
+        var result = FormDataEvaluator.Evaluate(Definition("40-BV2"), OutpatientRegistration());
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Keys));
+        Assert.Equal(
+            ["contactPhone", "educationLevel", "ethnicity", "examType", "nationality", "occupation", "permanentAddress", "religion"],
+            FormDataEvaluator.Evaluate(Definition("40-BV2"), new JsonObject()).Errors.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]

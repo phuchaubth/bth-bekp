@@ -50,6 +50,14 @@ public sealed record TemplateDefinition(
     public string? PatientTitle { get; init; }
 
     /// <summary>
+    /// PDF trình bày như tờ song ngữ trong hồ sơ bệnh án (quyết định 202, bản giấy mã số 40/BV2): lề trang như bản giấy; đầu phiếu
+    /// gồm logo và dòng "Khoa (Department): …" bên trái, quốc hiệu hai thứ tiếng ở giữa, mã số bên phải; tên phần trên dải nền xám;
+    /// các ô lựa chọn thẳng cột, chỗ trống kẻ chấm tới lề phải. Dùng cùng <see cref="DocumentControl"/> có mã số, không dùng
+    /// <see cref="TemplateDocumentControl.TitleInHead"/>. Màn hình nhập liệu không đổi.
+    /// </summary>
+    public bool MedicalRecordStyle { get; init; }
+
+    /// <summary>
     /// Ghi chú in cuối phiếu, sau khối chữ ký, chữ nhỏ nghiêng, có đường kẻ phía trên, như phần "Hướng dẫn thực hiện phiếu" của
     /// bản giấy QĐ-VHTT-BM02 (quyết định 43); "\n" là xuống dòng. Màn hình nhập liệu không hiện.
     /// </summary>
@@ -434,6 +442,7 @@ public sealed record TemplateDocumentControl(
 /// <item>Trường chữ có <see cref="Options"/> (ví dụ dân tộc: "Kinh", "Khác, ghi rõ"): in các ô như bản giấy; giá trị trùng một
 /// lựa chọn (trừ lựa chọn cuối) thì đánh dấu ô đó, giá trị khác thì đánh dấu ô cuối và in giá trị sau ô.</item>
 /// <item><see cref="Indent"/>: dòng phụ của dòng trên (không đánh số, thụt vào), đặt ở mục đầu của dòng.</item>
+/// <item>Chỉ có <see cref="Label"/> (quyết định 202): dòng chữ dẫn các dòng phụ bên dưới, ví dụ "Các giấy tờ … nộp khi nhập viện".</item>
 /// </list>
 /// </summary>
 public sealed record PatientLineItem(
@@ -446,6 +455,10 @@ public sealed record PatientLineItem(
 {
     /// <summary>Số lựa chọn tối đa của trường chữ in thành ô.</summary>
     public const int MaxFieldOptions = 6;
+
+    /// <summary>Chỉ là một dòng chữ, không in thông tin nào của người bệnh hay của phiếu.</summary>
+    [JsonIgnore]
+    public bool IsLabelOnly => Patient is null && Field is null && !string.IsNullOrWhiteSpace(Label);
 }
 
 /// <summary>Thông tin hồ sơ in được trên dòng thông tin người bệnh, kèm nhãn mặc định.</summary>
@@ -459,7 +472,7 @@ public static class PatientLineSources
     public const string PhoneNumber = "phoneNumber";
     public const string Address = "address";
 
-    public const int MaxLines = 20;
+    public const int MaxLines = 30;
     public const int MaxItemsPerLine = 2;
 
     public static IReadOnlyDictionary<string, string> DefaultLabels { get; } = new Dictionary<string, string>(StringComparer.Ordinal)

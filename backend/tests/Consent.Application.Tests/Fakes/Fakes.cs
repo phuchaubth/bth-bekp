@@ -23,6 +23,7 @@ using Consent.Domain.Personnel;
 using Consent.Domain.QualityControl;
 using Consent.Shared;
 using Consent.Application.ConsentForms;
+using Consent.Application.ConsentTemplates;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
 using Consent.Domain.Equipment;
@@ -655,6 +656,12 @@ internal sealed class InMemoryConsentTemplateRepository(InMemoryStore store) : I
     public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
         Task.FromResult(store.ConsentTemplates.Any(t => t.Code == code));
 
+    public Task<bool> HasEverBeenPublishedAsync(
+        string code, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken) =>
+        Task.FromResult(store.ConsentTemplates.Any(t => t.Code == code
+            && t.Versions.Any(v => v.Status != TemplateVersionStatus.Draft)
+            && (departmentIds is null || t.DepartmentId is not { } departmentId || departmentIds.Contains(departmentId))));
+
     public Task<ConsentTemplateVersion?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken) =>
         Task.FromResult(store.ConsentTemplates.SelectMany(t => t.Versions).FirstOrDefault(v => v.Id == versionId));
 
@@ -810,6 +817,8 @@ internal sealed class InMemoryConsentFormRepository(InMemoryStore store) : ICons
             || (f.Status == ConsentFormStatus.PendingSignature && (f.PatientSignature is not null) == (stage == ConsentSigningStage.AwaitingHospital)))
         .Where(f => query.PatientId is null || f.PatientId == query.PatientId)
         .Where(f => query.TemplateId is null || f.TemplateId == query.TemplateId)
+        .Where(f => query.Inpatient is not { } inpatient
+            || store.ConsentTemplates.Any(t => t.Id == f.TemplateId && t.Code == DefaultConsentTemplates.InpatientAdmissionCode) == inpatient)
         .Where(f => query.DepartmentId is null || f.DepartmentId == query.DepartmentId)
         .Where(f => query.FromUtc is null || f.CreatedAtUtc >= query.FromUtc)
         .Where(f => query.ToUtc is null || f.CreatedAtUtc < query.ToUtc)

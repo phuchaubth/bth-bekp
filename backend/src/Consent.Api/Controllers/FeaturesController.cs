@@ -21,18 +21,19 @@ public sealed class FeaturesController(
     // Ký số SmartCA tạm hoãn (chưa tích hợp); khi tích hợp, cờ này sẽ lấy từ cấu hình như HIS.
     [HttpGet]
     [AllowSampleUnit]
-    public FeaturesResponse Get() =>
+    public async Task<FeaturesResponse> Get([FromServices] ConsentFormService consentForms, CancellationToken cancellationToken) =>
         new(
             his.IsEnabled,
             SmartCa: false,
             PatientSource: patientSource.IsEnabled,
             DepartmentsFromHis: departmentSource.IsEnabled,
             SigningFingerprint: signingFingerprint.Value.Enabled,
-            EmrFiling: emr.Target is not null);
+            EmrFiling: emr.Target is not null,
+            InpatientForms: await consentForms.UsesInpatientFormsAsync(cancellationToken).ConfigureAwait(false));
 
     /// <summary>
-    /// Quản trị đã bật nhập liệu bằng giọng nói tiếng Việt chưa (quyết định 136; mặc định tắt). Tách khỏi <see cref="Get"/> vì đọc
-    /// cấu hình trong CSDL, đổi được lúc đang chạy.
+    /// Quản trị đã bật nhập liệu bằng giọng nói tiếng Việt chưa (quyết định 136; mặc định tắt). Tách khỏi <see cref="Get"/> vì quản
+    /// trị đổi được lúc nhân viên đang làm việc, giao diện hỏi lại riêng.
     /// Tài khoản đơn vị gửi mẫu (bên ngoài bệnh viện) không gọi được: nhập bằng giọng nói chỉ dành cho nhân viên.
     /// </summary>
     [HttpGet("dictation")]
@@ -52,10 +53,15 @@ public sealed record DictationFeatureResponse(bool Enabled);
 /// máy đọc vân tay. Không cho biết gì về công tắc điểm chỉ của kiosk.
 /// </param>
 /// <param name="EmrFiling">Máy chủ đã cấu hình HIS để đẩy PDF phiếu đã ký (quyết định 196): hiện trang Đẩy lên HIS, Nơi lưu trên HIS.</param>
+/// <param name="InpatientForms">
+/// Người dùng xem được phiếu, và mẫu giấy cam kết nhập viện nội trú đã phát hành cho khoa của mình hoặc đang có giấy này để xem (quyết
+/// định 202): hiện menu Nội trú.
+/// </param>
 public sealed record FeaturesResponse(
     bool His,
     bool SmartCa,
     bool PatientSource = false,
     bool DepartmentsFromHis = false,
     bool SigningFingerprint = false,
-    bool EmrFiling = false);
+    bool EmrFiling = false,
+    bool InpatientForms = false);

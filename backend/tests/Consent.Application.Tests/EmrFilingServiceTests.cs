@@ -132,6 +132,18 @@ public sealed class EmrFilingServiceTests
         return user;
     }
 
+    /// <summary>Đăng nhập người quản lý mẫu phiếu (không có quyền đẩy lên HIS), mặc định đã xác thực với HIS.</summary>
+    private static User LogInAsTemplateManager(ConsentScenario s, EmrTarget? linkedTo = EmrTarget.Test)
+    {
+        var user = s.LogIn(s.Kkb, Permissions.TemplatesManage);
+        if (linkedTo is { } target)
+        {
+            s.Ctx.Store.HisAccountLinks.Add(HisAccountLink.Create(target, user.Id, "702", null, s.Ctx.Clock.UtcNow));
+        }
+
+        return user;
+    }
+
     private static Task<Result<EmrSendResultDto>> Send(ConsentScenario s, params EmrFormKey[] keys) =>
         s.Ctx.CreateEmrFilingService().SendAsync(new(keys), Ct);
 
@@ -336,7 +348,7 @@ public sealed class EmrFilingServiceTests
         var s = Scenario();
         var form = await CompletedConsent(s);
         LogInAsSender(s);
-        s.Ctx.Emr.Write = new(EmrWriteStatus.Failed, "mã lỗi SQL 515");
+        s.Ctx.Emr.Write = new(EmrWriteStatus.Failed, "câu lệnh SQL lỗi, mã lỗi 515");
 
         var failed = (await Send(s, Consent(form))).Value;
         var item = await OnlyItem(s);
@@ -379,15 +391,19 @@ public sealed class EmrFilingServiceTests
         var s = Scenario();
         var form = await CompletedConsent(s);
         LogInAsSender(s);
-        s.Ctx.Emr.Write = new(EmrWriteStatus.Unavailable);
-        await Send(s, Consent(form));
-        s.Ctx.Emr.CheckOverride = EmrCheckStatus.Unavailable;
+        s.Ctx.Emr.Write = new(EmrWriteStatus.Unavailable, "quá thời gian chờ, mã lỗi -2");
+        var first = (await Send(s, Consent(form))).Value;
+        s.Ctx.Emr.CheckOverride = new(EmrCheckStatus.Unavailable, "không kết nối được máy chủ SQL, mã lỗi 10061");
 
         var retried = (await Send(s, Consent(form))).Value;
 
+        Assert.Equal("Mất kết nối CSDL HIS lúc ghi bản đính kèm (quá thời gian chờ, mã lỗi -2).", first.Items[0].Message);
         Assert.Equal(EmrSendOutcome.Failed, retried.Items[0].Outcome);
         Assert.NotNull(retried.StoppedReason);
         Assert.Single(s.Ctx.Emr.AttachAttempts);
+        // Gửi lại vẫn lỗi thì câu báo và ghi chú của phiếu vẫn có lý do để gửi phòng CNTT.
+        const string reason = "Không kiểm tra được trên HIS phiếu đã gửi lần trước chưa (không kết nối được máy chủ SQL, mã lỗi 10061).";
+        Assert.Equal((reason, reason), (retried.Items[0].Message, s.Ctx.Store.EmrSubmissions.Single().Error));
     }
 
     [Fact]
@@ -443,6 +459,28 @@ public sealed class EmrFilingServiceTests
 
         Assert.Equal(EmrSendOutcome.Failed, result.Items[0].Outcome);
         Assert.Equal(stops, result.StoppedReason is not null);
+        Assert.Empty(s.Ctx.Emr.AttachAttempts);
+    }
+
+    /// <summary>Câu báo kèm lý do ngắn, để người dùng báo đúng việc cho Phòng CNTT (quyết định 200).</summary>
+    [Fact]
+    public async Task Send_WhenHisGivesAReason_TheMessageCarriesIt()
+    {
+        var s = Scenario();
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        s.Ctx.Emr.UploadReason = "mã HTTP 404";
+
+        s.Ctx.Emr.UploadStatus = EmrUploadStatus.Unavailable;
+        var stopped = (await Send(s, Consent(form))).Value.StoppedReason;
+        s.Ctx.Emr.UploadStatus = EmrUploadStatus.Failed;
+        var refused = (await Send(s, Consent(form))).Value.Items[0].Message;
+        s.Ctx.Emr.Record = EmrRecordResult.Of(EmrRecordStatus.Unavailable, "không kết nối được máy chủ SQL, mã lỗi 10061");
+        var notFound = (await Send(s, Consent(form))).Value.StoppedReason;
+
+        Assert.Equal("Không gửi được tệp lên dịch vụ lưu tệp của HIS (mã HTTP 404).", stopped);
+        Assert.Equal("Dịch vụ lưu tệp của HIS không nhận tệp này (mã HTTP 404).", refused);
+        Assert.Equal("Không tra được lượt tiếp nhận trên HIS (không kết nối được máy chủ SQL, mã lỗi 10061).", notFound);
         Assert.Empty(s.Ctx.Emr.AttachAttempts);
     }
 
@@ -602,6 +640,20 @@ public sealed class EmrFilingServiceTests
     }
 
     [Theory]
+    [InlineData(null, "Không xác thực được với HIS. Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.")]
+    [InlineData("mã HTTP 404", "Không xác thực được với HIS (mã HTTP 404). Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.")]
+    public async Task Link_WhenHisCannotAnswer_SaysWhy(string? reason, string message)
+    {
+        var s = Scenario();
+        LogInAsSender(s, linked: false);
+        s.Ctx.Emr.Login = HisLoginResult.Of(HisLoginStatus.Unavailable, reason);
+
+        var result = await s.Ctx.CreateHisAccountLinkService().LinkAsync(new("nv_demo", "mat-khau-gia-lap"), Ct);
+
+        Assert.Equal(message, result.Error!.Message);
+    }
+
+    [Theory]
     [InlineData(" ", "x", "username")]
     [InlineData("nv_demo", "", "password")]
     public async Task Link_NeedsBothValues(string username, string password, string field)
@@ -640,6 +692,7 @@ public sealed class EmrFilingServiceTests
     public async Task Places_ListEveryTemplateAndBothAssessments_AndKeepWhatHisReturned()
     {
         var s = Scenario(places: false);
+        LogInAsTemplateManager(s);
         var service = s.Ctx.CreateEmrPlaceService();
 
         var set = (await service.SetAsync(new(EmrFormKind.ConsentForm, " CK-01 ", "14", " 43 "), Ct)).Value;
@@ -663,6 +716,7 @@ public sealed class EmrFilingServiceTests
     public async Task Places_OnlyTakeWhatIsInTheHisCatalog(string? documentTypeId, string? folderId, string field)
     {
         var s = Scenario(places: false);
+        LogInAsTemplateManager(s);
 
         var result = await s.Ctx.CreateEmrPlaceService().SetAsync(new(EmrFormKind.ConsentForm, "CK-01", documentTypeId, folderId), Ct);
 
@@ -670,17 +724,51 @@ public sealed class EmrFilingServiceTests
         Assert.Empty(s.Ctx.Store.EmrFilingPlaces);
     }
 
+    /// <summary>Như công cụ ghi file của HIS: xác thực với HIS trước, rồi mới lấy được loại tài liệu và cây bệnh án (quyết định 201).</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(EmrTarget.Simulated)]
+    public async Task Catalog_NeedsAnAccountOnThisHis(EmrTarget? linkedTo)
+    {
+        var s = Scenario();
+        LogInAsTemplateManager(s, linkedTo);
+        var service = s.Ctx.CreateEmrPlaceService();
+        var before = s.Ctx.Store.EmrFilingPlaces.Count;
+
+        var catalog = await service.GetCatalogAsync(Ct);
+        var set = await service.SetAsync(new(EmrFormKind.ConsentForm, "TN-01", "14", "43"), Ct);
+
+        Assert.Equal(
+            (ErrorType.BusinessRule, "emr.account_not_linked", "Bạn chưa xác thực với HIS. Liên kết tài khoản HIS của bạn rồi lấy lại danh mục."),
+            (catalog.Error!.Type, catalog.Error.Code, catalog.Error.Message));
+        Assert.Equal("emr.account_not_linked", set.Error!.Code);
+        Assert.Equal(before, s.Ctx.Store.EmrFilingPlaces.Count);
+
+        // Xem và bỏ nơi lưu đã chọn không cần đọc HIS.
+        Assert.Contains((await service.ListAsync(Ct)).Value, r => r.Place is not null);
+        Assert.True((await service.ClearAsync(EmrFormKind.ConsentForm, "CK-01", Ct)).IsSuccess);
+
+        Assert.True((await s.Ctx.CreateHisAccountLinkService().LinkAsync(new("ql_demo", "mat-khau-gia-lap"), Ct)).IsSuccess);
+        Assert.Equal(["43", "44"], (await service.GetCatalogAsync(Ct)).Value.Folders.Select(f => f.Id));
+        Assert.True((await service.SetAsync(new(EmrFormKind.ConsentForm, "TN-01", "14", "43"), Ct)).IsSuccess);
+    }
+
     [Fact]
     public async Task Places_UnknownTemplate_OrHisNotAnswering_IsAnError()
     {
         var s = Scenario(places: false);
+        LogInAsTemplateManager(s);
         var service = s.Ctx.CreateEmrPlaceService();
 
         Assert.Equal(ErrorType.NotFound, (await service.SetAsync(new(EmrFormKind.ConsentForm, AssessmentCode, "14", "43"), Ct)).Error!.Type);
         Assert.Equal(ErrorType.NotFound, (await service.SetAsync(new(EmrFormKind.Assessment, "CK-01", "14", "43"), Ct)).Error!.Type);
-        s.Ctx.Emr.Catalog = EmrCatalog.Unavailable;
+        s.Ctx.Emr.Catalog = EmrCatalog.Unavailable with { Reason = "cây bệnh án: tài khoản SQL chưa có quyền trên bảng, mã lỗi 229" };
         Assert.Equal("emr.unavailable", (await service.SetAsync(new(EmrFormKind.ConsentForm, "CK-01", "14", "43"), Ct)).Error!.Code);
-        Assert.Equal("emr.unavailable", (await service.GetCatalogAsync(Ct)).Error!.Code);
+        var unavailable = (await service.GetCatalogAsync(Ct)).Error!;
+        Assert.Equal("emr.unavailable", unavailable.Code);
+        Assert.Equal(
+            "Không lấy được danh mục từ HIS (cây bệnh án: tài khoản SQL chưa có quyền trên bảng, mã lỗi 229). Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.",
+            unavailable.Message);
         s.Ctx.Emr.Target = null;
         Assert.Equal("emr.not_configured", (await service.GetCatalogAsync(Ct)).Error!.Code);
         Assert.Equal("emr.not_configured", (await service.ListAsync(Ct)).Error!.Code);

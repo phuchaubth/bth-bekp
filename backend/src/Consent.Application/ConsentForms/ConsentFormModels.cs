@@ -23,6 +23,9 @@ public enum ConsentSigningStage
 
 /// <summary>Tham số tìm kiếm phiếu từ query string (ngày theo giờ Việt Nam).</summary>
 /// <param name="Stage">Chỉ phiếu đang chờ ký ở giai đoạn này (quyết định 117); bỏ trống là không lọc.</param>
+/// <param name="Inpatient">
+/// <c>true</c>: chỉ giấy cam kết nhập viện nội trú (quyết định 202); <c>false</c>: mọi phiếu khác; bỏ trống là không lọc.
+/// </param>
 public sealed record ConsentFormQuery(
     ConsentFormStatus? Status = null,
     Guid? TemplateId = null,
@@ -33,7 +36,8 @@ public sealed record ConsentFormQuery(
     string? Keyword = null,
     int Page = 1,
     int PageSize = 20,
-    ConsentSigningStage? Stage = null);
+    ConsentSigningStage? Stage = null,
+    bool? Inpatient = null);
 
 /// <summary>
 /// Truy vấn đã chuẩn hóa cho repository. <see cref="ScopeAll"/> = xem toàn viện; ngược lại chỉ phiếu của các khoa
@@ -53,7 +57,8 @@ public sealed record ConsentFormSearch(
     bool ScopeAll,
     IReadOnlyList<Guid> ScopeDepartmentIds,
     Guid? ScopeUserId,
-    ConsentSigningStage? Stage = null);
+    ConsentSigningStage? Stage = null,
+    bool? Inpatient = null);
 
 /// <param name="AwaitingHospital">
 /// Phiếu đang chờ ký mà người bệnh đã ký xong, chờ bệnh viện ký xác nhận (quyết định 117): danh sách hiện nút Xác nhận.

@@ -646,6 +646,16 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     ])
   })
 
+  it('giấy cam kết nhập viện chung loại với phiếu đăng ký khám, số phiếu mở ở danh sách nội trú (quyết định 202)', async () => {
+    const inpatient = await item(2, { templateCode: '40-BV2', templateName: 'Giấy cam kết nhập viện (giả lập)', folder: '40-BV2' })
+    mockApi(pageRoutes(viewerSession(), list([await item(1), inpatient]), { 'GET /api/v1/exports/assessment-pdf': list([]) }))
+    renderApp('/xuat-pdf?loai=dang-ky')
+
+    expect(await screen.findByRole('link', { name: 'PDT-2026-000002' })).toHaveAttribute('href', '/phieu-nhap-vien/f-2')
+    expect(screen.getByRole('link', { name: 'PDT-2026-000001' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
+    expect(screen.getByText('Phiếu đăng ký khám, cam kết nhập viện').closest('label')).toHaveClass('ant-segmented-item-selected')
+  })
+
   it('tất cả phiếu: một loại tải lỗi thì báo đúng loại đó, loại kia vẫn hiện; HIS không phản hồi thì không gửi tiếp loại sau (quyết định 187)', { timeout: 20_000 }, async () => {
     const noCode = { patientCode: null, fileName: null, sha256: null, problem: 'Hồ sơ người bệnh chưa có mã y tế.', canFillPatientCode: true }
     let broken = true
@@ -666,7 +676,7 @@ describe('Xuất PDF phiếu ra thư mục (quyết định 113, 114)', () => {
     await waitFor(() => expect(fills()).toEqual(['/api/v1/exports/pdf/patient-codes']))
 
     broken = false
-    await user.click(screen.getByRole('radio', { name: 'Phiếu đăng ký khám bệnh ngoại trú' }).closest('label')!)
+    await user.click(screen.getByRole('radio', { name: 'Phiếu đăng ký khám, cam kết nhập viện' }).closest('label')!)
     await waitFor(() => expect(fills()).toHaveLength(2))
     await user.click(screen.getByRole('radio', { name: 'Tất cả phiếu' }).closest('label')!)
 

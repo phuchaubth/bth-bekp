@@ -106,9 +106,25 @@ public sealed class ConsentFormService(
             ScopeAll,
             currentUser.DepartmentIds,
             currentUser.UserId,
-            query.Stage);
+            query.Stage,
+            query.Inpatient);
         return forms.SearchAsync(search, cancellationToken);
     }
+
+    /// <summary>
+    /// Người dùng có dùng giấy cam kết nhập viện nội trú không (quyết định 202), để giao diện hiện menu Nội trú: có quyền xem phiếu, và mẫu
+    /// đã từng phát hành cho khoa của người dùng (hoặc mẫu toàn viện, hoặc người dùng xem được mọi khoa; mẫu đã ngừng dùng vẫn tính), hoặc
+    /// trong phạm vi xem đã có giấy này: người khoa khác lập cho Khoa Cấp cứu, hay mẫu chuyển sang khoa khác sau khi lập. Danh sách phiếu
+    /// ngoại trú không có giấy này nên không có menu thì không tìm lại được.
+    /// </summary>
+    public async Task<bool> UsesInpatientFormsAsync(CancellationToken cancellationToken) =>
+        currentUser.HasPermission(Permissions.ConsentsRead)
+        && (await templates.HasEverBeenPublishedAsync(
+                DefaultConsentTemplates.InpatientAdmissionCode, ScopeAll ? null : currentUser.DepartmentIds, cancellationToken).ConfigureAwait(false)
+            || await forms.CountAsync(
+                new ConsentFormSearch(
+                    null, null, null, null, null, null, null, 1, 1, ScopeAll, currentUser.DepartmentIds, currentUser.UserId, Inpatient: true),
+                cancellationToken).ConfigureAwait(false) > 0);
 
     /// <summary>Xem phiếu (có thông tin cá nhân của người bệnh) — mỗi lần xem được ghi nhật ký.</summary>
     public async Task<Result<ConsentFormDetailDto>> GetAsync(Guid id, CancellationToken cancellationToken)

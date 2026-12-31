@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { useDepartments } from '../../api/admin'
 import type { FormData } from '../../api/consentForms'
 import {
   consentTemplatesApi,
@@ -16,6 +17,7 @@ import {
   type TemplateInput,
   type TemplateVersionStatus,
 } from '../../api/consentTemplates'
+import { featuresKey } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
@@ -25,6 +27,7 @@ import { formatDateTime } from '../../utils/format'
 import { DynamicForm } from '../consents/DynamicForm'
 import { SignatureConfigEditor } from './SignatureConfigEditor'
 import { signerRoleLabel, signerRoleOptions } from './signerRoles'
+import { templateScopeLabel, templateScopeOptions, WHOLE_HOSPITAL } from './templateScope'
 import { Bilingual } from '../consents/Bilingual'
 
 const statusColors: Record<TemplateVersionStatus, string> = { Draft: 'default', Published: 'green', Retired: 'volcano' }
@@ -35,6 +38,7 @@ export function ConsentTemplateDetailPage() {
   const { hasPermission } = useAuth()
   const canManage = hasPermission(Permissions.TemplatesManage)
   const { data: template, isPending, isError, error } = useConsentTemplate(id)
+  const departments = useDepartments(true)
   const [selected, setSelected] = useState(0)
   const [editingInfo, setEditingInfo] = useState(false)
   const queryClient = useQueryClient()
@@ -47,6 +51,8 @@ export function ConsentTemplateDetailPage() {
     if (updated) {
       queryClient.setQueryData(templateKeys.detail(id), updated)
     }
+    // Phát hành hay đổi khoa của mẫu có thể làm hiện mục menu riêng của mẫu đó (quyết định 202).
+    void queryClient.invalidateQueries({ queryKey: featuresKey, exact: true })
     await queryClient.invalidateQueries({ queryKey: templateKeys.all })
   }
   const onError = (e: unknown) => message.error(errorMessage(e))
@@ -154,7 +160,7 @@ export function ConsentTemplateDetailPage() {
               Xác nhận phía bệnh viện: <Typography.Text strong>{signerRoleLabel(template.hospitalSignerRoleCode)}</Typography.Text>
             </span>
             <span>
-              Phạm vi: <Typography.Text strong>{template.departmentId ? 'Một khoa' : 'Toàn viện'}</Typography.Text>
+              Phạm vi: <Typography.Text strong>{templateScopeLabel(template.departmentId, departments.data)}</Typography.Text>
             </span>
             {!template.isActive && <Tag>Ngừng sử dụng</Tag>}
             {canManage && (
@@ -185,7 +191,7 @@ export function ConsentTemplateDetailPage() {
   )
 }
 
-/** Sửa tên, vai trò xác nhận cuối và trạng thái sử dụng của mẫu (không đổi mã mẫu và phạm vi khoa). */
+/** Sửa tên, khoa dùng mẫu, vai trò xác nhận cuối và trạng thái sử dụng của mẫu (không đổi mã mẫu). */
 function TemplateInfoModal({
   template,
   onClose,
@@ -198,9 +204,10 @@ function TemplateInfoModal({
   const [form] = Form.useForm<TemplateInput>()
   const { message } = App.useApp()
   const roleCode = Form.useWatch('hospitalSignerRoleCode', form)
+  const departments = useDepartments(true)
   const save = useMutation({
     mutationFn: (values: TemplateInput) =>
-      consentTemplatesApi.update(template.id, { ...values, departmentId: template.departmentId }),
+      consentTemplatesApi.update(template.id, { ...values, departmentId: values.departmentId || null }),
     onSuccess: async (updated) => {
       message.success('Đã cập nhật thông tin mẫu.')
       await onSaved(updated)
@@ -226,10 +233,22 @@ function TemplateInfoModal({
         form={form}
         layout="vertical"
         onFinish={(values) => save.mutate(values)}
-        initialValues={{ name: template.name, hospitalSignerRoleCode: template.hospitalSignerRoleCode, isActive: template.isActive }}
+        initialValues={{
+          name: template.name,
+          departmentId: template.departmentId ?? WHOLE_HOSPITAL,
+          hospitalSignerRoleCode: template.hospitalSignerRoleCode,
+          isActive: template.isActive,
+        }}
       >
         <Form.Item label="Tên mẫu" name="name" rules={[{ required: true, message: 'Vui lòng nhập tên mẫu.' }]}>
           <Input maxLength={200} />
+        </Form.Item>
+        <Form.Item label="Khoa dùng mẫu này" name="departmentId" extra="Chọn một khoa thì chỉ lập được phiếu này cho khoa đó (ô Khoa của phiếu). Phiếu đã lập giữ nguyên.">
+          <Select
+            showSearch={{ optionFilterProp: 'label' }}
+            loading={departments.isPending}
+            options={templateScopeOptions(template.departmentId, departments.data)}
+          />
         </Form.Item>
         <Form.Item
           label="Vai trò xác nhận cuối (Xác nhận và hoàn tất)"

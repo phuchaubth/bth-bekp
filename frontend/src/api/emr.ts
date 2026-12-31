@@ -81,10 +81,12 @@ export interface EmrDocumentType {
   name: string
 }
 
+/** Một thư mục trên cây bệnh án của HIS; `parentId` trống khi là gốc hoặc máy chủ chưa đặt cột này trong câu truy vấn. */
 export interface EmrFolder {
   id: string
   name: string
   groupName: string | null
+  parentId: string | null
 }
 
 export interface EmrCatalog {
@@ -135,6 +137,8 @@ export const emrApi = {
 }
 
 export const emrKeys = {
+  /** Mọi thứ đọc từ máy chủ về nối HIS: tài khoản, HIS đang nối, danh mục, nơi lưu, danh sách phiếu. */
+  all: ['emr'] as const,
   forms: ['emr', 'forms'] as const,
   account: ['emr', 'account'] as const,
   catalog: ['emr', 'catalog'] as const,
@@ -153,9 +157,9 @@ export function useHisAccountLink(enabled: boolean) {
   return useQuery({ queryKey: emrKeys.account, queryFn: ({ signal }) => emrApi.account(signal), enabled })
 }
 
-/** Danh mục đọc thẳng từ HIS: chỉ tải khi mở hộp chọn, không thử lại để báo lỗi HIS ngay. */
-export function useEmrCatalog() {
-  return useQuery({ queryKey: emrKeys.catalog, queryFn: ({ signal }) => emrApi.catalog(signal), retry: false, staleTime: 60_000 })
+/** Danh mục đọc thẳng từ HIS, chỉ khi người dùng đã xác thực với HIS; không thử lại để báo lỗi HIS ngay. */
+export function useEmrCatalog(enabled: boolean) {
+  return useQuery({ queryKey: emrKeys.catalog, queryFn: ({ signal }) => emrApi.catalog(signal), enabled, retry: false, staleTime: 60_000 })
 }
 
 export function useEmrPlaces() {

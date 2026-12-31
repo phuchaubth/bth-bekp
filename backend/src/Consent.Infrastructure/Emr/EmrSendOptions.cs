@@ -35,8 +35,8 @@ public sealed class EmrSendOptions
     public string? DocumentTypeQuery { get; set; }
 
     /// <summary>
-    /// Câu SELECT các thư mục ngoại trú đính kèm được trên cây bệnh án. Tên cột kết quả: <c>Id</c>, <c>Name</c>, <c>GroupName</c>; hiện theo
-    /// thứ tự câu SELECT trả về.
+    /// Câu SELECT các thư mục ngoại trú đính kèm được trên cây bệnh án. Tên cột kết quả: <c>Id</c>, <c>Name</c>, <c>GroupName</c>, nên có thêm
+    /// <c>ParentId</c> (ID thư mục cha) để hiện thành cây; các thư mục cùng cha hiện theo thứ tự câu SELECT trả về.
     /// </summary>
     public string? FolderQuery { get; set; }
 
@@ -69,8 +69,11 @@ public sealed class EmrSendOptions
     /// </summary>
     public bool AllowInsecureHttp { get; set; }
 
-    /// <summary>Thời gian chờ mỗi lần gọi dịch vụ HIS hoặc chạy câu SQL (giây).</summary>
-    public int TimeoutSeconds { get; set; } = 30;
+    /// <summary>
+    /// Thời gian chờ mỗi lần gọi dịch vụ HIS hoặc chạy câu SQL (giây; hai câu đọc danh mục dùng chung). Mặc định thấp hơn 30 giây ARR chờ, để
+    /// người dùng thấy lý do thay vì lỗi 502.
+    /// </summary>
+    public int TimeoutSeconds { get; set; } = 25;
 
     /// <summary>Các mục phải có khi nối HIS thử nghiệm hoặc HIS thật, kèm tên biến môi trường để báo mục còn thiếu.</summary>
     private (string Name, string? Value)[] Required =>

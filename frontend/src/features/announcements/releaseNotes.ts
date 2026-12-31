@@ -14,6 +14,34 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 202,
+    icon: '🏥',
+    title: 'Khoa Cấp cứu: giấy cam kết nhập viện nội trú',
+    items: [
+      'Menu Nội trú → Giấy cam kết nhập viện nội trú: người bệnh ký trước, nhân viên y tế ký rồi gắn vào lượt tiếp nhận, như phiếu đăng ký khám.',
+      'Dân tộc, nghề nghiệp, địa chỉ, điện thoại, thẻ BHYT tự điền từ hồ sơ; bản in song ngữ theo mẫu 40/BV2.',
+      'Mẫu phiếu: thêm ô Khoa dùng mẫu này khi sửa thông tin mẫu.',
+    ],
+  },
+  {
+    id: 201,
+    icon: '🗂️',
+    title: 'Mẫu phiếu: chọn nơi lưu trên HIS theo ba bước',
+    items: [
+      'Trang Nơi lưu trên HIS: xác thực với HIS, lấy danh mục, rồi chọn loại tài liệu và vị trí trên cây bệnh án cho từng mẫu.',
+      'Vị trí hiện cả đường dẫn thư mục; HIS bỏ thư mục nào thì trang nhắc chọn lại.',
+    ],
+  },
+  {
+    id: 200,
+    icon: '🔌',
+    title: 'Đẩy PDF lên HIS: câu báo lỗi ghi rõ lý do',
+    items: [
+      'Không đọc được danh mục, không liên kết được tài khoản HIS hay gửi lỗi thì trong ngoặc có lý do; gửi câu đó cho phòng CNTT.',
+      'Chỉ báo sai mật khẩu HIS khi HIS nói là sai.',
+    ],
+  },
+  {
     id: 199,
     icon: '🎨',
     title: 'Danh sách phiếu: nút Xác nhận và Chép thông tin khác màu',

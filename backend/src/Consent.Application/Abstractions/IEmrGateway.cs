@@ -25,7 +25,7 @@ public interface IEmrGateway
     Task<EmrRecordResult> FindRecordAsync(string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken);
 
     /// <summary>HIS đã có bản đính kèm mang mã <paramref name="attachmentId"/> chưa.</summary>
-    Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken);
+    Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken);
 
     /// <summary>Tải tệp lên dịch vụ lưu tệp của HIS, nhận về đường dẫn tệp.</summary>
     Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken);
@@ -38,10 +38,13 @@ public interface IEmrGateway
 public sealed record EmrDocumentType(string Id, string Code, string Name);
 
 /// <summary>Một thư mục trên cây bệnh án của HIS.</summary>
-public sealed record EmrFolder(string Id, string Name, string? GroupName);
+/// <param name="ParentId">ID thư mục cha; trống khi là gốc hoặc câu truy vấn không trả cột này. Cha có thể không nằm trong danh mục.</param>
+public sealed record EmrFolder(string Id, string Name, string? GroupName, string? ParentId = null);
 
 /// <param name="Available">Lấy được danh mục; <c>false</c>: HIS không trả lời hoặc câu truy vấn lỗi.</param>
-public sealed record EmrCatalog(bool Available, IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders)
+/// <param name="Reason">Lý do ngắn khi không lấy được (nghĩa của lỗi kèm mã lỗi SQL).</param>
+public sealed record EmrCatalog(
+    bool Available, IReadOnlyList<EmrDocumentType> DocumentTypes, IReadOnlyList<EmrFolder> Folders, string? Reason = null)
 {
     public static EmrCatalog Unavailable { get; } = new(false, [], []);
 }
@@ -50,17 +53,18 @@ public enum HisLoginStatus
 {
     Success,
 
-    /// <summary>HIS từ chối: sai tài khoản hoặc mật khẩu, tài khoản bị khóa.</summary>
+    /// <summary>HIS trả lời là không được: sai tài khoản hoặc mật khẩu, tài khoản bị khóa.</summary>
     Rejected,
 
-    /// <summary>Không gọi được HIS (mạng, quá thời gian, phản hồi lạ).</summary>
+    /// <summary>Không gọi được HIS (mạng, quá thời gian) hoặc HIS không trả lời đúng dạng, không trả mã nhân viên.</summary>
     Unavailable,
 }
 
 /// <summary>Kết quả xác thực: mã nhân viên trên HIS (ghi vào người tạo bản đính kèm) và họ tên.</summary>
-public sealed record HisLoginResult(HisLoginStatus Status, string? EmployeeId, string? EmployeeName)
+/// <param name="Reason">Lý do ngắn khi <see cref="HisLoginStatus.Unavailable"/> (mã HTTP, không có nội dung phản hồi).</param>
+public sealed record HisLoginResult(HisLoginStatus Status, string? EmployeeId, string? EmployeeName, string? Reason = null)
 {
-    public static HisLoginResult Of(HisLoginStatus status) => new(status, null, null);
+    public static HisLoginResult Of(HisLoginStatus status, string? reason = null) => new(status, null, null, reason);
 }
 
 public enum EmrRecordStatus
@@ -75,9 +79,11 @@ public enum EmrRecordStatus
 
 /// <summary>ID người bệnh và ID tiếp nhận trên HIS (giữ dạng chữ như HIS trả về).</summary>
 /// <param name="ExistingDocuments">Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này (0 khi câu tra cứu không trả cột này).</param>
-public sealed record EmrRecordResult(EmrRecordStatus Status, string? PatientId, string? EncounterId, int ExistingDocuments = 0)
+/// <param name="Reason">Lý do ngắn khi <see cref="EmrRecordStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
+public sealed record EmrRecordResult(
+    EmrRecordStatus Status, string? PatientId, string? EncounterId, int ExistingDocuments = 0, string? Reason = null)
 {
-    public static EmrRecordResult Of(EmrRecordStatus status) => new(status, null, null);
+    public static EmrRecordResult Of(EmrRecordStatus status, string? reason = null) => new(status, null, null, 0, reason);
 }
 
 public enum EmrCheckStatus
@@ -86,6 +92,9 @@ public enum EmrCheckStatus
     NotAttached,
     Unavailable,
 }
+
+/// <param name="Reason">Lý do ngắn khi <see cref="EmrCheckStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
+public sealed record EmrCheckResult(EmrCheckStatus Status, string? Reason = null);
 
 public enum EmrUploadStatus
 {
@@ -98,9 +107,10 @@ public enum EmrUploadStatus
     Unavailable,
 }
 
-public sealed record EmrUploadResult(EmrUploadStatus Status, string? FilePath)
+/// <param name="Reason">Lý do ngắn khi không tải lên được (mã HTTP, không có nội dung phản hồi).</param>
+public sealed record EmrUploadResult(EmrUploadStatus Status, string? FilePath, string? Reason = null)
 {
-    public static EmrUploadResult Of(EmrUploadStatus status) => new(status, null);
+    public static EmrUploadResult Of(EmrUploadStatus status, string? reason = null) => new(status, null, reason);
 }
 
 public enum EmrWriteStatus
@@ -114,7 +124,9 @@ public enum EmrWriteStatus
     Unavailable,
 }
 
-/// <param name="Detail">Lý do ngắn khi ghi lỗi (mã lỗi SQL, không có nội dung lỗi vì có thể chứa giá trị tham số).</param>
+/// <param name="Detail">
+/// Lý do ngắn khi không ghi được (nghĩa của lỗi kèm mã lỗi SQL, không có nội dung lỗi vì có thể chứa giá trị tham số).
+/// </param>
 public sealed record EmrWriteResult(EmrWriteStatus Status, string? Detail = null);
 
 /// <summary>

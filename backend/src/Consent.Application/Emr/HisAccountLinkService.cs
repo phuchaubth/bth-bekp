@@ -36,8 +36,9 @@ public sealed class HisAccountLinkService(
 {
     private static readonly Error Rejected = Error.ValidationField("password", "HIS báo sai tài khoản hoặc mật khẩu.");
 
-    private static readonly Error Unavailable = Error.BusinessRule(
-        "emr.his_unavailable", "Không xác thực được với HIS. Thử lại sau ít phút.");
+    private static Error Unavailable(string? reason) => Error.BusinessRule(
+        "emr.his_unavailable",
+        $"Không xác thực được với HIS{EmrReason.InBrackets(reason)}. Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.");
 
     private Guid UserId => currentUser.UserId ?? throw new InvalidOperationException("Chưa đăng nhập.");
 
@@ -76,7 +77,7 @@ public sealed class HisAccountLinkService(
 
         if (login.Status != HisLoginStatus.Success || login.EmployeeId is null)
         {
-            return Unavailable;
+            return Unavailable(login.Reason);
         }
 
         var link = await emr.GetLinkAsync(target, UserId, cancellationToken).ConfigureAwait(false);

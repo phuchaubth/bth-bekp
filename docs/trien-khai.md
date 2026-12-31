@@ -229,6 +229,28 @@ chọn `QT-KNGT-BM03`; (4) nếu dùng bộ phiếu, sửa bộ phiếu cho ch�
 **Phát hành**. Cấu hình ký đã sửa trên phiên bản cũ (nếu có) cần sửa lại. Phiên bản này không còn `languageBy`: phiếu mở ra
 bằng tiếng Việt, không tự đổi ngôn ngữ theo quốc tịch, PDF in cả hai bản.
 
+**Đưa Giấy cam kết nhập viện nội trú vào dùng (quyết định 202).** Lần khởi động đầu tiên sau khi cài, mẫu `40-BV2` được tạo ở dạng
+**nháp**, dùng cho toàn viện. Máy có dữ liệu demo (`Seed__DemoData=true`, thường là UAT) thì mẫu được **phát hành sẵn cho toàn viện**: làm
+bước 1 ngay sau khi cài, bỏ bước 2. Làm theo thứ tự:
+
+1. *Mẫu phiếu* → mở `40-BV2` → *Sửa thông tin mẫu*: ô **Khoa dùng mẫu này** chọn **Khoa Cấp cứu**; ô vai trò xác nhận cuối giữ *Điều
+   dưỡng*, hoặc đổi cho đúng người ký ô "Người cung cấp thông tin". Bấm **Lưu**.
+2. *Xem trước*, đúng rồi thì **Phát hành**.
+3. Nhân viên của khoa tải lại trang thì thấy menu **Nội trú**.
+
+Quên chọn khoa thì mọi khoa đều thấy menu và lập được giấy này; chọn lại lúc nào cũng được, ai đã có giấy để xem thì vẫn thấy menu.
+
+Khoa dùng kiosk cho giấy này thì thêm mẫu ở *Quản trị → Cấu hình hệ thống → Kiosk người bệnh tự làm phiếu*; tài khoản kiosk phải thuộc
+Khoa Cấp cứu. Danh sách mẫu của kiosk dùng chung toàn viện, nên kiosk ở Khoa Cấp cứu hỏi lần lượt cả Phiếu đăng ký khám (mẫu toàn viện)
+lẫn giấy này, và người bệnh phải trả lời hai lần các câu giống nhau (dân tộc, tôn giáo, nghề nghiệp…). Chưa cần kiosk thì để nhân viên
+lập giấy trên máy tính, điện thoại.
+
+Giấy này không theo **Thứ tự thời gian** (mục 5.86) nhưng có theo **hạn ký của nhân viên** (mục 5.81): nhân viên ký quá số phút kể từ giờ
+tiếp nhận thì phải được duyệt giờ ký. Người bệnh nằm theo dõi ở Khoa Cấp cứu vài giờ rồi mới nhập viện dễ vượt mức này.
+
+Máy có bật đẩy PDF lên HIS thì chọn nơi lưu cho cả mẫu `40-BV2`. PDF nằm ở cây **ngoại trú** của lượt tiếp nhận, như phiếu đăng ký khám;
+phần mềm chưa ghi vào bệnh án nội trú. Không có migration, không đổi biến môi trường.
+
 ### 5.5. API thông tin người bệnh (tùy chọn, quyết định 22)
 
 Dịch vụ riêng `PatientInfoApi` đọc thông tin hành chính trong CSDL của bệnh viện (HIS) theo mã người bệnh hoặc CCCD. Phần mềm phiếu đồng thuận **chỉ gọi API này**, không giữ chuỗi kết nối CSDL bệnh viện. Không cài thì phần mềm vẫn chạy bình thường (nhập tay/quét CCCD).
@@ -2239,7 +2261,7 @@ Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLink
 | `Test` | HIS thử nghiệm | máy có `App__EnvironmentLabel` (UAT) |
 | `Production` | HIS đang chạy | máy **không** có `App__EnvironmentLabel` |
 
-**A. Tập thao tác với HIS giả lập (UAT).** Windows PowerShell **Run as Administrator**, hàm `Set-PoolEnv` như mục 5.44:
+**A. Tập thao tác với HIS giả lập (UAT).** Windows PowerShell **Run as Administrator**, hàm `Set-PoolEnv` như mục 5.44. UAT chung máy với Prod thì trong các lệnh ở phần A và B thay `ConsentApi` bằng `ConsentApi-UAT`; để nguyên là đổi cấu hình của Prod, `ConsentApi` của Prod không khởi động được:
 
 ```powershell
 Set-PoolEnv ConsentApi 'EmrSend__Target' 'Simulated'
@@ -2266,13 +2288,13 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    ```
 
    Chỉ mục trên bảng đính kèm theo cột ghi `@AttachmentId` và theo lượt tiếp nhận giúp câu kiểm tra không quét cả bảng.
-2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
+2. **Năm câu SQL**, chạy thử trong SSMS trước. Mỗi câu một lệnh, không có `;` ở giữa, không dùng chú thích `--`. **Tên cột kết quả phải đúng như ví dụ** (đặt bằng `AS`); chỉ `GroupName`, `ParentId`, `ExistingDocuments` là không bắt buộc. Tham số là `nvarchar`: cột mã trong HIS là `varchar` thì viết `CAST(@EncounterNo AS varchar(50))` (tương tự cho `@PatientCode`, `@AttachmentId`), nếu không SQL Server có thể quét cả bảng thay vì dùng chỉ mục. Xem kế hoạch thực thi trước khi dùng:
 
    ```sql
    -- DocumentTypeQuery
    SELECT l.Id, l.Ma AS Code, l.Ten AS Name FROM dbo.BANG_LOAI_TAI_LIEU AS l ORDER BY l.Ten
-   -- FolderQuery: chỉ các thư mục ngoại trú đính kèm được
-   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName FROM dbo.BANG_THU_MUC AS m WHERE m.NgoaiTru = 1 ORDER BY m.ThuTu
+   -- FolderQuery: chỉ các thư mục ngoại trú đính kèm được; ParentId (nên có) là ID thư mục cha, để trang chọn nơi lưu hiện thành cây
+   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName, m.ThuMucChaId AS ParentId FROM dbo.BANG_THU_MUC AS m WHERE m.NgoaiTru = 1 ORDER BY m.ThuTu
    -- RecordQuery: phải ra đúng một lượt; ExistingDocuments (nên có) để phần mềm hỏi lại khi lượt đã có file cùng loại
    SELECT n.Id AS PatientId, t.Id AS EncounterId,
           (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
@@ -2284,6 +2306,8 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, NgayTao)
    VALUES (@AttachmentId, @DocumentTypeId, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE())
    ```
+
+   Máy đã đặt `EmrSend__FolderQuery` trước quyết định 201: câu cũ vẫn chạy nhưng cây chỉ có một cấp; thêm cột `ParentId` rồi khởi động lại pool. Thư mục cha không có trong kết quả thì thư mục con đứng ở gốc, không phải lỗi: đừng bỏ điều kiện lọc để lấy thư mục cha.
 
    Tham số của câu ghi, tất cả là chuỗi:
 
@@ -2300,8 +2324,12 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    | `@ParentKey` | Số tiếp nhận + ID thư mục + nhóm + mã loại tài liệu |
    | `@FormNo`, `@TemplateName` | Số phiếu, tên mẫu phiếu |
 
-3. **Hai địa chỉ dịch vụ của HIS**: xác thực tài khoản (POST JSON `username`, `password`; đúng khi trả `success`, `code` là `00`, có `data.employeeid`) và lưu tệp (POST `multipart/form-data`, trường `file`; trả đường dẫn tệp dạng văn bản). Phải là `https://`. Dịch vụ trong mạng nội bộ chưa có HTTPS thì đặt `EmrSend__AllowInsecureHttp` = `true`: khi đó mật khẩu HIS và PDF đi không mã hóa giữa hai máy chủ, chỉ chấp nhận trên mạng nội bộ tin cậy.
-4. **Đặt biến** cho pool `ConsentApi` rồi khởi động lại pool. Mật khẩu nhập ẩn, không ghi ra màn hình:
+3. **Hai địa chỉ dịch vụ của HIS thử nghiệm**, chép nguyên (kể cả dấu `/` ở cuối). Tài liệu của HIS không ghi địa chỉ thuộc hệ thống thử nghiệm hay đang chạy thì hỏi đơn vị HIS trước khi đặt; UAT không dùng địa chỉ của HIS đang chạy:
+   - Xác thực tài khoản: phần mềm gửi `POST`, thân JSON `{"username":"…","password":"…"}` có khai báo độ dài (`Content-Length`). Đúng khi HIS trả HTTP 200, `success` đúng, `code` là `"00"`, có `data.employeeid`.
+   - Lưu tệp: phần mềm gửi `POST` `multipart/form-data`, trường `file`, như curl hay Postman. HIS trả đường dẫn tệp dạng văn bản, có hay không có dấu nháy kép đều được.
+
+   Địa chỉ phải là `https://`. Dịch vụ trong mạng nội bộ chỉ có `http://` thì đặt thêm `EmrSend__AllowInsecureHttp` = `true`, thiếu là `ConsentApi` không khởi động. Khi đó mật khẩu HIS và PDF đi không mã hóa giữa hai máy chủ: chỉ chấp nhận trên mạng nội bộ tin cậy, nên đề nghị đơn vị HIS mở `https://` trước khi dùng ở PROD.
+4. **Đặt biến** cho pool `ConsentApi` rồi khởi động lại pool. Mật khẩu nhập ẩn, không ghi ra màn hình. Câu SQL có dấu nháy đơn (ví dụ `N'…'` trong câu ghi) thì gõ mỗi dấu thành hai dấu `''` liền nhau, hoặc dùng here-string như mục 5.5 bước 4; để nguyên là biến bị cắt ngang:
 
    ```powershell
    $pw = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau emr_ghi' -AsSecureString)).Password
@@ -2313,27 +2341,54 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    Set-PoolEnv ConsentApi 'EmrSend__RecordQuery' '<câu 3>'
    Set-PoolEnv ConsentApi 'EmrSend__AttachedQuery' '<câu 4>'
    Set-PoolEnv ConsentApi 'EmrSend__InsertCommand' '<câu 5>'
-   Set-PoolEnv ConsentApi 'EmrSend__LoginUrl' 'https://<địa chỉ xác thực>'
-   Set-PoolEnv ConsentApi 'EmrSend__UploadUrl' 'https://<địa chỉ lưu tệp>'
+   Set-PoolEnv ConsentApi 'EmrSend__LoginUrl' '<địa chỉ xác thực, chép nguyên cả http:// hoặc https://>'
+   Set-PoolEnv ConsentApi 'EmrSend__UploadUrl' '<địa chỉ lưu tệp, chép nguyên cả http:// hoặc https://>'
+   # Chỉ khi hai địa chỉ trên là http:// trong mạng nội bộ
+   # Set-PoolEnv ConsentApi 'EmrSend__AllowInsecureHttp' 'true'
    Set-PoolEnv ConsentApi 'EmrSend__Target' 'Test'
    Restart-WebAppPool ConsentApi
    ```
 
-   `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 30, từ 5 đến 120. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại.
+   `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại.
 
 **C. Bật và thử:**
 
-1. **Mẫu phiếu → Nơi lưu trên HIS**: chọn loại tài liệu, thư mục cho từng mẫu.
+1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
 2. **Quản trị → Vai trò**: cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho vai trò được gửi. Mặc định chỉ Quản trị hệ thống có. Người gửi chỉ thấy phiếu mình xem được.
 3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
 4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
 5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận, đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
 
-**Lỗi thường gặp:** `ConsentApi` không khởi động → nhật ký ghi tên biến còn thiếu hoặc sai quy tắc, không ghi giá trị. *Không lấy được danh mục từ HIS* → sai chuỗi kết nối hoặc thiếu `SELECT`. Lỗi SQL 229 khi gửi → thiếu quyền `INSERT`. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác). Nhật ký chỉ ghi mã HTTP, mã lỗi SQL; không ghi mật khẩu, mã người bệnh hay nội dung PDF.
+**Lỗi thường gặp.** `ConsentApi` không khởi động → nhật ký ghi tên biến còn thiếu hoặc sai quy tắc, không ghi giá trị. Đã khởi động mà nối HIS không được thì câu báo trên màn hình ghi luôn lý do trong ngoặc (quyết định 200):
+
+| Lý do trong ngoặc | Cách xử lý |
+|---|---|
+| *tài khoản SQL chưa có quyền trên bảng, mã lỗi 229* (hoặc 230) | Cấp thiếu quyền: `SELECT` cho bảng tra cứu, `SELECT, INSERT` cho bảng đính kèm |
+| *không có bảng này, có thể chọn nhầm CSDL, mã lỗi 208* | Sửa `Database` trong chuỗi kết nối, hoặc tên bảng trong câu truy vấn |
+| *bảng không có cột ghi trong câu lệnh, mã lỗi 207* | Sửa tên cột trong câu truy vấn |
+| *không mở được CSDL này, sai tên hoặc tài khoản SQL chưa được vào, mã lỗi 4060* | Xem tên `Database` trong chuỗi kết nối trước (gõ sai tên, CSDL đang tắt cũng ra mã này). Tên đúng thì chạy `CREATE USER` và các dòng `GRANT` trong CSDL đó |
+| *tài khoản SQL chưa được vào CSDL chứa bảng, mã lỗi 916* | Bảng đọc sang CSDL khác: tạo người dùng và cấp quyền ở CSDL đó nữa |
+| *SQL Server không nhận tài khoản hoặc mật khẩu, mã lỗi 18456* | Đặt lại chuỗi kết nối |
+| *tài khoản SQL đang bị khóa, bị tắt hoặc hết hạn mật khẩu, mã lỗi 18486* (hoặc 18470, 18487, 18488) | Mở khóa, bật lại tài khoản hoặc đặt mật khẩu mới trong SSMS |
+| *quá thời gian chờ, mã lỗi -2* | Câu truy vấn chạy quá lâu hoặc bảng đang bị khóa: chạy lại câu đó trong SSMS, xem `CAST` và chỉ mục ở bước 1, 2; cần thì tăng `EmrSend__TimeoutSeconds`, trên 30 giây thì tăng cả thời gian chờ của ARR. Câu nào cũng bị thì mới kiểm tra đường mạng |
+| *kết quả câu truy vấn thiếu cột …* | Câu chạy được nhưng thiếu tên cột phần mềm cần: đặt tên bằng `AS` như ví dụ ở bước 2 |
+| *câu lệnh SQL lỗi, mã lỗi …* | Chạy đúng câu đó trong SSMS trên HIS thử nghiệm để xem SQL Server báo gì; câu ghi thì bọc trong `BEGIN TRAN … ROLLBACK` |
+| *không kết nối được máy chủ SQL* | Kiểm tra địa chỉ, cổng, tường lửa. Mã lỗi `-2146893019`: chưa tin chứng chỉ của SQL Server, xem `TrustServerCertificate` trong chuỗi kết nối |
+| *không kết nối được*, *không tìm thấy tên máy chủ*, *quá thời gian chờ* (không có mã lỗi) | Kiểm tra địa chỉ, cổng, tường lửa từ máy chủ phần mềm tới dịch vụ HIS |
+| *không thiết lập được kết nối HTTPS* | Dịch vụ chỉ có `http://`: sửa địa chỉ, đặt `EmrSend__AllowInsecureHttp`. Có HTTPS thì máy chủ phần mềm chưa tin chứng chỉ của dịch vụ, hoặc tên trong địa chỉ khác tên trên chứng chỉ |
+| *mã HTTP 301, 302, 307, 308, 404, 405* | Sai địa chỉ dịch vụ: xem lại dấu `/` ở cuối, cổng, `http://` hay `https://` |
+| *mã HTTP 400, 403* | Lúc liên kết tài khoản: dịch vụ HIS, proxy hoặc tường lửa không nhận địa chỉ hay tên máy chủ này. Lúc gửi tệp: dịch vụ lưu tệp từ chối tệp. Hỏi đơn vị HIS |
+| *mã HTTP 500* trở lên | Xem lại dấu `/` ở cuối địa chỉ; vẫn lỗi thì dịch vụ HIS đang lỗi, báo đơn vị HIS |
+| *HIS trả lời không đúng dạng* | Địa chỉ trỏ nhầm chỗ khác, hoặc HIS trả khác tài liệu: hỏi đơn vị HIS |
+| *HIS không trả mã nhân viên của tài khoản này* | Tài khoản HIS chưa gắn nhân viên: dùng tài khoản khác hoặc bổ sung trên HIS |
+
+*loại tài liệu: …* là lỗi ở `EmrSend__DocumentTypeQuery`, *cây bệnh án: …* là lỗi ở `EmrSend__FolderQuery`; riêng lỗi kết nối, đăng nhập, mở CSDL luôn hiện kèm *loại tài liệu* vì đó là câu chạy đầu tiên: sửa theo bảng trên, không sửa câu truy vấn. Sửa xong lỗi 4060, 18456 hoặc lỗi kết nối thì chờ khoảng một phút rồi bấm **Thử lại**, vì phần mềm nhớ lỗi kết nối một lúc. Báo không thấy bản vừa ghi → `AttachedQuery` không tìm đúng cột ghi `@AttachmentId` (dòng vừa ghi đã được hoàn tác).
+
+Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo HIS không có, hoặc có nhiều lượt tiếp nhận thì ghi số tiếp nhận, mã y tế để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
 
 **Ngưng ngay:** tắt công tắc ở *Cấu hình hệ thống*. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có migration này.
 
-**PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản.
+**PROD:** chưa bật. Chỉ xem xét khi UAT đạt, HIS đã có môi trường thử riêng và bệnh viện đồng ý bằng văn bản. Hai địa chỉ dịch vụ phải là `https://`; chỉ có `http://` thì bệnh viện phải đồng ý riêng điểm này bằng văn bản.
 
 ### 5.88. Chép thông tin phiếu sang phần mềm khác (quyết định 197)
 
@@ -2605,7 +2660,7 @@ Cài bằng đúng script và đúng các bước của kiosk (mục 9b, *Điể
 1. `https://…/health/ready` trả `Healthy`; `http://` chuyển sang `https://` (hoặc không mở).
 2. Đăng nhập `admin`, đổi mật khẩu; đã xóa `Seed__AdminPassword`.
 3. **Quản trị → Cấu hình hệ thống**: nhập cơ quan chủ quản, tên bệnh viện, địa danh; mở một phiếu nháp → PDF in đúng tên. Đặt số ngày **Kế thừa phiếu lần trước** nếu dùng (0 là tắt). Tải logo và **khung chữ ký** (ảnh thiết kế của bệnh viện, **PNG** tối đa 1 MB, nên ngang 4:3; bệnh viện dùng điểm chỉ trên kiosk màn hình ngang thì nên ngang hơn, khoảng 2,5:1, vì ở đó khung ký thấp lại và hẹp theo tỉ lệ ảnh; ảnh khác thì mở bằng Paint rồi lưu lại PNG): khung ký trên điện thoại, kiosk, máy tính và khung chữ ký mẫu dùng ảnh này làm nền, và mỗi chỗ ký trên PDF in khung này. Xem PDF một phiếu nháp → chỗ ký có khung trống; ký hoàn tất một phiếu thử → chữ ký nằm giữa khung. Phiếu ký xong trước khi tải khung giữ PDF cũ, không có khung.
-4. **Mẫu phiếu**: Phòng KHTH rà soát 4 mẫu phiếu của bệnh viện (được tạo ở trạng thái nháp khi không có dữ liệu demo, xem [mẫu phiếu](mau-phieu.md)) và **phát hành**.
+4. **Mẫu phiếu**: Phòng KHTH rà soát hai mẫu phiếu của bệnh viện (được tạo ở trạng thái nháp khi không có dữ liệu demo, xem [mẫu phiếu](mau-phieu.md)) và **phát hành**; mẫu `40-BV2` chọn khoa trước khi phát hành (mục 5.4).
 5. Tạo khoa/phòng và tài khoản thật; đăng nhập thử từng vai trò (menu chỉ hiện đúng chức năng).
 6. Trên điện thoại (mục 9a): quét QR CCCD bằng camera (cần HTTPS), lập một phiếu thử với người bệnh giả lập, ký, hoàn tất, xem PDF, rồi **thu hồi** phiếu thử (ghi lý do "kiểm tra triển khai").
 7. Kiosk (mục 9b): quét thử vài thẻ CCCD thật (họ tên có dấu đọc đúng), làm trọn một bộ phiếu với người bệnh giả lập, nhân viên tiếp đón **Xác nhận cả bộ**; nhập sai ngày sinh 5 lần thấy máy tạm khóa tra cứu; để yên 60 giây thấy màn hình tự về trang đầu. Kiosk là máy tính bảng: gõ thử bằng bàn phím của máy (mục 9b, *Phần cứng* bước 4).

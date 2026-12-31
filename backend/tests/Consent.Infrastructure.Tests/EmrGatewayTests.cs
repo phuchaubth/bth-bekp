@@ -1,4 +1,7 @@
+using System.Data;
+using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using Consent.Application.Abstractions;
@@ -15,8 +18,8 @@ namespace Consent.Infrastructure.Tests;
 /// </summary>
 public sealed class EmrGatewayTests
 {
-    private const string LoginUrl = "https://his.invalid/api/auth/verify/";
-    private const string UploadUrl = "https://files.invalid/api/File/AddFile";
+    private const string LoginUrl = "https://his.invalid/xac-thuc/";
+    private const string UploadUrl = "https://files.invalid/luu-tep";
 
     private static EmrSendOptions Complete(Action<EmrSendOptions>? change = null)
     {
@@ -97,13 +100,13 @@ public sealed class EmrGatewayTests
         Assert.Equal(valid, Complete(o => o.InsertCommand = command).HasValidInsertCommand);
 
     [Theory]
-    [InlineData("https://his.invalid/api/auth/verify/", false, true)]
-    [InlineData("http://his.invalid/api/auth/verify/", false, false)]
-    [InlineData("http://his.invalid/api/auth/verify/", true, true)]
+    [InlineData("https://his.invalid/xac-thuc/", false, true)]
+    [InlineData("http://his.invalid/xac-thuc/", false, false)]
+    [InlineData("http://his.invalid/xac-thuc/", true, true)]
     [InlineData("http://localhost:8080/verify", false, true)]
     [InlineData("https://user:pass@his.invalid/verify", false, false)]
     [InlineData("ftp://his.invalid/verify", true, false)]
-    [InlineData("/api/auth/verify/", false, false)]
+    [InlineData("/xac-thuc/", false, false)]
     public void Options_Urls_AreHttps_UnlessAllowedOnTheInternalNetwork(string url, bool allowHttp, bool valid) =>
         Assert.Equal(valid, new EmrSendOptions { AllowInsecureHttp = allowHttp }.IsValidUrl(url));
 
@@ -134,35 +137,45 @@ public sealed class EmrGatewayTests
 
     [Theory]
     [InlineData(HttpStatusCode.OK, """{"success":false,"code":"01","message":"Sai mật khẩu"}""")]
+    [InlineData(HttpStatusCode.OK, """{"success":false,"message":"Sai mật khẩu"}""")]
+    [InlineData(HttpStatusCode.OK, """{"code":"01","message":"Sai mật khẩu"}""")]
     [InlineData(HttpStatusCode.OK, """{"success":true,"code":"01","data":{"employeeid":"701"}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":0,"data":{"employeeid":"701"}}""")]
     [InlineData(HttpStatusCode.OK, """{"success":"no","code":"00","data":{"employeeid":"701"}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":null}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":"0"}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":" "}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":true}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":7.5}}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{}}""")]
     [InlineData(HttpStatusCode.Unauthorized, "")]
+    [InlineData(HttpStatusCode.Forbidden, """{"message":"Tài khoản bị khóa"}""")]
     [InlineData(HttpStatusCode.BadRequest, """{"detail":"username"}""")]
-    public async Task Login_IsRejected_WhenAnyRuleFails(HttpStatusCode status, string body)
+    public async Task Login_IsRejected_WhenHisSaysNo(HttpStatusCode status, string body)
     {
         var result = await Create(new StubHandler(status, body)).LoginAsync("nv_demo", "sai", CancellationToken.None);
 
         Assert.Equal(HisLoginResult.Of(HisLoginStatus.Rejected), result);
     }
 
+    /// <summary>HIS không nói là sai tài khoản thì không báo sai mật khẩu, mà nói đúng chuyện gì đã xảy ra (quyết định 200).</summary>
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, "")]
-    [InlineData(HttpStatusCode.Found, "")]
-    [InlineData(HttpStatusCode.OK, "<html>Đăng nhập</html>")]
-    [InlineData(HttpStatusCode.OK, "[1,2]")]
-    [InlineData(null, "")]
-    public async Task Login_HisDownOrAStrangeResponse_IsUnavailable(HttpStatusCode? status, string body)
+    [InlineData(HttpStatusCode.InternalServerError, "", "mã HTTP 500")]
+    [InlineData(HttpStatusCode.Found, "", "mã HTTP 302")]
+    [InlineData(HttpStatusCode.NotFound, "", "mã HTTP 404")]
+    [InlineData(HttpStatusCode.BadRequest, "<html>Bad Request</html>", "mã HTTP 400")]
+    [InlineData(HttpStatusCode.Forbidden, "", "mã HTTP 403")]
+    [InlineData(null, "", "không kết nối được")]
+    [InlineData(HttpStatusCode.OK, "", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "<html>Đăng nhập</html>", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "[1,2]", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """{"data":{"employeeid":"701"}}""", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"data":{"employeeid":"701"}}""", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":0,"data":{"employeeid":"701"}}""", "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":null}""", "HIS không trả mã nhân viên của tài khoản này")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{}}""", "HIS không trả mã nhân viên của tài khoản này")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":"0"}}""", "HIS không trả mã nhân viên của tài khoản này")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":" "}}""", "HIS không trả mã nhân viên của tài khoản này")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":true}}""", "HIS không trả mã nhân viên của tài khoản này")]
+    [InlineData(HttpStatusCode.OK, """{"success":true,"code":"00","data":{"employeeid":7.5}}""", "HIS không trả mã nhân viên của tài khoản này")]
+    public async Task Login_HisDownOrAStrangeResponse_SaysWhy(HttpStatusCode? status, string body, string reason)
     {
         var result = await Create(new StubHandler(status, body)).LoginAsync("nv_demo", "mat-khau-gia-lap", CancellationToken.None);
 
-        Assert.Equal(HisLoginStatus.Unavailable, result.Status);
+        Assert.Equal(HisLoginResult.Of(HisLoginStatus.Unavailable, reason), result);
     }
 
     [Fact]
@@ -183,24 +196,201 @@ public sealed class EmrGatewayTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "Tệp không hợp lệ", EmrUploadStatus.Failed)]
-    [InlineData(HttpStatusCode.RequestEntityTooLarge, "", EmrUploadStatus.Failed)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "", EmrUploadStatus.Unavailable)]
-    [InlineData(HttpStatusCode.NotFound, "", EmrUploadStatus.Unavailable)]
-    [InlineData(HttpStatusCode.OK, "  \"\"  ", EmrUploadStatus.Unavailable)]
-    [InlineData(HttpStatusCode.OK, "<!DOCTYPE html><html></html>", EmrUploadStatus.Unavailable)]
-    [InlineData(HttpStatusCode.OK, "dong 1\ndong 2", EmrUploadStatus.Unavailable)]
-    [InlineData(null, "", EmrUploadStatus.Unavailable)]
-    public async Task Upload_Problems_AreFailedOrUnavailable(HttpStatusCode? status, string body, EmrUploadStatus expected)
+    [InlineData(HttpStatusCode.BadRequest, "Tệp không hợp lệ", EmrUploadStatus.Failed, "mã HTTP 400")]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, "", EmrUploadStatus.Failed, "mã HTTP 413")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", EmrUploadStatus.Unavailable, "mã HTTP 503")]
+    [InlineData(HttpStatusCode.NotFound, "", EmrUploadStatus.Unavailable, "mã HTTP 404")]
+    [InlineData(HttpStatusCode.OK, "  \"\"  ", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "<!DOCTYPE html><html></html>", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "thu-muc/dong 1\ndong 2", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "null", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "-1", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "Upload failed", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, @"Access to the path 'D:\tep\a.pdf' is denied.", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, "Không lưu được tệp lúc 31/12/2026", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """{"path":"https://files.invalid/d/901"}""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(HttpStatusCode.OK, """["https://files.invalid/d/901"]""", EmrUploadStatus.Unavailable, "HIS trả lời không đúng dạng")]
+    [InlineData(null, "", EmrUploadStatus.Unavailable, "không kết nối được")]
+    public async Task Upload_Problems_AreFailedOrUnavailable_AndSayWhy(HttpStatusCode? status, string body, EmrUploadStatus expected, string reason)
     {
         var result = await Create(new StubHandler(status, body)).UploadAsync("a.pdf", [1], CancellationToken.None);
 
-        Assert.Equal(EmrUploadResult.Of(expected), result);
+        Assert.Equal(EmrUploadResult.Of(expected, reason), result);
+    }
+
+    /// <summary>
+    /// Gói tin thật trên đường truyền (quyết định 200): có độ dài khai báo, không chia khúc. Dịch vụ đọc theo Content-Length mà nhận gói
+    /// chia khúc thì thấy thân rỗng, đúng mật khẩu vẫn báo sai.
+    /// </summary>
+    [Fact]
+    public async Task Login_OnTheWire_DeclaresItsLength()
+    {
+        const string expected = """{"username":"nv_demo","password":"mat-khau-gia-lap"}""";
+
+        var (result, head, body) = await OnTheWireAsync(
+            """{"success":true,"code":"00","data":{"employeeid":"701"}}""",
+            (gateway, _) => gateway.LoginAsync("nv_demo", "mat-khau-gia-lap", CancellationToken.None));
+
+        Assert.Equal(new HisLoginResult(HisLoginStatus.Success, "701", null), result);
+        Assert.Equal("POST /xac-thuc/ HTTP/1.1", head[0]);
+        Assert.Contains("Content-Type: application/json", head);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Content-Length: {expected.Length}"), head);
+        Assert.DoesNotContain(head, h => h.StartsWith("Transfer-Encoding", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(expected, body);
     }
 
     [Fact]
-    public void FilePath_LongerThanTheColumn_IsNotUsed() =>
-        Assert.Null(EmrGateway.FilePathOf(new string('a', 1001)));
+    public async Task Upload_OnTheWire_LooksLikeCurl()
+    {
+        var (result, head, body) = await OnTheWireAsync(
+            "\"https://files.invalid/d/901\"",
+            (gateway, _) => gateway.UploadAsync("TN-0001.pdf", Encoding.ASCII.GetBytes("%PDF-1.4 gia lap"), CancellationToken.None));
+
+        Assert.Equal(new EmrUploadResult(EmrUploadStatus.Uploaded, "https://files.invalid/d/901"), result);
+        Assert.Equal("POST /luu-tep HTTP/1.1", head[0]);
+        const string type = "Content-Type: multipart/form-data; boundary=";
+        var boundary = Assert.Single(head, h => h.StartsWith(type, StringComparison.Ordinal))[type.Length..];
+        Assert.Matches("^[0-9a-f]{32}$", boundary);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Content-Length: {body.Length}"), head);
+        Assert.Equal(
+            $"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"TN-0001.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4 gia lap\r\n--{boundary}--\r\n",
+            body);
+    }
+
+    [Fact]
+    public async Task Login_DoesNotCarryTheHisSessionOfTheLastPerson()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var http = EmrSendHttp.CreateDefault();
+        var gateway = AtLoopback(listener, http);
+
+        foreach (var name in (string[])["nv_mot", "nv_hai"])
+        {
+            var received = ReceiveAsync(listener, "{}", timeout.Token);
+            await gateway.LoginAsync(name, "mat-khau-gia-lap", timeout.Token);
+            var request = await received;
+
+            Assert.Contains(name, request, StringComparison.Ordinal);
+            Assert.DoesNotContain("Cookie:", request, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Gọi qua kết nối TCP thật tới một dịch vụ giả lập trên máy này, trả về kết quả, các dòng đầu và thân yêu cầu đúng như gửi đi.
+    /// </summary>
+    private static async Task<(T Result, string[] Head, string Body)> OnTheWireAsync<T>(
+        string response, Func<EmrGateway, CancellationToken, Task<T>> call)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var http = EmrSendHttp.CreateDefault();
+        var gateway = AtLoopback(listener, http);
+
+        var received = ReceiveAsync(listener, response, timeout.Token);
+        var result = await call(gateway, timeout.Token);
+        var request = await received;
+
+        var split = request.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        return (result, request[..split].Split("\r\n"), request[(split + 4)..]);
+    }
+
+    /// <summary>Dịch vụ HIS giả lập bắt đầu nghe trên máy này; cổng kết nối HIS gọi tới đúng địa chỉ đó.</summary>
+    private static EmrGateway AtLoopback(TcpListener listener, EmrSendHttp http)
+    {
+        listener.Start();
+        var server = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
+        return new EmrGateway(
+            http,
+            Options.Create(Complete(o =>
+            {
+                o.LoginUrl = server + "/xac-thuc/";
+                o.UploadUrl = server + "/luu-tep";
+            })),
+            NullLogger<EmrGateway>.Instance);
+    }
+
+    /// <summary>Đọc hết một yêu cầu rồi mới trả lời: đủ Content-Length, hoặc tới khúc cuối khi bên gửi chia khúc.</summary>
+    private static async Task<string> ReceiveAsync(TcpListener listener, string response, CancellationToken cancellationToken)
+    {
+        using var client = await listener.AcceptTcpClientAsync(cancellationToken);
+        await using var stream = client.GetStream();
+        var request = new StringBuilder();
+        var buffer = new byte[8192];
+        while (!IsWhole(request.ToString()) && await stream.ReadAsync(buffer, cancellationToken) is var read and > 0)
+        {
+            request.Append(Encoding.ASCII.GetString(buffer, 0, read));
+        }
+
+        await stream.WriteAsync(
+            Encoding.ASCII.GetBytes(string.Create(
+                CultureInfo.InvariantCulture, $"HTTP/1.1 200 OK\r\nSet-Cookie: sessionid=gia-lap; Path=/\r\nContent-Length: {response.Length}\r\nConnection: close\r\n\r\n{response}")),
+            cancellationToken);
+        return request.ToString();
+    }
+
+    private static bool IsWhole(string request)
+    {
+        const string length = "Content-Length: ";
+        var split = request.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        if (split < 0)
+        {
+            return false;
+        }
+
+        var declared = request[..split].Split("\r\n").FirstOrDefault(h => h.StartsWith(length, StringComparison.OrdinalIgnoreCase));
+        return declared is null
+            ? request.EndsWith("0\r\n\r\n", StringComparison.Ordinal)
+            : request.Length - split - 4 >= int.Parse(declared[length.Length..], CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData(229, 14, "tài khoản SQL chưa có quyền trên bảng, mã lỗi 229")]
+    [InlineData(208, 16, "không có bảng này, có thể chọn nhầm CSDL, mã lỗi 208")]
+    [InlineData(207, 16, "bảng không có cột ghi trong câu lệnh, mã lỗi 207")]
+    [InlineData(916, 14, "tài khoản SQL chưa được vào CSDL chứa bảng, mã lỗi 916")]
+    [InlineData(4060, 11, "không mở được CSDL này, sai tên hoặc tài khoản SQL chưa được vào, mã lỗi 4060")]
+    [InlineData(18456, 14, "SQL Server không nhận tài khoản hoặc mật khẩu, mã lỗi 18456")]
+    [InlineData(18486, 14, "tài khoản SQL đang bị khóa, bị tắt hoặc hết hạn mật khẩu, mã lỗi 18486")]
+    [InlineData(-2, 11, "quá thời gian chờ, mã lỗi -2")]
+    [InlineData(10061, 20, "không kết nối được máy chủ SQL, mã lỗi 10061")]
+    [InlineData(515, 16, "câu lệnh SQL lỗi, mã lỗi 515")]
+    public void SqlReason_SaysWhatToFix(int number, byte severity, string expected) =>
+        Assert.Equal(expected, EmrGateway.SqlReason(number, severity));
+
+    /// <summary>
+    /// Câu truy vấn đặt sai tên cột thì nói thiếu cột nào, kể cả khi không có dòng nào, thay vì báo HIS chưa có dữ liệu. Tên cột không phân biệt
+    /// hoa thường; tên lặp lại thì lấy cột đầu.
+    /// </summary>
+    [Fact]
+    public async Task Rows_NeedTheirColumnNames_AndKeepTheFirstOfARepeatedName()
+    {
+        using var table = new DataTable();
+        table.Columns.Add("ID");
+        table.Columns.Add("Name");
+        table.Columns.Add("name");
+        string[] wanted = ["Id", "Code", "Name"];
+
+        var error = await Assert.ThrowsAsync<EmrGateway.MissingColumnsException>(
+            () => EmrGateway.RowsAsync(table.CreateDataReader(), wanted, 10, CancellationToken.None));
+        table.Columns.Add("code");
+        table.Rows.Add("15", "Tên đầu", "Tên sau", null);
+        table.Rows.Add("16", "Dòng sau", null, "B");
+        var row = Assert.Single(await EmrGateway.RowsAsync(table.CreateDataReader(), wanted, 1, CancellationToken.None));
+
+        Assert.Equal("kết quả câu truy vấn thiếu cột Code", error.Message);
+        Assert.Equal(("15", null, "Tên đầu"), (row["Id"], row["Code"], row["NAME"]));
+    }
+
+    [Fact]
+    public void FilePath_IsAUrlOrAFolderPath_NoLongerThanTheColumn()
+    {
+        string[] paths = [@"\\may-chu\ho so\a b.pdf", @"D:\Ho so\a.pdf", "/Ho so/a.pdf", "2026/Ho so/a.pdf"];
+
+        Assert.All(paths, path => Assert.Equal(path, EmrGateway.FilePathOf($"\"{path}\"")));
+        Assert.Equal(1000, EmrGateway.FilePathOf("/" + new string('a', 999))?.Length);
+        Assert.Null(EmrGateway.FilePathOf("/" + new string('a', 1000)));
+    }
 
     [Fact]
     public async Task Disabled_DoesNothing()
@@ -222,12 +412,14 @@ public sealed class EmrGatewayTests
             id, "1", "GL-DK", "Phiếu (giả lập)", "10", null, "1", "1", "TN-0001", "BN000125", "a.pdf", "a", ".pdf", "gia-lap/a.pdf", "GIALAP", "x", "P1", "Mẫu");
 
         Assert.Equal(EmrTarget.Simulated, gateway.Target);
-        Assert.True((await gateway.GetCatalogAsync(CancellationToken.None)).DocumentTypes.Count > 0);
+        var catalog = await gateway.GetCatalogAsync(CancellationToken.None);
+        Assert.True(catalog.DocumentTypes.Count > 0);
+        Assert.Equal([("10", null), ("11", "10"), ("12", "10")], catalog.Folders.Select(f => (f.Id, f.ParentId)));
         Assert.Equal(HisLoginStatus.Rejected, (await gateway.LoginAsync("ai-do", SimulatedEmrGateway.WrongPassword, CancellationToken.None)).Status);
         Assert.Equal("GIALAP", (await gateway.LoginAsync("ai-do", "gi-cung-duoc", CancellationToken.None)).EmployeeId);
-        Assert.Equal(EmrCheckStatus.NotAttached, await gateway.IsAttachedAsync(id, CancellationToken.None));
+        Assert.Equal(EmrCheckStatus.NotAttached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
         Assert.Equal(EmrWriteStatus.Written, (await gateway.AttachAsync(attachment, CancellationToken.None)).Status);
-        Assert.Equal(EmrCheckStatus.Attached, await gateway.IsAttachedAsync(id, CancellationToken.None));
+        Assert.Equal(EmrCheckStatus.Attached, (await gateway.IsAttachedAsync(id, CancellationToken.None)).Status);
     }
 
     private sealed record SentRequest(HttpMethod Method, string Url, string? ContentType, string Body);

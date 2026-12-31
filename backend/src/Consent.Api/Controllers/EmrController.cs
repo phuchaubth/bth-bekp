@@ -42,23 +42,25 @@ public sealed class EmrController(EmrFilingService filing, EmrPlaceService place
         });
     }
 
-    /// <summary>Tài khoản HIS đã liên kết của chính người dùng.</summary>
+    /// <summary>
+    /// Tài khoản HIS đã liên kết của chính người dùng. Người gửi phiếu cần để đứng tên file, người quản lý mẫu phiếu cần để lấy danh mục.
+    /// </summary>
     [HttpGet("account-link")]
-    [HasPermission(Permissions.EmrSend)]
+    [HasPermission(Permissions.EmrSend, Permissions.TemplatesManage)]
     public Task<HisAccountLinkDto> AccountLink(CancellationToken cancellationToken) => accounts.GetAsync(cancellationToken);
 
     /// <summary>Liên kết tài khoản HIS của chính mình: HIS xác nhận tài khoản, mật khẩu; mật khẩu không lưu.</summary>
     [HttpPost("account-link")]
-    [HasPermission(Permissions.EmrSend)]
+    [HasPermission(Permissions.EmrSend, Permissions.TemplatesManage)]
     [EnableRateLimiting(RateLimitPolicies.HisLink)]
     public async Task<IActionResult> LinkAccount(LinkHisAccountRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await accounts.LinkAsync(request, cancellationToken).ConfigureAwait(false));
 
     [HttpDelete("account-link")]
-    [HasPermission(Permissions.EmrSend)]
+    [HasPermission(Permissions.EmrSend, Permissions.TemplatesManage)]
     public Task<HisAccountLinkDto> UnlinkAccount(CancellationToken cancellationToken) => accounts.UnlinkAsync(cancellationToken);
 
-    /// <summary>Danh mục loại tài liệu và thư mục bệnh án, lấy trực tiếp từ HIS.</summary>
+    /// <summary>Loại tài liệu và cây thư mục bệnh án, lấy trực tiếp từ HIS khi người dùng đã xác thực với HIS.</summary>
     [HttpGet("catalog")]
     [HasPermission(Permissions.TemplatesManage)]
     public async Task<IActionResult> Catalog(CancellationToken cancellationToken) =>

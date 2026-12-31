@@ -20,33 +20,49 @@ public sealed record EmrTemplatePlaceDto(EmrFormKind Kind, string TemplateCode, 
 public sealed record SetEmrPlaceRequest(EmrFormKind Kind, string? TemplateCode, string? DocumentTypeId, string? FolderId);
 
 /// <summary>
-/// Nơi lưu PDF trên HIS theo từng mẫu phiếu (quyết định 196): loại tài liệu và thư mục bệnh án của hồ sơ ngoại trú, cho mẫu phiếu của
-/// bệnh viện và hai phiếu nhận định ban đầu. Lựa chọn được kiểm tra lại với danh mục HIS lúc lưu.
+/// Nơi lưu PDF trên HIS theo từng mẫu phiếu (quyết định 196, 201): loại tài liệu và vị trí trên cây bệnh án của hồ sơ ngoại trú, cho mẫu
+/// phiếu của bệnh viện và hai phiếu nhận định ban đầu. Như công cụ ghi file của HIS, người chọn phải xác thực với HIS trước rồi mới lấy được
+/// danh mục. Lựa chọn được kiểm tra lại với danh mục HIS lúc lưu.
 /// </summary>
 public sealed class EmrPlaceService(
-    IEmrGateway gateway, IConsentTemplateRepository templates, IEmrRepository emr, IUnitOfWork unitOfWork, IClock clock)
+    IEmrGateway gateway,
+    IConsentTemplateRepository templates,
+    IEmrRepository emr,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ICurrentUser currentUser)
 {
     private static readonly Error TemplateNotFound = Error.NotFound("consent_templates.not_found", "Không tìm thấy mẫu phiếu.");
 
+    private static readonly Error NotLinked = Error.BusinessRule(
+        "emr.account_not_linked", "Bạn chưa xác thực với HIS. Liên kết tài khoản HIS của bạn rồi lấy lại danh mục.");
+
     // BusinessRule (422) như các lỗi HIS khác: 503 làm giao diện hiện màn hình "Hệ thống đang bảo trì" (quyết định 53).
-    private static readonly Error CatalogUnavailable = Error.BusinessRule(
-        "emr.unavailable", "Không lấy được danh mục từ HIS. Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.");
+    private static Error CatalogUnavailable(EmrCatalog catalog) => Error.BusinessRule(
+        "emr.unavailable",
+        $"Không lấy được danh mục từ HIS{EmrReason.InBrackets(catalog.Reason)}. Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.");
 
     private static readonly Error DocumentTypeNotFound = Error.ValidationField(
         "documentTypeId", "Loại tài liệu này không còn trong danh mục của HIS. Tải lại danh mục rồi chọn lại.");
 
     private static readonly Error FolderNotFound = Error.ValidationField(
-        "folderId", "Thư mục này không còn trên HIS. Tải lại danh mục rồi chọn lại.");
+        "folderId", "Vị trí này không còn trên cây bệnh án của HIS. Tải lại danh mục rồi chọn lại.");
 
     public async Task<Result<EmrCatalogDto>> GetCatalogAsync(CancellationToken cancellationToken)
     {
-        if (gateway.Target is null)
+        if (gateway.Target is not { } target)
         {
             return EmrSettingsService.NotConfigured;
         }
 
+        var userId = currentUser.UserId ?? throw new InvalidOperationException("Chưa đăng nhập.");
+        if (await emr.GetLinkAsync(target, userId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return NotLinked;
+        }
+
         var catalog = await gateway.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
-        return catalog.Available ? new EmrCatalogDto(catalog.DocumentTypes, catalog.Folders) : CatalogUnavailable;
+        return catalog.Available ? new EmrCatalogDto(catalog.DocumentTypes, catalog.Folders) : CatalogUnavailable(catalog);
     }
 
     /// <summary>Hai phiếu nhận định rồi tới mọi mẫu phiếu của bệnh viện (kể cả ngừng dùng), kèm nơi lưu đã chọn.</summary>
@@ -90,7 +106,7 @@ public sealed class EmrPlaceService(
 
         if (string.IsNullOrEmpty(folderId))
         {
-            return Error.ValidationField("folderId", "Chọn thư mục.");
+            return Error.ValidationField("folderId", "Chọn vị trí trên cây bệnh án.");
         }
 
         if (await FindTemplateAsync(request.Kind, request.TemplateCode, cancellationToken).ConfigureAwait(false) is not { } template)
@@ -98,18 +114,18 @@ public sealed class EmrPlaceService(
             return TemplateNotFound;
         }
 
-        var catalog = await gateway.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
-        if (!catalog.Available)
+        var catalog = await GetCatalogAsync(cancellationToken).ConfigureAwait(false);
+        if (!catalog.IsSuccess)
         {
-            return CatalogUnavailable;
+            return catalog.Error!;
         }
 
-        if (catalog.DocumentTypes.FirstOrDefault(d => d.Id == documentTypeId) is not { } documentType)
+        if (catalog.Value.DocumentTypes.FirstOrDefault(d => d.Id == documentTypeId) is not { } documentType)
         {
             return DocumentTypeNotFound;
         }
 
-        if (catalog.Folders.FirstOrDefault(f => f.Id == folderId) is not { } folder)
+        if (catalog.Value.Folders.FirstOrDefault(f => f.Id == folderId) is not { } folder)
         {
             return FolderNotFound;
         }

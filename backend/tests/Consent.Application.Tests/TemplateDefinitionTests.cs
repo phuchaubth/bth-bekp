@@ -53,10 +53,14 @@ public sealed class TemplateDefinitionTests
     [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"text\",\"key\":\"a\",\"label\":\"A\"},{\"type\":\"paragraph\",\"text\":\"P\",\"sameLine\":true}]}]}", "\"sameLine\"")]
     [InlineData("{\"title\":\"T\",\"sections\":[{\"blocks\":[{\"type\":\"text\",\"key\":\"a\",\"label\":\"A\",\"printOptionsOnly\":true}]}]}", "\"printOptionsOnly\"")]
     [InlineData("{\"title\":\"T\",\"documentControl\":{\"code\":\"" + LongText + "\"},\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"documentControl\"")]
-    [InlineData("{\"title\":\"T\",\"patientLines\":[],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "từ 1 đến 20 dòng")]
+    [InlineData("{\"title\":\"T\",\"patientLines\":[],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "từ 1 đến 30 dòng")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"patient\":\"fullName\"},{\"patient\":\"gender\"},{\"patient\":\"address\"}]],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "có 1 hoặc 2 mục")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"patient\":\"religion\"}]],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"religion\" không in được")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"patient\":\"fullName\",\"field\":\"a\"}]],\"sections\":[{\"blocks\":[{\"type\":\"text\",\"key\":\"a\",\"label\":\"A\"}]}]}", "đúng một trong hai")]
+    [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"label\":\" \"}]],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "đúng một trong hai")]
+    [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"label\":\"A\",\"options\":[\"B\",\"C\"]}]],\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "không có \"options\"")]
+    [InlineData("{\"title\":\"T\",\"medicalRecordStyle\":true,\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"medicalRecordStyle\"")]
+    [InlineData("{\"title\":\"T\",\"medicalRecordStyle\":true,\"documentControl\":{\"code\":\"01\",\"titleInHead\":true},\"sections\":[{\"blocks\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}]}", "\"medicalRecordStyle\"")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"field\":\"c\"}]],\"sections\":[{\"blocks\":[{\"type\":\"confirm\",\"key\":\"c\",\"label\":\"C\"}]}]}", "\"c\" phải là trường văn bản")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"field\":\"a\",\"other\":\"b\"}]],\"sections\":[{\"blocks\":[{\"type\":\"text\",\"key\":\"a\",\"label\":\"A\"},{\"type\":\"text\",\"key\":\"b\",\"label\":\"B\"}]}]}", "\"other\" chỉ dùng kèm một câu hỏi chọn")]
     [InlineData("{\"title\":\"T\",\"patientLines\":[[{\"field\":\"c\",\"other\":\"d\"}]],\"sections\":[{\"blocks\":[{\"type\":\"choice\",\"key\":\"c\",\"label\":\"C\",\"options\":[{\"value\":\"x\",\"label\":\"X\"}]},{\"type\":\"date\",\"key\":\"d\",\"label\":\"D\"}]}]}", "\"other\" phải là trường văn bản")]
@@ -284,7 +288,7 @@ public sealed class TemplateDefinitionTests
                  {
                      "documentControl", "patientLines", "printOptionsOnly", "hospitalFirst", "plainTitles", "numberedPatientLines", "patientHint",
                      "centerDate", "paperHints", "\"indent\":", "\"other\":", "banner", "newPage", "signer", "\"box\":", "heading",
-                     "unitInHead", "footnote", "boldTitles",
+                     "unitInHead", "footnote", "boldTitles", "medicalRecordStyle",
                  })
         {
             Assert.DoesNotContain(option, plain, StringComparison.Ordinal);
@@ -330,6 +334,27 @@ public sealed class TemplateDefinitionTests
         Assert.Equal("(Declarant)", saved.Signatures!.PatientHint);
         Assert.True(saved.Signatures.CenterDate);
         Assert.True(saved.Signatures.PaperHints);
+    }
+
+    /// <summary>Kiểu tờ hồ sơ bệnh án và dòng chỉ có chữ (quyết định 202) giữ nguyên khi lưu và đọc lại.</summary>
+    [Fact]
+    public void MedicalRecordOptions_AreKeptWhenSaved()
+    {
+        const string json = """
+            {"title":"T","medicalRecordStyle":true,"documentControl":{"code":"01/BV"},
+             "patientLines":[[{"patient":"fullName"}],[{"label":"Giấy tờ nộp"}],[{"field":"x","indent":true}]],
+             "sections":[{"blocks":[{"type":"text","key":"x","label":"X"}]}]}
+            """;
+
+        var (definition, errors) = TemplateDefinitionValidator.Parse(json);
+        var text = TemplateJson.Serialize(definition!);
+        var saved = TemplateDefinitionValidator.Parse(text).Definition!;
+
+        Assert.Empty(errors);
+        Assert.True(saved.MedicalRecordStyle);
+        Assert.Equal([false, true, false], saved.PatientLines!.Select(line => line[0].IsLabelOnly));
+        Assert.Equal("Giấy tờ nộp", saved.PatientLines![1][0].Label);
+        Assert.DoesNotContain("labelOnly", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

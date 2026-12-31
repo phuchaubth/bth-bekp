@@ -79,7 +79,13 @@ public sealed record ConfirmedStep(string? StepKey, Guid? UserId);
 
 public sealed record DashboardDay(DateOnly Date, int Created, int Completed);
 
-/// <summary>Trang tổng quan (màn hình 2), trong phạm vi khoa của người dùng.</summary>
+/// <summary>Bốn số đầu khung của một loại phiếu trên trang tổng quan: phiếu ngoại trú, giấy cam kết nhập viện (quyết định 202).</summary>
+public sealed record DashboardFormCounts(int Drafts, int PendingSignature, int CompletedToday, int RevokedLast30Days);
+
+/// <summary>
+/// Trang tổng quan (màn hình 2), trong phạm vi khoa của người dùng. Bốn số đầu không gồm giấy cam kết nhập viện nội trú (có
+/// khung riêng, quyết định 202); phiếu chờ tôi xác nhận, phiếu tôi lập và biểu đồ 14 ngày gồm mọi phiếu.
+/// </summary>
 public sealed record DashboardDto(
     int Drafts,
     int PendingSignature,

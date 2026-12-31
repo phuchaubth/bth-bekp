@@ -140,6 +140,14 @@ describe('Thứ tự chép (quyết định 197)', () => {
     }
   })
 
+  it('dòng thông tin người bệnh chỉ có nhãn, dẫn các dòng sau (quyết định 202): không thành ô chép, không đổi các ô khác', () => {
+    const patientLines = [[{ label: 'Các giấy tờ nộp khi nhập viện' }], ...registration.patientLines!, [{ label: 'Giấy tờ khác' }]]
+    const labelled = (data: Answers) => buildCopyGroups(info(data, { definition: { ...registration, patientLines } }))
+    for (const data of [full, { ...full, nationality: 'other', nationalityOther: 'Nhật Bản' }, {}]) {
+      expect(labelled(data)).toEqual(buildCopyGroups(info(data)))
+    }
+  })
+
   it('người đại diện ký thay ở cuối cùng, không làm lệch các ô trước', () => {
     const before = fieldsOf(info()).map((field) => field.id)
     const signed = fieldsOf(

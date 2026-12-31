@@ -4,6 +4,7 @@ import { Alert, App, Button, Card, Flex, Form, Input, Modal, Select, Table, Tag,
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { consentTemplatesApi, templateKeys, useConsentTemplates, type ConsentTemplateListItem, type TemplateInput } from '../../api/consentTemplates'
+import { useDepartments } from '../../api/admin'
 import { useFeatures } from '../../api/features'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
@@ -12,6 +13,7 @@ import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { EMR_PLACES_PATH } from '../emr/emrAccess'
 import { signerRoleLabel, signerRoleOptions } from './signerRoles'
+import { templateScopeLabel } from './templateScope'
 
 /** Màn hình 11: mẫu phiếu và trạng thái phát hành. */
 export function ConsentTemplatesPage() {
@@ -20,6 +22,7 @@ export function ConsentTemplatesPage() {
   const { data, isPending, isError, error } = useConsentTemplates(true)
   const [creating, setCreating] = useState(false)
   const { emrFiling } = useFeatures()
+  const departments = useDepartments(true)
 
   const columns: TableColumnsType<ConsentTemplateListItem> = [
     {
@@ -32,7 +35,7 @@ export function ConsentTemplatesPage() {
       ),
     },
     { title: 'Xác nhận phía bệnh viện', dataIndex: 'hospitalSignerRoleCode', width: 190, render: signerRoleLabel },
-    { title: 'Phạm vi', dataIndex: 'departmentId', width: 110, render: (value: string | null) => (value ? 'Một khoa' : 'Toàn viện') },
+    { title: 'Phạm vi', dataIndex: 'departmentId', width: 150, render: (value: string | null) => templateScopeLabel(value, departments.data) },
     {
       title: 'Đang phát hành',
       key: 'published',

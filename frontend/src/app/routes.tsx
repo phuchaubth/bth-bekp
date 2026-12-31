@@ -135,13 +135,16 @@ import {
   ASSESSMENT_PERMISSIONS,
   ASSESSMENT_RECORD_PERMISSIONS,
 } from '../features/assessments/assessmentAccess'
+import { INPATIENT_FORMS_PATH, OUTPATIENT_FORMS_PATH } from '../features/consents/formPaths'
 import { EMR_FILING_PATH, EMR_PLACES_PATH } from '../features/emr/emrAccess'
 import { SIGNING_TIME_PATH } from '../features/signingTimes/signingTimeAccess'
 import { SAMPLE_LIST_PATH, SAMPLE_PERMISSIONS, SAMPLE_RECEIVE_PATH, SAMPLE_UNITS_PATH } from '../features/samples/sampleAccess'
 
 /** Trang đã hoàn thành; các mục menu còn lại hiển thị trang "đang phát triển". */
 const implementedPages: Record<string, ReactNode> = {
-  '/phieu-dong-thuan': <ConsentFormsPage />,
+  // Cùng một trang ở hai mục menu (quyết định 202): khóa khác nhau để bộ lọc, khung chép của danh sách này không sang danh sách kia.
+  [OUTPATIENT_FORMS_PATH]: <ConsentFormsPage key="ngoai-tru" />,
+  [INPATIENT_FORMS_PATH]: <ConsentFormsPage key="noi-tru" inpatient />,
   '/mau-phieu': <ConsentTemplatesPage />,
   '/nguoi-benh': <PatientsPage />,
   '/xuat-du-lieu': <ExportsPage />,
@@ -430,17 +433,29 @@ const pageRoutes: RouteObject[] = [
       // trên trình duyệt, trong tài liệu chuyển sang Dashboard; trang Dashboard tự kiểm tra quyền.
       { path: 'dieu-duong/tong-hop', element: <Navigate to="/dieu-duong/dashboard" replace /> },
       {
-        path: 'phieu-dong-thuan/tao-moi',
+        path: `${OUTPATIENT_FORMS_PATH.slice(1)}/tao-moi`,
         element: (
           <RequirePermission permission={Permissions.ConsentsCreate}>
             <Lazy>
-              <ConsentFormCreatePage />
+              <ConsentFormCreatePage key="ngoai-tru" />
             </Lazy>
           </RequirePermission>
         ),
       },
       {
-        path: 'phieu-dong-thuan/:id',
+        path: `${INPATIENT_FORMS_PATH.slice(1)}/tao-moi`,
+        element: (
+          <RequirePermission permission={Permissions.ConsentsCreate}>
+            <Lazy>
+              <ConsentFormCreatePage key="noi-tru" inpatient />
+            </Lazy>
+          </RequirePermission>
+        ),
+      },
+      // Trang phiếu ở cả hai đường dẫn, không đặt khóa riêng: trang tự sửa địa chỉ theo mẫu của phiếu mà không dựng lại, không tải lại
+      // phiếu (quyết định 202).
+      ...[OUTPATIENT_FORMS_PATH, INPATIENT_FORMS_PATH].map((path) => ({
+        path: `${path.slice(1)}/:id`,
         element: (
           <RequirePermission permission={Permissions.ConsentsRead}>
             <Lazy>
@@ -448,7 +463,7 @@ const pageRoutes: RouteObject[] = [
             </Lazy>
           </RequirePermission>
         ),
-      },
+      })),
       // Phiếu nhận định ban đầu ngoại trú (quyết định 137, 165): điều dưỡng, bác sĩ lập phiếu của mình; trang phiếu cho cả người chỉ xem. Máy chủ kiểm tra lại.
       {
         path: ASSESSMENT_CREATE_PATH.slice(1),

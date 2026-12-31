@@ -1,8 +1,8 @@
 # Mẫu phiếu của bệnh viện (khởi tạo sẵn)
 
-> **Cập nhật 11/12/2026 (quyết định 104).** Mẫu khởi tạo sẵn nay chỉ còn **`QT-KNGT-BM03` – Phiếu đăng ký khám bệnh ngoại
-> trú** (bản giấy QT-KNGT/BM03 lần ban hành 08, bản tiếng Việt kèm bản tiếng Anh, mục 0 dưới đây). Bốn mẫu mô tả ở các
-> mục sau (`QT-KNGT-BM02`, `TTNB-NGOAITRU`, `QT-KNGT-BM10`, `TUVAN-CONGTT`) không còn được khởi tạo; định nghĩa của chúng
+> **Hai mẫu khởi tạo sẵn:** **`QT-KNGT-BM03` – Phiếu đăng ký khám bệnh ngoại trú** (quyết định 104, 11/12/2026; bản giấy
+> QT-KNGT/BM03 lần ban hành 08, bản tiếng Việt kèm bản tiếng Anh, mục 0) và **`40-BV2` – Giấy cung cấp thông tin và cam kết
+> chung về nhập viện nội trú** của Khoa Cấp cứu (quyết định 202, 31/12/2026, mục 0b). Bốn mẫu mô tả ở các mục 1, 2 (`QT-KNGT-BM02`, `TTNB-NGOAITRU`, `QT-KNGT-BM10`, `TUVAN-CONGTT`) không còn được khởi tạo; định nghĩa của chúng
 > chuyển sang `backend/tests/SampleTemplates` làm mẫu minh họa cho kiểm thử. Trên máy chủ đang chạy, các mẫu này vẫn còn
 > (giữ phiếu đã ký) cho đến khi quản trị tắt **Đang sử dụng** (mẫu hiện nhãn *Ngừng sử dụng*).
 
@@ -49,6 +49,35 @@
 - **Giả định (quyết định 104, bệnh viện đã đồng ý):** lựa chọn chế độ khám bắt buộc dù bản giấy không có dấu (*); bản tiếng Anh thêm ô "None"
   của tôn giáo và ô Vietnam/Other của quốc tịch để hai bản cùng lựa chọn; sửa lỗi chính tả nhỏ của bản Word tiếng Anh
   (dấu ngoặc thừa ở "Ho Chi Minh City)", "Full Name of Emergency Contact)"). Ngày hiệu lực để trống như bản giấy.
+
+## 0b. 40-BV2 – Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú (từ 31/12/2026)
+
+- **Nguồn:** bản Word song ngữ bệnh viện gửi ngày 31/12/2026 cho Khoa Cấp cứu (không đưa vào mã nguồn, kể cả logo). Định nghĩa ở
+  `backend/src/Consent.Application/ConsentTemplates/Defaults/40-BV2.json`. Tiếng Anh in xen dưới tiếng Việt như bản giấy, không có
+  bản tiếng Anh riêng nên màn hình không có nút *Tiếng Việt / English*.
+- **Thứ tự ký:** người bệnh (hoặc thân nhân) ký trước, ở cuối phần IV; sau đó nhân viên y tế ký ô "Người cung cấp thông tin" ở
+  cuối phần III và chọn lượt tiếp nhận trên HIS, như phiếu đăng ký khám của Khoa Khám bệnh. Người bệnh chỉ ký, không chọn Đồng
+  ý/Từ chối. Vai trò ký phía bệnh viện mặc định là Điều dưỡng, đổi ở *Sửa thông tin mẫu*.
+- **Phần I. Thông tin hành chính** (17 mục đánh số). Mục 1 đến 16 lấy và tự điền như phiếu đăng ký khám ở mục 0: cùng trường, cùng
+  danh mục dân tộc, nghề nghiệp, cùng mục bắt buộc. Mục 17 là của riêng mẫu này, không bắt buộc:
+
+| Mục 17. Các giấy tờ người bệnh/thân nhân nộp khi nhập viện | Cách nhập |
+|---|---|
+| Bản sao căn cước/hộ chiếu; Thẻ Bảo hiểm y tế; Giấy chuyển viện | Có / Không cho từng loại |
+| Khác | Ghi tên giấy tờ |
+
+- **Phần II. Tư vấn:** hình thức khám bệnh **người bệnh chọn khi ký** (`signerChoice`, bắt buộc, ba lựa chọn như mục 0) và cổng thông
+  tin chính thức của bệnh viện. **Phần III. Cam kết của cơ sở khám bệnh, chữa bệnh** (8 điều, 3 điều xác nhận của người cung cấp thông
+  tin). **Phần IV. Cam kết của người bệnh** (5 điều).
+- **Bản in** thường 4 trang A4 (`medicalRecordStyle`): logo kèm dòng khoa, quốc hiệu hai thứ tiếng, mã "MS: 40/BV2"; tên phần trên dải nền xám.
+  Bản giấy dài 5 trang vì giãn dòng rộng hơn; nội dung in đủ, thứ tự giữ nguyên. Khai nhiều và có khung chữ ký thì có thể sang trang 5,
+  nhất là khi thân nhân ký thay. Số phiếu và lượt tiếp nhận ở chân trang.
+- **Chỗ sửa so với bản Word:** "Indepence" → "Independence"; điều 3 trong 8 điều cam kết của cơ sở khám bệnh (phần III) bị cụt ("trong
+  khám bệnh,") → "trong khám bệnh, chữa bệnh."; thừa dấu cách ở "minh /Căn cước"; "Bệnh viện truyền máu" → "Bệnh viện Truyền máu"; dấu
+  chấm đặt trong ngoặc của bản tiếng Anh.
+- **Giả định (quyết định 202), cần bệnh viện xác nhận:** mục Tôn giáo có thêm ô "Không (None)", bản giấy chỉ có Phật giáo, Thiên chúa giáo
+  và Khác (mục này bắt buộc nên người không theo đạo cần một ô để chọn, giống phiếu đăng ký khám); các mục bắt buộc giống phiếu đăng ký
+  khám dù bản giấy này không có dấu (*); mục 9 để trống thì tự điền số CCCD như phiếu đăng ký khám.
 
 > Cập nhật 18/11/2026. Bốn mẫu dưới đây được chuyển từ bản Word bệnh viện gửi (song ngữ Việt – Anh) sang định nghĩa
 > mẫu phiếu của ứng dụng (`backend/src/Consent.Application/ConsentTemplates/Defaults/*.json`), rồi chỉnh theo bản giấy

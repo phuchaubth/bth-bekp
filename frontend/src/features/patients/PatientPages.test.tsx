@@ -131,6 +131,33 @@ describe('Tiếp nhận người bệnh (màn hình 4)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/nguoi-benh/p-1'))
   })
 
+  it.each([
+    ['lap-phieu', '/phieu-dong-thuan/tao-moi'],
+    // Quyết định 202: mở từ trang lập giấy cam kết nhập viện thì quay lại trang đó.
+    ['lap-phieu-nhap-vien', '/phieu-nhap-vien/tao-moi'],
+  ])('mở từ trang lập phiếu (%s): lưu hồ sơ mới hoặc chọn hồ sơ đã có đều quay lại đúng trang đó, đã chọn người bệnh', async (next, createPath) => {
+    let existingPatient: PatientDetail | null = null
+    mockApi({
+      ...baseRoutes(nurse()),
+      ...withHis,
+      'POST /api/v1/patients/lookup': () => json({ ...hisFound, existingPatient }),
+      'POST /api/v1/patients': () => json(detail(), 201),
+      'GET /api/v1/patients/p-1': detail(),
+    })
+    const first = renderApp(`/nguoi-benh/tiep-nhan?tiepTheo=${next}`)
+
+    const user = await scan(QR)
+    await screen.findByText('Đã tìm thấy người bệnh trên HIS')
+    await user.click(screen.getByRole('button', { name: 'Lưu và lập phiếu' }))
+    await waitFor(() => expect(first.router.state.location).toMatchObject({ pathname: createPath, search: '?patientId=p-1' }))
+    first.unmount()
+
+    existingPatient = detail()
+    const second = renderApp(`/nguoi-benh/tiep-nhan?tiepTheo=${next}`)
+    await (await scan(QR)).click(await screen.findByRole('button', { name: 'Lập phiếu cho người bệnh này' }))
+    expect(second.router.state.location).toMatchObject({ pathname: createPath, search: '?patientId=p-1' })
+  })
+
   it('cập nhật hồ sơ đã có theo CCCD mới quét: thông tin trên thẻ được ưu tiên, giữ thông tin bổ sung', async () => {
     const existing = detail({ permanentAddress: 'Địa chỉ cũ trước khi đổi thẻ', occupation: 'Giáo viên' })
     const { calls } = mockApi({
@@ -383,32 +410,31 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
   })
 
   it('hồ sơ: các phiếu của người bệnh và nút lập phiếu mới cho người bệnh này', async () => {
+    const form = {
+      id: 'f-1',
+      formNo: 'PDT-2026-000001',
+      status: 'PendingSignature',
+      templateId: 't-ck',
+      templateCode: 'CK-01',
+      templateName: 'Giấy cam kết sử dụng dịch vụ',
+      templateVersionNo: 1,
+      patientId: 'p-1',
+      patientName: 'Phạm Thị Dung',
+      patientCode: 'BN88000125',
+      departmentId: 'd-noi',
+      departmentName: 'Khoa Nội tổng hợp',
+      createdByName: 'Điều dưỡng Demo',
+      createdAtUtc: '2026-11-11T02:00:00Z',
+      updatedAtUtc: '2026-11-11T02:00:00Z',
+    }
     const { calls } = mockApi({
       ...baseRoutes(session({ permissions: [Permissions.PatientsRead, Permissions.ConsentsRead, Permissions.ConsentsCreate] })),
       'GET /api/v1/patients/p-1': detail(),
       'GET /api/v1/consent-forms': {
-        items: [
-          {
-            id: 'f-1',
-            formNo: 'PDT-2026-000001',
-            status: 'PendingSignature',
-            templateId: 't-ck',
-            templateCode: 'CK-01',
-            templateName: 'Giấy cam kết sử dụng dịch vụ',
-            templateVersionNo: 1,
-            patientId: 'p-1',
-            patientName: 'Phạm Thị Dung',
-            patientCode: 'BN88000125',
-            departmentId: 'd-noi',
-            departmentName: 'Khoa Nội tổng hợp',
-            createdByName: 'Điều dưỡng Demo',
-            createdAtUtc: '2026-11-11T02:00:00Z',
-            updatedAtUtc: '2026-11-11T02:00:00Z',
-          },
-        ],
+        items: [form, { ...form, id: 'f-2', formNo: 'PDT-2026-000002', status: 'Completed', templateCode: '40-BV2', templateName: 'Giấy cam kết nhập viện (giả lập)' }],
         page: 1,
         pageSize: 20,
-        totalCount: 1,
+        totalCount: 2,
         totalPages: 1,
       },
     })
@@ -417,7 +443,12 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
 
     expect(await screen.findByRole('link', { name: 'PDT-2026-000001' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
     expect(screen.getByText('Chờ ký')).toBeInTheDocument()
-    expect(calls.find((c) => c.path === '/api/v1/consent-forms')!.search).toContain('patientId=p-1')
+    // Quyết định 202: thẻ có cả giấy cam kết nhập viện (xin mọi mẫu), giấy đó mở ở đường dẫn nội trú.
+    expect(screen.getByText('Phiếu đăng ký khám, cam kết nhập viện')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PDT-2026-000002' })).toHaveAttribute('href', '/phieu-nhap-vien/f-2')
+    const { search } = calls.find((c) => c.path === '/api/v1/consent-forms')!
+    expect(search).toContain('patientId=p-1')
+    expect(search).not.toContain('inpatient')
 
     await user.click(screen.getByRole('button', { name: /Lập phiếu$/ }))
 

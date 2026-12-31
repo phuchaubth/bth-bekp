@@ -140,6 +140,8 @@ export interface TemplateDefinition {
   signatures?: TemplateSignatures
   /** Tên phần in phía trên các dòng thông tin người bệnh (ví dụ "PHẦN I. ĐĂNG KÝ THÔNG TIN"). */
   patientTitle?: string
+  /** PDF trình bày như tờ song ngữ trong hồ sơ bệnh án (quyết định 202, bản giấy 40/BV2); màn hình nhập liệu không đổi. */
+  medicalRecordStyle?: boolean
   /** Ngôn ngữ của định nghĩa: bỏ trống/`vi` tiếng Việt, `en` tiếng Anh (quyết định 104). */
   language?: FormLanguage
   /**
@@ -225,7 +227,10 @@ export function inLanguage(definition: TemplateDefinition, language: FormLanguag
   return shown
 }
 
-/** Một mục trên dòng thông tin người bệnh: thông tin hồ sơ (`patient`) hoặc trường của phiếu (`field`). Chỉ ảnh hưởng PDF. */
+/**
+ * Một mục trên dòng thông tin người bệnh: thông tin hồ sơ (`patient`) hoặc trường của phiếu (`field`); chỉ có `label` là dòng chữ dẫn
+ * các dòng phụ bên dưới (quyết định 202). Chỉ ảnh hưởng PDF.
+ */
 export interface PatientLineItem {
   patient?: 'fullName' | 'dateOfBirth' | 'gender' | 'patientCode' | 'citizenId' | 'phoneNumber' | 'address'
   field?: string

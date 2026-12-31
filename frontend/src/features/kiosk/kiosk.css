@@ -838,6 +838,12 @@
   font-size: calc(var(--k) * 24);
 }
 
+/* Tên mẫu dài thì tên xuống dòng; trạng thái và nút "Xem nội dung" giữ một dòng. */
+.kiosk-forms li .state,
+.kiosk-forms li .kiosk-btn {
+  flex: none;
+}
+
 .kiosk-forms li.current {
   border-color: var(--brand);
   background: var(--brand-light);

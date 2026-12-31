@@ -14,6 +14,7 @@ import {
 import { useFeatures } from '../../api/features'
 import { fieldErrorMessage } from '../../utils/formErrors'
 import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
+import { formPath } from './formPaths'
 import { FormStatusTag } from './FormStatusTag'
 import { StaffSignModal, StartBundleSigningModal } from './SigningActions'
 import { KioskTag } from './KioskTag'
@@ -100,7 +101,7 @@ export function BundleBar({ form, bundle }: { form: ConsentFormDetail; bundle: C
                     {item.templateName}
                   </Typography.Text>
                 ) : (
-                  <Link to={`/phieu-dong-thuan/${item.id}`}>{item.templateName}</Link>
+                  <Link to={formPath(item.templateCode, item.id)}>{item.templateName}</Link>
                 )}
                 <Typography.Text type="secondary">{item.formNo}</Typography.Text>
                 <FormStatusTag status={item.status} />

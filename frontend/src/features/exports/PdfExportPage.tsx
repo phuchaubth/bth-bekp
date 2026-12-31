@@ -43,23 +43,24 @@ import { saveBlob } from '../../utils/download'
 import { applyServerFieldErrors, errorMessage, errorMessageWithDetails } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { ASSESSMENT_PERMISSIONS, assessmentDetailPath } from '../assessments/assessmentAccess'
+import { formPath } from '../consents/formPaths'
 import { canPickFolder, exportToFolder, isAbort, pickFolder, type FolderExportOutcome, type FolderExportResult } from './folderExport'
 
 /** Đường dẫn trang xuất PDF phiếu đã ký ra thư mục (quyết định 113). */
 export const PDF_EXPORT_PATH = '/xuat-pdf'
 
 /** Khác biệt giữa hai loại phiếu trên trang (quyết định 142); mọi thao tác xuất giống nhau. */
-const kinds: Record<PdfExportKind, { label: string; detailPath: (id: string) => string; privacy: string }> = {
+const kinds: Record<PdfExportKind, { label: string; detailPath: (item: PdfExportItem) => string; privacy: string }> = {
   consent: {
-    label: 'Phiếu đăng ký khám bệnh ngoại trú',
-    detailPath: (id) => `/phieu-dong-thuan/${id}`,
+    label: 'Phiếu đăng ký khám, cam kết nhập viện',
+    detailPath: (item) => formPath(item.templateCode, item.formId),
     // Quyết định 130, 132: phiếu người bệnh điểm chỉ có ảnh vân tay trong PDF; file xuất ra không mã hóa.
     privacy:
       'PDF xuất ra có thể có ảnh điểm chỉ của người bệnh (dữ liệu sinh trắc học). Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
   },
   assessment: {
     label: 'Phiếu nhận định ngoại trú',
-    detailPath: assessmentDetailPath,
+    detailPath: (item) => assessmentDetailPath(item.formId),
     privacy: 'PDF xuất ra có thông tin sức khỏe của người bệnh. Chỉ lưu vào thư mục đã phân quyền, không chép ra USB.',
   },
 }
@@ -359,7 +360,7 @@ function PdfExportContent({ kindView, switcher }: { kindView: KindView; switcher
       key: 'formNo',
       width: 160,
       render: (_, item) => (
-        <Link to={kinds[item.kind].detailPath(item.formId)} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+        <Link to={kinds[item.kind].detailPath(item)} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
           {item.formNo}
         </Link>
       ),

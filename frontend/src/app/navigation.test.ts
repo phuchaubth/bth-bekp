@@ -56,6 +56,30 @@ describe('navigation', () => {
     expect(shown(Permissions.ExportsRun, true)).toBe(false)
   })
 
+  it('quyết định 202: nhóm Nội trú ngay sau Ngoại trú, chỉ có khi được xem phiếu và máy chủ có mẫu giấy cam kết nhập viện', () => {
+    const visible = (permission: string, features?: { inpatientForms?: boolean }) =>
+      filterNavItems(navItems, (p) => p === permission || p === STAFF_ACCESS, features)
+    const inpatientForms = true
+
+    const items = visible(Permissions.ConsentsRead, { inpatientForms })
+    expect(items.map((i) => i.label)).toEqual(['Tổng quan', 'Ngoại trú', 'Nội trú', 'Phòng họp', 'Hỗ trợ'])
+    expect(items[1].children!.map((c) => c.label)).toEqual(['Phiếu đăng ký khám bệnh ngoại trú'])
+    expect(items[2].children!.map((c) => [c.label, c.path])).toEqual([['Giấy cam kết nhập viện nội trú', '/phieu-nhap-vien']])
+    // Trang lập giấy, trang một giấy: sáng đúng mục, mở đúng nhóm, không lẫn với phiếu ngoại trú.
+    for (const pathname of ['/phieu-nhap-vien', '/phieu-nhap-vien/tao-moi', '/phieu-nhap-vien/f-1']) {
+      expect(selectedNavKey(items, pathname)).toBe('/phieu-nhap-vien')
+      expect(openNavKeys(items, pathname)).toEqual(['/noi-tru'])
+      expect(navTrail(items, pathname).map((i) => i.label)).toEqual(['Nội trú', 'Giấy cam kết nhập viện nội trú'])
+    }
+
+    // Không có tính năng (máy chủ bản cũ không gửi trường này) hoặc không được xem phiếu: menu y như trước.
+    const before = navItems.filter((i) => i.path !== '/noi-tru')
+    for (const features of [undefined, {}, { inpatientForms: false }]) {
+      expect(filterNavItems(navItems, () => true, features)).toEqual(filterNavItems(before, () => true, features))
+    }
+    expect(visible(Permissions.ConsentsCreate, { inpatientForms }).map((i) => i.label)).toEqual(['Tổng quan', 'Phòng họp', 'Hỗ trợ'])
+  })
+
   it('quyết định 62, 176: phiếu đăng ký khám bệnh, phiếu nhận định chung menu Ngoại trú, đường dẫn và quyền giữ nguyên', () => {
     const consent = navItems.find((i) => i.label === 'Ngoại trú')!
 
@@ -78,6 +102,7 @@ describe('navigation', () => {
     expect(navItems.map((i) => i.label)).toEqual([
       'Tổng quan',
       'Ngoại trú',
+      'Nội trú',
       'Gửi mẫu CLS',
       'Báo cáo điều dưỡng',
       'Nội kiểm đường huyết',

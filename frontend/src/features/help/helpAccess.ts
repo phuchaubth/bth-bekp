@@ -71,6 +71,8 @@ export const HELP_TOPIC_ACCESS: Readonly<Record<string, HelpRule>> = {
   '2.7': [P.ConsentsCreate],
   // Khung Chép thông tin nằm trên danh sách phiếu, trang này cần quyền xem phiếu (quyết định 198).
   '2.16': [P.ConsentsRead],
+  // Giấy cam kết nhập viện nội trú (quyết định 202): người xem, người lập, như phiếu đăng ký khám bệnh.
+  '2.17': [P.ConsentsRead, P.ConsentsCreate],
   '4.1': [P.ConsentsRevoke],
   '4.2': [P.ConsentsRevoke, P.ConsentsCreate],
   '4.3': [P.ReportsRead, P.ExportsRun],

@@ -326,6 +326,8 @@ export interface ConsentFormQuery {
   /** Chỉ phiếu đang chờ ký ở giai đoạn này (quyết định 117). */
   stage?: ConsentSigningStage
   templateId?: string
+  /** `true`: chỉ giấy cam kết nhập viện nội trú; `false`: mọi mẫu khác (quyết định 202); bỏ trống: tất cả. */
+  inpatient?: boolean
   patientId?: string
   from?: string
   to?: string
@@ -343,6 +345,9 @@ function toSearchParams(query: ConsentFormQuery): URLSearchParams {
     if (value) {
       params.set(key, value)
     }
+  }
+  if (query.inpatient !== undefined) {
+    params.set('inpatient', String(query.inpatient))
   }
   return params
 }

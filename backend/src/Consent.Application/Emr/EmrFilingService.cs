@@ -366,12 +366,13 @@ public sealed class EmrFilingService(
         if (retry)
         {
             // Lần trước có thể đã ghi vào HIS mà chưa kịp ghi nhận ở phần mềm: hỏi HIS theo mã đính kèm cũ.
-            switch (await gateway.IsAttachedAsync(submission.AttachmentId, CancellationToken.None).ConfigureAwait(false))
+            var earlier = await gateway.IsAttachedAsync(submission.AttachmentId, CancellationToken.None).ConfigureAwait(false);
+            switch (earlier.Status)
             {
                 case EmrCheckStatus.Attached:
                     return await SentAsync(sending, "Đã có trên HIS từ lần gửi trước.").ConfigureAwait(false);
                 case EmrCheckStatus.Unavailable:
-                    return await FailAsync(sending, batch.Stop("Không kiểm tra được trên HIS phiếu đã gửi lần trước chưa.")).ConfigureAwait(false);
+                    return await FailAsync(sending, batch.Stop($"Không kiểm tra được trên HIS phiếu đã gửi lần trước chưa{EmrReason.InBrackets(earlier.Reason)}.")).ConfigureAwait(false);
             }
         }
 
@@ -383,7 +384,7 @@ public sealed class EmrFilingService(
             case EmrRecordStatus.Ambiguous:
                 return await FailAsync(sending, $"HIS có nhiều lượt cùng số tiếp nhận {encounterNo}, cần Phòng CNTT kiểm tra.").ConfigureAwait(false);
             case EmrRecordStatus.Unavailable:
-                return await FailAsync(sending, batch.Stop("Không tra được lượt tiếp nhận trên HIS.")).ConfigureAwait(false);
+                return await FailAsync(sending, batch.Stop($"Không tra được lượt tiếp nhận trên HIS{EmrReason.InBrackets(record.Reason)}.")).ConfigureAwait(false);
         }
 
         if (record.ExistingDocuments > 0 && !batch.AllowExisting)
@@ -406,9 +407,9 @@ public sealed class EmrFilingService(
             switch (upload.Status)
             {
                 case EmrUploadStatus.Failed:
-                    return await FailAsync(sending, "Dịch vụ lưu tệp của HIS không nhận tệp này.").ConfigureAwait(false);
+                    return await FailAsync(sending, $"Dịch vụ lưu tệp của HIS không nhận tệp này{EmrReason.InBrackets(upload.Reason)}.").ConfigureAwait(false);
                 case EmrUploadStatus.Unavailable:
-                    return await FailAsync(sending, batch.Stop("Không gửi được tệp lên dịch vụ lưu tệp của HIS.")).ConfigureAwait(false);
+                    return await FailAsync(sending, batch.Stop($"Không gửi được tệp lên dịch vụ lưu tệp của HIS{EmrReason.InBrackets(upload.Reason)}.")).ConfigureAwait(false);
             }
 
             submission.Uploaded(fileName, upload.FilePath!, clock.UtcNow);
@@ -443,7 +444,7 @@ public sealed class EmrFilingService(
             EmrWriteStatus.Written => await SentAsync(sending, "Đã đẩy lên HIS.").ConfigureAwait(false),
             EmrWriteStatus.Failed => await FailAsync(
                 sending, batch.Stop($"HIS không ghi được bản đính kèm ({write.Detail ?? "không rõ lý do"}).")).ConfigureAwait(false),
-            _ => await FailAsync(sending, batch.Stop("Mất kết nối CSDL HIS lúc ghi bản đính kèm.")).ConfigureAwait(false),
+            _ => await FailAsync(sending, batch.Stop($"Mất kết nối CSDL HIS lúc ghi bản đính kèm{EmrReason.InBrackets(write.Detail)}.")).ConfigureAwait(false),
         };
     }
 

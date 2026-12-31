@@ -2,6 +2,7 @@ using Consent.Application.OutpatientAssessments;
 using System.Runtime.CompilerServices;
 using Consent.Application.Abstractions;
 using Consent.Application.ConsentForms;
+using Consent.Application.ConsentTemplates;
 using Consent.Application.Exports;
 using Consent.Domain.ConsentForms;
 using Consent.Domain.ConsentTemplates;
@@ -113,6 +114,19 @@ internal sealed class ConsentTemplateRepository(ConsentDbContext db) : IConsentT
 
     public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
         db.ConsentTemplates.AnyAsync(t => t.Code == code, cancellationToken);
+
+    public Task<bool> HasEverBeenPublishedAsync(
+        string code, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken)
+    {
+        var templates = db.ConsentTemplates.AsNoTracking()
+            .Where(t => t.Code == code && t.Versions.Any(v => v.Status != TemplateVersionStatus.Draft));
+        if (departmentIds is not null)
+        {
+            templates = templates.Where(t => t.DepartmentId == null || departmentIds.Contains(t.DepartmentId.Value));
+        }
+
+        return templates.AnyAsync(cancellationToken);
+    }
 
     public Task<ConsentTemplateVersion?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken) =>
         db.Set<ConsentTemplateVersion>().FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken);
@@ -364,6 +378,18 @@ internal static class ConsentFormFilters
         if (query.TemplateId is { } templateId)
         {
             forms = forms.Where(f => f.TemplateId == templateId);
+        }
+
+        if (query.Inpatient is { } inpatient)
+        {
+            // Quyết định 202: giấy cam kết nhập viện có danh sách riêng, nhận ra bằng mã mẫu. Viết thành hai điều kiện để SQL Server dùng
+            // được chỉ mục theo mẫu: câu hỏi hiện menu Nội trú chạy mỗi lần mở trang, không được đọc hết phiếu của khoa.
+            var inpatientTemplateIds = db.ConsentTemplates.AsNoTracking()
+                .Where(t => t.Code == DefaultConsentTemplates.InpatientAdmissionCode)
+                .Select(t => t.Id);
+            forms = inpatient
+                ? forms.Where(f => inpatientTemplateIds.Contains(f.TemplateId))
+                : forms.Where(f => !inpatientTemplateIds.Contains(f.TemplateId));
         }
 
         if (query.PatientId is { } patientId)

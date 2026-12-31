@@ -2,6 +2,7 @@ import { Alert, Card, Col, Empty, Flex, Row, Table, Typography, type TableProps 
 import dayjs from 'dayjs'
 import { Link } from 'react-router'
 import { accountDepartments } from '../../api/auth'
+import { useFeatures } from '../../api/features'
 import { useDashboard, type Dashboard, type DashboardFormItem } from '../../api/reports'
 import { useMyTestAssignments } from '../../api/testing'
 import { BORDER } from '../../app/theme'
@@ -9,6 +10,7 @@ import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { BarChart } from '../../components/BarChart'
 import { formatDateTime } from '../../utils/format'
+import { INPATIENT_FORMS_PATH, INPATIENT_TEMPLATE_CODE, OUTPATIENT_FORMS_PATH, formPath } from '../consents/formPaths'
 import { FormStatusTag } from '../consents/FormStatusTag'
 import { FestiveBanner } from '../festive/FestiveDecor'
 import { InspectionReminder } from '../equipment/InspectionReminder'
@@ -85,8 +87,25 @@ export function DashboardPage() {
   )
 }
 
-/** Số phiếu đã có ở tiêu đề thẻ: liên kết chỉ cần ngắn để tiêu đề không bị cắt trên cột hẹp. */
-const listLink = (total: number, shown: number) => (total > shown ? <Link to="/phieu-dong-thuan">Xem tất cả</Link> : undefined)
+/**
+ * Liên kết tới danh sách phiếu khi thẻ không hiện hết. Thẻ đếm mọi loại phiếu nhưng giấy cam kết nhập viện có danh sách riêng (quyết định
+ * 202): tài khoản dùng giấy này thì có liên kết tới từng danh sách, vì vài phiếu đang hiện không cho biết phần còn lại là loại nào.
+ */
+function ListLinks({ items }: { items: DashboardFormItem[] }) {
+  const { inpatientForms } = useFeatures()
+  return inpatientForms || items.some((item) => item.templateCode === INPATIENT_TEMPLATE_CODE) ? (
+    <Flex gap={12}>
+      <Link to={OUTPATIENT_FORMS_PATH} aria-label="Xem tất cả phiếu ngoại trú">
+        Ngoại trú
+      </Link>
+      <Link to={INPATIENT_FORMS_PATH} aria-label="Xem tất cả giấy nội trú">
+        Nội trú
+      </Link>
+    </Flex>
+  ) : (
+    <Link to={OUTPATIENT_FORMS_PATH}>Xem tất cả</Link>
+  )
+}
 
 function AwaitingTable({ total, items, showDepartment }: { total: number; items: DashboardFormItem[]; showDepartment: boolean }) {
   // Tên mẫu dài: một dòng, cắt bằng "…" (di chuột thấy đủ) để các cột sau vẫn nằm trong thẻ; màn hình hẹp thì cuộn ngang.
@@ -97,7 +116,7 @@ function AwaitingTable({ total, items, showDepartment }: { total: number; items:
       dataIndex: 'formNo',
       width: 170,
       render: (formNo: string, item) => (
-        <Link to={`/phieu-dong-thuan/${item.id}`} style={{ whiteSpace: 'nowrap' }}>
+        <Link to={formPath(item.templateCode, item.id)} style={{ whiteSpace: 'nowrap' }}>
           {formNo}
         </Link>
       ),
@@ -112,7 +131,7 @@ function AwaitingTable({ total, items, showDepartment }: { total: number; items:
     <Card
       size="small"
       title={`Chờ tôi xác nhận${total > 0 ? ` (${total})` : ''}`}
-      extra={listLink(total, items.length)}
+      extra={total > items.length && <ListLinks items={items} />}
       styles={{ body: { padding: 0 } }}
     >
       <Table
@@ -130,7 +149,13 @@ function AwaitingTable({ total, items, showDepartment }: { total: number; items:
 
 function MyOpenForms({ total, items }: { total: number; items: DashboardFormItem[] }) {
   return (
-    <Card size="small" title={`Phiếu tôi lập chưa hoàn tất${total > 0 ? ` (${total})` : ''}`} extra={listLink(total, items.length)}>
+    <Card
+      size="small"
+      title={`Phiếu tôi lập chưa hoàn tất${total > 0 ? ` (${total})` : ''}`}
+      extra={total > items.length && <ListLinks items={items} />}
+      // Cột hẹp có hai liên kết: tiêu đề xuống dòng thay vì bị cắt mất số phiếu.
+      styles={{ title: { whiteSpace: 'normal' } }}
+    >
       {items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Bạn không có phiếu nháp hay chờ ký nào." />
       ) : (
@@ -138,7 +163,7 @@ function MyOpenForms({ total, items }: { total: number; items: DashboardFormItem
           {items.map((item, index) => (
             <li key={item.id} style={{ padding: '8px 0', borderTop: index > 0 ? `1px solid ${BORDER}` : undefined }}>
               <Flex align="center" justify="space-between" gap={8}>
-                <Link to={`/phieu-dong-thuan/${item.id}`}>{item.formNo}</Link>
+                <Link to={formPath(item.templateCode, item.id)}>{item.formNo}</Link>
                 <FormStatusTag status={item.status} />
               </Flex>
               <Typography.Text type="secondary" style={{ fontSize: 12 }} title={`${item.templateCode} – ${item.templateName}`}>

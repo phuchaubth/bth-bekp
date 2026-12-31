@@ -128,6 +128,12 @@ public interface IConsentTemplateRepository
 
     Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Mẫu <paramref name="code"/> đã từng phát hành (đang dùng hoặc đã ngừng) và là mẫu toàn viện hoặc của một trong các khoa
+    /// <paramref name="departmentIds"/>; <c>null</c> là mọi khoa. Không đọc nội dung các phiên bản.
+    /// </summary>
+    Task<bool> HasEverBeenPublishedAsync(string code, IReadOnlyList<Guid>? departmentIds, CancellationToken cancellationToken);
+
     /// <summary>Phiên bản theo Id (để dựng phiếu đã lập theo đúng phiên bản của nó).</summary>
     Task<ConsentTemplateVersion?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken);
 

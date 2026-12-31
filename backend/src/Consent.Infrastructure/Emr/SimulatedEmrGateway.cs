@@ -21,7 +21,8 @@ internal sealed class SimulatedEmrGateway : IEmrGateway
         ],
         [
             new("10", "Hồ sơ ngoại trú (giả lập)", "NT"),
-            new("11", "Hồ sơ ngoại trú / Phiếu khám (giả lập)", "PK"),
+            new("11", "Phiếu khám (giả lập)", "PK", "10"),
+            new("12", "Giấy tờ khác (giả lập)", "KH", "10"),
         ]);
 
     private readonly ConcurrentDictionary<string, byte> _attached = new(StringComparer.OrdinalIgnoreCase);
@@ -39,8 +40,8 @@ internal sealed class SimulatedEmrGateway : IEmrGateway
         string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken) =>
         Task.FromResult(new EmrRecordResult(EmrRecordStatus.Found, "1", "1"));
 
-    public Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
-        Task.FromResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
+        Task.FromResult(new EmrCheckResult(_attached.ContainsKey(attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
         Task.FromResult(new EmrUploadResult(EmrUploadStatus.Uploaded, "gia-lap/" + fileName));

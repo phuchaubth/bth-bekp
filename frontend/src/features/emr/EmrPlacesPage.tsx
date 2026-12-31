@@ -1,10 +1,39 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Flex, Form, Modal, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Flex,
+  Form,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  TreeSelect,
+  Typography,
+  type TableColumnsType,
+} from 'antd'
+import dayjs from 'dayjs'
 import { useState } from 'react'
-import { emrApi, emrKeys, useEmrCatalog, useEmrPlaces, type EmrTemplatePlace } from '../../api/emr'
+import {
+  emrApi,
+  emrKeys,
+  useEmrCatalog,
+  useEmrPlaces,
+  useHisAccountLink,
+  type EmrCatalog,
+  type EmrTemplatePlace,
+} from '../../api/emr'
 import { PageHeader } from '../../components/PageHeader'
-import { errorMessage } from '../../utils/formErrors'
+import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { EmrTargetBanner } from './EmrTargetBanner'
+import { folderTree } from './folderTree'
+import { HisAccountLinkStatus } from './HisAccountLinkStatus'
 
 interface PlaceValues {
   documentTypeId: string
@@ -12,23 +41,129 @@ interface PlaceValues {
 }
 
 /**
- * Quyết định 196: mỗi mẫu phiếu chọn một loại tài liệu và một thư mục trên cây bệnh án ngoại trú của HIS; PDF đã ký vào đúng chỗ đó.
- * Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
+ * Quyết định 196, 201: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy loại tài liệu
+ * và cây bệnh án ngoại trú, rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
  */
 export function EmrPlacesPage() {
+  const account = useHisAccountLink(true)
+  const linked = Boolean(account.data?.linked)
+  const catalog = useEmrCatalog(linked)
+  // Lấy lại mà HIS báo lỗi thì danh mục cũ coi như không dùng được.
+  const ready = linked && !catalog.isError ? catalog.data : undefined
+  // Đọc lại cả tài khoản đã liên kết: máy chủ có thể vừa chuyển sang HIS khác, hoặc liên kết đã bỏ ở nơi khác.
+  const queryClient = useQueryClient()
+  const reload = () => void queryClient.invalidateQueries({ queryKey: emrKeys.all })
+
+  return (
+    <>
+      <PageHeader title="Nơi lưu trên HIS" />
+      <Typography.Paragraph type="secondary">
+        Chọn cho từng mẫu phiếu: PDF đã ký mang loại tài liệu nào và nằm ở vị trí nào trên cây bệnh án ngoại trú của HIS. Phiếu đã lên HIS rồi
+        không bị chuyển chỗ khi đổi nơi lưu.
+      </Typography.Paragraph>
+      <Flex vertical gap={16}>
+        <Card title="1. Xác thực với HIS" loading={account.isPending}>
+          {account.isError && <Alert type="error" showIcon title={errorMessage(account.error)} />}
+          {account.data?.target && (
+            <>
+              <EmrTargetBanner target={account.data.target} />
+              <HisAccountLinkStatus account={account.data} />
+            </>
+          )}
+          {account.data && !account.data.target && (
+            <Alert type="warning" showIcon title="Máy chủ chưa cấu hình nối HIS để đẩy PDF. Liên hệ phòng CNTT." />
+          )}
+        </Card>
+        <Card title="2. Lấy danh mục từ HIS">
+          {!linked ? (
+            <Typography.Text type="secondary">Xác thực với HIS xong thì loại tài liệu và cây bệnh án tự tải về.</Typography.Text>
+          ) : catalog.isError ? (
+            <Alert
+              type="error"
+              showIcon
+              title={errorMessage(catalog.error)}
+              action={
+                <Button size="small" loading={catalog.isFetching} onClick={reload}>
+                  Thử lại
+                </Button>
+              }
+            />
+          ) : ready ? (
+            <CatalogSummary catalog={ready} loadedAt={catalog.dataUpdatedAt} loading={catalog.isFetching} onReload={reload} />
+          ) : (
+            <Space>
+              <Spin size="small" />
+              Đang lấy danh mục từ HIS…
+            </Space>
+          )}
+        </Card>
+        <Card title="3. Chọn nơi lưu cho từng mẫu phiếu">
+          <PlacesTable catalog={ready} />
+        </Card>
+      </Flex>
+    </>
+  )
+}
+
+function CatalogSummary({
+  catalog,
+  loadedAt,
+  loading,
+  onReload,
+}: {
+  catalog: EmrCatalog
+  loadedAt: number
+  loading: boolean
+  onReload: () => void
+}) {
+  const empty = [
+    catalog.documentTypes.length === 0 && 'loại tài liệu',
+    catalog.folders.length === 0 && 'vị trí ngoại trú trên cây bệnh án',
+  ].filter(Boolean)
+  return (
+    <>
+      {empty.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`HIS chưa có ${empty.join(' và ')} nào. Báo Phòng CNTT tạo trên HIS rồi bấm Lấy lại.`}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Flex gap={8} wrap align="center">
+        <Typography.Text>
+          Đã lấy <Typography.Text strong>{catalog.documentTypes.length}</Typography.Text> loại tài liệu và{' '}
+          <Typography.Text strong>{catalog.folders.length}</Typography.Text> vị trí trên cây bệnh án
+          <Typography.Text type="secondary"> (lúc {dayjs(loadedAt).format('HH:mm')})</Typography.Text>
+        </Typography.Text>
+        <Button size="small" loading={loading} onClick={onReload}>
+          Lấy lại
+        </Button>
+      </Flex>
+    </>
+  )
+}
+
+/** Mọi mẫu phiếu và nơi lưu đã chọn; chọn, đổi được khi đã lấy danh mục từ HIS. */
+function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
   const places = useEmrPlaces()
-  const [editing, setEditing] = useState<EmrTemplatePlace | null>(null)
+  // Giữ danh mục lúc mở hộp: đang chọn mà danh mục tải lại bị lỗi thì hộp vẫn còn.
+  const [editing, setEditing] = useState<{ row: EmrTemplatePlace; catalog: EmrCatalog } | null>(null)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const clear = useMutation({
     mutationFn: (row: EmrTemplatePlace) => emrApi.clearPlace(row.kind, row.templateCode),
     onSuccess: async () => {
+      // Danh sách ở trang Đẩy lên HIS ghi mẫu nào chưa chọn nơi lưu.
+      void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
       await queryClient.invalidateQueries({ queryKey: emrKeys.places })
       message.success('Đã bỏ nơi lưu trên HIS.')
     },
     onError: (error) => message.error(errorMessage(error)),
   })
   const missing = places.data?.filter((row) => row.isActive && !row.place).length ?? 0
+  const folders = catalog && folderTree(catalog.folders).nodes
+  const gone = <Tag color="red">Không còn trên HIS, chọn lại</Tag>
 
   const columns: TableColumnsType<EmrTemplatePlace> = [
     {
@@ -44,21 +179,46 @@ export function EmrPlacesPage() {
       ),
     },
     {
-      title: 'Loại tài liệu trên HIS',
+      title: 'Loại tài liệu',
       key: 'documentType',
-      width: 260,
-      render: (_, row) =>
-        row.place ? `${row.place.documentTypeCode} – ${row.place.documentTypeName}` : <Tag color="orange">Chưa chọn</Tag>,
+      width: 220,
+      render: (_, { place }) =>
+        place ? (
+          <Space orientation="vertical" size={0}>
+            {`${place.documentTypeCode} – ${place.documentTypeName}`}
+            {catalog && !catalog.documentTypes.some((d) => d.id === place.documentTypeId) && gone}
+          </Space>
+        ) : (
+          <Tag color="orange">Chưa chọn</Tag>
+        ),
     },
-    { title: 'Thư mục trên HIS', key: 'folder', width: 240, render: (_, row) => row.place?.folderName ?? '—' },
-    { title: 'Cập nhật', key: 'updated', width: 150, render: (_, row) => (row.place ? formatDateTime(row.place.updatedAtUtc) : '—') },
+    {
+      title: 'Vị trí trên cây bệnh án',
+      key: 'folder',
+      width: 240,
+      render: (_, { place }) =>
+        place ? (
+          <Space orientation="vertical" size={0}>
+            {folders?.get(place.folderId)?.value ?? place.folderName}
+            {folders && !folders.has(place.folderId) && gone}
+          </Space>
+        ) : (
+          '—'
+        ),
+    },
+    { title: 'Cập nhật', key: 'updated', width: 130, render: (_, row) => (row.place ? formatDateTime(row.place.updatedAtUtc) : '—') },
     {
       title: '',
       key: 'actions',
-      width: 180,
+      width: 150,
       render: (_, row) => (
         <Flex gap={8}>
-          <Button size="small" aria-label={`Chọn nơi lưu của mẫu ${row.templateCode}`} onClick={() => setEditing(row)}>
+          <Button
+            size="small"
+            aria-label={`Chọn nơi lưu của mẫu ${row.templateCode}`}
+            disabled={!catalog}
+            onClick={() => catalog && setEditing({ row, catalog })}
+          >
             {row.place ? 'Đổi' : 'Chọn nơi lưu'}
           </Button>
           {row.place && (
@@ -81,48 +241,57 @@ export function EmrPlacesPage() {
 
   return (
     <>
-      <PageHeader title="Nơi lưu trên HIS" />
-      <Card>
-        <Typography.Paragraph type="secondary">
-          Chọn loại tài liệu và thư mục trên cây bệnh án ngoại trú của HIS cho từng mẫu phiếu. Danh sách loại tài liệu, thư mục đọc từ HIS.
-          Phiếu đã lên HIS rồi không bị chuyển chỗ khi đổi nơi lưu.
-        </Typography.Paragraph>
-        {places.isError && <Alert type="error" showIcon title={errorMessage(places.error)} style={{ marginBottom: 16 }} />}
-        {missing > 0 && (
-          <Alert
-            type="warning"
-            showIcon
-            title={`${missing} mẫu đang dùng chưa chọn nơi lưu: phiếu của các mẫu này chưa đẩy lên HIS được.`}
-            style={{ marginBottom: 16 }}
-          />
-        )}
-        <Table<EmrTemplatePlace>
-          rowKey={(row) => `${row.kind}:${row.templateCode}`}
-          columns={columns}
-          dataSource={places.data}
-          loading={places.isPending}
-          pagination={false}
-          scroll={{ x: 1000 }}
+      {places.isError && <Alert type="error" showIcon title={errorMessage(places.error)} style={{ marginBottom: 16 }} />}
+      {!catalog && (
+        <Typography.Paragraph type="secondary">Lấy được danh mục ở bước 2 rồi mới chọn, đổi được nơi lưu.</Typography.Paragraph>
+      )}
+      {missing > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`${missing} mẫu đang dùng chưa chọn nơi lưu: phiếu của các mẫu này chưa đẩy lên HIS được.`}
+          style={{ marginBottom: 16 }}
         />
-      </Card>
-      {editing && <PlaceModal row={editing} onClose={() => setEditing(null)} />}
+      )}
+      <Table<EmrTemplatePlace>
+        rowKey={(row) => `${row.kind}:${row.templateCode}`}
+        columns={columns}
+        dataSource={places.data}
+        loading={places.isPending}
+        pagination={false}
+        // Vừa màn hình 1366 có menu: nút ở cột cuối không bị khuất.
+        scroll={{ x: 960 }}
+      />
+      {editing && <PlaceModal {...editing} onClose={() => setEditing(null)} />}
     </>
   )
 }
 
-function PlaceModal({ row, onClose }: { row: EmrTemplatePlace; onClose: () => void }) {
+function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog: EmrCatalog; onClose: () => void }) {
   const [form] = Form.useForm<PlaceValues>()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
-  const catalog = useEmrCatalog()
+  const { roots, nodes } = folderTree(catalog.folders)
+  const folderId = Form.useWatch('folderId', form)
+  // Lỗi đứng yên trong hộp cho tới lần lưu sau: câu báo có lý do để đọc hoặc chép gửi phòng CNTT.
+  const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (values: PlaceValues) => emrApi.setPlace({ kind: row.kind, templateCode: row.templateCode, ...values }),
+    onMutate: () => setProblem(null),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
       await queryClient.invalidateQueries({ queryKey: emrKeys.places })
       message.success(`Đã lưu nơi lưu của mẫu ${row.templateCode}.`)
       onClose()
     },
-    onError: (error) => message.error(errorMessage(error)),
+    onError: (error) => {
+      if (applyServerFieldErrors(form, error)) {
+        // Loại tài liệu, vị trí vừa chọn không còn trên HIS: danh mục đang hiện đã cũ.
+        void queryClient.invalidateQueries({ queryKey: emrKeys.catalog })
+      } else {
+        setProblem(errorMessage(error))
+      }
+    },
   })
 
   return (
@@ -134,51 +303,45 @@ function PlaceModal({ row, onClose }: { row: EmrTemplatePlace; onClose: () => vo
       onOk={() => form.submit()}
       onCancel={onClose}
       confirmLoading={save.isPending}
-      okButtonProps={{ disabled: !catalog.data }}
     >
       <Typography.Paragraph>{row.templateName}</Typography.Paragraph>
-      {catalog.isError && (
-        <Alert
-          type="error"
-          showIcon
-          title={errorMessage(catalog.error)}
-          action={
-            <Button size="small" onClick={() => void catalog.refetch()}>
-              Thử lại
-            </Button>
-          }
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      {catalog.data && (
-        <Form<PlaceValues>
-          form={form}
-          layout="vertical"
-          onFinish={(values) => save.mutate(values)}
-          // Loại tài liệu, thư mục đã chọn mà HIS không còn thì để trống cho người dùng chọn lại.
-          initialValues={{
-            documentTypeId: catalog.data.documentTypes.find((d) => d.id === row.place?.documentTypeId)?.id,
-            folderId: catalog.data.folders.find((f) => f.id === row.place?.folderId)?.id,
-          }}
+      {problem && <Alert type="error" showIcon title={problem} style={{ marginBottom: 16 }} />}
+      <Form<PlaceValues>
+        form={form}
+        layout="vertical"
+        onFinish={(values) => save.mutate(values)}
+        // Loại tài liệu, vị trí đã chọn mà HIS không còn thì để trống cho người dùng chọn lại.
+        initialValues={{
+          documentTypeId: catalog.documentTypes.find((d) => d.id === row.place?.documentTypeId)?.id,
+          folderId: catalog.folders.find((f) => f.id === row.place?.folderId)?.id,
+        }}
+      >
+        <Form.Item label="Loại tài liệu" name="documentTypeId" rules={[{ required: true, message: 'Vui lòng chọn loại tài liệu.' }]}>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            placeholder="Chọn loại tài liệu"
+            options={catalog.documentTypes.map((d) => ({ value: d.id, label: `${d.code} – ${d.name}` }))}
+          />
+        </Form.Item>
+        <Form.Item
+          label="Vị trí trên cây bệnh án"
+          name="folderId"
+          rules={[{ required: true, message: 'Vui lòng chọn vị trí trên cây bệnh án.' }]}
+          // Ô chỉ đủ chỗ cho tên thư mục; cả đường trên cây ghi ở dòng dưới để kiểm tra trước khi lưu.
+          extra={folderId && nodes.get(folderId)?.value}
         >
-          <Form.Item label="Loại tài liệu" name="documentTypeId" rules={[{ required: true, message: 'Vui lòng chọn loại tài liệu.' }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn loại tài liệu"
-              options={catalog.data.documentTypes.map((d) => ({ value: d.id, label: `${d.code} – ${d.name}` }))}
-            />
-          </Form.Item>
-          <Form.Item label="Thư mục" name="folderId" rules={[{ required: true, message: 'Vui lòng chọn thư mục.' }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn thư mục"
-              options={catalog.data.folders.map((f) => ({ value: f.id, label: f.groupName ? `${f.name} (${f.groupName})` : f.name }))}
-            />
-          </Form.Item>
-        </Form>
-      )}
+          <TreeSelect
+            showSearch={{ treeNodeFilterProp: 'title' }}
+            // Ghi rõ các nhánh đang mở: treeDefaultExpandAll thì tìm xong một lần là cây thu lại.
+            treeDefaultExpandedKeys={[...nodes.keys()]}
+            treeLine
+            fieldNames={{ value: 'id' }}
+            placeholder="Chọn vị trí"
+            treeData={roots}
+          />
+        </Form.Item>
+      </Form>
     </Modal>
   )
 }

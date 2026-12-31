@@ -11,8 +11,8 @@ import {
 } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Spin, Typography } from 'antd'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import {
   consentFormKeys,
   consentFormsApi,
@@ -32,6 +32,7 @@ import { useFeatures } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { usePatient } from '../../api/patients'
 import { cannotSignYet, useSubjectSigningTimes } from '../../api/signingTimes'
+import { matchesNavPath } from '../../app/navigation'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -43,6 +44,7 @@ import { signerRoleLabel } from '../templates/signerRoles'
 import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
 import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
 import { DynamicForm } from './DynamicForm'
+import { formPath, formsPathOf } from './formPaths'
 import { FormStatusTag } from './FormStatusTag'
 import { KioskTag } from './KioskTag'
 import { BundleBar } from './BundleBar'
@@ -75,6 +77,16 @@ export function ConsentFormDetailPage() {
   const confirmOrder = useOrderConfirm()
   const canManage = hasPermission(Permissions.ConsentsCreate)
   const features = useFeatures()
+
+  // Quyết định 202: liên kết cũ và nhật ký không biết mẫu của phiếu nên có thể mở phiếu ở đường dẫn của danh sách kia. Tải xong thì sửa
+  // địa chỉ để menu sáng đúng mục; trang không dựng lại nên phiếu không tải lần hai (mỗi lần tải máy chủ ghi một dòng nhật ký).
+  const { pathname, search, hash } = useLocation()
+  const templateCode = form?.templateCode
+  useEffect(() => {
+    if (templateCode && !matchesNavPath(formsPathOf(templateCode), pathname)) {
+      void navigate({ pathname: formPath(templateCode, id), search, hash }, { replace: true })
+    }
+  }, [templateCode, id, pathname, search, hash, navigate])
 
   const returnToDraft = useMutation({
     mutationFn: () => consentFormsApi.returnToDraft(id),
@@ -136,7 +148,7 @@ export function ConsentFormDetailPage() {
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
       message.success(`Đã lập phiếu thay thế ${created.formNo}; nội dung được chép từ phiếu cũ.`)
-      navigate(`/phieu-dong-thuan/${created.id}`)
+      navigate(formPath(created.templateCode, created.id))
     },
     onError: (e) => message.error(errorMessage(e)),
   })
@@ -222,10 +234,11 @@ export function ConsentFormDetailPage() {
         {bundle.data && <BundleBar form={form} bundle={bundle.data} />}
         <FormSummary form={form} />
         <SigningTimePanel data={signingTimes.data} />
+        {/* Khóa theo phiếu: sang phiếu khác của bộ mà phiếu đó đã tải trước thì ô nhập không giữ nội dung của phiếu vừa xem. */}
         {canManage && form.actions.canEdit ? (
-          <DraftEditor form={form} nextDraftId={nextDraftInBundle(bundle.data, form.id)} />
+          <DraftEditor key={form.id} form={form} nextDraftPath={nextDraftInBundle(bundle.data, form.id)} />
         ) : (
-          <ReadOnlyContent form={form} />
+          <ReadOnlyContent key={form.id} form={form} />
         )}
         <FormHistory form={form} />
       </Flex>
@@ -275,12 +288,13 @@ export function ConsentFormDetailPage() {
   )
 }
 
-/** Phiếu nháp tiếp theo trong bộ (sau phiếu hiện tại, rồi quay vòng lên đầu), để trình ký xong chuyển sang luôn. */
+/** Trang của phiếu nháp tiếp theo trong bộ (sau phiếu hiện tại, rồi quay vòng lên đầu), để trình ký xong chuyển sang luôn. */
 function nextDraftInBundle(bundle: ConsentFormBundle | undefined, currentId: string): string | null {
   const forms = bundle?.forms ?? []
   const index = forms.findIndex((item) => item.id === currentId)
   const others = index < 0 ? forms : [...forms.slice(index + 1), ...forms.slice(0, index)]
-  return others.find((item) => item.status === 'Draft')?.id ?? null
+  const next = others.find((item) => item.status === 'Draft')
+  return next ? formPath(next.templateCode, next.id) : null
 }
 
 function FormSummary({ form }: { form: ConsentFormDetail }) {
@@ -318,14 +332,15 @@ function FormSummary({ form }: { form: ConsentFormDetail }) {
             <EncounterSummary encounter={form.encounter} />
           </Descriptions.Item>
         )}
+        {/* Phiếu thay thế luôn cùng mẫu với phiếu cũ. */}
         {form.replacesForm && (
           <Descriptions.Item label="Thay thế cho phiếu">
-            <Link to={`/phieu-dong-thuan/${form.replacesForm.id}`}>{form.replacesForm.formNo}</Link>
+            <Link to={formPath(form.templateCode, form.replacesForm.id)}>{form.replacesForm.formNo}</Link>
           </Descriptions.Item>
         )}
         {form.replacedBy && (
           <Descriptions.Item label="Phiếu thay thế">
-            <Link to={`/phieu-dong-thuan/${form.replacedBy.id}`}>{form.replacedBy.formNo}</Link>
+            <Link to={formPath(form.templateCode, form.replacedBy.id)}>{form.replacedBy.formNo}</Link>
           </Descriptions.Item>
         )}
         {form.cancelReason && (
@@ -447,7 +462,7 @@ function StatusNotice({ form }: { form: ConsentFormDetail }) {
   return null
 }
 
-function DraftEditor({ form, nextDraftId }: { form: ConsentFormDetail; nextDraftId: string | null }) {
+function DraftEditor({ form, nextDraftPath }: { form: ConsentFormDetail; nextDraftPath: string | null }) {
   const [antForm] = Form.useForm<FormData>()
   const [signerKind, setSignerKind] = useState<SignerKind>(form.signerKind)
   const [representativeId, setRepresentativeId] = useState<string | null>(form.representative?.id ?? null)
@@ -487,9 +502,9 @@ function DraftEditor({ form, nextDraftId }: { form: ConsentFormDetail; nextDraft
     onSuccess: (updated) => {
       setSubmitErrors(undefined)
       onSaved(updated)
-      if (nextDraftId) {
+      if (nextDraftPath) {
         message.success('Đã trình ký. Chuyển sang phiếu tiếp theo trong bộ.')
-        navigate(`/phieu-dong-thuan/${nextDraftId}`)
+        navigate(nextDraftPath)
       } else {
         message.success('Đã trình ký. Nội dung phiếu đã được khóa.')
       }

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Form, Input, Modal, Typography } from 'antd'
+import { useState } from 'react'
 import { emrApi, emrKeys, type EmrTarget } from '../../api/emr'
 import { ApiError } from '../../api/http'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
@@ -17,17 +18,20 @@ export function LinkHisAccountModal({ target, onClose }: { target: EmrTarget | n
   const [form] = Form.useForm<LinkValues>()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  // Lỗi đứng yên trong hộp cho tới lần bấm sau: câu báo có lý do để đọc hoặc chép gửi phòng CNTT.
+  const [problem, setProblem] = useState<string | null>(null)
   const link = useMutation({
     mutationFn: (values: LinkValues) => emrApi.link(values.username.trim(), values.password),
+    onMutate: () => setProblem(null),
     onSuccess: (account) => {
       queryClient.setQueryData(emrKeys.account, account)
-      void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
+      void queryClient.invalidateQueries({ queryKey: emrKeys.all })
       message.success(`Đã liên kết tài khoản HIS${account.employeeName ? ` của ${account.employeeName}` : ''}.`)
       onClose()
     },
     onError: (error) => {
       if (!applyServerFieldErrors(form, error)) {
-        message.error(
+        setProblem(
           error instanceof ApiError && error.status === 429 ? 'Đã thử nhiều lần. Chờ khoảng một phút rồi thử lại.' : errorMessage(error),
         )
       }
@@ -47,8 +51,8 @@ export function LinkHisAccountModal({ target, onClose }: { target: EmrTarget | n
       destroyOnHidden
     >
       <Typography.Paragraph type="secondary">
-        Chỉ làm một lần. HIS kiểm tra tài khoản, phần mềm lưu mã nhân viên để ghi tên bạn vào file đính kèm trên HIS; mật khẩu không được
-        lưu lại.
+        Chỉ làm một lần. HIS kiểm tra tài khoản; phần mềm chỉ lưu mã và tên nhân viên, không lưu mật khẩu. File trên HIS đứng tên người bấm
+        gửi.
       </Typography.Paragraph>
       {target === 'Simulated' && (
         <Alert
@@ -58,6 +62,7 @@ export function LinkHisAccountModal({ target, onClose }: { target: EmrTarget | n
           style={{ marginBottom: 16 }}
         />
       )}
+      {problem && <Alert type="error" showIcon title={problem} style={{ marginBottom: 16 }} />}
       <Form<LinkValues> form={form} layout="vertical" requiredMark={false} disabled={link.isPending} onFinish={(values) => link.mutate(values)}>
         <Form.Item name="username" label="Tài khoản HIS" rules={[{ required: true, whitespace: true, message: 'Nhập tài khoản HIS.' }]}>
           <Input maxLength={100} autoComplete="off" spellCheck={false} />

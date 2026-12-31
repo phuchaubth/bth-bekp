@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { errorMessageWithDetails } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { assessmentDetailPath } from '../assessments/assessmentAccess'
+import { formPath } from '../consents/formPaths'
 import { PdfModal } from '../nursing/NursingReportFields'
 import { EmrTargetBanner } from './EmrTargetBanner'
 import { HisAccountLinkStatus } from './HisAccountLinkStatus'
@@ -90,8 +91,9 @@ function StateCell({ item, onOpenPdf }: { item: EmrFormItem; onOpenPdf: () => vo
 }
 
 /**
- * Quyết định 196: đẩy PDF phiếu đã ký (phiếu đăng ký khám bệnh, phiếu nhận định ban đầu) lên bệnh án của lượt tiếp nhận trên HIS. Nhân
- * viên chọn ngày ký, chọn phiếu rồi bấm gửi; mỗi bản ký chỉ lên HIS một lần. Trang cũng cho biết phiếu nào đã lên, lỗi, còn thiếu gì.
+ * Quyết định 196: đẩy PDF phiếu đã ký (phiếu đăng ký khám bệnh, giấy cam kết nhập viện, phiếu nhận định ban đầu) lên bệnh án của lượt
+ * tiếp nhận trên HIS. Nhân viên chọn ngày ký, chọn phiếu rồi bấm gửi; mỗi bản ký chỉ lên HIS một lần. Trang cũng cho biết phiếu nào đã
+ * lên, lỗi, còn thiếu gì.
  */
 export function EmrFilingPage() {
   const { user, hasPermission } = useAuth()
@@ -123,7 +125,7 @@ export function EmrFilingPage() {
       width: 160,
       render: (_, item) => (
         <Link
-          to={item.kind === 'ConsentForm' ? `/phieu-dong-thuan/${item.formId}` : assessmentDetailPath(item.formId)}
+          to={item.kind === 'ConsentForm' ? formPath(item.templateCode, item.formId) : assessmentDetailPath(item.formId)}
           style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
         >
           {item.formNo}
@@ -195,8 +197,8 @@ export function EmrFilingPage() {
       />
       <Card>
         <Typography.Paragraph type="secondary">
-          Phiếu đăng ký khám bệnh và phiếu nhận định ban đầu đã ký xong. Chọn phiếu rồi bấm gửi: PDF đã ký được đính kèm vào bệnh án của
-          đúng lượt tiếp nhận trên HIS, đứng tên bạn. Mỗi phiếu chỉ lên một lần, bấm lại không bị trùng.
+          Phiếu đăng ký khám, giấy cam kết nhập viện và phiếu nhận định ban đầu đã ký xong. Chọn phiếu rồi bấm gửi: PDF đã ký được đính
+          kèm vào bệnh án của đúng lượt tiếp nhận trên HIS, đứng tên bạn. Mỗi phiếu chỉ lên một lần, bấm lại không bị trùng.
         </Typography.Paragraph>
         {data && !data.target && (
           <Alert type="warning" showIcon title="Máy chủ chưa cấu hình nối HIS để đẩy PDF. Liên hệ phòng CNTT." style={{ marginBottom: 16 }} />
@@ -230,10 +232,10 @@ export function EmrFilingPage() {
             allowClear
             placeholder="Loại phiếu (tất cả)"
             aria-label="Loại phiếu"
-            style={{ minWidth: 230 }}
+            style={{ width: 320, maxWidth: '100%' }}
             value={kind}
             options={[
-              { value: 'ConsentForm', label: 'Phiếu đăng ký khám bệnh' },
+              { value: 'ConsentForm', label: 'Phiếu đăng ký khám, cam kết nhập viện' },
               { value: 'Assessment', label: 'Phiếu nhận định ban đầu' },
             ]}
             onChange={(value?: EmrFormKind) => {

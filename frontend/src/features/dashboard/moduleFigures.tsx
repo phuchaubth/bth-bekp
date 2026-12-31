@@ -1,4 +1,4 @@
-import { useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
+import { useQueries, useQuery, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { attendanceApi, attendanceKeys, formatPresenceRate } from '../../api/attendance'
 import { accountDepartments } from '../../api/auth'
@@ -12,7 +12,7 @@ import { nursingKeys, nursingReportsApi, type NursingReport } from '../../api/nu
 import { assessmentKeys, assessmentsApi, type AssessmentQuery } from '../../api/outpatientAssessments'
 import { overtimeApi, overtimeKeys } from '../../api/overtime'
 import { qcApi, qcKeys } from '../../api/qc'
-import { useDashboard } from '../../api/reports'
+import { useDashboard, useInpatientDashboard, type DashboardFormCounts } from '../../api/reports'
 import { sampleApi, sampleKeys, type SampleRegistrationFilter } from '../../api/sampleRegistrations'
 import { signingTimeKeys, signingTimesApi } from '../../api/signingTimes'
 import { useAuth } from '../../auth/authContext'
@@ -31,8 +31,7 @@ function useFigure<T>(queryKey: QueryKey, load: (signal: AbortSignal) => Promise
   return useQuery({ queryKey, queryFn: ({ signal }) => load(signal), enabled, refetchInterval: REFRESH_MS })
 }
 
-export function ConsentFigures() {
-  const query = useDashboard(true)
+function FormCountFigures({ query }: { query: UseQueryResult<DashboardFormCounts> }) {
   return (
     <OverviewFigures
       items={[
@@ -43,6 +42,14 @@ export function ConsentFigures() {
       ]}
     />
   )
+}
+
+export function ConsentFigures() {
+  return <FormCountFigures query={useDashboard(true)} />
+}
+
+export function InpatientFormFigures() {
+  return <FormCountFigures query={useInpatientDashboard()} />
 }
 
 /** Danh sách chỉ dùng để lấy tổng số nên mỗi lần chỉ xin một dòng. */

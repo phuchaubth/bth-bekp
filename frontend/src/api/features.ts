@@ -16,6 +16,11 @@ export interface Features {
   signingFingerprint?: boolean
   /** Máy chủ đã cấu hình HIS để đẩy PDF phiếu đã ký (quyết định 196). Máy chủ bản cũ không gửi trường này. */
   emrFiling?: boolean
+  /**
+   * Mẫu giấy cam kết nhập viện nội trú đã được phát hành và tài khoản này dùng được, hoặc tài khoản đang có giấy này để xem (quyết định
+   * 202). Máy chủ bản cũ không gửi trường này: coi như chưa có.
+   */
+  inpatientForms?: boolean
 }
 
 // Trong lúc chờ (hoặc lỗi) coi như chưa kết nối: không hiển thị thông tin HIS.
@@ -26,17 +31,20 @@ const notConnected: Features = {
   departmentsFromHis: false,
   signingFingerprint: false,
   emrFiling: false,
+  inpatientForms: false,
 }
 
 export const featuresApi = {
   get: (signal?: AbortSignal) => apiRequest<Features>('/api/v1/features', { signal }),
 }
 
+export const featuresKey = ['features'] as const
+
 export function useFeatures(): Features {
   const { data } = useQuery({
-    queryKey: ['features'],
+    queryKey: featuresKey,
     queryFn: ({ signal }) => featuresApi.get(signal),
-    // Cấu hình máy chủ chỉ đổi khi triển khai lại.
+    // Cấu hình máy chủ chỉ đổi khi triển khai lại; riêng inpatientForms đổi khi phát hành mẫu hay lập giấy (người khác tải lại trang thì thấy).
     staleTime: Infinity,
   })
   return data ?? notConnected

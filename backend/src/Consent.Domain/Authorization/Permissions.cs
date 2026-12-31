@@ -313,7 +313,7 @@ public static class PermissionCatalog
     private const string SystemGroup = "Hệ thống";
     private const string PatientGroup = "Người bệnh";
     private const string TemplateGroup = "Mẫu phiếu";
-    private const string ConsentGroup = "Phiếu đăng ký khám bệnh ngoại trú";
+    private const string ConsentGroup = "Phiếu đăng ký khám, cam kết nhập viện";
     private const string ReportGroup = "Báo cáo và xuất dữ liệu";
     private const string NursingGroup = "Báo cáo điều dưỡng";
     private const string AssessmentGroup = "Phiếu nhận định ban đầu ngoại trú";

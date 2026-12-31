@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react'
-import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS } from '../../app/navigation'
+import { DOCUMENT_PERMISSIONS, LEAVE_PERMISSIONS, MEETING_PARTICIPANT_PERMISSIONS, type NavFeature } from '../../app/navigation'
 import { Permissions } from '../../auth/permissions'
 import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../assessments/assessmentAccess'
+import { INPATIENT_FORMS_PATH, OUTPATIENT_FORMS_PATH } from '../consents/formPaths'
 import { EQUIPMENT_PERMISSIONS } from '../equipment/equipmentAccess'
 import { SAMPLE_HOSPITAL_PERMISSIONS, SAMPLE_LIST_PATH } from '../samples/sampleAccess'
 import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../signingTimes/signingTimeAccess'
@@ -13,6 +14,7 @@ import {
   CriticalFigures,
   DocumentFigures,
   EquipmentFigures,
+  InpatientFormFigures,
   MeetingFigures,
   NursingFigures,
   QcFigures,
@@ -32,13 +34,23 @@ export interface OverviewSection {
   navPath: string
   /** Quyền xem số liệu: có một trong các quyền. */
   permission: string | readonly string[]
+  /** Chỉ có thẻ khi máy chủ đã có tính năng này (như mục menu). */
+  feature?: NavFeature
   /** Trang mở từ thẻ, theo thứ tự ưu tiên: lấy trang đầu tiên tài khoản mở được. */
   links: readonly string[]
   Figures: ComponentType
 }
 
 export const OVERVIEW_SECTIONS: readonly OverviewSection[] = [
-  { navPath: '/phieu-dong-thuan', permission: Permissions.ConsentsRead, links: ['/phieu-dong-thuan'], Figures: ConsentFigures },
+  { navPath: OUTPATIENT_FORMS_PATH, permission: Permissions.ConsentsRead, links: [OUTPATIENT_FORMS_PATH], Figures: ConsentFigures },
+  // Quyết định 202: giấy cam kết nhập viện có thẻ riêng, thẻ trên không đếm loại giấy này.
+  {
+    navPath: INPATIENT_FORMS_PATH,
+    permission: Permissions.ConsentsRead,
+    feature: 'inpatientForms',
+    links: [INPATIENT_FORMS_PATH],
+    Figures: InpatientFormFigures,
+  },
   { navPath: ASSESSMENT_LIST_PATH, permission: ASSESSMENT_PERMISSIONS, links: [ASSESSMENT_LIST_PATH], Figures: AssessmentFigures },
   { navPath: SIGNING_TIME_PATH, permission: SIGNING_TIME_PERMISSIONS, links: [SIGNING_TIME_PATH], Figures: SigningTimeFigures },
   { navPath: '/gui-mau-cls', permission: SAMPLE_HOSPITAL_PERMISSIONS, links: [SAMPLE_LIST_PATH], Figures: SampleFigures },

@@ -179,6 +179,41 @@ describe('Tổng quan (màn hình 2)', () => {
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/phieu-dong-thuan')
   })
 
+  it.each([
+    ['toàn giấy cam kết nhập viện', ['40-BV2', '40-BV2'], false],
+    ['có cả hai loại', ['40-BV2', 'TN-01'], false],
+    ['chỉ có phiếu ngoại trú nhưng tài khoản dùng giấy cam kết nhập viện', ['TN-01', 'TN-01'], true],
+  ])('quyết định 202: phiếu đang hiện %s: có liên kết tới từng danh sách; mỗi số phiếu mở ở đường dẫn của phiếu đó', async (_, templateCodes, inpatientForms) => {
+    const [sample] = dashboard.awaitingMyConfirmation.items
+    const listed = (prefix: string) => ({
+      total: 9,
+      items: templateCodes.map((templateCode, index) => ({ ...sample, id: `${prefix}-${index}`, formNo: `${prefix}-${templateCode}-${index}`, templateCode })),
+    })
+    mockApi({
+      ...baseRoutes(session()),
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, inpatientForms },
+      'GET /api/v1/dashboard': { ...dashboard, awaitingMyConfirmation: listed('cho-ky'), myOpenForms: listed('toi-lap') },
+    })
+    renderApp('/')
+
+    expect(await screen.findByText('Phiếu tôi lập chưa hoàn tất (9)')).toBeInTheDocument()
+    const listLinks = await screen.findAllByRole('link', { name: /^Xem tất cả/ })
+    expect(listLinks.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(
+      ['cho-ky', 'toi-lap'].flatMap(() => [
+        ['Ngoại trú', '/phieu-dong-thuan'],
+        ['Nội trú', '/phieu-nhap-vien'],
+      ]),
+    )
+    for (const prefix of ['cho-ky', 'toi-lap']) {
+      templateCodes.forEach((code, index) =>
+        expect(screen.getByRole('link', { name: `${prefix}-${code}-${index}` })).toHaveAttribute(
+          'href',
+          `${code === '40-BV2' ? '/phieu-nhap-vien' : '/phieu-dong-thuan'}/${prefix}-${index}`,
+        ),
+      )
+    }
+  })
+
   it('tài khoản toàn viện (không gắn khoa): bảng phiếu chờ xác nhận có cột Khoa', async () => {
     mockApi({ ...baseRoutes(reporterSession()), 'GET /api/v1/dashboard': dashboard })
     renderApp('/')

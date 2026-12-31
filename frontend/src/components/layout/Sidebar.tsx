@@ -119,12 +119,15 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
   const scopeLabel = isSampleUnit ? (sampleUnitName ?? 'Đơn vị gửi mẫu') : departmentSummary(departmentNames)
   const roleNames = (user?.roles ?? []).map((r) => r.name).join(', ')
 
-  // Nhóm đang mở do người dùng chọn; khi sang trang thuộc nhóm khác (bấm liên kết trong trang) thì mở thêm nhóm đó.
-  const [open, setOpen] = useState(() => ({ pathname, keys: openNavKeys(items, pathname) }))
+  // Nhóm đang mở do người dùng chọn; khi sang trang thuộc nhóm khác (bấm liên kết trong trang) thì mở thêm nhóm đó. Tải lại trang thì
+  // nhóm của mục chỉ có khi máy chủ có tính năng hiện ra sau, lúc đó mới mở (quyết định 202: nhóm Nội trú).
+  const pageGroups = openNavKeys(items, pathname)
+  const page = [pathname, ...pageGroups].join(' ')
+  const [open, setOpen] = useState({ page, keys: pageGroups })
   let openKeys = open.keys
-  if (open.pathname !== pathname) {
-    openKeys = [...new Set([...open.keys, ...openNavKeys(items, pathname)])]
-    setOpen({ pathname, keys: openKeys })
+  if (open.page !== page) {
+    openKeys = [...new Set([...open.keys, ...pageGroups])]
+    setOpen({ page, keys: openKeys })
   }
   // Menu thu gọn: nhóm mở thành danh sách bên cạnh, giữ riêng để mở rộng lại thì các nhóm đang mở vẫn như trước.
   const [popupKeys, setPopupKeys] = useState<string[]>([])
@@ -202,7 +205,7 @@ export function Sidebar({ items, pathname, onNavigate, collapsed = false, onClos
             theme="dark"
             selectedKeys={[selectedNavKey(items, pathname)]}
             openKeys={collapsed ? popupKeys : openKeys}
-            onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ pathname, keys }))}
+            onOpenChange={(keys) => (collapsed ? setPopupKeys(keys) : setOpen({ page, keys }))}
             items={toMenuItems(items, collapsed, badges)}
             onClick={({ key }) => onNavigate(key)}
             style={{ borderInlineEnd: 0 }}

@@ -11,6 +11,7 @@ import {
 import { useFeatures } from '../../api/features'
 import { errorMessage, fieldErrorMessage } from '../../utils/formErrors'
 import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
+import { formPath } from './formPaths'
 import { StaffSignModal } from './SigningActions'
 
 /**
@@ -95,7 +96,7 @@ export function QuickConfirm({ formId, onClose }: { formId: string; onClose: () 
       <Typography.Paragraph>
         Phiếu chưa đến lượt bạn xác nhận: người bệnh chưa ký xong, hoặc bước này do người khác xác nhận.
       </Typography.Paragraph>
-      <Link to={`/phieu-dong-thuan/${form.id}`}>Mở phiếu</Link>
+      <Link to={formPath(form.templateCode, form.id)}>Mở phiếu</Link>
     </Modal>
   )
 }

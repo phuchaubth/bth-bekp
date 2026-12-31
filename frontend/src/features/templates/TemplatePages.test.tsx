@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { ConsentTemplateDetail, ConsentTemplateListItem, ConsentTemplateVersion, TemplateDefinition, TemplateVersionStatus } from '../../api/consentTemplates'
 import { Permissions } from '../../auth/permissions'
-import { baseRoutes, session } from '../../test/fixtures'
+import { baseRoutes, departments, session } from '../../test/fixtures'
 import { json, mockApi, problem } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 
@@ -114,7 +114,7 @@ describe('Danh sách mẫu phiếu (màn hình 11)', () => {
   ]
 
   it('hiển thị phiên bản đang phát hành, bản nháp và trạng thái; xem cả mẫu ngừng dùng', async () => {
-    const { calls } = mockApi({ ...baseRoutes(reader()), 'GET /api/v1/consent-templates': list })
+    const { calls } = mockApi({ ...baseRoutes(reader()), 'GET /api/v1/consent-templates': list, 'GET /api/v1/departments': departments })
     renderApp('/mau-phieu')
 
     const published = await screen.findByRole('row', { name: /PT-01/ })
@@ -126,7 +126,7 @@ describe('Danh sách mẫu phiếu (màn hình 11)', () => {
     const unpublished = screen.getByRole('row', { name: /PT-02/ })
     expect(within(unpublished).getByText('Chưa phát hành')).toBeInTheDocument()
     expect(within(unpublished).getByText('Ngừng sử dụng')).toBeInTheDocument()
-    expect(within(unpublished).getByText('Một khoa')).toBeInTheDocument()
+    expect(await within(unpublished).findByText('Khoa Nội tổng hợp')).toBeInTheDocument()
 
     expect(calls.find((c) => c.path === '/api/v1/consent-templates')!.search).toBe('?includeInactive=true')
     expect(screen.queryByRole('button', { name: /Thêm mẫu phiếu/ })).not.toBeInTheDocument()
@@ -237,6 +237,47 @@ describe('Phiên bản mẫu phiếu (màn hình 12)', () => {
       departmentId: null,
     })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('gán mẫu cho một khoa ngay trên màn hình rồi trả lại toàn viện; menu riêng của mẫu hiện mà không cần tải lại trang (quyết định 202)', async () => {
+    let departmentId: string | null = null
+    let inpatientForms = false
+    const detail = () => ({ ...template([summary(1, 'Published')]), departmentId })
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.TemplatesRead, Permissions.TemplatesManage, Permissions.ConsentsRead] })),
+      'GET /api/v1/features': () => ({ his: false, smartCa: false, patientSource: false, departmentsFromHis: false, inpatientForms }),
+      'GET /api/v1/departments': departments,
+      'GET /api/v1/consent-templates/t-1': detail,
+      'GET /api/v1/consent-templates/t-1/versions/1': version(1, 'Published'),
+      'PUT /api/v1/consent-templates/t-1': (request) => {
+        departmentId = (request.body as { departmentId: string | null }).departmentId
+        inpatientForms = departmentId !== null
+        return detail()
+      },
+    })
+    renderApp('/mau-phieu/t-1')
+    const user = userEvent.setup()
+    const saved = () => calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { departmentId: string | null }).departmentId)
+
+    await user.click(await screen.findByRole('button', { name: /Sửa thông tin mẫu/ }))
+    let dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByLabelText('Khoa dùng mẫu này'))
+    // Khoa đã ngưng không chọn được.
+    expect(await screen.findByTitle('Khoa Khám bệnh')).toBeInTheDocument()
+    expect(screen.queryByTitle(/Khoa Cũ/)).not.toBeInTheDocument()
+    await user.click(screen.getByTitle('Khoa Khám bệnh'))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(saved()).toEqual(['d-kkb']))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('Khoa Khám bệnh')).toBeInTheDocument()
+    expect((await screen.findAllByText('Nội trú')).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: /Sửa thông tin mẫu/ }))
+    dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByLabelText('Khoa dùng mẫu này'))
+    await user.click(await screen.findByTitle('Toàn viện'))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(saved()).toEqual(['d-kkb', null]))
   })
 
   it('cấu hình ký bằng biểu mẫu: thêm bước xác nhận, chỉ ký xác nhận, đặt tên ô ký; lưu vào khối signatures', async () => {

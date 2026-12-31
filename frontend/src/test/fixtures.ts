@@ -89,8 +89,8 @@ export const departments: Department[] = [
 export const permissionCatalog: PermissionDefinition[] = [
   { code: Permissions.UsersRead, name: 'Xem người dùng', group: 'Hệ thống' },
   { code: Permissions.UsersManage, name: 'Quản lý người dùng', group: 'Hệ thống' },
-  { code: Permissions.ConsentsRead, name: 'Xem phiếu', group: 'Phiếu đăng ký khám bệnh ngoại trú' },
-  { code: Permissions.ConsentsCreate, name: 'Lập phiếu', group: 'Phiếu đăng ký khám bệnh ngoại trú' },
+  { code: Permissions.ConsentsRead, name: 'Xem phiếu', group: 'Phiếu đăng ký khám, cam kết nhập viện' },
+  { code: Permissions.ConsentsCreate, name: 'Lập phiếu', group: 'Phiếu đăng ký khám, cam kết nhập viện' },
 ]
 
 export const roles: Role[] = [

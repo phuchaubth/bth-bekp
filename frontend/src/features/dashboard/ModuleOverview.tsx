@@ -1,15 +1,22 @@
 import { Card, Col, Row } from 'antd'
 import { Link } from 'react-router'
+import { useFeatures } from '../../api/features'
 import { filterNavItems, flattenNavItems, navItems } from '../../app/navigation'
 import { useAuth } from '../../auth/authContext'
 import { hasAnyPermission } from '../../auth/permissions'
 import { OVERVIEW_SECTIONS } from './overviewSections'
 
-/** Số liệu các chức năng tài khoản được dùng (quyết định 143): mỗi chức năng một thẻ, không có quyền thì không có thẻ. */
+/**
+ * Số liệu các chức năng tài khoản được dùng (quyết định 143): mỗi chức năng một thẻ, không có quyền hoặc máy chủ chưa có tính năng thì
+ * không có thẻ.
+ */
 export function ModuleOverview() {
   const { hasPermission } = useAuth()
-  const pages = flattenNavItems(filterNavItems(navItems, hasPermission))
-  const sections = OVERVIEW_SECTIONS.filter((section) => hasAnyPermission(section.permission, hasPermission))
+  const features = useFeatures()
+  const pages = flattenNavItems(filterNavItems(navItems, hasPermission, features))
+  const sections = OVERVIEW_SECTIONS.filter(
+    ({ permission, feature }) => (!feature || features[feature]) && hasAnyPermission(permission, hasPermission),
+  )
   return (
     <Row gutter={[16, 16]}>
       {sections.map(({ navPath, links, Figures }) => {

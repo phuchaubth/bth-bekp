@@ -173,11 +173,19 @@ export interface DashboardFormItem {
   atUtc: string
 }
 
-export interface Dashboard {
+/** Bốn số trên thẻ của một danh sách phiếu. */
+export interface DashboardFormCounts {
   drafts: number
   pendingSignature: number
   completedToday: number
   revokedLast30Days: number
+}
+
+/**
+ * Bốn số đếm mọi phiếu trừ giấy cam kết nhập viện nội trú (đếm riêng ở `useInpatientDashboard`, quyết định 202); phiếu chờ tôi xác
+ * nhận, phiếu tôi lập và biểu đồ 14 ngày gồm cả hai.
+ */
+export interface Dashboard extends DashboardFormCounts {
   awaitingMyConfirmation: { total: number; items: DashboardFormItem[] }
   myOpenForms: { total: number; items: DashboardFormItem[] }
   last14Days: { date: string; created: number; completed: number }[]
@@ -188,6 +196,15 @@ export function useDashboard(enabled: boolean) {
     queryKey: ['dashboard'],
     queryFn: ({ signal }) => apiRequest<Dashboard>('/api/v1/dashboard', { signal }),
     enabled,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Số giấy cam kết nhập viện nội trú (quyết định 202). Máy chủ bản cũ không có địa chỉ này: chỉ gọi khi có tính năng `inpatientForms`. */
+export function useInpatientDashboard() {
+  return useQuery({
+    queryKey: ['dashboard', 'inpatient'],
+    queryFn: ({ signal }) => apiRequest<DashboardFormCounts>('/api/v1/dashboard/inpatient', { signal }),
     refetchInterval: 60_000,
   })
 }

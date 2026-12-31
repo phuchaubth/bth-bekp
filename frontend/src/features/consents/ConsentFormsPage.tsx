@@ -21,6 +21,7 @@ import { formatDateTime } from '../../utils/format'
 import { parseCccdQr } from '../patients/cccdQrParser'
 import { QrScanInput } from '../patients/QrScanInput'
 import { CopyPanel, type Clip } from './CopyPanel'
+import { INPATIENT_FORMS_PATH, INPATIENT_TEMPLATE_CODE, OUTPATIENT_FORMS_PATH, formPath } from './formPaths'
 import { FormStatusTag } from './FormStatusTag'
 import { QuickConfirm } from './QuickConfirm'
 
@@ -39,13 +40,17 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 
 const isStage = (value: StatusFilter): value is ConsentSigningStage => value === 'AwaitingPatient' || value === 'AwaitingHospital'
 
-/** Màn hình 3: danh sách phiếu (lọc, phân trang ở máy chủ; chỉ thấy phiếu trong phạm vi khoa). */
-export function ConsentFormsPage() {
+/**
+ * Màn hình 3: danh sách phiếu (lọc, phân trang ở máy chủ; chỉ thấy phiếu trong phạm vi khoa). Quyết định 202: `inpatient` là danh sách
+ * riêng của giấy cam kết nhập viện nội trú, danh sách ngoại trú không có loại giấy này; hai danh sách dùng như nhau.
+ */
+export function ConsentFormsPage({ inpatient = false }: { inpatient?: boolean }) {
   const { hasPermission } = useAuth()
   const navigate = useNavigate()
-  const [query, setQuery] = useState<ConsentFormQuery>({ page: 1, pageSize: 20 })
+  const [query, setQuery] = useState<ConsentFormQuery>({ page: 1, pageSize: 20, inpatient })
   const { data, isPending, isFetching, isError, error } = useConsentForms(query)
-  const templates = useConsentTemplates(true, hasPermission(Permissions.TemplatesRead))
+  // Danh sách nội trú chỉ có một mẫu: không cần ô lọc theo mẫu.
+  const templates = useConsentTemplates(true, !inpatient && hasPermission(Permissions.TemplatesRead))
   const update = (patch: Partial<ConsentFormQuery>) => setQuery((current) => ({ ...current, ...patch, page: 1 }))
   const [keyword, setKeyword] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
@@ -116,7 +121,7 @@ export function ConsentFormsPage() {
       width: 170,
       fixed: 'left',
       render: (formNo: string, form) => (
-        <Link to={`/phieu-dong-thuan/${form.id}`} style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <Link to={formPath(form.templateCode, form.id)} style={{ fontVariantNumeric: 'tabular-nums' }}>
           {formNo}
         </Link>
       ),
@@ -208,10 +213,14 @@ export function ConsentFormsPage() {
       <div className="copy-layout">
         <div className="copy-page" onClickCapture={skipSecondClick} onDoubleClickCapture={skipSecondClick}>
           <PageHeader
-            title="Phiếu đăng ký khám bệnh ngoại trú"
+            title={inpatient ? 'Giấy cam kết nhập viện nội trú' : 'Phiếu đăng ký khám bệnh ngoại trú'}
             extra={
               hasPermission(Permissions.ConsentsCreate) && (
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/phieu-dong-thuan/tao-moi')}>
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => navigate(`${inpatient ? INPATIENT_FORMS_PATH : OUTPATIENT_FORMS_PATH}/tao-moi`)}
+                >
                   Lập phiếu
                 </Button>
               )
@@ -242,12 +251,14 @@ export function ConsentFormsPage() {
                 style={{ width: 220 }}
                 popupMatchSelectWidth={false}
               />
-              {templates.data && (
+              {!inpatient && templates.data && (
                 <Select
                   allowClear
                   placeholder="Mẫu phiếu"
                   aria-label="Lọc theo mẫu phiếu"
-                  options={templates.data.map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
+                  options={templates.data
+                    .filter((t) => t.code !== INPATIENT_TEMPLATE_CODE)
+                    .map((t) => ({ value: t.id, label: `${t.code} – ${t.name}` }))}
                   onChange={(templateId?: string) => update({ templateId })}
                   style={{ width: 280, maxWidth: '100%' }}
                   popupMatchSelectWidth={false}
@@ -286,7 +297,7 @@ export function ConsentFormsPage() {
                 showTotal: (total) => `Tổng ${total} phiếu`,
                 onChange: (page, pageSize) => setQuery((current) => ({ ...current, page, pageSize })),
               }}
-              onRow={(form) => ({ onDoubleClick: () => navigate(`/phieu-dong-thuan/${form.id}`) })}
+              onRow={(form) => ({ onDoubleClick: () => navigate(formPath(form.templateCode, form.id)) })}
               rowClassName={(form) => (form.id === copying?.form?.id ? 'copy-open' : '')}
             />
           </Card>

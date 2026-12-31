@@ -953,7 +953,7 @@ internal sealed class AppTestContext
         new(new InMemorySystemSettingRepository(Store), Emr, Store, Clock);
 
     public Consent.Application.Emr.EmrPlaceService CreateEmrPlaceService() =>
-        new(Emr, new InMemoryConsentTemplateRepository(Store), new InMemoryEmrRepository(Store), Store, Clock);
+        new(Emr, new InMemoryConsentTemplateRepository(Store), new InMemoryEmrRepository(Store), Store, Clock, CurrentUser);
 
     public Consent.Application.Emr.HisAccountLinkService CreateHisAccountLinkService() => new(
         Emr, new InMemoryEmrRepository(Store), new InMemoryAuditLogRepository(Store), new FakeRequestContext(), Store, Clock, CurrentUser);

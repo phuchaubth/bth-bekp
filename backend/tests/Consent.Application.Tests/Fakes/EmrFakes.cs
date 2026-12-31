@@ -58,9 +58,12 @@ internal sealed class FakeEmrGateway : IEmrGateway
     public EmrRecordResult Record { get; set; } = new(EmrRecordStatus.Found, "101", "201");
 
     /// <summary>Đặt để giả lập lỗi khi hỏi HIS đã có bản đính kèm chưa.</summary>
-    public EmrCheckStatus? CheckOverride { get; set; }
+    public EmrCheckResult? CheckOverride { get; set; }
 
     public EmrUploadStatus UploadStatus { get; set; } = EmrUploadStatus.Uploaded;
+
+    /// <summary>Lý do kèm theo khi <see cref="UploadStatus"/> báo lỗi.</summary>
+    public string? UploadReason { get; set; }
 
     public EmrWriteResult Write { get; set; } = new(EmrWriteStatus.Written);
 
@@ -96,11 +99,11 @@ internal sealed class FakeEmrGateway : IEmrGateway
         return Task.FromResult(Record);
     }
 
-    public Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
     {
         Checks.Add(attachmentId);
         return Task.FromResult(CheckOverride
-            ?? (Attachments.Any(a => a.AttachmentId == attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
+            ?? new(Attachments.Any(a => a.AttachmentId == attachmentId) ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached));
     }
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken)
@@ -108,7 +111,7 @@ internal sealed class FakeEmrGateway : IEmrGateway
         Uploads.Add((fileName, content));
         return Task.FromResult(UploadStatus == EmrUploadStatus.Uploaded
             ? new EmrUploadResult(EmrUploadStatus.Uploaded, $"https://files.invalid/d/{Uploads.Count}")
-            : EmrUploadResult.Of(UploadStatus));
+            : EmrUploadResult.Of(UploadStatus, UploadReason));
     }
 
     public Task<EmrWriteResult> AttachAsync(EmrAttachment attachment, CancellationToken cancellationToken)

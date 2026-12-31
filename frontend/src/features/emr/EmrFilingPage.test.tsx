@@ -224,6 +224,35 @@ describe('Đẩy PDF lên HIS (quyết định 196)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Gửi 1 phiếu lên HIS/ })).toBeEnabled())
   })
 
+  it('không xác thực được với HIS thì câu báo có lý do đứng yên trong hộp cho tới lần bấm sau', async () => {
+    const reason = 'Không xác thực được với HIS (mã HTTP 502). Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.'
+    let tries = 0
+    mockApi(
+      routes(() => list([item(1)], { account: tries < 3 ? notLinked : linked }), {
+        'POST /api/v1/emr/account-link': () => {
+          tries += 1
+          return tries === 1 ? problem(422, reason) : tries === 2 ? problem(429, 'Quá nhiều yêu cầu.') : linked
+        },
+      }),
+    )
+    renderApp('/day-len-his')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Liên kết tài khoản HIS' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Tài khoản HIS'), 'nv.gialap')
+    await user.type(within(dialog).getByLabelText('Mật khẩu HIS'), 'dung')
+    await user.click(within(dialog).getByRole('button', { name: 'Liên kết' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(reason)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Liên kết' }))
+    expect(await within(dialog).findByText('Đã thử nhiều lần. Chờ khoảng một phút rồi thử lại.')).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Liên kết' }))
+    expect(await screen.findByText('Nhân viên HIS (giả lập)')).toBeInTheDocument()
+  })
+
   it('công tắc đang tắt thì nói rõ và không cho chọn phiếu', async () => {
     mockApi(routes(list([item(1)], { enabled: false })))
     renderApp('/day-len-his')

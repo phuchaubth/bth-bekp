@@ -10,6 +10,7 @@ import {
   QuestionCircleOutlined,
   SendOutlined,
   SettingOutlined,
+  SolutionOutlined,
   TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons'
@@ -17,6 +18,7 @@ import type { ReactNode } from 'react'
 import type { Features } from '../api/features'
 import { Permissions, STAFF_ACCESS, hasAnyPermission } from '../auth/permissions'
 import { ASSESSMENT_LIST_PATH, ASSESSMENT_PERMISSIONS } from '../features/assessments/assessmentAccess'
+import { INPATIENT_FORMS_PATH } from '../features/consents/formPaths'
 import { DEPRECIATION_PERMISSIONS, EQUIPMENT_PERMISSIONS, EQUIPMENT_STAFF_PERMISSIONS } from '../features/equipment/equipmentAccess'
 import {
   SAMPLE_HOSPITAL_PERMISSIONS,
@@ -27,6 +29,9 @@ import {
 } from '../features/samples/sampleAccess'
 import { EMR_FILING_PATH } from '../features/emr/emrAccess'
 import { SIGNING_TIME_PATH, SIGNING_TIME_PERMISSIONS } from '../features/signingTimes/signingTimeAccess'
+
+/** Tính năng của máy chủ (`/features`) có mục menu riêng. */
+export type NavFeature = 'emrFiling' | 'inpatientForms'
 
 export interface NavItem {
   /** Đường dẫn trang; với nhóm (có children) chỉ là khóa menu, không phải trang. */
@@ -39,8 +44,8 @@ export interface NavItem {
   sprint?: number
   /** Quyền cần có để thấy mục menu và mở trang; danh sách là cần một trong các quyền. */
   permission?: string | readonly string[]
-  /** Chỉ hiện khi máy chủ đã cấu hình tính năng này (`/features`). */
-  feature?: 'emrFiling'
+  /** Chỉ hiện khi máy chủ đã có tính năng này (`/features`). */
+  feature?: NavFeature
   children?: NavItem[]
 }
 
@@ -99,6 +104,21 @@ export const navItems: NavItem[] = [
       // Quyết định 196: đẩy PDF phiếu đã ký vào bệnh án của lượt tiếp nhận trên HIS.
       { path: EMR_FILING_PATH, label: 'Đẩy lên HIS', permission: Permissions.EmrSend, feature: 'emrFiling' },
       { path: '/bao-cao', label: 'Báo cáo thống kê', permission: Permissions.ReportsRead },
+    ],
+  },
+  {
+    // Quyết định 202: giấy cam kết nhập viện của Khoa Cấp cứu, lập và ký như phiếu đăng ký khám bệnh nhưng có danh sách riêng. Trang lập
+    // giấy và trang một giấy (/phieu-nhap-vien/...) nằm ở routes.tsx; "/noi-tru" chỉ là khóa của nhóm.
+    path: '/noi-tru',
+    label: 'Nội trú',
+    icon: <SolutionOutlined />,
+    children: [
+      {
+        path: INPATIENT_FORMS_PATH,
+        label: 'Giấy cam kết nhập viện nội trú',
+        permission: Permissions.ConsentsRead,
+        feature: 'inpatientForms',
+      },
     ],
   },
   {
@@ -297,11 +317,11 @@ export const navItems: NavItem[] = [
   { path: '/ho-tro', label: 'Hỗ trợ', section: 'system', icon: <QuestionCircleOutlined /> },
 ]
 
-/** Lọc menu theo quyền và tính năng máy chủ đã cấu hình; bỏ nhóm không còn mục con nào. */
+/** Lọc menu theo quyền và tính năng máy chủ đã có; bỏ nhóm không còn mục con nào. */
 export function filterNavItems(
   items: NavItem[],
   hasPermission: (permission: string) => boolean,
-  features: Pick<Features, 'emrFiling'> = {},
+  features: Pick<Features, NavFeature> = {},
 ): NavItem[] {
   return items.flatMap((item) => {
     if (item.feature && !features[item.feature]) {

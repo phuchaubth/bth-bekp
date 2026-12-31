@@ -78,6 +78,11 @@ public static partial class TemplateDefinitionValidator
         }
 
         ValidateDocumentControl(definition.DocumentControl, errors);
+        if (definition.MedicalRecordStyle && definition.DocumentControl is not { TitleInHead: false, Code.Length: > 0 })
+        {
+            errors.Add("Kiểu tờ hồ sơ bệnh án (\"medicalRecordStyle\") cần mã số ở \"documentControl\" và không dùng cùng \"titleInHead\".");
+        }
+
         ValidatePatientLines(definition.PatientLines, declared, errors);
         if (definition.PatientTitle is { } patientTitle
             && (definition.PatientLines is null || patientTitle.Length is 0 or > MaxLabelLength))
@@ -327,10 +332,16 @@ public static partial class TemplateDefinitionValidator
     private static void ValidatePatientLineItem(
         PatientLineItem? item, string where, Dictionary<string, TemplateBlock> declared, HashSet<string> fields, List<string> errors)
     {
-        if (item is null || (item.Patient is null) == (item.Field is null))
+        if (item is null || (!item.IsLabelOnly && (item.Patient is null) == (item.Field is null)))
         {
-            errors.Add($"{where}: mỗi mục ghi đúng một trong hai: \"patient\" (thông tin trong hồ sơ) hoặc \"field\" (trường của phiếu).");
+            errors.Add(
+                $"{where}: mỗi mục ghi đúng một trong hai: \"patient\" (thông tin trong hồ sơ) hoặc \"field\" (trường của phiếu); dòng chỉ có chữ thì chỉ ghi \"label\".");
             return;
+        }
+
+        if (item.IsLabelOnly && item.Options is not null)
+        {
+            errors.Add($"{where}: dòng chỉ có chữ (\"label\") không có \"options\".");
         }
 
         if (item.Patient is { } source && !PatientLineSources.DefaultLabels.ContainsKey(source))

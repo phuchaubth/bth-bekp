@@ -641,7 +641,7 @@ describe('Vai trò và quyền', () => {
       'GET /api/v1/roles': roles,
       'GET /api/v1/permissions': [
         ...permissionCatalog,
-        { code: Permissions.KioskUse, name: 'Dùng kiosk người bệnh tự làm phiếu', group: 'Phiếu đăng ký khám bệnh ngoại trú' },
+        { code: Permissions.KioskUse, name: 'Dùng kiosk người bệnh tự làm phiếu', group: 'Phiếu đăng ký khám, cam kết nhập viện' },
       ],
     })
     renderApp('/quan-tri/vai-tro')

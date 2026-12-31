@@ -1,8 +1,9 @@
 using System.Data;
+using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Consent.Application.Abstractions;
 using Consent.Domain.Emr;
@@ -23,9 +24,12 @@ public sealed class EmrSendHttp(HttpMessageHandler handler) : IDisposable
         MaxResponseContentBufferSize = 1 << 20,
     };
 
-    /// <summary>Không tự theo chuyển hướng: mật khẩu HIS không bị gửi lại sang địa chỉ khác.</summary>
+    /// <summary>
+    /// Không tự theo chuyển hướng: mật khẩu HIS không bị gửi lại sang địa chỉ khác. Không giữ cookie: phiên HIS cấp cho người này không
+    /// đi kèm lần xác thực hay gửi tệp của người khác.
+    /// </summary>
     public static EmrSendHttp CreateDefault() =>
-        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false });
+        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false, UseCookies = false });
 
     public void Dispose() => Client.Dispose();
 }
@@ -44,8 +48,8 @@ internal sealed class DisabledEmrGateway : IEmrGateway
         string encounterNo, string patientCode, string documentTypeId, CancellationToken cancellationToken) =>
         Task.FromResult(EmrRecordResult.Of(EmrRecordStatus.Unavailable));
 
-    public Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
-        Task.FromResult(EmrCheckStatus.Unavailable);
+    public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken) =>
+        Task.FromResult(new EmrCheckResult(EmrCheckStatus.Unavailable));
 
     public Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken) =>
         Task.FromResult(EmrUploadResult.Of(EmrUploadStatus.Unavailable));
@@ -55,16 +59,18 @@ internal sealed class DisabledEmrGateway : IEmrGateway
 }
 
 /// <summary>
-/// Đẩy PDF lên HIS theo cách công cụ ghi file của HIS làm (quyết định 196):
+/// Đẩy PDF lên HIS theo cách công cụ ghi file của HIS làm (quyết định 196, 200):
 /// <list type="bullet">
 /// <item>xác thực: POST JSON <c>username</c>, <c>password</c>; thành công khi HTTP 200, <c>success</c> đúng (true, 1, "true", "yes",
-/// "success"), <c>code</c> = "00", <c>data.employeeid</c> là chuỗi hoặc số nguyên khác rỗng, khác "0";</item>
+/// "success"), <c>code</c> = "00", <c>data.employeeid</c> là chuỗi hoặc số nguyên khác rỗng, khác "0". HIS nói rõ là không được
+/// (<c>success</c> sai, <c>code</c> khác "00", HTTP 401, HTTP 400 hay 403 kèm JSON) mới là sai tài khoản; phản hồi thiếu mục là HIS trả
+/// lời lạ;</item>
 /// <item>lưu tệp: POST multipart/form-data, trường <c>file</c>; nội dung phản hồi (bỏ khoảng trắng hai đầu và dấu nháy kép) là đường dẫn
 /// tệp;</item>
 /// <item>CSDL HIS: các câu SQL cấu hình được, mọi giá trị truyền bằng tham số chuỗi; câu ghi chạy trong giao dịch, kiểm tra lại bằng mã
 /// đính kèm trước khi xác nhận.</item>
 /// </list>
-/// Nhật ký chỉ ghi mã HTTP, mã lỗi SQL; không ghi mật khẩu, mã người bệnh hay nội dung tệp.
+/// Nhật ký và lý do trả về chỉ có mã HTTP, mã lỗi SQL; không có mật khẩu, mã người bệnh, tên bảng, địa chỉ hay nội dung phản hồi.
 /// </summary>
 internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptions> options, ILogger<EmrGateway> logger) : IEmrGateway
 {
@@ -77,6 +83,13 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     /// <summary>Mã lỗi SQL quá thời gian chờ.</summary>
     private const int SqlTimeout = -2;
 
+    /// <summary>Tên cột bắt buộc trong kết quả của các câu truy vấn cấu hình được.</summary>
+    private static readonly string[] DocumentTypeColumns = ["Id", "Code", "Name"];
+
+    private static readonly string[] FolderColumns = ["Id", "Name"];
+
+    private static readonly string[] RecordColumns = ["PatientId", "EncounterId"];
+
     private static readonly string[] TruthyValues = ["true", "1", "yes", "success"];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -85,18 +98,26 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
 
     public async Task<EmrCatalog> GetCatalogAsync(CancellationToken cancellationToken)
     {
+        var reading = "loại tài liệu";
+        // Hai câu dùng chung một hạn chờ: cộng lại vẫn trả lời kịp trước khi máy chủ web ngắt.
+        var startedAt = Stopwatch.GetTimestamp();
         try
         {
             // Dòng thiếu ID hoặc mã thì bỏ; thiếu tên thì lấy mã, ID làm tên; HIS trả trùng ID thì giữ dòng đầu.
-            var documentTypes = (await ReadAsync(options.Value.DocumentTypeQuery!, [], MaxCatalogRows, cancellationToken).ConfigureAwait(false))
+            var documentTypes = (await ReadAsync(options.Value.DocumentTypeQuery!, [], DocumentTypeColumns, MaxCatalogRows, startedAt, cancellationToken)
+                .ConfigureAwait(false))
                 .Select(r => HisRow.Text(r, "Id") is { } id && HisRow.Text(r, "Code") is { } code
                     ? new EmrDocumentType(id, code, HisRow.Text(r, "Name") ?? code)
                     : null)
                 .OfType<EmrDocumentType>()
                 .DistinctBy(d => d.Id)
                 .ToList();
-            var folders = (await ReadAsync(options.Value.FolderQuery!, [], MaxCatalogRows, cancellationToken).ConfigureAwait(false))
-                .Select(r => HisRow.Text(r, "Id") is { } id ? new EmrFolder(id, HisRow.Text(r, "Name") ?? id, HisRow.Text(r, "GroupName")) : null)
+            reading = "cây bệnh án";
+            var folders = (await ReadAsync(options.Value.FolderQuery!, [], FolderColumns, MaxCatalogRows, startedAt, cancellationToken)
+                .ConfigureAwait(false))
+                .Select(r => HisRow.Text(r, "Id") is { } id
+                    ? new EmrFolder(id, HisRow.Text(r, "Name") ?? id, HisRow.Text(r, "GroupName"), HisRow.Text(r, "ParentId"))
+                    : null)
                 .OfType<EmrFolder>()
                 .DistinctBy(f => f.Id)
                 .ToList();
@@ -105,7 +126,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, "đọc danh mục bệnh án", HisDatabaseReader.ErrorCode(ex));
-            return EmrCatalog.Unavailable;
+            return EmrCatalog.Unavailable with { Reason = $"{reading}: {SqlReason(ex)}" };
         }
     }
 
@@ -115,77 +136,94 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         using var timeout = WithTimeout(settings, cancellationToken);
         try
         {
-            using var message = new HttpRequestMessage(HttpMethod.Post, settings.LoginUrl)
-            {
-                Content = JsonContent.Create(new LoginBody(username, password), options: Json),
-            };
+            // Khai báo độ dài (Content-Length), không gửi chia khúc như JsonContent: nhiều dịch vụ đọc thân yêu cầu theo độ dài này, chia khúc
+            // thì thấy thân rỗng và báo sai tài khoản.
+            using var body = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(new LoginBody(username, password), Json));
+            body.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            using var message = new HttpRequestMessage(HttpMethod.Post, settings.LoginUrl) { Content = body };
             using var response = await http.Client.SendAsync(message, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            {
-                return HisLoginResult.Of(HisLoginStatus.Rejected);
-            }
-
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 LogHttpFailed(logger, "xác thực", (int)response.StatusCode);
-                return HisLoginResult.Of(HisLoginStatus.Unavailable);
+                // 400, 403 kèm JSON là dịch vụ xác thực trả lời về tài khoản; kèm trang HTML hay không kèm gì là máy chủ web, proxy, tường lửa
+                // không nhận địa chỉ này: báo sai mật khẩu thì người dùng gõ lại mãi.
+                var refused = response.StatusCode == HttpStatusCode.Unauthorized
+                    || (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden
+                        && IsJsonObject(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false)));
+                return refused
+                    ? HisLoginResult.Of(HisLoginStatus.Rejected)
+                    : HisLoginResult.Of(HisLoginStatus.Unavailable, HttpReason(response.StatusCode));
             }
 
-            var body = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-            return ParseLogin(body);
+            return ParseLogin(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
         }
         catch (Exception ex) when (IsHttpError(ex, cancellationToken))
         {
             LogHttpUnreachable(logger, "xác thực", ex.GetType().Name);
-            return HisLoginResult.Of(HisLoginStatus.Unavailable);
+            return HisLoginResult.Of(HisLoginStatus.Unavailable, HttpReason(ex));
         }
     }
 
-    /// <summary>Đọc phản hồi xác thực theo quy tắc của công cụ ghi file của HIS.</summary>
+    /// <summary>
+    /// Đọc phản hồi xác thực theo quy tắc của công cụ ghi file của HIS. Chỉ báo sai tài khoản khi HIS nói rõ là không được; phản hồi thiếu
+    /// mục hay không có mã nhân viên thì báo đúng chuyện đó, để người dùng không gõ lại mật khẩu mãi.
+    /// </summary>
     internal HisLoginResult ParseLogin(string body)
     {
-        JsonDocument document;
+        HisLoginResult Strange(string step, string reason)
+        {
+            LogBadResponse(logger, step);
+            return HisLoginResult.Of(HisLoginStatus.Unavailable, reason);
+        }
+
+        using (var document = ParseJson(body))
+        {
+            if (document?.RootElement is not { ValueKind: JsonValueKind.Object } root)
+            {
+                return Strange("xác thực", BadResponse);
+            }
+
+            var success = Property(root, "success");
+            var code = Property(root, "code") is { ValueKind: JsonValueKind.String } value ? value.GetString()?.Trim() : null;
+            if ((success is { } flag && !IsTruthy(flag)) || (code is not null && code != "00"))
+            {
+                return HisLoginResult.Of(HisLoginStatus.Rejected);
+            }
+
+            if (success is null || code is null)
+            {
+                return Strange("xác thực (thiếu success hoặc code)", BadResponse);
+            }
+
+            var data = Property(root, "data") is { ValueKind: JsonValueKind.Object } found ? found : (JsonElement?)null;
+            var employeeId = data is { } employee ? EmployeeId(Property(employee, "employeeid")) : null;
+            if (employeeId is null || employeeId.Length > HisAccountLink.EmployeeIdMaxLength)
+            {
+                return Strange("xác thực (mã nhân viên)", "HIS không trả mã nhân viên của tài khoản này");
+            }
+
+            var name = Property(data!.Value, "employeename") is { ValueKind: JsonValueKind.String } nameValue ? nameValue.GetString()?.Trim() : null;
+            return new HisLoginResult(HisLoginStatus.Success, employeeId, string.IsNullOrEmpty(name) ? null : name);
+        }
+    }
+
+    /// <summary><c>null</c> khi không phải JSON (trang HTML, chữ trống).</summary>
+    private static JsonDocument? ParseJson(string body)
+    {
         try
         {
-            document = JsonDocument.Parse(body);
+            return JsonDocument.Parse(body);
         }
         catch (JsonException)
         {
-            LogBadResponse(logger, "xác thực");
-            return HisLoginResult.Of(HisLoginStatus.Unavailable);
+            return null;
         }
+    }
 
-        using (document)
-        {
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                LogBadResponse(logger, "xác thực");
-                return HisLoginResult.Of(HisLoginStatus.Unavailable);
-            }
-
-            var success = Property(root, "success") is { } flag && IsTruthy(flag);
-            var code = Property(root, "code") is { ValueKind: JsonValueKind.String } codeValue ? codeValue.GetString()?.Trim() : null;
-            if (!success || code != "00")
-            {
-                return HisLoginResult.Of(HisLoginStatus.Rejected);
-            }
-
-            if (Property(root, "data") is not { ValueKind: JsonValueKind.Object } data)
-            {
-                return HisLoginResult.Of(HisLoginStatus.Rejected);
-            }
-
-            var employeeId = EmployeeId(Property(data, "employeeid"));
-            if (employeeId is null || employeeId.Length > HisAccountLink.EmployeeIdMaxLength)
-            {
-                LogBadResponse(logger, "xác thực (mã nhân viên)");
-                return HisLoginResult.Of(HisLoginStatus.Rejected);
-            }
-
-            var name = Property(data, "employeename") is { ValueKind: JsonValueKind.String } nameValue ? nameValue.GetString()?.Trim() : null;
-            return new HisLoginResult(HisLoginStatus.Success, employeeId, string.IsNullOrEmpty(name) ? null : name);
-        }
+    private static bool IsJsonObject(string body)
+    {
+        using var document = ParseJson(body);
+        return document?.RootElement.ValueKind == JsonValueKind.Object;
     }
 
     public async Task<EmrUploadResult> UploadAsync(string fileName, byte[] content, CancellationToken cancellationToken)
@@ -195,11 +233,14 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         using var timeout = WithTimeout(settings, cancellationToken);
         try
         {
-            // Phần tệp như trình duyệt và công cụ ghi file của HIS gửi: name="file"; filename="<tên tệp>" (tên tệp chỉ có ký tự ASCII).
+            // Phần tệp như curl, Postman và công cụ ghi file của HIS gửi: dòng đầu là name="file"; filename="<tên tệp>" (tên tệp chỉ có ký tự
+            // ASCII), boundary không nằm trong dấu nháy.
             using var file = new ByteArrayContent(content);
-            file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             file.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data") { Name = "\"file\"", FileName = $"\"{fileName}\"" };
-            using var form = new MultipartFormDataContent();
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            var boundary = Guid.NewGuid().ToString("N");
+            using var form = new MultipartFormDataContent(boundary);
+            form.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=" + boundary);
             form.Add(file);
             using var message = new HttpRequestMessage(HttpMethod.Post, settings.UploadUrl) { Content = form };
             using var response = await http.Client.SendAsync(message, timeout.Token).ConfigureAwait(false);
@@ -207,20 +248,20 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
                 or HttpStatusCode.UnsupportedMediaType or HttpStatusCode.UnprocessableEntity)
             {
                 LogHttpFailed(logger, "lưu tệp", (int)response.StatusCode);
-                return EmrUploadResult.Of(EmrUploadStatus.Failed);
+                return EmrUploadResult.Of(EmrUploadStatus.Failed, HttpReason(response.StatusCode));
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 LogHttpFailed(logger, "lưu tệp", (int)response.StatusCode);
-                return EmrUploadResult.Of(EmrUploadStatus.Unavailable);
+                return EmrUploadResult.Of(EmrUploadStatus.Unavailable, HttpReason(response.StatusCode));
             }
 
             var path = FilePathOf(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
             if (path is null)
             {
                 LogBadResponse(logger, "lưu tệp");
-                return EmrUploadResult.Of(EmrUploadStatus.Unavailable);
+                return EmrUploadResult.Of(EmrUploadStatus.Unavailable, BadResponse);
             }
 
             return new EmrUploadResult(EmrUploadStatus.Uploaded, path);
@@ -228,18 +269,21 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         catch (Exception ex) when (IsHttpError(ex, cancellationToken))
         {
             LogHttpUnreachable(logger, "lưu tệp", ex.GetType().Name);
-            return EmrUploadResult.Of(EmrUploadStatus.Unavailable);
+            return EmrUploadResult.Of(EmrUploadStatus.Unavailable, HttpReason(ex));
         }
     }
 
     /// <summary>
-    /// Đường dẫn tệp trong phản hồi: bỏ khoảng trắng hai đầu và dấu nháy kép; phải có giá trị, một dòng, không phải trang HTML, không quá
-    /// độ dài cột.
+    /// Đường dẫn tệp trong phản hồi: bỏ khoảng trắng hai đầu và dấu nháy kép; phải có dấu <c>/</c> hoặc <c>\</c>, trước dấu đó không có khoảng
+    /// trắng, một dòng, không phải trang HTML hay JSON (đối tượng, danh sách), không quá độ dài cột. Phản hồi khác (<c>null</c>, <c>-1</c>, câu
+    /// báo lỗi, kể cả câu có nhắc tên tệp) thì không ghi vào bệnh án một đường dẫn không mở được.
     /// </summary>
     internal static string? FilePathOf(string body)
     {
         var path = body.Trim().Replace("\"", string.Empty, StringComparison.Ordinal).Trim();
-        return path.Length is > 0 and <= EmrSubmission.FilePathMaxLength && !path.Any(char.IsControl) && !path.Contains('<', StringComparison.Ordinal)
+        var separator = path.AsSpan().IndexOfAny('/', '\\');
+        return path.Length <= EmrSubmission.FilePathMaxLength && separator >= 0 && !path.AsSpan(0, separator).Contains(' ')
+            && !path.Any(char.IsControl) && !path.Contains('<', StringComparison.Ordinal) && path[0] is not ('{' or '[')
             ? path
             : null;
     }
@@ -252,7 +296,9 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             var rows = await ReadAsync(
                 options.Value.RecordQuery!,
                 [Text("@EncounterNo", encounterNo), Text("@PatientCode", patientCode), Text("@DocumentTypeId", documentTypeId)],
+                RecordColumns,
                 MaxRecordRows,
+                Stopwatch.GetTimestamp(),
                 cancellationToken)
                 .ConfigureAwait(false);
             var matches = rows
@@ -271,22 +317,23 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, "tra lượt tiếp nhận", HisDatabaseReader.ErrorCode(ex));
-            return EmrRecordResult.Of(EmrRecordStatus.Unavailable);
+            return EmrRecordResult.Of(EmrRecordStatus.Unavailable, SqlReason(ex));
         }
     }
 
-    public async Task<EmrCheckStatus> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
+    public async Task<EmrCheckResult> IsAttachedAsync(string attachmentId, CancellationToken cancellationToken)
     {
         try
         {
-            var rows = await ReadAsync(options.Value.AttachedQuery!, [Text("@AttachmentId", attachmentId)], 1, cancellationToken)
+            var rows = await ReadAsync(
+                options.Value.AttachedQuery!, [Text("@AttachmentId", attachmentId)], [], 1, Stopwatch.GetTimestamp(), cancellationToken)
                 .ConfigureAwait(false);
-            return rows.Count > 0 ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached;
+            return new EmrCheckResult(rows.Count > 0 ? EmrCheckStatus.Attached : EmrCheckStatus.NotAttached);
         }
         catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
         {
             LogSqlFailed(logger, "kiểm tra bản đính kèm", HisDatabaseReader.ErrorCode(ex));
-            return EmrCheckStatus.Unavailable;
+            return new EmrCheckResult(EmrCheckStatus.Unavailable, SqlReason(ex));
         }
     }
 
@@ -304,7 +351,7 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
             {
                 LogSqlFailed(logger, "ghi bản đính kèm (kết nối)", HisDatabaseReader.ErrorCode(ex));
-                return new EmrWriteResult(EmrWriteStatus.Unavailable);
+                return new EmrWriteResult(EmrWriteStatus.Unavailable, SqlReason(ex));
             }
 
             try
@@ -337,12 +384,12 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
             {
                 // Giao dịch chưa xác nhận được hoàn tác khi đóng kết nối.
                 LogSqlFailed(logger, "ghi bản đính kèm", HisDatabaseReader.ErrorCode(ex));
-                return new EmrWriteResult(EmrWriteStatus.Failed, "mã lỗi SQL " + ex.Number.ToString(CultureInfo.InvariantCulture));
+                return new EmrWriteResult(EmrWriteStatus.Failed, SqlReason(ex));
             }
             catch (Exception ex) when (HisDatabaseReader.IsDatabaseError(ex, cancellationToken))
             {
                 LogSqlFailed(logger, "ghi bản đính kèm", HisDatabaseReader.ErrorCode(ex));
-                return new EmrWriteResult(EmrWriteStatus.Unavailable);
+                return new EmrWriteResult(EmrWriteStatus.Unavailable, SqlReason(ex));
             }
         }
     }
@@ -379,24 +426,51 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     private static SqlCommand Command(SqlConnection connection, SqlTransaction? transaction, string text, EmrSendOptions settings) =>
         new(text.Trim().TrimEnd(';'), connection, transaction) { CommandTimeout = settings.TimeoutSeconds };
 
+    /// <summary>Chạy một câu truy vấn; hạn chờ tính từ <paramref name="startedAt"/>, gồm cả lúc mở kết nối.</summary>
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ReadAsync(
-        string query, SqlParameter[] parameters, int limit, CancellationToken cancellationToken)
+        string query, SqlParameter[] parameters, string[] columns, int limit, long startedAt, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         await using var connection = new SqlConnection(settings.ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = Command(connection, null, query, settings);
+        command.CommandTimeout = Math.Max(1, settings.TimeoutSeconds - (int)Stopwatch.GetElapsedTime(startedAt).TotalSeconds);
         command.Parameters.AddRange(parameters);
-        var rows = new List<IReadOnlyDictionary<string, object?>>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await RowsAsync(reader, columns, limit, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Các dòng kết quả theo tên cột (không phân biệt hoa thường; tên lặp lại thì lấy cột đầu). Thiếu cột bắt buộc thì báo, kể cả khi không có
+    /// dòng nào: im lặng bỏ qua thì màn hình nói HIS chưa có dữ liệu, trong khi chỗ sai là câu truy vấn.
+    /// </summary>
+    internal static async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> RowsAsync(
+        DbDataReader reader, string[] columns, int limit, CancellationToken cancellationToken)
+    {
+        var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToList();
+        var missing = columns.Except(names, StringComparer.OrdinalIgnoreCase).ToList();
+        if (missing.Count > 0)
+        {
+            throw new MissingColumnsException(string.Join(", ", missing));
+        }
+
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
         while (rows.Count < limit && await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            rows.Add(Enumerable.Range(0, reader.FieldCount)
-                .ToDictionary(reader.GetName, i => reader.IsDBNull(i) ? null : reader.GetValue(i), StringComparer.OrdinalIgnoreCase));
+            var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Count; i++)
+            {
+                row.TryAdd(names[i], reader.IsDBNull(i) ? null : reader.GetValue(i));
+            }
+
+            rows.Add(row);
         }
 
         return rows;
     }
+
+    /// <summary>Câu truy vấn cấu hình chạy được nhưng kết quả thiếu cột bắt buộc.</summary>
+    internal sealed class MissingColumnsException(string columns) : InvalidOperationException("kết quả câu truy vấn thiếu cột " + columns);
 
     private static CancellationTokenSource WithTimeout(EmrSendOptions settings, CancellationToken cancellationToken)
     {
@@ -408,6 +482,46 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     private static bool IsHttpError(Exception ex, CancellationToken cancellationToken) =>
         ex is HttpRequestException or InvalidOperationException or NotSupportedException
         || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    /// <summary>Phản hồi của dịch vụ HIS không như tài liệu kết nối.</summary>
+    private const string BadResponse = "HIS trả lời không đúng dạng";
+
+    private static string HttpReason(HttpStatusCode status) => "mã HTTP " + ((int)status).ToString(CultureInfo.InvariantCulture);
+
+    private static string HttpReason(Exception ex) => ex switch
+    {
+        OperationCanceledException => "quá thời gian chờ",
+        HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "không tìm thấy tên máy chủ",
+        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "không thiết lập được kết nối HTTPS",
+        _ => "không kết nối được",
+    };
+
+    private static string SqlReason(Exception ex) => ex switch
+    {
+        SqlException sql => SqlReason(sql.Number, sql.Class),
+        MissingColumnsException => ex.Message,
+        _ => "không kết nối được máy chủ SQL",
+    };
+
+    /// <summary>Nghĩa của các mã lỗi SQL hay gặp khi nối HIS, để biết phải sửa gì mà không phải mở nhật ký máy chủ.</summary>
+    /// <param name="severity">Mức nghiêm trọng của lỗi; từ 20 là lỗi kết nối (mã lỗi khi đó tùy hệ điều hành).</param>
+    internal static string SqlReason(int number, byte severity)
+    {
+        var meaning = number switch
+        {
+            229 or 230 => "tài khoản SQL chưa có quyền trên bảng",
+            208 => "không có bảng này, có thể chọn nhầm CSDL",
+            207 => "bảng không có cột ghi trong câu lệnh",
+            916 => "tài khoản SQL chưa được vào CSDL chứa bảng",
+            4060 => "không mở được CSDL này, sai tên hoặc tài khoản SQL chưa được vào",
+            18452 or 18456 => "SQL Server không nhận tài khoản hoặc mật khẩu",
+            18470 or 18486 or 18487 or 18488 => "tài khoản SQL đang bị khóa, bị tắt hoặc hết hạn mật khẩu",
+            SqlTimeout => "quá thời gian chờ",
+            _ when severity >= 20 => "không kết nối được máy chủ SQL",
+            _ => "câu lệnh SQL lỗi",
+        };
+        return $"{meaning}, mã lỗi {number.ToString(CultureInfo.InvariantCulture)}";
+    }
 
     private static JsonElement? Property(JsonElement element, string name)
     {

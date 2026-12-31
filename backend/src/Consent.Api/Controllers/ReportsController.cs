@@ -23,6 +23,11 @@ public sealed class ReportsController(ReportService reports, DashboardService da
     [HasPermission(Permissions.ConsentsRead)]
     public Task<DashboardDto> Dashboard(CancellationToken cancellationToken) => dashboard.GetAsync(cancellationToken);
 
+    /// <summary>Số giấy cam kết nhập viện nội trú trên trang tổng quan (quyết định 202), cùng phạm vi khoa.</summary>
+    [HttpGet("dashboard/inpatient")]
+    [HasPermission(Permissions.ConsentsRead)]
+    public Task<DashboardFormCounts> InpatientDashboard(CancellationToken cancellationToken) => dashboard.GetInpatientAsync(cancellationToken);
+
     /// <summary>
     /// Thống kê theo mốc thời gian của phiếu ngoại trú (quyết định 180). Quyền theo loại phiếu (<c>consents.read</c> hoặc quyền phiếu nhận
     /// định) và phạm vi khoa do nghiệp vụ kiểm tra.

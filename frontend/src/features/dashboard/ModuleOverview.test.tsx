@@ -107,7 +107,7 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
   it('quyền nào thấy thẻ thì cũng thấy chức năng đó trên menu và mở được một trang từ thẻ', () => {
     for (const section of OVERVIEW_SECTIONS) {
       for (const permission of [section.permission].flat()) {
-        const visible = filterNavItems(navItems, (p) => p === permission)
+        const visible = filterNavItems(navItems, (p) => p === permission, section.feature && { [section.feature]: true })
         const pages = flattenNavItems(visible).map((item) => item.path)
 
         expect([...visible, ...flattenNavItems(visible)].map((item) => item.path), `${section.navPath} ${permission}`).toContain(section.navPath)
@@ -138,6 +138,43 @@ describe('Tổng quan các chức năng (quyết định 143)', () => {
     await expectFigures('Phòng họp', { 'Cuộc họp hôm nay': '1', 'Lời mời chưa trả lời': '2', 'Việc sau họp cần làm': '3', 'Đặt phòng chờ duyệt': '5' })
     await expectFigures('Trình ký văn bản', { 'Hồ sơ chờ tôi xử lý': '4' })
     expect(within(await card('Trang thiết bị')).getByRole('link')).toHaveAttribute('href', '/thiet-bi/dashboard')
+  })
+
+  it('quyết định 202: thẻ giấy cam kết nhập viện ngay sau thẻ phiếu ngoại trú, số đếm riêng, mở danh sách nội trú', async () => {
+    mockApi({
+      ...baseRoutes(session({ permissions: [Permissions.ConsentsRead] })),
+      ...routes,
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, inpatientForms: true },
+      'GET /api/v1/dashboard/inpatient': { drafts: 13, pendingSignature: 12, completedToday: 15, revokedLast30Days: 11 },
+    })
+    renderApp('/')
+
+    await expectFigures('Giấy cam kết nhập viện nội trú', {
+      'Phiếu nháp': '13',
+      'Chờ ký': '12',
+      'Hoàn tất hôm nay': '15',
+      'Thu hồi 30 ngày qua': '11',
+    })
+    await expectFigures('Phiếu đăng ký khám bệnh ngoại trú', { 'Phiếu nháp': '3', 'Chờ ký': '2', 'Hoàn tất hôm nay': '5', 'Thu hồi 30 ngày qua': '1' })
+    expect(cardNames()).toEqual(['Phiếu đăng ký khám bệnh ngoại trú', 'Giấy cam kết nhập viện nội trú', 'Phòng họp'])
+    expect(within(await card('Giấy cam kết nhập viện nội trú')).getByRole('link')).toHaveAttribute('href', '/phieu-nhap-vien')
+  })
+
+  it.each([
+    ['máy chủ chưa có mẫu giấy cam kết nhập viện', [Permissions.ConsentsRead], undefined, ['Phiếu đăng ký khám bệnh ngoại trú', 'Phòng họp']],
+    ['tài khoản không được xem phiếu', [Permissions.EquipmentReport], true, ['Trang thiết bị', 'Phòng họp']],
+  ])('quyết định 202: %s thì không có thẻ, không xin số đếm giấy cam kết nhập viện', async (_, permissions, inpatientForms, names) => {
+    const { calls } = mockApi({
+      ...baseRoutes(session({ permissions })),
+      ...routes,
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, inpatientForms },
+    })
+    const { queryClient } = renderApp('/')
+
+    await waitFor(() => expect(queryClient.getQueryData(['features'])).toBeDefined())
+    await expectFigures('Phòng họp', { 'Cuộc họp hôm nay': '1' })
+    expect(cardNames()).toEqual(names)
+    expect(calls.map((c) => c.path)).not.toContain('/api/v1/dashboard/inpatient')
   })
 
   it('chỉ hiện chức năng tài khoản có quyền, không gọi API của chức năng khác', async () => {

@@ -44,7 +44,7 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         await ExecAsync("master", $"CREATE LOGIN [{Writer}] WITH PASSWORD = '{_password}', CHECK_POLICY = OFF");
         await ExecAsync(His, $"""
             CREATE TABLE dbo.HisDocumentTypes (ID int PRIMARY KEY, Code nvarchar(50), Name nvarchar(200));
-            CREATE TABLE dbo.HisFolders (ID int PRIMARY KEY, Name nvarchar(200), GroupName nvarchar(50), IsOutpatient bit, Ord int);
+            CREATE TABLE dbo.HisFolders (ID int PRIMARY KEY, Name nvarchar(200), GroupName nvarchar(50), IsOutpatient bit, Ord int, ParentRef int);
             CREATE TABLE dbo.HisPatients (ID int PRIMARY KEY, Code nvarchar(50));
             CREATE TABLE dbo.HisEncounters (ID int PRIMARY KEY, No nvarchar(30), PatientRef int);
             CREATE TABLE dbo.HisAttachments (RowId int IDENTITY PRIMARY KEY, SyncRef varchar(36), TypeCode nvarchar(50), TypeName nvarchar(200),
@@ -53,7 +53,8 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
                 UpdatedBy nvarchar(50), ParentKey nvarchar(200), Kind varchar(20), TypeId int, FolderId int, CreatedAt datetime2);
             CREATE TABLE dbo.HisOther (SyncRef varchar(36));
             INSERT dbo.HisDocumentTypes VALUES (14, N'PGL', N'Phiếu mẫu (giả lập)'), (15, N'PND', N'Phiếu nhận định (giả lập)'), (16, NULL, N'Thiếu mã');
-            INSERT dbo.HisFolders VALUES (43, N'Hồ sơ ngoại trú (giả lập)', N'G1', 1, 2), (44, N'Phiếu khám (giả lập)', NULL, 1, 1), (45, N'Nội trú (giả lập)', N'NT', 0, 0);
+            INSERT dbo.HisFolders VALUES (43, N'Hồ sơ ngoại trú (giả lập)', N'G1', 1, 2, 45), (44, N'Phiếu khám (giả lập)', NULL, 1, 1, 43),
+                (45, N'Bệnh án (giả lập)', N'NT', 0, 0, NULL);
             INSERT dbo.HisPatients VALUES (101, N'{PatientCode}');
             INSERT dbo.HisEncounters VALUES (201, N'{EncounterNo}', 101);
             CREATE USER [{Writer}] FOR LOGIN [{Writer}];
@@ -94,18 +95,21 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
     };
 
     /// <summary>
-    /// Khởi động phần mềm phiếu đã nối HIS giả lập trên SQL Server, cấp quyền đẩy lên HIS cho tiếp đón và điều dưỡng, bật công tắc, chọn
-    /// nơi lưu cho hai mẫu, đăng nhập tiếp đón demo.
+    /// Khởi động phần mềm phiếu đã nối HIS giả lập trên SQL Server, cấp quyền đẩy lên HIS cho tiếp đón và điều dưỡng, bật công tắc, quản trị
+    /// xác thực với HIS rồi chọn nơi lưu cho hai mẫu, đăng nhập tiếp đón demo.
     /// </summary>
-    private async Task<App> StartAsync(string? attachedQuery = null)
+    private async Task<App> StartAsync(string? attachedQuery = null, string? folderQuery = null, string? documentTypeQuery = null)
     {
-        var factory = new DatabaseApiFactory(
-            sql, Settings(attachedQuery), services => services.Replace(ServiceDescriptor.Singleton(new EmrSendHttp(_his))));
+        var settings = Settings(attachedQuery);
+        settings["EmrSend:FolderQuery"] = folderQuery ?? settings["EmrSend:FolderQuery"];
+        settings["EmrSend:DocumentTypeQuery"] = documentTypeQuery ?? settings["EmrSend:DocumentTypeQuery"];
+        var factory = new DatabaseApiFactory(sql, settings, services => services.Replace(ServiceDescriptor.Singleton(new EmrSendHttp(_his))));
         _started.Add(factory);
         var client = factory.CreateHttpsClient();
         await ExecuteInAppAsync(factory, "INSERT INTO RolePermissions (RoleId, PermissionCode) SELECT Id, 'emr.send' FROM Roles WHERE Code IN ('RECEPTIONIST', 'NURSE')");
         var admin = await client.LoginAsAdministratorAsync();
         await OkAsync(client, HttpMethod.Put, "/api/v1/settings/emr", admin, new { enabled = true });
+        await OkAsync(client, HttpMethod.Post, "/api/v1/emr/account-link", admin, new { username = HisUser, password = HisPassword });
         await OkAsync(client, HttpMethod.Put, "/api/v1/emr/places", admin,
             new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "14", folderId = "43" });
         await OkAsync(client, HttpMethod.Put, "/api/v1/emr/places", admin,
@@ -249,7 +253,8 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         // Tên đăng nhập, mật khẩu HIS không nằm trong CSDL, kể cả nhật ký.
         Assert.Empty(await RowsAsync(app.Factory.ConnectionString,
             $"SELECT 1 FROM AuditLogs WHERE Details LIKE '%{HisUser}%' OR Details LIKE '%{HisPassword}%'"));
-        var link = (await RowsAsync(app.Factory.ConnectionString, "SELECT * FROM HisAccountLinks")).Single();
+        var link = (await RowsAsync(app.Factory.ConnectionString,
+            "SELECT l.* FROM HisAccountLinks l JOIN Users u ON u.Id = l.UserId WHERE u.UserName = 'tiepdon.demo'")).Single();
         Assert.Equal(("Test", "701", "Nhân viên mẫu (giả lập)"), (link["Target"], link["EmployeeId"], link["EmployeeName"]));
         Assert.DoesNotContain(link.Values, v => v is string text && (text.Contains(HisUser, StringComparison.Ordinal) || text.Contains(HisPassword, StringComparison.Ordinal)));
     }
@@ -300,6 +305,13 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         var attachmentId = (string)(await RowsAsync(app.Factory.ConnectionString, "SELECT AttachmentId FROM EmrSubmissions")).Single()["AttachmentId"]!;
         await ExecAsync(His, $"INSERT dbo.HisAttachments (SyncRef, FilePath) VALUES ('{attachmentId}', N'https://files.invalid/d/cu')");
         _his.UploadsDown = false;
+        // Gửi lại mà chưa hỏi được HIS thì dừng, câu báo có lý do SQL Server trả về; không gửi tiếp vì có thể thành hai bản.
+        await ExecAsync(His, $"REVOKE SELECT ON dbo.HisAttachments FROM [{Writer}]");
+        var notChecked = (await SendAsync(app, app.Receptionist, "ConsentForm", formId)).GetProperty("items")[0];
+        Assert.Equal(
+            ("Failed", "Không kiểm tra được trên HIS phiếu đã gửi lần trước chưa (tài khoản SQL chưa có quyền trên bảng, mã lỗi 229)."),
+            (notChecked.GetProperty("outcome").GetString(), notChecked.GetProperty("message").GetString()));
+        await ExecAsync(His, $"GRANT SELECT ON dbo.HisAttachments TO [{Writer}]");
 
         var resent = await SendAsync(app, app.Receptionist, "ConsentForm", formId);
 
@@ -343,11 +355,12 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Catalog_Places_Switch_AndPermissions()
     {
-        var app = await StartAsync();
+        var app = await StartAsync(
+            folderQuery: "SELECT ID AS Id, Name, GroupName, ParentRef AS ParentId FROM dbo.HisFolders WHERE IsOutpatient = 1 ORDER BY Ord");
 
         var catalog = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", app.Admin);
         Assert.Equal(["14", "15"], catalog.GetProperty("documentTypes").EnumerateArray().Select(d => d.GetProperty("id").GetString()));
-        Assert.Equal(["44", "43"], catalog.GetProperty("folders").EnumerateArray().Select(f => f.GetProperty("id").GetString()));
+        Assert.Equal([("44", "43"), ("43", "45")], Folders(catalog));
         var places = await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/places", app.Admin);
         Assert.Equal([ConsentTemplate, AssessmentTemplate], places.EnumerateArray()
             .Where(p => p.GetProperty("place").ValueKind == JsonValueKind.Object).Select(p => p.GetProperty("templateCode").GetString()));
@@ -358,6 +371,11 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/emr", app.Receptionist)).Status);
         var doctor = (await app.Client.LoginAsync("bacsi.demo", TestSettings.DemoPassword)).AccessToken!;
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Client.SendJsonAsync(HttpMethod.Get, "/api/v1/emr/forms", doctor)).Status);
+        foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Delete })
+        {
+            var body = method == HttpMethod.Post ? new { username = HisUser, password = HisPassword } : null;
+            Assert.Equal(HttpStatusCode.Forbidden, (await app.Client.SendJsonAsync(method, "/api/v1/emr/account-link", doctor, body)).Status);
+        }
 
         await LinkAsync(app, app.Receptionist);
         await OkAsync(app.Client, HttpMethod.Put, "/api/v1/settings/emr", app.Admin, new { enabled = false });
@@ -375,6 +393,76 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
         Assert.False((await OkAsync(app.Client, HttpMethod.Delete, "/api/v1/emr/account-link", app.Receptionist)).GetProperty("linked").GetBoolean());
+    }
+
+    /// <summary>
+    /// Người quản lý mẫu phiếu không có quyền đẩy lên HIS vẫn xác thực được với HIS để lấy danh mục (quyết định 201); chưa xác thực thì
+    /// không đọc được danh mục, không chọn được nơi lưu.
+    /// </summary>
+    [Fact]
+    public async Task TemplateManager_LogsInToHis_ThenReadsTheCatalog()
+    {
+        var app = await StartAsync();
+        await ExecuteInAppAsync(app.Factory, "INSERT INTO RolePermissions (RoleId, PermissionCode) SELECT Id, 'templates.manage' FROM Roles WHERE Code = 'DOCTOR'");
+        var manager = (await app.Client.LoginAsync("bacsi.demo", TestSettings.DemoPassword)).AccessToken!;
+        var place = new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "15", folderId = "44" };
+
+        foreach (var (method, path, body) in new (HttpMethod, string, object?)[]
+                 {
+                     (HttpMethod.Get, "/api/v1/emr/catalog", null), (HttpMethod.Put, "/api/v1/emr/places", place),
+                 })
+        {
+            var (status, problem) = await app.Client.SendJsonAsync(method, path, manager, body);
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, "emr.account_not_linked"), (status, problem.GetProperty("code").GetString()));
+        }
+
+        Assert.False((await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/account-link", manager)).GetProperty("linked").GetBoolean());
+        Assert.True((await LinkAsync(app, manager)).GetProperty("linked").GetBoolean());
+        Assert.Equal(2, Folders(await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", manager)).Count);
+        await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", manager, place);
+        Assert.Single(await RowsAsync(
+            app.Factory.ConnectionString, "SELECT 1 AS X FROM EmrFilingPlaces WHERE DocumentTypeId = '15' AND FolderId = '44' AND FormKind = 'ConsentForm'"));
+
+        // Xác thực để cấu hình không kèm quyền đẩy phiếu lên HIS.
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.Client.SendJsonAsync(HttpMethod.Get, "/api/v1/emr/forms", manager)).Status);
+    }
+
+    private static List<(string? Id, string? ParentId)> Folders(JsonElement catalog) =>
+        [.. catalog.GetProperty("folders").EnumerateArray().Select(f => (f.GetProperty("id").GetString(), f.GetProperty("parentId").GetString()))];
+
+    /// <summary>
+    /// Chưa đọc được danh mục thì trang Nơi lưu trên HIS nói đúng lý do (quyết định 200): SQL Server báo gì, câu truy vấn thiếu cột nào; không lộ
+    /// tên bảng, tên CSDL, tài khoản.
+    /// </summary>
+    [Fact]
+    public async Task Catalog_WhenHisCannotBeRead_SaysWhy()
+    {
+        var app = await StartAsync(documentTypeQuery: "SELECT * FROM dbo.HisDocumentTypes ORDER BY ID");
+        // Câu truy vấn đặt từ trước quyết định 201 không trả thư mục cha: vẫn đọc được.
+        Assert.Equal([("44", null), ("43", null)], Folders(await OkAsync(app.Client, HttpMethod.Get, "/api/v1/emr/catalog", app.Admin)));
+
+        await ExecAsync(His, $"REVOKE SELECT ON dbo.HisFolders FROM [{Writer}]");
+        await AssertReasonAsync("cây bệnh án: tài khoản SQL chưa có quyền trên bảng, mã lỗi 229");
+        await ExecAsync(His, "EXEC sp_rename 'dbo.HisDocumentTypes.Code', 'Ma', 'COLUMN'");
+        await AssertReasonAsync("loại tài liệu: kết quả câu truy vấn thiếu cột Code");
+        await ExecAsync(His, "EXEC sp_rename 'dbo.HisDocumentTypes', 'HisDocumentTypesOld'");
+        await AssertReasonAsync("loại tài liệu: không có bảng này, có thể chọn nhầm CSDL, mã lỗi 208");
+        // Kết nối đang giữ sẵn và lỗi đăng nhập được nhớ lại một lúc: bỏ hết để lần sau đăng nhập lại từ đầu.
+        await ExecAsync(His, $"DROP USER [{Writer}]");
+        SqlConnection.ClearAllPools();
+        await AssertReasonAsync("loại tài liệu: không mở được CSDL này, sai tên hoặc tài khoản SQL chưa được vào, mã lỗi 4060");
+        await ExecAsync("master", $"ALTER LOGIN [{Writer}] WITH PASSWORD = '{_password}khac'");
+        SqlConnection.ClearAllPools();
+        await AssertReasonAsync("loại tài liệu: SQL Server không nhận tài khoản hoặc mật khẩu, mã lỗi 18456");
+
+        async Task AssertReasonAsync(string reason)
+        {
+            var (status, problem) = await app.Client.SendJsonAsync(HttpMethod.Get, "/api/v1/emr/catalog", app.Admin);
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, "emr.unavailable"), (status, problem.GetProperty("code").GetString()));
+            Assert.Equal(
+                $"Không lấy được danh mục từ HIS ({reason}). Thử lại sau ít phút; vẫn lỗi thì báo Phòng CNTT.",
+                problem.GetProperty("title").GetString());
+        }
     }
 
     [Theory]
@@ -396,8 +484,8 @@ public sealed class EmrApiTests(SqlServerFixture sql) : IAsyncLifetime
     /// <summary>Dịch vụ xác thực và lưu tệp của HIS giả lập theo tài liệu kết nối (địa chỉ .invalid, tài khoản giả).</summary>
     private sealed class FakeHisServices : HttpMessageHandler
     {
-        public const string LoginUrl = "https://his.invalid/api/auth/verify/";
-        public const string UploadUrl = "https://files.invalid/api/File/AddFile";
+        public const string LoginUrl = "https://his.invalid/xac-thuc/";
+        public const string UploadUrl = "https://files.invalid/luu-tep";
 
         public bool UploadsDown { get; set; }
 

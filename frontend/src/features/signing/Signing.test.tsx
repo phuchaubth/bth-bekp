@@ -213,6 +213,24 @@ describe('Màn hình ký trên điện thoại (màn hình 6)', () => {
     expect(signingSession.get()).toBeNull()
   })
 
+  it('giấy cam kết nhập viện (quyết định 202): nhân viên đăng nhập lại thì về phiếu ở danh sách nội trú', async () => {
+    const form = pending({ templateCode: '40-BV2', templateName: 'Giấy cam kết nhập viện (giả lập)' })
+    signingSession.set({ token: 'token-phien-ky', expiresAtUtc: future(), form, staffUserName: 'tiepdon.demo' })
+    mockApi({ ...baseRoutes(anonymous), 'POST /api/v1/auth/login': staffLogin, 'GET /api/v1/consent-forms/f-1': form })
+    const { router } = renderApp('/ky-phieu')
+    const visited: string[] = []
+    router.subscribe(({ location }) => visited.push(location.pathname))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Nhân viên: thoát chế độ ký/ }))
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Mat-Khau-Dung-2026')
+    await user.click(screen.getByRole('button', { name: /Đăng nhập và thoát chế độ ký/ }))
+
+    expect(await screen.findByRole('heading', { name: form.templateName, level: 3 })).toBeInTheDocument()
+    // Vào thẳng, không qua đường dẫn ngoại trú rồi mới sửa địa chỉ.
+    expect(visited).toEqual(['/phieu-nhap-vien/f-1'])
+  })
+
   it('câu người ký chọn khi ký (quyết định 105): phải chọn mới ký được, lựa chọn gửi kèm chữ ký', async () => {
     const withChoice: TemplateDefinition = {
       title: 'Phiếu đăng ký (giả lập)',

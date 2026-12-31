@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth/authContext'
 import { errorMessage } from '../../utils/formErrors'
+import { formPath } from '../consents/formPaths'
 import { signingSession, type SigningSession } from './signingSession'
 
 /** Thoát chế độ ký: nhân viên đăng nhập lại (máy chủ kiểm tra mật khẩu, khóa tạm nếu sai nhiều lần). */
@@ -21,7 +22,7 @@ export function StaffUnlock({ session }: { session: SigningSession }) {
       if (document.fullscreenElement) {
         void document.exitFullscreen().catch(() => {})
       }
-      navigate(`/phieu-dong-thuan/${session.form.id}`, { replace: true })
+      navigate(formPath(session.form.templateCode, session.form.id), { replace: true })
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)

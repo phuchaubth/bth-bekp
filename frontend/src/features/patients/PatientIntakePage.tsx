@@ -8,6 +8,7 @@ import { patientKeys, patientsApi, type PatientLookupResult, type PatientSourceL
 import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDate } from '../../utils/format'
+import { createPathAfterIntake } from '../consents/formPaths'
 import { maskCitizenId } from './cccd'
 import { parseCccdQr } from './cccdQrParser'
 import { HisInfo } from './HisInfo'
@@ -32,9 +33,9 @@ import { inactivePatientNotice } from './sourceQuery'
 export function PatientIntakePage() {
   const [form] = Form.useForm<PatientFormValues>()
   const navigate = useNavigate()
-  // Mở từ màn hình lập phiếu: lưu xong quay lại lập phiếu cho người bệnh này.
+  // Mở từ màn hình lập phiếu: lưu xong quay lại đúng trang đó, lập phiếu cho người bệnh này.
   const [params] = useSearchParams()
-  const thenCreateForm = params.get('tiepTheo') === 'lap-phieu'
+  const createPath = createPathAfterIntake(params.get('tiepTheo'))
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const { his, patientSource } = useFeatures()
@@ -74,7 +75,7 @@ export function PatientIntakePage() {
     onSuccess: async (patient) => {
       message.success(updatingPatientId ? 'Đã cập nhật hồ sơ người bệnh.' : 'Đã tạo hồ sơ người bệnh.')
       await queryClient.invalidateQueries({ queryKey: patientKeys.all })
-      navigate(thenCreateForm ? `/phieu-dong-thuan/tao-moi?patientId=${patient.id}` : `/nguoi-benh/${patient.id}`)
+      navigate(createPath ? `${createPath}?patientId=${patient.id}` : `/nguoi-benh/${patient.id}`)
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'patients.duplicate_citizen_id') {
@@ -217,11 +218,9 @@ export function PatientIntakePage() {
                     </Button>
                     <Button
                       size="small"
-                      onClick={() =>
-                        navigate(thenCreateForm ? `/phieu-dong-thuan/tao-moi?patientId=${existing.id}` : `/nguoi-benh/${existing.id}`)
-                      }
+                      onClick={() => navigate(createPath ? `${createPath}?patientId=${existing.id}` : `/nguoi-benh/${existing.id}`)}
                     >
-                      {thenCreateForm ? 'Lập phiếu cho người bệnh này' : 'Mở hồ sơ'}
+                      {createPath ? 'Lập phiếu cho người bệnh này' : 'Mở hồ sơ'}
                     </Button>
                   </Space>
                 )
@@ -239,7 +238,7 @@ export function PatientIntakePage() {
           title={updatingPatientId ? '2. Cập nhật thông tin người bệnh' : '2. Thông tin người bệnh'}
           extra={
             <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
-              {thenCreateForm ? 'Lưu và lập phiếu' : updatingPatientId ? 'Lưu thay đổi' : 'Lưu hồ sơ'}
+              {createPath ? 'Lưu và lập phiếu' : updatingPatientId ? 'Lưu thay đổi' : 'Lưu hồ sơ'}
             </Button>
           }
         >
