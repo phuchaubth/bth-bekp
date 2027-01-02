@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EmrFolder } from '../../api/emr'
-import { folderGroups, foldersOf, folderTree, groupOf, positionsIn, type FolderNode } from './folderTree'
+import { folderGroups, foldersOf, folderTree, groupOf, groupsByType, positionsIn, type FolderNode } from './folderTree'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 const folder = (id: string, parentId: string | null = null, groupName: string | null = null, inpatient = false): EmrFolder => ({
@@ -99,5 +99,31 @@ describe('Nhóm hồ sơ (quyết định 207)', () => {
   it('cây không có thư mục con nào thì không có nhóm', () => {
     expect(folderGroups(folderTree([folder('1'), folder('2', '99')]).roots)).toEqual([])
     expect(folderGroups(folderTree([folder('1'), folder('2', null, null, true)]).roots)).toEqual([])
+  })
+})
+
+describe('Nhóm hồ sơ theo loại tài liệu (quyết định 208)', () => {
+  // Loại L1 ▸ (1 ▸ (2 ▸ 3)) và 4; loại L2 ▸ 7 ▸ 8, ở nhánh nội trú.
+  const outpatient = [folder('1', 'L1'), folder('2', '1'), folder('3', '2'), folder('4', 'L1')]
+  const inpatient = [folder('7', 'L2', null, true), folder('8', '7', null, true)]
+  const groups = (folders: EmrFolder[], types = ['L1', 'L2']) => {
+    const byType = groupsByType(folderTree(folders).roots, types)
+    return byType && [...byType].map(([type, list]) => [type, list.map((group) => group.id)])
+  }
+
+  it('loại tài liệu là mục trên cùng của cây: nhóm của mỗi loại là các thư mục ngay dưới loại đó', () => {
+    expect(groups([...outpatient, ...inpatient])).toEqual([
+      ['L1', ['1', '4']],
+      ['L2', ['7']],
+    ])
+    expect(groups(outpatient)).toEqual([['L1', ['1', '4']]])
+  })
+
+  it('còn thư mục ở gốc cây không thuộc loại nào thì loại tài liệu là danh mục riêng, không lọc nhóm', () => {
+    expect(groups([...outpatient, folder('5')])).toBeUndefined()
+    expect(groups([...outpatient, ...inpatient], ['L1'])).toBeUndefined()
+    // ID của loại trùng ID một thư mục trong cây không phải là thư mục cha của cả cây.
+    expect(groups([folder('9'), folder('1', '9'), folder('2', '1')], ['1', '9'])).toBeUndefined()
+    expect(groups([])).toBeUndefined()
   })
 })

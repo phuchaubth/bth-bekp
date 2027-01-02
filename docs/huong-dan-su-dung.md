@@ -1472,7 +1472,7 @@ Vào **Mẫu phiếu**, bấm **Nơi lưu trên HIS** (không thấy nút là m�
 
 1. **Xác thực với HIS.** Bấm **Liên kết tài khoản HIS**, nhập tài khoản và mật khẩu HIS của chính bạn. HIS kiểm tra, phần mềm không lưu mật khẩu. Chỉ làm một lần, lần sau trang tự vào bước 2.
 2. **Lấy danh mục từ HIS.** Loại tài liệu và cây bệnh án tự tải về ngay khi xác thực xong. HIS vừa thêm loại tài liệu hay thư mục thì bấm **Lấy lại**.
-3. **Chọn nơi lưu cho từng mẫu phiếu.** Ở dòng của mẫu, bấm **Chọn nơi lưu** (đã chọn thì nút là **Đổi**), chọn lần lượt **Loại tài liệu**, **Nhóm hồ sơ**, **Vị trí trên cây bệnh án**, bấm **Lưu**. Ô vị trí chỉ hiện các mục nằm dưới nhóm hồ sơ đã chọn (quyết định 207). Chỉ có một loại tài liệu hay một vị trí thì phần mềm điền sẵn. Cây chỉ có một thư mục gốc thì ô **Nhóm hồ sơ** điền sẵn thư mục đó, ô vị trí hiện cả cây: chọn nhóm nhỏ hơn để thu hẹp. Gõ vào ô để tìm nhanh. Cây có hai nhánh **Ngoại trú** và **Nội trú** (quyết định 205): giấy cam kết nhập viện chỉ chọn được vị trí nội trú; phiếu đăng ký khám và phiếu nhận định chỉ chọn được vị trí ngoại trú.
+3. **Chọn nơi lưu cho từng mẫu phiếu.** Ở dòng của mẫu, bấm **Chọn nơi lưu** (đã chọn thì nút là **Đổi**), chọn lần lượt **Loại tài liệu**, **Nhóm hồ sơ**, **Vị trí trên cây bệnh án**, bấm **Lưu**. Ô vị trí chỉ hiện các mục nằm dưới nhóm hồ sơ đã chọn (quyết định 207). Khi loại tài liệu là các mục trên cùng của cây bệnh án thì ô **Nhóm hồ sơ** cũng chỉ hiện các nhóm của loại đã chọn; loại ghi *không có vị trí cho mẫu này* thì không chọn được (quyết định 208). Chỉ có một loại tài liệu hay một vị trí thì phần mềm điền sẵn. Cây chỉ có một thư mục gốc thì ô **Nhóm hồ sơ** điền sẵn thư mục đó, ô vị trí hiện cả cây: chọn nhóm nhỏ hơn để thu hẹp. Gõ vào ô để tìm nhanh. Cây có hai nhánh **Ngoại trú** và **Nội trú** (quyết định 205): giấy cam kết nhập viện chỉ chọn được vị trí nội trú; phiếu đăng ký khám và phiếu nhận định chỉ chọn được vị trí ngoại trú.
 
 ![Trang Nơi lưu trên HIS](huong-dan-su-dung/noi-luu-tren-his.png)
 
@@ -1485,13 +1485,15 @@ Vào **Mẫu phiếu**, bấm **Nơi lưu trên HIS** (không thấy nút là m�
 - Báo *"HIS báo sai tài khoản hoặc mật khẩu."*: nhập lại; chắc chắn đúng mà vẫn báo thì hỏi phòng CNTT, có thể tài khoản HIS đang bị khóa.
 - Báo *"Không xác thực được với HIS (…)"* hoặc *"Không lấy được danh mục từ HIS (…)"*: gửi nguyên câu trong ngoặc cho phòng CNTT, câu đó cho biết phải sửa chỗ nào.
 - Không có ô **Nhóm hồ sơ**: cây lấy từ HIS chỉ có một cấp. Chọn thẳng vị trí.
-- Hiện *Không còn trên HIS, chọn lại*: HIS đã bỏ loại tài liệu hoặc thư mục đó. Bấm **Đổi** để chọn cái khác.
+- Hiện *Không còn trên HIS, chọn lại*: HIS đã bỏ loại tài liệu hoặc thư mục đó, hoặc phòng CNTT vừa đổi danh mục lấy từ HIS. Bấm **Đổi** để chọn lại.
 - Hiện *Chỉ là nhóm hồ sơ, chọn vị trí bên trong*: nơi chọn từ trước nay là thư mục gốc, chỉ để chia nhóm. Bấm **Đổi** để chọn một vị trí bên trong, nếu không phiếu vẫn vào chỗ cũ.
 - Hiện *Phải nằm ở nội trú, chọn lại*: nơi lưu chọn từ trước nằm sai nhánh nên phiếu của mẫu chưa gửi được. Bấm **Đổi** để chọn lại.
 - Hiện *HIS đã đổi nhánh của vị trí này, chọn lại*: thư mục đó vừa chuyển sang nhánh kia. Bấm **Đổi** để chọn lại, nếu không phiếu vẫn ghi theo nhánh cũ.
 - Báo *"Chưa lấy được vị trí nội trú (…)"*: máy chủ chưa đọc được cây nội trú, gửi câu trong ngoặc cho phòng CNTT. Mẫu ở ngoại trú vẫn chọn và gửi như thường.
 
 Đổi nơi lưu chỉ áp dụng cho phiếu gửi sau đó. File đã lên HIS nằm nguyên chỗ cũ, trang **Đẩy lên HIS** vẫn ghi chỗ cũ đó.
+
+Khi loại tài liệu là mục trên cùng của cây bệnh án, file trên HIS có thể mang loại tài liệu tên khác, do phòng CNTT đặt. Tìm file trên HIS thì theo lượt tiếp nhận và vị trí.
 
 ---
 

@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    id: 208,
+    icon: '🗂️',
+    title: 'Nơi lưu trên HIS: nhóm hồ sơ lọc theo loại tài liệu',
+    items: [
+      'Mẫu phiếu → Nơi lưu trên HIS: chọn loại tài liệu nào thì ô Nhóm hồ sơ chỉ hiện các nhóm của loại đó, đúng như cây bệnh án trên HIS.',
+      'Loại không có vị trí cho mẫu phiếu đang chọn thì hiện mờ, không chọn nhầm được.',
+    ],
+  },
+  {
     id: 207,
     icon: '🗂️',
     title: 'Nơi lưu trên HIS: chọn nhóm hồ sơ trước, vị trí lọc theo nhóm',

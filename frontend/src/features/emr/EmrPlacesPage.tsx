@@ -33,7 +33,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { EmrTargetBanner } from './EmrTargetBanner'
-import { branchName, folderGroups, foldersOf, folderTree, groupOf, nodesIn, positionsIn } from './folderTree'
+import { branchName, folderGroups, foldersOf, folderTree, groupOf, groupsByType, nodesIn, positionsIn } from './folderTree'
 import { HisAccountLinkStatus } from './HisAccountLinkStatus'
 
 interface PlaceValues {
@@ -52,7 +52,7 @@ const onlyOne = <T,>(items: T[]): T | undefined => (items.length === 1 ? items[0
 const misplaced = (row: EmrTemplatePlace) => row.place !== null && !allows(row, row.place.folderInpatient)
 
 /**
- * Quyết định 196, 201, 205, 207: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy
+ * Quyết định 196, 201, 205, 207, 208: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy
  * loại tài liệu và cây bệnh án (nhánh ngoại trú, nhánh nội trú), rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
  */
 export function EmrPlacesPage() {
@@ -316,9 +316,13 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
   const { message } = App.useApp()
   const folders = catalog.folders.filter((folder) => allows(row, folder.inpatient))
   const { roots, nodes } = folderTree(folders)
-  const groups = folderGroups(roots)
+  const byType = groupsByType(roots, catalog.documentTypes.map((d) => d.id))
+  const treeGroups = folderGroups(roots)
+  const hasGroups = byType !== undefined || treeGroups.length > 0
+  /** Nhóm hồ sơ để chọn khi đã chọn loại tài liệu này. */
+  const groupsIn = (typeId: string | undefined) => (byType ? (byType.get(typeId ?? '') ?? []) : treeGroups)
   const tree = row.inpatient === null ? 'cây bệnh án' : `cây bệnh án ${branchName(row.inpatient).toLowerCase()}`
-  const choicesIn = (groupId: string | undefined) => (groups.length === 0 ? roots : groupId ? foldersOf(nodes.get(groupId)!) : [])
+  const choicesIn = (groupId: string | undefined) => (!hasGroups ? roots : groupId ? foldersOf(nodes.get(groupId)!) : [])
   /** Vị trí đang chọn nếu nằm trong nhóm này, không thì vị trí duy nhất của nhóm; còn lại để trống cho người dùng chọn. */
   const folderIn = (groupId: string | undefined, current: string | undefined) => {
     const choices = nodesIn(choicesIn(groupId))
@@ -326,11 +330,15 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
   }
   // Nơi đã chọn từ trước, nếu HIS còn; HIS chỉ có một loại tài liệu, một nhóm thì điền sẵn.
   const savedFolder = row.place?.folderId
-  const firstType = catalog.documentTypes.find((d) => d.id === row.place?.documentTypeId) ?? onlyOne(catalog.documentTypes)
-  const firstGroup = ((savedFolder && groupOf(roots, savedFolder)) || onlyOne(groups))?.id
-  const groupId = Form.useWatch('groupId', form) ?? firstGroup
-  const folderId = Form.useWatch('folderId', form)
-  const needsGroup = groups.length > 0 && !groupId
+  const types = catalog.documentTypes.filter((d) => !byType || byType.has(d.id))
+  const firstType = (types.find((d) => d.id === row.place?.documentTypeId) ?? onlyOne(types))?.id
+  const savedGroup = savedFolder && (byType ? groupsIn(firstType).find((group) => groupOf([group], savedFolder)) : groupOf(roots, savedFolder))
+  const firstGroup = (savedGroup || onlyOne(groupsIn(firstType)))?.id
+  const initialValues = { documentTypeId: firstType, groupId: firstGroup, folderId: folderIn(firstGroup, savedFolder) }
+  const { documentTypeId, groupId, folderId } = { ...initialValues, ...Form.useWatch((values: Partial<PlaceValues>) => values, form) }
+  const groups = groupsIn(documentTypeId)
+  const needsType = byType !== undefined && !documentTypeId
+  const needsGroup = hasGroups && !groupId
   // Lỗi đứng yên trong hộp cho tới lần lưu sau: câu báo có lý do để đọc hoặc chép gửi phòng CNTT.
   const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
@@ -380,25 +388,37 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
         form={form}
         layout="vertical"
         onFinish={(values) => save.mutate(values)}
-        initialValues={{ documentTypeId: firstType?.id, groupId: firstGroup, folderId: folderIn(firstGroup, savedFolder) }}
+        initialValues={initialValues}
       >
         <Form.Item label="Loại tài liệu" name="documentTypeId" rules={[{ required: true, message: 'Vui lòng chọn loại tài liệu.' }]}>
           <Select
             showSearch
             optionFilterProp="label"
             placeholder="Chọn loại tài liệu"
-            options={catalog.documentTypes.map((d) => ({ value: d.id, label: `${d.code} – ${d.name}` }))}
+            options={catalog.documentTypes.map((d) => {
+              const label = `${d.code} – ${d.name}`
+              return types.includes(d) ? { value: d.id, label } : { value: d.id, label: `${label} (không có vị trí cho mẫu này)`, disabled: true }
+            })}
+            onChange={(id: string) => {
+              if (byType) {
+                // Nhóm và vị trí đang chọn nằm trong loại trước.
+                const group = onlyOne(groupsIn(id))?.id
+                form.setFieldsValue({ groupId: group, folderId: folderIn(group, undefined) })
+              }
+            }}
           />
         </Form.Item>
-        {groups.length > 0 && (
+        {hasGroups && (
           <Form.Item label="Nhóm hồ sơ" name="groupId" rules={[{ required: true, message: 'Vui lòng chọn nhóm hồ sơ.' }]}>
             <TreeSelect
               showSearch={{ treeNodeFilterProp: 'title' }}
               treeDefaultExpandedKeys={nodesIn(groups).map((group) => group.id)}
-              treeLine
+              treeLine={!byType}
               fieldNames={{ value: 'id' }}
-              placeholder="Chọn nhóm hồ sơ"
-              treeData={groups}
+              placeholder={needsType ? 'Chọn loại tài liệu trước' : 'Chọn nhóm hồ sơ'}
+              disabled={needsType}
+              // Nhóm của một loại chỉ là các thư mục ngay dưới loại đó; cấp sâu hơn nằm ở ô vị trí.
+              treeData={byType ? groups.map((group) => ({ ...group, children: [] })) : groups}
               onChange={(id: string) => form.setFieldValue('folderId', folderIn(id, form.getFieldValue('folderId')))}
             />
           </Form.Item>

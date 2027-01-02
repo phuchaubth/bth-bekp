@@ -34,7 +34,10 @@ public sealed class EmrSendOptions
     /// </summary>
     public string? ConnectionString { get; set; }
 
-    /// <summary>Câu SELECT danh mục loại tài liệu bệnh án. Tên cột kết quả: <c>Id</c>, <c>Code</c>, <c>Name</c>.</summary>
+    /// <summary>
+    /// Câu SELECT danh mục loại tài liệu bệnh án. Tên cột kết quả: <c>Id</c>, <c>Code</c>, <c>Name</c>. Trả các thư mục gốc của cây bệnh án thì
+    /// nhóm hồ sơ lọc theo loại đã chọn (quyết định 208); khi đó <see cref="RecordQuery"/>, <see cref="InsertCommand"/> tự lấy loại thật của HIS.
+    /// </summary>
     public string? DocumentTypeQuery { get; set; }
 
     /// <summary>

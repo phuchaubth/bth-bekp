@@ -8,6 +8,8 @@ export interface FolderNode {
   /** Đường từ gốc cây tới vị trí này, ví dụ "Ngoại trú › Hồ sơ khám › Phiếu khám"; TreeSelect đọc thành tiếng khi đi bằng phím mũi tên. */
   value: string
   children: FolderNode[]
+  /** Thư mục cha do HIS ghi; ở gốc cây thì thư mục đó không có trong danh sách. */
+  parentId?: string | null
   /** `false` ở hai nhánh Ngoại trú, Nội trú: chỉ để chia cây, không lưu phiếu vào đó được. */
   selectable?: boolean
 }
@@ -52,6 +54,21 @@ export function folderGroups(roots: FolderNode[]): FolderNode[] {
   return nodesIn(roots).some((node) => isGroup(node) && node.selectable !== false) ? atRoot(roots) : []
 }
 
+/**
+ * Nhóm hồ sơ của từng loại tài liệu khi loại tài liệu là mục trên cùng của cây bệnh án (quyết định 208): thư mục nào ở gốc cây cũng có thư
+ * mục cha là một loại. Loại tài liệu là danh mục riêng của HIS, không nằm trên cây, thì trả `undefined`: loại nào cũng chọn được mọi nhóm.
+ */
+export function groupsByType(roots: FolderNode[], typeIds: string[]): Map<string, FolderNode[]> | undefined {
+  const byType = new Map<string, FolderNode[]>()
+  for (const group of roots.flatMap((root) => (root.selectable === false ? root.children : [root]))) {
+    if (!group.parentId || !typeIds.includes(group.parentId)) {
+      return undefined
+    }
+    byType.set(group.parentId, [...(byType.get(group.parentId) ?? []), group])
+  }
+  return byType.size > 0 ? byType : undefined
+}
+
 /** Các vị trí để chọn trong một nhóm hồ sơ. */
 export const foldersOf = (group: FolderNode): FolderNode[] => (isGroup(group) ? group.children : [group])
 
@@ -64,9 +81,9 @@ export const groupOf = (roots: FolderNode[], id: string): FolderNode | undefined
 
 function branchRoots(folders: EmrFolder[], nodes: Map<string, FolderNode>): FolderNode[] {
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
-  for (const { id, name, groupName } of byId.values()) {
+  for (const { id, name, groupName, parentId } of byId.values()) {
     const title = groupName ? `${name} (${groupName})` : name
-    nodes.set(id, { id, title, value: title, children: [] })
+    nodes.set(id, { id, title, value: title, parentId, children: [] })
   }
   const roots: FolderNode[] = []
   for (const folder of byId.values()) {

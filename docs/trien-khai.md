@@ -2263,7 +2263,7 @@ Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` v
 
 HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
 
-### 5.87. Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 205, 206, 207)
+### 5.87. Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 205, 206, 207, 208)
 
 Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Quyết định 206 thêm migration `AddEmrAutomaticSending` (năm cột ở `EmrSubmissions`; chỉ mục để tìm phiếu tới lượt gửi và để đối chiếu, trong đó hai chỉ mục đang có được tạo lại). Quyết định 207 thêm migration `AddEmrSubmissionFolder` (một cột ở `EmrSubmissions` ghi ID vị trí đã gửi, phiếu gửi trước đó để trống). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS. Máy đang bật gửi tay thì vẫn gửi tay như cũ, phần **tự gửi** (phần D) tắt.
 
@@ -2332,6 +2332,23 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    Máy đã đặt `EmrSend__AttachedQuery` chỉ lọc theo `@AttachmentId` thì vẫn chạy; nên đổi sang câu trên khi cột đó không có chỉ mục. Gói trước 330 chưa có `@EncounterNo` ở câu này: cài gói mới rồi mới đổi câu.
 
    **Nhóm hồ sơ (quyết định 207, từ gói 332).** Người chọn nơi lưu chọn nhóm hồ sơ trước, ô vị trí chỉ hiện các mục bên dưới nhóm đó. Nhóm là thư mục có thư mục con trong kết quả của `FolderQuery`, không phải khai báo gì thêm: câu phải trả cột `ParentId` và trả cả thư mục cha, kể cả thư mục gốc. Thư mục gốc có thư mục con chỉ làm nhóm, đứng một mình thì tự là một nhóm; thư mục cấp giữa vừa là nhóm vừa chọn làm vị trí được, nên HIS không cho đính kèm vào thư mục nào thì dặn người chọn. Câu đặt từ trước vẫn chạy. Câu không trả thư mục cha nào thì không có ô nhóm, vị trí hiện thành một danh sách. Câu có trả thư mục cha mà thiếu thư mục gốc thì thư mục cha trên cùng chỉ còn là nhóm, mẫu đang lưu ở đó hiện *Chỉ là nhóm hồ sơ, chọn vị trí bên trong*: đổi sang câu mẫu rồi chọn lại.
+
+   **Loại tài liệu là mục trên cùng của cây (quyết định 208, từ gói 334).** Muốn ba ô nối nhau (nhóm hồ sơ nằm ngay dưới loại tài liệu, vị trí nằm dưới nhóm) thì `DocumentTypeQuery` trả các thư mục gốc của cây, còn `FolderQuery`, `InpatientFolderQuery` trả mọi thư mục bên dưới và **bỏ thư mục gốc**, cột `ParentId` vẫn giữ ID thư mục gốc. Phần mềm tự nhận ra khi mọi thư mục ở gốc cây đều có `ParentId` là ID của một loại; còn một thư mục không thuộc loại nào thì nhóm hồ sơ hiện như đoạn trên, không lọc theo loại. Khi đó `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName`, `@ParentKey` mang thư mục gốc chứ không phải loại tài liệu của HIS, nên câu đếm file trùng và câu ghi phải tự lấy loại thật:
+
+   ```sql
+   -- DocumentTypeQuery
+   SELECT m.Id, m.Nhom AS Code, m.Ten AS Name FROM dbo.BANG_THU_MUC AS m WHERE m.ThuMucChaId IS NULL ORDER BY m.ThuTu
+   -- FolderQuery: như câu mẫu ở trên, chỉ khác dòng cuối
+   SELECT Id, Ten AS Name, Nhom AS GroupName, ThuMucChaId AS ParentId FROM cay WHERE ThuMucChaId IS NOT NULL ORDER BY ThuTu
+   -- RecordQuery: đếm theo loại thật của HIS thay cho @DocumentTypeId
+   … AND d.LoaiTaiLieuId = (SELECT l.Id FROM dbo.BANG_LOAI_TAI_LIEU AS l WHERE l.Ma = N'<mã loại của HIS>') AND d.ThuMucId = @FolderId …
+   -- InsertCommand
+   INSERT INTO dbo.BANG_DINH_KEM (MaDoiChieu, LoaiTaiLieuId, ThuMucId, NguoiBenhId, TiepNhanId, TenTep, DuongDan, NguoiTao, ThoiDiemGhi)
+   SELECT @AttachmentId, l.Id, @FolderId, @PatientId, @EncounterId, @FileName, @FilePath, @EmployeeId, GETDATE()
+   FROM dbo.BANG_LOAI_TAI_LIEU AS l WHERE l.Ma = N'<mã loại của HIS>'
+   ```
+
+   Ba câu nội trú (bước 5) viết theo cùng cách. Đổi `RecordQuery`, `InsertCommand` trước rồi mới đổi hai câu lấy danh mục, khởi động lại pool một lần sau cùng, rồi chọn lại nơi lưu của từng mẫu. Bảng nơi lưu và trang *Đẩy lên HIS* ghi tên thư mục gốc, không phải loại ghi vào HIS. Sau này đặt lại câu ghi cũ thì phải đặt lại cả hai câu lấy danh mục và chọn lại từng mẫu, nếu không HIS nhận ID thư mục gốc ở cột loại tài liệu.
 
    **Nhiều mẫu chung một loại tài liệu:** từ gói 332 phần mềm đếm file trùng theo loại tài liệu **và** vị trí, nên `RecordQuery` và `InpatientRecordQuery` (bước 5) có thêm điều kiện `@FolderId` như câu mẫu. Gói trước 332 chưa có `@FolderId`: cài gói mới rồi mới đổi câu, và đổi ngay sau khi cài. Câu cũ chỉ đếm theo loại vẫn chạy, nhưng hai mẫu chung loại mà khác vị trí thì phiếu gửi sau của cùng lượt luôn bị hỏi lại, không tự gửi, và câu báo ghi tên vị trí dù vị trí đó chưa có file. Phiếu gửi từ gói trước 332 chưa ghi vị trí nên phần mềm không nhận ra là file của mình: gửi thêm vào đúng vị trí đó thì bị hỏi lại.
 
@@ -2424,11 +2441,11 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 **C. Bật và thử:**
 
-1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201, 207): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu, nhóm hồ sơ và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
+1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201, 207, 208): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu, nhóm hồ sơ và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
 2. **Quản trị → Vai trò**: cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho vai trò được gửi. Mặc định chỉ Quản trị hệ thống có. Người gửi chỉ thấy phiếu mình xem được.
 3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
 4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
-5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận (giấy cam kết nhập viện: đúng bệnh án nội trú), đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
+5. Trên HIS thử nghiệm: file nằm đúng lượt tiếp nhận (giấy cam kết nhập viện: đúng bệnh án nội trú), đúng loại tài liệu, đúng thư mục, mở được, người tạo là người gửi, mỗi phiếu chỉ một file. Đạt 20 phiếu thử mới xem xét bước tiếp theo.
 
 **D. Tự gửi (quyết định 206).** Làm sau khi gửi tay ở phần C đã đạt. Mặc định tắt. Phiếu ngoại trú ký xong đủ số phút chờ thì phần mềm tự gửi, đứng tên người ký hoàn tất phiếu. Phiếu nằm trong bệnh án nội trú vẫn phải có người bấm gửi.
 
