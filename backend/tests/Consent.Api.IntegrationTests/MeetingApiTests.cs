@@ -10,8 +10,8 @@ namespace Consent.Api.IntegrationTests;
 /// <summary>
 /// Phòng họp (quyết định 85) qua API với SQL Server thật: Phòng HCQT quản lý phòng họp, nhóm mời và duyệt đặt phòng; nhân viên tạo cuộc
 /// họp, mời theo người, khoa/phòng, nhóm, vai trò; phòng trùng giờ bị chặn; trả lời, cử người thay (chủ trì duyệt); họp kín chỉ hiện "Họp
-/// kín" với người ngoài; họp định kỳ; họp mở đăng ký có giới hạn chỗ. Dữ liệu giả lập; giờ họp đặt ở năm sau để test không phụ thuộc ngày
-/// chạy.
+/// kín" với người ngoài; họp định kỳ; họp mở đăng ký có giới hạn chỗ. Dữ liệu giả lập; giờ họp đặt ở lần tới của tháng ghi trong test để
+/// không phụ thuộc ngày chạy.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
@@ -19,7 +19,7 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
     private const string TemporaryPassword = "Mat-Khau-Tam-2026";
     private const string NewPassword = "PhongHop@DaDoi2026";
 
-    private static readonly int Year = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).Year + 1;
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
 
     private readonly DatabaseApiFactory _factory = new(sql);
     private HttpClient _client = null!;
@@ -36,11 +36,17 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
-    /// <summary>Giờ Việt Nam (UTC+7) của ngày trong năm sau.</summary>
-    private static string At(int month, int day, int hour, int minute = 0) =>
-        new DateTimeOffset(Year, month, day, hour, minute, 0, TimeSpan.FromHours(7)).ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// Năm của lần tới tháng này (tháng đang chạy thì là năm sau): dù test chạy ngày nào, ngày họp vẫn ở phía trước và không quá 400 ngày,
+    /// khoảng mà phần mềm đếm lời mời và liệt kê họp mở.
+    /// </summary>
+    private static int YearOf(int month) => month > Today.Month ? Today.Year : Today.Year + 1;
 
-    private static string Date(int month, int day) => new DateOnly(Year, month, day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    /// <summary>Giờ Việt Nam (UTC+7) của ngày trong lần tới tháng đó.</summary>
+    private static string At(int month, int day, int hour, int minute = 0) =>
+        new DateTimeOffset(YearOf(month), month, day, hour, minute, 0, TimeSpan.FromHours(7)).ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    private static string Date(int month, int day) => new DateOnly(YearOf(month), month, day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string[] PermissionsOf(JsonElement roles, string code) =>
     [
@@ -167,7 +173,7 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.BadRequest, busy);
         Assert.Equal(
-            $"Phòng Phòng họp tầng 3 (giả lập) đã có cuộc họp: 09:00–10:00 ngày 02/03/{Year} (Giao ban khoa Nội (giả lập)).",
+            $"Phòng Phòng họp tầng 3 (giả lập) đã có cuộc họp: 09:00–10:00 ngày 02/03/{YearOf(3)} (Giao ban khoa Nội (giả lập)).",
             busyBody.GetProperty("errors").GetProperty("roomId")[0].GetString());
         var next = await OkAsync(HttpMethod.Post, "/api/v1/meetings", doctor, new
         {
@@ -320,7 +326,7 @@ public sealed class MeetingApiTests(SqlServerFixture sql) : IAsyncLifetime
             chairUserId = doctorId, secretaryUserId = doctorId,
         });
         Assert.Equal(HttpStatusCode.BadRequest, clash);
-        Assert.Contains($"07:30–08:30 ngày 19/04/{Year}", clashBody.GetProperty("errors").GetProperty("roomId")[0].GetString(), StringComparison.Ordinal);
+        Assert.Contains($"07:30–08:30 ngày 19/04/{YearOf(4)}", clashBody.GetProperty("errors").GetProperty("roomId")[0].GetString(), StringComparison.Ordinal);
 
         // Hủy từ buổi thứ ba trở đi.
         var mine = await OkAsync(HttpMethod.Get, $"/api/v1/meetings/mine?from={Date(4, 1)}&to={Date(4, 30)}", head);

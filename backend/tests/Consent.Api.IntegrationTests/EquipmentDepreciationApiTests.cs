@@ -115,7 +115,7 @@ public sealed class EquipmentDepreciationApiTests(SqlServerFixture sql) : IAsync
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Post, $"{Base}/depreciation/years/{year}/compute", finance)).Status);
         Assert.True((await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/depreciation/regulations", finance)).Body[0].GetProperty("locked").GetBoolean());
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Put, $"{Base}/depreciation/regulations/{regulationId}/mappings", finance, new { items = Array.Empty<object>() })).Status);
-        var change = new { changedOn = Text($"{year}-06-01"), reason = "AddPart", amount = 2_000_000m, documentNumber = "BB-01 (giả lập)" };
+        var change = new { changedOn = Text($"{year}-01-01"), reason = "AddPart", amount = 2_000_000m, documentNumber = "BB-01 (giả lập)" };
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Post, $"{Base}/assets/{pc1}/cost-changes", finance, change)).Status);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _client.SendJsonAsync(HttpMethod.Put, $"{Base}/assets/{pc1}/depreciation", finance, new { kind = "Auto", cost = 20_000_000m })).Status);
         var (_, asset) = await _client.SendJsonAsync(HttpMethod.Get, $"{Base}/assets/{pc1}", it);
