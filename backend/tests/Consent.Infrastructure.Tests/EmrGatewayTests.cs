@@ -572,7 +572,7 @@ public sealed class EmrGatewayTests
         var gateway = Create(server);
         var reason = EmrGateway.SqlReason(number, severity);
 
-        var record = await gateway.FindRecordAsync("TN-0001", "BN000125", "1", inpatient: false, CancellationToken.None);
+        var record = await gateway.FindRecordAsync("TN-0001", "BN000125", "1", "10", inpatient: false, CancellationToken.None);
         var check = await gateway.IsAttachedAsync("ma-1", "TN-0001", CancellationToken.None);
         var (write, steps) = await AttachAsync(answers);
 
@@ -661,7 +661,7 @@ public sealed class EmrGatewayTests
         async Task<EmrRecordResult> FindAsync(string columns, string row)
         {
             using var server = new FakeSqlServer(new() { ["SELECT"] = FakeSqlServer.Rows(columns, row) });
-            return await Create(server).FindRecordAsync("TN-0001", "BN000125", "1", inpatient: false, CancellationToken.None);
+            return await Create(server).FindRecordAsync("TN-0001", "BN000125", "1", "10", inpatient: false, CancellationToken.None);
         }
 
         Assert.Equal(new EmrRecordResult(EmrRecordStatus.Found, "101", "201", 2), await FindAsync("PatientId EncounterId ExistingDocuments", "101 201 2"));
@@ -737,7 +737,10 @@ public sealed class EmrGatewayTests
         var catalog = await gateway.GetCatalogAsync(CancellationToken.None);
         Assert.True(catalog.DocumentTypes.Count > 0);
         Assert.Equal(
-            [("10", null, false), ("11", "10", false), ("12", "10", false), ("20", null, true), ("21", "20", true)],
+            [
+                ("10", null, false), ("15", "10", false), ("11", "15", false), ("13", "15", false), ("14", "15", false), ("16", "10", false),
+                ("12", "16", false), ("20", null, true), ("21", "20", true),
+            ],
             catalog.Folders.Select(f => (f.Id, f.ParentId, f.Inpatient)));
         Assert.Equal(HisLoginStatus.Rejected, (await gateway.LoginAsync("ai-do", SimulatedEmrGateway.WrongPassword, CancellationToken.None)).Status);
         Assert.Equal("GIALAP", (await gateway.LoginAsync("ai-do", "gi-cung-duoc", CancellationToken.None)).EmployeeId);
@@ -752,7 +755,7 @@ public sealed class EmrGatewayTests
     {
         var gateway = new SimulatedEmrGateway();
         Task<EmrRecordResult> Find(string encounterNo, bool inpatient) =>
-            gateway.FindRecordAsync(encounterNo, "BN000125", "1", inpatient, CancellationToken.None);
+            gateway.FindRecordAsync(encounterNo, "BN000125", "1", "10", inpatient, CancellationToken.None);
 
         Assert.Null(gateway.InpatientProblem);
         Assert.Null((await Find("TN-0001", inpatient: false)).InpatientId);

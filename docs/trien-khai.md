@@ -2263,9 +2263,9 @@ Có migration `AddNurseAssessmentAlerts` (thêm bảng `NurseAssessmentAlerts` v
 
 HIS chỉ trả ngày tiếp nhận hoặc ngày khám (00:00) thì phần mềm không xét số phút và thứ tự theo giờ đó.
 
-### 5.87. Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 205, 206)
+### 5.87. Đẩy PDF phiếu đã ký lên HIS (quyết định 196, 205, 206, 207)
 
-Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Quyết định 206 thêm migration `AddEmrAutomaticSending` (năm cột ở `EmrSubmissions`; chỉ mục để tìm phiếu tới lượt gửi và để đối chiếu, trong đó hai chỉ mục đang có được tạo lại). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS. Máy đang bật gửi tay thì vẫn gửi tay như cũ, phần **tự gửi** (phần D) tắt.
+Có migration `AddEmrFiling` (thêm ba bảng `EmrFilingPlaces`, `HisAccountLinks`, `EmrSubmissions`; dữ liệu cũ giữ nguyên). Quyết định 205 thêm migration `AddEmrInpatientFolders` (một cột ở `EmrFilingPlaces`, nơi lưu đã chọn từ trước tính là ngoại trú; ba cột ở `EmrSubmissions` ghi chỗ đã gửi, phiếu gửi trước đó để trống). Quyết định 206 thêm migration `AddEmrAutomaticSending` (năm cột ở `EmrSubmissions`; chỉ mục để tìm phiếu tới lượt gửi và để đối chiếu, trong đó hai chỉ mục đang có được tạo lại). Quyết định 207 thêm migration `AddEmrSubmissionFolder` (một cột ở `EmrSubmissions` ghi ID vị trí đã gửi, phiếu gửi trước đó để trống). Cài gói như thường lệ (mục 5.10). Cài xong chức năng **tắt**: không có trang *Đẩy lên HIS*, không có gì gửi sang HIS. Máy đang bật gửi tay thì vẫn gửi tay như cũ, phần **tự gửi** (phần D) tắt.
 
 **Hai lớp bảo vệ bệnh án thật:** `EmrSend__Target` phải ghi rõ nối tới HIS nào, và `ConsentApi` không khởi động nếu giá trị đó không khớp môi trường.
 
@@ -2308,11 +2308,17 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    ```sql
    -- DocumentTypeQuery
    SELECT l.Id, l.Ma AS Code, l.Ten AS Name FROM dbo.BANG_LOAI_TAI_LIEU AS l ORDER BY l.Ten
-   -- FolderQuery: chỉ các thư mục ngoại trú đính kèm được; ParentId (nên có) là ID thư mục cha, để trang chọn nơi lưu hiện thành cây
-   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName, m.ThuMucChaId AS ParentId FROM dbo.BANG_THU_MUC AS m WHERE m.NgoaiTru = 1 ORDER BY m.ThuTu
+   -- FolderQuery: cây ngoại trú từ thư mục gốc trở xuống; ParentId (nên có) là ID thư mục cha, để có ô Nhóm hồ sơ
+   WITH cay AS (
+     SELECT m.Id, m.Ten, m.Nhom, m.ThuMucChaId, m.ThuTu FROM dbo.BANG_THU_MUC AS m WHERE m.Ma = N'<mã thư mục gốc ngoại trú>'
+     UNION ALL
+     SELECT c.Id, c.Ten, c.Nhom, c.ThuMucChaId, c.ThuTu FROM cay JOIN dbo.BANG_THU_MUC AS c ON c.ThuMucChaId = cay.Id AND c.Id <> cay.Id)
+   SELECT Id, Ten AS Name, Nhom AS GroupName, ThuMucChaId AS ParentId FROM cay ORDER BY ThuTu
    -- RecordQuery: phải ra đúng một lượt; ExistingDocuments (nên có; muốn tự gửi thì phải có) để phần mềm hỏi lại khi lượt đã có file cùng loại
+   -- ở đúng vị trí đó
    SELECT n.Id AS PatientId, t.Id AS EncounterId,
-          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
+          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d
+           WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId AND d.ThuMucId = @FolderId) AS ExistingDocuments
    FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
    WHERE t.MaLuot = @EncounterNo AND n.MaNguoiBenh = @PatientCode
    -- AttachedQuery: @EncounterNo (nên có, từ gói 330) để chỉ xem file của lượt này, không cần chỉ mục theo cột ghi @AttachmentId
@@ -2325,7 +2331,11 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
    Máy đã đặt `EmrSend__AttachedQuery` chỉ lọc theo `@AttachmentId` thì vẫn chạy; nên đổi sang câu trên khi cột đó không có chỉ mục. Gói trước 330 chưa có `@EncounterNo` ở câu này: cài gói mới rồi mới đổi câu.
 
-   Máy đã đặt `EmrSend__FolderQuery` trước quyết định 201: câu cũ vẫn chạy nhưng cây chỉ có một cấp; thêm cột `ParentId` rồi khởi động lại pool. Thư mục cha không có trong kết quả thì thư mục con đứng ở gốc, không phải lỗi: đừng bỏ điều kiện lọc để lấy thư mục cha.
+   **Nhóm hồ sơ (quyết định 207, từ gói 332).** Người chọn nơi lưu chọn nhóm hồ sơ trước, ô vị trí chỉ hiện các mục bên dưới nhóm đó. Nhóm là thư mục có thư mục con trong kết quả của `FolderQuery`, không phải khai báo gì thêm: câu phải trả cột `ParentId` và trả cả thư mục cha, kể cả thư mục gốc. Thư mục gốc có thư mục con chỉ làm nhóm, đứng một mình thì tự là một nhóm; thư mục cấp giữa vừa là nhóm vừa chọn làm vị trí được, nên HIS không cho đính kèm vào thư mục nào thì dặn người chọn. Câu đặt từ trước vẫn chạy. Câu không trả thư mục cha nào thì không có ô nhóm, vị trí hiện thành một danh sách. Câu có trả thư mục cha mà thiếu thư mục gốc thì thư mục cha trên cùng chỉ còn là nhóm, mẫu đang lưu ở đó hiện *Chỉ là nhóm hồ sơ, chọn vị trí bên trong*: đổi sang câu mẫu rồi chọn lại.
+
+   **Nhiều mẫu chung một loại tài liệu:** từ gói 332 phần mềm đếm file trùng theo loại tài liệu **và** vị trí, nên `RecordQuery` và `InpatientRecordQuery` (bước 5) có thêm điều kiện `@FolderId` như câu mẫu. Gói trước 332 chưa có `@FolderId`: cài gói mới rồi mới đổi câu, và đổi ngay sau khi cài. Câu cũ chỉ đếm theo loại vẫn chạy, nhưng hai mẫu chung loại mà khác vị trí thì phiếu gửi sau của cùng lượt luôn bị hỏi lại, không tự gửi, và câu báo ghi tên vị trí dù vị trí đó chưa có file. Phiếu gửi từ gói trước 332 chưa ghi vị trí nên phần mềm không nhận ra là file của mình: gửi thêm vào đúng vị trí đó thì bị hỏi lại.
+
+   Đổi câu lấy loại tài liệu hoặc câu lấy cây khi đã có mẫu chọn nơi lưu: mở trang *Nơi lưu trên HIS*, bấm **Đổi** ở từng mẫu để chọn lại. Chưa chọn lại thì phiếu của mẫu đó vẫn lên HIS theo loại tài liệu và vị trí cũ.
 
    Tham số của câu ghi, tất cả là chuỗi:
 
@@ -2333,14 +2343,14 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    |---|---|
    | `@AttachmentId` | Mã đối chiếu phần mềm sinh cho mỗi bản ký (UUID). **Phải ghi vào một cột** để `AttachedQuery` tìm lại |
    | `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName` | Loại tài liệu đã chọn cho mẫu phiếu |
-   | `@FolderId`, `@FolderGroupName` | Thư mục đã chọn và nhóm của thư mục (có thể trống) |
+   | `@FolderId`, `@FolderGroupName` | ID và cột `GroupName` của chính thư mục đã chọn (không phải ô Nhóm hồ sơ); `GroupName` có thể trống |
    | `@PatientId`, `@EncounterId` | Kết quả của `RecordQuery`; giấy nội trú thì của `InpatientRecordQuery` (bước 5) |
    | `@InpatientId` | ID bệnh án nội trú; phiếu ngoại trú thì luôn là `0`, kể cả khi lượt đó đã có bệnh án nội trú |
    | `@EncounterNo`, `@PatientCode` | Số tiếp nhận, mã y tế của phiếu. `AttachedQuery` chỉ có `@AttachmentId` và `@EncounterNo` (số tiếp nhận lúc ghi bản đó) |
    | `@FileName`, `@FileTitle`, `@FileType` | Tên tệp có đuôi, tên không có đuôi, `.pdf` |
    | `@FilePath` | Đường dẫn dịch vụ lưu tệp của HIS trả về |
    | `@EmployeeId` | Mã nhân viên HIS của người gửi |
-   | `@ParentKey` | Số tiếp nhận (giấy nội trú: số bệnh án) + ID thư mục + nhóm + mã loại tài liệu |
+   | `@ParentKey` | Số tiếp nhận (giấy nội trú: số bệnh án) + ID thư mục + `GroupName` của thư mục + mã loại tài liệu |
    | `@FormNo`, `@TemplateName` | Số phiếu, tên mẫu phiếu |
 
 3. **Hai địa chỉ dịch vụ của HIS thử nghiệm**, chép nguyên (kể cả dấu `/` ở cuối). Tài liệu của HIS không ghi địa chỉ thuộc hệ thống thử nghiệm hay đang chạy thì hỏi đơn vị HIS trước khi đặt; UAT không dùng địa chỉ của HIS đang chạy:
@@ -2348,7 +2358,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    - Lưu tệp: phần mềm gửi `POST` `multipart/form-data`, trường `file`, như curl hay Postman. HIS trả đường dẫn tệp dạng văn bản, có hay không có dấu nháy kép đều được.
 
    Địa chỉ phải là `https://`. Dịch vụ trong mạng nội bộ chỉ có `http://` thì đặt thêm `EmrSend__AllowInsecureHttp` = `true`, thiếu là `ConsentApi` không khởi động. Khi đó mật khẩu HIS và PDF đi không mã hóa giữa hai máy chủ: chỉ chấp nhận trên mạng nội bộ tin cậy, nên đề nghị đơn vị HIS mở `https://` trước khi dùng ở PROD.
-4. **Đặt biến** cho pool `ConsentApi` rồi khởi động lại pool. Mật khẩu nhập ẩn, không ghi ra màn hình. Câu SQL có dấu nháy đơn (ví dụ `N'…'` trong câu ghi) thì gõ mỗi dấu thành hai dấu `''` liền nhau, hoặc dùng here-string như mục 5.5 bước 4; để nguyên là biến bị cắt ngang:
+4. **Đặt biến** cho pool `ConsentApi` rồi khởi động lại pool. Mật khẩu nhập ẩn, không ghi ra màn hình. Câu SQL có dấu nháy đơn (ví dụ `N'…'` trong câu lấy cây) thì gõ mỗi dấu thành hai dấu `''` liền nhau, hoặc dùng here-string như mục 5.5 bước 4; để nguyên là biến bị cắt ngang:
 
    ```powershell
    $pw = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau emr_ghi' -AsSecureString)).Password
@@ -2375,11 +2385,16 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    ```sql
    -- Tên bảng, cột là ví dụ. Quyền đọc theo cột: chỉ ba cột cần dùng
    GRANT SELECT ON dbo.BANG_NOI_TRU (Id, SoNoiTru, TiepNhanId) TO emr_ghi;
-   -- InpatientFolderQuery: chỉ các thư mục nội trú đính kèm được
-   SELECT m.Id, m.Ten AS Name, m.Nhom AS GroupName, m.ThuMucChaId AS ParentId FROM dbo.BANG_THU_MUC AS m WHERE m.NoiTru = 1 ORDER BY m.ThuTu
+   -- InpatientFolderQuery: như FolderQuery, thư mục gốc là gốc của cây nội trú
+   WITH cay AS (
+     SELECT m.Id, m.Ten, m.Nhom, m.ThuMucChaId, m.ThuTu FROM dbo.BANG_THU_MUC AS m WHERE m.Ma = N'<mã thư mục gốc nội trú>'
+     UNION ALL
+     SELECT c.Id, c.Ten, c.Nhom, c.ThuMucChaId, c.ThuTu FROM cay JOIN dbo.BANG_THU_MUC AS c ON c.ThuMucChaId = cay.Id AND c.Id <> cay.Id)
+   SELECT Id, Ten AS Name, Nhom AS GroupName, ThuMucChaId AS ParentId FROM cay ORDER BY ThuTu
    -- InpatientRecordQuery: như RecordQuery, thêm InpatientId, InpatientNo (ID và số bệnh án), trống hoặc 0 khi lượt chưa có bệnh án
    SELECT n.Id AS PatientId, t.Id AS EncounterId, b.Id AS InpatientId, b.SoNoiTru AS InpatientNo,
-          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId) AS ExistingDocuments
+          (SELECT COUNT(*) FROM dbo.BANG_DINH_KEM AS d
+           WHERE d.TiepNhanId = t.Id AND d.LoaiTaiLieuId = @DocumentTypeId AND d.ThuMucId = @FolderId) AS ExistingDocuments
    FROM dbo.BANG_TIEP_NHAN AS t JOIN dbo.BANG_NGUOI_BENH AS n ON n.Id = t.NguoiBenhId
    LEFT JOIN dbo.BANG_NOI_TRU AS b ON b.TiepNhanId = t.Id
    WHERE t.MaLuot = @EncounterNo AND n.MaNguoiBenh = @PatientCode
@@ -2396,7 +2411,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
      JOIN dbo.BANG_DINH_KEM AS d ON d.TiepNhanId = t2.Id WHERE t.MaLuot = @EncounterNo AND d.MaDoiChieu = @AttachmentId
      ```
 
-   - Nên có loại tài liệu riêng cho `40-BV2`. Phần mềm đếm file trùng theo lượt và loại tài liệu: dùng chung loại với phiếu đăng ký khám thì lần nào cũng hỏi lại.
+   - `40-BV2` dùng chung loại tài liệu với phiếu ngoại trú được khi `InpatientRecordQuery` đã có điều kiện `@FolderId`: file trùng đếm theo cả vị trí, mà vị trí của giấy này ở cây nội trú.
 
    ```powershell
    Set-PoolEnv ConsentApi 'EmrSend__InpatientFolderQuery' '<câu lấy cây nội trú>'
@@ -2409,7 +2424,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 **C. Bật và thử:**
 
-1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
+1. **Mẫu phiếu → Nơi lưu trên HIS** (quyết định 201, 207): xác thực với HIS, chờ lấy danh mục, rồi chọn loại tài liệu, nhóm hồ sơ và vị trí trên cây bệnh án cho từng mẫu. Cần quyền *Quản lý mẫu phiếu*, không cần quyền gửi.
 2. **Quản trị → Vai trò**: cấp quyền *Đẩy PDF phiếu đã ký lên HIS* cho vai trò được gửi. Mặc định chỉ Quản trị hệ thống có. Người gửi chỉ thấy phiếu mình xem được.
 3. **Quản trị → Cấu hình hệ thống**: bật **Cho đẩy PDF lên HIS**.
 4. Đăng nhập tài khoản đó, vào **Ngoại trú → Đẩy lên HIS**, liên kết tài khoản HIS, gửi vài phiếu của người bệnh thử.
@@ -2417,7 +2432,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
 **D. Tự gửi (quyết định 206).** Làm sau khi gửi tay ở phần C đã đạt. Mặc định tắt. Phiếu ngoại trú ký xong đủ số phút chờ thì phần mềm tự gửi, đứng tên người ký hoàn tất phiếu. Phiếu nằm trong bệnh án nội trú vẫn phải có người bấm gửi.
 
-1. `EmrSend__RecordQuery` phải trả cột `ExistingDocuments` (phần B bước 2): không ai xem trước khi gửi nên phần mềm phải biết lượt đó đã có file cùng loại chưa. Thiếu cột thì tự gửi dừng, báo *Câu tra lượt tiếp nhận trên máy chủ chưa trả cột ExistingDocuments nên phần mềm không tự gửi (gửi tay vẫn được).*
+1. `EmrSend__RecordQuery` phải trả cột `ExistingDocuments` (phần B bước 2): không ai xem trước khi gửi nên phần mềm phải biết lượt đó đã có file cùng loại ở vị trí đó chưa. Thiếu cột thì tự gửi dừng, báo *Câu tra lượt tiếp nhận trên máy chủ chưa trả cột ExistingDocuments nên phần mềm không tự gửi (gửi tay vẫn được).*
 2. Người ký hoàn tất phiếu (điều dưỡng, bác sĩ, tiếp đón) vào **Tài khoản của tôi**, phần **Tài khoản HIS**, liên kết một lần. Chưa liên kết thì phiếu ở trạng thái *Chờ liên kết*; người có quyền gửi vẫn gửi tay được.
 3. **Quản trị → Cấu hình hệ thống**, thẻ **Đẩy PDF phiếu đã ký lên HIS**, phần **Tự gửi phiếu ký xong**: bật **Tự gửi**, chọn ngày bắt đầu, số phút chờ (mặc định 15), **Người nhận báo lỗi**, bấm **Lưu**. Chỉ chọn được người có đủ quyền *Đẩy PDF phiếu đã ký lên HIS*, *Xem dữ liệu toàn viện*, *Xem phiếu* và quyền xem phiếu nhận định; người đó phải bật thông báo trên thiết bị, loại *Trình ký văn bản, việc sau họp* (mục 1.9 của hướng dẫn sử dụng); chưa bật thì tên trong danh sách có ghi chú.
 4. Chạy thử 3 đến 5 ngày. Mỗi ngày mở **Đẩy lên HIS → Đối chiếu theo ngày**, so số phiếu *Đã lên HIS* với số file trên HIS thử nghiệm. Giữa chừng dừng HIS thử nghiệm một lần: việc ký phiếu không ảnh hưởng, HIS chạy lại thì phiếu đang chờ tự lên, không phiếu nào có hai file.
@@ -2427,7 +2442,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 | Không có phiếu tới lượt | Không gọi HIS. Mỗi phút xem hàng chờ trong CSDL của phần mềm, mỗi lượt tối đa 50 phiếu |
 | Không gửi được phiếu nào vì HIS không trả lời, sai cấu hình hoặc HIS từ chối | Phần mềm chỉ thử tối đa hai phiếu rồi cả hàng nghỉ 5, 10, 20 rồi 30 phút mỗi lần, không thử liên tục. Có người gửi tay được, hoặc quản trị bấm **Lưu** ở phần D bước 3 thì thử lại ngay. Trang *Đẩy lên HIS* ghi lý do và lúc thử lại |
 | HIS từ chối một phiếu (kể cả dịch vụ lưu tệp không nhận tệp), phiếu khác vẫn gửi được | Phiếu đó thử lại sau 30 phút; ký quá 6 giờ thì mỗi 2 giờ, quá 24 giờ thì mỗi 6 giờ. Các phiếu khác vẫn gửi |
-| Lỗi phải có người xem: HIS không có lượt tiếp nhận, lượt đã có file cùng loại không phải do phần mềm gửi | Không tự gửi lại; phiếu ở mục *Lỗi* |
+| Lỗi phải có người xem: HIS không có lượt tiếp nhận, lượt đã có file cùng loại ở vị trí đó không phải do phần mềm gửi | Không tự gửi lại; phiếu ở mục *Lỗi* |
 | Phiếu ký trước khi bật, hoặc ký quá 30 ngày | Không tự gửi. Gửi tay được |
 | Phiếu đã lên HIS rồi bị thu hồi, mở lại hoặc ký lại | Bản cũ vào mục **Cần gỡ trên HIS** kèm mã đối chiếu (giá trị của `@AttachmentId`) để tìm đúng dòng đính kèm. Phần mềm không tự gỡ. Ký lại thì bản mới lên HIS như phiếu mới |
 
@@ -2448,7 +2463,7 @@ Hàng chờ nằm trong CSDL nên máy chủ khởi động lại không mất p
 | *tài khoản SQL đang bị khóa, bị tắt hoặc hết hạn mật khẩu, mã lỗi 18486* (hoặc 18470, 18487, 18488) | Mở khóa, bật lại tài khoản hoặc đặt mật khẩu mới trong SSMS |
 | *quá thời gian chờ, mã lỗi -2* | Câu truy vấn chạy quá lâu hoặc bảng đang bị khóa: chạy lại câu đó trong SSMS, xem `CAST` và chỉ mục ở bước 1, 2; cần thì tăng `EmrSend__TimeoutSeconds`, trên 30 giây thì tăng cả thời gian chờ của ARR. Câu nào cũng bị thì mới kiểm tra đường mạng |
 | *kết quả câu truy vấn thiếu cột …* | Câu chạy được nhưng thiếu tên cột phần mềm cần: đặt tên bằng `AS` như ví dụ ở bước 2 |
-| *câu lệnh SQL lỗi, mã lỗi …* | Chạy đúng câu đó trong SSMS trên HIS thử nghiệm để xem SQL Server báo gì; câu ghi thì bọc trong `BEGIN TRAN … ROLLBACK` |
+| *câu lệnh SQL lỗi, mã lỗi …* | Chạy đúng câu đó trong SSMS trên HIS thử nghiệm để xem SQL Server báo gì; câu ghi thì bọc trong `BEGIN TRAN … ROLLBACK`. Mã lỗi 137: câu dùng tham số mà gói đang cài chưa có, xem *Quay về bản trước* bên dưới |
 | *không kết nối được máy chủ SQL* | Kiểm tra địa chỉ, cổng, tường lửa. Mã lỗi `-2146893019`: chưa tin chứng chỉ của SQL Server, xem `TrustServerCertificate` trong chuỗi kết nối |
 | *không kết nối được*, *không tìm thấy tên máy chủ*, *quá thời gian chờ* (không có mã lỗi) | Kiểm tra địa chỉ, cổng, tường lửa từ máy chủ phần mềm tới dịch vụ HIS |
 | *không thiết lập được kết nối HTTPS* | Dịch vụ chỉ có `http://`: sửa địa chỉ, đặt `EmrSend__AllowInsecureHttp`. Có HTTPS thì máy chủ phần mềm chưa tin chứng chỉ của dịch vụ, hoặc tên trong địa chỉ khác tên trên chứng chỉ |
@@ -2476,7 +2491,7 @@ Riêng giấy lưu ở cây nội trú:
 
 Lý do trong ngoặc và nhật ký chỉ có mã HTTP, mã lỗi SQL; không có tên bảng, địa chỉ, mật khẩu, mã người bệnh hay nội dung PDF. Riêng câu báo về lượt tiếp nhận, bệnh án nội trú thì ghi số tiếp nhận, mã y tế hoặc số bệnh án để nhân viên đối chiếu: chỉ gửi câu đó trong kênh nội bộ của bệnh viện.
 
-**Ngưng ngay:** tắt công tắc **Cho đẩy PDF lên HIS** ở *Cấu hình hệ thống*: ngưng cả gửi tay và tự gửi. Chỉ muốn ngưng tự gửi thì tắt **Tự gửi** rồi bấm **Lưu**: vẫn gửi tay được. Bật lại công tắc chính thì tự gửi vẫn tắt, và khi bật lại tự gửi thì chỉ gửi phiếu ký từ lúc đó. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS; phiếu thu hồi hay ký lại trong lúc tắt vẫn vào mục *Cần gỡ trên HIS* và vẫn báo người phụ trách. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Gói trước 330 không hiểu `@EncounterNo` trong `AttachedQuery`, mọi lần gửi báo mã lỗi SQL 137: để tắt công tắc cho tới khi cài lại gói từ 330, hoặc đổi `EmrSend__AttachedQuery` về câu chỉ lọc theo `@AttachmentId` (cột đó phải có chỉ mục). Về bản trước quyết định 206 thì dừng pool `ConsentApi` rồi chạy câu dưới đây trong SSMS, trên CSDL của phần mềm, trước khi chép lại bản sao lưu: bản đó không đọc được hai trạng thái mới, trang *Đẩy lên HIS* sẽ báo lỗi. Các phiếu này chuyển sang mục *Lỗi*, vẫn gửi tay được:
+**Ngưng ngay:** tắt công tắc **Cho đẩy PDF lên HIS** ở *Cấu hình hệ thống*: ngưng cả gửi tay và tự gửi. Chỉ muốn ngưng tự gửi thì tắt **Tự gửi** rồi bấm **Lưu**: vẫn gửi tay được. Bật lại công tắc chính thì tự gửi vẫn tắt, và khi bật lại tự gửi thì chỉ gửi phiếu ký từ lúc đó. File đã lên HIS không bị ảnh hưởng, muốn gỡ thì gỡ trên HIS; phiếu thu hồi hay ký lại trong lúc tắt vẫn vào mục *Cần gỡ trên HIS* và vẫn báo người phụ trách. **Bỏ riêng phần nội trú:** xóa ba biến ở phần B bước 5 rồi khởi động lại pool. **Quay về bản trước:** tắt công tắc trước; bản cũ chạy được trên CSDL đã có các migration này. Gói trước 330 không hiểu `@EncounterNo` trong `AttachedQuery`, mọi lần gửi báo mã lỗi SQL 137: để tắt công tắc cho tới khi cài lại gói từ 330, hoặc đổi `EmrSend__AttachedQuery` về câu chỉ lọc theo `@AttachmentId` (cột đó phải có chỉ mục). Gói trước 332 không hiểu `@FolderId`, cũng báo mã lỗi 137: để tắt công tắc, hoặc đổi `EmrSend__RecordQuery` và `EmrSend__InpatientRecordQuery` về câu không có `@FolderId`. Về bản trước quyết định 206 thì dừng pool `ConsentApi` rồi chạy câu dưới đây trong SSMS, trên CSDL của phần mềm, trước khi chép lại bản sao lưu: bản đó không đọc được hai trạng thái mới, trang *Đẩy lên HIS* sẽ báo lỗi. Các phiếu này chuyển sang mục *Lỗi*, vẫn gửi tay được:
 
 ```sql
 UPDATE dbo.EmrSubmissions SET Status = 'Failed' WHERE Status IN ('Waiting', 'Skipped');

@@ -87,8 +87,9 @@ public abstract class EmrApiTestBase(SqlServerFixture sql) : IAsyncLifetime
         ["EmrSend:DocumentTypeQuery"] = "SELECT ID AS Id, Code, Name FROM dbo.HisDocumentTypes ORDER BY ID",
         ["EmrSend:FolderQuery"] = "SELECT ID AS Id, Name, GroupName FROM dbo.HisFolders WHERE IsOutpatient = 1 ORDER BY Ord",
         ["EmrSend:RecordQuery"] =
-            "SELECT p.ID AS PatientId, e.ID AS EncounterId, (SELECT COUNT(*) FROM dbo.HisAttachments a WHERE a.EncounterRef = e.ID AND a.TypeId = @DocumentTypeId) "
-            + "AS ExistingDocuments FROM dbo.HisEncounters e JOIN dbo.HisPatients p ON p.ID = e.PatientRef WHERE e.No = @EncounterNo AND p.Code = @PatientCode",
+            "SELECT p.ID AS PatientId, e.ID AS EncounterId, (SELECT COUNT(*) FROM dbo.HisAttachments a WHERE a.EncounterRef = e.ID "
+            + "AND a.TypeId = @DocumentTypeId AND a.FolderId = @FolderId) AS ExistingDocuments FROM dbo.HisEncounters e "
+            + "JOIN dbo.HisPatients p ON p.ID = e.PatientRef WHERE e.No = @EncounterNo AND p.Code = @PatientCode",
         ["EmrSend:AttachedQuery"] = attachedQuery
             ?? "SELECT TOP 1 a.RowId FROM dbo.HisEncounters e JOIN dbo.HisAttachments a ON a.EncounterRef = e.ID WHERE e.No = @EncounterNo AND a.SyncRef = @AttachmentId",
         ["EmrSend:InsertCommand"] =

@@ -15,9 +15,9 @@ export interface FolderNode {
 export const branchName = (inpatient: boolean) => (inpatient ? 'Nội trú' : 'Ngoại trú')
 
 /**
- * Xếp thư mục HIS trả về thành cây theo thư mục cha, giữ thứ tự của HIS. HIS chỉ trả các thư mục đính kèm được nên thư mục cha có thể không
- * có trong danh mục: khi đó (và khi HIS không cho biết thư mục cha, cha con vòng nhau, hoặc cha ở nhánh kia) thư mục đứng ở gốc nhánh của
- * nó, không thư mục nào bị mất. Chỉ có một nhánh thì không hiện nhánh đó: ô chọn không gõ tìm rồi Enter được khi gốc cây không chọn được.
+ * Xếp thư mục HIS trả về thành cây theo thư mục cha, giữ thứ tự của HIS. Câu lấy cây trên máy chủ có thể không trả thư mục cha: khi đó (và
+ * khi HIS không cho biết thư mục cha, cha con vòng nhau, hoặc cha ở nhánh kia) thư mục đứng ở gốc nhánh của nó, không thư mục nào bị mất.
+ * Chỉ có một nhánh thì không hiện nhánh đó: ô chọn không gõ tìm rồi Enter được khi gốc cây không chọn được.
  */
 export function folderTree(folders: EmrFolder[]): { roots: FolderNode[]; nodes: Map<string, FolderNode> } {
   const nodes = new Map<string, FolderNode>()
@@ -35,6 +35,32 @@ export function folderTree(folders: EmrFolder[]): { roots: FolderNode[]; nodes: 
   branches.forEach((branch) => nodes.set(branch.id, branch))
   return { roots: branches, nodes }
 }
+
+/** Các thư mục đã cho và mọi thư mục bên dưới, theo thứ tự trên cây. */
+export const nodesIn = (nodes: FolderNode[]): FolderNode[] => nodes.flatMap((node) => [node, ...nodesIn(node.children)])
+
+const isGroup = (node: FolderNode) => node.children.length > 0
+
+/**
+ * Nhóm hồ sơ để chọn trước khi chọn vị trí (quyết định 207): các thư mục có thư mục con, giữ thứ bậc trên cây. Thư mục đứng một mình ở gốc
+ * nhánh tự nó là một nhóm, nên vị trí nào cũng chọn được. Cây không có thư mục con nào thì không có nhóm: chọn thẳng vị trí.
+ */
+export function folderGroups(roots: FolderNode[]): FolderNode[] {
+  const below = (nodes: FolderNode[]): FolderNode[] => nodes.filter(isGroup).map((node) => ({ ...node, children: below(node.children) }))
+  const atRoot = (nodes: FolderNode[]): FolderNode[] =>
+    nodes.map((node) => ({ ...node, children: node.selectable === false ? atRoot(node.children) : below(node.children) }))
+  return nodesIn(roots).some((node) => isGroup(node) && node.selectable !== false) ? atRoot(roots) : []
+}
+
+/** Các vị trí để chọn trong một nhóm hồ sơ. */
+export const foldersOf = (group: FolderNode): FolderNode[] => (isGroup(group) ? group.children : [group])
+
+/** Mọi vị trí chọn được trên cây của một nhánh: thư mục gốc có thư mục con chỉ là nhóm nên không tính. */
+export const positionsIn = (roots: FolderNode[]): FolderNode[] => nodesIn(roots.flatMap(foldersOf))
+
+/** Nhóm hồ sơ gần nhất chứa vị trí này. */
+export const groupOf = (roots: FolderNode[], id: string): FolderNode | undefined =>
+  nodesIn(roots).find((node) => node.selectable !== false && foldersOf(node).some((folder) => folder.id === id))
 
 function branchRoots(folders: EmrFolder[], nodes: Map<string, FolderNode>): FolderNode[] {
   const byId = new Map(folders.map((folder) => [folder.id, folder]))

@@ -3052,6 +3052,10 @@ namespace Consent.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("FolderId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<bool?>("FolderInpatient")
                         .HasColumnType("bit");
 

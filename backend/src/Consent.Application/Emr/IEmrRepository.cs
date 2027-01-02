@@ -89,12 +89,11 @@ public interface IEmrRepository
         EmrFormKind formKind, Guid formId, DateTimeOffset signedAtUtc, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Mã đính kèm phần mềm đã ghi (hoặc ghi mà chưa rõ kết quả) cho lượt tiếp nhận này, cùng loại tài liệu, mà chưa có ai ghi nhận là đã gỡ
-    /// trên HIS. HIS có thật hay không thì phải hỏi từng mã. Chỉ tính cùng cây: HIS có thể mở lượt mới lúc nhập viện và đếm file theo lượt mới,
-    /// file đã gửi vào hồ sơ ngoại trú không nằm trong số đó.
+    /// Mã đính kèm phần mềm đã ghi (hoặc ghi mà chưa rõ kết quả) cho lượt tiếp nhận này, cùng loại tài liệu, cùng vị trí như câu đếm trên HIS,
+    /// mà chưa có ai ghi nhận là đã gỡ trên HIS. HIS có thật hay không thì phải hỏi từng mã.
     /// </summary>
     Task<IReadOnlyList<string>> ListOwnAttachmentIdsAsync(
-        EmrTarget target, string encounterNo, string documentTypeId, bool inpatient, CancellationToken cancellationToken);
+        EmrTarget target, string encounterNo, string documentTypeId, string folderId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Phiếu tới lượt tự gửi: ký trước <paramref name="signedUntilUtc"/>, người ký còn dùng tài khoản và đã liên kết HIS, chưa gửi lần nào hoặc

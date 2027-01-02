@@ -235,6 +235,21 @@ public sealed class EmrTests
         Assert.Throws<DomainException>(() => place.Change(new("15", "D", "Phiếu"), new(new string('4', 51), "Thư mục", null, false), Now));
     }
 
+    /// <summary>Lần ghi giữ số tiếp nhận, loại tài liệu và vị trí lúc ghi (quyết định 207): đổi nơi lưu của mẫu về sau không đổi lần đã ghi.</summary>
+    [Fact]
+    public void UsePlace_KeepsTheTypeAndTheFolder_OfThatWrite()
+    {
+        var place = EmrFilingPlace.Create(
+            EmrTarget.Test, EmrFormKind.ConsentForm, "CK-01", new("14", "DEMO", "Phiếu mẫu"), new("43", "Hồ sơ mẫu", null, false), Now);
+        var submission = Start();
+        Assert.Equal((null, null, null), (submission.EncounterNo, submission.DocumentTypeId, submission.FolderId));
+
+        submission.UsePlace(place, "TN260901.00001", "701", UserId, "A", automatic: false, Now);
+        place.Change(new("15", "DEMO2", "Phiếu khác"), new("44", "Thư mục khác", null, false), Now);
+
+        Assert.Equal(("TN260901.00001", "14", "43"), (submission.EncounterNo, submission.DocumentTypeId, submission.FolderId));
+    }
+
     [Fact]
     public void AccountLink_KeepsTheEmployee_AndShortensALongName()
     {

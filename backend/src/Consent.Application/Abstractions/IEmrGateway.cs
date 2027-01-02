@@ -22,12 +22,12 @@ public interface IEmrGateway
     Task<HisLoginResult> LoginAsync(string username, string password, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tra lượt tiếp nhận theo số tiếp nhận và mã y tế (lấy ID người bệnh, ID tiếp nhận trên HIS), kèm số bản đính kèm cùng loại tài liệu HIS
-    /// đã có ở lượt đó.
+    /// Tra lượt tiếp nhận theo số tiếp nhận và mã y tế (lấy ID người bệnh, ID tiếp nhận trên HIS), kèm số bản đính kèm cùng loại tài liệu, cùng
+    /// vị trí HIS đã có ở lượt đó.
     /// </summary>
     /// <param name="inpatient">Tra cả bệnh án nội trú của lượt đó; <c>false</c> thì kết quả không có bệnh án nội trú, kể cả khi HIS đã có.</param>
     Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken);
+        string encounterNo, string patientCode, string documentTypeId, string folderId, bool inpatient, CancellationToken cancellationToken);
 
     /// <summary>HIS đã có bản đính kèm mang mã <paramref name="attachmentId"/> chưa.</summary>
     /// <param name="encounterNo">
@@ -109,7 +109,8 @@ public enum EmrRecordStatus
 
 /// <summary>ID người bệnh và ID tiếp nhận trên HIS (giữ dạng chữ như HIS trả về).</summary>
 /// <param name="ExistingDocuments">
-/// Số bản đính kèm cùng loại tài liệu HIS đã có ở lượt này; <c>null</c> khi câu tra cứu không trả cột này hoặc trả giá trị không phải số.
+/// Số bản đính kèm cùng loại tài liệu, cùng vị trí HIS đã có ở lượt này; <c>null</c> khi câu tra cứu không trả cột này hoặc trả giá trị
+/// không phải số.
 /// </param>
 /// <param name="Reason">Lý do ngắn khi <see cref="EmrRecordStatus.Unavailable"/> (nghĩa của lỗi kèm mã lỗi SQL).</param>
 /// <param name="InpatientId">ID bệnh án nội trú trên HIS; <c>null</c> khi HIS chưa có bệnh án của lượt này hoặc không tra bệnh án nội trú.</param>

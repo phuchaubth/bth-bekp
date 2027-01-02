@@ -47,7 +47,7 @@ internal sealed class DisabledEmrGateway : IEmrGateway
         Task.FromResult(HisLoginResult.Of(HisLoginStatus.Unavailable));
 
     public Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken) =>
+        string encounterNo, string patientCode, string documentTypeId, string folderId, bool inpatient, CancellationToken cancellationToken) =>
         Task.FromResult(EmrRecordResult.Of(EmrRecordStatus.Unavailable));
 
     public Task<EmrCheckResult> IsAttachedAsync(string attachmentId, string encounterNo, CancellationToken cancellationToken) =>
@@ -324,13 +324,16 @@ internal sealed partial class EmrGateway(EmrSendHttp http, IOptions<EmrSendOptio
     }
 
     public async Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
+        string encounterNo, string patientCode, string documentTypeId, string folderId, bool inpatient, CancellationToken cancellationToken)
     {
         try
         {
             var rows = await ReadAsync(
                 inpatient ? options.Value.InpatientRecordQuery! : options.Value.RecordQuery!,
-                [Text("@EncounterNo", encounterNo), Text("@PatientCode", patientCode), Text("@DocumentTypeId", documentTypeId)],
+                [
+                    Text("@EncounterNo", encounterNo), Text("@PatientCode", patientCode), Text("@DocumentTypeId", documentTypeId),
+                    Text("@FolderId", folderId),
+                ],
                 inpatient ? InpatientRecordColumns : RecordColumns,
                 MaxRecordRows,
                 Stopwatch.GetTimestamp(),

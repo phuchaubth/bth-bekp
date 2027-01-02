@@ -105,12 +105,14 @@ public sealed class EmrSubmission : Entity
     public bool? FolderInpatient { get; private set; }
 
     /// <summary>
-    /// Số tiếp nhận và ID loại tài liệu của lần ghi đó: khi HIS báo lượt này đã có file cùng loại thì biết file nào là của chính phần mềm.
-    /// <c>null</c> khi chưa ghi lần nào, hoặc gửi trước quyết định 206.
+    /// Số tiếp nhận, ID loại tài liệu và ID thư mục của lần ghi đó: khi HIS báo lượt này đã có file cùng loại ở vị trí đó thì biết file nào là
+    /// của chính phần mềm. <c>null</c> khi chưa ghi lần nào, hoặc gửi trước quyết định 206 (ID thư mục: trước quyết định 207).
     /// </summary>
     public string? EncounterNo { get; private set; }
 
     public string? DocumentTypeId { get; private set; }
+
+    public string? FolderId { get; private set; }
 
     /// <summary>Khóa của đúng bản PDF gửi đi trong kho tài liệu, để đối chiếu và để lần thử lại gửi đúng bản đó.</summary>
     public string? PdfKey { get; private set; }
@@ -218,6 +220,7 @@ public sealed class EmrSubmission : Entity
         FolderInpatient = place.FolderInpatient;
         EncounterNo = EmrText.Required(encounterNo, ConsentEncounter.NumberMaxLength, "Số tiếp nhận");
         DocumentTypeId = place.DocumentTypeId;
+        FolderId = place.FolderId;
         UpdatedAtUtc = nowUtc;
     }
 

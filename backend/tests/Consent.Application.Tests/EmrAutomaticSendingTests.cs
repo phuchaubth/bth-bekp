@@ -482,7 +482,8 @@ public sealed class EmrAutomaticSendingTests
         Assert.Single(s.Ctx.Emr.Lookups);
         var submission = Submission(s, KeyOf(form));
         Assert.Equal(EmrSubmissionStatus.Failed, submission.Status);
-        Assert.StartsWith("HIS đã có 1 file cùng loại ở lượt tiếp nhận này.", submission.Error, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "HIS đã có 1 file cùng loại ở vị trí Hồ sơ ngoại trú (giả lập) của lượt tiếp nhận này.", submission.Error, StringComparison.Ordinal);
         Assert.Null(s.Ctx.EmrQueue.Stop);
     }
 

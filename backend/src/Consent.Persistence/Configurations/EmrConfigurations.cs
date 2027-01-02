@@ -68,6 +68,7 @@ internal sealed class EmrSubmissionConfiguration : IEntityTypeConfiguration<EmrS
         builder.Property(s => s.Error).HasMaxLength(EmrSubmission.ErrorMaxLength);
         builder.Property(s => s.EncounterNo).HasMaxLength(ConsentEncounter.NumberMaxLength);
         builder.Property(s => s.DocumentTypeId).HasMaxLength(EmrFilingPlace.IdMaxLength);
+        builder.Property(s => s.FolderId).HasMaxLength(EmrFilingPlace.IdMaxLength);
 
         // FormId trỏ tới một trong hai bảng phiếu nên không có khóa ngoại.
         builder.HasIndex(s => new { s.FormId, s.Target, s.FormKind, s.SignedAtUtc }).IsUnique();

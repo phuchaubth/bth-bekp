@@ -19,7 +19,8 @@ public sealed class EmrAutomaticSendingApiTests(SqlServerFixture sql) : EmrApiTe
 
     /// <summary>
     /// Đủ số phút chờ thì phiếu của cả hai loại lên HIS, đứng tên từng người ký, mỗi phiếu đúng một bản kể cả khi hai tiến trình cùng chạy (máy chủ
-    /// khởi động lại gối đầu). Ai xem được phiếu thì thấy phiếu đang ở đâu.
+    /// khởi động lại gối đầu). Hai mẫu chung một loại tài liệu, khác vị trí (quyết định 207) thì file của phiếu này không chặn phiếu kia. Ai xem
+    /// được phiếu thì thấy phiếu đang ở đâu.
     /// </summary>
     [Fact]
     public async Task Run_SendsBothKindsOnceTheWaitIsOver_InEachSignersName()
@@ -30,6 +31,8 @@ public sealed class EmrAutomaticSendingApiTests(SqlServerFixture sql) : EmrApiTe
         var nursingOffice = await LogInAsync(app, "phongdieuduong.demo");
         await LinkAsync(app, app.Receptionist);
         await LinkAsync(app, nurse, OtherHisUser);
+        await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "15", folderId = "43" });
         await TurnOnAsync(app);
         var consent = await CompletedConsentAsync(app);
         var assessment = await CompletedAssessmentAsync(app, nurse, consent);
@@ -46,7 +49,9 @@ public sealed class EmrAutomaticSendingApiTests(SqlServerFixture sql) : EmrApiTe
         Assert.False(await RunCallsHisAsync(app));
 
         var onHis = await HisAttachmentsAsync();
-        Assert.Equal([("PGL", "701"), ("PND", "702")], onHis.Select(r => ((string)r["TypeCode"]!, (string)r["CreatedBy"]!)).Order());
+        Assert.Equal(
+            [("PND", 43, "701"), ("PND", 44, "702")],
+            onHis.Select(r => ((string)r["TypeCode"]!, (int)r["FolderId"]!, (string)r["CreatedBy"]!)).Order());
         Assert.Equal(2, _his.Uploads.Count);
         var submissions = await AppRowsAsync(app, "SELECT * FROM EmrSubmissions ORDER BY FormKind DESC");
         Assert.Equal(

@@ -38,15 +38,16 @@ public sealed class EmrSendOptions
     public string? DocumentTypeQuery { get; set; }
 
     /// <summary>
-    /// Câu SELECT các thư mục ngoại trú đính kèm được trên cây bệnh án. Tên cột kết quả: <c>Id</c>, <c>Name</c>, <c>GroupName</c>, nên có thêm
-    /// <c>ParentId</c> (ID thư mục cha) để hiện thành cây; các thư mục cùng cha hiện theo thứ tự câu SELECT trả về.
+    /// Câu SELECT cây bệnh án ngoại trú. Tên cột kết quả: <c>Id</c>, <c>Name</c>, <c>GroupName</c>, nên có thêm <c>ParentId</c> (ID thư mục cha)
+    /// để hiện thành cây; các thư mục cùng cha hiện theo thứ tự câu SELECT trả về. Câu trả cả thư mục cha thì thư mục đó thành nhóm hồ sơ:
+    /// người dùng chọn nhóm rồi mới chọn vị trí trong nhóm (quyết định 207).
     /// </summary>
     public string? FolderQuery { get; set; }
 
     /// <summary>
     /// Câu SELECT tra lượt tiếp nhận ngoại trú theo <c>@EncounterNo</c> (số tiếp nhận) và <c>@PatientCode</c> (mã y tế). Tên cột kết quả:
     /// <c>PatientId</c> (ID người bệnh trên HIS), <c>EncounterId</c> (ID tiếp nhận). Nên có thêm cột <c>ExistingDocuments</c>: số bản đính kèm
-    /// đang có ở lượt đó theo <c>@DocumentTypeId</c> (loại tài liệu), để phần mềm hỏi lại trước khi đính kèm thêm.
+    /// đang có ở lượt đó theo <c>@DocumentTypeId</c> (loại tài liệu) và <c>@FolderId</c> (vị trí), để phần mềm hỏi lại trước khi đính kèm thêm.
     /// </summary>
     public string? RecordQuery { get; set; }
 
@@ -64,7 +65,7 @@ public sealed class EmrSendOptions
 
     /// <summary>
     /// Bệnh án nội trú (quyết định 205) dùng ba câu riêng, đủ cả ba mới gửi được giấy vào đó: thiếu hay sai thì phiếu ngoại trú vẫn gửi như cũ.
-    /// Câu này SELECT các thư mục nội trú đính kèm được, tên cột kết quả như <see cref="FolderQuery"/>.
+    /// Câu này SELECT cây bệnh án nội trú, tên cột kết quả như <see cref="FolderQuery"/>.
     /// </summary>
     public string? InpatientFolderQuery { get; set; }
 

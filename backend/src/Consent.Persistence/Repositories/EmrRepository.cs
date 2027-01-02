@@ -59,10 +59,10 @@ internal sealed class EmrRepository(ConsentDbContext db) : IEmrRepository
                 f => f.Id == formId && f.Status == ConsentFormStatus.Completed && f.CompletedAtUtc == signedAtUtc, cancellationToken);
 
     public async Task<IReadOnlyList<string>> ListOwnAttachmentIdsAsync(
-        EmrTarget target, string encounterNo, string documentTypeId, bool inpatient, CancellationToken cancellationToken) =>
+        EmrTarget target, string encounterNo, string documentTypeId, string folderId, CancellationToken cancellationToken) =>
         await db.EmrSubmissions
-            .Where(s => s.EncounterNo == encounterNo && s.Target == target && s.DocumentTypeId == documentTypeId && s.RemovedAtUtc == null
-                && (s.FolderInpatient ?? false) == inpatient)
+            .Where(s => s.EncounterNo == encounterNo && s.Target == target && s.DocumentTypeId == documentTypeId && s.FolderId == folderId
+                && s.RemovedAtUtc == null)
             .Select(s => s.AttachmentId)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

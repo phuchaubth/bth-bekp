@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EmrFolder } from '../../api/emr'
-import { folderTree, type FolderNode } from './folderTree'
+import { folderGroups, foldersOf, folderTree, groupOf, positionsIn, type FolderNode } from './folderTree'
 
 // Dữ liệu giả lập cho test (không phải dữ liệu thật).
 const folder = (id: string, parentId: string | null = null, groupName: string | null = null, inpatient = false): EmrFolder => ({
@@ -65,5 +65,39 @@ describe('Cây bệnh án (quyết định 201, 205)', () => {
       ['Ngoại trú', [['1', ['3']]]],
       ['Nội trú', ['2']],
     ])
+  })
+})
+
+describe('Nhóm hồ sơ (quyết định 207)', () => {
+  // 1 ▸ (2 ▸ 3, 4) và 5; 6 đứng một mình ở gốc.
+  const outpatient = [folder('1'), folder('2', '1'), folder('3', '2'), folder('4', '2'), folder('5', '1'), folder('6')]
+  const groupIn = (folders: EmrFolder[], id: string) => groupOf(folderTree(folders).roots, id)?.id
+
+  it('là thư mục có thư mục con, giữ thứ bậc trên cây; thư mục đứng một mình ở gốc tự nó là một nhóm', () => {
+    const { roots, nodes } = folderTree(outpatient)
+
+    expect(shape(folderGroups(roots))).toEqual([['1', ['2']], '6'])
+    expect(['1', '2', '6'].map((id) => shape(foldersOf(nodes.get(id)!)))).toEqual([[['2', ['3', '4']], '5'], ['3', '4'], ['6']])
+    expect(['2', '3', '5', '6'].map((id) => groupIn(outpatient, id))).toEqual(['1', '2', '1', '6'])
+    // Gốc có thư mục con chỉ dùng làm nhóm; thư mục HIS không còn thì không thuộc nhóm nào.
+    expect(['1', '9'].map((id) => groupIn(outpatient, id))).toEqual([undefined, undefined])
+    expect(positionsIn(roots).map((node) => node.id)).toEqual(['2', '3', '4', '5', '6'])
+  })
+
+  it('có cả hai nhánh thì nhóm nằm dưới tên nhánh, tên nhánh không phải là nhóm', () => {
+    const folders = [...outpatient, folder('7', null, null, true), folder('8', '7', null, true), folder('9', null, null, true)]
+    const groups = folderGroups(folderTree(folders).roots)
+
+    expect(shape(groups)).toEqual([
+      ['Ngoại trú', [['1', ['2']], '6']],
+      ['Nội trú', ['7', '9']],
+    ])
+    expect(groups.map((group) => group.selectable)).toEqual([false, false])
+    expect(['3', '8', '9'].map((id) => groupIn(folders, id))).toEqual(['2', '7', '9'])
+  })
+
+  it('cây không có thư mục con nào thì không có nhóm', () => {
+    expect(folderGroups(folderTree([folder('1'), folder('2', '99')]).roots)).toEqual([])
+    expect(folderGroups(folderTree([folder('1'), folder('2', null, null, true)]).roots)).toEqual([])
   })
 })

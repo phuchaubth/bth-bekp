@@ -120,7 +120,7 @@ public sealed class EmrFilingServiceTests
         Assert.Equal(EmrSendOutcome.Sent, Assert.Single(result.Items).Outcome);
         Assert.Null(result.StoppedReason);
         Assert.Equal(1, savesBeforeCallingHis);
-        Assert.Equal(("TN-0001", "BN000125", "14", false), Assert.Single(s.Ctx.Emr.Lookups));
+        Assert.Equal(("TN-0001", "BN000125", "14", "43", false), Assert.Single(s.Ctx.Emr.Lookups));
         Assert.Empty(s.Ctx.Emr.Logins);
         Assert.Empty(s.Ctx.Emr.Checks);
         var upload = Assert.Single(s.Ctx.Emr.Uploads);
@@ -185,7 +185,7 @@ public sealed class EmrFilingServiceTests
 
         Assert.Equal((EmrSendOutcome.Sent, "Đã đẩy lên HIS, bệnh án nội trú số 26.000901."), (item.Outcome, item.Message));
         // Tra một lần, chỉ tra bệnh án nội trú.
-        Assert.Equal(("TN-0001", "BN000125", "14", true), Assert.Single(s.Ctx.Emr.Lookups));
+        Assert.Equal(("TN-0001", "BN000125", "14", "42", true), Assert.Single(s.Ctx.Emr.Lookups));
         var submission = Assert.Single(s.Ctx.Store.EmrSubmissions);
         var fileName = $"26.000901-BN000125-{form.FormNo}.pdf";
         Assert.Equal(
@@ -549,10 +549,39 @@ public sealed class EmrFilingServiceTests
         var confirmed = (await s.Ctx.CreateEmrFilingService().SendAsync(new([Consent(form)], AllowExisting: true), Ct)).Value;
 
         Assert.Equal(EmrSendOutcome.NeedsConfirmation, asked.Items[0].Outcome);
-        Assert.Contains("2 file", asked.Items[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "HIS đã có 2 file cùng loại ở vị trí Hồ sơ ngoại trú (giả lập) của lượt tiếp nhận này.", asked.Items[0].Message, StringComparison.Ordinal);
         Assert.Null(asked.StoppedReason);
         Assert.Equal(EmrSendOutcome.Sent, confirmed.Items[0].Outcome);
         Assert.Single(s.Ctx.Emr.Uploads);
+    }
+
+    /// <summary>
+    /// Nhiều mẫu chung loại tài liệu (quyết định 207): chỉ file phần mềm đã gửi vào đúng vị trí đó mới là của mình. Gửi ở vị trí khác, hoặc gửi từ
+    /// trước quyết định này nên chưa ghi vị trí, thì file HIS đang có ở đây coi như của người khác, phải hỏi lại.
+    /// </summary>
+    [Theory]
+    [InlineData("43", "43", EmrSendOutcome.Sent)]
+    [InlineData("43", "44", EmrSendOutcome.NeedsConfirmation)]
+    [InlineData(null, "43", EmrSendOutcome.NeedsConfirmation)]
+    public async Task Send_TakesOnlyItsOwnFilesInThatFolder_ForItsOwn(string? sentTo, string folderId, EmrSendOutcome expected)
+    {
+        var s = Scenario();
+        var assessment = await CompletedAssessment(s);
+        var form = await CompletedConsent(s);
+        LogInAsSender(s);
+        Assert.Equal(EmrSendOutcome.Sent, Assert.Single((await Send(s, Assessment(assessment))).Value.Items).Outcome);
+        var earlier = Assert.Single(s.Ctx.Store.EmrSubmissions);
+        Assert.Equal("43", earlier.FolderId);
+        typeof(EmrSubmission).GetProperty(nameof(EmrSubmission.FolderId))!.SetValue(earlier, sentTo);
+        var place = s.Ctx.Store.EmrFilingPlaces.Single(p => p.TemplateCode == "CK-01");
+        place.Change(new("14", "DEMO", "Phiếu mẫu (giả lập)"), new(folderId, "Vị trí (giả lập)", null, false), s.Ctx.Clock.UtcNow);
+        s.Ctx.Emr.Record = s.Ctx.Emr.Record with { ExistingDocuments = 1 };
+
+        var result = Assert.Single((await Send(s, Consent(form))).Value.Items);
+
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal((folderId, "43"), (s.Ctx.Emr.Lookups[^1].FolderId, s.Ctx.Emr.Lookups[0].FolderId));
     }
 
     [Theory]

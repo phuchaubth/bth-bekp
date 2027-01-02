@@ -28,7 +28,7 @@ function sendError(error: unknown): string {
 
 /**
  * Gửi các phiếu đã chọn theo lô `maxBatch` phiếu, lô sau gửi khi lô trước xong, báo kết quả từng phiếu. HIS lỗi thì dừng, giữ hộp để
- * gửi tiếp các phiếu còn lại. Lượt tiếp nhận đã có file cùng loại trên HIS thì hỏi lại rồi mới gửi.
+ * gửi tiếp các phiếu còn lại. HIS đã có file cùng loại ở đúng vị trí đó thì hỏi lại rồi mới gửi.
  */
 export function SendToHisModal({ items, maxBatch, onClose }: { items: EmrFormItem[]; maxBatch: number; onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -138,7 +138,7 @@ export function SendToHisModal({ items, maxBatch, onClose }: { items: EmrFormIte
         <Alert
           type="warning"
           showIcon
-          title={`${asking.length} phiếu chưa gửi: lượt tiếp nhận đã có file cùng loại trên HIS.`}
+          title={`${asking.length} phiếu chưa gửi: lượt tiếp nhận đã có file cùng loại ở đúng vị trí đó trên HIS.`}
           description="Mở HIS xem file đó trước. Nếu vẫn cần thêm bản này thì bấm “Vẫn gửi”."
           style={{ marginBottom: 16 }}
         />

@@ -225,7 +225,7 @@ describe('Đẩy PDF lên HIS (quyết định 196, 205)', () => {
     await user.click(within(dialog).getByRole('button', { name: /^.*Gửi$/ }))
 
     expect(await within(dialog).findByText('HIS đã có 1 file cùng loại.')).toBeInTheDocument()
-    expect(within(dialog).getByText('1 phiếu chưa gửi: lượt tiếp nhận đã có file cùng loại trên HIS.')).toBeInTheDocument()
+    expect(within(dialog).getByText('1 phiếu chưa gửi: lượt tiếp nhận đã có file cùng loại ở đúng vị trí đó trên HIS.')).toBeInTheDocument()
     expect(sends(calls)).toHaveLength(1)
 
     await user.click(within(dialog).getByRole('button', { name: 'Vẫn gửi 1 phiếu chờ xác nhận' }))

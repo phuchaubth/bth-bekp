@@ -95,7 +95,7 @@ public sealed record EmrFormListDto(
 
 public sealed record EmrFormKey(EmrFormKind Kind, Guid FormId);
 
-/// <param name="AllowExisting">Người gửi đã xác nhận vẫn gửi dù HIS có sẵn file cùng loại ở lượt tiếp nhận đó.</param>
+/// <param name="AllowExisting">Người gửi đã xác nhận vẫn gửi dù lượt tiếp nhận đó trên HIS có sẵn file cùng loại, cùng vị trí.</param>
 public sealed record SendEmrFormsRequest(IReadOnlyList<EmrFormKey>? Forms, bool AllowExisting = false);
 
 /// <summary>Đánh dấu không gửi (HIS đã có file, người bệnh bỏ khám…). Đổi ý thì bấm gửi như phiếu khác.</summary>
@@ -113,7 +113,7 @@ public enum EmrSendOutcome
     /// <summary>Người khác đang gửi phiếu này.</summary>
     InProgress,
 
-    /// <summary>HIS đã có file cùng loại ở lượt tiếp nhận này: gửi lại kèm xác nhận thì mới ghi thêm.</summary>
+    /// <summary>Lượt tiếp nhận này trên HIS đã có file cùng loại, cùng vị trí: gửi lại kèm xác nhận thì mới ghi thêm.</summary>
     NeedsConfirmation,
     NotReady,
     NotFound,

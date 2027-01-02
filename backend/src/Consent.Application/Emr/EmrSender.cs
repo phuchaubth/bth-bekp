@@ -31,7 +31,7 @@ internal sealed record EmrSourceForm(
 }
 
 /// <summary>Người đứng tên và cách gửi, chung cho các phiếu của một lượt gửi.</summary>
-/// <param name="AllowExisting">Người gửi đã xác nhận vẫn gửi dù HIS có sẵn file cùng loại ở lượt tiếp nhận đó.</param>
+/// <param name="AllowExisting">Người gửi đã xác nhận vẫn gửi dù lượt tiếp nhận đó trên HIS có sẵn file cùng loại, cùng vị trí.</param>
 /// <param name="Automatic">Phần mềm tự gửi (quyết định 206), không có ai chờ kết quả.</param>
 /// <param name="Auto">Việc tự gửi đang chạy: phiếu thuộc diện đó mà HIS lỗi thì ghi là đang chờ, để phần mềm tự gửi lại.</param>
 internal sealed record EmrSendOrder(
@@ -182,7 +182,8 @@ public sealed class EmrSender(
         if (notReady is null && submission is null && place!.FolderInpatient)
         {
             record = await gateway.FindRecordAsync(
-                form.EncounterNo!, patient!.PatientCode!, place.DocumentTypeId, inpatient: true, cancellationToken).ConfigureAwait(false);
+                form.EncounterNo!, patient!.PatientCode!, place.DocumentTypeId, place.FolderId, inpatient: true, cancellationToken)
+                .ConfigureAwait(false);
             notReady = NotAdmittedYet(place, record, form.EncounterNo!);
             problem = notReady is null ? EmrProblem.None : EmrProblem.NotYet;
         }
@@ -252,7 +253,7 @@ public sealed class EmrSender(
         }
 
         var record = found ?? await gateway.FindRecordAsync(
-            encounterNo, patientCode, place.DocumentTypeId, inpatient, CancellationToken.None).ConfigureAwait(false);
+            encounterNo, patientCode, place.DocumentTypeId, place.FolderId, inpatient, CancellationToken.None).ConfigureAwait(false);
         switch (record.Status)
         {
             case EmrRecordStatus.NotFound:
@@ -301,7 +302,8 @@ public sealed class EmrSender(
             {
                 return await StopAsync(
                     sending,
-                    $"HIS đã có {record.ExistingDocuments} file cùng loại ở lượt tiếp nhận này. Kiểm tra trên HIS, vẫn cần thì gửi lại và xác nhận.",
+                    $"HIS đã có {record.ExistingDocuments} file cùng loại ở vị trí {place.FolderName} của lượt tiếp nhận này. Kiểm tra trên HIS, "
+                        + "vẫn cần thì gửi lại và xác nhận.",
                     EmrProblem.Form,
                     EmrSendOutcome.NeedsConfirmation).ConfigureAwait(false);
             }
@@ -389,14 +391,14 @@ public sealed class EmrSender(
     };
 
     /// <summary>
-    /// Trong số file cùng loại HIS đang có ở lượt này, mấy file do chính phần mềm gửi: phiếu điều dưỡng và phiếu bác sĩ có thể chung loại tài
-    /// liệu, phiếu ký lại thì bản của lần ký trước còn đó. Không vượt số này thì không có gì phải hỏi lại người gửi.
+    /// Trong số file cùng loại, cùng vị trí HIS đang có ở lượt này, mấy file do chính phần mềm gửi: phiếu điều dưỡng và phiếu bác sĩ có thể
+    /// chung nơi lưu, phiếu ký lại thì bản của lần ký trước còn đó. Không vượt số này thì không có gì phải hỏi lại người gửi.
     /// </summary>
     private async Task<OwnDocuments> CountOwnAsync(EmrSubmission submission, EmrFilingPlace place, string encounterNo)
     {
         var count = 0;
         foreach (var attachmentId in await emr.ListOwnAttachmentIdsAsync(
-            submission.Target, encounterNo, place.DocumentTypeId, place.FolderInpatient, CancellationToken.None).ConfigureAwait(false))
+            submission.Target, encounterNo, place.DocumentTypeId, place.FolderId, CancellationToken.None).ConfigureAwait(false))
         {
             var check = await gateway.IsAttachedAsync(attachmentId, encounterNo, CancellationToken.None).ConfigureAwait(false);
             if (check.Status == EmrCheckStatus.Unavailable)

@@ -33,23 +33,27 @@ import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
 import { EmrTargetBanner } from './EmrTargetBanner'
-import { branchName, folderTree } from './folderTree'
+import { branchName, folderGroups, foldersOf, folderTree, groupOf, nodesIn, positionsIn } from './folderTree'
 import { HisAccountLinkStatus } from './HisAccountLinkStatus'
 
 interface PlaceValues {
   documentTypeId: string
+  /** Chỉ để lọc vị trí, không lưu: cây của HIS cho biết vị trí thuộc nhóm nào. */
+  groupId?: string
   folderId: string
 }
 
 /** Mẫu phiếu có được nằm ở nhánh này của cây bệnh án không (máy chủ cho biết mẫu nào chỉ được một nhánh, quyết định 205). */
 const allows = (row: EmrTemplatePlace, inpatient: boolean) => row.inpatient === null || row.inpatient === inpatient
 
+const onlyOne = <T,>(items: T[]): T | undefined => (items.length === 1 ? items[0] : undefined)
+
 /** Nơi lưu chọn từ trước mà nay sai nhánh: phiếu chưa gửi được cho tới khi chọn lại. */
 const misplaced = (row: EmrTemplatePlace) => row.place !== null && !allows(row, row.place.folderInpatient)
 
 /**
- * Quyết định 196, 201, 205: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy loại
- * tài liệu và cây bệnh án (nhánh ngoại trú, nhánh nội trú), rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
+ * Quyết định 196, 201, 205, 207: chọn nơi lưu PDF trên HIS cho từng mẫu phiếu theo ba bước của tài liệu kết nối HIS: xác thực với HIS, lấy
+ * loại tài liệu và cây bệnh án (nhánh ngoại trú, nhánh nội trú), rồi chọn cho từng mẫu. Mẫu chưa chọn thì phiếu chưa đẩy lên HIS được.
  */
 export function EmrPlacesPage() {
   const account = useHisAccountLink(true)
@@ -65,8 +69,9 @@ export function EmrPlacesPage() {
     <>
       <PageHeader title="Nơi lưu trên HIS" />
       <Typography.Paragraph type="secondary">
-        Chọn cho từng mẫu phiếu: PDF đã ký mang loại tài liệu nào và nằm ở vị trí nào trên cây bệnh án của HIS. Giấy cam kết nhập viện nằm ở
-        nhánh nội trú; phiếu đăng ký khám và phiếu nhận định nằm ở nhánh ngoại trú. Phiếu đã lên HIS rồi không bị chuyển chỗ khi đổi nơi lưu.
+        Chọn cho từng mẫu phiếu: PDF đã ký mang loại tài liệu nào, nằm trong nhóm hồ sơ nào và ở vị trí nào trên cây bệnh án của HIS. Giấy cam
+        kết nhập viện nằm ở nhánh nội trú; phiếu đăng ký khám và phiếu nhận định nằm ở nhánh ngoại trú. Phiếu đã lên HIS rồi không bị chuyển
+        chỗ khi đổi nơi lưu.
       </Typography.Paragraph>
       <Flex vertical gap={16}>
         <Card title="1. Xác thực với HIS" loading={account.isPending}>
@@ -123,8 +128,9 @@ function CatalogSummary({
   loading: boolean
   onReload: () => void
 }) {
-  const inpatient = catalog.folders.filter((folder) => folder.inpatient).length
-  const outpatient = catalog.folders.length - inpatient
+  const [outpatient, inpatient] = [false, true].map(
+    (branch) => positionsIn(folderTree(catalog.folders.filter((folder) => folder.inpatient === branch)).roots).length,
+  )
   const empty = [
     catalog.documentTypes.length === 0 && 'loại tài liệu',
     outpatient === 0 && 'vị trí ngoại trú',
@@ -182,11 +188,14 @@ function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
     onError: (error) => message.error(errorMessage(error)),
   })
   const missing = places.data?.filter((row) => row.isActive && (!row.place || misplaced(row))).length ?? 0
-  const folders = catalog && folderTree(catalog.folders).nodes
+  const tree = catalog && folderTree(catalog.folders)
+  const folders = tree?.nodes
   const gone = <Tag color="red">Không còn trên HIS, chọn lại</Tag>
   // Chưa đọc được cây nội trú thì chưa biết vị trí đó còn hay không.
   const folderGone = ({ folderId, folderInpatient }: EmrPlace) =>
     folders && !folders.has(folderId) && !(folderInpatient && catalog?.inpatientProblem)
+  // Thư mục gốc có thư mục con chỉ là nhóm hồ sơ (quyết định 207): nơi chọn từ trước ở đó thì phiếu vẫn vào đó cho tới khi chọn lại.
+  const groupOnly = ({ folderId }: EmrPlace) => tree?.nodes.has(folderId) && !groupOf(tree.roots, folderId)
   // Câu lấy cây vừa sửa nên vị trí đã chọn nay thuộc nhánh kia: máy chủ vẫn ghi theo nhánh lúc chọn cho tới khi chọn lại.
   const branchChanged = ({ folderId, folderInpatient }: EmrPlace) =>
     catalog?.folders.some((folder) => folder.id === folderId && folder.inpatient !== folderInpatient)
@@ -230,6 +239,8 @@ function PlacesTable({ catalog }: { catalog: EmrCatalog | undefined }) {
               <Tag color="red">HIS đã đổi nhánh của vị trí này, chọn lại</Tag>
             ) : misplaced(row) ? (
               <Tag color="red">Phải nằm ở {branchName(!row.place.folderInpatient).toLowerCase()}, chọn lại</Tag>
+            ) : groupOnly(row.place) ? (
+              <Tag color="red">Chỉ là nhóm hồ sơ, chọn vị trí bên trong</Tag>
             ) : (
               folderGone(row.place) && gone
             )}
@@ -305,12 +316,26 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
   const { message } = App.useApp()
   const folders = catalog.folders.filter((folder) => allows(row, folder.inpatient))
   const { roots, nodes } = folderTree(folders)
+  const groups = folderGroups(roots)
   const tree = row.inpatient === null ? 'cây bệnh án' : `cây bệnh án ${branchName(row.inpatient).toLowerCase()}`
+  const choicesIn = (groupId: string | undefined) => (groups.length === 0 ? roots : groupId ? foldersOf(nodes.get(groupId)!) : [])
+  /** Vị trí đang chọn nếu nằm trong nhóm này, không thì vị trí duy nhất của nhóm; còn lại để trống cho người dùng chọn. */
+  const folderIn = (groupId: string | undefined, current: string | undefined) => {
+    const choices = nodesIn(choicesIn(groupId))
+    return (choices.find((folder) => folder.id === current) ?? onlyOne(choices))?.id
+  }
+  // Nơi đã chọn từ trước, nếu HIS còn; HIS chỉ có một loại tài liệu, một nhóm thì điền sẵn.
+  const savedFolder = row.place?.folderId
+  const firstType = catalog.documentTypes.find((d) => d.id === row.place?.documentTypeId) ?? onlyOne(catalog.documentTypes)
+  const firstGroup = ((savedFolder && groupOf(roots, savedFolder)) || onlyOne(groups))?.id
+  const groupId = Form.useWatch('groupId', form) ?? firstGroup
   const folderId = Form.useWatch('folderId', form)
+  const needsGroup = groups.length > 0 && !groupId
   // Lỗi đứng yên trong hộp cho tới lần lưu sau: câu báo có lý do để đọc hoặc chép gửi phòng CNTT.
   const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
-    mutationFn: (values: PlaceValues) => emrApi.setPlace({ kind: row.kind, templateCode: row.templateCode, ...values }),
+    mutationFn: ({ documentTypeId, folderId }: PlaceValues) =>
+      emrApi.setPlace({ kind: row.kind, templateCode: row.templateCode, documentTypeId, folderId }),
     onMutate: () => setProblem(null),
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
@@ -355,11 +380,7 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
         form={form}
         layout="vertical"
         onFinish={(values) => save.mutate(values)}
-        // Loại tài liệu, vị trí đã chọn mà HIS không còn thì để trống cho người dùng chọn lại.
-        initialValues={{
-          documentTypeId: catalog.documentTypes.find((d) => d.id === row.place?.documentTypeId)?.id,
-          folderId: folders.find((f) => f.id === row.place?.folderId)?.id,
-        }}
+        initialValues={{ documentTypeId: firstType?.id, groupId: firstGroup, folderId: folderIn(firstGroup, savedFolder) }}
       >
         <Form.Item label="Loại tài liệu" name="documentTypeId" rules={[{ required: true, message: 'Vui lòng chọn loại tài liệu.' }]}>
           <Select
@@ -369,6 +390,19 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
             options={catalog.documentTypes.map((d) => ({ value: d.id, label: `${d.code} – ${d.name}` }))}
           />
         </Form.Item>
+        {groups.length > 0 && (
+          <Form.Item label="Nhóm hồ sơ" name="groupId" rules={[{ required: true, message: 'Vui lòng chọn nhóm hồ sơ.' }]}>
+            <TreeSelect
+              showSearch={{ treeNodeFilterProp: 'title' }}
+              treeDefaultExpandedKeys={nodesIn(groups).map((group) => group.id)}
+              treeLine
+              fieldNames={{ value: 'id' }}
+              placeholder="Chọn nhóm hồ sơ"
+              treeData={groups}
+              onChange={(id: string) => form.setFieldValue('folderId', folderIn(id, form.getFieldValue('folderId')))}
+            />
+          </Form.Item>
+        )}
         <Form.Item
           label={`Vị trí trên ${tree}`}
           name="folderId"
@@ -377,13 +411,16 @@ function PlaceModal({ row, catalog, onClose }: { row: EmrTemplatePlace; catalog:
           extra={folderId && nodes.get(folderId)?.value}
         >
           <TreeSelect
+            // Các nhánh đang mở chỉ đặt được lúc dựng ô: đổi nhóm là cây khác nên dựng lại.
+            key={groupId}
             showSearch={{ treeNodeFilterProp: 'title' }}
             // Ghi rõ các nhánh đang mở: treeDefaultExpandAll thì tìm xong một lần là cây thu lại.
             treeDefaultExpandedKeys={[...nodes.keys()]}
             treeLine
             fieldNames={{ value: 'id' }}
-            placeholder="Chọn vị trí"
-            treeData={roots}
+            placeholder={needsGroup ? 'Chọn nhóm hồ sơ trước' : 'Chọn vị trí'}
+            disabled={needsGroup}
+            treeData={choicesIn(groupId)}
           />
         </Form.Item>
       </Form>

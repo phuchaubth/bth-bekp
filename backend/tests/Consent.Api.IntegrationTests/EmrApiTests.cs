@@ -86,17 +86,28 @@ public sealed class EmrApiTests(SqlServerFixture sql) : EmrApiTestBase(sql)
         var nurse = (await app.Client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
         var id = await CompletedAssessmentAsync(app, nurse, consentId);
         await LinkAsync(app, nurse);
-        await ExecAsync(His, "INSERT dbo.HisAttachments (SyncRef, EncounterRef, TypeId) VALUES ('cu', 201, 15)");
+        // Phiếu kia cùng loại tài liệu mà ở vị trí khác (quyết định 207): không lẫn với file có sẵn ở vị trí của phiếu này.
+        await OkAsync(app.Client, HttpMethod.Put, "/api/v1/emr/places", app.Admin,
+            new { kind = "ConsentForm", templateCode = ConsentTemplate, documentTypeId = "15", folderId = "43" });
+        await LinkAsync(app, app.Receptionist);
+        await SendAsync(app, app.Receptionist, "ConsentForm", consentId);
+        await ExecAsync(His, "INSERT dbo.HisAttachments (SyncRef, EncounterRef, TypeId, FolderId) VALUES ('cu', 201, 15, 44)");
 
         var asked = await SendAsync(app, nurse, "Assessment", id);
         var confirmed = await SendAsync(app, nurse, "Assessment", id, allowExisting: true);
 
         Assert.Equal("NeedsConfirmation", asked.GetProperty("items")[0].GetProperty("outcome").GetString());
+        Assert.StartsWith(
+            "HIS đã có 1 file cùng loại ở vị trí Phiếu khám (giả lập) của lượt tiếp nhận này.",
+            asked.GetProperty("items")[0].GetProperty("message").GetString(),
+            StringComparison.Ordinal);
         Assert.Equal("Sent", confirmed.GetProperty("items")[0].GetProperty("outcome").GetString());
-        var row = Assert.Single(await HisAttachmentsAsync(), r => (string)r["SyncRef"]! != "cu");
-        Assert.Equal((15, 44, $"{EncounterNo}44PND"), (row["TypeId"], row["FolderId"], row["ParentKey"]));
-        var submission = (await RowsAsync(app.Factory.ConnectionString, "SELECT * FROM EmrSubmissions")).Single();
-        var content = Assert.Single(_his.Uploads).Content;
+        var row = Assert.Single(await HisAttachmentsAsync(), r => (int)r["FolderId"]! == 44 && (string)r["SyncRef"]! != "cu");
+        Assert.Equal((15, $"{EncounterNo}44PND"), (row["TypeId"], row["ParentKey"]));
+        var submission = (await RowsAsync(app.Factory.ConnectionString, "SELECT * FROM EmrSubmissions WHERE FormKind = 'Assessment'")).Single();
+        Assert.Equal(("15", "44"), (submission["DocumentTypeId"], submission["FolderId"]));
+        Assert.Equal(2, _his.Uploads.Count);
+        var content = _his.Uploads[^1].Content;
         Assert.Equal("%PDF", Encoding.ASCII.GetString(content, 0, 4));
         Assert.Equal(submission["PdfSha256"], Convert.ToHexStringLower(SHA256.HashData(content)));
         Assert.True(File.Exists(Path.Combine(app.Factory.DocumentsPath, ((string)submission["PdfKey"]!).Replace('/', Path.DirectorySeparatorChar))));
@@ -261,7 +272,11 @@ public sealed class EmrApiTests(SqlServerFixture sql) : EmrApiTestBase(sql)
     [Fact]
     public async Task Catalog_Places_Switch_AndPermissions()
     {
-        const string folderQuery = "SELECT ID AS Id, Name, GroupName, ParentRef AS ParentId FROM dbo.HisFolders WHERE IsOutpatient = 1 ORDER BY Ord";
+        // Câu lấy cả nhánh từ thư mục gốc trở xuống (quyết định 207): trang chọn nơi lưu có nhóm hồ sơ.
+        const string folderQuery =
+            "WITH cay AS (SELECT f.ID, f.Name, f.GroupName, f.ParentRef, f.Ord FROM dbo.HisFolders AS f WHERE f.ID = 43 UNION ALL "
+            + "SELECT c.ID, c.Name, c.GroupName, c.ParentRef, c.Ord FROM cay JOIN dbo.HisFolders AS c ON c.ParentRef = cay.ID) "
+            + "SELECT ID AS Id, Name, GroupName, ParentRef AS ParentId FROM cay ORDER BY Ord";
         // Câu lấy cây nội trú dán nhầm câu của cây ngoại trú: không có vị trí nội trú giả nào để chọn.
         var app = await StartAsync(
             folderQuery: folderQuery, more: new(InpatientSettings()) { ["EmrSend:InpatientFolderQuery"] = folderQuery });

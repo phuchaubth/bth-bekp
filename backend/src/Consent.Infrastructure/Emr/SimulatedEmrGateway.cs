@@ -24,14 +24,19 @@ internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
         ],
         [
             new("10", "Hồ sơ ngoại trú (giả lập)", "NGT"),
-            new("11", "Phiếu khám (giả lập)", "PK", "10"),
-            new("12", "Giấy tờ khác (giả lập)", "KH", "10"),
+            new("15", "Khám bệnh (giả lập)", "KB", "10"),
+            new("11", "Phiếu khám (giả lập)", "PK", "15"),
+            new("13", "Phiếu điều dưỡng (giả lập)", "DD", "15"),
+            new("14", "Phiếu bác sĩ (giả lập)", "BS", "15"),
+            new("16", "Giấy tờ (giả lập)", "GT", "10"),
+            new("12", "Giấy tờ khác (giả lập)", "KH", "16"),
             new("20", "Bệnh án nội trú (giả lập)", "NTR", null, Inpatient: true),
             new("21", "Giấy cam kết (giả lập)", "CK", "20", Inpatient: true),
         ]);
 
-    /// <summary>Mã bản đính kèm đã ghi, kèm lượt tiếp nhận và loại tài liệu.</summary>
-    private readonly ConcurrentDictionary<string, (string EncounterNo, string DocumentTypeId)> _attached = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Mã bản đính kèm đã ghi, kèm lượt tiếp nhận, loại tài liệu và vị trí.</summary>
+    private readonly ConcurrentDictionary<string, (string EncounterNo, string DocumentTypeId, string FolderId)> _attached =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ConcurrentDictionary<string, byte> _admitted = new(StringComparer.OrdinalIgnoreCase);
 
@@ -54,7 +59,7 @@ internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
 
     /// <summary>Lần đầu tra bệnh án nội trú của một lượt thì báo chưa có, từ lần sau là có: xem thử được cả hai tình huống.</summary>
     public Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
+        string encounterNo, string patientCode, string documentTypeId, string folderId, bool inpatient, CancellationToken cancellationToken)
     {
         if (IsSilent)
         {
@@ -66,7 +71,7 @@ internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
             EmrRecordStatus.Found,
             "1",
             "1",
-            _attached.Values.Count(a => a == (encounterNo, documentTypeId)),
+            _attached.Values.Count(a => a == (encounterNo, documentTypeId, folderId)),
             InpatientId: admitted ? "1" : null,
             InpatientNo: admitted ? "BA-" + encounterNo : null));
     }
@@ -93,7 +98,7 @@ internal sealed class SimulatedEmrGateway : IEmrGateway, IEmrSimulator
                 return Task.FromResult(new EmrWriteResult(EmrWriteStatus.Failed, "tài khoản thiếu quyền ghi, giả lập", EmrFault.Configuration));
         }
 
-        _attached[attachment.AttachmentId] = (attachment.EncounterNo, attachment.DocumentTypeId);
+        _attached[attachment.AttachmentId] = (attachment.EncounterNo, attachment.DocumentTypeId, attachment.FolderId);
         return Task.FromResult(Simulation == EmrSimulation.LostReply
             ? new EmrWriteResult(EmrWriteStatus.Unavailable, "mất kết nối trước khi HIS trả lời, giả lập")
             : new EmrWriteResult(EmrWriteStatus.Written));

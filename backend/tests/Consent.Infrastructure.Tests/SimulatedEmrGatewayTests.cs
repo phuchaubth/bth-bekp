@@ -9,14 +9,16 @@ public sealed class SimulatedEmrGatewayTests
 {
     private readonly SimulatedEmrGateway _his = new();
 
-    private Task<EmrWriteResult> AttachAsync(string id, string encounterNo = "TN-0001", string documentTypeId = "1") => _his.AttachAsync(
+    private Task<EmrWriteResult> AttachAsync(
+        string id, string encounterNo = "TN-0001", string documentTypeId = "1", string folderId = "11") => _his.AttachAsync(
         new(
-            id, documentTypeId, "GL-DK", "Phiếu (giả lập)", "10", null, "1", "1", encounterNo, "BN000125", "a.pdf", "a", ".pdf", "gia-lap/a.pdf", "GIALAP", "x", "P1",
+            id, documentTypeId, "GL-DK", "Phiếu (giả lập)", folderId, null, "1", "1", encounterNo, "BN000125", "a.pdf", "a", ".pdf", "gia-lap/a.pdf", "GIALAP", "x", "P1",
             "Mẫu", InpatientId: null),
         CancellationToken.None);
 
-    private Task<EmrRecordResult> FindAsync(string encounterNo = "TN-0001", string documentTypeId = "1", bool inpatient = false) =>
-        _his.FindRecordAsync(encounterNo, "BN000125", documentTypeId, inpatient, CancellationToken.None);
+    private Task<EmrRecordResult> FindAsync(
+        string encounterNo = "TN-0001", string documentTypeId = "1", string folderId = "11", bool inpatient = false) =>
+        _his.FindRecordAsync(encounterNo, "BN000125", documentTypeId, folderId, inpatient, CancellationToken.None);
 
     private async Task<EmrCheckStatus> CheckAsync(string id, string encounterNo = "TN-0001") =>
         (await _his.IsAttachedAsync(id, encounterNo, CancellationToken.None)).Status;
@@ -80,17 +82,23 @@ public sealed class SimulatedEmrGatewayTests
         Assert.Equal((EmrCheckStatus.Attached, 1), (await CheckAsync("ma-1"), (await FindAsync()).ExistingDocuments));
     }
 
-    /// <summary>Chỉ đếm file cùng lượt tiếp nhận và cùng loại tài liệu; chưa có file nào thì trả 0, không phải chưa biết (chưa biết thì không tự gửi).</summary>
+    /// <summary>
+    /// Chỉ đếm file cùng lượt tiếp nhận, cùng loại tài liệu và cùng vị trí; chưa có file nào thì trả 0, không phải chưa biết (chưa biết thì không
+    /// tự gửi).
+    /// </summary>
     [Fact]
-    public async Task ExistingDocuments_CountsItsOwnFiles_PerVisitAndDocumentType()
+    public async Task ExistingDocuments_CountsItsOwnFiles_PerVisitDocumentTypeAndFolder()
     {
         await AttachAsync("ma-1", "TN-0001", "1");
         await AttachAsync("ma-2", "TN-0001", "1");
         await AttachAsync("ma-3", "TN-0001", "2");
         await AttachAsync("ma-4", "TN-0002", "1");
+        await AttachAsync("ma-5", "TN-0001", "1", "12");
 
-        async Task<int?> CountAsync(string encounterNo, string documentTypeId) => (await FindAsync(encounterNo, documentTypeId)).ExistingDocuments;
+        async Task<int?> CountAsync(string encounterNo, string documentTypeId, string folderId = "11") =>
+            (await FindAsync(encounterNo, documentTypeId, folderId)).ExistingDocuments;
         Assert.Equal((2, 1, 1), (await CountAsync("TN-0001", "1"), await CountAsync("TN-0001", "2"), await CountAsync("TN-0002", "1")));
+        Assert.Equal((1, 0), (await CountAsync("TN-0001", "1", "12"), await CountAsync("TN-0001", "2", "12")));
         Assert.Equal((0, 0), (await CountAsync("TN-0002", "2"), await CountAsync("TN-0003", "1")));
         Assert.Equal((EmrCheckStatus.Attached, EmrCheckStatus.NotAttached), (await CheckAsync("ma-4", "TN-0002"), await CheckAsync("ma-4")));
     }

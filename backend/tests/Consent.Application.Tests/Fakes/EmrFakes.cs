@@ -49,11 +49,11 @@ internal sealed class InMemoryEmrRepository(InMemoryStore store) : IEmrRepositor
             : store.ConsentForms.Exists(f => f.Id == formId && f.Status == ConsentFormStatus.Completed && f.CompletedAtUtc == signedAtUtc));
 
     public Task<IReadOnlyList<string>> ListOwnAttachmentIdsAsync(
-        EmrTarget target, string encounterNo, string documentTypeId, bool inpatient, CancellationToken cancellationToken) =>
+        EmrTarget target, string encounterNo, string documentTypeId, string folderId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>>(
             [.. store.EmrSubmissions
-                .Where(s => s.Target == target && s.EncounterNo == encounterNo && s.DocumentTypeId == documentTypeId && s.RemovedAtUtc is null
-                    && s.FolderInpatient.GetValueOrDefault() == inpatient)
+                .Where(s => s.Target == target && s.EncounterNo == encounterNo && s.DocumentTypeId == documentTypeId && s.FolderId == folderId
+                    && s.RemovedAtUtc is null)
                 .Select(s => s.AttachmentId)]);
 
     public Task<IReadOnlyList<EmrDueForm>> ListDueAsync(
@@ -218,7 +218,7 @@ internal sealed class FakeEmrGateway : IEmrGateway
 
     public List<(string UserName, string Password)> Logins { get; } = [];
 
-    public List<(string EncounterNo, string PatientCode, string DocumentTypeId, bool Inpatient)> Lookups { get; } = [];
+    public List<(string EncounterNo, string PatientCode, string DocumentTypeId, string FolderId, bool Inpatient)> Lookups { get; } = [];
 
     public List<string> Checks { get; } = [];
 
@@ -238,10 +238,10 @@ internal sealed class FakeEmrGateway : IEmrGateway
     }
 
     public Task<EmrRecordResult> FindRecordAsync(
-        string encounterNo, string patientCode, string documentTypeId, bool inpatient, CancellationToken cancellationToken)
+        string encounterNo, string patientCode, string documentTypeId, string folderId, bool inpatient, CancellationToken cancellationToken)
     {
         OnFindRecord?.Invoke();
-        Lookups.Add((encounterNo, patientCode, documentTypeId, inpatient));
+        Lookups.Add((encounterNo, patientCode, documentTypeId, folderId, inpatient));
         return Task.FromResult(Record);
     }
 

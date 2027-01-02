@@ -71,7 +71,7 @@ const setup = (extra: Parameters<typeof mockApi>[0] = {}) => {
 
 const card = async (title: string) => (await screen.findByText(title)).closest<HTMLElement>('.ant-card')!
 
-describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
+describe('Nơi lưu trên HIS (quyết định 196, 201, 205, 207)', () => {
   it('mở từ trang Mẫu phiếu: xác thực với HIS trước, rồi mới lấy danh mục và chọn vị trí trên cây bệnh án', async () => {
     let account: object = notLinked
     const { calls } = setup({
@@ -101,7 +101,7 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     expect(await screen.findByText('Nhân viên mẫu (giả lập)')).toBeInTheDocument()
     await waitFor(async () =>
       expect(await card('2. Lấy danh mục từ HIS')).toHaveTextContent(
-        /Đã lấy 2 loại tài liệu, 3 vị trí ngoại trú và 2 vị trí nội trú trên cây bệnh án \(lúc \d\d:\d\d\)/,
+        /Đã lấy 2 loại tài liệu, 2 vị trí ngoại trú và 1 vị trí nội trú trên cây bệnh án \(lúc \d\d:\d\d\)/,
       ),
     )
     // Nơi đã chọn hiện cả đường trên cây, kèm nhóm của HIS.
@@ -111,12 +111,12 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: ND-01' })
     await user.click(within(dialog).getByRole('combobox', { name: 'Loại tài liệu' }))
     await user.click(await screen.findByTitle('PND – Phiếu nhận định (giả lập)'))
+    // Mẫu chỉ nằm ở ngoại trú, mà nhánh này có một nhóm hồ sơ: điền sẵn nhóm đó, chỉ hiện vị trí bên trong.
+    expect(within(dialog).getByText('Hồ sơ ngoại trú (giả lập) (G1)')).toBeInTheDocument()
     const field = within(dialog).getByRole('combobox', { name: 'Vị trí trên cây bệnh án ngoại trú' })
     await user.click(field)
     const tree = await screen.findByRole('tree')
-    // Mẫu chỉ nằm ở ngoại trú: không có vị trí nội trú để chọn nhầm.
-    expect(within(tree).queryByTitle(/ội trú/)).not.toBeInTheDocument()
-    expect(within(tree).getByTitle('Hồ sơ ngoại trú (giả lập) (G1)')).toBeInTheDocument()
+    expect(within(tree).queryByTitle(/ội trú|Hồ sơ ngoại trú/)).not.toBeInTheDocument()
     expect(within(tree).getByTitle('Phiếu khám (giả lập)')).toBeInTheDocument()
     await user.type(field, 'điều dưỡng')
     await waitFor(() => expect(within(tree).queryByTitle('Phiếu khám (giả lập)')).not.toBeInTheDocument())
@@ -134,7 +134,7 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     await waitFor(() => expect(screen.queryByText(/chưa có nơi lưu dùng được/)).not.toBeInTheDocument())
   })
 
-  it('mẫu chọn được cả hai nhánh: bấm tên nhánh không chọn gì, xóa chữ tìm thì hai nhánh vẫn mở', async () => {
+  it('mẫu chọn được cả hai nhánh: chọn nhóm hồ sơ của nhánh nào thì vị trí ở nhánh đó; bấm tên nhánh không chọn gì', async () => {
     const { calls } = setup()
     renderApp('/mau-phieu/noi-luu-tren-his')
     const user = userEvent.setup()
@@ -142,17 +142,18 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     await screen.findByText(/Đã lấy/)
     await user.click(await screen.findByRole('button', { name: 'Chọn nơi lưu của mẫu CK-01' }))
     const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: CK-01' })
-    const field = within(dialog).getByRole('combobox', { name: 'Vị trí trên cây bệnh án' })
+    const field = within(dialog).getByRole('combobox', { name: 'Nhóm hồ sơ' })
     await user.click(field)
     const tree = await screen.findByRole('tree')
     await user.click(within(tree).getByTitle('Nội trú'))
     expect(within(dialog).getByText('Ngoại trú › Hồ sơ ngoại trú (giả lập) (G1) › Phiếu khám (giả lập)')).toBeInTheDocument()
 
-    await user.type(field, 'cam kết')
-    await waitFor(() => expect(within(tree).queryByTitle('Phiếu khám (giả lập)')).not.toBeInTheDocument())
+    await user.type(field, 'bệnh án')
+    await waitFor(() => expect(within(tree).queryByTitle('Hồ sơ ngoại trú (giả lập) (G1)')).not.toBeInTheDocument())
     await user.clear(field)
-    expect(await within(tree).findByTitle('Phiếu khám (giả lập)')).toBeInTheDocument()
-    await user.click(within(tree).getByTitle('Giấy cam kết (giả lập)'))
+    expect(await within(tree).findByTitle('Hồ sơ ngoại trú (giả lập) (G1)')).toBeInTheDocument()
+    // Nhóm này chỉ có một vị trí nên điền luôn.
+    await user.click(within(tree).getByTitle('Bệnh án nội trú (giả lập) (G2)'))
     expect(await within(dialog).findByText('Nội trú › Bệnh án nội trú (giả lập) (G2) › Giấy cam kết (giả lập)')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
 
@@ -161,8 +162,87 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     )
   })
 
+  it('nhóm hồ sơ lồng nhau: chọn nhóm nào thì chỉ hiện vị trí bên dưới nhóm đó, vị trí đang chọn nằm ngoài nhóm thì bỏ', async () => {
+    const more = [
+      { id: '50', name: 'Cận lâm sàng (giả lập)', groupName: 'G3', parentId: '43', inpatient: false },
+      { id: '51', name: 'Xét nghiệm (giả lập)', groupName: null, parentId: '50', inpatient: false },
+      { id: '52', name: 'Hình ảnh (giả lập)', groupName: null, parentId: '50', inpatient: false },
+      { id: '53', name: 'Giấy tờ (giả lập)', groupName: 'G4', parentId: '43', inpatient: false },
+      { id: '54', name: 'Giấy tờ khác (giả lập)', groupName: null, parentId: '53', inpatient: false },
+    ]
+    const { calls } = setup({
+      'GET /api/v1/emr/catalog': { ...catalog, documentTypes: catalog.documentTypes.slice(1), folders: [...catalog.folders, ...more] },
+    })
+    renderApp('/mau-phieu/noi-luu-tren-his')
+    const user = userEvent.setup()
+    await screen.findByText(/Đã lấy/)
+    await user.click(await screen.findByRole('button', { name: 'Chọn nơi lưu của mẫu ND-01' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: ND-01' })
+    const names = (tree: HTMLElement) => within(tree).getAllByTitle(/giả lập/).map((node) => node.title.replaceAll(' (giả lập)', ''))
+    const open = async (label: string) => {
+      await user.click(within(dialog).getByRole('combobox', { name: label }))
+      // jsdom không chạy hiệu ứng đóng nên danh sách của ô trước còn nằm lại, không nhận chuột.
+      return waitFor(() => {
+        const lists = [...document.querySelectorAll<HTMLElement>('.ant-select-dropdown')].filter((list) => list.style.pointerEvents !== 'none')
+        expect(lists).toHaveLength(1)
+        return within(lists[0]).getByRole('tree')
+      })
+    }
+    const pick = async (label: string, title: string) => user.click(within(await open(label)).getByTitle(title))
+
+    const [group, folder] = ['Nhóm hồ sơ', 'Vị trí trên cây bệnh án ngoại trú']
+
+    // HIS chỉ có một loại tài liệu thì điền sẵn. Nhóm ở gốc cây thì hiện mọi vị trí.
+    expect(within(dialog).getByText('PND – Phiếu nhận định (giả lập)')).toBeInTheDocument()
+    expect(names(await open(folder))).toEqual([
+      'Phiếu khám', 'Phiếu điều dưỡng', 'Cận lâm sàng (G3)', 'Xét nghiệm', 'Hình ảnh', 'Giấy tờ (G4)', 'Giấy tờ khác',
+    ])
+    expect(names(await open(group))).toEqual(['Hồ sơ ngoại trú (G1)', 'Cận lâm sàng (G3)', 'Giấy tờ (G4)'])
+
+    await pick(group, 'Cận lâm sàng (giả lập) (G3)')
+    expect(names(await open(folder))).toEqual(['Xét nghiệm', 'Hình ảnh'])
+    await pick(folder, 'Hình ảnh (giả lập)')
+    const path = 'Ngoại trú › Hồ sơ ngoại trú (giả lập) (G1) › Cận lâm sàng (giả lập) (G3) › Hình ảnh (giả lập)'
+    expect(await within(dialog).findByText(path)).toBeInTheDocument()
+
+    // Nhóm rộng hơn vẫn chứa vị trí đó thì giữ; nhóm chỉ có một vị trí thì điền luôn.
+    await pick(group, 'Hồ sơ ngoại trú (giả lập) (G1)')
+    expect(within(dialog).getByText(path)).toBeInTheDocument()
+    await pick(group, 'Giấy tờ (giả lập) (G4)')
+    expect(await within(dialog).findByText(/› Giấy tờ khác \(giả lập\)$/)).toBeInTheDocument()
+    await pick(group, 'Cận lâm sàng (giả lập) (G3)')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    expect(await within(dialog).findByText('Vui lòng chọn vị trí trên cây bệnh án ngoại trú.')).toBeInTheDocument()
+
+    await pick(folder, 'Xét nghiệm (giả lập)')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ kind: 'Assessment', templateCode: 'ND-01', documentTypeId: '15', folderId: '51' }),
+    )
+  })
+
+  it('chưa chọn nhóm hồ sơ thì chưa chọn được vị trí', async () => {
+    setup({ 'GET /api/v1/emr/places': [{ ...admission, inpatient: null, place: null }] })
+    renderApp('/mau-phieu/noi-luu-tren-his')
+    const user = userEvent.setup()
+
+    await screen.findByText(/Đã lấy/)
+    await user.click(await screen.findByRole('button', { name: 'Chọn nơi lưu của mẫu NV-01' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: NV-01' })
+    expect(within(dialog).getByText('Chọn nhóm hồ sơ trước')).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Vị trí trên cây bệnh án' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    expect(await within(dialog).findByText('Vui lòng chọn nhóm hồ sơ.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Nhóm hồ sơ' }))
+    await user.click(within(await screen.findByRole('tree')).getByTitle('Hồ sơ ngoại trú (giả lập) (G1)'))
+    expect(await within(dialog).findByText('Chọn vị trí')).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Vị trí trên cây bệnh án' })).toBeEnabled()
+  })
+
   it('giấy nhập viện đang ở ngoại trú: báo phải chọn lại, hộp để trống và chỉ có vị trí nội trú, gõ tìm rồi Enter là chọn', async () => {
-    setup({ 'GET /api/v1/emr/places': [admission] })
+    const other = { id: '62', name: 'Giấy ra viện (giả lập)', groupName: null, parentId: '60', inpatient: true }
+    setup({ 'GET /api/v1/emr/places': [admission], 'GET /api/v1/emr/catalog': { ...catalog, folders: [...catalog.folders, other] } })
     renderApp('/mau-phieu/noi-luu-tren-his')
     const user = userEvent.setup()
 
@@ -173,10 +253,12 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: NV-01' })
     expect(within(dialog).getByText('PGL – Phiếu mẫu (giả lập)')).toBeInTheDocument()
     expect(within(dialog).getByText('Chọn vị trí')).toBeInTheDocument()
+    expect(within(dialog).getByText('Bệnh án nội trú (giả lập) (G2)')).toBeInTheDocument()
     const field = within(dialog).getByRole('combobox', { name: 'Vị trí trên cây bệnh án nội trú' })
     await user.click(field)
     const tree = await screen.findByRole('tree')
-    expect(within(tree).queryByTitle(/ngoại trú/i)).not.toBeInTheDocument()
+    expect(within(tree).getByTitle('Giấy ra viện (giả lập)')).toBeInTheDocument()
+    expect(within(tree).queryByTitle('Phiếu khám (giả lập)')).not.toBeInTheDocument()
 
     await user.type(field, 'cam kết')
     // userEvent không kèm keyCode mà ô chọn dạng cây đọc keyCode.
@@ -199,7 +281,7 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     expect(
       await screen.findByText('Chưa lấy được vị trí nội trú (chưa đặt hoặc đặt chưa đúng EmrSend__InpatientFolderQuery). Báo Phòng CNTT.'),
     ).toBeInTheDocument()
-    expect(await card('2. Lấy danh mục từ HIS')).toHaveTextContent('3 vị trí ngoại trú và 0 vị trí nội trú')
+    expect(await card('2. Lấy danh mục từ HIS')).toHaveTextContent('2 vị trí ngoại trú và 0 vị trí nội trú')
     expect(screen.queryByText(/vị trí nội trú nào từ HIS/)).not.toBeInTheDocument()
     expect(await screen.findByText('Nội trú › Giấy cam kết (giả lập)')).toBeInTheDocument()
     expect(screen.queryByText('Không còn trên HIS, chọn lại')).not.toBeInTheDocument()
@@ -306,16 +388,37 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205)', () => {
     await waitFor(() => expect(reads()).toBe(2))
   })
 
-  it('nơi đã chọn không còn trên HIS thì báo ở đúng mẫu đó, mở hộp ra để trống cho chọn lại', async () => {
-    setup({ 'GET /api/v1/emr/catalog': { ...catalog, folders: catalog.folders.slice(0, 1) } })
+  it('nơi đã chọn không còn trên HIS thì báo ở đúng mẫu đó; mở hộp ra, loại duy nhất còn lại điền sẵn, vị trí để trống', async () => {
+    const other = { id: '46', name: 'Phiếu khác (giả lập)', groupName: null, parentId: '43', inpatient: false }
+    setup({
+      'GET /api/v1/emr/catalog': {
+        ...catalog,
+        documentTypes: catalog.documentTypes.slice(1),
+        folders: [...catalog.folders.filter((f) => f.id === '43' || f.id === '45'), other],
+      },
+    })
     renderApp('/mau-phieu/noi-luu-tren-his')
     const user = userEvent.setup()
 
-    expect(await screen.findAllByText('Không còn trên HIS, chọn lại')).toHaveLength(1)
+    expect(await screen.findAllByText('Không còn trên HIS, chọn lại')).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: 'Chọn nơi lưu của mẫu CK-01' }))
     const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: CK-01' })
+    expect(within(dialog).getByText('PND – Phiếu nhận định (giả lập)')).toBeInTheDocument()
     expect(within(dialog).getByText('Chọn vị trí')).toBeInTheDocument()
-    expect(within(dialog).queryByText('Chọn loại tài liệu')).not.toBeInTheDocument()
+  })
+
+  it('nơi chọn từ trước nay chỉ là nhóm hồ sơ thì báo chọn lại, mở hộp ra vị trí để trống', async () => {
+    const group = { ...place, folderId: '43', folderName: 'Hồ sơ ngoại trú (giả lập)' }
+    setup({ 'GET /api/v1/emr/places': [{ ...admission, templateCode: 'CK-01', inpatient: false, place: group }] })
+    renderApp('/mau-phieu/noi-luu-tren-his')
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Chỉ là nhóm hồ sơ, chọn vị trí bên trong')).toBeInTheDocument()
+    expect(screen.queryByText('Không còn trên HIS, chọn lại')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Chọn nơi lưu của mẫu CK-01' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: CK-01' })
+    expect(within(dialog).getByText('PGL – Phiếu mẫu (giả lập)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Chọn vị trí')).toBeInTheDocument()
   })
 
   it('HIS không trả loại tài liệu hoặc vị trí nào thì nói rõ thiếu gì', async () => {
