@@ -2331,15 +2331,20 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
    Máy đã đặt `EmrSend__AttachedQuery` chỉ lọc theo `@AttachmentId` thì vẫn chạy; nên đổi sang câu trên khi cột đó không có chỉ mục. Gói trước 330 chưa có `@EncounterNo` ở câu này: cài gói mới rồi mới đổi câu.
 
-   **Nhóm hồ sơ (quyết định 207, từ gói 332).** Người chọn nơi lưu chọn nhóm hồ sơ trước, ô vị trí chỉ hiện các mục bên dưới nhóm đó. Nhóm là thư mục có thư mục con trong kết quả của `FolderQuery`, không phải khai báo gì thêm: câu phải trả cột `ParentId` và trả cả thư mục cha, kể cả thư mục gốc. Thư mục gốc có thư mục con chỉ làm nhóm, đứng một mình thì tự là một nhóm; thư mục cấp giữa vừa là nhóm vừa chọn làm vị trí được, nên HIS không cho đính kèm vào thư mục nào thì dặn người chọn. Câu đặt từ trước vẫn chạy. Câu không trả thư mục cha nào thì không có ô nhóm, vị trí hiện thành một danh sách. Câu có trả thư mục cha mà thiếu thư mục gốc thì thư mục cha trên cùng chỉ còn là nhóm, mẫu đang lưu ở đó hiện *Chỉ là nhóm hồ sơ, chọn vị trí bên trong*: đổi sang câu mẫu rồi chọn lại.
+   **Nhóm hồ sơ (quyết định 207, từ gói 332).** Người chọn nơi lưu chọn nhóm hồ sơ trước, ô vị trí chỉ hiện các mục bên dưới nhóm đó. Nhóm là thư mục có thư mục con trong kết quả của `FolderQuery`, không phải khai báo gì thêm: câu phải trả cột `ParentId` và trả cả thư mục cha, kể cả thư mục gốc. Thư mục gốc có thư mục con chỉ làm nhóm, đứng một mình thì tự là một nhóm; thư mục cấp giữa vừa là nhóm vừa chọn làm vị trí được, nên HIS không cho đính kèm vào thư mục nào thì dặn người chọn. Câu đặt từ trước vẫn chạy. Câu không trả thư mục cha nào thì không có ô nhóm, vị trí hiện thành một danh sách. Câu có trả thư mục cha mà thiếu thư mục gốc thì thư mục cha trên cùng chỉ còn là nhóm, mẫu đang lưu ở đó hiện *Chỉ là nhóm hồ sơ, chọn vị trí bên trong*: đổi sang câu mẫu rồi chọn lại. Máy theo quyết định 208 (đoạn dưới) thì giữ nguyên câu, chỉ bấm **Đổi** rồi chọn vị trí bên trong.
 
-   **Loại tài liệu là mục trên cùng của cây (quyết định 208, từ gói 334).** Muốn ba ô nối nhau (nhóm hồ sơ nằm ngay dưới loại tài liệu, vị trí nằm dưới nhóm) thì `DocumentTypeQuery` trả các thư mục gốc của cây, còn `FolderQuery`, `InpatientFolderQuery` trả mọi thư mục bên dưới và **bỏ thư mục gốc**, cột `ParentId` vẫn giữ ID thư mục gốc. Phần mềm tự nhận ra khi mọi thư mục ở gốc cây đều có `ParentId` là ID của một loại; còn một thư mục không thuộc loại nào thì nhóm hồ sơ hiện như đoạn trên, không lọc theo loại. Khi đó `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName`, `@ParentKey` mang thư mục gốc chứ không phải loại tài liệu của HIS, nên câu đếm file trùng và câu ghi phải tự lấy loại thật:
+   **Loại tài liệu là mục trên cùng của cây (quyết định 208, từ gói 334).** Muốn ba ô nối nhau theo thư mục cha (nhóm hồ sơ là mục ngay dưới loại tài liệu, vị trí là mục ngay dưới nhóm) thì `DocumentTypeQuery` trả các thư mục gốc của cây, còn `FolderQuery`, `InpatientFolderQuery` trả hai cấp bên dưới và **bỏ thư mục gốc**, cột `ParentId` vẫn giữ ID thư mục gốc. Nhóm không có mục con thì vị trí là chính nhóm đó. Mục nằm sâu hơn không hiện để chọn; cần chọn cả các mục đó thì tăng số 2 ở `cay.Cap < 2`, ô vị trí hiện chúng lùi vào dưới mục cha. Phần mềm tự nhận ra khi mọi thư mục ở gốc cây đều có `ParentId` là ID của một loại; còn một thư mục không thuộc loại nào thì nhóm hồ sơ hiện như đoạn trên, không lọc theo loại. Khi đó `@DocumentTypeId`, `@DocumentTypeCode`, `@DocumentTypeName`, `@ParentKey` mang thư mục gốc chứ không phải loại tài liệu của HIS, nên câu đếm file trùng và câu ghi phải tự lấy loại thật:
 
    ```sql
    -- DocumentTypeQuery
-   SELECT m.Id, m.Nhom AS Code, m.Ten AS Name FROM dbo.BANG_THU_MUC AS m WHERE m.ThuMucChaId IS NULL ORDER BY m.ThuTu
-   -- FolderQuery: như câu mẫu ở trên, chỉ khác dòng cuối
-   SELECT Id, Ten AS Name, Nhom AS GroupName, ThuMucChaId AS ParentId FROM cay WHERE ThuMucChaId IS NOT NULL ORDER BY ThuTu
+   SELECT m.Id, m.Ma AS Code, m.Ten AS Name FROM dbo.BANG_THU_MUC AS m WHERE m.Ma IN (N'<mã thư mục gốc ngoại trú>', N'<mã thư mục gốc nội trú>') ORDER BY m.ThuTu
+   -- FolderQuery: thư mục gốc là cấp 0, nhóm hồ sơ cấp 1, vị trí cấp 2
+   WITH cay AS (
+     SELECT m.Id, m.Ten, m.Nhom, m.ThuMucChaId, m.ThuTu, 0 AS Cap FROM dbo.BANG_THU_MUC AS m WHERE m.Ma = N'<mã thư mục gốc ngoại trú>'
+     UNION ALL
+     SELECT c.Id, c.Ten, c.Nhom, c.ThuMucChaId, c.ThuTu, cay.Cap + 1 FROM cay JOIN dbo.BANG_THU_MUC AS c ON c.ThuMucChaId = cay.Id AND c.Id <> cay.Id
+     WHERE cay.Cap < 2)
+   SELECT Id, Ten AS Name, Nhom AS GroupName, ThuMucChaId AS ParentId FROM cay WHERE Cap > 0 ORDER BY ThuTu
    -- RecordQuery: đếm theo loại thật của HIS thay cho @DocumentTypeId
    … AND d.LoaiTaiLieuId = (SELECT l.Id FROM dbo.BANG_LOAI_TAI_LIEU AS l WHERE l.Ma = N'<mã loại của HIS>') AND d.ThuMucId = @FolderId …
    -- InsertCommand
@@ -2348,11 +2353,11 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
    FROM dbo.BANG_LOAI_TAI_LIEU AS l WHERE l.Ma = N'<mã loại của HIS>'
    ```
 
-   Ba câu nội trú (bước 5) viết theo cùng cách. Đổi `RecordQuery`, `InsertCommand` trước rồi mới đổi hai câu lấy danh mục, khởi động lại pool một lần sau cùng, rồi chọn lại nơi lưu của từng mẫu. Bảng nơi lưu và trang *Đẩy lên HIS* ghi tên thư mục gốc, không phải loại ghi vào HIS. Sau này đặt lại câu ghi cũ thì phải đặt lại cả hai câu lấy danh mục và chọn lại từng mẫu, nếu không HIS nhận ID thư mục gốc ở cột loại tài liệu.
+   Ba câu nội trú (bước 5) viết theo cùng cách. Mọi mẫu khi đó ghi chung một loại vào HIS; đang dùng nhiều loại thì câu đếm và câu ghi phải tự chọn loại, ví dụ theo `@FolderId`. HIS có cột khóa cha thì thay đuôi mã thư mục gốc bằng mã loại thật: `LEFT(@ParentKey, LEN(@ParentKey) - LEN(@DocumentTypeCode)) + RTRIM(l.Ma)`, dùng chung cho phiếu ngoại trú và giấy nội trú. Đổi các câu đếm, câu ghi trước (`RecordQuery`, `InsertCommand`; đã làm bước 5 thì cả `InpatientRecordQuery`, `InpatientInsertCommand`) rồi mới đổi các câu lấy danh mục, khởi động lại pool một lần sau cùng, rồi chọn lại nơi lưu của từng mẫu. Bảng nơi lưu và trang *Đẩy lên HIS* ghi tên thư mục gốc, không phải loại ghi vào HIS. Muốn quay lại câu ghi cũ thì làm ngược: đặt lại các câu lấy danh mục, khởi động lại pool, chọn lại từng mẫu, sau cùng mới đặt lại các câu đếm, câu ghi cũ rồi khởi động lại pool lần nữa. Làm khác thứ tự thì HIS nhận ID thư mục gốc ở cột loại tài liệu.
 
-   **Nhiều mẫu chung một loại tài liệu:** từ gói 332 phần mềm đếm file trùng theo loại tài liệu **và** vị trí, nên `RecordQuery` và `InpatientRecordQuery` (bước 5) có thêm điều kiện `@FolderId` như câu mẫu. Gói trước 332 chưa có `@FolderId`: cài gói mới rồi mới đổi câu, và đổi ngay sau khi cài. Câu cũ chỉ đếm theo loại vẫn chạy, nhưng hai mẫu chung loại mà khác vị trí thì phiếu gửi sau của cùng lượt luôn bị hỏi lại, không tự gửi, và câu báo ghi tên vị trí dù vị trí đó chưa có file. Phiếu gửi từ gói trước 332 chưa ghi vị trí nên phần mềm không nhận ra là file của mình: gửi thêm vào đúng vị trí đó thì bị hỏi lại.
+   **Nhiều mẫu chung một loại tài liệu:** từ gói 332 phần mềm đếm file trùng theo loại tài liệu **và** vị trí, nên `RecordQuery` và `InpatientRecordQuery` (bước 5) có thêm điều kiện `@FolderId` như câu mẫu. Gói trước 332 chưa có `@FolderId`: cài gói mới rồi mới đổi câu, và đổi ngay sau khi cài. Câu cũ chỉ đếm theo loại vẫn chạy, nhưng hai mẫu chung loại mà khác vị trí thì phiếu gửi sau của cùng lượt luôn bị hỏi lại, không tự gửi, và câu báo ghi tên vị trí dù vị trí đó chưa có file. Phiếu gửi từ gói trước 332 chưa ghi vị trí nên phần mềm không nhận ra là file của mình: gửi thêm vào đúng vị trí đó thì bị hỏi lại. Phiếu gửi trước khi đổi sang, hoặc đổi khỏi, cách chọn của quyết định 208 cũng bị hỏi lại như vậy.
 
-   Đổi câu lấy loại tài liệu hoặc câu lấy cây khi đã có mẫu chọn nơi lưu: mở trang *Nơi lưu trên HIS*, bấm **Đổi** ở từng mẫu để chọn lại. Chưa chọn lại thì phiếu của mẫu đó vẫn lên HIS theo loại tài liệu và vị trí cũ.
+   Đổi câu lấy loại tài liệu hoặc câu lấy cây khi đã có mẫu chọn nơi lưu: mở trang *Nơi lưu trên HIS*, bấm **Đổi** ở từng mẫu để chọn lại. Chưa chọn lại thì phiếu của mẫu đó vẫn lên HIS theo loại tài liệu và vị trí cũ (máy theo quyết định 208: loại nằm sẵn trong câu ghi, chỉ vị trí là cũ).
 
    Tham số của câu ghi, tất cả là chuỗi:
 
@@ -2397,7 +2402,7 @@ Rồi làm phần C. Tài khoản, mật khẩu HIS nhập gì cũng được (m
 
    `EmrSend__TimeoutSeconds` (tùy chọn): mặc định 25, từ 5 đến 120. ARR mặc định chỉ chờ 30 giây: đặt dài hơn thì tăng cả thời gian chờ của ARR. Nơi lưu, liên kết tài khoản, lịch sử gửi được giữ **riêng cho từng loại HIS**: chuyển từ `Simulated` sang `Test` thì chọn nơi lưu và liên kết lại. Tự gửi (phần D) đã bật lúc diễn thử thì tắt theo, phải bật lại.
 
-5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên (trừ `AttachedQuery` khi HIS mở lượt mới, xem bên dưới): thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
+5. **Bệnh án nội trú (quyết định 205)**, cho mẫu `40-BV2`. Làm sau khi phiếu ngoại trú đã gửi được. Ba câu dưới đây tách riêng, năm câu ở bước 2 giữ nguyên (trừ `AttachedQuery` khi HIS mở lượt mới, xem bên dưới): thiếu hoặc sai một câu thì chỉ giấy này chưa gửi được, phiếu ngoại trú vẫn gửi. **Máy theo quyết định 208 (bước 2) thì không chép nguyên ba câu này**, nếu không HIS nhận ID thư mục gốc ở cột loại tài liệu: `InpatientFolderQuery` viết như `FolderQuery` ở đoạn đó với mã thư mục gốc nội trú, hai câu còn lại chỉ đổi chỗ lấy loại như `RecordQuery`, `InsertCommand` ở đoạn đó. Quy tắc viết câu như bước 2, dấu nháy đơn như bước 4:
 
    ```sql
    -- Tên bảng, cột là ví dụ. Quyền đọc theo cột: chỉ ba cột cần dùng

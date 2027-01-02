@@ -178,10 +178,13 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205, 207, 208)', () => 
     // Nhóm này chỉ có một vị trí nên điền luôn.
     await user.click(within(tree).getByTitle('Bệnh án nội trú (giả lập) (G2)'))
     expect(await within(dialog).findByText('Nội trú › Bệnh án nội trú (giả lập) (G2) › Giấy cam kết (giả lập)')).toBeInTheDocument()
+    // Loại tài liệu là danh mục riêng thì đổi loại không bỏ nhóm, vị trí đang chọn.
+    await user.click(within(dialog).getByRole('combobox', { name: 'Loại tài liệu' }))
+    await user.click(await screen.findByTitle('PND – Phiếu nhận định (giả lập)'))
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
 
     await waitFor(() =>
-      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ kind: 'ConsentForm', templateCode: 'CK-01', documentTypeId: '14', folderId: '61' }),
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ kind: 'ConsentForm', templateCode: 'CK-01', documentTypeId: '15', folderId: '61' }),
     )
   })
 
@@ -288,7 +291,7 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205, 207, 208)', () => 
       const saved = { ...place, documentTypeId: '1', documentTypeCode: 'L1', documentTypeName: 'Khám bệnh (giả lập)', folderId: '51' }
       setup({
         'GET /api/v1/emr/catalog': topOfTree,
-        'GET /api/v1/emr/places': [{ ...admission, templateCode: 'ND-01', inpatient: false, place: saved }, admission],
+        'GET /api/v1/emr/places': [{ ...admission, templateCode: 'ND-01', inpatient: false, place: saved }, { ...admission, place: saved }],
       })
       renderApp('/mau-phieu/noi-luu-tren-his')
       const { user, dialog, names } = await openPlace('ND-01')
@@ -302,12 +305,79 @@ describe('Nơi lưu trên HIS (quyết định 196, 201, 205, 207, 208)', () => 
       expect(within(dialog).getByText('Hồ sơ ngoại trú (giả lập) (G1)')).toBeInTheDocument()
       await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
 
-      // Giấy nhập viện đang giữ loại cũ: chỉ loại thứ hai có vị trí nội trú nên điền sẵn cả ba ô.
+      // Giấy nhập viện đang lưu ở loại không có vị trí nội trú: điền sẵn loại thứ hai, kèm nhóm và vị trí duy nhất của loại đó.
       await user.click(screen.getByRole('button', { name: 'Chọn nơi lưu của mẫu NV-01' }))
       const inpatient = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: NV-01' })
       expect(within(inpatient).getByText('L2 – Điều trị (giả lập)')).toBeInTheDocument()
       expect(within(inpatient).getByText('Nội trú › Bệnh án nội trú (giả lập) (G2) › Giấy cam kết (giả lập)')).toBeInTheDocument()
     })
+
+    it('vị trí đã lưu nay nằm trong loại khác: không điền sẵn, bấm Lưu ngay cũng không lưu được; vị trí đã mất thì điền nhóm duy nhất', async () => {
+      const at = (documentTypeId: string, folderId: string) => ({ ...admission, inpatient: null, place: { ...place, documentTypeId, folderId } })
+      const { calls } = setup({
+        'GET /api/v1/emr/catalog': topOfTree,
+        'GET /api/v1/emr/places': [at('1', '61'), { ...at('2', '999'), templateCode: 'NV-02' }],
+      })
+      renderApp('/mau-phieu/noi-luu-tren-his')
+      const { user, dialog } = await openPlace('NV-01')
+
+      expect(within(dialog).getByText('L1 – Khám bệnh (giả lập)')).toBeInTheDocument()
+      expect(within(dialog).getByText('Chọn nhóm hồ sơ trước')).toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+      expect(await within(dialog).findByText('Vui lòng chọn nhóm hồ sơ.')).toBeInTheDocument()
+      expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+      await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+
+      await user.click(screen.getByRole('button', { name: 'Chọn nơi lưu của mẫu NV-02' }))
+      const other = await screen.findByRole('dialog', { name: 'Nơi lưu trên HIS: NV-02' })
+      expect(within(other).getByText('Nội trú › Bệnh án nội trú (giả lập) (G2) › Giấy cam kết (giả lập)')).toBeInTheDocument()
+    })
+
+    it('đổi sang loại khác rồi đổi lại thì chọn lại nhóm, không quay về nơi đã lưu; nhóm mới mở sẵn mọi cấp', async () => {
+      const saved = { ...place, documentTypeId: '1', folderId: '46' }
+      setup({ 'GET /api/v1/emr/catalog': topOfTree, 'GET /api/v1/emr/places': [{ ...admission, inpatient: null, place: saved }] })
+      renderApp('/mau-phieu/noi-luu-tren-his')
+      const { dialog, names, pick } = await openPlace('NV-01')
+      const folder = 'Vị trí trên cây bệnh án'
+
+      expect(await names(folder)).toEqual(['Giấy tờ khác'])
+      await pick(group, 'Hồ sơ ngoại trú (giả lập) (G1)')
+      expect(await names(folder)).toEqual(['Phiếu khám', 'Phiếu điều dưỡng', 'Cận lâm sàng (G3)', 'Xét nghiệm'])
+      await pick(type, 'L2 – Điều trị (giả lập)')
+      await pick(type, 'L1 – Khám bệnh (giả lập)')
+      expect(await within(dialog).findByText('Chọn nhóm hồ sơ trước')).toBeInTheDocument()
+      expect(within(dialog).getByRole('combobox', { name: folder })).toBeDisabled()
+    })
+
+    it('nhóm nào cũng không có thư mục con: vẫn phải chọn nhóm của loại đã chọn, vị trí là chính nhóm đó', async () => {
+      const folders = topOfTree.folders.filter(({ parentId }) => parentId === '1' || parentId === '2')
+      setup({ 'GET /api/v1/emr/catalog': { ...topOfTree, folders } })
+      renderApp('/mau-phieu/noi-luu-tren-his')
+      const { names, pick } = await openPlace('CK-01')
+
+      await pick(type, 'L1 – Khám bệnh (giả lập)')
+      expect(await names(group)).toEqual(['Hồ sơ ngoại trú (G1)', 'Giấy tờ khác'])
+      await pick(group, 'Giấy tờ khác (giả lập)')
+      expect(await names('Vị trí trên cây bệnh án')).toEqual(['Giấy tờ khác'])
+    })
+  })
+
+  it('cây không trả thư mục cha nào: không có ô nhóm hồ sơ, chọn thẳng vị trí', async () => {
+    const folders = catalog.folders.map((folder) => ({ ...folder, parentId: null }))
+    const { calls } = setup({ 'GET /api/v1/emr/catalog': { ...catalog, folders } })
+    renderApp('/mau-phieu/noi-luu-tren-his')
+    const { user, dialog, names, pick } = await openPlace('ND-01')
+    const folder = 'Vị trí trên cây bệnh án ngoại trú'
+
+    expect(within(dialog).queryByRole('combobox', { name: 'Nhóm hồ sơ' })).not.toBeInTheDocument()
+    await pick('Loại tài liệu', 'PND – Phiếu nhận định (giả lập)')
+    expect(await names(folder)).toEqual(['Hồ sơ ngoại trú (G1)', 'Phiếu khám', 'Phiếu điều dưỡng'])
+    await pick(folder, 'Phiếu khám (giả lập)')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ kind: 'Assessment', templateCode: 'ND-01', documentTypeId: '15', folderId: '44' }),
+    )
   })
 
   it('chưa chọn nhóm hồ sơ thì chưa chọn được vị trí', async () => {
