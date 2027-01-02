@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Flex, Select, Typography } from 'antd'
+import { Alert, App, Button, Card, Flex, InputNumber, Select, Typography } from 'antd'
 import { useState } from 'react'
 import { useConsentTemplates } from '../../../api/consentTemplates'
 import { kioskKeys, kioskSettingsApi, useKioskSettings } from '../../../api/kiosk'
@@ -17,12 +17,16 @@ export function KioskSettingsCard() {
   const { message } = App.useApp()
   const [selected, setSelected] = useState<string[] | null>(null)
   const value = selected ?? settings.data?.templates.map((t) => t.id) ?? []
+  const [photoDraft, setPhotoDraft] = useState<number | null>(null)
+  const photoAfterSeconds = photoDraft ?? settings.data?.photoAfterSeconds ?? 8
+  const changed = selected !== null || photoDraft !== null
 
   const save = useMutation({
-    mutationFn: () => kioskSettingsApi.update(value),
+    mutationFn: () => kioskSettingsApi.update(value, photoAfterSeconds),
     onSuccess: (saved) => {
       queryClient.setQueryData(kioskKeys.settings, saved)
       setSelected(null)
+      setPhotoDraft(null)
       message.success(saved.templates.length > 0 ? 'Đã lưu các mẫu dùng trên kiosk.' : 'Đã bỏ hết mẫu: kiosk mời người bệnh đến quầy.')
     },
     onError: (error) => message.error(errorMessage(error)),
@@ -54,12 +58,25 @@ export function KioskSettingsCard() {
           optionFilterProp="label"
           style={{ width: '100%' }}
         />
+        <Flex align="center" wrap gap={8}>
+          <Typography.Text>Quét chưa được sau</Typography.Text>
+          <InputNumber
+            aria-label="Số giây hiện nút chụp ảnh mã QR"
+            min={0}
+            max={60}
+            precision={0}
+            value={photoAfterSeconds}
+            onChange={(seconds) => setPhotoDraft(seconds ?? 0)}
+            style={{ width: 80 }}
+          />
+          <Typography.Text>giây thì hiện nút “chụp ảnh mã QR” trên kiosk (0 là hiện ngay).</Typography.Text>
+        </Flex>
         <Flex justify="space-between" align="center" wrap gap={8}>
           <Typography.Text type="secondary">
             {settings.data?.updatedAtUtc ? `Cập nhật lần cuối ${formatDateTime(settings.data.updatedAtUtc)}` : 'Chưa chọn mẫu nào.'}
           </Typography.Text>
-          <Button type="primary" disabled={selected === null} loading={save.isPending} onClick={() => save.mutate()}>
-            Lưu mẫu kiosk
+          <Button type="primary" disabled={!changed} loading={save.isPending} onClick={() => save.mutate()}>
+            Lưu cấu hình kiosk
           </Button>
         </Flex>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>

@@ -5,10 +5,11 @@ import { useConsentForms, type ConsentFormListItem, type ConsentFormStatus } fro
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { formatDateTime } from '../../utils/format'
+import { formPath } from '../consents/formPaths'
 import { FormStatusTag } from '../consents/FormStatusTag'
 
 /** Các phiếu của người bệnh (trong phạm vi khoa của người xem) và nút lập phiếu mới. */
-export function PatientConsentForms({ patientId }: { patientId: string }) {
+export function PatientConsentForms({ patientId, inactive = false }: { patientId: string; inactive?: boolean }) {
   const { hasPermission } = useAuth()
   const navigate = useNavigate()
   const canRead = hasPermission(Permissions.ConsentsRead)
@@ -16,9 +17,9 @@ export function PatientConsentForms({ patientId }: { patientId: string }) {
 
   return (
     <Card
-      title="Phiếu đồng thuận"
+      title="Phiếu đăng ký khám, cam kết nhập viện"
       extra={
-        hasPermission(Permissions.ConsentsCreate) && (
+        hasPermission(Permissions.ConsentsCreate) && !inactive && (
           <Button icon={<FileAddOutlined />} onClick={() => navigate(`/phieu-dong-thuan/tao-moi?patientId=${patientId}`)}>
             Lập phiếu
           </Button>
@@ -39,7 +40,7 @@ export function PatientConsentForms({ patientId }: { patientId: string }) {
               title: 'Số phiếu',
               dataIndex: 'formNo',
               width: 160,
-              render: (formNo: string, form) => <Link to={`/phieu-dong-thuan/${form.id}`}>{formNo}</Link>,
+              render: (formNo: string, form) => <Link to={formPath(form.templateCode, form.id)}>{formNo}</Link>,
             },
             { title: 'Mẫu phiếu', key: 'template', render: (_, form) => `${form.templateCode} – ${form.templateName}` },
             { title: 'Trạng thái', dataIndex: 'status', width: 120, render: (status: ConsentFormStatus) => <FormStatusTag status={status} /> },

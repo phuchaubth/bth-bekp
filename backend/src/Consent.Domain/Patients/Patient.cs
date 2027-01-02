@@ -31,6 +31,7 @@ public sealed class Patient : Entity, IAuditableEntity
     public const int PhoneNumberMaxLength = 20;
     public const int HealthInsuranceNumberMaxLength = 20;
     public const int OldIdNumberMaxLength = 12;
+    public const int DeactivationReasonMaxLength = 500;
 
     private readonly List<LegalRepresentative> _representatives = [];
 
@@ -90,6 +91,13 @@ public sealed class Patient : Entity, IAuditableEntity
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
+    /// <summary>Thời điểm ngưng sử dụng hồ sơ (quyết định 164); <c>null</c> = đang dùng. Hồ sơ ngưng không lập được phiếu mới.</summary>
+    public DateTimeOffset? DeactivatedAtUtc { get; private set; }
+
+    public string? DeactivationReason { get; private set; }
+
+    public bool IsActive => DeactivatedAtUtc is null;
+
     public IReadOnlyCollection<LegalRepresentative> Representatives => _representatives;
 
     public static Patient Create(PatientDetails details, DateTimeOffset nowUtc, Guid? createdByUserId = null)
@@ -116,12 +124,67 @@ public sealed class Patient : Entity, IAuditableEntity
         Apply(details, nowUtc);
     }
 
+    /// <summary>Ngưng sử dụng hồ sơ (quyết định 164). Phiếu đã lập giữ nguyên.</summary>
+    public void Deactivate(string reason, DateTimeOffset nowUtc)
+    {
+        if (!IsActive)
+        {
+            throw new DomainException("Hồ sơ người bệnh đã ngưng sử dụng.");
+        }
+
+        var value = Clean(reason);
+        if (value is null || value.Length > DeactivationReasonMaxLength)
+        {
+            throw new DomainException($"Lý do ngưng sử dụng phải có từ 1 đến {DeactivationReasonMaxLength} ký tự.");
+        }
+
+        DeactivatedAtUtc = nowUtc;
+        DeactivationReason = value;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>Mở lại hồ sơ đã ngưng sử dụng.</summary>
+    public void Reactivate(DateTimeOffset nowUtc)
+    {
+        if (IsActive)
+        {
+            throw new DomainException("Hồ sơ người bệnh đang được sử dụng.");
+        }
+
+        DeactivatedAtUtc = null;
+        DeactivationReason = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
     /// <summary>Đánh dấu đã đối chiếu thành công với HIS (mã người bệnh lấy từ HIS).</summary>
     public void MarkHisVerified(string patientCode, DateTimeOffset nowUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(patientCode);
         PatientCode = patientCode.Trim();
         HisVerifiedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Điền mã người bệnh trên HIS cho hồ sơ chưa có mã (quyết định 127): mã của lượt tiếp nhận đã gắn vào phiếu của người bệnh.
+    /// Hồ sơ đã có mã thì không ghi đè. Không đánh dấu đã đối chiếu HIS: chỉ có mã lấy từ lượt tiếp nhận, nhân thân chưa được
+    /// đối chiếu.
+    /// </summary>
+    public void FillPatientCodeFromHis(string patientCode, DateTimeOffset nowUtc)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(patientCode);
+        if (PatientCode is not null)
+        {
+            throw new DomainException("Hồ sơ người bệnh đã có mã y tế; không ghi đè bằng mã trên HIS.");
+        }
+
+        var code = patientCode.Trim();
+        if (code.Length > PatientCodeMaxLength)
+        {
+            throw new DomainException($"Mã y tế dài quá {PatientCodeMaxLength} ký tự.");
+        }
+
+        PatientCode = code;
+        UpdatedAtUtc = nowUtc;
     }
 
     public LegalRepresentative AddRepresentative(RepresentativeDetails details, DateTimeOffset nowUtc)

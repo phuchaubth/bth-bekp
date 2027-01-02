@@ -2,7 +2,7 @@ import { AutoComplete, Button, Col, DatePicker, Divider, Form, Input, Radio, Row
 import dayjs, { type Dayjs } from 'dayjs'
 import { useFeatures } from '../../api/features'
 import { citizenIdMismatch, isValidCitizenId } from './cccd'
-import { commonEthnicities } from './labels'
+import { commonEthnicities } from './ethnicities'
 import type { PatientFormValues } from './patientFormValues'
 import {
   HEALTH_INSURANCE_LEGACY_WARNING,

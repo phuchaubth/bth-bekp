@@ -28,8 +28,12 @@ namespace Consent.Application.Kiosk;
 /// <item>Người bệnh trả lời câu hỏi của các mẫu kiosk (quản trị chọn), ký một lần cho cả bộ.</item>
 /// <item>Nộp: máy chủ nhận diện lại (không giữ trạng thái giữa các bước), tạo/bổ sung hồ sơ (chỉ điền ô còn trống), lập
 /// bộ phiếu, trình ký và ghi chữ ký người bệnh trong một lần lưu. Phiếu chờ nhân viên đối chiếu rồi xác nhận cả bộ.</item>
+/// <item>Điểm chỉ thay chữ ký (quyết định 130, khi <see cref="KioskFingerprintOptions.Enabled"/>): người bệnh đọc và đồng ý
+/// câu đồng ý có phiên bản (<see cref="FingerprintConsentTexts"/>), kiosk gửi ảnh xám một ngón tay thay ảnh chữ ký; cả bộ
+/// dùng chung một ảnh như chữ ký tay.</item>
 /// </list>
-/// Nhật ký ghi cách nhận diện và kết quả, không ghi mã y tế hay số CCCD.
+/// Nhật ký ghi cách nhận diện và kết quả, không ghi mã y tế hay số CCCD (điểm chỉ chỉ ghi ngón tay và phiên bản câu đồng
+/// ý, không bao giờ ghi ảnh).
 /// </summary>
 public sealed class KioskService(
     IUserRepository users,
@@ -47,7 +51,8 @@ public sealed class KioskService(
     IRequestContext requestContext,
     IOptions<HisOptions> sourceTimeouts,
     IValidator<PatientRequest> patientValidator,
-    FormInheritanceService inheritance)
+    FormInheritanceService inheritance,
+    IOptions<KioskFingerprintOptions> fingerprintOptions)
 {
     public const string PhoneNumberField = "phoneNumber";
 
@@ -66,6 +71,12 @@ public sealed class KioskService(
     private static readonly Error NeedsStaff = Error.BusinessRule(
         "kiosk.needs_staff", "Hồ sơ của ông/bà cần nhân viên kiểm tra. Mời ông/bà đến quầy tiếp đón.");
 
+    private static readonly Error FingerprintDisabled = Error.BusinessRule(
+        "kiosk.fingerprint_disabled", "Kiosk chưa bật điểm chỉ. Vui lòng ký tay.");
+
+    private static readonly Error FingerprintConsentOutdated = Error.BusinessRule(
+        "kiosk.fingerprint_consent_outdated", "Nội dung đồng ý đã thay đổi. Vui lòng đọc lại và đồng ý.");
+
     private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.ToOffset(ConsentFormService.VietnamOffset).DateTime);
 
     /// <summary>Khoa của máy kiosk và các mẫu người bệnh tự làm (theo thứ tự quản trị chọn).</summary>
@@ -78,11 +89,16 @@ public sealed class KioskService(
         }
 
         var prepared = await LoadTemplatesAsync(department.Id, cancellationToken).ConfigureAwait(false);
+        var consent = FingerprintConsentTexts.Current;
         return new KioskConfigDto(
             department.Name,
             prepared.Count > 0,
             [.. prepared.Select(p => new KioskTemplateDto(p.Template.Id, p.Template.Code, p.Template.Name, p.Definition))],
-            KioskTemplates.MergeStatement(prepared.Select(p => p.Definition)));
+            KioskTemplates.MergeStatement(prepared.Select(p => p.Definition)),
+            await KioskTemplates.ReadPhotoAfterSecondsAsync(settings, cancellationToken).ConfigureAwait(false),
+            fingerprintOptions.Value.Enabled
+                ? new KioskFingerprintConfigDto(consent.Version, consent.Title, consent.Paragraphs)
+                : null);
     }
 
     /// <summary>Nhận diện người bệnh để hiện màn hình "Đây có phải thông tin của ông/bà?" (chưa ghi gì vào hồ sơ).</summary>
@@ -109,7 +125,7 @@ public sealed class KioskService(
             identity.Method switch
             {
                 KioskIdentityMethod.CitizenIdCard => Clean(request.Card?.PermanentAddress),
-                KioskIdentityMethod.SelfReported => Clean(request.SelfReport?.CurrentAddress),
+                KioskIdentityMethod.SelfReported => Clean(request.SelfReport?.PermanentAddress),
                 _ => null,
             },
             merged.PermanentAddress is not null || merged.CurrentAddress is not null,
@@ -181,6 +197,19 @@ public sealed class KioskService(
         if (statement is { Length: > ConsentSignature.StatementMaxLength })
         {
             return Error.ValidationField("statement", $"Lời xác nhận tối đa {ConsentSignature.StatementMaxLength} ký tự.");
+        }
+
+        // Điểm chỉ (quyết định 130): kiểm tra trước khi tra cứu hồ sơ, để yêu cầu sai không tính vào số lần tra cứu sai.
+        FingerprintMark? fingerprint = null;
+        if (request.Fingerprint is { } fingerprintRequest)
+        {
+            var mark = CheckFingerprint(fingerprintRequest, request.Image);
+            if (mark.IsFailure)
+            {
+                return mark.Error!;
+            }
+
+            fingerprint = mark.Value;
         }
 
         var resolved = await ResolveAsync(request.Identity, audit: false, cancellationToken).ConfigureAwait(false);
@@ -276,7 +305,10 @@ public sealed class KioskService(
             return Error.ValidationField("statement", $"Vui lòng chọn hoặc ghi lời xác nhận{example}.");
         }
 
-        var signaturePng = ConsentSigningService.NormalizeSignature(request.Image);
+        // Ảnh điểm chỉ giữ nguyên điểm ảnh xám (không cắt, không tô màu); ảnh chữ ký tay được cắt sát nét như trước.
+        var signaturePng = fingerprint is null
+            ? ConsentSigningService.NormalizeSignature(request.Image)
+            : FingerprintImage.Normalize(request.Fingerprint!.Image);
         if (signaturePng.IsFailure)
         {
             return signaturePng.Error!;
@@ -298,15 +330,26 @@ public sealed class KioskService(
                 bundleId: bundleId, kioskIdentity: identity.Method);
             form.Submit(dataJson, snapshot, now);
             form.StartSigning(sessionId, now);
-            form.SignByPatient(
-                sessionId,
-                decision,
-                patient.FullName,
-                signaturePng.Value,
-                requestContext.UserAgent,
-                kioskUser.Id,
-                now,
-                item.Definition.Signatures?.Statement is not null ? statement : null);
+            var formStatement = item.Definition.Signatures?.Statement is not null ? statement : null;
+            if (fingerprint is null)
+            {
+                form.SignByPatient(
+                    sessionId, decision, patient.FullName, signaturePng.Value, requestContext.UserAgent, kioskUser.Id, now, formStatement);
+            }
+            else
+            {
+                form.SignByPatient(
+                    sessionId,
+                    decision,
+                    patient.FullName,
+                    signaturePng.Value,
+                    fingerprint,
+                    requestContext.UserAgent,
+                    kioskUser.Id,
+                    now,
+                    formStatement);
+            }
+
             forms.Add(form);
             created.Add(form);
             if (inheritedFrom is not null)
@@ -318,24 +361,28 @@ public sealed class KioskService(
         List<string> formNos = [.. created.Select(f => f.FormNo)];
         foreach (var form in created)
         {
-            AddAudit(
-                AuditActions.ConsentFormPatientSigned,
-                nameof(ConsentForm),
-                form.Id.ToString(),
-                new { decision = form.Decision?.ToString(), signer = "Patient", bundle = bundleId, kiosk = identity.Method.ToString(), signedTogether = formNos });
+            var decisionText = form.Decision?.ToString();
+            var kiosk = identity.Method.ToString();
+            // Phiếu ký tay giữ nguyên nội dung nhật ký như trước; điểm chỉ ghi thêm ngón tay và phiên bản câu đồng ý (không ghi ảnh).
+            object signed = fingerprint is null
+                ? new { decision = decisionText, signer = "Patient", bundle = bundleId, kiosk, signedTogether = formNos }
+                : new
+                {
+                    decision = decisionText,
+                    signer = "Patient",
+                    bundle = bundleId,
+                    kiosk,
+                    signedTogether = formNos,
+                    fingerprint = new { finger = fingerprint.Finger.ToString(), consentVersion = fingerprint.ConsentVersion },
+                };
+            AddAudit(AuditActions.ConsentFormPatientSigned, nameof(ConsentForm), form.Id.ToString(), signed);
         }
 
-        AddAudit(
-            AuditActions.KioskSubmitted,
-            nameof(Patient),
-            patient.Id.ToString(),
-            new
-            {
-                method = identity.Method.ToString(),
-                forms = created.Count,
-                bundle = bundleId,
-                inherited = filled.Where(f => f.InheritedFrom is not null).Select(f => f.InheritedFrom).ToList(),
-            });
+        var inherited = filled.Where(f => f.InheritedFrom is not null).Select(f => f.InheritedFrom).ToList();
+        object submitted = fingerprint is null
+            ? new { method = identity.Method.ToString(), forms = created.Count, bundle = bundleId, inherited }
+            : new { method = identity.Method.ToString(), forms = created.Count, bundle = bundleId, inherited, fingerprint = true };
+        AddAudit(AuditActions.KioskSubmitted, nameof(Patient), patient.Id.ToString(), submitted);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return new KioskSubmitResultDto(
@@ -391,7 +438,7 @@ public sealed class KioskService(
 
     /// <summary>
     /// Nhận diện (dùng chung cho xem trước và nộp): kiểm tra khóa tra cứu, tìm hồ sơ (phần mềm này, rồi hệ thống bệnh
-    /// viện), đối chiếu ngày sinh. Lần sai được tính vào khóa tra cứu, kể cả khi nộp. Người gọi lưu thay đổi.
+    /// viện, trừ khi quét CCCD), đối chiếu ngày sinh. Lần sai được tính vào khóa tra cứu, kể cả khi nộp. Người gọi lưu thay đổi.
     /// </summary>
     private async Task<Result<ResolvedIdentity>> ResolveAsync(KioskIdentityRequest request, bool audit, CancellationToken cancellationToken)
     {
@@ -420,7 +467,11 @@ public sealed class KioskService(
             local = patientCode is not null
                 ? await patients.FindByPatientCodeAsync(patientCode, cancellationToken).ConfigureAwait(false)
                 : await patients.FindByCitizenIdAsync(citizenId!, cancellationToken).ConfigureAwait(false);
-            source = await FindInSourceAsync(patientCode, patientCode is null ? citizenId : null, cancellationToken).ConfigureAwait(false);
+
+            // Quét CCCD chỉ lấy thông tin trên mã QR, không tra hệ thống bệnh viện (quyết định 160).
+            source = request.Method == KioskIdentityMethod.CitizenIdCard
+                ? PatientSourceResult.Disabled
+                : await FindInSourceAsync(patientCode, patientCode is null ? citizenId : null, cancellationToken).ConfigureAwait(false);
 
             // Hồ sơ có sẵn nhưng tìm theo khóa khác (ví dụ nhập mã y tế, hồ sơ có sẵn lưu theo số CCCD trên hệ thống bệnh viện).
             if (local is null && source.Patient is { } found)
@@ -449,6 +500,12 @@ public sealed class KioskService(
         if (foundRecord && (expected is null ? lookupByCode : expected != dateOfBirth))
         {
             return RegisterFailure(kioskUser, request.Method, now);
+        }
+
+        // Hồ sơ đã ngưng sử dụng (quyết định 164). Chỉ báo sau khi ngày sinh đã khớp, để không lộ mã nào có hồ sơ.
+        if (local is { IsActive: false })
+        {
+            return NeedsStaff;
         }
 
         // Chưa có hồ sơ ở phần mềm này mà hệ thống bệnh viện thiếu họ tên/giới tính: không lập được hồ sơ từ mã y tế.
@@ -539,14 +596,14 @@ public sealed class KioskService(
                     return Error.ValidationField(PhoneNumberField, InvalidPhoneMessage);
                 }
 
-                if (Clean(self.CurrentAddress) is not { } selfAddress)
+                if (Clean(self.PermanentAddress) is not { } selfAddress)
                 {
-                    return Error.ValidationField("currentAddress", "Vui lòng nhập chỗ ở hiện nay.");
+                    return Error.ValidationField("permanentAddress", "Vui lòng nhập địa chỉ thường trú.");
                 }
 
                 if (selfAddress.Length > Patient.AddressMaxLength)
                 {
-                    return Error.ValidationField("currentAddress", $"Địa chỉ tối đa {Patient.AddressMaxLength} ký tự.");
+                    return Error.ValidationField("permanentAddress", $"Địa chỉ tối đa {Patient.AddressMaxLength} ký tự.");
                 }
 
                 return citizenId is not null && CitizenIdNumber.CheckConsistency(citizenId, dateOfBirth, selfGender) is { } mismatch
@@ -555,7 +612,7 @@ public sealed class KioskService(
         }
     }
 
-    /// <summary>Ghi một lần tra cứu sai; vừa đủ số lần thì tạm khóa tra cứu. Thông báo như nhau dù không có hồ sơ hay sai ngày sinh.</summary>
+    /// <summary>Ghi một lần tra cứu sai; vừa đủ số lần thì tạm khóa tra cứu. Nhập mã thì thông báo như nhau dù không có hồ sơ hay sai ngày sinh.</summary>
     private Error RegisterFailure(User kioskUser, KioskIdentityMethod method, DateTimeOffset now)
     {
         var locked = kioskUser.RegisterKioskLookupFailure(now, KioskLookupPolicy.Default);
@@ -564,6 +621,25 @@ public sealed class KioskService(
         {
             AddAudit(AuditActions.KioskLookupLocked, nameof(User), kioskUser.Id.ToString(), new { until = kioskUser.KioskLookupLockedUntilUtc });
             return Locked(kioskUser.KioskLookupLockedUntilUtc!.Value);
+        }
+
+        // Quét thẻ thì người bệnh không nhập gì; chỉ sai khi hồ sơ cùng số CCCD ghi ngày sinh khác thẻ (quyết định 163).
+        // Vẫn tính lần sai để không dò được ngày sinh bằng mã QR tự tạo; không mời thử lại vì quét lại không khác.
+        if (method == KioskIdentityMethod.CitizenIdCard)
+        {
+            return Error.BusinessRule(
+                "kiosk.card_birth_date_mismatch",
+                "Ngày sinh trên thẻ khác với hồ sơ đã có. Mời ông/bà đến quầy tiếp đón.");
+        }
+
+        // Tự khai kèm số CCCD chỉ sai khi hồ sơ cùng số CCCD ghi ngày sinh khác (quyết định 195): nói đúng nguyên nhân và cách làm
+        // tiếp. Vẫn tính lần sai để không dò được ngày sinh.
+        if (method == KioskIdentityMethod.SelfReported)
+        {
+            return Error.BusinessRule(
+                "kiosk.birth_date_mismatch",
+                "Số CCCD này đã có hồ sơ với ngày sinh khác. Ông/bà kiểm tra lại số CCCD và ngày sinh. Nếu đã nhập đúng, "
+                + "ông/bà xóa ô Số CCCD rồi chạm Tiếp tục để tự khai, hoặc đến quầy tiếp đón.");
         }
 
         return Error.BusinessRule(
@@ -622,8 +698,9 @@ public sealed class KioskService(
         var card = request.Method == KioskIdentityMethod.CitizenIdCard ? request.Card : null;
         var self = request.Method == KioskIdentityMethod.SelfReported ? request.SelfReport : null;
         var phone = Pick(local?.PhoneNumber, CleanPhone(source?.PhoneNumber), Clean(self?.PhoneNumber));
-        var permanentAddress = Pick(local?.PermanentAddress, Text(source?.PermanentAddress, Patient.AddressMaxLength), Text(card?.PermanentAddress, Patient.AddressMaxLength));
-        var currentAddress = Pick(local?.CurrentAddress, Text(source?.CurrentAddress, Patient.AddressMaxLength), Text(self?.CurrentAddress, Patient.AddressMaxLength));
+        var permanentAddress = Pick(local?.PermanentAddress, Text(source?.PermanentAddress, Patient.AddressMaxLength), Text(card?.PermanentAddress, Patient.AddressMaxLength),
+            Text(self?.PermanentAddress, Patient.AddressMaxLength));
+        var currentAddress = Pick(local?.CurrentAddress, Text(source?.CurrentAddress, Patient.AddressMaxLength));
         var ethnicity = Pick(local?.Ethnicity, Text(source?.Ethnicity, Patient.EthnicityMaxLength));
         var occupation = Pick(local?.Occupation, Text(source?.Occupation, Patient.OccupationMaxLength));
         var nationality = Pick(local?.Nationality, Text(source?.Nationality, Patient.NationalityMaxLength));
@@ -737,10 +814,12 @@ public sealed class KioskService(
     {
         var sources = new List<string>();
         Add(PrefillSources.HealthInsuranceNumber, merged.HealthInsuranceNumber);
+        Add(PrefillSources.HealthInsuranceOrCitizenId, merged.HealthInsuranceNumber ?? merged.CitizenId);
         Add(PrefillSources.PhoneNumber, merged.PhoneNumber);
         Add(PrefillSources.PatientCode, merged.PatientCode);
         Add(PrefillSources.PermanentAddress, merged.PermanentAddress);
         Add(PrefillSources.CurrentAddress, merged.CurrentAddress ?? merged.PermanentAddress);
+        Add(PrefillSources.DeclaredCurrentAddress, merged.CurrentAddress);
         Add(PrefillSources.Ethnicity, merged.Ethnicity);
         Add(PrefillSources.Occupation, merged.Occupation);
         return sources;
@@ -752,6 +831,25 @@ public sealed class KioskService(
                 sources.Add(source);
             }
         }
+    }
+
+    /// <summary>
+    /// Kiểm tra phần điểm chỉ không cần tra cứu (quyết định 130), theo thứ tự: không gửi kèm chữ ký tay, máy chủ đã bật điểm
+    /// chỉ, ngón tay hợp lệ, câu đồng ý đúng phiên bản đang dùng. Ảnh được kiểm tra sau, ở chỗ kiểm tra ảnh chữ ký.
+    /// </summary>
+    private Result<FingerprintMark> CheckFingerprint(KioskFingerprintRequest fingerprint, string? image)
+    {
+        if (!string.IsNullOrWhiteSpace(image))
+        {
+            return FingerprintSigning.BothSent;
+        }
+
+        if (!fingerprintOptions.Value.Enabled)
+        {
+            return FingerprintDisabled;
+        }
+
+        return FingerprintSigning.Mark(fingerprint.Finger, fingerprint.ConsentVersion, FingerprintConsentOutdated);
     }
 
     private void AddAudit(string action, string entityType, string? entityId, object details)

@@ -43,7 +43,8 @@ export function FormInheritanceCard() {
           <Typography.Paragraph style={{ marginBottom: 0 }}>
             Người bệnh làm lại cùng mẫu phiếu ở cùng khoa trong số ngày này thì phiếu mới được điền sẵn câu trả lời của phiếu đã
             hoàn tất gần nhất, để nhập cho nhanh. Nhân viên kiểm tra lại trước khi trình ký; trên kiosk, người bệnh chọn{' '}
-            <strong>giữ như lần trước</strong> hoặc trả lời lại. Không kế thừa ý kiến Đồng ý/Không đồng ý, lời xác nhận và chữ ký.
+            <strong>giữ như lần trước</strong> hoặc trả lời lại. Không kế thừa ý kiến Đồng ý/Không đồng ý, câu người ký chọn khi ký, lời
+            xác nhận và chữ ký.
           </Typography.Paragraph>
           <Flex align="center" gap={8} wrap>
             <InputNumber

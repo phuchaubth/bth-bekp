@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -273,7 +274,9 @@ public sealed class ExportsAndReportsApiTests(SqlServerFixture sql) : IAsyncLife
         Assert.True(csvElapsed < TimeSpan.FromSeconds(30), $"Xuất CSV 10.000 phiếu mất {csvElapsed}.");
         Assert.InRange(bytes.Length, 100_000, 20_000_000);
 
-        var (_, report) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/reports/summary?from=2026-01-01", admin);
+        // Phiếu nhân bản cách nhau một phút nên nằm gọn trong 7 ngày gần đây; báo cáo tối đa 366 ngày nên không ghi sẵn một ngày cố định.
+        var from = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(-30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var (_, report) = await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/reports/summary?from={from}", admin);
         Assert.Equal(10000, report.GetProperty("totals").GetProperty("completed").GetInt32());
     }
 }

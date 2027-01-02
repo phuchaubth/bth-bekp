@@ -28,6 +28,8 @@ const parseNumber = (value: unknown) => {
 /**
  * Công thức của trường tự tính, giống ComputedFormulas ở máy chủ (máy chủ tự tính lại khi lưu).
  * bmi: cân nặng (kg) / [chiều cao (m)]², làm tròn 1 chữ số thập phân, dấu phẩy thập phân.
+ * weightLoss (quyết định 137): % sụt cân = (cân nặng 3 tháng trước − cân nặng hiện tại) / cân nặng hiện tại × 100; đầu vào là
+ * [cân nặng hiện tại, cân nặng 3 tháng trước]; không sụt cân thì "0,0".
  */
 export function computeFormula(formula: string | undefined, inputs: unknown[]): string | null {
   if (formula === 'bmi' && inputs.length === 2) {
@@ -37,8 +39,37 @@ export function computeFormula(formula: string | undefined, inputs: unknown[]): 
     const bmi = (weightKg * 10000) / (heightCm * heightCm)
     return (Math.round(bmi * 10 + 1e-9) / 10).toFixed(1).replace('.', ',')
   }
+  if (formula === 'weightLoss' && inputs.length === 2) {
+    const currentKg = parseNumber(inputs[0])
+    const beforeKg = parseNumber(inputs[1])
+    if (!currentKg || !beforeKg || currentKg <= 0 || beforeKg <= 0) return null
+    const loss = beforeKg > currentKg ? ((beforeKg - currentKg) * 100) / currentKg : 0
+    return (Math.round(loss * 10 + 1e-9) / 10).toFixed(1).replace('.', ',')
+  }
   return null
 }
+
+/** Cảnh báo của trường chữ (quyết định 171): đã nhập mà không khớp `warnPattern`. Không chặn lưu, ký. */
+export function textWarning(block: TemplateBlock, value: unknown): string | null {
+  if (!block.warnPattern || typeof value !== 'string' || value.trim() === '') return null
+  return new RegExp(block.warnPattern, 'u').test(value.trim()) ? null : (block.warnMessage ?? null)
+}
+
+/** Nhãn của trường chọn trong danh sách (quyết định 172), theo ngôn ngữ đang xem. */
+export const choiceTexts = {
+  vi: { other: 'Khác', placeholder: 'Chọn trong danh sách', notFound: 'Không có trong danh sách', search: 'Gõ để tìm' },
+  en: { other: 'Other', placeholder: 'Choose from the list', notFound: 'Not in the list', search: 'Type to search' },
+}
+
+const plain = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+
+/** Giá trị trong danh sách có khớp chữ đang tìm không: không phân biệt dấu, hoa thường. */
+export const matchesChoice = (choice: string, search: string) => plain(choice).includes(plain(search.trim()))
+
+/** Danh sách để chọn; giá trị đang có mà ngoài danh sách (hồ sơ, HIS ghi khác) thì đứng đầu để vẫn thấy và giữ được. */
+export const withCurrentChoice = (choices: string[], value?: string) =>
+  value && !choices.includes(value) ? [value, ...choices] : choices
 
 const isInput = (block: TemplateBlock) => block.type !== 'paragraph' && block.type !== 'list'
 
@@ -61,7 +92,10 @@ export function evaluate(definition: TemplateDefinition, values: Values): Evalua
     const key = block.key!
     blocks.set(key, block)
     if (block.type === 'score') {
-      scores[key] = computeScore(block, visibleValues, blocks)
+      // Tổng điểm có điều kiện hiển thị: điều kiện chưa thỏa thì không tính, không hiện (như máy chủ).
+      if (conditionHolds(block.visibleWhen, visibleValues, scores, blocks)) {
+        scores[key] = computeScore(block, visibleValues, blocks)
+      }
       continue
     }
     if (!conditionHolds(block.visibleWhen, visibleValues, scores, blocks)) {

@@ -1,6 +1,7 @@
 import type { ConsentDecision } from '../../api/consentForms'
 import type { TemplateBlock } from '../../api/consentTemplates'
 import type { KioskTemplate } from '../../api/kiosk'
+import { fieldKeyboard } from '../consents/fieldKeyboard'
 import { evaluate, type Values } from '../consents/templateLogic'
 
 /** Một màn hình câu hỏi trên kiosk: một trường của mẫu, hoặc câu hỏi Đồng ý/Không đồng ý của mẫu. */
@@ -95,23 +96,10 @@ export function validateAnswer(block: TemplateBlock, value: unknown): string | n
 }
 
 /**
- * Bàn phím cho trường chữ theo định dạng của trường: chỉ nhận số (ví dụ số điện thoại người nhà) → bàn phím số; có định
- * dạng mà không nhận chữ tiếng Việt (ví dụ số thẻ BHYT "GD4790000000125") → bàn phím nhập mã (chữ in hoa và số); còn lại
- * → bàn phím tiếng Việt.
+ * Bàn phím cho trường chữ theo định dạng của trường (fieldKeyboard): chỉ nhận số (mạch, nhiệt độ, huyết áp, cân nặng, số
+ * điện thoại người nhà…) → bàn phím số; nhận chữ in hoa không dấu và số (số thẻ BHYT "GD4790000000125") → bàn phím nhập mã;
+ * còn lại → bàn phím tiếng Việt.
  */
-export function keyboardFor(block: TemplateBlock): 'number' | 'code' | 'text' {
-  if (block.type !== 'text' || !block.pattern) {
-    return 'text'
-  }
-  try {
-    const pattern = new RegExp(block.pattern, 'u')
-    if (pattern.test('Nguyễn')) {
-      return 'text'
-    }
-    return pattern.test('0912345678') ? 'number' : 'code'
-  } catch {
-    return 'text'
-  }
-}
+export const keyboardFor = (block: TemplateBlock): 'number' | 'code' | 'text' => fieldKeyboard(block).kind
 
 export const usesNumberPad = (block: TemplateBlock) => keyboardFor(block) === 'number'

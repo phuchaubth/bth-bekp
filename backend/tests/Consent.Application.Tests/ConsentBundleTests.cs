@@ -143,6 +143,40 @@ public sealed class ConsentBundleTests
             a.Action == AuditActions.ConsentFormPatientSigned && a.Details!.Contains("signedTogether", StringComparison.Ordinal)));
     }
 
+    /// <summary>
+    /// Bộ phiếu cho biết người bệnh (hoặc người đại diện) đã ký từng phiếu bằng cách nào, để thanh bộ phiếu ghi "Người bệnh đã
+    /// ký" hay "Người bệnh đã điểm chỉ" (quyết định 130): chưa ký thì rỗng, ký tay thì <c>Handwritten</c>, riêng từng phiếu.
+    /// </summary>
+    [Fact]
+    public async Task BundleItems_SayHowEachFormWasSigned_AndNothingBeforeItIsSigned()
+    {
+        var (s, bm02, tuvan, bundle) = await NewBundle();
+        await SubmitBoth(s, bundle, bm02, tuvan, tuvanSigner: ConsentSignerKind.Representative);
+        var (bm02Id, tuvanId) = (FormOf(bundle, bm02), FormOf(bundle, tuvan));
+        var submitted = (await s.Service.GetBundleAsync(bundle.BundleId, CancellationToken.None)).Value;
+
+        // Người bệnh ký riêng BM02 trước; phiếu tư vấn do người đại diện ký sau.
+        await SignAlone(bm02Id, new(null, SignaturePng, Statement));
+        var oneSigned = (await s.Service.GetBundleAsync(bundle.BundleId, CancellationToken.None)).Value;
+        await SignAlone(tuvanId, new(ConsentDecision.Agreed, SignaturePng, Statement));
+        var bothSigned = (await s.Service.GetBundleAsync(bundle.BundleId, CancellationToken.None)).Value;
+
+        Assert.All(bundle.Forms.Concat(submitted.Forms), f => Assert.Null(f.PatientSignatureMethod));
+        Assert.Equal(ConsentSignatureMethod.Handwritten, oneSigned.Forms.Single(f => f.Id == bm02Id).PatientSignatureMethod);
+        Assert.Null(oneSigned.Forms.Single(f => f.Id == tuvanId).PatientSignatureMethod);
+        Assert.Equal(ConsentSignerRole.Representative, s.Ctx.Store.ConsentForms.Single(f => f.Id == tuvanId).PatientSignature!.Role);
+        Assert.All(bothSigned.Forms, f => Assert.Equal(ConsentSignatureMethod.Handwritten, f.PatientSignatureMethod));
+
+        async Task SignAlone(Guid formId, PatientSignatureRequest request)
+        {
+            Assert.True((await s.Signing.StartSigningAsync(formId, CancellationToken.None)).IsSuccess);
+            var staffLogsInAgain = s.UseSigningToken();
+            var signed = await s.Signing.SignAsPatientAsync(formId, request, CancellationToken.None);
+            staffLogsInAgain();
+            Assert.True(signed.IsSuccess, signed.Error?.Message);
+        }
+    }
+
     [Fact]
     public async Task BundleSignature_NeedsADecisionForEachFormThatAsks_AndTheStatement()
     {

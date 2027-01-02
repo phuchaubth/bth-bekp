@@ -20,4 +20,10 @@ public static class AppClaimTypes
 
     /// <summary>Mã phiên ký (chỉ có trong token phiên ký).</summary>
     public const string SigningSession = "sign_session";
+
+    /// <summary>
+    /// Phiên ký nhân viên mở ngay trên máy của mình (quyết định 132), giá trị <c>true</c>; token phiên ký mở bằng mã QR trên
+    /// điện thoại của người bệnh và token cấp trước quyết định này không có claim này.
+    /// </summary>
+    public const string SigningOnDevice = "sign_device";
 }

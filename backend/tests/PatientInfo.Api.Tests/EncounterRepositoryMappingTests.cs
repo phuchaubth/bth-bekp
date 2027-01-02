@@ -47,6 +47,90 @@ public sealed class EncounterRepositoryMappingTests
         Assert.Null(EncounterRepository.Map(Row(("EncounterNo", "TN-0001"), ("ReceivedAt", "sáng nay"))));
     }
 
+    [Fact]
+    public void Map_ReadsTheHisPatientColumns_ForNameSearches()
+    {
+        var encounter = EncounterRepository.Map(Row(
+            ("EncounterNo", "TN-0001"), ("ReceivedAt", Morning), ("PatientCode", " BN-0001 "), ("FullName", "  PHẠM   THỊ GỢI Ý  "),
+            ("BirthYear", 1988)));
+
+        Assert.Equal(new EncounterDto("TN-0001", Morning, null, null, "BN-0001", "PHẠM THỊ GỢI Ý", 1988), encounter);
+    }
+
+    [Theory]
+    [InlineData("BirthYear", 1988)]
+    [InlineData("BirthYear", (short)1988)]
+    [InlineData("BirthYear", (byte)88)]
+    [InlineData("BirthYear", 1988L)]
+    [InlineData("BirthYear", " 1988 ")]
+    [InlineData("DateOfBirth", "05/04/1988")]
+    [InlineData("DateOfBirth", "1988-04-05")]
+    [InlineData("DateOfBirth", "19880405")]
+    public void BirthYear_ComesFromTheYearColumn_OrTheDateOfBirth(string column, object value)
+    {
+        var expected = value is byte b ? b : 1988;
+
+        Assert.Equal(expected, EncounterRepository.Map(Row(("EncounterNo", "TN-0001"), ("ReceivedAt", Morning), (column, value)))!.BirthYear);
+    }
+
+    [Fact]
+    public void BirthYear_FromOtherTypes_OrUnreadable_FallsBackToTheDateOfBirth_OrIsMissing()
+    {
+        static int? YearOf(params (string Column, object? Value)[] cells) =>
+            EncounterRepository.Map(Row([("EncounterNo", "TN-0001"), ("ReceivedAt", Morning), .. cells]))!.BirthYear;
+
+        Assert.Equal(1988, YearOf(("BirthYear", 1988m)));
+        Assert.Equal(1988, YearOf(("DateOfBirth", new DateTime(1988, 4, 5))));
+        Assert.Equal(1988, YearOf(("DateOfBirth", new DateOnly(1988, 4, 5))));
+        Assert.Equal(1988, YearOf(("DateOfBirth", new DateTimeOffset(1988, 4, 5, 0, 0, 0, TimeSpan.FromHours(7)))));
+        Assert.Equal(1988, YearOf(("BirthYear", "không rõ"), ("DateOfBirth", "05/04/1988")));
+        Assert.Equal(1988, YearOf(("BirthYear", null), ("DateOfBirth", "05/04/1988")));
+        Assert.Null(YearOf(("BirthYear", 1988.5m)));
+        Assert.Null(YearOf(("BirthYear", -1L)));
+        Assert.Null(YearOf(("DateOfBirth", "ngày 5")));
+        Assert.Null(YearOf());
+    }
+
+    [Theory]
+    [InlineData("Phạm Thị Gợi Ý", "PHẠM THỊ GỢI Ý", true)]
+    [InlineData("Phạm  Thị Gợi Ý ", " phạm thị   gợi ý", true)]
+    [InlineData("Phạm Thị Gợi Ý", "PHAM THI GOI Y", true)]
+    [InlineData("pham thi goi y", "Phạm Thị Gợi Ý", true)]
+    [InlineData("Đỗ Văn Đạt", "DO VAN DAT", true)]
+    [InlineData("Phạm Thị Dung", "Phạm Thị Dũng", false)]
+    [InlineData("Phạm Thị Gợi Ý", "Phạm Thị Gợi Y", false)]
+    [InlineData("Đỗ Văn Đạt", "Đỗ Văn Dạt", false)]
+    [InlineData("Phạm Thị Gợi Ý", "Phạm Thị Gợi", false)]
+    [InlineData("Phạm Thị Gợi Ý", "", false)]
+    [InlineData(null, null, false)]
+    public void SameName_IgnoresCaseAndSpacing_AndAccentsOnlyWhenOneSideHasNone(string? left, string? right, bool same)
+    {
+        Assert.Equal(same, PersonName.SameName(left, right));
+        Assert.Equal(same, PersonName.SameName(right, left));
+    }
+
+    [Fact]
+    public void SameName_TreatsComposedAndDecomposedUnicodeAlike()
+    {
+        Assert.True(PersonName.SameName("Phạm Thị Gợi Ý".Normalize(System.Text.NormalizationForm.FormD), "PHẠM THỊ GỢI Ý"));
+        Assert.Equal("Phạm Thị Gợi Ý", PersonName.Normalize("  Phạm \t Thị  Gợi Ý ".Normalize(System.Text.NormalizationForm.FormD)));
+        Assert.Null(PersonName.Normalize(" \t "));
+    }
+
+    [Fact]
+    public void EncounterQuery_UsingTheName_MustAlsoFilterTheBirthYear()
+    {
+        const string ByKeys = "SELECT * FROM dbo.TiepNhan WHERE (MaBN = @PatientCode OR SoCCCD = @CitizenId) AND ThoiGian >= @From AND ThoiGian < @To";
+        var byKeys = new PatientInfoOptions { EncounterQuery = ByKeys };
+        var byName = new PatientInfoOptions { EncounterQuery = ByKeys + " OR (HoTen = @FullName AND YEAR(NgaySinh) = @BirthYear)" };
+        var nameWithoutYear = new PatientInfoOptions { EncounterQuery = ByKeys + " OR HoTen = @FullName" };
+
+        Assert.Equal((true, false), (byKeys.HasValidEncounterQuery, byKeys.SupportsNameSearch));
+        Assert.Equal((true, true), (byName.HasValidEncounterQuery, byName.SupportsNameSearch));
+        Assert.False(nameWithoutYear.HasValidEncounterQuery);
+        Assert.False(new PatientInfoOptions().SupportsNameSearch);
+    }
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("SELECT SoTiepNhan AS EncounterNo FROM dbo.TiepNhan WHERE MaBN = @PatientCode AND ThoiGian >= @From AND ThoiGian < @To", true)]

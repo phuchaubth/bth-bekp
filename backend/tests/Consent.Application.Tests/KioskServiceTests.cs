@@ -17,7 +17,7 @@ namespace Consent.Application.Tests;
 /// Kiosk người bệnh tự làm phiếu (quyết định 24): nhận diện an toàn (ngày sinh phải khớp, sai 5 lần khóa 5 phút), nộp và ký
 /// một lần cho cả bộ, tài khoản kiosk quyền tối thiểu, nhân viên được nhắc đối chiếu.
 /// </summary>
-public sealed class KioskServiceTests
+public sealed partial class KioskServiceTests
 {
     private const string Statement = "Tôi đã nghe, hiểu và đồng ý";
 
@@ -89,11 +89,15 @@ public sealed class KioskServiceTests
             new(identity, phone, Answers(), Statement, SignaturePng);
     }
 
-    private static async Task<Kiosk> NewKiosk(bool configure = true)
+    /// <summary>
+    /// Kiosk của Khoa Khám bệnh với ba mẫu BM02, TTNB, TUVAN; <paramref name="adjustTtnb"/> chỉnh định nghĩa mẫu TTNB cho kịch
+    /// bản test (ví dụ bỏ ô lời xác nhận).
+    /// </summary>
+    private static async Task<Kiosk> NewKiosk(bool configure = true, Action<JsonObject>? adjustTtnb = null)
     {
         var s = ConsentScenario.Create();
         var bm02 = s.AddHospitalTemplate("QT-KNGT-BM02");
-        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU");
+        var ttnb = s.AddHospitalTemplate("TTNB-NGOAITRU", adjustTtnb);
         var tuvan = s.AddHospitalTemplate("TUVAN-CONGTT");
         if (configure)
         {
@@ -175,6 +179,59 @@ public sealed class KioskServiceTests
         Assert.Contains(previous, audit.Details, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Quyết định 203: câu người ký chọn khi ký (hình thức khám, có lời giải thích chi phí) không lấy theo lần trước. Bấm "Không thay đổi"
+    /// thì kiosk vẫn hỏi câu này, các câu khác giữ như cũ.
+    /// </summary>
+    [Fact]
+    public async Task SignerChoice_IsAskedAgain_WhenThePatientChangesNothing()
+    {
+        var ct = CancellationToken.None;
+        var s = ConsentScenario.Create();
+        var template = s.AddHospitalTemplate("QT-KNGT-BM03");
+        Assert.True((await s.Ctx.CreateKioskSettingsService().UpdateAsync(new([template.Id]), ct)).IsSuccess);
+        var account = s.Ctx.AddUser("kiosk.kkb", SystemRoles.Kiosk, departmentId: s.Kkb.Id);
+        s.Ctx.SetInheritanceDays(30);
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var previous = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), ct)).Value;
+        var data = new JsonObject
+        {
+            ["ethnicity"] = "Kinh",
+            ["nationality"] = "vietnam",
+            ["religion"] = "none",
+            ["educationLevel"] = "12/12",
+            ["occupation"] = "Nhân viên văn phòng",
+            ["permanentAddress"] = "Số 9 Đường Thử Nghiệm",
+            ["contactPhone"] = "0900000125",
+        };
+        Assert.True((await s.Service.UpdateAsync(previous.Id, new(data, ConsentSignerKind.Patient, null), ct)).IsSuccess);
+        Assert.True((await s.Service.SubmitAsync(previous.Id, ct)).IsSuccess);
+        Assert.True((await s.Signing.StartSigningAsync(previous.Id, ct)).IsSuccess);
+        var staffLogsInAgain = s.UseSigningToken();
+        var insurance = new Dictionary<string, string> { ["examType"] = "insurance" };
+        Assert.True((await s.Signing.SignAsPatientAsync(previous.Id, new(null, SignaturePng, Choices: insurance), ct)).IsSuccess);
+        staffLogsInAgain();
+        Assert.True((await s.Signing.CompleteAsync(previous.Id, new(SignaturePng), ct)).IsSuccess);
+        LogInKiosk(s, account);
+        var kiosk = s.Ctx.CreateKioskService();
+
+        var identity = (await kiosk.IdentifyAsync(ByCode(), ct)).Value;
+        var notChosen = await kiosk.SubmitAsync(
+            new(ByCode(), null, [new(template.Id, [], null)], null, SignaturePng, KeepPrevious: true), ct);
+        var chosen = await kiosk.SubmitAsync(
+            new(ByCode(), null, [new(template.Id, new JsonObject { ["examType"] = "onDemandNoInsurance" }, null)], null, SignaturePng, KeepPrevious: true),
+            ct);
+
+        var keys = Assert.Single(identity.Inherited!).Keys;
+        Assert.Contains("ethnicity", keys);
+        Assert.DoesNotContain("examType", keys);
+        Assert.Equal(["QT-KNGT-BM03.examType"], notChosen.Error!.FieldErrors!.Keys);
+        Assert.True(chosen.IsSuccess, chosen.Error?.Message);
+        var stored = JsonNode.Parse(s.Ctx.Store.ConsentForms.Single(f => f.Id == chosen.Value.Forms[0].Id).DataJson)!;
+        Assert.Equal("onDemandNoInsurance", stored["examType"]!.GetValue<string>());
+        Assert.Equal("Kinh", stored["ethnicity"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task NothingIsOffered_WhenInheritanceIsOff()
     {
@@ -246,6 +303,30 @@ public sealed class KioskServiceTests
         var cleared = await settings.UpdateAsync(new([]), CancellationToken.None);
         Assert.Empty(cleared.Value.Templates);
         Assert.DoesNotContain(k.Store.SystemSettings, s => s.Key == Domain.Settings.SettingKeys.KioskTemplateCodes);
+    }
+
+    /// <summary>Quyết định 108: số giây quét chưa được thì hiện nút chụp ảnh mã QR, quản trị đổi được (0–60, mặc định 8).</summary>
+    [Fact]
+    public async Task Settings_PhotoAfterSeconds_DefaultsTo8_IsSaved_AndReachesTheKiosk()
+    {
+        var k = await NewKiosk();
+        var settings = k.S.Ctx.CreateKioskSettingsService();
+        Assert.Equal(8, (await settings.GetAsync(CancellationToken.None)).PhotoAfterSeconds);
+        Assert.Equal(8, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        var codes = (await settings.GetAsync(CancellationToken.None)).Templates.Select(t => t.Id).ToList();
+        var saved = await settings.UpdateAsync(new(codes, 3), CancellationToken.None);
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal(3, saved.Value.PhotoAfterSeconds);
+        Assert.Equal(3, (await k.Service.GetConfigAsync(CancellationToken.None)).Value.PhotoAfterSeconds);
+
+        // Bỏ trống thì giữ nguyên; ngoài 0–60 thì từ chối.
+        Assert.Equal(3, (await settings.UpdateAsync(new(codes), CancellationToken.None)).Value.PhotoAfterSeconds);
+        var tooLong = await settings.UpdateAsync(new(codes, 61), CancellationToken.None);
+        Assert.Equal(ErrorType.Validation, tooLong.Error?.Type);
+        Assert.True(tooLong.Error!.FieldErrors!.ContainsKey("photoAfterSeconds"));
+        Assert.False((await settings.UpdateAsync(new(codes, -1), CancellationToken.None)).IsSuccess);
+        Assert.Equal(0, (await settings.UpdateAsync(new(codes, 0), CancellationToken.None)).Value.PhotoAfterSeconds);
     }
 
     [Fact]
@@ -328,7 +409,12 @@ public sealed class KioskServiceTests
         Assert.True(identity.IsSuccess, identity.Error?.Message);
         Assert.False(identity.Value.FoundRecord);
         Assert.True(identity.Value.HasPhoneNumber);
+        // Quyết định 171: kiosk khai địa chỉ thường trú; chỗ ở hiện nay chưa khai thì phiếu hỏi thêm (không bắt buộc).
+        Assert.Equal("Số 5 Đường Thử Nghiệm", identity.Value.PermanentAddress);
+        Assert.Contains("patient.permanentAddress", identity.Value.PrefilledSources);
         Assert.Contains("patient.currentAddress", identity.Value.PrefilledSources);
+        Assert.DoesNotContain("patient.declaredCurrentAddress", identity.Value.PrefilledSources);
+        Assert.DoesNotContain("patient.healthInsuranceOrCitizenId", identity.Value.PrefilledSources);
         Assert.True(k.Account.IsKioskLookupLocked(k.S.Ctx.Clock.UtcNow));
     }
 
@@ -464,6 +550,98 @@ public sealed class KioskServiceTests
     }
 
     [Fact]
+    public async Task IdentifyAndSubmitByCard_UseOnlyTheCard_AndNeverAskTheHospitalSystem()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = new PatientSourceResult(
+            PatientSourceStatus.Found,
+            new ExternalPatient("BN000999", "Tên Khác Trên HIS", new DateOnly(1970, 1, 1), Gender.Female, "079085000123", "0911111111",
+                "Địa chỉ khác trên HIS", "Chỗ ở trên HIS", "Kinh", "Giáo viên", "Việt Nam", null));
+
+        var identity = await k.Service.IdentifyAsync(NewCard, CancellationToken.None);
+        var submitted = await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None);
+
+        Assert.True(identity.IsSuccess, identity.Error?.Message);
+        Assert.False(identity.Value.FoundRecord);
+        Assert.Equal("Nguyễn Văn An (giả lập)", identity.Value.FullName);
+        Assert.Contains("phoneNumber", identity.Value.MissingFields);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        var patient = Assert.Single(k.Store.Patients, p => p.CitizenId == "079085000123");
+        Assert.Equal("Nguyễn Văn An (giả lập)", patient.FullName);
+        Assert.Equal("0900000777", patient.PhoneNumber);
+        Assert.Null(patient.PatientCode);
+        Assert.Null(patient.Occupation);
+        Assert.Empty(k.S.Ctx.PatientSource.Calls);
+    }
+
+    [Fact]
+    public async Task IdentifyByCard_WhenTheRecordHasAnotherBirthDate_SendsThePatientToTheDesk_AndStillLocksAfterFiveTries()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = PatientSourceResult.NotFound;
+        var submitted = await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None);
+        Assert.True(submitted.IsSuccess, submitted.Error?.Message);
+        var patient = Assert.Single(k.Store.Patients, p => p.CitizenId == NewCard.CitizenId);
+        var otherDate = NewCard with { DateOfBirth = NewCard.DateOfBirth!.Value.AddDays(1) };
+
+        for (var attempt = 1; attempt < KioskLookupPolicy.MaxFailedAttempts; attempt++)
+        {
+            var failed = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+            Assert.Equal("kiosk.card_birth_date_mismatch", failed.Error?.Code);
+            Assert.Equal("Ngày sinh trên thẻ khác với hồ sơ đã có. Mời ông/bà đến quầy tiếp đón.", failed.Error!.Message);
+            Assert.Null(failed.Error.Metadata);
+            Assert.Equal(attempt, k.Account.KioskLookupFailures);
+        }
+
+        var locked = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+        Assert.Equal("kiosk.lookup_locked", locked.Error?.Code);
+        Assert.Equal(NewCard.DateOfBirth, patient.DateOfBirth);
+    }
+
+    // Quyết định 195: tự khai kèm số CCCD của hồ sơ ghi ngày sinh khác thì nói đúng nguyên nhân; bỏ số CCCD thì tự khai được.
+    [Fact]
+    public async Task SelfReport_WhenTheRecordWithThatCitizenIdHasAnotherBirthDate_SaysSo_AndStillLocksAfterFiveTries()
+    {
+        var k = await NewKiosk();
+        k.S.Ctx.PatientSource.Result = PatientSourceResult.NotFound;
+        Assert.True((await k.Service.SubmitAsync(k.Submit(NewCard, phone: "0900000777"), CancellationToken.None)).IsSuccess);
+        var otherDate = SelfReported with
+        {
+            CitizenId = NewCard.CitizenId,
+            DateOfBirth = NewCard.DateOfBirth!.Value.AddDays(1),
+            SelfReport = SelfReported.SelfReport! with { Gender = NewCard.Card!.Gender },
+        };
+
+        for (var attempt = 1; attempt < KioskLookupPolicy.MaxFailedAttempts; attempt++)
+        {
+            var failed = await k.Service.IdentifyAsync(otherDate, CancellationToken.None);
+            Assert.Equal("kiosk.birth_date_mismatch", failed.Error?.Code);
+            Assert.StartsWith("Số CCCD này đã có hồ sơ với ngày sinh khác.", failed.Error!.Message, StringComparison.Ordinal);
+            Assert.Equal(attempt, k.Account.KioskLookupFailures);
+        }
+
+        Assert.Equal("kiosk.lookup_locked", (await k.Service.IdentifyAsync(otherDate, CancellationToken.None)).Error?.Code);
+        Assert.True((await k.Service.IdentifyAsync(otherDate with { CitizenId = null }, CancellationToken.None)).IsSuccess);
+    }
+
+    // Quyết định 164: hồ sơ ngưng sử dụng thì mời đến quầy, chỉ sau khi ngày sinh đã khớp (không lộ mã nào có hồ sơ).
+    [Fact]
+    public async Task IdentifyByCode_WhenTheRecordIsInactive_SendsThePatientToTheDesk_OnlyAfterTheBirthDateMatches()
+    {
+        var k = await NewKiosk();
+        k.Store.Patients.Single(p => p.PatientCode == "BN000125").Deactivate("Hồ sơ trùng", k.S.Ctx.Clock.UtcNow);
+
+        var wrongDate = await k.Service.IdentifyAsync(ByCode(dateOfBirth: new DateOnly(2000, 1, 1)), CancellationToken.None);
+        var identified = await k.Service.IdentifyAsync(ByCode(), CancellationToken.None);
+        var submitted = await k.Service.SubmitAsync(k.Submit(ByCode()), CancellationToken.None);
+
+        Assert.Equal("kiosk.lookup_failed", wrongDate.Error?.Code);
+        Assert.Equal("kiosk.needs_staff", identified.Error?.Code);
+        Assert.Equal("kiosk.needs_staff", submitted.Error?.Code);
+        Assert.Empty(k.Store.ConsentForms);
+    }
+
+    [Fact]
     public async Task Submit_WithATamperedBirthDate_CountsAWrongTry_AndCreatesNothing()
     {
         var k = await NewKiosk();
@@ -473,6 +651,17 @@ public sealed class KioskServiceTests
         Assert.Equal("kiosk.lookup_failed", result.Error?.Code);
         Assert.Equal(1, k.Account.KioskLookupFailures);
         Assert.Empty(k.Store.ConsentForms);
+    }
+
+    [Fact]
+    public async Task SelfReport_RequiresThePermanentAddress()
+    {
+        var k = await NewKiosk();
+
+        var result = await k.Service.IdentifyAsync(
+            SelfReported with { SelfReport = SelfReported.SelfReport! with { PermanentAddress = " " } }, CancellationToken.None);
+
+        Assert.True(result.Error!.FieldErrors!.ContainsKey("permanentAddress"));
     }
 
     [Fact]

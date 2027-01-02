@@ -1,4 +1,4 @@
-import { DecodeHintType } from '@zxing/library'
+import { BinaryBitmap, DecodeHintType } from '@zxing/library'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FakeQrReader } from '../../test/fakeCamera'
 import { CccdQrReader, SCAN_INTERVAL_MS, zoomRegion } from './cccdQrReader'
@@ -81,5 +81,17 @@ describe('CccdQrReader', () => {
     reader.decodeFromCanvas(frame)
 
     expect((reader as unknown as FakeQrReader).decodedCanvases).toEqual([frame])
+  })
+
+  it('đọc khung hình không ra mã: tách đen trắng lại theo ngưỡng chung của cả ảnh rồi đọc lần nữa (quyết định 109)', () => {
+    const reader = new CccdQrReader()
+    const fake = reader as unknown as FakeQrReader
+    fake.canvasFails = true
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const frame = canvas(640, 480)
+
+    expect(reader.decodeFromCanvas(frame).getText()).toBe('ảnh đen trắng')
+    expect(fake.decodedBitmaps).toHaveLength(1)
+    expect(fake.decodedBitmaps[0]).toBeInstanceOf(BinaryBitmap)
   })
 })

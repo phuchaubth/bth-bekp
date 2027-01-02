@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/http'
+import type { KioskSubmitResult } from '../../api/kiosk'
 
 /** Bốn bước người bệnh thấy trên đầu màn hình. */
 export const KIOSK_STEPS = ['Nhận diện', 'Trả lời', 'Ký tên', 'Xong'] as const
@@ -44,6 +45,42 @@ export function useIdleReset(active: boolean, timeoutMs: number, onTimeout: () =
   }, [active, timeoutMs])
 
   return active ? secondsLeft : null
+}
+
+/**
+ * Tín hiệu hủy của lượt người bệnh đang dùng kiosk (quyết định 129). Kiosk về trang đầu hay nhân viên đăng xuất máy thì tín hiệu bị
+ * hủy ngay lúc đó, không đợi màn hình cũ đóng: yêu cầu đang chạy của lượt trước dừng lại, kết quả tới muộn (kể cả tới đúng lúc kiosk
+ * đang về trang đầu) không lọt vào lượt của người sau. Ngoài trang kiosk: không có lượt.
+ */
+export const KioskVisitContext = createContext<() => AbortSignal | undefined>(() => undefined)
+
+// Hủy yêu cầu theo tín hiệu của lượt: dùng chung với phần điểm chỉ ngoài kiosk (quyết định 132), nên nằm ở utils/abort.
+export { abortWith } from '../../utils/abort'
+
+/**
+ * Lưu phiếu không có trả lời rõ ràng (quyết định 129): hết thời gian chờ, mất kết nối giữa chừng, lỗi máy chủ hay cổng trung gian
+ * (ARR, proxy), trả lời không đọc được. Máy chủ có thể ĐÃ lưu, nên không mời ký lại ngay (dễ thành phiếu trùng) mà mời nhờ nhân viên
+ * kiểm tra trước.
+ */
+export const SAVE_UNKNOWN_MESSAGE =
+  'Máy chưa nhận được kết quả lưu phiếu. Mời ông/bà đến quầy tiếp đón để nhân viên kiểm tra trước khi ký lại.'
+
+/** Lưu phiếu không thành công mà chưa rõ máy chủ đã lưu hay chưa: mọi lỗi trừ máy chủ từ chối (4xx) hoặc chưa nhận xử lý (503). */
+export function saveOutcomeUnknown(error: unknown): boolean {
+  return !(error instanceof ApiError && (error.status === 503 || (error.status >= 400 && error.status < 500)))
+}
+
+/**
+ * Trả lời lưu phiếu đúng dạng (có danh sách phiếu đã lưu). Trả lời 2xx khác (trang HTML của thiết bị mạng, JSON rỗng) thì kiosk coi
+ * như chưa rõ kết quả, không mở màn hình "đã ký xong" (quyết định 129).
+ */
+export function isSubmitResult(value: unknown): value is KioskSubmitResult {
+  return typeof value === 'object' && value !== null && Array.isArray((value as { forms?: unknown }).forms)
+}
+
+/** Thông báo khi lưu phiếu không thành công: máy chủ từ chối (4xx) hoặc chưa nhận xử lý (503) thì báo như các bước khác. */
+export function saveErrorMessage(error: unknown): string {
+  return saveOutcomeUnknown(error) ? SAVE_UNKNOWN_MESSAGE : kioskErrorMessage(error)
 }
 
 /** Thông báo lỗi cho người bệnh: thêm số lần thử còn lại khi tra cứu sai. */

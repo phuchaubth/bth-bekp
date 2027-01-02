@@ -19,8 +19,9 @@ public sealed record InheritedForm(Guid FormId, string FormNo, DateTimeOffset Co
 /// <summary>
 /// Kế thừa phiếu lần trước (quyết định 27): người bệnh làm lại cùng mẫu phiếu ở cùng khoa trong số ngày quản trị đặt thì phiếu
 /// mới điền sẵn câu trả lời của phiếu đã hoàn tất gần nhất, để nhập cho nhanh. Chỉ lấy phiếu đã hoàn tất (nhân viên đã kiểm
-/// tra), cùng khoa (không lộ nội dung phiếu sang khoa khác). Chỉ kế thừa câu trả lời: ý kiến Đồng ý/Không đồng ý, lời xác
-/// nhận và chữ ký luôn làm mới. Thông tin lấy từ hồ sơ người bệnh (trường tự điền) được ưu tiên hơn phiếu cũ.
+/// tra), cùng khoa (không lộ nội dung phiếu sang khoa khác). Chỉ kế thừa câu trả lời: ý kiến Đồng ý/Không đồng ý, câu người ký chọn
+/// khi ký (quyết định 203), lời xác nhận và chữ ký luôn làm mới. Thông tin lấy từ hồ sơ người bệnh (trường tự điền) được ưu tiên hơn
+/// phiếu cũ.
 /// </summary>
 public sealed class FormInheritanceService(
     ISystemSettingRepository settings,
@@ -85,7 +86,9 @@ public sealed class FormInheritanceService(
             return null;
         }
 
-        var data = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(previous.DataJson), keepHidden: true).Data;
+        // Câu người ký chọn khi ký: bỏ lựa chọn cũ, để kiosk hỏi lại và người bệnh đọc lời giải thích trước khi chọn.
+        var data = FormDataEvaluator.Evaluate(
+            definition, FormDataEvaluator.ParseData(previous.DataJson), keepHidden: true, signerChoicesPending: true).Data;
         return new InheritedForm(previous.Id, previous.FormNo, completedAt, data);
     }
 

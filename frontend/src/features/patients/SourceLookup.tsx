@@ -3,14 +3,9 @@ import { Alert, Button, Form, Input, Radio, Space } from 'antd'
 import { useState } from 'react'
 import { patientsApi, type PatientSourceLookupResult, type PatientSourceQuery } from '../../api/patients'
 import { errorMessage } from '../../utils/formErrors'
+import { sourceNotices } from './sourceQuery'
 
 type LookupBy = 'patientCode' | 'citizenId'
-
-const notices: Partial<Record<PatientSourceLookupResult['status'], string>> = {
-  NotFound: 'Không tìm thấy người bệnh trong hệ thống bệnh viện. Vui lòng kiểm tra lại hoặc nhập trực tiếp.',
-  Unavailable: 'Chưa kết nối được hệ thống thông tin người bệnh của bệnh viện. Vui lòng thử lại sau hoặc nhập trực tiếp.',
-  Disabled: 'Chưa cấu hình kết nối hệ thống thông tin người bệnh.',
-}
 
 /** Lấy thông tin hành chính từ hệ thống bệnh viện theo mã người bệnh hoặc số CCCD. */
 export function SourceLookup({ onFound }: { onFound: (result: PatientSourceLookupResult) => void }) {
@@ -26,7 +21,7 @@ export function SourceLookup({ onFound }: { onFound: (result: PatientSourceLooku
         setNotice(null)
         onFound(result)
       } else {
-        setNotice(notices[result.status] ?? null)
+        setNotice(sourceNotices[result.status] ?? null)
       }
     },
     onError: (error) => setNotice(errorMessage(error)),

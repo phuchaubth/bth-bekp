@@ -63,12 +63,14 @@ internal sealed class ConsentScenario
         var permissions = Ctx.CurrentUser.Permissions.ToList();
         Ctx.CurrentUser.SigningFormIds = claims.FormIds;
         Ctx.CurrentUser.SigningSessionId = claims.SessionId;
+        Ctx.CurrentUser.IsSigningOnDevice = claims.OnDevice;
         Ctx.CurrentUser.Roles.Clear();
         Ctx.CurrentUser.Permissions.Clear();
         return () =>
         {
             Ctx.CurrentUser.SigningFormIds = [];
             Ctx.CurrentUser.SigningSessionId = null;
+            Ctx.CurrentUser.IsSigningOnDevice = false;
             Ctx.CurrentUser.Roles.UnionWith(roles);
             Ctx.CurrentUser.Permissions.UnionWith(permissions);
         };
@@ -80,7 +82,7 @@ internal sealed class ConsentScenario
     /// <summary>Mẫu thật của bệnh viện; <paramref name="adjust"/> chỉnh định nghĩa cho kịch bản test (ví dụ thêm bước xác nhận).</summary>
     public ConsentTemplate AddHospitalTemplate(string code, Action<JsonObject>? adjust)
     {
-        var source = DefaultConsentTemplates.All.Single(t => t.Code == code);
+        var source = SampleConsentTemplates.Get(code);
         var content = source.ContentJson;
         if (adjust is not null)
         {

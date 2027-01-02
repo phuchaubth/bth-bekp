@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Consent.Api.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.SqlClient;
@@ -47,7 +49,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.True(invalid.GetProperty("errors").TryGetProperty("name", out _));
         Assert.Equal(HttpStatusCode.OK, savedStatus);
         Assert.Equal("BỆNH VIỆN GIẢ LẬP SPRINT 6", saved.GetProperty("hospital").GetProperty("name").GetString());
-        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, saved.GetProperty("hospital").GetProperty("updatedAtUtc").ValueKind);
+        Assert.NotEqual(JsonValueKind.Null, saved.GetProperty("hospital").GetProperty("updatedAtUtc").ValueKind);
 
         // Bản xem trước PDF của một phiếu mới dùng tên vừa lưu.
         var (_, patients) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/patients?keyword=001085000001", nurse);
@@ -92,6 +94,94 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AssessmentPediatricMonths_DefaultsTo192_OnlyAdministratorsChangeIt()
+    {
+        const string path = "/api/v1/settings/outpatient-assessments";
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+
+        var (_, initial) = await _client.SendJsonAsync(HttpMethod.Get, path, admin);
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, path, nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, path, nurse, new { pediatricMonths = 180 });
+        var (invalid, _) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 1 });
+        var (saved, changed) = await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 180, inheritanceDays = 90 });
+        await _client.SendJsonAsync(HttpMethod.Put, path, admin, new { pediatricMonths = 192, inheritanceDays = 365 });
+
+        Assert.Equal(192, initial.GetProperty("pediatricMonths").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid);
+        Assert.Equal(HttpStatusCode.OK, saved);
+        Assert.Equal(180, changed.GetProperty("pediatricMonths").GetInt32());
+        Assert.Equal(365, initial.GetProperty("inheritanceDays").GetInt32());
+        Assert.Equal(90, changed.GetProperty("inheritanceDays").GetInt32());
+    }
+
+    [Fact]
+    public async Task DictationSwitch_IsOffByDefault_OnlyAdministratorsChangeIt_EveryoneSeesItInFeatures()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+
+        var (getStatus, current) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/dictation", admin);
+        var (_, before) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/dictation", nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", nurse, new { enabled = true });
+        var (onStatus, on) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", admin, new { enabled = true });
+        var (_, after) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+        var (offStatus, off) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/dictation", admin, new { enabled = false });
+        var (_, afterOff) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/features/dictation", nurse);
+
+        Assert.Equal(HttpStatusCode.OK, getStatus);
+        Assert.False(current.GetProperty("enabled").GetBoolean());
+        Assert.False(before.GetProperty("enabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.OK, onStatus);
+        Assert.True(on.GetProperty("enabled").GetBoolean());
+        Assert.True(after.GetProperty("enabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, offStatus);
+        Assert.False(off.GetProperty("enabled").GetBoolean());
+        Assert.False(afterOff.GetProperty("enabled").GetBoolean());
+
+        // Bật rồi tắt đều vào nhật ký.
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var audit = new SqlCommand(
+            "SELECT COUNT(*) FROM AuditLogs WHERE EntityType = 'SystemSetting' AND UserName = 'admin'", connection);
+        Assert.Equal(2, (int)(await audit.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    public async Task FestiveTheme_IsOffByDefault_OnlyAdministratorsChangeIt_LoginPageReadsIt()
+    {
+        var admin = await _client.LoginAsAdministratorAsync();
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+        using var anonymous = _factory.CreateHttpsClient();
+
+        var before = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/branding/festive");
+        var (nurseGet, _) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/settings/festive", nurse);
+        var (nursePut, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", nurse, new { enabled = true });
+        // Ngày thành lập giả lập: đúng hôm nay của 20 năm trước, nên dịp kỷ niệm đang diễn ra dù test chạy ngày nào.
+        var founded = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddYears(-20).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var (onStatus, on) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = true, foundingDate = founded });
+        var after = await anonymous.GetFromJsonAsync<JsonElement>("/api/v1/branding/festive");
+        var (badStatus, _) = await _client.SendJsonAsync(
+            HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = true, occasions = new[] { new { code = "la", enabled = true, daysBefore = 1, daysAfter = 1 } } });
+        var (offStatus, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/festive", admin, new { enabled = false });
+
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("code").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, nurseGet);
+        Assert.Equal(HttpStatusCode.Forbidden, nursePut);
+        Assert.Equal(HttpStatusCode.OK, onStatus);
+        Assert.Equal(12, on.GetProperty("occasions").GetArrayLength());
+        Assert.Equal("thanh-lap", after.GetProperty("code").GetString());
+        Assert.Equal(20, after.GetProperty("years").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, badStatus);
+        Assert.Equal(HttpStatusCode.OK, offStatus);
+    }
+
+    [Fact]
     public async Task Logo_IsManagedByAdministrators_ServedAsImage_AndPrintedOnPdfs()
     {
         var admin = await _client.LoginAsAdministratorAsync();
@@ -99,16 +189,36 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         // Logo giả lập (PNG 64 × 64 vẽ bằng máy, không phải logo thật).
         const string Png = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABq0lEQVR4nO1aQRLCMAhUx3949gX+/+gLPPuSeogzZhJCIJAAtXt1ZHdDk9LAedu2U2RcrAVIcVWP+LzdkV8f75cu3VnlEcJFt6BiRmRgTHcNiZNBA1rSc4zZYBvoSsd1CP9eg2egRT+2eCrRGAZAPvlGFIYlGZgkXYWib6AOrX6WS7g6BrgRiacTEoTLiJUSK9ceocAXhVELLVA/QNQ0UPheph6kQ5IAG7BVD5K2PAAGPKgHqUEPnT1gqJ4ooDQwo0pTRC0Py4D58icw3gPOlz+hENnMgJPlT0DEhP+o/xnIU+Nq+RNySbnUHWUgKPr3QjOOJlZM0jHqfAMkgNsg/CN0GLDGYcAahwFrHAas8TXQqvVcASwXwmegX8yxSiP53SgX4TPwM+B8G7Tq5R1loICrJFAvd91+yuQoRPIaHCbgNTicJ6GW19nE5knoCgAM0Lsjs0HpVMAZ8OCB2GehXu4u9kDvEjFeZMs8sIh4DY4FHjQb3eCfp3rQHzVoxaWEZmHisIecY2rYfxp4wlmJ9MYjZ3QdA1g09Jcj8NhlgaiDryBCjh4bIvxH/Qc4GQtKXacLhQAAAABJRU5ErkJggg==";
 
+        using var anonymous = _factory.CreateHttpsClient();
+        var noLogo = await anonymous.GetAsync("/api/v1/branding/logo");
         var (nurseStatus, _) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/logo", nurse, new { image = Png });
         var (svgStatus, svg) = await _client.SendJsonAsync(
             HttpMethod.Put, "/api/v1/settings/logo", admin, new { image = Convert.ToBase64String("<svg/>"u8.ToArray()) });
         var (savedStatus, saved) = await _client.SendJsonAsync(HttpMethod.Put, "/api/v1/settings/logo", admin, new { image = "data:image/png;base64," + Png });
 
+        Assert.Equal(HttpStatusCode.NotFound, noLogo.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, nurseStatus);
         Assert.Equal(HttpStatusCode.BadRequest, svgStatus);
         Assert.True(svg.GetProperty("errors").TryGetProperty("image", out _));
         Assert.Equal(HttpStatusCode.OK, savedStatus);
         Assert.Equal(64, saved.GetProperty("logo").GetProperty("width").GetInt32());
+
+        // Quyết định 61: logo phần mềm trên web (thanh trên, trang đăng nhập, biểu tượng thẻ) tải được khi chưa đăng nhập.
+        using (var info = await anonymous.GetAsync("/api/v1/branding/logo"))
+        {
+            Assert.Equal(HttpStatusCode.OK, info.StatusCode);
+            Assert.Equal("no-cache", info.Headers.CacheControl?.ToString());
+            using var json = System.Text.Json.JsonDocument.Parse(await info.Content.ReadAsStringAsync());
+            Assert.Equal(("image/png", 64), (json.RootElement.GetProperty("contentType").GetString(), json.RootElement.GetProperty("width").GetInt32()));
+        }
+
+        using (var image = await anonymous.GetAsync("/api/v1/branding/logo/image?v=1"))
+        {
+            Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+            Assert.Equal("image/png", image.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(TimeSpan.FromDays(1), image.Headers.CacheControl?.MaxAge);
+            Assert.Equal(Convert.FromBase64String(Png), await image.Content.ReadAsByteArrayAsync());
+        }
 
         using (var get = new HttpRequestMessage(HttpMethod.Get, "/api/v1/settings/logo"))
         {
@@ -134,10 +244,12 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         var (deletedStatus, deleted) = await _client.SendJsonAsync(HttpMethod.Delete, "/api/v1/settings/logo", admin);
         Assert.Equal(HttpStatusCode.OK, deletedStatus);
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, deleted.GetProperty("logo").ValueKind);
+        Assert.Equal(JsonValueKind.Null, deleted.GetProperty("logo").ValueKind);
         using var missing = new HttpRequestMessage(HttpMethod.Get, "/api/v1/settings/logo");
         missing.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(missing)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/branding/logo")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/branding/logo/image")).StatusCode);
     }
 
     [Fact]
@@ -158,7 +270,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, nurseStatus);
         Assert.Equal(HttpStatusCode.OK, savedStatus);
         Assert.Equal(64, saved.GetProperty("signatureFrame").GetProperty("width").GetInt32());
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, saved.GetProperty("logo").ValueKind);
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("logo").ValueKind);
 
         // Điện thoại đang ở chế độ ký và kiosk tải được khung mà không cần đăng nhập.
         using (var info = await anonymous.GetAsync("/api/v1/branding/signature-frame"))
@@ -178,7 +290,7 @@ public sealed class SettingsApiTests(SqlServerFixture sql) : IAsyncLifetime
 
         var (deletedStatus, deleted) = await _client.SendJsonAsync(HttpMethod.Delete, "/api/v1/settings/signature-frame", admin);
         Assert.Equal(HttpStatusCode.OK, deletedStatus);
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, deleted.GetProperty("signatureFrame").ValueKind);
+        Assert.Equal(JsonValueKind.Null, deleted.GetProperty("signatureFrame").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/branding/signature-frame/image")).StatusCode);
     }
 

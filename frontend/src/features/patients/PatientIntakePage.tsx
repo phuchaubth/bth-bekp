@@ -8,6 +8,7 @@ import { patientKeys, patientsApi, type PatientLookupResult, type PatientSourceL
 import { PageHeader } from '../../components/PageHeader'
 import { applyServerFieldErrors, errorMessage } from '../../utils/formErrors'
 import { formatDate } from '../../utils/format'
+import { createPathAfterIntake } from '../consents/formPaths'
 import { maskCitizenId } from './cccd'
 import { parseCccdQr } from './cccdQrParser'
 import { HisInfo } from './HisInfo'
@@ -16,7 +17,6 @@ import {
   cardToFormValues,
   formValuesToInput,
   missingFields,
-  onlyEmpty,
   patientToFormValues,
   sourceToFormValues,
   type MissingFields,
@@ -24,6 +24,7 @@ import {
 } from './patientFormValues'
 import { QrScanInput } from './QrScanInput'
 import { SourceLookup } from './SourceLookup'
+import { inactivePatientNotice } from './sourceQuery'
 
 /**
  * Màn hình 4: tiếp nhận người bệnh. Quét QR CCCD → tự điền thông tin → tra cứu hồ sơ đã có (và HIS nếu đã kết nối) →
@@ -32,9 +33,9 @@ import { SourceLookup } from './SourceLookup'
 export function PatientIntakePage() {
   const [form] = Form.useForm<PatientFormValues>()
   const navigate = useNavigate()
-  // Mở từ màn hình lập phiếu: lưu xong quay lại lập phiếu cho người bệnh này.
+  // Mở từ màn hình lập phiếu: lưu xong quay lại đúng trang đó, lập phiếu cho người bệnh này.
   const [params] = useSearchParams()
-  const thenCreateForm = params.get('tiepTheo') === 'lap-phieu'
+  const createPath = createPathAfterIntake(params.get('tiepTheo'))
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const { his, patientSource } = useFeatures()
@@ -47,17 +48,6 @@ export function PatientIntakePage() {
   const [sourceFilled, setSourceFilled] = useState<MissingFields | null>(null)
 
   const showMissing = () => setSourceFilled(missingFields(form.getFieldsValue(true) as Partial<PatientFormValues>))
-
-  // Quét CCCD khi đã cấu hình nguồn: lấy thêm thông tin từ hệ thống bệnh viện, chỉ điền vào ô còn trống (thẻ được ưu tiên).
-  const sourceByCard = useMutation({
-    mutationFn: (citizenId: string) => patientsApi.lookupSource({ citizenId }),
-    onSuccess: (result) => {
-      if (result.status === 'Found' && result.patient) {
-        form.setFieldsValue(onlyEmpty(form.getFieldsValue(true) as Partial<PatientFormValues>, sourceToFormValues(result.patient)))
-        showMissing()
-      }
-    },
-  })
 
   const lookupMutation = useMutation({
     mutationFn: (citizenId: string) => patientsApi.lookup(citizenId),
@@ -85,7 +75,7 @@ export function PatientIntakePage() {
     onSuccess: async (patient) => {
       message.success(updatingPatientId ? 'Đã cập nhật hồ sơ người bệnh.' : 'Đã tạo hồ sơ người bệnh.')
       await queryClient.invalidateQueries({ queryKey: patientKeys.all })
-      navigate(thenCreateForm ? `/phieu-dong-thuan/tao-moi?patientId=${patient.id}` : `/nguoi-benh/${patient.id}`)
+      navigate(createPath ? `${createPath}?patientId=${patient.id}` : `/nguoi-benh/${patient.id}`)
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'patients.duplicate_citizen_id') {
@@ -116,10 +106,9 @@ export function PatientIntakePage() {
     setDuplicateId(null)
     form.resetFields()
     form.setFieldsValue(cardToFormValues(result.card))
+    // Quét CCCD chỉ lấy thông tin trên mã QR và tìm hồ sơ đã có trong phần mềm (quyết định 160). Cần thông tin từ hệ thống
+    // bệnh viện thì bấm Lấy thông tin.
     lookupMutation.mutate(result.card.citizenId)
-    if (patientSource) {
-      sourceByCard.mutate(result.card.citizenId)
-    }
   }
 
   // Thông tin từ hệ thống bệnh viện: điền vào form; nếu đã có hồ sơ (cùng CCCD) thì gợi ý mở/cập nhật hồ sơ đó.
@@ -187,9 +176,9 @@ export function PatientIntakePage() {
               description={<ul style={{ margin: 0, paddingLeft: 20 }}>{scanWarnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             />
           )}
-          {(lookupMutation.isPending || sourceByCard.isPending) && (
+          {lookupMutation.isPending && (
             <Flex gap={8} align="center" style={{ marginTop: 12 }}>
-              <Spin size="small" /> {his || patientSource ? 'Đang tra cứu hồ sơ và hệ thống bệnh viện…' : 'Đang tra cứu hồ sơ…'}
+              <Spin size="small" /> {his ? 'Đang tra cứu hồ sơ và hệ thống bệnh viện…' : 'Đang tra cứu hồ sơ…'}
             </Flex>
           )}
           {sourceFilled && (
@@ -213,21 +202,25 @@ export function PatientIntakePage() {
               type={updatingPatientId ? 'success' : 'warning'}
               showIcon
               style={{ marginTop: 12 }}
-              title={updatingPatientId ? 'Đang cập nhật hồ sơ đã có' : 'Người bệnh đã có hồ sơ trong hệ thống'}
+              title={
+                existing.deactivatedAtUtc
+                  ? inactivePatientNotice
+                  : updatingPatientId
+                    ? 'Đang cập nhật hồ sơ đã có'
+                    : 'Người bệnh đã có hồ sơ trong hệ thống'
+              }
               description={`${existing.fullName} – sinh ngày ${formatDate(existing.dateOfBirth)} – CCCD ${maskCitizenId(existing.citizenId)}${existing.patientCode ? ` – mã ${existing.patientCode}` : ''}`}
               action={
-                !updatingPatientId && (
+                !updatingPatientId && !existing.deactivatedAtUtc && (
                   <Space orientation="vertical">
                     <Button size="small" type="primary" onClick={updateExistingRecord}>
                       Cập nhật hồ sơ theo CCCD
                     </Button>
                     <Button
                       size="small"
-                      onClick={() =>
-                        navigate(thenCreateForm ? `/phieu-dong-thuan/tao-moi?patientId=${existing.id}` : `/nguoi-benh/${existing.id}`)
-                      }
+                      onClick={() => navigate(createPath ? `${createPath}?patientId=${existing.id}` : `/nguoi-benh/${existing.id}`)}
                     >
-                      {thenCreateForm ? 'Lập phiếu cho người bệnh này' : 'Mở hồ sơ'}
+                      {createPath ? 'Lập phiếu cho người bệnh này' : 'Mở hồ sơ'}
                     </Button>
                   </Space>
                 )
@@ -245,7 +238,7 @@ export function PatientIntakePage() {
           title={updatingPatientId ? '2. Cập nhật thông tin người bệnh' : '2. Thông tin người bệnh'}
           extra={
             <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
-              {thenCreateForm ? 'Lưu và lập phiếu' : updatingPatientId ? 'Lưu thay đổi' : 'Lưu hồ sơ'}
+              {createPath ? 'Lưu và lập phiếu' : updatingPatientId ? 'Lưu thay đổi' : 'Lưu hồ sơ'}
             </Button>
           }
         >

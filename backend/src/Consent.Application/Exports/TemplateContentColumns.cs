@@ -148,7 +148,7 @@ internal sealed class TemplateContentColumns
 
     private static string? MaskPrefilled(TemplateBlock block, string text) => block.Prefill switch
     {
-        PrefillSources.HealthInsuranceNumber => SensitiveMask.HealthInsuranceNumber(text),
+        PrefillSources.HealthInsuranceNumber or PrefillSources.HealthInsuranceOrCitizenId => SensitiveMask.HealthInsuranceNumber(text),
         PrefillSources.PhoneNumber => SensitiveMask.PhoneNumber(text),
         _ => text,
     };

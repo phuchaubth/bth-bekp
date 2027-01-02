@@ -9,14 +9,16 @@ import {
   SendOutlined,
   StopOutlined,
 } from '@ant-design/icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Flex, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Spin, Typography } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import {
   consentFormKeys,
   consentFormsApi,
   decisionLabels,
+  fingerprintText,
+  isPatientSignature,
   useConsentForm,
   useConsentFormBundle,
   type ConsentFormBundle,
@@ -26,18 +28,25 @@ import {
   type SignerKind,
   type StaffSignatureInput,
 } from '../../api/consentForms'
+import { emrKeys } from '../../api/emr'
 import { useFeatures } from '../../api/features'
 import { ApiError } from '../../api/http'
 import { usePatient } from '../../api/patients'
+import { cannotSignYet, useSubjectSigningTimes } from '../../api/signingTimes'
+import { matchesNavPath } from '../../app/navigation'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
 import { errorMessage, fieldErrorMessage } from '../../utils/formErrors'
 import { formatDateTime } from '../../utils/format'
+import { HisStatusLine } from '../emr/HisStatusLine'
 import { maskCitizenId } from '../patients/cccd'
 import { relationshipLabels } from '../patients/labels'
 import { signerRoleLabel } from '../templates/signerRoles'
+import { useOrderConfirm } from '../signingTimes/useOrderConfirm'
+import { ProposeSigningTimeButton, SigningTimePanel } from '../signingTimes/ProposeSigningTime'
 import { DynamicForm } from './DynamicForm'
+import { formPath, formsPathOf } from './formPaths'
 import { FormStatusTag } from './FormStatusTag'
 import { KioskTag } from './KioskTag'
 import { BundleBar } from './BundleBar'
@@ -45,6 +54,7 @@ import { EncounterSummary } from './EncounterPicker'
 import { RemoteSigningModal } from './RemoteSigningModal'
 import { FormHistory, RevokeFormModal, StaffSignModal, StartSigningModal } from './SigningActions'
 import { BRAND } from '../../app/theme'
+import { PdfModal } from '../nursing/NursingReportFields'
 
 /**
  * Màn hình 8 (và bước soạn nội dung của màn hình 5): chi tiết phiếu, soạn phiếu nháp, trình ký, chuyển sang chế độ ký
@@ -55,6 +65,9 @@ export function ConsentFormDetailPage() {
   const { hasPermission } = useAuth()
   const { data: form, isPending, isError, error } = useConsentForm(id)
   const bundle = useConsentFormBundle(form?.bundleId)
+  const signingTimes = useSubjectSigningTimes('ConsentForm', id, form?.updatedAtUtc ?? '', !!form)
+  // Đề xuất đang chờ duyệt, hoặc quá hạn ký mà chưa được duyệt.
+  const signingBlocked = cannotSignYet(signingTimes.data)
   const [pdfOpen, setPdfOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [signingOpen, setSigningOpen] = useState(false)
@@ -63,8 +76,19 @@ export function ConsentFormDetailPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const confirmOrder = useOrderConfirm()
   const canManage = hasPermission(Permissions.ConsentsCreate)
   const features = useFeatures()
+
+  // Quyết định 202: liên kết cũ và nhật ký không biết mẫu của phiếu nên có thể mở phiếu ở đường dẫn của danh sách kia. Tải xong thì sửa
+  // địa chỉ để menu sáng đúng mục; trang không dựng lại nên phiếu không tải lần hai (mỗi lần tải máy chủ ghi một dòng nhật ký).
+  const { pathname, search, hash } = useLocation()
+  const templateCode = form?.templateCode
+  useEffect(() => {
+    if (templateCode && !matchesNavPath(formsPathOf(templateCode), pathname)) {
+      void navigate({ pathname: formPath(templateCode, id), search, hash }, { replace: true })
+    }
+  }, [templateCode, id, pathname, search, hash, navigate])
 
   const returnToDraft = useMutation({
     mutationFn: () => consentFormsApi.returnToDraft(id),
@@ -80,8 +104,8 @@ export function ConsentFormDetailPage() {
   const [staffSign, setStaffSign] = useState<'step' | 'complete' | null>(null)
 
   const complete = useMutation({
-    mutationFn: ({ signature, encounter }: { signature: StaffSignatureInput; encounter: EncounterChoice | null }) =>
-      consentFormsApi.complete(id, signature, encounter),
+    mutationFn: ({ signature, encounter, accepted }: { signature: StaffSignatureInput; encounter: EncounterChoice | null; accepted?: boolean }) =>
+      consentFormsApi.complete(id, signature, encounter, accepted),
     onSuccess: (updated) => {
       queryClient.setQueryData(consentFormKeys.detail(id), updated)
       void queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
@@ -92,7 +116,10 @@ export function ConsentFormDetailPage() {
           : 'Đã xác nhận và hoàn tất phiếu. PDF đã ký được lưu.',
       )
     },
-    onError: (e) => {
+    onError: (e, variables) => {
+      if (confirmOrder(e, () => complete.mutate({ ...variables, accepted: true }))) {
+        return
+      }
       // Lượt đã chọn có thể vừa đổi trên HIS: tải lại danh sách để chọn lại.
       void queryClient.invalidateQueries({ queryKey: ['consent-forms', 'encounters'] })
       message.error(fieldErrorMessage(e, 'encounterNo'))
@@ -123,7 +150,7 @@ export function ConsentFormDetailPage() {
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
       message.success(`Đã lập phiếu thay thế ${created.formNo}; nội dung được chép từ phiếu cũ.`)
-      navigate(`/phieu-dong-thuan/${created.id}`)
+      navigate(formPath(created.templateCode, created.id))
     },
     onError: (e) => message.error(errorMessage(e)),
   })
@@ -157,15 +184,16 @@ export function ConsentFormDetailPage() {
               </Button>
             )}
             {form.actions.canConfirmStep && nextStep && (
-              <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setStaffSign('step')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={signingBlocked} onClick={() => setStaffSign('step')}>
                 Xác nhận: {nextStep.label}
               </Button>
             )}
             {form.actions.canConfirm && (
-              <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setStaffSign('complete')}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={signingBlocked} onClick={() => setStaffSign('complete')}>
                 Xác nhận và hoàn tất
               </Button>
             )}
+            <ProposeSigningTimeButton subject="ConsentForm" subjectId={form.id} data={signingTimes.data} />
             <Button icon={<FilePdfOutlined />} onClick={() => setPdfOpen(true)}>
               {form.signedPdfSha256 ? 'Xem PDF đã ký' : 'Xem PDF'}
             </Button>
@@ -207,14 +235,30 @@ export function ConsentFormDetailPage() {
       <Flex vertical gap={16}>
         {bundle.data && <BundleBar form={form} bundle={bundle.data} />}
         <FormSummary form={form} />
+        <SigningTimePanel data={signingTimes.data} />
+        <HisStatusLine
+          kind="ConsentForm"
+          formId={form.id}
+          enabled={form.status === 'Completed' || form.status === 'Revoked'}
+          completedAtUtc={form.completedAtUtc}
+        />
+        {/* Khóa theo phiếu: sang phiếu khác của bộ mà phiếu đó đã tải trước thì ô nhập không giữ nội dung của phiếu vừa xem. */}
         {canManage && form.actions.canEdit ? (
-          <DraftEditor form={form} nextDraftId={nextDraftInBundle(bundle.data, form.id)} />
+          <DraftEditor key={form.id} form={form} nextDraftPath={nextDraftInBundle(bundle.data, form.id)} />
         ) : (
-          <ReadOnlyContent form={form} />
+          <ReadOnlyContent key={form.id} form={form} />
         )}
         <FormHistory form={form} />
       </Flex>
-      <PdfPreviewModal form={form} open={pdfOpen} onClose={() => setPdfOpen(false)} />
+      {/* PDF trong trang; trình duyệt điện thoại (Chrome, Samsung Internet trên Android) không hiện được thì nhắc Tải PDF (quyết định 124). */}
+      <PdfModal
+        open={pdfOpen}
+        title={`PDF phiếu ${form.formNo}`}
+        fileName={`${form.formNo}.pdf`}
+        queryKey={['consent-form-pdf', form.id, form.updatedAtUtc]}
+        load={() => consentFormsApi.pdf(form.id)}
+        onClose={() => setPdfOpen(false)}
+      />
       {cancelOpen && <CancelFormModal form={form} onClose={() => setCancelOpen(false)} />}
       {signingOpen && <StartSigningModal form={form} onClose={() => setSigningOpen(false)} />}
       {remoteOpen && (
@@ -225,7 +269,16 @@ export function ConsentFormDetailPage() {
           onClose={() => setRemoteOpen(false)}
         />
       )}
-      {revokeOpen && <RevokeFormModal form={form} onClose={() => setRevokeOpen(false)} />}
+      {revokeOpen && (
+        <RevokeFormModal
+          form={form}
+          onClose={() => {
+            setRevokeOpen(false)
+            // Phiếu vừa thu hồi: phiếu đang chờ thì không gửi nữa, bản đã lên HIS thì thành bản cũ phải gỡ.
+            void queryClient.invalidateQueries({ queryKey: emrKeys.forms })
+          }}
+        />
+      )}
       {staffSign === 'step' && nextStep && (
         <StaffSignModal
           title={`Ký xác nhận: ${nextStep.label}`}
@@ -252,12 +305,13 @@ export function ConsentFormDetailPage() {
   )
 }
 
-/** Phiếu nháp tiếp theo trong bộ (sau phiếu hiện tại, rồi quay vòng lên đầu), để trình ký xong chuyển sang luôn. */
+/** Trang của phiếu nháp tiếp theo trong bộ (sau phiếu hiện tại, rồi quay vòng lên đầu), để trình ký xong chuyển sang luôn. */
 function nextDraftInBundle(bundle: ConsentFormBundle | undefined, currentId: string): string | null {
   const forms = bundle?.forms ?? []
   const index = forms.findIndex((item) => item.id === currentId)
   const others = index < 0 ? forms : [...forms.slice(index + 1), ...forms.slice(0, index)]
-  return others.find((item) => item.status === 'Draft')?.id ?? null
+  const next = others.find((item) => item.status === 'Draft')
+  return next ? formPath(next.templateCode, next.id) : null
 }
 
 function FormSummary({ form }: { form: ConsentFormDetail }) {
@@ -295,14 +349,15 @@ function FormSummary({ form }: { form: ConsentFormDetail }) {
             <EncounterSummary encounter={form.encounter} />
           </Descriptions.Item>
         )}
+        {/* Phiếu thay thế luôn cùng mẫu với phiếu cũ. */}
         {form.replacesForm && (
           <Descriptions.Item label="Thay thế cho phiếu">
-            <Link to={`/phieu-dong-thuan/${form.replacesForm.id}`}>{form.replacesForm.formNo}</Link>
+            <Link to={formPath(form.templateCode, form.replacesForm.id)}>{form.replacesForm.formNo}</Link>
           </Descriptions.Item>
         )}
         {form.replacedBy && (
           <Descriptions.Item label="Phiếu thay thế">
-            <Link to={`/phieu-dong-thuan/${form.replacedBy.id}`}>{form.replacedBy.formNo}</Link>
+            <Link to={formPath(form.templateCode, form.replacedBy.id)}>{form.replacedBy.formNo}</Link>
           </Descriptions.Item>
         )}
         {form.cancelReason && (
@@ -354,6 +409,7 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
           {step.confirmation ? (
             <Typography.Text type="success">
               {step.confirmation.signerName} đã xác nhận lúc {formatDateTime(step.confirmation.signedAtUtc)}
+              {step.confirmation.approvedAtUtc && ` (giờ được duyệt ${formatDateTime(step.confirmation.approvedAtUtc)})`}
             </Typography.Text>
           ) : (
             <Typography.Text type="secondary">{step.isNext ? 'đang chờ' : 'chưa đến lượt'} ({step.roleName})</Typography.Text>
@@ -370,7 +426,8 @@ function StepProgress({ form }: { form: ConsentFormDetail }) {
 
 /** Bước tiếp theo của phiếu đang chờ ký / trạng thái cuối. */
 function StatusNotice({ form }: { form: ConsentFormDetail }) {
-  const patientSignature = form.signatures.find((s) => s.method === 'Handwritten')
+  // Người bệnh (hoặc người đại diện) ký tay, hay người bệnh điểm chỉ (quyết định 130, 132), đều là đã ký.
+  const patientSignature = form.signatures.find(isPatientSignature)
   const pendingStep = form.steps.find((step) => step.isNext)
   if (form.status === 'PendingSignature' && !patientSignature) {
     return (
@@ -389,9 +446,9 @@ function StatusNotice({ form }: { form: ConsentFormDetail }) {
         type="success"
         showIcon
         style={{ marginTop: 12 }}
-        title={`${patientSignature.signerName} đã ký lúc ${formatDateTime(patientSignature.signedAtUtc)}${
-          form.decision ? ` (${decisionLabels[form.decision]})` : ''
-        }`}
+        title={`${patientSignature.signerName} ${
+          patientSignature.method === 'Fingerprint' ? `đã ${fingerprintText(patientSignature)}` : 'đã ký'
+        } lúc ${formatDateTime(patientSignature.signedAtUtc)}${form.decision ? ` (${decisionLabels[form.decision]})` : ''}`}
         description={
           <>
             <SignatureProgress form={form} />
@@ -422,7 +479,7 @@ function StatusNotice({ form }: { form: ConsentFormDetail }) {
   return null
 }
 
-function DraftEditor({ form, nextDraftId }: { form: ConsentFormDetail; nextDraftId: string | null }) {
+function DraftEditor({ form, nextDraftPath }: { form: ConsentFormDetail; nextDraftPath: string | null }) {
   const [antForm] = Form.useForm<FormData>()
   const [signerKind, setSignerKind] = useState<SignerKind>(form.signerKind)
   const [representativeId, setRepresentativeId] = useState<string | null>(form.representative?.id ?? null)
@@ -462,9 +519,9 @@ function DraftEditor({ form, nextDraftId }: { form: ConsentFormDetail; nextDraft
     onSuccess: (updated) => {
       setSubmitErrors(undefined)
       onSaved(updated)
-      if (nextDraftId) {
+      if (nextDraftPath) {
         message.success('Đã trình ký. Chuyển sang phiếu tiếp theo trong bộ.')
-        navigate(`/phieu-dong-thuan/${nextDraftId}`)
+        navigate(nextDraftPath)
       } else {
         message.success('Đã trình ký. Nội dung phiếu đã được khóa.')
       }
@@ -561,54 +618,6 @@ function ReadOnlyContent({ form }: { form: ConsentFormDetail }) {
     <Card title="Nội dung phiếu">
       <DynamicForm definition={form.definition} form={antForm} initialValues={form.data} disabled />
     </Card>
-  )
-}
-
-/** Đường dẫn tạm cho dữ liệu nhị phân; tự thu hồi khi dữ liệu đổi hoặc component bị gỡ. */
-function useObjectUrl(blob: Blob | undefined): string | null {
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
-  useEffect(() => () => {
-    if (url) {
-      URL.revokeObjectURL(url)
-    }
-  }, [url])
-  return url
-}
-
-/** Tải PDF có xác thực (chỉ khi mở) rồi hiển thị trong khung xem. */
-function PdfPreviewModal({ form, open, onClose }: { form: ConsentFormDetail; open: boolean; onClose: () => void }) {
-  const pdf = useQuery({
-    queryKey: ['consent-form-pdf', form.id, form.updatedAtUtc],
-    queryFn: () => consentFormsApi.pdf(form.id),
-    enabled: open,
-    gcTime: 0,
-  })
-  const url = useObjectUrl(open ? pdf.data : undefined)
-  const error = pdf.isError ? errorMessage(pdf.error) : null
-
-  return (
-    <Modal
-      open={open}
-      onCancel={onClose}
-      title={`PDF phiếu ${form.formNo}`}
-      width="min(1000px, 96vw)"
-      footer={
-        url && (
-          <a href={url} download={`${form.formNo}.pdf`}>
-            <Button icon={<FilePdfOutlined />}>Tải PDF</Button>
-          </a>
-        )
-      }
-      destroyOnHidden
-    >
-      {error ? (
-        <Alert type="error" showIcon title={error} />
-      ) : url ? (
-        <iframe title={`PDF phiếu ${form.formNo}`} src={url} style={{ width: '100%', height: '75vh', border: 0 }} />
-      ) : (
-        <Spin style={{ display: 'block', padding: 48 }} />
-      )}
-    </Modal>
   )
 }
 

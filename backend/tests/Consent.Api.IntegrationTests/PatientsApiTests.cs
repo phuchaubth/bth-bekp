@@ -273,4 +273,37 @@ public sealed class PatientsApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, removedStatus);
         Assert.Empty(removed.GetProperty("representatives").EnumerateArray());
     }
+
+    // Quyết định 164: ngưng sử dụng, mở lại, xóa hồ sơ với SQL Server thật.
+    [Fact]
+    public async Task DeactivateReactivateDelete_NeedTheirOwnPermission_AndARecordWithFormsIsKept()
+    {
+        var nurse = (await _client.LoginAsync("dieuduong.demo", TestSettings.DemoPassword)).AccessToken!;
+        var (_, created) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, NewPatient());
+        var path = $"/api/v1/patients/{created.GetProperty("id").GetString()}";
+        await _client.SendJsonAsync(HttpMethod.Post, path + "/representatives", nurse, new { fullName = "Người thân (giả lập)", relationship = "Sibling" });
+        var reason = new { reason = "Hồ sơ tạo nhầm" };
+        async Task<int> Found(string token, string query) =>
+            (await _client.SendJsonAsync(HttpMethod.Get, $"/api/v1/patients?keyword={NewCitizenId}{query}", token)).Body.GetProperty("totalCount").GetInt32();
+
+        foreach (var action in new[] { "/deactivate", "/reactivate", "/delete" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendJsonAsync(HttpMethod.Post, path + action, nurse, reason)).Status);
+        }
+
+        var (deactivated, body) = await _client.SendJsonAsync(HttpMethod.Post, path + "/deactivate", _admin, reason);
+        Assert.Equal(HttpStatusCode.OK, deactivated);
+        Assert.Equal("Hồ sơ tạo nhầm", body.GetProperty("deactivationReason").GetString());
+        Assert.Equal(0, await Found(nurse, "&includeInactive=true"));
+        Assert.Equal(0, await Found(_admin, string.Empty));
+        Assert.Equal(1, await Found(_admin, "&includeInactive=true"));
+
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendJsonAsync(HttpMethod.Post, path + "/reactivate", _admin)).Status);
+        Assert.Equal(1, await Found(nurse, string.Empty));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendJsonAsync(HttpMethod.Post, path + "/delete", _admin, reason)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendJsonAsync(HttpMethod.Get, path, _admin)).Status);
+        // Xóa hẳn: số CCCD dùng lại được cho hồ sơ mới.
+        Assert.Equal(HttpStatusCode.Created, (await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/patients", nurse, NewPatient())).Status);
+    }
 }

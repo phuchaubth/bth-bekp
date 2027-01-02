@@ -135,7 +135,7 @@ public static class SignatureImage
     /// PNG 8 bit đã giải nén, bỏ bộ lọc: <see cref="Channels"/> 1 (xám, hoặc chỉ số bảng màu khi có <see cref="Palette"/>), 2
     /// (xám + độ trong), 3 (RGB) hay 4 (RGBA).
     /// </summary>
-    private sealed record PngData(int Width, int Height, int Channels, byte[] Pixels, byte[]? Palette, byte[]? PaletteAlpha);
+    internal sealed record PngData(int Width, int Height, int Channels, byte[] Pixels, byte[]? Palette, byte[]? PaletteAlpha);
 
     /// <summary>Ảnh xám (0 = đen, 255 = trắng) của PNG đọc được; dùng cho ảnh chữ ký đã lưu khi ghép vào khung.</summary>
     internal static (int Width, int Height, byte[] Pixels)? ReadGray(byte[] png)
@@ -219,7 +219,12 @@ public static class SignatureImage
     /// <summary>Độ sáng (0–255) của màu mực khi đã chuyển sang ảnh xám như lúc lưu chữ ký.</summary>
     internal static int InkLuminance => Luminance(InkColor.R, InkColor.G, InkColor.B);
 
-    private static PngData? ReadPng(byte[] png, int maxWidth, int maxHeight, bool allowPalette, out string? error)
+    /// <summary>
+    /// Đọc PNG 8 bit không xen kẽ (kiểm tra chữ ký file, mã kiểm tra từng chunk, kích thước tối đa). Thông báo lỗi viết cho
+    /// ảnh chữ ký; ảnh điểm chỉ (<see cref="FingerprintImage"/>) dùng thông báo riêng. Có thể ném
+    /// <see cref="InvalidDataException"/> hoặc <see cref="EndOfStreamException"/> khi dữ liệu nén hỏng.
+    /// </summary>
+    internal static PngData? ReadPng(byte[] png, int maxWidth, int maxHeight, bool allowPalette, out string? error)
     {
         error = "Ảnh chữ ký không đúng định dạng PNG.";
         if (png.Length < PngSignature.Length + 25 || !png.AsSpan(0, PngSignature.Length).SequenceEqual(PngSignature))
@@ -418,7 +423,7 @@ public static class SignatureImage
     /// Mã hóa PNG 8 bit vùng (x, y, width, height) của ảnh rộng <paramref name="sourceWidth"/> điểm ảnh: xám
     /// (<paramref name="colorType"/> 0, 1 byte/điểm) hoặc màu RGB (2, 3 byte/điểm). Không kèm dữ liệu nào khác ngoài điểm ảnh.
     /// </summary>
-    private static byte[] EncodePng(byte[] pixels, int sourceWidth, int x, int y, int width, int height, byte colorType, int bytesPerPixel)
+    internal static byte[] EncodePng(byte[] pixels, int sourceWidth, int x, int y, int width, int height, byte colorType, int bytesPerPixel)
     {
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))

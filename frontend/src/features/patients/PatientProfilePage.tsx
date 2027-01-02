@@ -29,6 +29,7 @@ import { ageFrom, genderLabels, relationshipLabels } from './labels'
 import { PatientForm } from './PatientForm'
 import { formValuesToInput, patientToFormValues, type PatientFormValues } from './patientFormValues'
 import { PatientConsentForms } from './PatientConsentForms'
+import { PatientStatusActions } from './PatientStatusActions'
 import { HisTag } from './PatientsPage'
 import { RepresentativeFormModal } from './RepresentativeFormModal'
 
@@ -230,15 +231,27 @@ export function PatientProfilePage() {
       <PageHeader
         title={patient.fullName}
         extra={
-          canManage &&
           !editing && (
-            <Button icon={<EditOutlined />} onClick={() => setEditing(true)}>
-              Sửa thông tin
-            </Button>
+            <Space wrap>
+              {canManage && (
+                <Button icon={<EditOutlined />} onClick={() => setEditing(true)}>
+                  Sửa thông tin
+                </Button>
+              )}
+              {hasPermission(Permissions.PatientsDeactivate) && <PatientStatusActions patient={patient} />}
+            </Space>
           )
         }
       />
       <Flex vertical gap={16}>
+        {patient.deactivatedAtUtc && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Hồ sơ ngưng sử dụng từ ${formatDateTime(patient.deactivatedAtUtc)}`}
+            description={`Lý do: ${patient.deactivationReason ?? '—'}. Phiếu đã lập vẫn xem được, không lập phiếu mới.`}
+          />
+        )}
         {editing ? (
           <EditPatientCard patient={patient} onDone={() => setEditing(false)} />
         ) : (
@@ -247,7 +260,7 @@ export function PatientProfilePage() {
           </Card>
         )}
         <RepresentativesCard patient={patient} canManage={canManage} />
-        <PatientConsentForms patientId={patient.id} />
+        <PatientConsentForms patientId={patient.id} inactive={Boolean(patient.deactivatedAtUtc)} />
       </Flex>
     </>
   )

@@ -36,6 +36,7 @@ export function SignaturePad({ ref, onInkChange, disabled = false, aspectRatio, 
   const narrow = screens.sm === false
   // Khung chữ ký của bệnh viện (nếu quản trị đã tải lên): ảnh nền phía sau nét ký, không nằm trong ảnh gửi đi.
   const frame = useSignatureFrame().data ?? null
+  const framed = frame !== null
   // Tọa độ chuẩn hóa 0..1 theo kích thước khung, để vẽ lại đúng khi khung đổi kích thước.
   const strokes = useRef<Point[][]>([])
   const drawing = useRef(false)
@@ -60,7 +61,9 @@ export function SignaturePad({ ref, onInkChange, disabled = false, aspectRatio, 
     context.clearRect(0, 0, width, height)
     context.lineCap = 'round'
     context.lineJoin = 'round'
-    context.lineWidth = strokeWidth(rect.width) * ratio
+    // Khung không có ảnh có thể ngang hơn 5:2 (khung 3:1, khung bị giới hạn chiều cao bởi maxFrameHeight): nét theo khung 5:2
+    // nằm trong khung, không theo bề rộng.
+    context.lineWidth = strokeWidth(rect.width, framed ? undefined : rect.height) * ratio
     context.strokeStyle = SIGNATURE_INK
     for (const stroke of strokes.current) {
       context.beginPath()
@@ -76,7 +79,7 @@ export function SignaturePad({ ref, onInkChange, disabled = false, aspectRatio, 
       })
       context.stroke()
     }
-  }, [])
+  }, [framed])
 
   useEffect(() => {
     redraw()

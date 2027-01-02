@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Consent.Api.IntegrationTests.Infrastructure;
+using Microsoft.Data.SqlClient;
 
 namespace Consent.Api.IntegrationTests;
 
@@ -161,6 +162,39 @@ public sealed class KioskApiTests(SqlServerFixture sql) : IAsyncLifetime
             Assert.Equal("PendingSignature", f.GetProperty("status").GetString());
             Assert.True(f.GetProperty("patientSigned").GetBoolean());
         });
+    }
+
+    /// <summary>
+    /// Quyết định 130: điểm chỉ mặc định tắt. Cấu hình kiosk trả <c>"fingerprint": null</c> (kiosk không hiện nút Điểm chỉ);
+    /// phiếu gửi kèm điểm chỉ bị từ chối trước khi tra cứu hồ sơ, không lập phiếu nào.
+    /// </summary>
+    [Fact]
+    public async Task Fingerprint_IsOffByDefault_TheConfigHasNoConsentText_AndAFingerprintIsRefused()
+    {
+        var templates = await ConfigureKioskTemplatesAsync();
+        var kiosk = await NewKioskAccountAsync();
+
+        var (configStatus, config) = await _client.SendJsonAsync(HttpMethod.Get, "/api/v1/kiosk/config", kiosk);
+        Assert.Equal(HttpStatusCode.OK, configStatus);
+        Assert.Equal(JsonValueKind.Null, config.GetProperty("fingerprint").ValueKind);
+
+        var (status, problem) = await _client.SendJsonAsync(HttpMethod.Post, "/api/v1/kiosk/submit", kiosk, new
+        {
+            identity = new { method = "LookupCode", citizenId = "001085000001", dateOfBirth = "1985-03-12" },
+            phoneNumber = "0900000456",
+            forms = templates.Values.Select(id => new { templateId = id, data = new { } }).ToArray(),
+            statement = Statement,
+            fingerprint = new { image = Convert.ToBase64String(TestPng.Fingerprint()), finger = "RightIndex", consentVersion = "1" },
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+        Assert.Equal("kiosk.fingerprint_disabled", problem.GetProperty("code").GetString());
+        Assert.Equal("Kiosk chưa bật điểm chỉ. Vui lòng ký tay.", problem.GetProperty("title").GetString());
+        await using var connection = new SqlConnection(_factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(
+            "SELECT COUNT(*) FROM AuditLogs WHERE Action IN ('Kiosk.Submitted', 'Kiosk.LookupFailed')", connection);
+        Assert.Equal(0, (int)(await command.ExecuteScalarAsync())!);
     }
 
     [Fact]

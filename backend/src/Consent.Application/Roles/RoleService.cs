@@ -123,6 +123,13 @@ public sealed class RoleService(
                 "Vai trò Kiosk chỉ có quyền dùng màn hình kiosk (máy đặt ở nơi công cộng không được xem dữ liệu khác) và không thể thay đổi."));
         }
 
+        if (role.IsSampleUnit)
+        {
+            return Result<RoleDto>.Failure(Error.BusinessRule(
+                "roles.sample_unit_immutable",
+                "Vai trò Đơn vị gửi mẫu CLS có quyền cố định (tài khoản của người ngoài bệnh viện không được xem dữ liệu khác) và không thể thay đổi."));
+        }
+
         var requested = request.Permissions ?? [];
         if (ValidatePermissions(requested) is { } error)
         {
@@ -174,8 +181,14 @@ public sealed class RoleService(
         }
 
         // Quyết định 24: quyền dùng kiosk chỉ thuộc vai trò Kiosk (tài khoản kiosk không có vai trò khác).
-        return codes.Contains(Permissions.KioskUse, StringComparer.Ordinal)
-            ? Error.ValidationField("permissions", "Quyền dùng kiosk chỉ dành cho vai trò Kiosk người bệnh.")
+        if (codes.Contains(Permissions.KioskUse, StringComparer.Ordinal))
+        {
+            return Error.ValidationField("permissions", "Quyền dùng kiosk chỉ dành cho vai trò Kiosk người bệnh.");
+        }
+
+        // Quyết định 118: quyền lập phiếu gửi mẫu chỉ thuộc vai trò Đơn vị gửi mẫu CLS (tài khoản gắn với một đơn vị, không có vai trò khác).
+        return codes.Contains(Permissions.SamplesRegister, StringComparer.Ordinal)
+            ? Error.ValidationField("permissions", "Quyền lập phiếu đăng ký gửi mẫu chỉ dành cho vai trò Đơn vị gửi mẫu CLS.")
             : null;
     }
 

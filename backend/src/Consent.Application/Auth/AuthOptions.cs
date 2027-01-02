@@ -12,6 +12,15 @@ public sealed class AuthOptions
 
     public int LockoutMinutes { get; set; } = 15;
 
+    /// <summary>
+    /// Kiểm tra ngầm (quyết định 175): sai mật khẩu bấy nhiêu lần với một tên đăng nhập trong 15 phút thì lần sau trình duyệt phải giải
+    /// bài tính. 0 là tắt cả kiểm tra ngầm.
+    /// </summary>
+    public int ChallengeAfterFailures { get; set; } = 3;
+
+    /// <summary>Như trên, theo địa chỉ máy (dò nhiều tên). Cao hơn vì nhiều máy có thể ra cùng một địa chỉ. 0 là không đếm theo địa chỉ.</summary>
+    public int ChallengeAfterFailuresPerAddress { get; set; } = 10;
+
     /// <summary>Thời hạn refresh token (giờ). Mỗi lần làm mới sẽ cấp token mới với thời hạn mới.</summary>
     public int RefreshTokenLifetimeHours { get; set; } = 12;
 

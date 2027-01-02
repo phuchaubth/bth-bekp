@@ -1,11 +1,19 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { textReader } from './plugins/textReader.ts'
+import { userGuide } from './plugins/userGuide.ts'
 
 const apiTarget = process.env.VITE_DEV_API_PROXY ?? 'http://localhost:5080'
 
 export default defineConfig({
-  plugins: [react()],
+  // Quyết định 79: hướng dẫn sử dụng (docs/huong-dan-su-dung.md và ảnh) đi kèm giao diện, mở ở trang Hỗ trợ.
+  plugins: [
+    react(),
+    userGuide(fileURLToPath(new URL('../docs', import.meta.url))),
+    textReader(fileURLToPath(new URL('./node_modules', import.meta.url))),
+  ],
   server: {
     port: 5173,
     proxy: {
@@ -29,5 +37,7 @@ export default defineConfig({
     globals: false,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Test gõ nhiều ô antd chạm mốc 5 giây mặc định khi máy CI chậm.
+    testTimeout: 15_000,
   },
 })

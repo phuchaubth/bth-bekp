@@ -6,6 +6,7 @@ using Consent.Application.ConsentForms;
 using Consent.Application.ConsentTemplates;
 using Consent.Application.Settings;
 using Consent.Domain.ConsentForms;
+using Consent.Domain.Meetings;
 using Consent.Domain.Patients;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
@@ -21,7 +22,7 @@ namespace Consent.Infrastructure.Pdf;
 /// quốc hiệu – tiêu ngữ bên phải, tên phiếu, thông tin người bệnh, nội dung theo mẫu, ngày tháng và khối chữ ký.
 /// Phông Tinos được nhúng vào file nên hiển thị đúng tiếng Việt trên mọi máy.
 /// </summary>
-internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
+internal sealed partial class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 {
     /// <summary>Ô đã chọn có dấu X bên trong, như đánh dấu trên phiếu giấy (bệnh viện yêu cầu 15/11/2026).</summary>
     internal const string Checked = "☒";
@@ -35,10 +36,10 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     {
         var box = paragraph.AddFormattedText(selected ? Checked : Unchecked);
         box.FontName = EmbeddedFontResolver.BoxFamilyName;
-        box.Size = 10;
+        box.Size = recordStyle ? RecordBoxSize : paperForm?.BoxSize ?? 10;
         box.Bold = false;
         box.Italic = false;
-        box.Color = Colors.Black;
+        box.Color = paperForm is null ? Colors.Black : PaperFormBox;
     }
 
     private const string Blank = "……………………";
@@ -53,16 +54,38 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     /// <summary>Màu lời xác nhận của người ký ("Tôi đã nghe, hiểu và đồng ý"): đỏ, chữ đậm nghiêng.</summary>
     internal static readonly Color Statement = new(0xC0, 0x00, 0x00);
 
-    /// <summary>Màu dòng ghi chú bắt đầu bằng "!" dưới tên ô ký, như chữ đỏ "đã đối chiếu…" của bản giấy TTNB.</summary>
+    /// <summary>
+    /// Màu dòng ghi chú bắt đầu bằng "!" dưới tên ô ký, như chữ đỏ "đã đối chiếu…" của bản giấy TTNB; cũng là màu dấu và ghi chú của lựa
+    /// chọn ("(**)", quyết định 203).
+    /// </summary>
     internal static readonly Color Note = new(0xFF, 0x00, 0x00);
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
     private static readonly Lock FontGate = new();
 
     public MigraDocConsentPdfRenderer() => EnsureFontResolver();
 
+    /// <summary>Lề trên, lề phải của trang phiếu (mm).</summary>
+    private const double TopMarginMm = 15;
+    private const double RightMarginMm = 18;
+
     public byte[] Render(ConsentPdfDocument document)
     {
-        var renderer = new PdfDocumentRenderer { Document = Build(document) };
+        if (document.StaffOnly)
+        {
+            return RenderAssessment(document);
+        }
+
+        return Save(document.Definition switch
+        {
+            { PaperFormStyle: true } => LayOutPaperForm(document).Renderer,
+            { MedicalRecordStyle: true } => LayOutMedicalRecord(document).Renderer,
+            _ => new PdfDocumentRenderer { Document = Build(document) },
+        });
+    }
+
+    /// <summary>Vẽ ra PDF.</summary>
+    private static byte[] Save(PdfDocumentRenderer renderer)
+    {
         renderer.RenderDocument();
         using var stream = new MemoryStream();
         renderer.PdfDocument.Save(stream, false);
@@ -70,22 +93,68 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     }
 
     /// <summary>Dựng bố cục phiếu (MigraDoc) trước khi in ra PDF; test xem được định dạng từng phần.</summary>
-    internal static Document Build(ConsentPdfDocument document)
+    /// <param name="fit">Độ khít của mẫu kiểu tờ phiếu giấy (quyết định 203); bỏ trống: mức thưa nhất.</param>
+    /// <param name="recordLineSpacing">Giãn dòng của mẫu kiểu tờ hồ sơ bệnh án (quyết định 204); bỏ trống: mức thưa nhất.</param>
+    internal static Document Build(ConsentPdfDocument document, PaperFormFit? fit = null, double? recordLineSpacing = null)
     {
         ArgumentNullException.ThrowIfNull(document);
+        fit ??= PaperFormFits[0];
         var pdf = new Document();
         pdf.Info.Title = $"{document.TemplateCode} – {document.FormNo}";
         pdf.Info.Subject = Flatten(document.Definition.Title);
-        DefineStyles(pdf);
+        DefineStyles(pdf, document.Definition.MedicalRecordStyle ? recordLineSpacing ?? RecordLineSpacings[0] : 1.0);
+        if (document.StaffOnly)
+        {
+            // Quyết định 141: phiếu nhận định ngoại trú trình bày riêng theo bản giấy.
+            AddAssessment(pdf, document, AssessmentFontSizes[0]);
+            return pdf;
+        }
 
+        // Quyết định 104: mẫu có bản tiếng Anh thì PDF in bản tiếng Việt rồi bản tiếng Anh (trang mới), cùng dữ liệu và chữ ký.
+        // Quyết định 107: mẫu chọn bản in theo câu trả lời (quốc tịch) thì chỉ in một bản.
+        foreach (var version in document.Definition.PrintedVersions(document.Data))
+        {
+            AddContent(pdf, document with { Definition = version }, fit);
+        }
+
+        return pdf;
+    }
+
+    /// <summary>Một bản của phiếu (tiếng Việt hoặc tiếng Anh) trong một phần MigraDoc riêng: đầu trang, chân trang riêng.</summary>
+    private static void AddContent(Document pdf, ConsentPdfDocument document, PaperFormFit fit)
+    {
+        var previous = (englishOnly, recordStyle, paperForm);
+        englishOnly = document.Definition.IsEnglish;
+        recordStyle = document.Definition.MedicalRecordStyle;
+        paperForm = document.Definition.PaperFormStyle ? fit : null;
+        try
+        {
+            AddSectionContent(pdf, document);
+        }
+        finally
+        {
+            (englishOnly, recordStyle, paperForm) = previous;
+        }
+    }
+
+    private static void AddSectionContent(Document pdf, ConsentPdfDocument document)
+    {
         var section = pdf.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
-        section.PageSetup.TopMargin = Unit.FromMillimeter(15);
+        section.PageSetup.TopMargin = Unit.FromMillimeter(TopMarginMm);
         section.PageSetup.BottomMargin = Unit.FromMillimeter(18);
-        section.PageSetup.LeftMargin = Unit.FromMillimeter(25);
-        section.PageSetup.RightMargin = Unit.FromMillimeter(18);
+        section.PageSetup.LeftMargin = Unit.FromMillimeter(recordStyle ? RecordLeftMarginMm : 25);
+        section.PageSetup.RightMargin = Unit.FromMillimeter(recordStyle ? RecordRightMarginMm : RightMarginMm);
         section.PageSetup.HeaderDistance = Unit.FromMillimeter(7);
         section.PageSetup.FooterDistance = Unit.FromMillimeter(8);
+        if (paperForm is not null)
+        {
+            section.PageSetup.TopMargin = Unit.FromMillimeter(PaperFormTopMarginMm);
+            section.PageSetup.BottomMargin = Unit.FromMillimeter(PaperFormBottomMarginMm);
+            section.PageSetup.LeftMargin = Unit.FromMillimeter(PaperFormLeftMarginMm);
+            section.PageSetup.RightMargin = Unit.FromMillimeter(210 - PaperFormLeftMarginMm - RecordWidthMm);
+            section.PageSetup.HeaderDistance = Unit.FromMillimeter(5);
+        }
 
         AddPreviewNotice(section, document);
         AddDocumentHead(section, document);
@@ -99,8 +168,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 
         AddSignatures(section, document, signing);
         AddFootnote(section, document.Definition);
-        AddFooter(section, document);
-        return pdf;
+        AddFooter(section, document, PageWidthMm);
     }
 
     /// <summary>
@@ -124,7 +192,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         return minSize;
     }
 
-    private static void EnsureFontResolver()
+    internal static void EnsureFontResolver()
     {
         lock (FontGate)
         {
@@ -135,14 +203,14 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
     }
 
-    private static void DefineStyles(Document pdf)
+    private static void DefineStyles(Document pdf, double lineSpacing = 1.0)
     {
         var normal = pdf.Styles[StyleNames.Normal]!;
         normal.Font.Name = EmbeddedFontResolver.FamilyName;
         normal.Font.Size = 12;
         normal.ParagraphFormat.SpaceAfter = Unit.FromPoint(2);
         normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Multiple;
-        normal.ParagraphFormat.LineSpacing = 1.0;
+        normal.ParagraphFormat.LineSpacing = lineSpacing;
     }
 
     private static void AddPreviewNotice(Section section, ConsentPdfDocument document)
@@ -152,7 +220,8 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             return;
         }
 
-        var notice = section.Headers.Primary.AddParagraph("BẢN XEM TRƯỚC – CHƯA CÓ CHỮ KÝ");
+        var notice = section.Headers.Primary.AddParagraph(
+            document.Definition.IsEnglish ? "PREVIEW – NOT SIGNED" : "BẢN XEM TRƯỚC – CHƯA CÓ CHỮ KÝ");
         notice.Format.Alignment = ParagraphAlignment.Right;
         notice.Format.Font.Size = 9;
         notice.Format.Font.Italic = true;
@@ -163,7 +232,19 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     {
         if (document.Definition.DocumentControl is { } control)
         {
-            AddControlledDocumentHead(section, document, control);
+            if (recordStyle)
+            {
+                AddMedicalRecordHead(section, document, control);
+            }
+            else if (paperForm is not null)
+            {
+                AddPaperFormHead(section, document, control);
+            }
+            else
+            {
+                AddControlledDocumentHead(section, document, control);
+            }
+
             return;
         }
 
@@ -297,12 +378,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
         else
         {
-            var name = row.Cells[0].AddParagraph();
-            name.Format.Alignment = ParagraphAlignment.Center;
-            name.Format.Font.Size = 8;
-            name.AddText(document.Hospital.ParentAgency.ToUpper(Vietnamese));
-            name.AddLineBreak();
-            name.AddFormattedText(document.Hospital.Name.ToUpper(Vietnamese), TextFormat.Bold);
+            AddUnitName(row.Cells[0], document);
         }
 
         if (titleInHead)
@@ -322,6 +398,17 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         AddBilingual(box, $"{control.IssueNoLabel ?? TemplateDocumentControl.DefaultIssueNoLabel}: {control.IssueNo}");
         box.AddLineBreak();
         AddBilingual(box, $"{control.EffectiveDateLabel ?? TemplateDocumentControl.DefaultEffectiveDateLabel}: {control.EffectiveDate}");
+    }
+
+    /// <summary>Tên cơ quan chủ quản và tên bệnh viện thay cho logo khi chưa tải logo.</summary>
+    private static void AddUnitName(Cell cell, ConsentPdfDocument document)
+    {
+        var name = cell.AddParagraph();
+        name.Format.Alignment = ParagraphAlignment.Center;
+        name.Format.Font.Size = 8;
+        name.AddText(document.Hospital.ParentAgency.ToUpper(Vietnamese));
+        name.AddLineBreak();
+        name.AddFormattedText(document.Hospital.Name.ToUpper(Vietnamese), TextFormat.Bold);
     }
 
     /// <summary>
@@ -387,14 +474,14 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
     }
 
-    /// <summary>Tên phiếu dưới đầu phiếu: chữ hoa, đậm, cỡ 14; dòng trong ngoặc là dòng phụ.</summary>
+    /// <summary>Tên phiếu dưới đầu phiếu: chữ hoa, đậm, cỡ 14 (tờ phiếu giấy TTNB: cỡ 16); dòng trong ngoặc là dòng phụ.</summary>
     private static void AddTitleLines(Section section, ConsentPdfDocument document)
     {
         var title = section.AddParagraph();
         title.Format.Alignment = ParagraphAlignment.Center;
-        title.Format.SpaceBefore = Unit.FromMillimeter(4);
-        title.Format.SpaceAfter = Unit.FromMillimeter(document.Definition.Subtitle is null ? 4 : 1);
-        title.Format.Font.Size = 14;
+        title.Format.SpaceBefore = Unit.FromMillimeter(paperForm is null ? 4 : 1);
+        title.Format.SpaceAfter = Unit.FromMillimeter(paperForm is not null || document.Definition.Subtitle is not null ? 1 : 4);
+        title.Format.Font.Size = paperForm is null ? 14 : PaperFormTitleFontSize(document.Definition);
         title.Format.Font.Bold = true;
         var lines = document.Definition.Title.Split('\n').Select(line => line.Trim()).ToList();
         for (var i = 0; i < lines.Count; i++)
@@ -415,13 +502,13 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                     run.Bold = !segment.IsEnglish;
                     if (segment.IsEnglish)
                     {
-                        run.Color = English;
+                        run.Color = EnglishColor;
                     }
                 }
             }
             else
             {
-                AddBilingual(title, lines[i], upper: true, wholeLines: true);
+                AddBilingual(title, lines[i], upper: true, wholeLines: true, lightEnglish: recordStyle);
             }
         }
     }
@@ -455,25 +542,42 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             "Địa chỉ (Address): ",
             "Người ký thay mặt người bệnh (Signing on behalf of the patient): ",
             "Quan hệ (Relationship): ");
+
+        public static readonly PatientLabels EnglishOnly = new(
+            "I. Patient information", "Full name: ", "Gender: ", "Date of birth: ", "Patient ID: ", "ID No.: ", "Phone: ",
+            "Address: ", "Signing on behalf of the patient: ", "Relationship: ");
     }
 
     private static void AddPatient(Section section, ConsentPdfDocument document)
     {
         var bilingual = document.Definition.Bilingual;
-        var labels = bilingual ? PatientLabels.WithEnglish : PatientLabels.VietnameseOnly;
+        var english = document.Definition.IsEnglish;
+        var labels = english ? PatientLabels.EnglishOnly : bilingual ? PatientLabels.WithEnglish : PatientLabels.VietnameseOnly;
         if (document.Definition.PatientLines is { } lines)
         {
-            AddPatientLines(section, document, lines);
+            if (document.Definition.PatientTitle is { Length: > 0 } patientTitle)
+            {
+                AddSectionTitle(section, patientTitle);
+            }
+
+            if (PaperPage)
+            {
+                AddRecordLines(section, document, lines);
+            }
+            else
+            {
+                AddPatientLines(section, document, lines);
+            }
         }
         else
         {
             AddSectionTitle(section, labels.Title);
             var patient = document.Patient;
             var age = VietnameseLabels.Age(patient.DateOfBirth, document.DocumentDate);
-            var dateOfBirth = $"{patient.DateOfBirth:dd/MM/yyyy} ({age} tuổi)";
+            var dateOfBirth = english ? $"{patient.DateOfBirth:dd/MM/yyyy} ({age} years old)" : $"{patient.DateOfBirth:dd/MM/yyyy} ({age} tuổi)";
 
             AddTwoColumns(
-                section, labels.FullName, patient.FullName.ToUpper(Vietnamese), labels.Gender, VietnameseLabels.Gender(patient.Gender), boldLeft: true);
+                section, labels.FullName, patient.FullName.ToUpper(Vietnamese), labels.Gender, GenderText(patient.Gender, english), boldLeft: true);
             if (bilingual)
             {
                 // Nhãn song ngữ dài hơn: mã người bệnh sang cột trái, cột phải chỉ để điện thoại và số CCCD (độ dài cố định).
@@ -493,10 +597,16 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         {
             var signer = section.AddParagraph();
             AddLabelValue(signer, labels.Representative, representative.FullName.ToUpper(Vietnamese), bold: true);
-            AddLabelValue(signer, $" – {labels.Relationship}", VietnameseLabels.Relationship(representative.Relationship));
+            AddLabelValue(signer, $" – {labels.Relationship}", RelationshipText(representative.Relationship, english));
             AddLabelValue(signer, $" – {labels.CitizenId}", representative.CitizenId);
         }
     }
+
+    private static string GenderText(Gender gender, bool english) =>
+        english ? EnglishLabels.Gender(gender) : VietnameseLabels.Gender(gender);
+
+    private static string RelationshipText(RepresentativeRelationship relationship, bool english) =>
+        english ? EnglishLabels.Relationship(relationship) : VietnameseLabels.Relationship(relationship);
 
     /// <summary>
     /// Mục thứ hai của dòng thông tin người bệnh bắt đầu ở 76 mm như bản giấy BM02, đủ chỗ cho "Giới tính/ Gender: ☐ Nam/Male
@@ -549,99 +659,115 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 
     private static void AddPatientLineItem(Paragraph line, PatientLineItem item, ConsentPdfDocument document)
     {
-        if (item.Field is { } key)
+        if (item.IsLabelOnly)
         {
-            // Trường của phiếu (ví dụ số thẻ BHYT): in ở đây thay cho chỗ của nó trong thân phiếu; đang ẩn thì để chấm trống.
-            var block = document.Definition.InputBlocks.First(b => b.Key == key);
-            var fieldLabel = item.Label ?? block.Label ?? string.Empty;
-            if (block.Type is BlockTypes.Choice or BlockTypes.MultiChoice)
+            AddBilingual(line, LabelWithSeparator(item.Label!));
+            return;
+        }
+
+        if (PatientLineOptions(item, document) is { } options)
+        {
+            // Như bản giấy: "Giới tính/ Gender: ☒ Nam/Male ☐ Nữ/Female", "Tôn giáo (Religion): ☒ Phật giáo (Buddhism) ☐ … ☐ Khác (Other): …".
+            AddBilingual(line, LabelWithSeparator(options.Label));
+            for (var i = 0; i < options.Boxes.Count; i++)
             {
-                AddChoiceLine(
-                    line, fieldLabel, block, document.Data[key], item.Other is { } other ? document.Data[other] : null, item.Other is not null);
+                if (i > 0)
+                {
+                    line.AddText(InlineGap);
+                }
+
+                AddBox(line, options.Boxes[i].Selected);
+                line.AddText(" ");
+                AddBilingual(line, options.Boxes[i].Label);
             }
-            else if (item.Options is { Count: > 0 } choices)
+
+            if (options.HasOther)
             {
-                AddTextAsBoxes(line, fieldLabel, choices, FormatValue(block.Type, document.Data[key]));
-            }
-            else
-            {
-                AddLabelValue(line, $"{fieldLabel}: ", FormatValue(block.Type, document.Data[key]));
+                AddLabelValue(line, ": ", options.Other);
             }
 
             return;
         }
 
+        var value = PatientLineValue(item, document);
+        AddLabelValue(line, value.Label, value.Text, value.Bold);
+    }
+
+    /// <summary>Mục "nhãn: giá trị" của dòng thông tin người bệnh.</summary>
+    private sealed record LineValue(string Label, string? Text, bool Bold = false);
+
+    /// <summary>
+    /// Mục in thành các ô lựa chọn; <see cref="HasOther"/>: sau ô cuối có chỗ ghi thêm (<see cref="Other"/>, để trống thì kẻ chấm).
+    /// </summary>
+    private sealed record LineOptions(string Label, IReadOnlyList<(string Label, bool Selected)> Boxes, bool HasOther, string? Other);
+
+    private static LineValue PatientLineValue(PatientLineItem item, ConsentPdfDocument document)
+    {
+        if (item.Field is { } key)
+        {
+            // Trường của phiếu (ví dụ số thẻ BHYT): in ở đây thay cho chỗ của nó trong thân phiếu; đang ẩn thì để chấm trống.
+            var block = document.Definition.InputBlocks.First(b => b.Key == key);
+            return new LineValue($"{item.Label ?? block.Label ?? string.Empty}: ", FormatValue(block.Type, PrintedValue(block, document)));
+        }
+
         var patient = document.Patient;
         var label = $"{item.Label ?? PatientLineSources.DefaultLabels[item.Patient!]}: ";
-        switch (item.Patient)
+        return item.Patient switch
         {
-            case PatientLineSources.FullName:
-                AddLabelValue(line, label, patient.FullName.ToUpper(Vietnamese), bold: true);
-                break;
-            case PatientLineSources.DateOfBirth:
-                AddLabelValue(line, label, patient.DateOfBirth.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
-                break;
-            case PatientLineSources.Gender when item.Options is [var male, var female]:
-                // Như bản giấy: "Giới tính/ Gender: ☒ Nam/Male ☐ Nữ/Female".
-                AddBilingual(line, label);
-                AddBox(line, patient.Gender == Gender.Male);
-                line.AddText(" ");
-                AddBilingual(line, male);
-                line.AddText(InlineGap);
-                AddBox(line, patient.Gender == Gender.Female);
-                line.AddText(" ");
-                AddBilingual(line, female);
-                break;
-            case PatientLineSources.Gender:
-                AddLabelValue(line, label, VietnameseLabels.Gender(patient.Gender));
-                break;
-            case PatientLineSources.PatientCode:
-                AddLabelValue(line, label, patient.PatientCode);
-                break;
-            case PatientLineSources.CitizenId:
-                AddLabelValue(line, label, patient.CitizenId);
-                break;
-            case PatientLineSources.PhoneNumber:
-                AddLabelValue(line, label, patient.PhoneNumber);
-                break;
-            default:
-                AddLabelValue(line, label, patient.Address);
-                break;
-        }
+            PatientLineSources.FullName => new LineValue(label, patient.FullName.ToUpper(Vietnamese), Bold: true),
+            PatientLineSources.DateOfBirth =>
+                new LineValue(label, patient.DateOfBirth.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
+            PatientLineSources.Gender => new LineValue(label, GenderText(patient.Gender, document.Definition.IsEnglish)),
+            PatientLineSources.PatientCode => new LineValue(label, patient.PatientCode),
+            PatientLineSources.CitizenId => new LineValue(label, patient.CitizenId),
+            PatientLineSources.PhoneNumber => new LineValue(label, patient.PhoneNumber),
+            _ => new LineValue(label, patient.Address),
+        };
     }
 
     /// <summary>
-    /// Câu hỏi chọn trên một dòng như bản giấy: "Tôn giáo (Religion): ☒ Phật giáo (Buddhism) ☐ … ☐ Khác (Other): …", với
-    /// trường chữ <paramref name="other"/> in sau các ô (để chấm khi trống).
+    /// Các ô lựa chọn của một mục: giới tính có hai nhãn ô, câu hỏi chọn của phiếu, hoặc trường chữ in thành ô (<c>options</c>, ví dụ dân
+    /// tộc "☐ Kinh ☐ Khác, ghi rõ (Other, specify): …"). Mục "nhãn: giá trị" thì trả về <c>null</c>.
     /// </summary>
-    private static void AddChoiceLine(Paragraph line, string label, TemplateBlock block, JsonNode? value, JsonNode? other, bool hasOther)
+    private static LineOptions? PatientLineOptions(PatientLineItem item, ConsentPdfDocument document)
     {
-        AddBilingual(line, LabelWithSeparator(label));
-        var selected = SelectedValues(value);
-        var options = block.Options ?? [];
-        for (var i = 0; i < options.Count; i++)
+        if (item.Patient == PatientLineSources.Gender && item.Options is [var male, var female])
         {
-            if (i > 0)
-            {
-                line.AddText(InlineGap);
-            }
-
-            AddBox(line, selected.Contains(options[i].Value));
-            line.AddText(" ");
-            AddBilingual(line, options[i].Label);
+            var gender = document.Patient.Gender;
+            return new LineOptions(
+                item.Label ?? PatientLineSources.DefaultLabels[PatientLineSources.Gender],
+                [(male, gender == Gender.Male), (female, gender == Gender.Female)],
+                HasOther: false,
+                Other: null);
         }
 
-        if (hasOther)
+        if (item.Field is not { } key)
         {
-            AddLabelValue(line, ": ", FormatValue(BlockTypes.Text, other));
+            return null;
         }
+
+        var block = document.Definition.InputBlocks.First(b => b.Key == key);
+        var label = item.Label ?? block.Label ?? string.Empty;
+        if (block.Type is BlockTypes.Choice or BlockTypes.MultiChoice)
+        {
+            var selected = SelectedValues(document.Data[key]);
+            return new LineOptions(
+                label,
+                [.. (block.Options ?? []).Select(option => (option.Label, selected.Contains(option.Value)))],
+                HasOther: item.Other is not null,
+                Other: item.Other is { } other ? FormatValue(BlockTypes.Text, document.Data[other]) : null);
+        }
+
+        return item.Options is { Count: > 0 } choices
+            ? TextOptions(label, choices, FormatValue(block.Type, PrintedValue(block, document)))
+            : null;
     }
 
     /// <summary>
-    /// Trường chữ in thành các ô như bản giấy (ví dụ dân tộc "☐ Kinh ☐ Khác, ghi rõ (Other, specify): …"): giá trị trùng phần
-    /// tiếng Việt của một lựa chọn (trừ lựa chọn cuối) thì đánh dấu ô đó; giá trị khác thì đánh dấu ô cuối và in giá trị sau ô.
+    /// Trường chữ in thành các ô: giá trị trùng phần tiếng Việt của một lựa chọn (trừ lựa chọn cuối) thì đánh dấu ô đó; giá trị khác thì
+    /// đánh dấu ô cuối và in giá trị sau ô.
     /// </summary>
-    private static void AddTextAsBoxes(Paragraph line, string label, IReadOnlyList<string> choices, string? value)
+    private static LineOptions TextOptions(string label, IReadOnlyList<string> choices, string? value)
     {
         var text = value?.Trim().Normalize();
         var match = -1;
@@ -654,20 +780,11 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         var isOther = match < 0 && !string.IsNullOrEmpty(text);
-        AddBilingual(line, LabelWithSeparator(label));
-        for (var i = 0; i < choices.Count; i++)
-        {
-            if (i > 0)
-            {
-                line.AddText(InlineGap);
-            }
-
-            AddBox(line, i == match || (isOther && i == choices.Count - 1));
-            line.AddText(" ");
-            AddBilingual(line, choices[i]);
-        }
-
-        AddLabelValue(line, ": ", isOther ? text : null);
+        return new LineOptions(
+            label,
+            [.. choices.Select((choice, i) => (choice, i == match || (isOther && i == choices.Count - 1)))],
+            HasOther: true,
+            Other: isOther ? text : null);
     }
 
     /// <summary>Phần tiếng Việt của một nhãn song ngữ ("Nam (Male)" → "Nam").</summary>
@@ -697,7 +814,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     private static void AddSection(Section section, TemplateSection templateSection, ConsentPdfDocument document, SigningLayout signing)
     {
         // Bản giấy BM10 mỗi phần một trang (quyết định 43).
-        if (templateSection.NewPage)
+        if (templateSection.NewPage && paperForm?.PageBreaks != false)
         {
             section.AddPageBreak();
         }
@@ -715,13 +832,33 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         var printedAbove = FieldsInPatientLines(document.Definition);
+        var firstBlock = section.Elements.Count;
 
         // Dòng "nhãn: giá trị" vừa in; trường có "sameLine" in tiếp trên dòng này thay vì xuống dòng.
         Paragraph? valueLine = null;
+        var notes = new NoteArea(section);
         var blocks = templateSection.Blocks;
+        // Tờ hồ sơ bệnh án: phần chỉ có đoạn văn và gạch đầu dòng, không có mục đánh số, thụt vào thẳng cột chữ như bản giấy (quyết định 204).
+        var inTextColumn = recordStyle && templateSection.Title is not null && blocks.All(b =>
+            b is { Type: BlockTypes.Paragraph, Heading: false } or { Type: BlockTypes.List, Layout: not TemplateBlock.LayoutOrdered, Box: false });
         for (var index = 0; index < blocks.Count; index++)
         {
             var block = blocks[index];
+            if (block is { Type: BlockTypes.Paragraph, Layout: TemplateBlock.LayoutNote })
+            {
+                notes.Add(block.Text ?? string.Empty);
+                valueLine = null;
+                continue;
+            }
+
+            notes.Close();
+            if (PaperPage && AddRecordBlock(section, block, blocks.ElementAtOrDefault(index + 1), ref inTextColumn))
+            {
+                valueLine = null;
+                continue;
+            }
+
+            var firstElement = section.Elements.Count;
             if (block is { Type: BlockTypes.Choice, Layout: TemplateBlock.LayoutRow })
             {
                 // Các câu "row" liền nhau, cùng số lựa chọn, in chung một bảng kẻ ô.
@@ -743,7 +880,14 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             {
                 case BlockTypes.Paragraph:
                     var paragraph = section.AddParagraph();
-                    if (block.Heading)
+                    if (block.Heading && block.Layout == TemplateBlock.LayoutStart)
+                    {
+                        // Tiêu đề mục canh trái, đậm, chữ thường như bản giấy QT-KNGT/BM03 lần 08 (quyết định 104).
+                        AddBilingual(paragraph, block.Text ?? string.Empty, TextFormat.Bold);
+                        paragraph.Format.SpaceBefore = Unit.FromPoint(2);
+                        paragraph.Format.KeepWithNext = true;
+                    }
+                    else if (block.Heading)
                     {
                         // Tiêu đề mục như bản giấy BM10 (quyết định 43): đậm, canh giữa, chữ hoa, đi liền nội dung bên dưới.
                         AddBilingual(paragraph, block.Text ?? string.Empty, TextFormat.Bold, upper: true);
@@ -765,25 +909,102 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                     valueLine = null;
                     break;
                 case BlockTypes.Score:
-                    AddScore(section, block, document);
+                    // Tổng điểm có điều kiện hiển thị mà điều kiện chưa thỏa (không được tính) thì không in.
+                    if (block.VisibleWhen is null || document.Scores.ContainsKey(block.Key!))
+                    {
+                        AddScore(section, block, document);
+                    }
+
                     valueLine = null;
                     break;
                 default:
                     // Trường không hiển thị (điều kiện chưa thỏa) hoặc đã in ở dòng thông tin người bệnh thì không in.
                     if (IsShown(block, document) && !printedAbove.Contains(block.Key!))
                     {
-                        valueLine = AddField(section, block, document.Data[block.Key!], block.SameLine ? valueLine : null);
+                        valueLine = AddField(section, block, PrintedValue(block, document), block.SameLine ? valueLine : null);
+                        notes.Expect(block.Type is BlockTypes.Choice or BlockTypes.MultiChoice ? block.Options : null);
                     }
 
                     break;
             }
+
+            if (inTextColumn)
+            {
+                IndentParagraphs(section, firstElement, LineNumberColumnMm);
+            }
+        }
+
+        notes.Close();
+        if (templateSection.NewPage && paperForm is { PageBreaks: true })
+        {
+            LoosenParagraphs(section, firstBlock);
         }
 
         if (templateSection.Signer is { } signer)
         {
+            if (recordStyle && section.Elements.LastObject is Paragraph last)
+            {
+                // Ô ký không đứng một mình ở đầu trang: câu cam kết cuối cùng đi theo.
+                last.Format.KeepWithNext = true;
+            }
+
             AddSectionSigner(section, document, signing, signer);
         }
     }
+
+    /// <summary>
+    /// Chỗ ghi chú dưới một câu hỏi (quyết định 203), như bản giấy QT-KNGT/BM03: đường kẻ, các đoạn <c>note</c> đứng liền câu hỏi ("(*): …"),
+    /// rồi ghi chú của từng lựa chọn, màu đỏ như dấu trên lựa chọn ("(**): …"). Khối khác hoặc hết phần thì đóng chỗ ghi chú.
+    /// </summary>
+    private sealed class NoteArea(Section section)
+    {
+        private readonly List<TemplateOption> pending = [];
+        private bool open;
+
+        /// <summary>Câu hỏi vừa in: ghi chú của các lựa chọn chờ in sau các đoạn <c>note</c>.</summary>
+        public void Expect(IEnumerable<TemplateOption>? options) => pending.AddRange((options ?? []).Where(option => option.Note is not null));
+
+        public void Add(string text, bool ofOption = false)
+        {
+            if (!open)
+            {
+                var rule = AddGap(section, 6);
+                rule.Format.Borders.Bottom.Width = 0.5;
+                rule.Format.Borders.Bottom.Color = BoxBorder;
+                rule.Format.KeepWithNext = true;
+                open = true;
+            }
+
+            var note = section.AddParagraph();
+            note.Format.Font.Size = 10;
+            note.Format.Font.Italic = true;
+            note.Format.Alignment = ParagraphAlignment.Justify;
+            note.Format.LeftIndent = Unit.FromMillimeter(LineNumberColumnMm);
+            note.Format.FirstLineIndent = Unit.FromMillimeter(NoteFirstLineMm);
+            note.Format.SpaceBefore = Unit.FromPoint(1);
+            note.Format.KeepTogether = true;
+            if (ofOption)
+            {
+                note.Format.Font.Color = Note;
+            }
+
+            AddBilingual(note, text);
+        }
+
+        public void Close()
+        {
+            foreach (var option in pending)
+            {
+                Add($"{option.Mark}: {option.Note}", ofOption: true);
+            }
+
+            pending.Clear();
+            open = false;
+        }
+    }
+
+    /// <summary>Thụt đầu dòng của ghi chú dưới câu hỏi.</summary>
+    private const double NoteFirstLineMm = 12.5;
 
     // Dải nền tên phần (bản giấy BM10, màu cam nhạt) và khung lưu ý (bản giấy QĐ-VHTT-BM02, nền xám, viền xanh đậm).
     internal static readonly Color BannerFill = new(0xFB, 0xE4, 0xD5);
@@ -953,6 +1174,14 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             {
                 paragraph.AddText($" ({score} điểm)");
             }
+
+            if (option.Mark is { } mark)
+            {
+                paragraph.AddText("\u00A0");
+                var note = paragraph.AddFormattedText(mark);
+                note.Superscript = true;
+                note.Color = Note;
+            }
         }
 
         if (block.PrintOptionsOnly)
@@ -993,13 +1222,23 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             return line;
         }
 
-        AddBilingual(section.AddParagraph(), $"{block.Label}:");
+        if (PaperPage)
+        {
+            AddRecordText(section, $"{block.Label}:", keepWithNext: true);
+        }
+        else
+        {
+            AddBilingual(section.AddParagraph(), $"{block.Label}:");
+        }
+
         foreach (var option in options)
         {
             var item = section.AddParagraph();
             Mark(item, option);
-            item.Format.LeftIndent = Unit.FromMillimeter(10);
+            var indent = paperForm is null ? 6 : PaperFormOptionIndentMm;
+            item.Format.LeftIndent = Unit.FromMillimeter(indent + 4);
             item.Format.FirstLineIndent = Unit.FromMillimeter(-4);
+            item.Format.KeepWithNext = PaperPage && option != options[^1];
         }
 
         return null;
@@ -1152,6 +1391,9 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     {
         /// <summary>Lời xác nhận người ký ghi khi ký (ví dụ "Tôi đã nghe, hiểu và đồng ý"), in ngay trên chữ ký.</summary>
         public string? Statement { get; init; }
+
+        /// <summary>Ảnh là ảnh điểm chỉ (quyết định 130): in nguyên màu xám, không tô màu, không ghép khung chữ ký.</summary>
+        public bool IsFingerprint { get; init; }
     }
 
     /// <summary>
@@ -1159,19 +1401,26 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     /// tiếng Anh luôn nghiêng). Mẫu song ngữ ghi kèm tiếng Anh như bản giấy: "ngày (day) … tháng (month) … năm (year) …"; các
     /// chữ này ngắn nên tô màu trực tiếp, không qua nhận diện tiếng Anh.
     /// </summary>
-    private static void AddDateLine(Paragraph paragraph, string place, DateOnly date, bool bilingual, bool upright = false)
+    private static void AddDateLine(Paragraph paragraph, string place, DateOnly date, bool bilingual, bool upright = false, bool english = false)
     {
         var style = upright ? TextFormat.NotItalic : TextFormat.Italic;
+        if (english)
+        {
+            // Bản tiếng Anh (quyết định 104): "Ho Chi Minh City, day 05 month 03 year 2026" như bản giấy tiếng Anh.
+            paragraph.AddFormattedText($"{place}, day {date.Day:00} month {date.Month:00} year {date.Year}", style);
+            return;
+        }
+
         AddBilingual(paragraph, $"{place}, ", style);
         string[] parts = ["ngày", $" {date.Day:00} tháng", $" {date.Month:00} năm", $" {date.Year}"];
-        string[] english = ["(day)", "(month)", "(year)"];
+        string[] glosses = ["(day)", "(month)", "(year)"];
         for (var i = 0; i < parts.Length; i++)
         {
             paragraph.AddFormattedText(parts[i], style);
-            if (bilingual && i < english.Length)
+            if (bilingual && i < glosses.Length)
             {
                 paragraph.AddText(" ");
-                var run = paragraph.AddFormattedText(english[i], TextFormat.Italic);
+                var run = paragraph.AddFormattedText(glosses[i], TextFormat.Italic);
                 run.Color = English;
             }
         }
@@ -1180,16 +1429,31 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     /// <summary>Ghi chú dưới tên ô ký; mẫu song ngữ thêm dòng tiếng Anh như bản giấy ("(Signature and full name)").</summary>
     private static string Hint(string vietnamese, string english, bool bilingual) => bilingual ? $"{vietnamese}\n{english}" : vietnamese;
 
+    /// <summary>Gạch nối không ngắt dòng (U+2011, có trong phông Tinos): MigraDoc xuống dòng được sau "-" nhưng không sau ký tự này.</summary>
+    private const char NonBreakingHyphen = '\u2011';
+
+    /// <summary>
+    /// Dòng "Ký chung một lần cho N phiếu: PDT-2026-000101, …" ("Điểm chỉ chung một lần cho …") chỉ xuống dòng ở dấu cách, không
+    /// cắt đôi một số phiếu ("PDT-2026-" / "000101") khi ô ký hẹp: gạch nối trong số phiếu in bằng gạch nối không ngắt dòng.
+    /// Chỉ đổi chữ in trên PDF; số phiếu ở API, nhật ký và giao diện giữ nguyên.
+    /// </summary>
+    private static string KeepFormNumbersWhole(string signedTogether) => signedTogether.Replace('-', NonBreakingHyphen);
+
     /// <param name="keepHint">
     /// Ghi chú của mẫu giữ nguyên sau khi xác nhận (<c>paperHints</c>, ví dụ "đã đối chiếu thông tin trên giấy tờ tùy thân"
     /// của bản giấy TTNB); trạng thái xác nhận in thành dòng nhỏ dưới họ tên.
     /// </param>
     private static SignatureSlot ConfirmationSlot(
-        string role, string? hint, ConsentPdfConfirmation? confirmation, bool bilingual, bool keepHint = false)
+        string role, string? hint, ConsentPdfConfirmation? confirmation, bool bilingual, bool keepHint = false, bool english = false)
     {
         if (confirmation is null)
         {
-            return new SignatureSlot(role, hint ?? Hint("(Xác nhận bằng tài khoản)", "(Confirmed with staff account)", bilingual), null, null, []);
+            return new SignatureSlot(
+                role,
+                hint ?? (english ? "(Confirmed with staff account)" : Hint("(Xác nhận bằng tài khoản)", "(Confirmed with staff account)", bilingual)),
+                null,
+                null,
+                []);
         }
 
         var lines = new List<string>();
@@ -1201,13 +1465,19 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         var kept = keepHint && hint is not null;
         if (kept)
         {
-            lines.Add(confirmation.ImagePng is null ? "Đã xác nhận bằng tài khoản" : "Đã ký, xác nhận bằng tài khoản");
+            lines.Add(english
+                ? confirmation.ImagePng is null ? "Confirmed with staff account" : "Signed, confirmed with staff account"
+                : confirmation.ImagePng is null ? "Đã xác nhận bằng tài khoản" : "Đã ký, xác nhận bằng tài khoản");
         }
 
-        lines.Add($"Xác nhận lúc {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}");
+        lines.Add(english
+            ? $"Confirmed at {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}"
+            : $"Xác nhận lúc {confirmation.ConfirmedAt:HH:mm}, {confirmation.ConfirmedAt:dd/MM/yyyy}");
         // Quyết định 17: nhân viên ký tay khi xác nhận; phiếu hoàn tất trước đó không có ảnh.
         var signedHint = kept
             ? hint!
+            : english
+                ? confirmation.ImagePng is null ? "(Confirmed with staff account)" : "(Signed, confirmed with staff account)"
             : confirmation.ImagePng is null
                 ? Hint("(Đã xác nhận bằng tài khoản)", "(Confirmed with staff account)", bilingual)
                 : Hint("(Đã ký, xác nhận bằng tài khoản)", "(Signed, confirmed with staff account)", bilingual);
@@ -1230,43 +1500,63 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         {
             var labels = document.Definition.Signatures;
             var bilingual = document.Definition.Bilingual;
+            var english = document.Definition.IsEnglish;
             var patientRole = document.Representative is not null
-                ? labels?.Representative ?? "Người đại diện hợp pháp"
-                : labels?.Patient ?? "Người bệnh";
+                ? labels?.Representative ?? (english ? "Legal representative" : "Người đại diện hợp pháp")
+                : labels?.Patient ?? (english ? "Patient" : "Người bệnh");
             var patientLines = new List<string>();
             var patientName = document.Representative is { } representative
                 // Số CCCD và quan hệ của người đại diện đã in ở phần thông tin người bệnh; ở đây nhắc lại quan hệ.
-                ? $"{representative.FullName}|({VietnameseLabels.Relationship(representative.Relationship)})"
+                ? $"{representative.FullName}|({RelationshipText(representative.Relationship, english)})"
                 : document.Patient.FullName;
             if (document.PatientSignature is { } signed)
             {
-                patientLines.Add($"Ký lúc {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}");
+                if (signed.Finger is { } finger)
+                {
+                    // Quyết định 130: người bệnh điểm chỉ thay chữ ký: ghi ngón tay và thời điểm, không in "Ký lúc".
+                    patientLines.Add(english ? EnglishLabels.FingerprintLine(finger) : VietnameseLabels.FingerprintLine(finger));
+                    patientLines.Add(english ? EnglishLabels.FingerprintTime(signed.SignedAt) : VietnameseLabels.FingerprintTime(signed.SignedAt));
+                }
+                else
+                {
+                    patientLines.Add(english
+                        ? $"Signed at {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}"
+                        : $"Ký lúc {signed.SignedAt:HH:mm}, {signed.SignedAt:dd/MM/yyyy}");
+                }
+
                 if (signed.SignedTogether is { Length: > 0 } together)
                 {
-                    patientLines.Add(together);
+                    patientLines.Add(KeepFormNumbersWhole(together));
                 }
             }
 
-            var patientHint = labels?.PatientHint ?? Hint("(Ký, ghi rõ họ tên)", "(Signature and full name)", bilingual);
+            var patientHint = labels?.PatientHint
+                ?? (english ? "(Signature and full name)" : Hint("(Ký, ghi rõ họ tên)", "(Signature and full name)", bilingual));
             var paperHints = labels?.PaperHints == true;
-            var slots = new List<(string, SignatureSlot, DateTimeOffset?)>
-            {
-                (TemplateSection.PatientSigner,
-                    new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
-                    {
-                        Statement = document.PatientSignature?.Statement,
-                    },
-                    document.PatientSignature?.SignedAt),
-            };
+            var slots = new List<(string, SignatureSlot, DateTimeOffset?)>();
+            slots.Add((TemplateSection.PatientSigner,
+                new SignatureSlot(patientRole, patientHint, document.PatientSignature?.ImagePng, patientName, patientLines)
+                {
+                    Statement = document.PatientSignature?.Statement,
+                    IsFingerprint = document.PatientSignature?.Finger is not null,
+                },
+                document.PatientSignature?.SignedAt));
+
             var steps = labels?.Steps ?? [];
             for (var i = 0; i < steps.Count; i++)
             {
                 var done = document.StepConfirmations is { } confirmations && i < confirmations.Count ? confirmations[i] : null;
-                slots.Add((steps[i].Key, ConfirmationSlot(steps[i].Label, steps[i].Hint, done, bilingual, keepHint: paperHints), done?.ConfirmedAt));
+                slots.Add((steps[i].Key, ConfirmationSlot(steps[i].Label, steps[i].Hint, done, bilingual, keepHint: paperHints, english: english), done?.ConfirmedAt));
             }
 
             slots.Add((TemplateSection.HospitalSigner,
-                ConfirmationSlot(labels?.Hospital ?? "Nhân viên y tế", labels?.HospitalHint, document.HospitalConfirmation, bilingual, keepHint: paperHints),
+                ConfirmationSlot(
+                    labels?.Hospital ?? (english ? "Medical staff" : "Nhân viên y tế"),
+                    labels?.HospitalHint,
+                    document.HospitalConfirmation,
+                    bilingual,
+                    keepHint: paperHints,
+                    english: english),
                 document.HospitalConfirmation?.ConfirmedAt));
 
             // Quyết định 26: có khung chữ ký của bệnh viện (ảnh PNG quản trị tải lên) thì mọi ô ký in khung: đã ký thì chữ ký
@@ -1293,12 +1583,16 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         // Quyết định ghi nhận khi ký (bản xem trước để trống cả hai ô) và ngày tháng trên cùng một dòng. Mẫu chỉ ký xác
         // nhận (không hỏi Đồng ý/Từ chối) chỉ in ngày tháng.
         var decision = section.AddParagraph();
-        decision.Format.SpaceBefore = Unit.FromMillimeter(1);
+        decision.Format.SpaceBefore = Unit.FromMillimeter(paperForm is null ? 1 : 6);
         decision.Format.KeepWithNext = true;
-        decision.Format.TabStops.AddTabStop(Unit.FromMillimeter(167), TabAlignment.Right);
+        decision.Format.TabStops.AddTabStop(Unit.FromMillimeter(PageWidthMm), TabAlignment.Right);
         if (requiresDecision)
         {
-            var question = labels?.DecisionLabel ?? $"Ý kiến của {(isRepresentative ? "người đại diện" : "người bệnh")}";
+            var english = document.Definition.IsEnglish;
+            var question = labels?.DecisionLabel
+                ?? (english
+                    ? $"Decision of the {(isRepresentative ? "representative" : "patient")}"
+                    : $"Ý kiến của {(isRepresentative ? "người đại diện" : "người bệnh")}");
             // Câu hỏi đã có dấu "?" (hoặc kết thúc bằng ngoặc sau dấu "?") thì không thêm dấu ":".
             AddBilingual(decision, LabelWithSeparator(question), TextFormat.Bold);
             if (labels?.DecisionLabel is not null)
@@ -1306,16 +1600,16 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
                 // Câu hỏi riêng của mẫu thường dài: đưa lựa chọn và ngày tháng xuống dòng dưới.
                 decision = section.AddParagraph();
                 decision.Format.KeepWithNext = true;
-                decision.Format.TabStops.AddTabStop(Unit.FromMillimeter(167), TabAlignment.Right);
+                decision.Format.TabStops.AddTabStop(Unit.FromMillimeter(PageWidthMm), TabAlignment.Right);
             }
 
             AddBox(decision, document.Decision == ConsentDecision.Agreed);
             decision.AddText(" ");
-            AddBilingual(decision, labels?.AgreeLabel ?? "Đồng ý");
+            AddBilingual(decision, labels?.AgreeLabel ?? (english ? "Agree" : "Đồng ý"));
             decision.AddText("    ");
             AddBox(decision, document.Decision == ConsentDecision.Refused);
             decision.AddText(" ");
-            AddBilingual(decision, labels?.RefuseLabel ?? "Từ chối");
+            AddBilingual(decision, labels?.RefuseLabel ?? (english ? "Refuse" : "Từ chối"));
         }
 
         if (remaining.Count == 0)
@@ -1347,7 +1641,8 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             decision.AddTab();
         }
 
-        AddDateLine(decision, document.Hospital.Place, document.DocumentDate, bilingual, upright: centerDate);
+        AddDateLine(
+            decision, labels?.Place ?? document.Hospital.Place, document.DocumentDate, bilingual, upright: centerDate, english: document.Definition.IsEnglish);
 
         // Ô chữ ký theo thứ tự: người bệnh/người đại diện, các bước xác nhận trung gian (nếu mẫu có), xác nhận cuối của bệnh
         // viện; xếp hai ô mỗi hàng.
@@ -1362,8 +1657,9 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         var table = section.AddTable();
-        table.AddColumn(Unit.FromMillimeter(83));
-        table.AddColumn(Unit.FromMillimeter(84));
+        var rightColumn = paperForm is null ? SignerColumnMm : PaperFormSignerColumnMm;
+        table.AddColumn(Unit.FromMillimeter(PageWidthMm - rightColumn));
+        table.AddColumn(Unit.FromMillimeter(rightColumn));
         for (var start = 0; start < slots.Count; start += 2)
         {
             AddSlotRows(table, [.. slots.Skip(start).Take(2)], signing, topGap: start > 0);
@@ -1383,21 +1679,22 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         var table = section.AddTable();
-        table.AddColumn(Unit.FromMillimeter(83));
-        table.AddColumn(Unit.FromMillimeter(SignerColumnMm));
+        var signerColumn = recordStyle ? RecordSignerColumnMm : SignerColumnMm;
+        table.AddColumn(Unit.FromMillimeter(recordStyle ? RecordWidthMm - signerColumn : 83));
+        table.AddColumn(Unit.FromMillimeter(signerColumn));
         var dateRow = table.AddRow();
         dateRow.TopPadding = Unit.FromMillimeter(1);
         dateRow.KeepWith = 3; // ngày tháng, tên ô ký, khoảng ký và họ tên trên cùng một trang
         var date = dateRow.Cells[1].AddParagraph();
         date.Format.Alignment = ParagraphAlignment.Center;
-        AddSignerDate(date, entry.At, document.Definition.Bilingual);
+        AddSignerDate(date, entry.At, document.Definition.Bilingual, signerColumn);
         AddSlotRows(table, [null, entry.Slot], signing, topGap: false);
     }
 
     /// <summary>
     /// Dòng "Ngày … tháng … năm …" của ô ký cuối phần: ngày người đó ký hoặc xác nhận; chưa ký thì để chấm như bản giấy.
     /// </summary>
-    private static void AddSignerDate(Paragraph paragraph, DateTimeOffset? at, bool bilingual)
+    private static void AddSignerDate(Paragraph paragraph, DateTimeOffset? at, bool bilingual, double widthMm)
     {
         string Two(int value) => value.ToString("00", CultureInfo.InvariantCulture);
         string[] blank = ["Ngày", " …… tháng", " …… năm", " 20……"];
@@ -1406,7 +1703,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         // Dòng song ngữ ở cỡ 12 dài hơn nửa trang: thu nhỏ để không xuống dòng ở số năm. Cùng một cỡ cho dòng để chấm và dòng có
         // ngày, để bố cục (số trang) trước và sau khi ký như nhau.
         paragraph.Format.Font.Size = FitFontSize(
-            [(Line(blank), XFontStyleEx.Italic), (Line(["Ngày", " 00 tháng", " 00 năm", " 0000"]), XFontStyleEx.Italic)], SignerColumnMm, 12, 9);
+            [(Line(blank), XFontStyleEx.Italic), (Line(["Ngày", " 00 tháng", " 00 năm", " 0000"]), XFontStyleEx.Italic)], widthMm, 12, 9);
         string[] parts = at is { } time
             ? ["Ngày", $" {Two(time.Day)} tháng", $" {Two(time.Month)} năm", $" {time.Year.ToString(CultureInfo.InvariantCulture)}"]
             : blank;
@@ -1417,7 +1714,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             {
                 paragraph.AddText(" ");
                 var run = paragraph.AddFormattedText(english[i], TextFormat.Italic);
-                run.Color = English;
+                run.Color = EnglishColor;
             }
         }
     }
@@ -1453,8 +1750,18 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             AddSignatureCell(roles.Cells[c], slot.Role, slot.Hint, slot.Statement, signing.PlainTitles, signing.PaperHints, signing.BoldTitles);
             if (slot.ImagePng is { } image)
             {
-                // Ảnh lưu là ảnh xám; in bằng màu mực xanh (cả chữ ký cũ vẽ mực đen), trong khung nếu có.
-                if (frame?.Compose(image) is { } framed)
+                // Ảnh lưu là ảnh xám; chữ ký in bằng màu mực xanh (cả chữ ký cũ vẽ mực đen), trong khung nếu có. Ảnh điểm chỉ
+                // (quyết định 130) in nguyên ảnh xám của máy đọc, vừa đúng chỗ một chữ ký chiếm (dòng ký không cao thêm):
+                // 70 × 12 mm, hoặc rộng 48 mm × cao bằng khung khi mẫu có khung chữ ký (không in khung).
+                if (slot.IsFingerprint)
+                {
+                    AddFingerprintImage(
+                        space.Cells[c],
+                        image,
+                        frame is not null ? FramedSignatureWidthMm : SignatureImageMaxWidthMm,
+                        frame is not null ? FramedSignatureWidthMm * frame.Height / frame.Width : SignatureImageMaxHeightMm);
+                }
+                else if (frame?.Compose(image) is { } framed)
                 {
                     AddFramedSignature(space.Cells[c], framed, frame);
                 }
@@ -1494,7 +1801,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     /// Logo chỉ được kiểm tra phần đầu file lúc tải lên; thử giải mã trước khi in để một file hỏng không làm hỏng việc in
     /// mọi phiếu (khi đó phiếu in không có logo).
     /// </summary>
-    private static bool CanDecode(LogoImage logo)
+    internal static bool CanDecode(LogoImage logo)
     {
         try
         {
@@ -1520,7 +1827,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     /// Logo bệnh viện, thu vừa ô, giữ đúng tỉ lệ. Đẩy xuống một khoảng bằng từ đỉnh dòng đến đỉnh chữ hoa của chữ cỡ
     /// <paramref name="alignWithTextOfSize"/> bên cạnh, để cạnh trên logo thẳng cạnh trên chữ quốc hiệu.
     /// </summary>
-    private static void AddLogo(
+    internal static void AddLogo(
         Cell cell, LogoImage logo, double maxWidthMm, double maxHeightMm, double alignWithTextOfSize, bool center = false)
     {
         var scale = Math.Min(maxWidthMm / logo.Width, maxHeightMm / logo.Height);
@@ -1547,14 +1854,29 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         image.Height = Unit.FromMillimeter(FramedSignatureWidthMm * frame.Height / frame.Width);
     }
 
+    /// <summary>Chỗ in ảnh chữ ký tay khi không có khung (mm).</summary>
+    private const double SignatureImageMaxWidthMm = 70;
+
+    private const double SignatureImageMaxHeightMm = 12;
+
     /// <summary>Ảnh chữ ký tay khi không có khung, thu vừa 70 × 12 mm, giữ đúng tỉ lệ.</summary>
-    private static void AddSignatureImage(Cell cell, byte[] png)
+    private static void AddSignatureImage(Cell cell, byte[] png) =>
+        AddFittedImage(cell, png, SignatureImageMaxWidthMm, SignatureImageMaxHeightMm);
+
+    /// <summary>
+    /// Ảnh điểm chỉ (quyết định 130): nhúng nguyên ảnh xám đã kiểm tra (không tô màu, không ghép khung, không cắt), thu vừa
+    /// ô <paramref name="maxWidthMm"/> × <paramref name="maxHeightMm"/> giữ đúng tỉ lệ, đặt giữa ô. File PDF giữ đủ điểm ảnh
+    /// của máy đọc để phóng to khi xem (ảnh 300 × 400 in khoảng 9 × 12 mm).
+    /// </summary>
+    private static void AddFingerprintImage(Cell cell, byte[] png, double maxWidthMm, double maxHeightMm) =>
+        AddFittedImage(cell, png, maxWidthMm, maxHeightMm);
+
+    /// <summary>Ảnh PNG đặt giữa ô, thu vừa <paramref name="maxWidthMm"/> × <paramref name="maxHeightMm"/>, giữ đúng tỉ lệ.</summary>
+    private static void AddFittedImage(Cell cell, byte[] png, double maxWidthMm, double maxHeightMm)
     {
-        const double MaxWidthMm = 70;
-        const double MaxHeightMm = 12;
         var width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4));
         var height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4));
-        var scale = Math.Min(MaxWidthMm / width, MaxHeightMm / height);
+        var scale = Math.Min(maxWidthMm / width, maxHeightMm / height);
         var paragraph = cell.AddParagraph();
         paragraph.Format.Alignment = ParagraphAlignment.Center;
         var image = paragraph.AddImage("base64:" + Convert.ToBase64String(png));
@@ -1587,7 +1909,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         else if (boldTitle)
         {
             // Như bản giấy QĐ-VHTT-BM02, BM10 (quyết định 43): đậm, giữ chữ thường.
-            AddBilingual(title, role, TextFormat.Bold);
+            AddBilingual(title, role, TextFormat.Bold, lightEnglish: recordStyle);
         }
         else
         {
@@ -1596,7 +1918,8 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         var help = cell.AddParagraph();
         AddHint(help, hint);
         help.Format.Alignment = ParagraphAlignment.Center;
-        help.Format.Font.Italic = true;
+        // Bản giấy TTNB lần trình duyệt (quyết định 203): ghi chú trong ngoặc "(đã đối chiếu …)" là chữ đứng, ghi chú khác chữ nghiêng.
+        help.Format.Font.Italic = paperForm is null || !hint.StartsWith('(');
         help.Format.Font.Size = paperHint ? 11 : 10;
         if (statement is not null)
         {
@@ -1631,15 +1954,18 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
     }
 
-    private static void AddFooter(Section section, ConsentPdfDocument document)
+    private static void AddFooter(Section section, ConsentPdfDocument document, double widthMm = 167)
     {
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Font.Size = 8;
         footer.Format.Font.Color = Muted;
-        footer.Format.TabStops.AddTabStop(Unit.FromMillimeter(167), TabAlignment.Right);
-        footer.AddText($"MS: {document.TemplateCode} · Phiên bản {document.TemplateVersionNo} · Số phiếu {document.FormNo}");
+        footer.Format.TabStops.AddTabStop(Unit.FromMillimeter(widthMm), TabAlignment.Right);
+        var english = document.Definition.IsEnglish;
+        footer.AddText(english
+            ? $"Code: {document.TemplateCode} · Version {document.TemplateVersionNo} · Form No. {document.FormNo}"
+            : $"MS: {document.TemplateCode} · Phiên bản {document.TemplateVersionNo} · Số phiếu {document.FormNo}");
         footer.AddTab();
-        footer.AddText("Trang ");
+        footer.AddText(english ? "Page " : "Trang ");
         footer.AddPageField();
         footer.AddText("/");
         footer.AddNumPagesField();
@@ -1652,7 +1978,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             line.Format.Font.Color = Muted;
             var parts = new List<string>
             {
-                $"Số tiếp nhận: {encounter.Number}",
+                english ? $"Admission No.: {encounter.Number}" : $"Số tiếp nhận: {encounter.Number}",
                 encounter.ReceivedAt.ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture),
             };
             if (encounter.Place is { } place)
@@ -1662,7 +1988,7 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
 
             if (encounter.ReceivedBy is { } receivedBy)
             {
-                parts.Add($"Người tiếp nhận: {receivedBy}");
+                parts.Add(english ? $"Received by: {receivedBy}" : $"Người tiếp nhận: {receivedBy}");
             }
 
             line.AddText(string.Join(" · ", parts));
@@ -1672,11 +1998,15 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
     private static void AddSectionTitle(Section section, string text)
     {
         var title = section.AddParagraph();
-        AddBilingual(title, text);
+        AddBilingual(title, text, lightEnglish: recordStyle);
         title.Format.Font.Bold = true;
-        title.Format.SpaceBefore = Unit.FromMillimeter(3);
-        title.Format.SpaceAfter = Unit.FromPoint(3);
+        title.Format.SpaceBefore = paperForm is { } form ? Unit.FromPoint(form.SpaceAfter) : Unit.FromMillimeter(3);
+        title.Format.SpaceAfter = Unit.FromPoint(paperForm?.SpaceAfter ?? 3);
         title.Format.KeepWithNext = true;
+        if (recordStyle)
+        {
+            title.Format.Shading.Color = BoxFill;
+        }
     }
 
     private static Paragraph TwoColumns(Section section)
@@ -1696,10 +2026,34 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         AddLabelValue(line, rightLabel, rightValue);
     }
 
+    /// <summary>
+    /// Đang in bản tiếng Anh của mẫu (quyết định 104): chữ trong ngoặc là một phần của câu tiếng Anh, không tô màu như phần
+    /// dịch tiếng Anh của mẫu song ngữ. Mỗi luồng dựng một phiếu tại một thời điểm.
+    /// </summary>
+    [ThreadStatic]
+    private static bool englishOnly;
+
     /// <summary>Thêm chữ của mẫu song ngữ: phần tiếng Anh màu xanh, chữ nghiêng; tiếng Việt giữ màu đen; "\n" thành xuống dòng.</summary>
+    /// <param name="lightEnglish">Phần tiếng Anh không in đậm dù cả đoạn in đậm (tờ hồ sơ bệnh án, quyết định 202).</param>
     private static void AddBilingual(
-        Paragraph paragraph, string text, TextFormat? format = null, bool upper = false, bool wholeLines = false)
+        Paragraph paragraph, string text, TextFormat? format = null, bool upper = false, bool wholeLines = false, bool lightEnglish = false)
     {
+        if (englishOnly)
+        {
+            foreach (var (line, i) in text.Split('\n').Select((line, i) => (line, i)))
+            {
+                if (i > 0)
+                {
+                    paragraph.AddLineBreak();
+                }
+
+                var plain = upper ? line.ToUpper(Vietnamese) : line;
+                _ = format is { } textFormat ? paragraph.AddFormattedText(plain, textFormat) : paragraph.AddFormattedText(plain);
+            }
+
+            return;
+        }
+
         foreach (var segment in BilingualText.Split(text, wholeLines))
         {
             if (segment.Text == "\n")
@@ -1712,8 +2066,12 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
             var run = format is { } f ? paragraph.AddFormattedText(content, f) : paragraph.AddFormattedText(content);
             if (segment.IsEnglish)
             {
-                run.Color = English;
+                run.Color = EnglishColor;
                 run.Italic = true;
+                if (lightEnglish)
+                {
+                    run.Bold = false;
+                }
             }
         }
     }
@@ -1728,6 +2086,15 @@ internal sealed class MigraDocConsentPdfRenderer : IConsentPdfRenderer
         }
 
         paragraph.AddFormattedText(value, bold ? TextFormat.Bold : TextFormat.NotBold);
+    }
+
+    /// <summary>Giá trị in của trường: để trống mà mẫu có <c>printWhenEmpty</c> thì lấy giá trị của trường đó (quyết định 171).</summary>
+    private static JsonNode? PrintedValue(TemplateBlock block, ConsentPdfDocument document)
+    {
+        var value = document.Data[block.Key!];
+        return block.PrintWhenEmpty is { } source && string.IsNullOrWhiteSpace(FormatValue(block.Type, value))
+            ? document.Data[source]
+            : value;
     }
 
     private static string? FormatValue(string type, JsonNode? value)

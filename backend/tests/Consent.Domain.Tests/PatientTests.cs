@@ -124,6 +124,43 @@ public sealed class PatientTests
         Assert.Null(patient.HisVerifiedAtUtc);
     }
 
+    // Quyết định 127: hồ sơ chưa có mã nhận mã người bệnh trên HIS của lượt tiếp nhận đã gắn; không ghi đè, không coi là đã đối chiếu.
+    [Fact]
+    public void FillPatientCodeFromHis_FillsOnlyAnEmptyCode_Trimmed_WithoutMarkingItVerified()
+    {
+        var patient = Patient.Create(Details(), Now);
+
+        patient.FillPatientCodeFromHis(" BN85000001 ", Now.AddMinutes(3));
+
+        Assert.Equal(("BN85000001", Now.AddMinutes(3), (DateTimeOffset?)null), (patient.PatientCode, patient.UpdatedAtUtc, patient.HisVerifiedAtUtc));
+        var overwrite = Assert.Throws<DomainException>(() => patient.FillPatientCodeFromHis("BN-KHAC", Now.AddMinutes(4)));
+        Assert.Contains("không ghi đè", overwrite.Message, StringComparison.Ordinal);
+        Assert.Equal(("BN85000001", Now.AddMinutes(3)), (patient.PatientCode, patient.UpdatedAtUtc));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void FillPatientCodeFromHis_RefusesABlankCode(string code)
+    {
+        var patient = Patient.Create(Details(), Now);
+
+        Assert.ThrowsAny<ArgumentException>(() => patient.FillPatientCodeFromHis(code, Now));
+        Assert.Null(patient.PatientCode);
+    }
+
+    [Fact]
+    public void FillPatientCodeFromHis_RefusesACodeLongerThanTheColumn()
+    {
+        var patient = Patient.Create(Details(), Now);
+        var longest = new string('9', Patient.PatientCodeMaxLength);
+
+        Assert.Throws<DomainException>(() => patient.FillPatientCodeFromHis(longest + "9", Now));
+        Assert.Null(patient.PatientCode);
+        patient.FillPatientCodeFromHis($" {longest} ", Now);
+        Assert.Equal(longest, patient.PatientCode);
+    }
+
     [Fact]
     public void Representatives_CanBeAddedUpdatedAndRemoved()
     {

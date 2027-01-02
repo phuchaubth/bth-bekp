@@ -32,6 +32,27 @@ public static class ApiClient
         return await ReadAuthCallAsync(response);
     }
 
+    /// <summary>Như trình duyệt (quyết định 175): máy chủ giao bài tính thì giải rồi gửi lại.</summary>
+    public static async Task<AuthCall> LoginSolvingChallengeAsync(this HttpClient client, string userName, string password)
+    {
+        var call = await client.LoginAsync(userName, password);
+        if (call.Code != "auth.challenge_required")
+        {
+            return call;
+        }
+
+        var challenge = call.Body.GetProperty("challenge");
+        var salt = challenge.GetProperty("salt").GetString()!;
+        var hash = challenge.GetProperty("hash").GetString()!;
+        var number = Enumerable.Range(0, challenge.GetProperty("maxNumber").GetInt32() + 1).First(n => string.Equals(
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(salt + n))),
+            hash, StringComparison.OrdinalIgnoreCase));
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { userName, password, proof = new { salt, hash, signature = challenge.GetProperty("signature").GetString(), number } });
+        return await ReadAuthCallAsync(response);
+    }
+
     public static async Task<AuthCall> RefreshAsync(this HttpClient client, string? refreshCookie, bool withCsrfHeader = true)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh");

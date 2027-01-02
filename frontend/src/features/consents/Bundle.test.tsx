@@ -1,12 +1,22 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsentFormActions, ConsentFormBundle, ConsentFormDetail } from '../../api/consentForms'
 import type { TemplateDefinition } from '../../api/consentTemplates'
 import type { PatientDetail } from '../../api/patients'
 import { Permissions } from '../../auth/permissions'
+import {
+  ANDROID_TABLET_UA,
+  asUserAgent,
+  helperCalls,
+  helperReady,
+  installLoopbackPermission,
+  loopbackQueries,
+  removePermissions,
+  WINDOWS_KIOSK_UA,
+} from '../../test/fakeFingerprint'
 import { anonymous, baseRoutes, departments, session } from '../../test/fixtures'
-import { json, mockApi } from '../../test/mockApi'
+import { json, mockApi, noContent } from '../../test/mockApi'
 import { renderApp } from '../../test/renderApp'
 import { signingSession } from '../signing/signingSession'
 
@@ -128,6 +138,7 @@ const bundle = (overrides: Partial<ConsentFormBundle> = {}, items: ConsentFormBu
             templateCode: detail.templateCode,
             templateName: detail.templateName,
             patientSigned: false,
+            patientSignatureMethod: null,
             requiresDecision: id === 'f-2',
             nextStepLabel: null,
             actions: actions({ canStartSigning: true }),
@@ -288,8 +299,14 @@ describe('Thanh bộ phiếu trên trang phiếu', () => {
     URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
     URL.revokeObjectURL = vi.fn()
     const signed = bundle({ canStartSigning: false, canConfirm: true }, [
-      { ...bundle().forms[0], patientSigned: true, actions: actions({ canConfirm: true }) },
-      { ...bundle().forms[1], patientSigned: true, nextStepLabel: 'Người tư vấn', actions: actions({ canConfirmStep: true }) },
+      { ...bundle().forms[0], patientSigned: true, patientSignatureMethod: 'Handwritten', actions: actions({ canConfirm: true }) },
+      {
+        ...bundle().forms[1],
+        patientSigned: true,
+        patientSignatureMethod: 'Handwritten',
+        nextStepLabel: 'Người tư vấn',
+        actions: actions({ canConfirmStep: true }),
+      },
     ])
     const { calls } = mockApi({
       ...baseRoutes(staff()),
@@ -317,6 +334,34 @@ describe('Thanh bộ phiếu trên trang phiếu', () => {
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/bundles/b-1/confirm')!.body).toEqual({
       useSpecimen: true,
     })
+  })
+
+  it.each([
+    ['điểm chỉ', 'Fingerprint', 'Người bệnh đã điểm chỉ', /Người bệnh đã ký/],
+    ['ký tay trên điện thoại', 'Handwritten', 'Người bệnh đã ký', /Người bệnh đã điểm chỉ/],
+  ] as const)('người bệnh %s cho cả bộ: từng phiếu chờ xác nhận ghi đúng cách người bệnh đã ký', async (_, method, text, other) => {
+    const signed = (item: ConsentFormBundle['forms'][number], nextStepLabel: string) => ({
+      ...item,
+      patientSigned: true,
+      patientSignatureMethod: method,
+      nextStepLabel,
+      actions: actions(),
+    })
+    mockApi({
+      ...baseRoutes(staff()),
+      'GET /api/v1/consent-forms/f-1': form('f-1', { actions: actions() }),
+      'GET /api/v1/consent-forms/bundles/b-1': bundle({ canStartSigning: false }, [
+        signed(bundle().forms[0], 'Nhân viên hướng dẫn'),
+        signed(bundle().forms[1], 'Người tư vấn'),
+      ]),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    const list = await screen.findByRole('list', { name: 'Các phiếu trong bộ' })
+    const [first, second] = within(list).getAllByRole('listitem')
+    expect(within(first).getByText(`${text} · chờ Nhân viên hướng dẫn`)).toBeInTheDocument()
+    expect(within(second).getByText(`${text} · chờ Người tư vấn`)).toBeInTheDocument()
+    expect(within(list).queryByText(other)).not.toBeInTheDocument()
   })
 })
 
@@ -366,5 +411,135 @@ describe('Người bệnh ký cả bộ một lần (phương án b)', () => {
       statement: 'Tôi đã nghe, hiểu và đồng ý',
       decisions: { 'f-2': 'Agreed' },
     })
+  })
+})
+
+// Quyết định 132: điểm chỉ thay chữ ký ở chế độ ký trên máy tính Windows của bệnh viện. Câu đồng ý giả lập.
+describe('Ký cả bộ trên máy có thể điểm chỉ (quyết định 132)', () => {
+  /** Câu đồng ý lấy dấu vân tay máy chủ gửi cùng phiên ký cả bộ (giả lập). */
+  const CONSENT = {
+    consentVersion: '1',
+    consentTitle: 'Đồng ý lấy dấu vân tay để điểm chỉ (giả lập)',
+    consentParagraphs: ['Ông/bà có thể điểm chỉ thay cho chữ ký (câu đồng ý giả lập).'],
+  }
+  const SESSION = 'POST /api/v1/consent-forms/bundles/b-1/signing-session'
+  type Route = object | (() => unknown)
+
+  /** Trả lời của GET /api/v1/features; `signingFingerprint` bỏ trống: máy chủ bản cũ, không gửi trường này. */
+  const features = (signingFingerprint?: boolean) => ({
+    his: false,
+    smartCa: false,
+    patientSource: false,
+    departmentsFromHis: false,
+    ...(signingFingerprint === undefined ? {} : { signingFingerprint }),
+  })
+
+  const routes = (overrides: Record<string, Route> = {}) => ({
+    ...baseRoutes(staff()),
+    'GET /api/v1/consent-forms/f-1': form('f-1'),
+    'GET /api/v1/consent-forms/f-2': form('f-2'),
+    'GET /api/v1/consent-forms/bundles/b-1': bundle(),
+    [SESSION]: { token: 'token-bo-phieu', expiresAtUtc: future(), formIds: ['f-1', 'f-2'], fingerprint: CONSENT },
+    ...overrides,
+  })
+
+  type User = ReturnType<typeof userEvent.setup>
+
+  /** Mở trang phiếu, bấm "Ký cả bộ trên điện thoại": hộp chuyển máy sang chế độ ký cả bộ. */
+  async function openDialog(user: User) {
+    const app = renderApp('/phieu-dong-thuan/f-1')
+    await user.click(await screen.findByRole('button', { name: /Ký cả bộ trên điện thoại \(2 phiếu\)/ }))
+    return { ...app, dialog: await screen.findByRole('dialog', { name: 'Ký cả bộ trên điện thoại' }) }
+  }
+
+  /** Chờ các lời hứa đang chạy (hỏi quyền, gọi chương trình điểm chỉ giả lập) xong hết. */
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
+  afterEach(() => removePermissions())
+
+  it('máy chủ gửi câu đồng ý cùng phiên ký cả bộ: giữ trong phiên ký trước khi đóng phiên đăng nhập; máy tính Windows có máy đọc thì màn hình ký cả bộ có nút điểm chỉ', async () => {
+    asUserAgent(WINDOWS_KIOSK_UA)
+    const permission = installLoopbackPermission('granted')
+    let atLogout: unknown = 'chưa đăng xuất'
+    const { calls } = mockApi(
+      routes({
+        'GET /api/v1/features': features(true),
+        'GET /v1/status': helperReady,
+        'POST /api/v1/auth/logout': () => {
+          atLogout = signingSession.get()?.fingerprint
+          return noContent()
+        },
+      }),
+    )
+    const user = userEvent.setup()
+    const { router, dialog } = await openDialog(user)
+
+    // Dòng "Máy đọc vân tay" như ở hộp ký một phiếu: câu chữ nói về máy tính của nhân viên, không nhắc kiosk.
+    const status = await within(dialog).findByRole('status', { name: 'Máy đọc vân tay' })
+    expect(status).toHaveTextContent('Bấm “Kiểm tra” để xem máy này điểm chỉ được chưa.')
+    expect(within(dialog).getByText(/Chỉ người bệnh tự ký mới điểm chỉ được; người đại diện ký tay\./)).toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/kiosk/i)
+    // Chưa bấm "Kiểm tra" thì chưa hỏi quyền, chưa gọi chương trình điểm chỉ.
+    expect(loopbackQueries(permission)).toHaveLength(0)
+    expect(helperCalls(calls)).toHaveLength(0)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Kiểm tra' }))
+    await waitFor(() => expect(status).toHaveTextContent('Sẵn sàng (Máy đọc giả lập)'))
+    expect(helperCalls(calls).map((c) => `${c.method} ${c.path}`)).toEqual(['GET /v1/status'])
+
+    await user.click(within(dialog).getByRole('button', { name: 'Bắt đầu ký' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ky-phieu'))
+    expect(await screen.findByText('Ký 2 phiếu một lần')).toBeInTheDocument()
+    expect(atLogout).toEqual(CONSENT)
+    expect(signingSession.get()?.fingerprint).toEqual(CONSENT)
+    expect(await screen.findByRole('button', { name: 'Điểm chỉ thay chữ ký' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Xác nhận chữ ký cho cả 2 phiếu' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['fingerprint = null (chưa bật, hoặc bộ có phiếu do người đại diện ký)', { fingerprint: null }],
+    ['không có trường fingerprint (máy chủ bản cũ)', {}],
+  ])('máy chủ trả %s: phiên ký cả bộ không có câu đồng ý, màn hình ký không mời điểm chỉ, không gọi chương trình điểm chỉ', async (_, extra) => {
+    asUserAgent(WINDOWS_KIOSK_UA)
+    const permission = installLoopbackPermission('granted')
+    const { calls } = mockApi(
+      routes({
+        [SESSION]: { token: 'token-bo-phieu', expiresAtUtc: future(), formIds: ['f-1', 'f-2'], ...extra },
+        'GET /v1/status': helperReady,
+      }),
+    )
+    const user = userEvent.setup()
+    const { router, dialog } = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Bắt đầu ký' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ky-phieu'))
+    expect(await screen.findByText('Ký 2 phiếu một lần')).toBeInTheDocument()
+    await settle()
+    expect(signingSession.get()?.fingerprint).toBeNull()
+    expect(screen.queryByText('Điểm chỉ thay chữ ký')).not.toBeInTheDocument()
+    expect(loopbackQueries(permission)).toHaveLength(0)
+    expect(helperCalls(calls)).toHaveLength(0)
+  })
+
+  it.each<[string, boolean | undefined, string]>([
+    ['máy chủ bật nhưng máy đang dùng là máy tính bảng Android', true, ANDROID_TABLET_UA],
+    ['máy tính Windows nhưng máy chủ chưa bật', false, WINDOWS_KIOSK_UA],
+    ['máy tính Windows, máy chủ bản cũ không gửi signingFingerprint', undefined, WINDOWS_KIOSK_UA],
+  ])('%s: hộp ký cả bộ không có dòng “Máy đọc vân tay”, không gọi chương trình điểm chỉ', async (_, enabled, userAgent) => {
+    asUserAgent(userAgent)
+    const permission = installLoopbackPermission('granted')
+    const { calls } = mockApi(routes({ 'GET /api/v1/features': features(enabled), 'GET /v1/status': helperReady }))
+    const user = userEvent.setup()
+    const { dialog } = await openDialog(user)
+
+    await settle()
+    expect(within(dialog).getByText(/Phiên đăng nhập của bạn trên máy này sẽ được đóng/)).toBeInTheDocument()
+    expect(within(dialog).queryByText('Máy đọc vân tay')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Kiểm tra' })).not.toBeInTheDocument()
+    expect(loopbackQueries(permission)).toHaveLength(0)
+    expect(helperCalls(calls)).toHaveLength(0)
   })
 })

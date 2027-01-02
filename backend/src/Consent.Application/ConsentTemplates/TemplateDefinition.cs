@@ -44,12 +44,84 @@ public sealed record TemplateDefinition(
     public bool NumberedPatientLines { get; init; }
 
     /// <summary>
+    /// Tên phần in phía trên các dòng thông tin người bệnh (<see cref="PatientLines"/>), ví dụ "PHẦN I. ĐĂNG KÝ THÔNG TIN" của
+    /// bản giấy QT-KNGT/BM03 lần ban hành 08 (quyết định 104).
+    /// </summary>
+    public string? PatientTitle { get; init; }
+
+    /// <summary>
+    /// PDF trình bày như tờ song ngữ trong hồ sơ bệnh án (quyết định 202, bản giấy mã số 40/BV2): lề trang như bản giấy; đầu phiếu
+    /// gồm logo và dòng "Khoa (Department): …" bên trái, quốc hiệu hai thứ tiếng ở giữa, mã số bên phải; tên phần trên dải nền xám;
+    /// các ô lựa chọn thẳng cột, chỗ trống kẻ chấm tới lề phải. Dùng cùng <see cref="DocumentControl"/> có mã số, không dùng
+    /// <see cref="TemplateDocumentControl.TitleInHead"/>. Màn hình nhập liệu không đổi.
+    /// </summary>
+    public bool MedicalRecordStyle { get; init; }
+
+    /// <summary>
+    /// PDF trình bày như tờ phiếu giấy của quy trình TTNB (quyết định 203, bản giấy QT-KNGT/BM03 lần 08): logo bên trái và mã tài liệu
+    /// bên phải, tên phiếu trên dòng riêng bên dưới, không có quốc hiệu; các ô lựa chọn thẳng cột, chỗ trống kẻ chấm tới lề phải, dòng
+    /// phụ in nghiêng. Nội dung khai dài thì dòng in khít lại để phần <see cref="TemplateSection.NewPage"/> vẫn bắt đầu đúng trang như
+    /// bản giấy. Dùng cùng <see cref="DocumentControl"/> có mã số, không dùng <see cref="TemplateDocumentControl.TitleInHead"/> hay
+    /// <see cref="MedicalRecordStyle"/>. Màn hình nhập liệu không đổi.
+    /// </summary>
+    public bool PaperFormStyle { get; init; }
+
+    /// <summary>
     /// Ghi chú in cuối phiếu, sau khối chữ ký, chữ nhỏ nghiêng, có đường kẻ phía trên, như phần "Hướng dẫn thực hiện phiếu" của
     /// bản giấy QĐ-VHTT-BM02 (quyết định 43); "\n" là xuống dòng. Màn hình nhập liệu không hiện.
     /// </summary>
     public string? Footnote { get; init; }
 
     public const int MaxFootnoteLength = 2000;
+
+    /// <summary>
+    /// Ngôn ngữ của định nghĩa: bỏ trống hoặc <c>vi</c> (tiếng Việt), <c>en</c> (tiếng Anh: phần hệ thống tự in trên PDF —
+    /// dòng ngày tháng, trạng thái ký, chân trang — in bằng tiếng Anh). Quyết định 104.
+    /// </summary>
+    public string? Language { get; init; }
+
+    /// <summary>
+    /// Bản tiếng Anh của cùng mẫu (quyết định 104): cùng cấu trúc (cùng trường, kiểu, lựa chọn, điều kiện hiển thị, dòng
+    /// thông tin người bệnh, cách ký), chỉ khác chữ. Khi lập phiếu người dùng chọn xem tiếng Việt hay tiếng Anh; dữ liệu phiếu
+    /// dùng chung, PDF luôn in bản tiếng Việt rồi bản tiếng Anh.
+    /// </summary>
+    public TemplateDefinition? English { get; init; }
+
+    /// <summary>
+    /// Chọn bản in theo một câu trả lời (quyết định 107), ví dụ quốc tịch: câu trả lời thuộc <see cref="TemplateLanguageBy.English"/>
+    /// thì PDF chỉ in bản tiếng Anh, câu trả lời khác thì chỉ in bản tiếng Việt; chưa trả lời (xem trước mẫu) thì in cả hai.
+    /// Màn hình lập phiếu tự chuyển ngôn ngữ theo câu trả lời. Chỉ dùng cùng <see cref="English"/>. Quyết định 112: chỉ màn
+    /// hình ghi mỗi lựa chọn của câu này bằng ngôn ngữ mà nó dẫn tới; PDF in nguyên chữ của từng bản như mẫu.
+    /// </summary>
+    public TemplateLanguageBy? LanguageBy { get; init; }
+
+    /// <summary>
+    /// Các bản PDF in cho dữ liệu phiếu: mẫu không có bản tiếng Anh thì chỉ bản này; có bản tiếng Anh thì cả hai (quyết định
+    /// 104), trừ khi <see cref="LanguageBy"/> chọn một bản theo câu trả lời (quyết định 107).
+    /// </summary>
+    public IReadOnlyList<TemplateDefinition> PrintedVersions(System.Text.Json.Nodes.JsonObject data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (English is not { } english)
+        {
+            return [this];
+        }
+
+        if (LanguageBy is { } by && data[by.Key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var answer)
+            && !string.IsNullOrEmpty(answer))
+        {
+            return by.English.Contains(answer, StringComparer.Ordinal) ? [english] : [this];
+        }
+
+        return [this, english];
+    }
+
+    public const string LanguageVietnamese = "vi";
+    public const string LanguageEnglish = "en";
+
+    /// <summary>Định nghĩa tiếng Anh (<see cref="Language"/> = <c>en</c>).</summary>
+    [JsonIgnore]
+    public bool IsEnglish => string.Equals(Language, LanguageEnglish, StringComparison.Ordinal);
 
     /// <summary>
     /// Mọi khối nhập liệu (có <see cref="TemplateBlock.Key"/>), theo thứ tự xuất hiện. Chỉ để tính toán: không ghi vào JSON
@@ -59,6 +131,12 @@ public sealed record TemplateDefinition(
     public IEnumerable<TemplateBlock> InputBlocks =>
         Sections.SelectMany(s => s.Blocks).Where(b => BlockTypes.IsInput(b.Type));
 }
+
+/// <summary>
+/// Câu hỏi chọn ngôn ngữ của phiếu (quyết định 107): <see cref="Key"/> là khóa câu hỏi lựa chọn, <see cref="English"/> là các
+/// giá trị lựa chọn dùng bản tiếng Anh (ví dụ quốc tịch "other").
+/// </summary>
+public sealed record TemplateLanguageBy(string Key, IReadOnlyList<string> English);
 
 public sealed record TemplateSection(string? Title, IReadOnlyList<TemplateBlock> Blocks)
 {
@@ -113,19 +191,75 @@ public sealed record TemplateBlock
 
     public string? PatternMessage { get; init; }
 
+    /// <summary>
+    /// Trường chữ: giá trị đã nhập không khớp mẫu này thì màn hình nhập liệu chỉ cảnh báo bằng <see cref="WarnMessage"/>, vẫn lưu và
+    /// ký được (quyết định 171, ví dụ mã thẻ BHYT gõ thiếu ký tự). Định dạng bắt buộc thì dùng <see cref="Pattern"/>.
+    /// </summary>
+    public string? WarnPattern { get; init; }
+
+    public string? WarnMessage { get; init; }
+
+    /// <summary>
+    /// Trường chữ: để trống thì PDF in giá trị của trường chữ này (quyết định 171, ví dụ chỗ ở hiện nay in địa chỉ thường trú).
+    /// Dữ liệu phiếu vẫn để trống.
+    /// </summary>
+    public string? PrintWhenEmpty { get; init; }
+
+    /// <summary>
+    /// Trường chữ chọn trong danh sách (quyết định 172, ví dụ dân tộc): giá trị đầu là mặc định, có nút riêng; các giá trị sau chọn
+    /// ở "Khác". Dữ liệu vẫn là chữ; giá trị ngoài danh sách (hồ sơ, HIS ghi khác) vẫn giữ và lưu được.
+    /// </summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+
+    /// <summary>
+    /// Danh mục dài (quyết định 190, ví dụ nghề nghiệp): <see cref="Choices"/> hiện thành một danh sách có ô tìm, không có giá trị nào
+    /// chọn sẵn, người khai tự chọn.
+    /// </summary>
+    public bool SearchList { get; init; }
+
+    /// <summary>
+    /// Trường chữ gõ tự do: giá trị điền sẵn khi lập phiếu mà hồ sơ và phiếu kế thừa chưa có (quyết định 174, ví dụ trình độ văn hóa
+    /// "12/12"); người dùng vẫn sửa được. Trường có <see cref="Choices"/> thì mặc định là giá trị đầu danh sách, trừ
+    /// <see cref="SearchList"/>.
+    /// </summary>
+    public string? DefaultValue { get; init; }
+
+    /// <summary>Giá trị mặc định khi lập phiếu: <see cref="DefaultValue"/>, hoặc giá trị đầu của <see cref="Choices"/>.</summary>
+    [JsonIgnore]
+    public string? InitialValue => DefaultValue ?? (SearchList ? null : Choices?.FirstOrDefault());
+
+    public const int MinChoices = 2;
+    public const int MaxChoices = 200;
+
+    /// <summary>Giá trị trong <see cref="Choices"/> ứng với chữ đã cho, bỏ qua hoa thường, dấu cách và gạch nối; không có thì giữ nguyên.</summary>
+    public string MatchChoice(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var key = ChoiceKey(value);
+        return Choices?.FirstOrDefault(choice => ChoiceKey(choice) == key) ?? value;
+    }
+
+    private static string ChoiceKey(string value) =>
+        string.Concat(value.Normalize().Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
+
     /// <summary>Tự điền từ hồ sơ khi lập phiếu, ví dụ <c>patient.healthInsuranceNumber</c> (xem <see cref="PrefillSources"/>).</summary>
     public string? Prefill { get; init; }
 
     /// <summary>
     /// <c>inline</c>: các lựa chọn trên một dòng; <c>ordered</c>: danh sách có đánh số; <c>row</c> (câu hỏi chọn một): PDF in
     /// thành một hàng của bảng kẻ ô (câu hỏi, rồi mỗi lựa chọn một ô), các câu <c>row</c> liền nhau cùng một bảng, như bảng
-    /// "Có/Không" của bản giấy BM10 (quyết định 43); màn hình nhập liệu in các lựa chọn trên một dòng.
+    /// "Có/Không" của bản giấy BM10 (quyết định 43); màn hình nhập liệu in các lựa chọn trên một dòng. <c>start</c> (đoạn văn
+    /// tiêu đề, <see cref="Heading"/>): PDF in đậm, canh trái, giữ chữ thường như bản giấy QT-KNGT/BM03 lần 08 (quyết định
+    /// 104), thay cho kiểu mặc định canh giữa, chữ hoa. <c>note</c> (đoạn văn): PDF in thành ghi chú chữ nhỏ, nghiêng, dưới một đường
+    /// kẻ, như dòng "(*): Phần bắt buộc khai thông tin" (quyết định 203).
     /// </summary>
     public string? Layout { get; init; }
 
     public const string LayoutInline = "inline";
     public const string LayoutOrdered = "ordered";
     public const string LayoutRow = "row";
+    public const string LayoutStart = "start";
+    public const string LayoutNote = "note";
 
     /// <summary>
     /// Danh sách cố định: PDF in trong khung nền xám, <see cref="Label"/> là tiêu đề khung (canh giữa, đậm nghiêng), các mục
@@ -151,6 +285,14 @@ public sealed record TemplateBlock
     /// hỏi (như bản giấy). Màn hình nhập liệu vẫn hiện câu hỏi.
     /// </summary>
     public bool PrintOptionsOnly { get; init; }
+
+    /// <summary>
+    /// Câu hỏi chọn một do <b>người ký chọn khi ký</b> (quyết định 105), ví dụ "Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo
+    /// chế độ" của QT-KNGT/BM03: nhân viên soạn và trình ký không cần điền; màn hình ký (máy tính bảng, điện thoại, ký cả bộ)
+    /// hiện các lựa chọn, người ký phải chọn (nếu <see cref="Required"/>) rồi mới ký; lựa chọn lưu vào nội dung phiếu và in PDF.
+    /// Kiosk hỏi như câu thường. Không có điều kiện hiển thị và không trường nào phụ thuộc vào câu này.
+    /// </summary>
+    public bool SignerChoice { get; init; }
 
     public IReadOnlyList<TemplateOption>? Options { get; init; }
 
@@ -181,7 +323,20 @@ public sealed record TemplateBlock
 /// <summary>Lựa chọn; <see cref="Score"/> có giá trị khi là câu hỏi tính điểm.</summary>
 /// <param name="Min">Khi câu hỏi có <see cref="TemplateBlock.ValueFrom"/>: giá trị nguồn ≥ Min (bỏ trống: không giới hạn dưới).</param>
 /// <param name="Max">Khi câu hỏi có <see cref="TemplateBlock.ValueFrom"/>: giá trị nguồn &lt; Max (bỏ trống: không giới hạn trên).</param>
-public sealed record TemplateOption(string Value, string Label, int? Score = null, decimal? Min = null, decimal? Max = null);
+/// <param name="Mark">
+/// Dấu ghi chú của lựa chọn, ví dụ "(**)" (quyết định 203): PDF in chữ nhỏ, cao, màu đỏ sau nhãn. Luôn đi cùng <paramref name="Note"/>;
+/// nhãn không kèm dấu nên file Excel, "Chép thông tin" và tên lựa chọn trên màn hình không đổi.
+/// </param>
+/// <param name="Note">
+/// Lời giải thích của lựa chọn, ví dụ người bệnh trả những khoản nào. Màn hình ký, kiosk và phiếu hiện ngay dưới lựa chọn; PDF in màu đỏ
+/// ở chỗ ghi chú dưới câu hỏi, sau các đoạn <see cref="TemplateBlock.LayoutNote"/> đứng liền câu hỏi.
+/// </param>
+public sealed record TemplateOption(
+    string Value, string Label, int? Score = null, decimal? Min = null, decimal? Max = null, string? Mark = null, string? Note = null)
+{
+    public const int MaxMarkLength = 10;
+    public const int MaxNoteLength = 1000;
+}
 
 public sealed record TemplateColumn(
     string Key, string Label, bool Required = false, int? MaxLength = null, string? Pattern = null, string? PatternMessage = null);
@@ -218,6 +373,10 @@ public sealed record ScoreLevel(string Code, string Label, int Min);
 /// PDF in tên ô ký đậm nhưng giữ chữ thường như đã ghi (mặc định viết hoa toàn bộ), như bản giấy QĐ-VHTT-BM02 và QT-KNGT/BM10
 /// (quyết định 43).
 /// </param>
+/// <param name="Place">
+/// Địa danh trên dòng ngày tháng của PDF, thay cho địa danh trong cài đặt bệnh viện (ví dụ bản tiếng Anh ghi "Ho Chi Minh
+/// City", quyết định 104).
+/// </param>
 public sealed record TemplateSignatures(
     string? Patient = null,
     string? Representative = null,
@@ -234,9 +393,13 @@ public sealed record TemplateSignatures(
     string? PatientHint = null,
     bool CenterDate = false,
     bool PaperHints = false,
-    bool BoldTitles = false)
+    bool BoldTitles = false,
+    string? Place = null)
 {
     public const int MaxSteps = 5;
+
+    /// <summary>Độ dài tối đa của địa danh trên dòng ngày tháng (<see cref="Place"/>).</summary>
+    public const int MaxPlaceLength = 100;
 
     public const string DecisionRequired = "required";
     public const string DecisionNone = "none";
@@ -303,6 +466,7 @@ public sealed record TemplateDocumentControl(
 /// <item>Trường chữ có <see cref="Options"/> (ví dụ dân tộc: "Kinh", "Khác, ghi rõ"): in các ô như bản giấy; giá trị trùng một
 /// lựa chọn (trừ lựa chọn cuối) thì đánh dấu ô đó, giá trị khác thì đánh dấu ô cuối và in giá trị sau ô.</item>
 /// <item><see cref="Indent"/>: dòng phụ của dòng trên (không đánh số, thụt vào), đặt ở mục đầu của dòng.</item>
+/// <item>Chỉ có <see cref="Label"/> (quyết định 202): dòng chữ dẫn các dòng phụ bên dưới, ví dụ "Các giấy tờ … nộp khi nhập viện".</item>
 /// </list>
 /// </summary>
 public sealed record PatientLineItem(
@@ -315,6 +479,10 @@ public sealed record PatientLineItem(
 {
     /// <summary>Số lựa chọn tối đa của trường chữ in thành ô.</summary>
     public const int MaxFieldOptions = 6;
+
+    /// <summary>Chỉ là một dòng chữ, không in thông tin nào của người bệnh hay của phiếu.</summary>
+    [JsonIgnore]
+    public bool IsLabelOnly => Patient is null && Field is null && !string.IsNullOrWhiteSpace(Label);
 }
 
 /// <summary>Thông tin hồ sơ in được trên dòng thông tin người bệnh, kèm nhãn mặc định.</summary>
@@ -328,7 +496,7 @@ public static class PatientLineSources
     public const string PhoneNumber = "phoneNumber";
     public const string Address = "address";
 
-    public const int MaxLines = 20;
+    public const int MaxLines = 30;
     public const int MaxItemsPerLine = 2;
 
     public static IReadOnlyDictionary<string, string> DefaultLabels { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -374,16 +542,24 @@ public static class BlockTypes
 public static class PrefillSources
 {
     public const string HealthInsuranceNumber = "patient.healthInsuranceNumber";
+    /// <summary>Số thẻ BHYT trong hồ sơ; hồ sơ chưa có thì số CCCD (quyết định 171).</summary>
+    public const string HealthInsuranceOrCitizenId = "patient.healthInsuranceOrCitizenId";
     public const string PhoneNumber = "patient.phoneNumber";
     public const string PatientCode = "patient.patientCode";
     public const string PermanentAddress = "patient.permanentAddress";
+
+    /// <summary>Chỗ ở hiện nay trong hồ sơ; chưa có thì địa chỉ thường trú.</summary>
     public const string CurrentAddress = "patient.currentAddress";
+
+    /// <summary>Chỗ ở hiện nay đã khai trong hồ sơ; chưa khai thì để trống (quyết định 171).</summary>
+    public const string DeclaredCurrentAddress = "patient.declaredCurrentAddress";
     public const string Ethnicity = "patient.ethnicity";
     public const string Occupation = "patient.occupation";
 
     public static IReadOnlySet<string> All { get; } =
         new HashSet<string>(
-            [HealthInsuranceNumber, PhoneNumber, PatientCode, PermanentAddress, CurrentAddress, Ethnicity, Occupation],
+            [HealthInsuranceNumber, HealthInsuranceOrCitizenId, PhoneNumber, PatientCode, PermanentAddress, CurrentAddress,
+                DeclaredCurrentAddress, Ethnicity, Occupation],
             StringComparer.Ordinal);
 }
 

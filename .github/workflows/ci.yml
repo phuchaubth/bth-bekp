@@ -13,6 +13,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Chạy ở thư mục gốc để git ls-files thấy toàn bộ kho mã (job backend chỉ thấy backend/).
+  repo-guard:
+    name: Repository guard (vendor files)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Quyết định 130: không đưa thư viện, driver hay thư mục FDx SDK Pro của SecuGen
+      # (và mọi file nhị phân Windows) vào kho mã. -z để tên file có dấu không bị đổi thành mã bát phân.
+      - name: Block vendor binaries and SDK files
+        run: |
+          pattern='\.(dll|exe|sys|inf|cat|lib|msi|cab|ocx)$|(^|/)(sgfp|sgfdu|sgwsq|sgbledev)[^/]*$|fdx[ _-]?sdk'
+          matches="$(git ls-files -z | grep -ziE "$pattern" | tr '\0' '\n' || true)"
+          if [ -n "$matches" ]; then
+            echo "::error::Kho mã có file nhị phân hoặc file của SecuGen (quyết định 130):"
+            printf '%s\n' "$matches"
+            exit 1
+          fi
+          echo "Không có file nhị phân hay file của SecuGen."
+
   backend:
     name: Backend (.NET 10)
     runs-on: ubuntu-latest

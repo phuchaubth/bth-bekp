@@ -1,0 +1,344 @@
+{
+  "title": "Giấy cung cấp thông tin và cam kết chung\nvề nhập viện nội trú\nInformation and general consent form\nfor inpatient admission",
+  "bilingual": true,
+  "medicalRecordStyle": true,
+  "documentControl": { "code": "40/BV2", "codeLabel": "MS" },
+  "patientTitle": "I. Thông tin hành chính (Administrative Information)",
+  "numberedPatientLines": true,
+  "patientLines": [
+    [ {"patient": "fullName", "label": "Họ và Tên (theo Chứng minh/Căn cước) (Full name, as on ID/Passport)"} ],
+    [ {"patient": "gender", "label": "Giới tính (Gender)", "options": ["Nam (Male)", "Nữ (Female)"]} ],
+    [ {"patient": "dateOfBirth", "label": "Ngày sinh (theo Chứng minh/Căn cước) (Date of birth, as on ID/Passport)"} ],
+    [ {"field": "ethnicity", "label": "Dân tộc (Ethnicity)", "options": ["Kinh", "Khác, ghi rõ (Other, specify)"]} ],
+    [ {"field": "nationality", "label": "Quốc tịch (Nationality)", "other": "nationalityOther"} ],
+    [ {"field": "religion", "label": "Tôn giáo (Religion)", "other": "religionOther"} ],
+    [ {"field": "educationLevel", "label": "Trình độ văn hóa (Education level)"} ],
+    [
+      {
+        "patient": "citizenId",
+        "label": "Số Chứng minh/Căn cước/mã số định danh cá nhân/số hộ chiếu (Personal ID/Passport number)"
+      }
+    ],
+    [ {"field": "healthInsuranceNumber", "label": "Mã thẻ Bảo hiểm y tế (Health Insurance Card Number)"} ],
+    [ {"field": "occupation", "label": "Nghề nghiệp (Occupation)"} ],
+    [
+      {
+        "field": "permanentAddress",
+        "label": "Địa chỉ thường trú (theo hộ khẩu) (Permanent residence, as on household registration)"
+      }
+    ],
+    [ {"field": "currentAddress", "label": "Chỗ ở hiện nay (Current residence)"} ],
+    [ {"field": "contactPhone", "label": "Số điện thoại liên lạc (Contact phone number)"} ],
+    [ {"field": "familyName", "label": "Họ và Tên người nhà (Relative of patient's full name)"} ],
+    [
+      { "field": "familyRelationship", "label": "Quan hệ với người bệnh (Relationship to the patient)" },
+      { "field": "familyPhone", "label": "Số điện thoại (Phone)" }
+    ],
+    [ {"field": "familyIsEmergencyContact"} ],
+    [ {"field": "emergencyName", "label": "Họ và Tên người liên hệ khẩn cấp (Emergency contact name)", "indent": true} ],
+    [
+      { "field": "emergencyRelationship", "label": "Quan hệ với người bệnh (Relationship to the patient)", "indent": true },
+      { "field": "emergencyPhone", "label": "Số điện thoại (Phone)" }
+    ],
+    [ {"label": "Các giấy tờ người bệnh/thân nhân nộp khi nhập viện (Documents submitted upon admission)"} ],
+    [ {"field": "submittedId", "label": "- Bản sao căn cước/hộ chiếu (Copy of ID/passport)", "indent": true} ],
+    [ {"field": "submittedInsuranceCard", "label": "- Thẻ Bảo hiểm y tế (Health insurance card)", "indent": true} ],
+    [ {"field": "submittedReferral", "label": "- Giấy chuyển viện (Referral letter)", "indent": true} ],
+    [ {"field": "submittedOther", "label": "- Khác (Others)", "indent": true} ]
+  ],
+  "sections": [
+    {
+      "blocks": [
+        {
+          "type": "text",
+          "key": "ethnicity",
+          "label": "Dân tộc (Ethnicity)",
+          "required": true,
+          "maxLength": 50,
+          "prefill": "patient.ethnicity",
+          "choices": [
+            "Kinh", "Tày", "Thái", "Mường", "Khơ Me", "Hoa", "Nùng", "Mông", "Dao", "Gia Rai", "Ê Đê", "Ba Na", "Sán Chay",
+            "Chăm", "Cơ Ho", "Xơ Đăng", "Sán Dìu", "Hrê", "Ra Glai", "Mnông", "Thổ", "Xtiêng", "Khơ Mú", "Bru Vân Kiều", "Cơ Tu",
+            "Giáy", "Tà Ôi", "Mạ", "Gié Triêng", "Co", "Chơ Ro", "Xinh Mun", "Hà Nhì", "Chu Ru", "Lào", "La Chí", "Kháng",
+            "Phù Lá", "La Hủ", "La Ha", "Pà Thẻn", "Lự", "Ngái", "Chứt", "Lô Lô", "Mảng", "Cơ Lao", "Bố Y", "Cống", "Si La",
+            "Pu Péo", "Rơ Măm", "Brâu", "Ơ Đu", "Người nước ngoài (Foreigner)"
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "nationality",
+          "label": "Quốc tịch (Nationality)",
+          "required": true,
+          "layout": "inline",
+          "options": [ {"value": "vietnam", "label": "Việt Nam (Vietnamese)"}, {"value": "other", "label": "Khác, ghi rõ (Other, specify)"} ]
+        },
+        {
+          "type": "text",
+          "key": "nationalityOther",
+          "label": "Quốc tịch khác, ghi rõ (Other nationality, specify)",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": { "field": "nationality", "in": ["other"] }
+        },
+        {
+          "type": "choice",
+          "key": "religion",
+          "label": "Tôn giáo (Religion)",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            { "value": "buddhism", "label": "Phật giáo (Buddhism)" },
+            { "value": "catholicism", "label": "Thiên chúa giáo (Catholicism)" },
+            { "value": "none", "label": "Không (None)" },
+            { "value": "other", "label": "Khác (Other, specify)" }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "religionOther",
+          "label": "Tôn giáo khác, ghi rõ (Other religion, specify)",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": { "field": "religion", "in": ["other"] }
+        },
+        {
+          "type": "text",
+          "key": "educationLevel",
+          "label": "Trình độ văn hóa (Education level)",
+          "required": true,
+          "maxLength": 100,
+          "defaultValue": "12/12"
+        },
+        {
+          "type": "text",
+          "key": "healthInsuranceNumber",
+          "label": "Mã thẻ Bảo hiểm y tế (Health Insurance Card Number)",
+          "maxLength": 20,
+          "prefill": "patient.healthInsuranceOrCitizenId",
+          "warnPattern": "^([A-Za-z0-9]{12}|[A-Za-z0-9]{15}|[A-Za-z0-9]{17})$",
+          "warnMessage": "Mã thẻ BHYT có đủ 17 ký tự. Vui lòng kiểm tra lại; vẫn lưu được."
+        },
+        {
+          "type": "text",
+          "key": "occupation",
+          "label": "Nghề nghiệp (Occupation)",
+          "required": true,
+          "maxLength": 100,
+          "prefill": "patient.occupation",
+          "searchList": true,
+          "choices": [
+            "Trẻ Dưới 6 Tuổi Đi Học", "Sinh viên, học sinh", "Hưu trí & >60t", "Công nhân", "Nông dân", "Lực lượng vũ trang",
+            "Trí thức", "Hành chính, sự nghiệp", "Y tế", "Dịch vụ", "Việt kiều", "Ngoại kiều", "Công nhân viên chức", "Giáo viên",
+            "Người già", "Thân nhân sĩ quan", "Hộ nghèo", "Có công", "Gia đình", "Doanh nghiệp", "Bảo vệ", "Không", "Nội trợ",
+            "Buôn bán", "Công an", "Hưu trí", "Luật Sư", "Nhân viên", "Kế toán", "Kiến trúc sư", "Cơ khí", "Đi Biển",
+            "Giảng Viên", "Thợ Điện", "Thợ Mộc", "Thợ xây", "Thợ May", "Thợ cắt tóc", "Lái xe", "Xây dựng", "Thợ nề", "Kỹ Sư",
+            "KTV xét nghiệm", "Bác Sĩ", "Điều Dưỡng", "Họa sĩ", "Thợ sửa xe", "Lao động phổ thông", "Bộ đội", "Vận động viên",
+            "Kỹ thuật viên", "Trẻ em", "Ngân hàng", "Dược sĩ", "Kỹ sư điện", "Nhíp ảnh", "Trang điểm", "Điện tử", "Quản lý",
+            "Kinh doanh", "Hộ lý", "Nữ Hộ Sinh", "Quân đội", "Trình dược viên", "Huấn luyện viên", "Khác", "Báo chí",
+            "Bộ đội xuất ngũ", "Ca sĩ", "Công nghệ thông tin ( IT)", "Cứu hộ", "Y sĩ", "Tu Sĩ", "Tiếp viên hàng không", "Thợ sơn",
+            "Thầy Tu", "Thiết Kế Nội Thất", "Thợ hàn", "Thợ hồ", "Marketing", "Hướng dẫn viên du lịch", "Đạp xích lô",
+            "Nhân viên văn phòng", "PR - Truyền thông", "Hành chánh", "Kinh doanh tự do", "Thu ngân", "Nhân sự",
+            "Nhà hàng khách sạn", "Chăm sóc khách hàng", "Ngư dân", "Nghề tự do", "Thư ký y khoa", "Thư ký & trợ lý", "Làm vườn",
+            "Can Phạm", "Chăn Nuôi", "Công Nhân Viên", "Già", "Tài Xế", "Trẻ dưới 15 tuổi không đi học"
+          ]
+        },
+        {
+          "type": "text",
+          "key": "permanentAddress",
+          "label": "Địa chỉ thường trú (theo hộ khẩu) (Permanent residence, as on household registration)",
+          "required": true,
+          "maxLength": 300,
+          "prefill": "patient.permanentAddress"
+        },
+        {
+          "type": "text",
+          "key": "currentAddress",
+          "label": "Chỗ ở hiện nay (Current residence)",
+          "maxLength": 300,
+          "prefill": "patient.declaredCurrentAddress",
+          "printWhenEmpty": "permanentAddress"
+        },
+        {
+          "type": "text",
+          "key": "contactPhone",
+          "label": "Số điện thoại liên lạc (Contact phone number)",
+          "required": true,
+          "maxLength": 20,
+          "prefill": "patient.phoneNumber",
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        },
+        {
+          "type": "text",
+          "key": "familyName",
+          "label": "Họ và tên người nhà (Relative of patient's full name)",
+          "maxLength": 200
+        },
+        {
+          "type": "text",
+          "key": "familyRelationship",
+          "label": "Quan hệ với người bệnh (Relationship to the patient)",
+          "maxLength": 50
+        },
+        {
+          "type": "text",
+          "key": "familyPhone",
+          "label": "Số điện thoại người nhà (Relative's phone)",
+          "maxLength": 20,
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        },
+        {
+          "type": "choice",
+          "key": "familyIsEmergencyContact",
+          "label": "Đây có phải là thông tin của người liên hệ khẩn cấp không? (Is this person the emergency contact?)",
+          "layout": "inline",
+          "options": [
+            { "value": "yes", "label": "Có (Yes)" },
+            { "value": "no", "label": "Không, điền thêm thông tin dưới đây (No, please provide)" }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "emergencyName",
+          "label": "Họ và tên người liên hệ khẩn cấp (Emergency contact name)",
+          "maxLength": 200,
+          "visibleWhen": { "field": "familyIsEmergencyContact", "in": ["no"] }
+        },
+        {
+          "type": "text",
+          "key": "emergencyRelationship",
+          "label": "Quan hệ của người liên hệ khẩn cấp với người bệnh (Relationship of the emergency contact to the patient)",
+          "maxLength": 50,
+          "visibleWhen": { "field": "familyIsEmergencyContact", "in": ["no"] }
+        },
+        {
+          "type": "text",
+          "key": "emergencyPhone",
+          "label": "Số điện thoại người liên hệ khẩn cấp (Emergency contact phone)",
+          "maxLength": 20,
+          "visibleWhen": { "field": "familyIsEmergencyContact", "in": ["no"] },
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        },
+        {
+          "type": "choice",
+          "key": "submittedId",
+          "label": "Giấy tờ nộp khi nhập viện: bản sao căn cước/hộ chiếu (Submitted upon admission: copy of ID/passport)",
+          "layout": "inline",
+          "options": [ {"value": "yes", "label": "Có (Yes)"}, {"value": "no", "label": "Không (No)"} ]
+        },
+        {
+          "type": "choice",
+          "key": "submittedInsuranceCard",
+          "label": "Giấy tờ nộp khi nhập viện: thẻ Bảo hiểm y tế (Submitted upon admission: health insurance card)",
+          "layout": "inline",
+          "options": [ {"value": "yes", "label": "Có (Yes)"}, {"value": "no", "label": "Không (No)"} ]
+        },
+        {
+          "type": "choice",
+          "key": "submittedReferral",
+          "label": "Giấy tờ nộp khi nhập viện: giấy chuyển viện (Submitted upon admission: referral letter)",
+          "layout": "inline",
+          "options": [ {"value": "yes", "label": "Có (Yes)"}, {"value": "no", "label": "Không (No)"} ]
+        },
+        {
+          "type": "text",
+          "key": "submittedOther",
+          "label": "Giấy tờ khác nộp khi nhập viện (Other documents submitted upon admission)",
+          "maxLength": 200
+        }
+      ]
+    },
+    {
+      "title": "II. Cam kết của cơ sở khám bệnh, chữa bệnh (Hospital's Commitments)",
+      "signer": "hospital",
+      "blocks": [
+        {
+          "type": "list",
+          "layout": "ordered",
+          "items": [
+            "Người bệnh được thông tin, giải thích về tình trạng sức khỏe; phương pháp, dịch vụ khám bệnh, chữa bệnh, giá dịch vụ khám bệnh, chữa bệnh; được hướng dẫn cách tự theo dõi, chăm sóc, phòng ngừa tai biến.\n(The patient will be informed and provided clear explanations about their health condition; diagnostic and treatment methods and services; cost of medical services; and will be guided on self-monitoring, self-care, and complication prevention.)",
+            "Người bệnh được khám bệnh, chữa bệnh bằng phương pháp an toàn phù hợp với bệnh, tình trạng sức khỏe của mình và điều kiện thực tế của cơ sở khám bệnh, chữa bệnh.\n(The patient will receive medical care using safe and appropriate methods based on their condition and the actual capabilities of the hospital.)",
+            "Người bệnh được tôn trọng danh dự, bảo vệ sức khỏe và tôn trọng bí mật riêng tư trong khám bệnh, chữa bệnh.\n(The patient's dignity, health, and personal privacy will be respected and protected during medical care.)",
+            "Người bệnh được lựa chọn phương pháp khám bệnh, chữa bệnh. Chấp nhận hoặc từ chối tham gia nghiên cứu y sinh học về khám bệnh, chữa bệnh.\n(The patient has the right to choose diagnostic and treatment methods, and to accept or refuse participation in biomedical research related to medical care.)",
+            "Người bệnh hoặc người đại diện của người bệnh được đọc, xem, sao chụp, ghi chép hồ sơ bệnh án và cung cấp tóm tắt hồ sơ bệnh án khi có yêu cầu bằng văn bản.\n(The patient or their legal representative has the right to read, view, copy, record, or request a summary of their medical records in writing.)",
+            "Người bệnh được cung cấp và giải thích chi tiết về các khoản chi trả dịch vụ khám bệnh, chữa bệnh khi có yêu cầu.\n(The patient will be provided with detailed explanations of all costs incurred for medical services upon request.)",
+            "Người bệnh được từ chối khám bệnh, chữa bệnh và rời khỏi cơ sở khám bệnh, chữa bệnh khi có văn bản cam kết.\n(The patient has the right to refuse medical treatment and discharge from the hospital upon signing a written commitment.)",
+            "Bệnh viện Truyền máu Huyết học là cơ sở đào tạo lý thuyết và thực hành cho các trường đại học, trung tâm đào tạo y khoa trên địa bàn TP.HCM và các tỉnh ở Việt Nam. Quý Ông, quý Bà trong quá trình điều trị có thể được thăm khám, hỏi bệnh bởi các sinh viên, học viên và bác sĩ đang trong quá trình thực hành cấp chứng chỉ hành nghề. Chúng tôi luôn cố gắng đảm bảo việc học tập, thực hành của các sinh viên, học viên không gây quá nhiều khó chịu cho quý người bệnh trong suốt thời gian điều trị. Nếu quý người bệnh không muốn bị làm phiền, xin hãy thông tin với bộ phận hành chánh của khoa.\n(The Blood Transfusion and Hematology Hospital is a teaching facility affiliated with universities and medical training centers in Ho Chi Minh City and across Vietnam. During hospitalization, you may be examined or interviewed by students, trainees, or physicians undergoing licensing training. We strive to ensure that this process causes minimal inconvenience. If you prefer not to be approached, please notify the department's administrative staff.)"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "heading": true,
+          "text": "Sau khi cung cấp các thông tin nêu trên, tôi xác nhận rằng:\n(After providing the above information, I hereby confirm that:)",
+          "layout": "start"
+        },
+        {
+          "type": "list",
+          "layout": "ordered",
+          "items": [
+            "Tôi đã giải thích cho người bệnh/thân nhân về nội dung và mục đích của mẫu giấy này.\n(I have explained the content and purpose of this form to the patient/guardian.)",
+            "Tôi đã dành đủ thời gian để người bệnh/thân nhân đặt các câu hỏi liên quan đến mẫu đơn và nội dung của mẫu đơn hoặc bất kỳ mối quan tâm nào khác và nhân viên đã trả lời các câu hỏi/mối quan tâm đó.\n(I have allowed sufficient time for the patient/guardian to ask questions about the form or any other concerns, and I have answered them satisfactorily.)",
+            "Tôi tin rằng người bệnh/thân nhân hiểu những điều đã giải thích.\n(I believe that the patient/guardian understands what I have explained.)"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "III. Giới thiệu cổng thông tin chính thức của bệnh viện (Counseling)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Bệnh viện Truyền máu Huyết học hiện đang triển khai các cổng thông tin chính thức phục vụ Người bệnh/Thân nhân:\n(The Blood Transfusion Hematology Hospital (BTH) currently operates the following official information portals for patients and their relatives:)"
+        },
+        {
+          "type": "list",
+          "items": [
+            "Đường dây nóng tiếp nhận thông tin/ Hotline for receiving information/feedback",
+            "Kênh cung cấp thông tin và đăng ký khám chữa bệnh/ Information and medical appointment registration channel"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi đã được nhân viên y tế tư vấn trực tiếp về các cổng thông tin trên và đã nhận Tờ rơi hướng dẫn chi tiết để liên hệ khi cần thiết. (I have been directly consulted by healthcare staff regarding the above portals and have received the detailed instruction leaflet for reference when needed.)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi, người ký tên dưới đây, xin cam kết toàn bộ thông tin tôi cung cấp trong phiếu này là đúng sự thật, đồng thời xác nhận đã được tư vấn đầy đủ và tự nguyện lựa chọn hình thức khám chữa bệnh nêu trên. (I, the undersigned, hereby certify that all information provided by me in this form is true and accurate, and I confirm that I have been fully consulted and have voluntarily chosen the aforementioned medical examination and treatment option.)"
+        }
+      ]
+    },
+    {
+      "title": "IV. Cam kết của người bệnh (Patient's Commitment)",
+      "signer": "patient",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Bằng việc ký vào mẫu đơn này, tôi đồng ý vào điều trị tại Bệnh viện Truyền máu Huyết học và cam kết:\n(By signing this form, I agree to be admitted for treatment at the Blood Transfusion and Hematology Hospital and I commit to:)"
+        },
+        {
+          "type": "list",
+          "layout": "ordered",
+          "items": [
+            "Tôn trọng các y, bác sỹ và người khác làm việc tại cơ sở khám bệnh, chữa bệnh.\n(Respecting doctors, nurses, and all personnel working at the medical facility.)",
+            "Cung cấp trung thực và chịu trách nhiệm về thông tin liên quan đến nhân thân, tiền sử, bệnh sử, tình trạng sức khỏe của tôi, hợp tác đầy đủ với các y, bác sỹ và người khác làm việc tại cơ sở khám bệnh, chữa bệnh.\n(Providing accurate personal, medical, and health-related information and fully cooperating with healthcare professionals.)",
+            "Chấp hành chỉ định về chẩn đoán, phương pháp chữa bệnh của các y, bác sỹ.\n(Complying with all diagnostic and treatment instructions provided by medical staff.)",
+            "Chi trả chi phí khám bệnh, chữa bệnh ngoài phạm vi được hưởng và mức hưởng theo quy định của pháp luật về bảo hiểm y tế và các quy định khác.\n(Paying all costs for medical care not covered or exceeding the limits of my health insurance, as required by law.)",
+            "Chấp hành và yêu cầu thân nhân, người đến thăm chấp hành nội quy của cơ sở khám bệnh, chữa bệnh, quy định của pháp luật về khám bệnh, chữa bệnh.\n(Ensuring that my relatives and visitors comply with the hospital's rules and all applicable healthcare regulations.)"
+          ]
+        }
+      ]
+    }
+  ],
+  "signatures": {
+    "patient": "Người bệnh/thân nhân (Patient/Representative)",
+    "representative": "Người bệnh/thân nhân (Patient/Representative)",
+    "patientHint": "(Ký, ghi rõ họ tên) (Signature and full name)",
+    "hospital": "Người cung cấp thông tin (Information provider)",
+    "hospitalHint": "(Ký, ghi rõ họ tên) (Signature and full name)",
+    "decision": "none",
+    "boldTitles": true,
+    "paperHints": true
+  }
+}

@@ -63,6 +63,8 @@ function toSession(result: RemoteSigningSession): SigningSession {
     bundle: result.bundleId ? { bundleId: result.bundleId, forms: result.forms } : undefined,
     staffUserName: '',
     remote: true,
+    // Ký qua mã QR trên điện thoại của người bệnh không có điểm chỉ (quyết định 132): phiên ký không mang câu đồng ý lấy dấu vân tay.
+    fingerprint: null,
     // Ký xong: xóa mã và khóa thiết bị khỏi máy của người bệnh.
     onSigned: () => writeStored(null),
   }

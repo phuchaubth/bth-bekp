@@ -173,11 +173,19 @@ export interface DashboardFormItem {
   atUtc: string
 }
 
-export interface Dashboard {
+/** Bốn số trên thẻ của một danh sách phiếu. */
+export interface DashboardFormCounts {
   drafts: number
   pendingSignature: number
   completedToday: number
   revokedLast30Days: number
+}
+
+/**
+ * Bốn số đếm mọi phiếu trừ giấy cam kết nhập viện nội trú (đếm riêng ở `useInpatientDashboard`, quyết định 202); phiếu chờ tôi xác
+ * nhận, phiếu tôi lập và biểu đồ 14 ngày gồm cả hai.
+ */
+export interface Dashboard extends DashboardFormCounts {
   awaitingMyConfirmation: { total: number; items: DashboardFormItem[] }
   myOpenForms: { total: number; items: DashboardFormItem[] }
   last14Days: { date: string; created: number; completed: number }[]
@@ -188,6 +196,52 @@ export function useDashboard(enabled: boolean) {
     queryKey: ['dashboard'],
     queryFn: ({ signal }) => apiRequest<Dashboard>('/api/v1/dashboard', { signal }),
     enabled,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Số giấy cam kết nhập viện nội trú (quyết định 202). Máy chủ bản cũ không có địa chỉ này: chỉ gọi khi có tính năng `inpatientForms`. */
+export function useInpatientDashboard() {
+  return useQuery({
+    queryKey: ['dashboard', 'inpatient'],
+    queryFn: ({ signal }) => apiRequest<DashboardFormCounts>('/api/v1/dashboard/inpatient', { signal }),
+    refetchInterval: 60_000,
+  })
+}
+
+/** Loại phiếu ngoại trú thống kê theo mốc thời gian (quyết định 180). */
+export type OutpatientFormKind = 'Registration' | 'Nurse' | 'Doctor'
+export type OutpatientMilestone = 'Created' | 'PatientSigned' | 'Completed'
+export type TimelineDays = 1 | 7 | 30
+
+export interface OutpatientTimeline {
+  kind: OutpatientFormKind
+  from: string
+  to: string
+  total: number
+  /** `medianMinutes`: trung vị số phút từ mốc trước, mốc đầu tính từ lúc tiếp nhận. */
+  steps: { milestone: OutpatientMilestone; reached: number; waiting: number; medianMinutes: number | null }[]
+  medianMinutes: number | null
+  maxMinutes: number | null
+  /** Hạn ký (phút); 0 là không giới hạn. */
+  limitMinutes: number
+  overdue: number
+  hours: { hour: number; created: number; completed: number }[]
+  items: {
+    id: string
+    number: string
+    receivedAt: string | null
+    createdAtUtc: string
+    patientSignedAtUtc: string | null
+    completedAtUtc: string | null
+    overdue: boolean
+  }[]
+}
+
+export function useOutpatientTimeline(kind: OutpatientFormKind, days: TimelineDays) {
+  return useQuery({
+    queryKey: ['dashboard', 'outpatient-timeline', kind, days],
+    queryFn: ({ signal }) => apiRequest<OutpatientTimeline>(`/api/v1/dashboard/outpatient-timeline?kind=${kind}&days=${days}`, { signal }),
     refetchInterval: 60_000,
   })
 }
@@ -251,18 +305,47 @@ export const auditActionLabels: Record<string, string> = {
   'Auth.PasswordChanged': 'Đổi mật khẩu',
   'Patients.Viewed': 'Xem hồ sơ người bệnh',
   'Patients.LookedUp': 'Tra cứu người bệnh theo CCCD',
+  'Patients.Deactivated': 'Ngưng sử dụng hồ sơ người bệnh',
+  'Patients.Reactivated': 'Mở lại hồ sơ người bệnh',
+  'Patients.Deleted': 'Xóa hồ sơ người bệnh',
+  'Patients.CodeFilledFromHis': 'Tự điền mã y tế theo lượt tiếp nhận trên HIS',
   'ConsentForms.Viewed': 'Xem phiếu',
+  'ConsentForms.CopyOpened': 'Mở khung chép thông tin',
   'ConsentForms.Inherited': 'Điền sẵn theo phiếu lần trước',
   'ConsentForms.PdfViewed': 'Tải PDF phiếu',
+  'ConsentForms.PdfExported': 'Xuất PDF phiếu ra thư mục',
+  'OutpatientAssessments.PdfExported': 'Xuất PDF phiếu nhận định ra thư mục',
   'ConsentForms.SigningStarted': 'Mở phiên ký',
   'ConsentForms.PatientSigned': 'Người bệnh ký',
   'ConsentForms.Completed': 'Hoàn tất phiếu',
   'ConsentForms.Revoked': 'Thu hồi phiếu',
   'Exports.ConsentForms': 'Xuất dữ liệu phiếu',
+  // Ghi bởi script xoa-du-lieu-chay-thu.ps1 (quyết định 52), không phải bởi người dùng trên giao diện.
+  'Maintenance.TrialDataPurged': 'Xóa dữ liệu chạy thử',
+  'Maintenance.Enabled': 'Bật chế độ bảo trì',
+  'Maintenance.Updated': 'Sửa thông báo bảo trì',
+  'Maintenance.Disabled': 'Tắt chế độ bảo trì',
+  'CriticalResults.SettingsUpdated': 'Sửa thông số kết quả nguy cấp',
+  'CriticalResults.LogbookPrinted': 'In sổ kết quả nguy cấp',
+  // Quyết định 118: phiếu đăng ký của đơn vị gửi mẫu cận lâm sàng.
+  'SampleRegistrations.Viewed': 'Xem phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Printed': 'In phiếu đăng ký gửi mẫu',
+  'SampleRegistrations.Exported': 'Xuất danh sách phiếu đăng ký gửi mẫu',
+  // Quyết định 119: nhận mẫu theo phiếu, hủy nhận mẫu ghi nhầm, hạn nhận mẫu.
+  'SampleRegistrations.Received': 'Nhận mẫu theo phiếu đăng ký',
+  'SampleRegistrations.ReceiptUndone': 'Hủy nhận mẫu',
+  'SampleRegistrations.SettingsUpdated': 'Sửa hạn nhận mẫu',
+  // Quyết định 176: thời gian ký do nhân viên đề xuất.
+  'SigningTimes.Requested': 'Đề xuất thời gian ký',
+  'SigningTimes.OrderAccepted': 'Ký sai thứ tự thời gian, đã xác nhận chịu trách nhiệm',
+  'SigningTimes.Approved': 'Duyệt thời gian ký',
+  'SigningTimes.Rejected': 'Không duyệt thời gian ký',
+  'SigningTimes.Closed': 'Đóng đề xuất thời gian ký',
 }
 
 export const auditEntityLabels: Record<string, string> = {
   User: 'Người dùng',
+  HisAccount: 'Tài khoản HIS',
   UserDepartment: 'Khoa khác của người dùng',
   Role: 'Vai trò',
   Department: 'Khoa/phòng',
@@ -271,7 +354,13 @@ export const auditEntityLabels: Record<string, string> = {
   ConsentTemplate: 'Mẫu phiếu',
   ConsentTemplateVersion: 'Phiên bản mẫu',
   ConsentForm: 'Phiếu đồng thuận',
+  SigningTimeRequest: 'Đề xuất thời gian ký',
   ConsentSignature: 'Chữ ký',
   ExportJob: 'Lần xuất dữ liệu',
   RefreshToken: 'Phiên đăng nhập',
+  CriticalResult: 'Hồ sơ kết quả nguy cấp',
+  CriticalNotification: 'Lần báo kết quả nguy cấp',
+  CriticalTest: 'Danh mục kết quả nguy cấp',
+  SampleUnit: 'Đơn vị gửi mẫu',
+  SampleRegistration: 'Phiếu đăng ký gửi mẫu',
 }

@@ -37,6 +37,10 @@ internal sealed class PatientRepository(ConsentDbContext db, IBlindIndexer blind
         var patients = db.Patients.AsNoTracking();
         var departmentIds = scope.DepartmentIds;
         var userId = scope.UserId;
+        if (!query.IncludeInactive)
+        {
+            patients = patients.Where(p => p.DeactivatedAtUtc == null);
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Keyword) && CitizenIdNumber.HasValidFormat(query.Keyword))
         {
@@ -74,11 +78,18 @@ internal sealed class PatientRepository(ConsentDbContext db, IBlindIndexer blind
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(p => new PatientSummary(
-                p.Id, p.PatientCode, p.FullName, p.DateOfBirth, p.Gender, p.CitizenId, p.HisVerifiedAtUtc, p.UpdatedAtUtc))
+                p.Id, p.PatientCode, p.FullName, p.DateOfBirth, p.Gender, p.CitizenId, p.HisVerifiedAtUtc, p.UpdatedAtUtc,
+                p.DeactivatedAtUtc))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return new PagedResult<PatientSummary>(items, query.Page, query.PageSize, total);
     }
 
+    public async Task<bool> HasFormsAsync(Guid patientId, CancellationToken cancellationToken) =>
+        await db.ConsentForms.AnyAsync(f => f.PatientId == patientId, cancellationToken).ConfigureAwait(false)
+        || await db.OutpatientAssessments.AnyAsync(a => a.PatientId == patientId, cancellationToken).ConfigureAwait(false);
+
     public void Add(Patient patient) => db.Patients.Add(patient);
+
+    public void Remove(Patient patient) => db.Patients.Remove(patient);
 }

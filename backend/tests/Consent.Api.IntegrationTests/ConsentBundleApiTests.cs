@@ -57,6 +57,9 @@ public sealed class ConsentBundleApiTests(SqlServerFixture sql) : IAsyncLifetime
         var bm02 = FormId(created, "QT-KNGT-BM02");
         var tuvan = FormId(created, "TUVAN-CONGTT");
         Assert.False(created.GetProperty("canStartSigning").GetBoolean());
+        // Người bệnh chưa ký phiếu nào: cách ký để trống (null) cho từng phiếu.
+        Assert.All(created.GetProperty("forms").EnumerateArray(), f =>
+            Assert.Equal(JsonValueKind.Null, f.GetProperty("patientSignatureMethod").ValueKind));
 
         await _client.SendJsonAsync(
             HttpMethod.Put, $"/api/v1/consent-forms/{bm02}", receptionist, new { data = new { careScheme = "nonInsurance" }, signerKind = "Patient" });
@@ -120,6 +123,8 @@ public sealed class ConsentBundleApiTests(SqlServerFixture sql) : IAsyncLifetime
         Assert.Equal("PendingSignature", forms[tuvan].GetProperty("status").GetString());
         Assert.Contains("Điều dưỡng khoa", forms[tuvan].GetProperty("nextStepLabel").GetString()!, StringComparison.Ordinal);
         Assert.False(after.GetProperty("canConfirm").GetBoolean());
+        // Người bệnh ký tay một lần cho cả bộ: thanh bộ phiếu vẫn ghi "Người bệnh đã ký".
+        Assert.All(forms.Values, f => Assert.Equal("Handwritten", f.GetProperty("patientSignatureMethod").GetString()));
 
         using var pdf = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/consent-forms/{bm02}/pdf")
         {

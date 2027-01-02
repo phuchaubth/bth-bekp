@@ -1,4 +1,4 @@
-# Frontend – Quản lý Phiếu đồng thuận
+# Frontend – BTH-DOP
 
 React + TypeScript + Ant Design (Vite). Hướng dẫn chạy, kiểm thử và triển khai xem [README ở thư mục gốc](../README.md).
 

@@ -144,6 +144,26 @@ public sealed class ConsentFormServiceTests
         Assert.Contains("departmentId", result.Error!.FieldErrors!.Keys);
     }
 
+    // Quyết định 164: hồ sơ ngưng sử dụng không lập phiếu mới; hồ sơ đã có phiếu không xóa được.
+    [Fact]
+    public async Task InactivePatient_CannotGetNewForms_AndAPatientWithFormsCannotBeDeleted()
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb);
+        Assert.True((await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).IsSuccess);
+        var patients = s.Ctx.CreatePatientService();
+
+        var deleted = await patients.DeleteAsync(s.Patient.Id, new("Thử xóa"), CancellationToken.None);
+        Assert.True((await patients.DeactivateAsync(s.Patient.Id, new("Hồ sơ trùng"), CancellationToken.None)).IsSuccess);
+        var single = await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None);
+        var batch = await s.Service.CreateBundleAsync(new(s.Patient.Id, [s.Ck01.Id, Guid.CreateVersion7()], null), CancellationToken.None);
+
+        Assert.Equal("patients.has_forms", deleted.Error?.Code);
+        Assert.Equal("patients.inactive", single.Error?.Code);
+        Assert.Equal("patients.inactive", batch.Error?.Code);
+        Assert.Single(s.Ctx.Store.ConsentForms);
+    }
+
     [Fact]
     public async Task Forms_OfOtherDepartments_AreInvisible()
     {
@@ -164,6 +184,99 @@ public sealed class ConsentFormServiceTests
         Assert.True(hospitalWide.IsSuccess);
         Assert.Equal(1, listAll.TotalCount);
         Assert.Contains(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.ConsentFormViewed && a.EntityId == form.Id.ToString());
+    }
+
+    // Quyết định 197: khung chép thông tin ở danh sách phiếu cùng phạm vi khoa như xem phiếu, nhật ký ghi hành động riêng.
+    [Fact]
+    public async Task OpeningAForm_ToCopyItsInformation_IsAuditedSeparately_AndKeepsTheDepartmentScope()
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).Value;
+        await s.Service.UpdateAsync(form.Id, new(CompleteCk01(), ConsentSignerKind.Patient, null), CancellationToken.None);
+        IEnumerable<AuditLog> Entries(string action) => s.Ctx.Store.AuditLogs.Where(a => a.Action == action && a.EntityId == form.Id.ToString());
+
+        var opened = await s.Service.GetForCopyAsync(form.Id, CancellationToken.None);
+
+        Assert.Equal(form.FormNo, opened.Value.FormNo);
+        Assert.Equal("036188000125", opened.Value.Patient.CitizenId);
+        Assert.Equal("GD4790000000125", opened.Value.Data["insuranceNumber"]!.GetValue<string>());
+        var entry = Assert.Single(Entries("ConsentForms.CopyOpened"));
+        Assert.Equal(s.Ctx.CurrentUser.UserId, entry.UserId);
+        // Chỉ ghi lần mở: không ghi nội dung phiếu, không ghi thêm một lần xem.
+        Assert.Null(entry.Details);
+        Assert.Empty(Entries(AuditActions.ConsentFormViewed));
+
+        s.LogIn(s.Noi);
+        var fromOtherDepartment = await s.Service.GetForCopyAsync(form.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorType.NotFound, fromOtherDepartment.Error!.Type);
+        Assert.Single(Entries("ConsentForms.CopyOpened"));
+    }
+
+    private static PatientDetails Profile(string fullName, string citizenId, string? patientCode) => new(
+        fullName, new DateOnly(1988, 4, 5), Gender.Female, citizenId, null, new DateOnly(2022, 6, 15),
+        "Số 9 Đường Thử Nghiệm", null, "0900000125", "Kinh", null, "Việt Nam", "GD4790000000125", patientCode);
+
+    /// <summary>
+    /// Phiếu đã trình ký: thông tin chép là thông tin trên phiếu (đã đóng băng), riêng mã người bệnh theo hồ sơ hiện nay. Ngày cấp CCCD
+    /// chỉ có khi số CCCD của hồ sơ vẫn là số trên phiếu.
+    /// </summary>
+    [Theory]
+    [InlineData("036188000125", true)]
+    [InlineData("036188000999", false)]
+    public async Task CopyInformation_OfASubmittedForm_KeepsWhatIsOnTheForm_WithTheCurrentPatientCode(string citizenIdNow, bool hasIssueDate)
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb, Permissions.PatientsRead);
+        s.Patient.Update(Profile("Phạm Thị Dung (giả lập)", "036188000125", null), s.Ctx.Clock.UtcNow);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).Value;
+        await s.Service.UpdateAsync(form.Id, new(CompleteCk01(), ConsentSignerKind.Patient, null), CancellationToken.None);
+        Assert.True((await s.Service.SubmitAsync(form.Id, CancellationToken.None)).IsSuccess);
+
+        s.Patient.Update(Profile("Phạm Thị Dung sửa sau (giả lập)", citizenIdNow, "BN000999"), s.Ctx.Clock.UtcNow);
+        var copy = (await s.Service.GetForCopyAsync(form.Id, CancellationToken.None)).Value;
+
+        Assert.Equal(ConsentFormStatus.PendingSignature, copy.Status);
+        Assert.Equal("Phạm Thị Dung (giả lập)", copy.Patient.FullName);
+        Assert.Equal("036188000125", copy.Patient.CitizenId);
+        Assert.Equal("BN000999", copy.Patient.PatientCode);
+        Assert.Equal(hasIssueDate ? new DateOnly(2022, 6, 15) : null, copy.CitizenIdIssueDate);
+    }
+
+    // Người xem được phiếu mà không xem được hồ sơ người bệnh (vai trò Quản lý mẫu phiếu) thì không có ngày cấp CCCD.
+    [Fact]
+    public async Task CopyInformation_LeavesOutTheCardIssueDate_ForThoseWhoCannotReadPatientProfiles()
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb, Permissions.PatientsRead);
+        s.Patient.Update(Profile("Phạm Thị Dung (giả lập)", "036188000125", null), s.Ctx.Clock.UtcNow);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).Value;
+        Assert.NotNull((await s.Service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.CitizenIdIssueDate);
+
+        s.LogInAs(s.Kkb, SystemRoles.TemplateManager);
+
+        Assert.Null((await s.Service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.CitizenIdIssueDate);
+    }
+
+    [Fact]
+    public async Task CopyInformation_LeavesOutAnswersThatTheFormNoLongerShows()
+    {
+        var s = Setup();
+        var template = s.AddHospitalTemplate("QT-KNGT-BM03");
+        s.LogInAs(s.Kkb, SystemRoles.Receptionist);
+        var form = (await s.Service.CreateAsync(new(s.Patient.Id, template.Id, null), CancellationToken.None)).Value;
+        var data = form.Data.DeepClone().AsObject();
+        data["nationality"] = "vietnam";
+        data["nationalityOther"] = "Quốc tịch giả lập";
+        await s.Service.UpdateAsync(form.Id, new(data, ConsentSignerKind.Patient, null), CancellationToken.None);
+
+        var copy = (await s.Service.GetForCopyAsync(form.Id, CancellationToken.None)).Value;
+
+        Assert.Equal("vietnam", copy.Data["nationality"]!.GetValue<string>());
+        Assert.False(copy.Data.ContainsKey("nationalityOther"));
+        // Trang sửa phiếu nháp thì vẫn giữ câu trả lời đang ẩn, để đổi lựa chọn lại là còn.
+        Assert.True((await s.Service.GetAsync(form.Id, CancellationToken.None)).Value.Data.ContainsKey("nationalityOther"));
     }
 
     // Quyết định 41: tài khoản thuộc nhiều khoa thấy phiếu của mọi khoa của mình, không thấy phiếu khoa khác.
@@ -188,6 +301,38 @@ public sealed class ConsentFormServiceTests
         Assert.True(noiDetail.IsSuccess);
         Assert.Equal(ErrorType.NotFound, kkbDetail.Error!.Type);
         Assert.Equal(0, filteredToKkb.TotalCount);
+    }
+
+    /// <summary>
+    /// Quyết định 130: PDF in số phiếu ở dòng "Ký chung một lần cho N phiếu: …" bằng gạch nối không ngắt dòng U+2011. Số phiếu chép
+    /// từ đó vào ô tìm kiếm (hay gõ bằng gạch ngang, dấu trừ, gạch toàn khổ) vẫn ra đúng phiếu đó.
+    /// </summary>
+    [Theory]
+    [InlineData("PDT-2026-000008")]
+    [InlineData("PDT\u20102026\u2010000008")]
+    [InlineData("PDT\u20112026\u2011000008")]
+    [InlineData("PDT\u20122026\u2012000008")]
+    [InlineData("PDT\u20132026\u2013000008")]
+    [InlineData("PDT\u20142026\u2014000008")]
+    [InlineData("PDT\u20152026\u2015000008")]
+    [InlineData("PDT\u22122026\u2212000008")]
+    [InlineData("PDT\uFE632026\uFE63000008")]
+    [InlineData("PDT\uFF0D2026\uFF0D000008")]
+    [InlineData(" PDT\u20112026\u2013000008 ")]
+    public async Task Search_FormNumberWithAnyKindOfDash_FindsThatForm(string keyword)
+    {
+        var s = Setup();
+        s.LogIn(s.Kkb);
+        var created = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            created.Add((await s.Service.CreateAsync(new(s.Patient.Id, s.Ck01.Id, null), CancellationToken.None)).Value.Id);
+        }
+
+        var found = await s.Service.SearchAsync(new ConsentFormQuery(Keyword: keyword), CancellationToken.None);
+
+        Assert.Equal("PDT-2026-000008", s.Ctx.Store.ConsentForms.Single(f => f.Id == created[^1]).FormNo);
+        Assert.Equal([created[^1]], found.Items.Select(i => i.Id));
     }
 
     [Fact]
@@ -252,6 +397,7 @@ public sealed class ConsentFormServiceTests
         Assert.Contains("representativeId", stranger.Error!.FieldErrors!.Keys);
         Assert.Equal("Phạm Văn Chồng (giả lập)", spouse.Value.Representative!.FullName);
         Assert.Equal(RepresentativeRelationship.Spouse, spouse.Value.Representative.Relationship);
+        Assert.Equal(spouse.Value.Representative, (await service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.Representative);
     }
 
     [Fact]
@@ -277,6 +423,7 @@ public sealed class ConsentFormServiceTests
 
         Assert.Equal(55, saved.Value.Scores["morseTotal"].Total);
         Assert.Equal("Nguy cơ cao", saved.Value.Scores["morseTotal"].LevelLabel);
+        Assert.Equal(55, (await service.GetForCopyAsync(form.Id, CancellationToken.None)).Value.Scores["morseTotal"].Total);
         Assert.Equal(["measuresHigh", "measuresMedium", "reassessAt"], saved.Value.Issues.Keys.Order());
     }
 

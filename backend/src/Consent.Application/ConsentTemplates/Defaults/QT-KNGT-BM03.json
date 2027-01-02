@@ -1,0 +1,1201 @@
+{
+  "title": "Phiếu đăng ký khám bệnh ngoại trú",
+  "hideDepartment": true,
+  "paperFormStyle": true,
+  "documentControl": {
+    "code": "QT-KNGT/BM03",
+    "issueNo": "08",
+    "effectiveDate": "",
+    "codeLabel": "Mã số",
+    "issueNoLabel": "Lần ban hành",
+    "effectiveDateLabel": "Ngày hiệu lực"
+  },
+  "patientTitle": "PHẦN I. ĐĂNG KÝ THÔNG TIN",
+  "numberedPatientLines": true,
+  "patientLines": [
+    [
+      {
+        "patient": "fullName",
+        "label": "Họ và Tên (*)"
+      }
+    ],
+    [
+      {
+        "patient": "gender",
+        "label": "Giới tính (*)",
+        "options": [
+          "Nam",
+          "Nữ"
+        ]
+      }
+    ],
+    [
+      {
+        "patient": "dateOfBirth",
+        "label": "Ngày sinh (*)"
+      }
+    ],
+    [
+      {
+        "field": "ethnicity",
+        "label": "Dân tộc (*)",
+        "options": [
+          "Kinh",
+          "Khác, ghi rõ"
+        ]
+      }
+    ],
+    [
+      {
+        "field": "nationality",
+        "label": "Quốc tịch (*)",
+        "other": "nationalityOther"
+      }
+    ],
+    [
+      {
+        "field": "religion",
+        "label": "Tôn giáo (*)",
+        "other": "religionOther"
+      }
+    ],
+    [
+      {
+        "field": "educationLevel",
+        "label": "Trình độ văn hóa (*)"
+      }
+    ],
+    [
+      {
+        "patient": "citizenId",
+        "label": "Số Căn cước/mã số định danh cá nhân/số hộ chiếu"
+      }
+    ],
+    [
+      {
+        "field": "healthInsuranceNumber",
+        "label": "Mã thẻ Bảo hiểm y tế"
+      }
+    ],
+    [
+      {
+        "field": "occupation",
+        "label": "Nghề nghiệp (*)"
+      }
+    ],
+    [
+      {
+        "field": "permanentAddress",
+        "label": "Địa chỉ thường trú (*)"
+      }
+    ],
+    [
+      {
+        "field": "currentAddress",
+        "label": "Chỗ ở hiện nay"
+      }
+    ],
+    [
+      {
+        "field": "contactPhone",
+        "label": "Số điện thoại liên lạc (*)"
+      }
+    ],
+    [
+      {
+        "field": "familyName",
+        "label": "Họ và Tên người nhà"
+      }
+    ],
+    [
+      {
+        "field": "familyRelationship",
+        "label": "Quan hệ với người bệnh"
+      }
+    ],
+    [
+      {
+        "field": "familyPhone",
+        "label": "Số điện thoại"
+      }
+    ],
+    [
+      {
+        "field": "familyIsEmergencyContact"
+      }
+    ],
+    [
+      {
+        "field": "emergencyName",
+        "label": "Họ và Tên người liên hệ khẩn cấp",
+        "indent": true
+      }
+    ],
+    [
+      {
+        "field": "emergencyRelationship",
+        "label": "Quan hệ với người bệnh",
+        "indent": true
+      }
+    ],
+    [
+      {
+        "field": "emergencyPhone",
+        "label": "Số điện thoại",
+        "indent": true
+      }
+    ]
+  ],
+  "sections": [
+    {
+      "blocks": [
+        {
+          "type": "text",
+          "key": "ethnicity",
+          "label": "Dân tộc",
+          "required": true,
+          "maxLength": 50,
+          "prefill": "patient.ethnicity",
+          "choices": [
+            "Kinh",
+            "Tày",
+            "Thái",
+            "Mường",
+            "Khơ Me",
+            "Hoa",
+            "Nùng",
+            "Mông",
+            "Dao",
+            "Gia Rai",
+            "Ê Đê",
+            "Ba Na",
+            "Sán Chay",
+            "Chăm",
+            "Cơ Ho",
+            "Xơ Đăng",
+            "Sán Dìu",
+            "Hrê",
+            "Ra Glai",
+            "Mnông",
+            "Thổ",
+            "Xtiêng",
+            "Khơ Mú",
+            "Bru Vân Kiều",
+            "Cơ Tu",
+            "Giáy",
+            "Tà Ôi",
+            "Mạ",
+            "Gié Triêng",
+            "Co",
+            "Chơ Ro",
+            "Xinh Mun",
+            "Hà Nhì",
+            "Chu Ru",
+            "Lào",
+            "La Chí",
+            "Kháng",
+            "Phù Lá",
+            "La Hủ",
+            "La Ha",
+            "Pà Thẻn",
+            "Lự",
+            "Ngái",
+            "Chứt",
+            "Lô Lô",
+            "Mảng",
+            "Cơ Lao",
+            "Bố Y",
+            "Cống",
+            "Si La",
+            "Pu Péo",
+            "Rơ Măm",
+            "Brâu",
+            "Ơ Đu",
+            "Người nước ngoài (Foreigner)"
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "nationality",
+          "label": "Quốc tịch",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "vietnam",
+              "label": "Việt Nam"
+            },
+            {
+              "value": "other",
+              "label": "Khác, ghi rõ"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "nationalityOther",
+          "label": "Quốc tịch khác, ghi rõ",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": {
+            "field": "nationality",
+            "in": [
+              "other"
+            ]
+          }
+        },
+        {
+          "type": "choice",
+          "key": "religion",
+          "label": "Tôn giáo",
+          "required": true,
+          "layout": "inline",
+          "options": [
+            {
+              "value": "buddhism",
+              "label": "Phật giáo"
+            },
+            {
+              "value": "none",
+              "label": "Không"
+            },
+            {
+              "value": "catholicism",
+              "label": "Thiên chúa giáo"
+            },
+            {
+              "value": "other",
+              "label": "Khác"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "religionOther",
+          "label": "Tôn giáo khác, ghi rõ",
+          "required": true,
+          "maxLength": 100,
+          "visibleWhen": {
+            "field": "religion",
+            "in": [
+              "other"
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "key": "educationLevel",
+          "label": "Trình độ văn hóa",
+          "required": true,
+          "maxLength": 100,
+          "defaultValue": "12/12"
+        },
+        {
+          "type": "text",
+          "key": "healthInsuranceNumber",
+          "label": "Mã thẻ Bảo hiểm y tế",
+          "maxLength": 20,
+          "prefill": "patient.healthInsuranceOrCitizenId",
+          "warnPattern": "^([A-Za-z0-9]{12}|[A-Za-z0-9]{15}|[A-Za-z0-9]{17})$",
+          "warnMessage": "Mã thẻ BHYT có đủ 17 ký tự. Vui lòng kiểm tra lại; vẫn lưu được."
+        },
+        {
+          "type": "text",
+          "key": "occupation",
+          "label": "Nghề nghiệp",
+          "required": true,
+          "maxLength": 100,
+          "prefill": "patient.occupation",
+          "searchList": true,
+          "choices": [
+            "Trẻ Dưới 6 Tuổi Đi Học",
+            "Sinh viên, học sinh",
+            "Hưu trí & >60t",
+            "Công nhân",
+            "Nông dân",
+            "Lực lượng vũ trang",
+            "Trí thức",
+            "Hành chính, sự nghiệp",
+            "Y tế",
+            "Dịch vụ",
+            "Việt kiều",
+            "Ngoại kiều",
+            "Công nhân viên chức",
+            "Giáo viên",
+            "Người già",
+            "Thân nhân sĩ quan",
+            "Hộ nghèo",
+            "Có công",
+            "Gia đình",
+            "Doanh nghiệp",
+            "Bảo vệ",
+            "Không",
+            "Nội trợ",
+            "Buôn bán",
+            "Công an",
+            "Hưu trí",
+            "Luật Sư",
+            "Nhân viên",
+            "Kế toán",
+            "Kiến trúc sư",
+            "Cơ khí",
+            "Đi Biển",
+            "Giảng Viên",
+            "Thợ Điện",
+            "Thợ Mộc",
+            "Thợ xây",
+            "Thợ May",
+            "Thợ cắt tóc",
+            "Lái xe",
+            "Xây dựng",
+            "Thợ nề",
+            "Kỹ Sư",
+            "KTV xét nghiệm",
+            "Bác Sĩ",
+            "Điều Dưỡng",
+            "Họa sĩ",
+            "Thợ sửa xe",
+            "Lao động phổ thông",
+            "Bộ đội",
+            "Vận động viên",
+            "Kỹ thuật viên",
+            "Trẻ em",
+            "Ngân hàng",
+            "Dược sĩ",
+            "Kỹ sư điện",
+            "Nhíp ảnh",
+            "Trang điểm",
+            "Điện tử",
+            "Quản lý",
+            "Kinh doanh",
+            "Hộ lý",
+            "Nữ Hộ Sinh",
+            "Quân đội",
+            "Trình dược viên",
+            "Huấn luyện viên",
+            "Khác",
+            "Báo chí",
+            "Bộ đội xuất ngũ",
+            "Ca sĩ",
+            "Công nghệ thông tin ( IT)",
+            "Cứu hộ",
+            "Y sĩ",
+            "Tu Sĩ",
+            "Tiếp viên hàng không",
+            "Thợ sơn",
+            "Thầy Tu",
+            "Thiết Kế Nội Thất",
+            "Thợ hàn",
+            "Thợ hồ",
+            "Marketing",
+            "Hướng dẫn viên du lịch",
+            "Đạp xích lô",
+            "Nhân viên văn phòng",
+            "PR - Truyền thông",
+            "Hành chánh",
+            "Kinh doanh tự do",
+            "Thu ngân",
+            "Nhân sự",
+            "Nhà hàng khách sạn",
+            "Chăm sóc khách hàng",
+            "Ngư dân",
+            "Nghề tự do",
+            "Thư ký y khoa",
+            "Thư ký & trợ lý",
+            "Làm vườn",
+            "Can Phạm",
+            "Chăn Nuôi",
+            "Công Nhân Viên",
+            "Già",
+            "Tài Xế",
+            "Trẻ dưới 15 tuổi không đi học"
+          ]
+        },
+        {
+          "type": "text",
+          "key": "permanentAddress",
+          "label": "Địa chỉ thường trú",
+          "required": true,
+          "maxLength": 300,
+          "prefill": "patient.permanentAddress"
+        },
+        {
+          "type": "text",
+          "key": "currentAddress",
+          "label": "Chỗ ở hiện nay",
+          "maxLength": 300,
+          "prefill": "patient.declaredCurrentAddress",
+          "printWhenEmpty": "permanentAddress"
+        },
+        {
+          "type": "text",
+          "key": "contactPhone",
+          "label": "Số điện thoại liên lạc",
+          "required": true,
+          "maxLength": 20,
+          "prefill": "patient.phoneNumber",
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        },
+        {
+          "type": "text",
+          "key": "familyName",
+          "label": "Họ và tên người nhà",
+          "maxLength": 200
+        },
+        {
+          "type": "text",
+          "key": "familyRelationship",
+          "label": "Quan hệ với người bệnh",
+          "maxLength": 50
+        },
+        {
+          "type": "text",
+          "key": "familyPhone",
+          "label": "Số điện thoại người nhà",
+          "maxLength": 20,
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        },
+        {
+          "type": "choice",
+          "key": "familyIsEmergencyContact",
+          "label": "Đây có phải là thông tin của người liên hệ khẩn cấp không?",
+          "layout": "inline",
+          "options": [
+            {
+              "value": "yes",
+              "label": "Có"
+            },
+            {
+              "value": "no",
+              "label": "Không, điền thêm thông tin dưới đây"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "emergencyName",
+          "label": "Họ và tên người liên hệ khẩn cấp",
+          "maxLength": 200,
+          "visibleWhen": {
+            "field": "familyIsEmergencyContact",
+            "in": [
+              "no"
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "key": "emergencyRelationship",
+          "label": "Quan hệ của người liên hệ khẩn cấp với người bệnh",
+          "maxLength": 50,
+          "visibleWhen": {
+            "field": "familyIsEmergencyContact",
+            "in": [
+              "no"
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "key": "emergencyPhone",
+          "label": "Số điện thoại người liên hệ khẩn cấp",
+          "maxLength": 20,
+          "visibleWhen": {
+            "field": "familyIsEmergencyContact",
+            "in": [
+              "no"
+            ]
+          },
+          "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+          "patternMessage": "Số điện thoại không hợp lệ."
+        }
+      ]
+    },
+    {
+      "title": "PHẦN II. TƯ VẤN",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "heading": true,
+          "text": "1. Lựa chọn hình thức khám bệnh",
+          "layout": "start"
+        },
+        {
+          "type": "choice",
+          "key": "examType",
+          "label": "Tôi xác nhận đã được tư vấn các loại hình khám chữa bệnh và chế độ thanh toán chi phí tại Bệnh viện Truyền máu Huyết học. Tôi đã hiểu rõ và lựa chọn khám chữa bệnh theo chế độ",
+          "required": true,
+          "options": [
+            {
+              "value": "insurance",
+              "label": "Khám Bảo hiểm y tế",
+              "mark": "(**)",
+              "note": "Người bệnh được thanh toán chi phí BHYT theo mức hưởng trên thẻ BHYT và mức chi trả của BHYT về thuốc, vật tư y tế, dịch vụ kỹ thuật… Người bệnh cần thanh toán phần cùng chi trả BHYT và các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT."
+            },
+            {
+              "value": "onDemandInsurance",
+              "label": "Khám theo yêu cầu (có sử dụng thẻ BHYT)",
+              "mark": "(***)",
+              "note": "Người bệnh vẫn được hưởng chế độ BHYT đầy đủ theo mức hưởng trên thẻ BHYT. Bên cạnh đó, người bệnh cần thanh toán phần cùng chi trả BHYT, các khoản chi phí ngoài phạm vi thanh toán của Quỹ BHYT và phần chênh lệch giữa giá dịch vụ theo yêu cầu và mức thanh toán của Quỹ BHYT."
+            },
+            {
+              "value": "onDemandNoInsurance",
+              "label": "Khám theo yêu cầu (không có thẻ BHYT)"
+            }
+          ],
+          "signerChoice": true
+        },
+        {
+          "type": "paragraph",
+          "text": "(*): Phần bắt buộc khai thông tin",
+          "layout": "note"
+        }
+      ]
+    },
+    {
+      "newPage": true,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "heading": true,
+          "text": "2. Cổng thông tin chính thức của bệnh viện",
+          "layout": "start"
+        },
+        {
+          "type": "paragraph",
+          "text": "Bệnh viện Truyền máu Huyết học hiện đang triển khai các cổng thông tin chính thức phục vụ Người bệnh/Thân nhân:"
+        },
+        {
+          "type": "list",
+          "items": [
+            "Đường dây nóng tiếp nhận thông tin",
+            "Kênh cung cấp thông tin và đăng ký khám chữa bệnh"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi đã được nhân viên y tế tư vấn trực tiếp về các cổng thông tin trên và đã nhận Tờ rơi hướng dẫn chi tiết để liên hệ khi cần thiết."
+        },
+        {
+          "type": "paragraph",
+          "text": "Tôi, người ký tên dưới đây, xin cam kết toàn bộ thông tin tôi cung cấp trong phiếu này là đúng sự thật, đồng thời xác nhận đã được tư vấn đầy đủ và tự nguyện lựa chọn hình thức khám chữa bệnh nêu trên."
+        }
+      ]
+    }
+  ],
+  "signatures": {
+    "patient": "Người khai (ký tên, ghi rõ họ tên)",
+    "representative": "Người khai (ký tên, ghi rõ họ tên)",
+    "patientHint": "Nếu không phải người bệnh, ghi rõ quan hệ với người bệnh",
+    "hospital": "Nhân viên tiếp nhận",
+    "hospitalHint": "(đã đối chiếu thông tin trên giấy tờ tùy thân)",
+    "decision": "none",
+    "hospitalFirst": true,
+    "plainTitles": true,
+    "paperHints": true,
+    "place": "Thành phố Hồ Chí Minh"
+  },
+  "english": {
+    "title": "Outpatient Medical Examination Registration Form",
+    "language": "en",
+    "hideDepartment": true,
+    "paperFormStyle": true,
+    "documentControl": {
+      "code": "QT-KNGT/BM03",
+      "issueNo": "08",
+      "effectiveDate": "",
+      "codeLabel": "Code",
+      "issueNoLabel": "Issue No.",
+      "effectiveDateLabel": "Effective date"
+    },
+    "patientTitle": "PART I. INFORMATION REGISTRATION",
+    "numberedPatientLines": true,
+    "patientLines": [
+      [
+        {
+          "patient": "fullName",
+          "label": "Full Name (*)"
+        }
+      ],
+      [
+        {
+          "patient": "gender",
+          "label": "Gender (*)",
+          "options": [
+            "Male",
+            "Female"
+          ]
+        }
+      ],
+      [
+        {
+          "patient": "dateOfBirth",
+          "label": "Date of Birth (*)"
+        }
+      ],
+      [
+        {
+          "field": "ethnicity",
+          "label": "Ethnicity (*)",
+          "options": [
+            "Kinh",
+            "Other, specify"
+          ]
+        }
+      ],
+      [
+        {
+          "field": "nationality",
+          "label": "Nationality (*)",
+          "other": "nationalityOther"
+        }
+      ],
+      [
+        {
+          "field": "religion",
+          "label": "Religion (*)",
+          "other": "religionOther"
+        }
+      ],
+      [
+        {
+          "field": "educationLevel",
+          "label": "Education Level (*)"
+        }
+      ],
+      [
+        {
+          "patient": "citizenId",
+          "label": "Citizen ID/Personal Identification Number/Passport Number"
+        }
+      ],
+      [
+        {
+          "field": "healthInsuranceNumber",
+          "label": "Health Insurance Card Number"
+        }
+      ],
+      [
+        {
+          "field": "occupation",
+          "label": "Occupation (*)"
+        }
+      ],
+      [
+        {
+          "field": "permanentAddress",
+          "label": "Permanent Address (*)"
+        }
+      ],
+      [
+        {
+          "field": "currentAddress",
+          "label": "Current Address"
+        }
+      ],
+      [
+        {
+          "field": "contactPhone",
+          "label": "Contact Phone number (*)"
+        }
+      ],
+      [
+        {
+          "field": "familyName",
+          "label": "Full Name of Family Member"
+        }
+      ],
+      [
+        {
+          "field": "familyRelationship",
+          "label": "Relationship to Patient"
+        }
+      ],
+      [
+        {
+          "field": "familyPhone",
+          "label": "Phone number"
+        }
+      ],
+      [
+        {
+          "field": "familyIsEmergencyContact"
+        }
+      ],
+      [
+        {
+          "field": "emergencyName",
+          "label": "Full Name of Emergency Contact",
+          "indent": true
+        }
+      ],
+      [
+        {
+          "field": "emergencyRelationship",
+          "label": "Relationship to Patient",
+          "indent": true
+        }
+      ],
+      [
+        {
+          "field": "emergencyPhone",
+          "label": "Phone number",
+          "indent": true
+        }
+      ]
+    ],
+    "sections": [
+      {
+        "blocks": [
+          {
+            "type": "text",
+            "key": "ethnicity",
+            "label": "Ethnicity",
+            "required": true,
+            "maxLength": 50,
+            "prefill": "patient.ethnicity",
+            "choices": [
+              "Kinh",
+              "Tày",
+              "Thái",
+              "Mường",
+              "Khơ Me",
+              "Hoa",
+              "Nùng",
+              "Mông",
+              "Dao",
+              "Gia Rai",
+              "Ê Đê",
+              "Ba Na",
+              "Sán Chay",
+              "Chăm",
+              "Cơ Ho",
+              "Xơ Đăng",
+              "Sán Dìu",
+              "Hrê",
+              "Ra Glai",
+              "Mnông",
+              "Thổ",
+              "Xtiêng",
+              "Khơ Mú",
+              "Bru Vân Kiều",
+              "Cơ Tu",
+              "Giáy",
+              "Tà Ôi",
+              "Mạ",
+              "Gié Triêng",
+              "Co",
+              "Chơ Ro",
+              "Xinh Mun",
+              "Hà Nhì",
+              "Chu Ru",
+              "Lào",
+              "La Chí",
+              "Kháng",
+              "Phù Lá",
+              "La Hủ",
+              "La Ha",
+              "Pà Thẻn",
+              "Lự",
+              "Ngái",
+              "Chứt",
+              "Lô Lô",
+              "Mảng",
+              "Cơ Lao",
+              "Bố Y",
+              "Cống",
+              "Si La",
+              "Pu Péo",
+              "Rơ Măm",
+              "Brâu",
+              "Ơ Đu",
+              "Người nước ngoài (Foreigner)"
+            ]
+          },
+          {
+            "type": "choice",
+            "key": "nationality",
+            "label": "Nationality",
+            "required": true,
+            "layout": "inline",
+            "options": [
+              {
+                "value": "vietnam",
+                "label": "Vietnam"
+              },
+              {
+                "value": "other",
+                "label": "Other, specify"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "key": "nationalityOther",
+            "label": "Other nationality, specify",
+            "required": true,
+            "maxLength": 100,
+            "visibleWhen": {
+              "field": "nationality",
+              "in": [
+                "other"
+              ]
+            }
+          },
+          {
+            "type": "choice",
+            "key": "religion",
+            "label": "Religion",
+            "required": true,
+            "layout": "inline",
+            "options": [
+              {
+                "value": "buddhism",
+                "label": "Buddhism"
+              },
+              {
+                "value": "none",
+                "label": "None"
+              },
+              {
+                "value": "catholicism",
+                "label": "Catholicism"
+              },
+              {
+                "value": "other",
+                "label": "Other"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "key": "religionOther",
+            "label": "Other religion, specify",
+            "required": true,
+            "maxLength": 100,
+            "visibleWhen": {
+              "field": "religion",
+              "in": [
+                "other"
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "key": "educationLevel",
+            "label": "Education level",
+            "required": true,
+            "maxLength": 100,
+            "defaultValue": "12/12"
+          },
+          {
+            "type": "text",
+            "key": "healthInsuranceNumber",
+            "label": "Health insurance card number",
+            "maxLength": 20,
+            "prefill": "patient.healthInsuranceOrCitizenId",
+            "warnPattern": "^([A-Za-z0-9]{12}|[A-Za-z0-9]{15}|[A-Za-z0-9]{17})$",
+            "warnMessage": "A health insurance card number has 17 characters. Please check it; you can still save."
+          },
+          {
+            "type": "text",
+            "key": "occupation",
+            "label": "Occupation",
+            "required": true,
+            "maxLength": 100,
+            "prefill": "patient.occupation",
+            "searchList": true,
+            "choices": [
+              "Trẻ Dưới 6 Tuổi Đi Học",
+              "Sinh viên, học sinh",
+              "Hưu trí & >60t",
+              "Công nhân",
+              "Nông dân",
+              "Lực lượng vũ trang",
+              "Trí thức",
+              "Hành chính, sự nghiệp",
+              "Y tế",
+              "Dịch vụ",
+              "Việt kiều",
+              "Ngoại kiều",
+              "Công nhân viên chức",
+              "Giáo viên",
+              "Người già",
+              "Thân nhân sĩ quan",
+              "Hộ nghèo",
+              "Có công",
+              "Gia đình",
+              "Doanh nghiệp",
+              "Bảo vệ",
+              "Không",
+              "Nội trợ",
+              "Buôn bán",
+              "Công an",
+              "Hưu trí",
+              "Luật Sư",
+              "Nhân viên",
+              "Kế toán",
+              "Kiến trúc sư",
+              "Cơ khí",
+              "Đi Biển",
+              "Giảng Viên",
+              "Thợ Điện",
+              "Thợ Mộc",
+              "Thợ xây",
+              "Thợ May",
+              "Thợ cắt tóc",
+              "Lái xe",
+              "Xây dựng",
+              "Thợ nề",
+              "Kỹ Sư",
+              "KTV xét nghiệm",
+              "Bác Sĩ",
+              "Điều Dưỡng",
+              "Họa sĩ",
+              "Thợ sửa xe",
+              "Lao động phổ thông",
+              "Bộ đội",
+              "Vận động viên",
+              "Kỹ thuật viên",
+              "Trẻ em",
+              "Ngân hàng",
+              "Dược sĩ",
+              "Kỹ sư điện",
+              "Nhíp ảnh",
+              "Trang điểm",
+              "Điện tử",
+              "Quản lý",
+              "Kinh doanh",
+              "Hộ lý",
+              "Nữ Hộ Sinh",
+              "Quân đội",
+              "Trình dược viên",
+              "Huấn luyện viên",
+              "Khác",
+              "Báo chí",
+              "Bộ đội xuất ngũ",
+              "Ca sĩ",
+              "Công nghệ thông tin ( IT)",
+              "Cứu hộ",
+              "Y sĩ",
+              "Tu Sĩ",
+              "Tiếp viên hàng không",
+              "Thợ sơn",
+              "Thầy Tu",
+              "Thiết Kế Nội Thất",
+              "Thợ hàn",
+              "Thợ hồ",
+              "Marketing",
+              "Hướng dẫn viên du lịch",
+              "Đạp xích lô",
+              "Nhân viên văn phòng",
+              "PR - Truyền thông",
+              "Hành chánh",
+              "Kinh doanh tự do",
+              "Thu ngân",
+              "Nhân sự",
+              "Nhà hàng khách sạn",
+              "Chăm sóc khách hàng",
+              "Ngư dân",
+              "Nghề tự do",
+              "Thư ký y khoa",
+              "Thư ký & trợ lý",
+              "Làm vườn",
+              "Can Phạm",
+              "Chăn Nuôi",
+              "Công Nhân Viên",
+              "Già",
+              "Tài Xế",
+              "Trẻ dưới 15 tuổi không đi học"
+            ]
+          },
+          {
+            "type": "text",
+            "key": "permanentAddress",
+            "label": "Permanent address",
+            "required": true,
+            "maxLength": 300,
+            "prefill": "patient.permanentAddress"
+          },
+          {
+            "type": "text",
+            "key": "currentAddress",
+            "label": "Current address",
+            "maxLength": 300,
+            "prefill": "patient.declaredCurrentAddress",
+            "printWhenEmpty": "permanentAddress"
+          },
+          {
+            "type": "text",
+            "key": "contactPhone",
+            "label": "Contact phone number",
+            "required": true,
+            "maxLength": 20,
+            "prefill": "patient.phoneNumber",
+            "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+            "patternMessage": "Invalid phone number."
+          },
+          {
+            "type": "text",
+            "key": "familyName",
+            "label": "Full name of family member",
+            "maxLength": 200
+          },
+          {
+            "type": "text",
+            "key": "familyRelationship",
+            "label": "Relationship to patient",
+            "maxLength": 50
+          },
+          {
+            "type": "text",
+            "key": "familyPhone",
+            "label": "Family member's phone number",
+            "maxLength": 20,
+            "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+            "patternMessage": "Invalid phone number."
+          },
+          {
+            "type": "choice",
+            "key": "familyIsEmergencyContact",
+            "label": "Is this the emergency contact information?",
+            "layout": "inline",
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No, please provide additional information below"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "key": "emergencyName",
+            "label": "Full name of emergency contact",
+            "maxLength": 200,
+            "visibleWhen": {
+              "field": "familyIsEmergencyContact",
+              "in": [
+                "no"
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "key": "emergencyRelationship",
+            "label": "Emergency contact's relationship to patient",
+            "maxLength": 50,
+            "visibleWhen": {
+              "field": "familyIsEmergencyContact",
+              "in": [
+                "no"
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "key": "emergencyPhone",
+            "label": "Emergency contact's phone number",
+            "maxLength": 20,
+            "visibleWhen": {
+              "field": "familyIsEmergencyContact",
+              "in": [
+                "no"
+              ]
+            },
+            "pattern": "^\\+?[0-9][0-9 .-]{7,18}$",
+            "patternMessage": "Invalid phone number."
+          }
+        ]
+      },
+      {
+        "title": "PART II. COUNSELING",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "heading": true,
+            "text": "1. Selection of Examination Type",
+            "layout": "start"
+          },
+          {
+            "type": "choice",
+            "key": "examType",
+            "label": "I hereby confirm that I have been consulted on the types of medical examination and treatment services, as well as the payment policies at the Blood Transfusion Hematology Hospital (BTH). I have clearly understood the information and choose to receive medical care under the following scheme",
+            "required": true,
+            "options": [
+              {
+                "value": "insurance",
+                "label": "Health Insurance examination",
+                "mark": "(**)",
+                "note": "The Health Insurance Fund pays the patient's costs according to the benefit level on the Health Insurance card and its payment rates for medicines, medical supplies, technical services… The patient pays the Health Insurance co-payment and the costs outside the payment scope of the Health Insurance Fund."
+              },
+              {
+                "value": "onDemandInsurance",
+                "label": "On-demand examination (with Health Insurance card)",
+                "mark": "(***)",
+                "note": "The patient still receives full Health Insurance benefits according to the benefit level on the Health Insurance card. In addition, the patient pays the Health Insurance co-payment, the costs outside the payment scope of the Health Insurance Fund, and the difference between the on-demand service price and the amount paid by the Health Insurance Fund."
+              },
+              {
+                "value": "onDemandNoInsurance",
+                "label": "On-demand examination (without Health Insurance card)"
+              }
+            ],
+            "signerChoice": true
+          },
+          {
+            "type": "paragraph",
+            "text": "(*): Required field",
+            "layout": "note"
+          }
+        ]
+      },
+      {
+        "newPage": true,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "heading": true,
+            "text": "2. Counseling on official hospital information channels",
+            "layout": "start"
+          },
+          {
+            "type": "paragraph",
+            "text": "The Blood Transfusion Hematology Hospital (BTH) currently operates the following official information portals for patients and their relatives:"
+          },
+          {
+            "type": "list",
+            "items": [
+              "Hotline for receiving information/feedback",
+              "Information and medical appointment registration channel"
+            ]
+          },
+          {
+            "type": "paragraph",
+            "text": "I have been directly consulted by healthcare staff regarding the above portals and have received the detailed instruction leaflet for reference when needed."
+          },
+          {
+            "type": "paragraph",
+            "text": "I, the undersigned, hereby certify that all information provided by me in this form is true and accurate, and I confirm that I have been fully consulted and have voluntarily chosen the aforementioned medical examination and treatment option."
+          }
+        ]
+      }
+    ],
+    "signatures": {
+      "patient": "Declarant (signature, full name)",
+      "representative": "Declarant (signature, full name)",
+      "patientHint": "If not the patient, state relationship to the patient",
+      "hospital": "Receiving Staff",
+      "hospitalHint": "(verified against identification documents)",
+      "decision": "none",
+      "hospitalFirst": true,
+      "plainTitles": true,
+      "paperHints": true,
+      "place": "Ho Chi Minh City"
+    }
+  }
+}

@@ -35,6 +35,61 @@ internal static class TestPng
 
     public static byte[] Blank(int width = 600, int height = 200) => Rgba(width, height, (_, _) => false);
 
+    /// <summary>Ảnh xám 8 bit (kiểu màu 0, như máy đọc vân tay trả về); <paramref name="shade"/> cho độ sáng từng điểm.</summary>
+    public static byte[] Gray(int width, int height, Func<int, int, byte> shade, byte interlace = 0, bool corruptCrc = false)
+    {
+        var raw = new byte[height * (width + 1)];
+        var i = 0;
+        for (var y = 0; y < height; y++)
+        {
+            raw[i++] = 0;
+            for (var x = 0; x < width; x++)
+            {
+                raw[i++] = shade(x, y);
+            }
+        }
+
+        return Build(width, height, bitDepth: 8, colorType: 0, raw, corruptCrc, interlace);
+    }
+
+    /// <summary>
+    /// Ảnh điểm chỉ tổng hợp (giả lập, không phải vân tay thật): các đường vân cong đồng tâm trong hình bầu dục trên nền
+    /// trắng, như ảnh xám máy đọc 500 dpi trả về (mặc định 300 × 400).
+    /// </summary>
+    public static byte[] Fingerprint(int width = 300, int height = 400) => Gray(width, height, (x, y) => FingerprintShade(x, y, width, height));
+
+    /// <summary>Độ sáng một điểm của ảnh điểm chỉ tổng hợp: vân tối, rãnh sáng, ngoài vùng ngón tay trắng.</summary>
+    public static byte FingerprintShade(int x, int y, int width, int height)
+    {
+        var dx = (x - (width / 2.0)) / (width * 0.42);
+        var dy = (y - (height / 2.0)) / (height * 0.45);
+        var r = Math.Sqrt((dx * dx) + (dy * dy));
+        if (r > 1)
+        {
+            return 255;
+        }
+
+        var ridge = Math.Sin((r * 2 * Math.PI * 14) + (0.6 * Math.Sin(Math.Atan2(dy, dx) * 3)));
+        return ridge > 0.2 ? (byte)45 : (byte)225;
+    }
+
+    /// <summary>Đọc điểm ảnh xám của PNG do máy chủ tạo (mọi dòng không dùng bộ lọc).</summary>
+    public static byte[] ReadGray(byte[] png, int width, int height) => ReadPixels(png, width, height, bytesPerPixel: 1);
+
+    /// <summary>Tên các chunk của file PNG theo thứ tự.</summary>
+    public static IReadOnlyList<string> Chunks(byte[] png)
+    {
+        var chunks = new List<string>();
+        for (var offset = 8; offset + 8 <= png.Length;)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset));
+            chunks.Add(Encoding.ASCII.GetString(png, offset + 4, 4));
+            offset += 12 + length;
+        }
+
+        return chunks;
+    }
+
     /// <summary>Ghép file PNG từ dữ liệu thô (đã thêm byte bộ lọc mỗi dòng).</summary>
     public static byte[] Build(
         int width, int height, byte bitDepth, byte colorType, byte[] raw, bool corruptCrc = false, byte interlace = 0, byte[]? palette = null)
@@ -67,7 +122,9 @@ internal static class TestPng
     }
 
     /// <summary>Đọc điểm ảnh RGB của PNG do máy chủ tạo (mọi dòng không dùng bộ lọc).</summary>
-    public static byte[] ReadRgb(byte[] png, int width, int height)
+    public static byte[] ReadRgb(byte[] png, int width, int height) => ReadPixels(png, width, height, bytesPerPixel: 3);
+
+    private static byte[] ReadPixels(byte[] png, int width, int height, int bytesPerPixel)
     {
         using var idat = new MemoryStream();
         for (var offset = 8; offset + 8 <= png.Length;)
@@ -82,7 +139,7 @@ internal static class TestPng
         }
 
         idat.Position = 0;
-        var stride = width * 3;
+        var stride = width * bytesPerPixel;
         var raw = new byte[height * (stride + 1)];
         using (var zlib = new ZLibStream(idat, CompressionMode.Decompress))
         {

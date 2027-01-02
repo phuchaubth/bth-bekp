@@ -228,8 +228,9 @@ namespace Consent.Persistence.Migrations
                 unique: true);
 
             // Nhật ký audit chỉ được ghi thêm: chặn UPDATE/DELETE ngay ở cơ sở dữ liệu
-            // (lớp bảo vệ thứ hai, bên cạnh kiểm tra trong ConsentDbContext).
-            migrationBuilder.Sql(
+            // (lớp bảo vệ thứ hai, bên cạnh kiểm tra trong ConsentDbContext). CREATE TRIGGER phải đứng đầu lô lệnh: bọc EXEC để script
+            // SQL idempotent của gói cài chạy được (MigrationSql).
+            migrationBuilder.Sql(MigrationSql.Exec(
                 """
                 CREATE TRIGGER [dbo].[TR_AuditLogs_AppendOnly]
                 ON [dbo].[AuditLogs]
@@ -239,7 +240,7 @@ namespace Consent.Persistence.Migrations
                     SET NOCOUNT ON;
                     THROW 51000, N'AuditLogs chỉ được ghi thêm (append-only): không được sửa hoặc xóa.', 1;
                 END
-                """);
+                """));
         }
 
         /// <inheritdoc />

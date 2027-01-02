@@ -4,12 +4,20 @@ import { signatureFrameImageUrl, type SignatureFrame } from '../../api/branding'
 /** Mực xanh dương như bút bi, trùng màu in trên PDF (SignatureImage.InkColor ở máy chủ). */
 export const SIGNATURE_INK = '#1d4ed8'
 
+/** Tỉ lệ (rộng : cao) của khung ký mà độ dày nét lấy làm chuẩn. */
+const STROKE_BOX_RATIO = 5 / 2
+
 /**
  * Độ dày nét (điểm ảnh CSS): tối thiểu 5 (gấp đôi nét cũ 2,5), to dần theo bề rộng khung (1/120) để chữ ký cân đối với khung
- * trên mọi màn hình, từ điện thoại tới kiosk 32 inch; khi in, nét có độ đậm như nhau dù ký trên máy nào.
+ * trên mọi màn hình, từ điện thoại tới kiosk 32 inch; khi in, nét có độ đậm như nhau dù ký trên máy nào. Khung ký không có ảnh
+ * khung của bệnh viện thì truyền cả `frameHeight`: bề rộng tính là bề rộng của khung 5:2 lớn nhất nằm trong khung ký, nên khung
+ * ngang hơn 5:2 (khung 3:1 trên máy tính; khung bị giới hạn chiều cao ở kiosk màn hình ngang có điểm chỉ và trong hộp ký của nhân
+ * viên) có nét như khung 5:2 cùng chiều cao, không đậm hơn chỉ vì khung rộng. Khung có ảnh luôn giữ tỉ lệ ảnh nên tính theo bề
+ * rộng.
  */
-export function strokeWidth(frameWidth: number): number {
-  return Math.max(5, frameWidth / 120)
+export function strokeWidth(frameWidth: number, frameHeight?: number): number {
+  const width = frameHeight === undefined ? frameWidth : Math.min(frameWidth, frameHeight * STROKE_BOX_RATIO)
+  return Math.max(5, width / 120)
 }
 
 /** Khung không cao quá nửa màn hình, để còn chỗ cho nút bấm và nội dung khác trong hộp ký. */

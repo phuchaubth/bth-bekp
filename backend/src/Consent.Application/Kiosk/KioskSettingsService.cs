@@ -18,8 +18,9 @@ public sealed class KioskSettingsService(
 {
     public async Task<KioskSettingsDto> GetAsync(CancellationToken cancellationToken)
     {
-        var setting = (await settings.GetAllAsync(cancellationToken).ConfigureAwait(false))
-            .FirstOrDefault(s => s.Key == SettingKeys.KioskTemplateCodes);
+        var stored = await settings.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var setting = stored.FirstOrDefault(s => s.Key == SettingKeys.KioskTemplateCodes);
+        var photo = stored.FirstOrDefault(s => s.Key == SettingKeys.KioskPhotoAfterSeconds);
         var codes = KioskTemplates.ParseCodes(setting?.Value);
         var all = await templates.ListAsync(includeInactive: true, cancellationToken).ConfigureAwait(false);
         List<KioskTemplateSettingDto> items =
@@ -28,7 +29,8 @@ public sealed class KioskSettingsService(
                 .OfType<ConsentTemplate>()
                 .Select(t => new KioskTemplateSettingDto(t.Id, t.Code, t.Name, KioskTemplates.Problems(t))),
         ];
-        return new KioskSettingsDto(items, setting?.UpdatedAtUtc);
+        DateTimeOffset?[] times = [setting?.UpdatedAtUtc, photo?.UpdatedAtUtc];
+        return new KioskSettingsDto(items, times.Max(), KioskTemplates.ParsePhotoAfterSeconds(photo?.Value));
     }
 
     public async Task<Result<KioskSettingsDto>> UpdateAsync(UpdateKioskSettingsRequest request, CancellationToken cancellationToken)
@@ -38,6 +40,12 @@ public sealed class KioskSettingsService(
         if (ids.Count > KioskTemplates.MaxTemplates)
         {
             return Error.ValidationField("templateIds", $"Chọn tối đa {KioskTemplates.MaxTemplates} mẫu cho kiosk.");
+        }
+
+        if (request.PhotoAfterSeconds is < 0 or > KioskTemplates.MaxPhotoAfterSeconds)
+        {
+            return Error.ValidationField(
+                "photoAfterSeconds", $"Số giây hiện nút chụp ảnh mã QR từ 0 đến {KioskTemplates.MaxPhotoAfterSeconds}.");
         }
 
         if (ids.Distinct().Count() != ids.Count)
@@ -81,6 +89,21 @@ public sealed class KioskSettingsService(
             else
             {
                 existing.Update(value, clock.UtcNow);
+            }
+        }
+
+        if (request.PhotoAfterSeconds is { } seconds)
+        {
+            var photo = (await settings.GetAllAsync(cancellationToken).ConfigureAwait(false))
+                .FirstOrDefault(s => s.Key == SettingKeys.KioskPhotoAfterSeconds);
+            var text = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (photo is null)
+            {
+                settings.Add(SystemSetting.Create(SettingKeys.KioskPhotoAfterSeconds, text, clock.UtcNow));
+            }
+            else if (photo.Value != text)
+            {
+                photo.Update(text, clock.UtcNow);
             }
         }
 

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Consent.Application.Abstractions;
 using Consent.Application.Common;
 using Consent.Application.ConsentTemplates;
+using Consent.Application.Patients;
 using Consent.Application.Settings;
 using Consent.Domain.Auditing;
 using Consent.Domain.Authorization;
@@ -52,11 +53,41 @@ public sealed class ConsentFormService(
 
     private static readonly Error BundleNotFound = Error.NotFound("consent_forms.bundle_not_found", "Không tìm thấy bộ phiếu.");
 
+    /// <summary>
+    /// Gạch nối, gạch ngang và dấu trừ khác dấu "-" (U+2010–U+2015, U+2212, U+FE63, U+FF0D). PDF in số phiếu ở dòng "Ký chung một
+    /// lần cho N phiếu: …", "Điểm chỉ chung một lần cho …" bằng gạch nối không ngắt dòng U+2011 (quyết định 130): số phiếu chép từ
+    /// đó, hay gõ bằng phần mềm tự đổi "-" thành gạch ngang, vẫn phải tìm ra phiếu.
+    /// </summary>
+    private const string OtherDashes = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE63\uFF0D";
+
     private bool ScopeAll => currentUser.HasPermission(Permissions.ScopeAllDepartments);
 
     /// <summary>Thời điểm 00:00 (giờ Việt Nam) của ngày <paramref name="date"/>; dùng cho bộ lọc theo ngày.</summary>
     public static DateTimeOffset? StartOfDayUtc(DateOnly? date) =>
         date is { } value ? new DateTimeOffset(value.ToDateTime(TimeOnly.MinValue), VietnamOffset) : null;
+
+    /// <summary>
+    /// Từ khóa tìm phiếu: bỏ khoảng trắng hai đầu, mỗi dấu trong <see cref="OtherDashes"/> đọc như "-" (số phiếu luôn viết bằng "-");
+    /// không đổi gì khác. Từ khóa rỗng là không lọc.
+    /// </summary>
+    private static string? SearchKeyword(string? keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return null;
+        }
+
+        var chars = keyword.Trim().ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (OtherDashes.Contains(chars[i], StringComparison.Ordinal))
+            {
+                chars[i] = '-';
+            }
+        }
+
+        return new string(chars);
+    }
 
     public Task<PagedResult<ConsentFormListItemDto>> SearchAsync(ConsentFormQuery query, CancellationToken cancellationToken)
     {
@@ -69,14 +100,31 @@ public sealed class ConsentFormService(
             query.DepartmentId,
             StartOfDayUtc(query.From),
             StartOfDayUtc(query.To?.AddDays(1)),
-            string.IsNullOrWhiteSpace(query.Keyword) ? null : query.Keyword.Trim(),
+            SearchKeyword(query.Keyword),
             page,
             pageSize,
             ScopeAll,
             currentUser.DepartmentIds,
-            currentUser.UserId);
+            currentUser.UserId,
+            query.Stage,
+            query.Inpatient);
         return forms.SearchAsync(search, cancellationToken);
     }
+
+    /// <summary>
+    /// Người dùng có dùng giấy cam kết nhập viện nội trú không (quyết định 202), để giao diện hiện menu Nội trú: có quyền xem phiếu, và mẫu
+    /// đã từng phát hành cho khoa của người dùng (hoặc mẫu toàn viện, hoặc người dùng xem được mọi khoa; mẫu đã ngừng dùng vẫn tính), hoặc
+    /// trong phạm vi xem đã có giấy này: người khoa khác lập cho Khoa Cấp cứu, hay mẫu chuyển sang khoa khác sau khi lập. Danh sách phiếu
+    /// ngoại trú không có giấy này nên không có menu thì không tìm lại được.
+    /// </summary>
+    public async Task<bool> UsesInpatientFormsAsync(CancellationToken cancellationToken) =>
+        currentUser.HasPermission(Permissions.ConsentsRead)
+        && (await templates.HasEverBeenPublishedAsync(
+                DefaultConsentTemplates.InpatientAdmissionCode, ScopeAll ? null : currentUser.DepartmentIds, cancellationToken).ConfigureAwait(false)
+            || await forms.CountAsync(
+                new ConsentFormSearch(
+                    null, null, null, null, null, null, null, 1, 1, ScopeAll, currentUser.DepartmentIds, currentUser.UserId, Inpatient: true),
+                cancellationToken).ConfigureAwait(false) > 0);
 
     /// <summary>Xem phiếu (có thông tin cá nhân của người bệnh) — mỗi lần xem được ghi nhật ký.</summary>
     public async Task<Result<ConsentFormDetailDto>> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -91,6 +139,45 @@ public sealed class ConsentFormService(
         AddAudit(AuditActions.ConsentFormViewed, form.Id);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return detail;
+    }
+
+    /// <summary>
+    /// Thông tin của phiếu cho khung chép ở danh sách phiếu (quyết định 197): cùng phạm vi khoa như xem phiếu, chỉ các trường đang hiển thị
+    /// (như bản in). Mỗi lần mở khung được ghi nhật ký bằng hành động riêng.
+    /// </summary>
+    public async Task<Result<ConsentFormCopyDto>> GetForCopyAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var form = await LoadInScopeAsync(id, cancellationToken).ConfigureAwait(false);
+        if (form is null)
+        {
+            return NotFound;
+        }
+
+        var (template, version) = await LoadTemplateAsync(form, cancellationToken).ConfigureAwait(false);
+        var definition = ConsentTemplateService.ReadDefinition(version);
+        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson));
+        var (patient, representative) = await ResolvePeopleAsync(form, cancellationToken).ConfigureAwait(false);
+        var profile = await patients.GetByIdAsync(form.PatientId, cancellationToken).ConfigureAwait(false);
+
+        AddAudit(AuditActions.ConsentFormCopyOpened, form.Id);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ConsentFormCopyDto(
+            form.Id,
+            form.FormNo,
+            form.Status,
+            template.Name,
+            definition,
+            evaluation.Data,
+            evaluation.Scores,
+            patient with { PatientCode = profile?.PatientCode ?? patient.PatientCode },
+            representative,
+            // Ngày cấp CCCD chỉ có trong hồ sơ (phiếu không in) nên theo quyền xem hồ sơ người bệnh. Hồ sơ đã đổi số CCCD sau khi trình ký thì
+            // ngày cấp là của thẻ khác.
+            currentUser.HasPermission(Permissions.PatientsRead)
+                && profile is not null
+                && string.Equals(profile.CitizenId, patient.CitizenId, StringComparison.Ordinal)
+                    ? profile.CitizenIdIssueDate
+                    : null);
     }
 
     public async Task<Result<ConsentFormDetailDto>> CreateAsync(CreateConsentFormRequest request, CancellationToken cancellationToken)
@@ -119,6 +206,11 @@ public sealed class ConsentFormService(
         if (patient is null)
         {
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
+        }
+
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
         }
 
         var template = await templates.GetByIdAsync(request.TemplateId, cancellationToken).ConfigureAwait(false);
@@ -161,6 +253,7 @@ public sealed class ConsentFormService(
             }
         }
 
+        FillDefaults(definition, data);
         var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
         var form = ConsentForm.Create(
             formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(),
@@ -209,6 +302,11 @@ public sealed class ConsentFormService(
             return Error.ValidationField("patientId", "Không tìm thấy người bệnh.");
         }
 
+        if (!patient.IsActive)
+        {
+            return PatientService.Inactive;
+        }
+
         var prepared = new List<(ConsentTemplate Template, ConsentTemplateVersion Version, TemplateDefinition Definition)>();
         foreach (var templateId in templateIds)
         {
@@ -238,6 +336,7 @@ public sealed class ConsentFormService(
                 data = FormInheritanceService.Merge(inherited.Data, data);
             }
 
+            FillDefaults(definition, data);
             var formNo = await numbers.NextAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
             var form = ConsentForm.Create(
                 formNo, patient.Id, template.Id, version.Id, department.Id, data.ToJsonString(), userId, clock.UtcNow,
@@ -287,7 +386,8 @@ public sealed class ConsentFormService(
                 form.PatientSignature is not null,
                 definition.Signatures?.RequiresDecision ?? true,
                 nextStepLabel,
-                BuildActions(form, template, steps, hasReplacement)));
+                BuildActions(form, template, steps, hasReplacement),
+                form.PatientSignature?.Method));
         }
 
         var (patient, _) = await ResolvePeopleAsync(bundle[0], cancellationToken).ConfigureAwait(false);
@@ -388,7 +488,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true);
+        var evaluation = FormDataEvaluator.Evaluate(definition, request.Data, keepHidden: true, signerChoicesPending: true);
         form.UpdateDraft(evaluation.Data.ToJsonString(), request.SignerKind, request.RepresentativeId, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BuildDetailAsync(form, cancellationToken).ConfigureAwait(false);
@@ -409,7 +509,7 @@ public sealed class ConsentFormService(
         }
 
         var definition = await LoadDefinitionAsync(form, cancellationToken).ConfigureAwait(false);
-        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson));
+        var evaluation = FormDataEvaluator.Evaluate(definition, FormDataEvaluator.ParseData(form.DataJson), signerChoicesPending: true);
         if (!evaluation.IsValid)
         {
             return Error.Validation("consent_forms.incomplete", "Phiếu chưa đủ thông tin để trình ký.", evaluation.Errors);
@@ -530,11 +630,12 @@ public sealed class ConsentFormService(
             ? new ConsentPdfSignature(image, signature.SignedAtUtc.ToOffset(VietnamOffset), signature.Statement)
             {
                 SignedTogether = await SignedTogetherAsync(form, signature, cancellationToken).ConfigureAwait(false),
+                Finger = signature.Method == ConsentSignatureMethod.Fingerprint ? signature.Finger : null,
             }
             : null;
         var steps = definition.Signatures?.Steps is { Count: > 0 } stepDefinitions
             ? stepDefinitions.Select(step => form.StepSignatures.FirstOrDefault(s => s.StepKey == step.Key) is { } done
-                ? new ConsentPdfConfirmation(done.SignerName, done.SignerTitle, done.SignedAtUtc.ToOffset(VietnamOffset), done.ImagePng)
+                ? new ConsentPdfConfirmation(done.SignerName, done.SignerTitle, done.RecordedAtUtc.ToOffset(VietnamOffset), done.ImagePng)
                 : null).ToList()
             : null;
 
@@ -566,7 +667,8 @@ public sealed class ConsentFormService(
 
     /// <summary>
     /// Phiếu trong bộ được người bệnh ký chung một lần (cùng thời điểm ký): in trên PDF để thấy rõ chữ ký này dùng cho những
-    /// phiếu nào, ví dụ "Ký chung một lần cho 4 phiếu: PDT-2026-000101, …". Phiếu ký riêng: không in.
+    /// phiếu nào, ví dụ "Ký chung một lần cho 4 phiếu: PDT-2026-000101, …" ("Điểm chỉ chung một lần cho …" khi người bệnh
+    /// điểm chỉ, quyết định 130). Phiếu ký riêng: không in.
     /// </summary>
     private async Task<string?> SignedTogetherAsync(ConsentForm form, ConsentSignature signature, CancellationToken cancellationToken)
     {
@@ -579,7 +681,13 @@ public sealed class ConsentFormService(
             .Where(f => f.PatientSignature?.SignedAtUtc == signature.SignedAtUtc)
             .Select(f => f.FormNo)
             .ToList();
-        return together.Count > 1 ? $"Ký chung một lần cho {together.Count} phiếu: {string.Join(", ", together)}" : null;
+        if (together.Count <= 1)
+        {
+            return null;
+        }
+
+        var verb = signature.Method == ConsentSignatureMethod.Fingerprint ? "Điểm chỉ" : "Ký";
+        return $"{verb} chung một lần cho {together.Count} phiếu: {string.Join(", ", together)}";
     }
 
     internal static string Sha256(byte[] content) =>
@@ -729,7 +837,7 @@ public sealed class ConsentFormService(
             : null;
 
     private static ConsentSignatureDto ToSignatureDto(ConsentSignature s) =>
-        new(s.Role, s.Method, s.SignerName, s.SignerTitle, s.SignedAtUtc, s.StepKey, s.Statement);
+        new(s.Role, s.Method, s.SignerName, s.SignerTitle, s.SignedAtUtc, s.StepKey, s.Statement, s.Finger, s.FingerprintConsentVersion, s.ApprovedAtUtc);
 
     /// <summary>Các bước xác nhận trung gian của mẫu, kèm xác nhận đã có và bước đang chờ.</summary>
     internal async Task<IReadOnlyList<ConsentFormStepDto>> BuildStepsAsync(
@@ -790,21 +898,39 @@ public sealed class ConsentFormService(
             var value = block.Prefill switch
             {
                 PrefillSources.HealthInsuranceNumber => patient.HealthInsuranceNumber,
+                PrefillSources.HealthInsuranceOrCitizenId => patient.HealthInsuranceNumber ?? patient.CitizenId,
                 PrefillSources.PhoneNumber => patient.PhoneNumber,
                 PrefillSources.PatientCode => patient.PatientCode,
                 PrefillSources.PermanentAddress => patient.PermanentAddress,
                 PrefillSources.CurrentAddress => patient.CurrentAddress ?? patient.PermanentAddress,
+                PrefillSources.DeclaredCurrentAddress => patient.CurrentAddress,
                 PrefillSources.Ethnicity => patient.Ethnicity,
                 PrefillSources.Occupation => patient.Occupation,
                 _ => null,
             };
             if (!string.IsNullOrWhiteSpace(value))
             {
-                data[block.Key!] = value;
+                data[block.Key!] = block.MatchChoice(value);
             }
         }
 
         return data;
+    }
+
+    /// <summary>
+    /// Trường còn trống mà mẫu có giá trị mặc định (<see cref="TemplateBlock.InitialValue"/>) thì điền sẵn, ví dụ dân tộc Kinh (quyết
+    /// định 172), trình độ văn hóa 12/12 (quyết định 174). Làm sau khi điền theo hồ sơ và kế thừa phiếu cũ, để mặc định không đè
+    /// dữ liệu đã có.
+    /// </summary>
+    private static void FillDefaults(TemplateDefinition definition, JsonObject data)
+    {
+        foreach (var block in definition.InputBlocks.Where(b => !data.ContainsKey(b.Key!)))
+        {
+            if (block.InitialValue is { } value)
+            {
+                data[block.Key!] = value;
+            }
+        }
     }
 
     internal static ConsentPatientInfo ToPatientInfo(Patient patient) =>
@@ -823,10 +949,18 @@ public sealed class ConsentFormService(
 
     private static Error InvalidStatus(string message) => Error.Conflict("consent_forms.invalid_status", message);
 
-    internal void AddAudit(string action, Guid formId, string? details = null)
-    {
-        var actor = new AuditActor(
-            currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
-        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, actor, nameof(ConsentForm), formId.ToString(), details));
-    }
+    internal void AddAudit(string action, Guid formId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(ConsentForm), formId.ToString(), details));
+
+    /// <summary>Nhật ký trên hồ sơ người bệnh do thao tác với phiếu gây ra (quyết định 127: điền mã y tế từ HIS).</summary>
+    internal void AddPatientAudit(string action, Guid patientId, string? details = null) =>
+        auditLogs.Add(AuditLog.Create(clock.UtcNow, action, Actor(), nameof(Patient), patientId.ToString(), details));
+
+    /// <summary>
+    /// Việc phần mềm tự làm (tự gửi phiếu lên HIS, quyết định 206) không thuộc yêu cầu nào: ghi là hệ thống. Người bệnh mở mã để ký trên điện thoại
+    /// cũng không đăng nhập, nhưng vẫn phải ghi địa chỉ và thiết bị.
+    /// </summary>
+    private AuditActor Actor() => requestContext.CorrelationId is null
+        ? AuditActor.System
+        : new(currentUser.UserId, currentUser.UserName, requestContext.IpAddress, requestContext.UserAgent, requestContext.CorrelationId);
 }

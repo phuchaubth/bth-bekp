@@ -1,4 +1,4 @@
-# Tài liệu yêu cầu nghiệp vụ (SRS) — Quản lý Phiếu đồng thuận
+# Tài liệu yêu cầu nghiệp vụ (SRS) — BTH-DOP
 
 > Phiên bản: 1.0 (Sprint 0) · Trạng thái: **Đã phê duyệt kế hoạch**, chi tiết sẽ cập nhật khi có mẫu phiếu, tài liệu HIS và thông tin SmartCA UAT.
 > Tài liệu liên quan: [Kế hoạch triển khai](KE_HOACH_TRIEN_KHAI.md) · [Kiến trúc](kien-truc.md) · [Tích hợp SmartCA](tich-hop-smartca.md)
@@ -21,7 +21,7 @@ Số hóa việc lập, ký và lưu trữ các phiếu đồng thuận/cam kế
 |---|---|
 | 3 loại phiếu: **Cam kết sử dụng dịch vụ khám (DV/BHYT)**, **Phiếu cung cấp thông tin**, **Phiếu khảo sát nguy cơ té ngã** | Phiếu đồng thuận chuyên môn: phẫu thuật, thủ thuật, gây mê, truyền máu… |
 | Quét QR CCCD, tra cứu HIS FPT eHospital (chỉ đọc) | Ghi ngược phiếu/PDF vào HIS/EMR |
-| Ký số VNPT SmartCA cho người bệnh, người ký thay, người chứng kiến và nhân viên bệnh viện; ký tay là phương án dự phòng | Ký không cần xác nhận trên app (SmartCA TH), chữ ký sinh trắc học |
+| Ký số VNPT SmartCA cho người bệnh, người ký thay, người chứng kiến và nhân viên bệnh viện; ký tay là phương án dự phòng. **Điểm chỉ thay chữ ký tại kiosk Windows** (quyết định 130, tắt sẵn): chỉ lưu một ảnh dấu vân tay để in vào ô ký, không trích mẫu, không đối chiếu, không nhận dạng ([ADR-031](kien-truc.md#adr-031-điểm-chỉ-tại-kiosk-windows-qua-chương-trình-cục-bộ-127001)) | Ký không cần xác nhận trên app (SmartCA TH), chữ ký sinh trắc học (dữ liệu nét ký, mẫu vân tay, đối chiếu vân tay để xác thực người ký) |
 | Tài khoản nội bộ, phân quyền theo vai trò và khoa | Đăng nhập một lần (SSO/AD) |
 | Xuất Excel/CSV, báo cáo, nhật ký audit | Ứng dụng di động riêng |
 
@@ -88,7 +88,7 @@ Mức ưu tiên: **M** = bắt buộc giai đoạn 1, **S** = nên có. Cột Sp
 |---|---|---|---|
 | FR-HIS-01 | Sau khi quét CCCD, tra cứu HIS để lấy mã người bệnh, đợt khám/tiếp nhận, đối tượng BHYT/dịch vụ, số thẻ BHYT, khoa/phòng khám | M | 2 (giả lập), khi có tài liệu API (thật) |
 | FR-HIS-02 | HIS lỗi/quá thời gian: vẫn nhập tay được, phiếu được đánh dấu "chưa đối chiếu HIS" | M | 2 |
-| FR-HIS-03 | Giai đoạn 1 chỉ đọc từ HIS, không ghi ngược | M | — |
+| FR-HIS-03 | Giai đoạn 1 chỉ đọc từ HIS, không ghi ngược. Ngoại lệ đã duyệt: thêm PDF phiếu đã ký vào bệnh án (quyết định 196) | M | — |
 
 ### 3.4. Mẫu phiếu (TPL)
 

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Chương trình điểm chỉ chạy trên kiosk Windows (quyết định 130): nghe tại http://127.0.0.1:18130, lấy một ảnh vân tay xám
+       từ máy đọc SecuGen cho trang kiosk của bệnh viện. Không tham chiếu mã nguồn phiếu đồng thuận (Consent.*), không có gói
+       NuGet nào: chỉ dùng thư viện có sẵn của .NET và ASP.NET Core. Dùng Microsoft.NET.Sdk (không dùng Sdk.Web) để khi xuất
+       bản không có web.config của IIS. Không có file .exe (UseAppHost=false): chạy bằng dotnet KioskFingerprint.Helper.dll. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>KioskFingerprint.Helper</RootNamespace>
+    <UseAppHost>false</UseAppHost>
+    <!-- LibraryImport (gọi sgfplib.dll của SecuGen, kernel32) cần mã unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="KioskFingerprint.Helper.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- SDK thường không tự chép appsettings*.json (ISS-05). Cấu hình Development (máy đọc giả lập, địa chỉ http://localhost)
+         chỉ có trong thư mục build trên máy phát triển, không bao giờ vào gói cài. -->
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+</Project>

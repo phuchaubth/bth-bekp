@@ -13,12 +13,6 @@ export const relationshipLabels: Record<Relationship, string> = {
   Other: 'Khác',
 }
 
-/** Một số dân tộc thường gặp (vẫn cho phép nhập tự do). */
-export const commonEthnicities = [
-  'Kinh', 'Tày', 'Thái', 'Mường', 'Khơ Me', 'Hoa', 'Nùng', 'Mông', 'Dao', 'Gia Rai', 'Ê Đê', 'Ba Na', 'Sán Chay',
-  'Chăm', 'Cơ Ho', 'Xơ Đăng', 'Sán Dìu', 'Hrê', 'Ra Glai', 'Mnông',
-]
-
 export function ageFrom(dateOfBirth: string, today = new Date()): number {
   const [year, month, day] = dateOfBirth.split('-').map(Number)
   let age = today.getFullYear() - year

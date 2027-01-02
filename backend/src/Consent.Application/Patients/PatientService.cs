@@ -30,6 +30,10 @@ public sealed class PatientService(
 {
     private static readonly Error NotFound = Error.NotFound("patients.not_found", "Không tìm thấy người bệnh.");
 
+    /// <summary>Lập phiếu mới cho hồ sơ đã ngưng sử dụng (quyết định 164).</summary>
+    public static readonly Error Inactive = Error.BusinessRule(
+        "patients.inactive", "Hồ sơ người bệnh đã ngưng sử dụng, không lập phiếu mới được. Nhờ quản trị kiểm tra và mở lại nếu cần.");
+
     public async Task<PagedResult<PatientListItemDto>> SearchAsync(PatientQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -37,7 +41,15 @@ public sealed class PatientService(
         var scope = new PatientScope(
             currentUser.HasPermission(Permissions.ScopeAllDepartments), currentUser.DepartmentIds, currentUser.UserId);
         var result = await patients
-            .SearchAsync(query with { Keyword = query.Keyword?.Trim(), Page = page, PageSize = pageSize }, scope, cancellationToken)
+            .SearchAsync(query with
+                {
+                    Keyword = query.Keyword?.Trim(),
+                    Page = page,
+                    PageSize = pageSize,
+                    IncludeInactive = query.IncludeInactive && currentUser.HasPermission(Permissions.PatientsDeactivate),
+                },
+                scope,
+                cancellationToken)
             .ConfigureAwait(false);
         var items = result.Items
             .Select(p => new PatientListItemDto(
@@ -48,7 +60,8 @@ public sealed class PatientService(
                 p.Gender,
                 SensitiveMask.CitizenId(p.CitizenId),
                 p.HisVerifiedAtUtc is not null,
-                p.UpdatedAtUtc))
+                p.UpdatedAtUtc,
+                p.DeactivatedAtUtc))
             .ToList();
         return new PagedResult<PatientListItemDto>(items, result.Page, result.PageSize, result.TotalCount);
     }
@@ -133,6 +146,85 @@ public sealed class PatientService(
         return PatientDetailDto.From(patient);
     }
 
+    /// <summary>Ngưng sử dụng hồ sơ (quyết định 164): không hiện khi tìm, không lập phiếu mới; phiếu đã lập giữ nguyên.</summary>
+    public async Task<Result<PatientDetailDto>> DeactivateAsync(Guid id, PatientReasonRequest request, CancellationToken cancellationToken)
+    {
+        if (ReadReason(request, out var reason) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var patient = await patients.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (patient is null)
+        {
+            return NotFound;
+        }
+
+        if (!patient.IsActive)
+        {
+            return Error.BusinessRule("patients.already_inactive", "Hồ sơ người bệnh đã ngưng sử dụng.");
+        }
+
+        patient.Deactivate(reason, clock.UtcNow);
+        AddAudit(AuditActions.PatientDeactivated, patient.Id, new { reason });
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return PatientDetailDto.From(patient);
+    }
+
+    public async Task<Result<PatientDetailDto>> ReactivateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var patient = await patients.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (patient is null)
+        {
+            return NotFound;
+        }
+
+        if (patient.IsActive)
+        {
+            return Error.BusinessRule("patients.already_active", "Hồ sơ người bệnh đang được sử dụng.");
+        }
+
+        patient.Reactivate(clock.UtcNow);
+        AddAudit(AuditActions.PatientReactivated, patient.Id, null);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return PatientDetailDto.From(patient);
+    }
+
+    /// <summary>Xóa hẳn hồ sơ (quyết định 164): chỉ khi chưa có phiếu nào, kể cả phiếu nháp hay đã hủy.</summary>
+    public async Task<Result<bool>> DeleteAsync(Guid id, PatientReasonRequest request, CancellationToken cancellationToken)
+    {
+        if (ReadReason(request, out var reason) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var patient = await patients.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (patient is null)
+        {
+            return NotFound;
+        }
+
+        if (await patients.HasFormsAsync(id, cancellationToken).ConfigureAwait(false))
+        {
+            return Error.BusinessRule(
+                "patients.has_forms", "Hồ sơ đã có phiếu (kể cả phiếu nháp, đã hủy) nên không xóa được. Hãy dùng Ngưng sử dụng.");
+        }
+
+        patients.Remove(patient);
+        AddAudit(AuditActions.PatientDeleted, patient.Id, new { reason });
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    private static Error? ReadReason(PatientReasonRequest request, out string reason)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        reason = request.Reason?.Trim() ?? string.Empty;
+        return reason.Length is > 0 and <= Patient.DeactivationReasonMaxLength
+            ? null
+            : Error.ValidationField("reason", $"Nhập lý do, tối đa {Patient.DeactivationReasonMaxLength} ký tự.");
+    }
+
     public Task<Result<PatientDetailDto>> AddRepresentativeAsync(
         Guid patientId, RepresentativeRequest request, CancellationToken cancellationToken) =>
         ChangeRepresentativesAsync(patientId, request, (patient, details) => patient.AddRepresentative(details, clock.UtcNow), cancellationToken);
@@ -204,7 +296,11 @@ public sealed class PatientService(
             var existing = await patients.FindByCitizenIdAsync(request.CitizenId.Trim(), cancellationToken).ConfigureAwait(false);
             if (existing is not null && existing.Id != patientId)
             {
-                return Error.Conflict("patients.duplicate_citizen_id", "Đã có hồ sơ người bệnh với số CCCD này.")
+                return Error.Conflict(
+                    "patients.duplicate_citizen_id",
+                    existing.IsActive
+                        ? "Đã có hồ sơ người bệnh với số CCCD này."
+                        : "Đã có hồ sơ với số CCCD này nhưng đang ngưng sử dụng. Nhờ quản trị kiểm tra và mở lại nếu cần.")
                     with { Metadata = new Dictionary<string, object?> { ["existingPatientId"] = existing.Id } };
             }
         }
@@ -212,7 +308,7 @@ public sealed class PatientService(
         if (!string.IsNullOrWhiteSpace(request.PatientCode)
             && await patients.PatientCodeExistsAsync(request.PatientCode.Trim(), patientId, cancellationToken).ConfigureAwait(false))
         {
-            return Error.Conflict("patients.duplicate_patient_code", "Mã người bệnh đã được dùng cho hồ sơ khác.");
+            return Error.Conflict("patients.duplicate_patient_code", "Mã người bệnh đã được dùng cho hồ sơ khác (có thể là hồ sơ đang ngưng sử dụng).");
         }
 
         return null;

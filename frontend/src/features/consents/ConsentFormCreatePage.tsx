@@ -1,13 +1,21 @@
 import { FileAddOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Empty, Flex, Form, Input, Select, Spin, Steps, Table, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useDepartments } from '../../api/admin'
 import { consentFormKeys, consentFormsApi } from '../../api/consentForms'
-import { useAvailableTemplates } from '../../api/consentTemplates'
-import { useFeatures } from '../../api/features'
-import { usePatient, usePatients, type PatientListItem, type PatientSourceLookupResult, type SourcePatient } from '../../api/patients'
+import { useAvailableTemplates, type ConsentTemplateVersion } from '../../api/consentTemplates'
+import { featuresKey, useFeatures } from '../../api/features'
+import {
+  patientKeys,
+  patientsApi,
+  usePatient,
+  usePatients,
+  type PatientListItem,
+  type PatientSourceLookupResult,
+  type SourcePatient,
+} from '../../api/patients'
 import { useAuth } from '../../auth/authContext'
 import { Permissions } from '../../auth/permissions'
 import { PageHeader } from '../../components/PageHeader'
@@ -16,20 +24,26 @@ import { formatDate } from '../../utils/format'
 import { departmentPatientsHint, genderLabels } from '../patients/labels'
 import { QuickPatientModal } from '../patients/QuickPatientModal'
 import { SourceLookup } from '../patients/SourceLookup'
+import { inactivePatientNotice, sourceNotices, sourceQueryOf } from '../patients/sourceQuery'
+import { INPATIENT_INTAKE_NEXT, INPATIENT_TEMPLATE_CODE, OUTPATIENT_INTAKE_NEXT, formPath } from './formPaths'
 
 const BUNDLE_SELECTION_KEY = 'consent.bundleTemplates.'
 
-/** Lựa chọn mẫu cho bộ phiếu đã nhớ trên máy này theo khoa (mặc định: chọn hết các mẫu đang phát hành). */
-function rememberedSelection(departmentId: string | null, availableIds: string[]): string[] {
+/**
+ * Lựa chọn mẫu cho bộ phiếu đã nhớ trên máy này theo khoa; chưa có thì chọn hết các mẫu đang phát hành. Giấy cam kết nhập viện nội trú
+ * (quyết định 202) không bao giờ tích sẵn, kể cả khi lần trước đã tích: chỉ người bệnh nhập viện mới cần, nhân viên tự tích từng lần.
+ */
+function rememberedSelection(departmentId: string | null, available: ConsentTemplateVersion[]): string[] {
+  const usual = available.filter((template) => template.templateCode !== INPATIENT_TEMPLATE_CODE).map((template) => template.templateId)
   try {
     const stored = JSON.parse(localStorage.getItem(BUNDLE_SELECTION_KEY + (departmentId ?? '')) ?? 'null') as unknown
     if (Array.isArray(stored)) {
-      return availableIds.filter((id) => stored.includes(id))
+      return usual.filter((id) => stored.includes(id))
     }
   } catch {
     // Trình duyệt chặn lưu trữ: dùng mặc định.
   }
-  return availableIds
+  return usual
 }
 
 function rememberSelection(departmentId: string | null, ids: string[]) {
@@ -40,8 +54,11 @@ function rememberSelection(departmentId: string | null, ids: string[]) {
   }
 }
 
-/** Màn hình 4–5 (lập phiếu): chọn người bệnh → chọn mẫu đang phát hành → tạo phiếu nháp rồi chuyển sang soạn nội dung. */
-export function ConsentFormCreatePage() {
+/**
+ * Màn hình 4–5 (lập phiếu): chọn người bệnh → chọn mẫu đang phát hành → tạo phiếu nháp rồi chuyển sang soạn nội dung. Quyết định 202:
+ * mở từ danh sách nội trú (`inpatient`) thì chỉ có mẫu giấy cam kết nhập viện.
+ */
+export function ConsentFormCreatePage({ inpatient = false }: { inpatient?: boolean }) {
   const [params] = useSearchParams()
   const [patientId, setPatientId] = useState<string>(params.get('patientId') ?? '')
   const patient = usePatient(patientId)
@@ -50,28 +67,36 @@ export function ConsentFormCreatePage() {
   const [departmentId, setDepartmentId] = useState<string | null>(user?.departmentId ?? null)
   const departments = useDepartments(false)
   const templates = useAvailableTemplates(departmentId)
+  const available = (templates.data ?? []).filter((template) => !inpatient || template.templateCode === INPATIENT_TEMPLATE_CODE)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const { inpatientForms } = useFeatures()
+  const refresh = async (templateCodes: string[]) => {
+    // Người khoa khác vừa lập giấy cam kết nhập viện đầu tiên: menu Nội trú hiện ngay để tìm lại được giấy (quyết định 202).
+    if (!inpatientForms && templateCodes.includes(INPATIENT_TEMPLATE_CODE)) {
+      void queryClient.invalidateQueries({ queryKey: featuresKey, exact: true })
+    }
+    await queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
+  }
 
   const create = useMutation({
     mutationFn: (templateId: string) => consentFormsApi.create({ patientId, templateId, departmentId }),
     onSuccess: async (form) => {
-      await queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
+      await refresh([form.templateCode])
       // Lưu ý của phiếu (ví dụ đã điền sẵn theo phiếu lần trước) hiện cố định trên trang phiếu nháp, không cần thông báo nổi.
       message.success(`Đã lập phiếu nháp ${form.formNo}.`)
-      navigate(`/phieu-dong-thuan/${form.id}`)
+      navigate(formPath(form.templateCode, form.id))
     },
     onError: (error) => message.error(errorMessage(error)),
   })
 
   // Bộ phiếu (quyết định 23): chọn nhiều mẫu để lập cả bộ một lần, người bệnh ký một lần cho cả bộ.
   const [picked, setPicked] = useState<{ departmentId: string | null; ids: string[] } | null>(null)
-  const availableIds = templates.data?.map((template) => template.templateId) ?? []
   const selectedIds =
     picked && picked.departmentId === departmentId
-      ? picked.ids.filter((templateId) => availableIds.includes(templateId))
-      : rememberedSelection(departmentId, availableIds)
+      ? picked.ids.filter((templateId) => available.some((template) => template.templateId === templateId))
+      : rememberedSelection(departmentId, available)
   const pick = (ids: string[]) => {
     setPicked({ departmentId, ids })
     rememberSelection(departmentId, ids)
@@ -80,10 +105,10 @@ export function ConsentFormCreatePage() {
   const createBundle = useMutation({
     mutationFn: (templateIds: string[]) => consentFormsApi.createBundle({ patientId, templateIds, departmentId }),
     onSuccess: async (bundle) => {
-      await queryClient.invalidateQueries({ queryKey: consentFormKeys.all })
+      await refresh(bundle.forms.map((form) => form.templateCode))
       // Quyết định 27: phiếu nào được điền sẵn theo phiếu lần trước được nhắc cố định ở thanh bộ phiếu và trên trang phiếu.
       message.success(`Đã lập bộ ${bundle.forms.length} phiếu nháp cho ${bundle.patientName}.`)
-      navigate(`/phieu-dong-thuan/${bundle.forms[0].id}`)
+      navigate(formPath(bundle.forms[0].templateCode, bundle.forms[0].id))
     },
     onError: (error) => message.error(errorMessage(error)),
   })
@@ -91,7 +116,7 @@ export function ConsentFormCreatePage() {
 
   return (
     <>
-      <PageHeader title="Lập phiếu" />
+      <PageHeader title={inpatient ? 'Lập giấy cam kết nhập viện' : 'Lập phiếu'} />
       <Steps
         current={patientId ? 1 : 0}
         items={[{ title: 'Người bệnh' }, { title: 'Mẫu phiếu' }, { title: 'Nội dung và trình ký' }]}
@@ -114,11 +139,19 @@ export function ConsentFormCreatePage() {
                   <Descriptions.Item label="Giới tính">{genderLabels[patient.data.gender]}</Descriptions.Item>
                   <Descriptions.Item label="Mã người bệnh">{patient.data.patientCode ?? '—'}</Descriptions.Item>
                 </Descriptions>
-                <Button onClick={() => setPatientId('')}>Đổi người bệnh</Button>
+                <Button
+                  onClick={() => {
+                    setPatientId('')
+                    // Người bệnh khác thì chọn lại mẫu từ đầu: giấy cam kết nhập viện vừa tích là của người trước.
+                    setPicked(null)
+                  }}
+                >
+                  Đổi người bệnh
+                </Button>
               </Flex>
             )
           ) : (
-            <PatientPicker onPick={setPatientId} />
+            <PatientPicker onPick={setPatientId} intakeNext={inpatient ? INPATIENT_INTAKE_NEXT : OUTPATIENT_INTAKE_NEXT} />
           )}
         </Card>
 
@@ -148,11 +181,21 @@ export function ConsentFormCreatePage() {
             <Spin />
           ) : templates.isError ? (
             <Alert type="error" showIcon title={errorMessage(templates.error)} />
-          ) : templates.data.length === 0 ? (
-            <Empty description="Chưa có mẫu phiếu nào đang phát hành cho khoa này." />
+          ) : available.length === 0 ? (
+            inpatient ? (
+              // Mẫu có thể chỉ phát hành cho một khoa.
+              <Alert
+                type="warning"
+                showIcon
+                title="Không có mẫu giấy cam kết nhập viện nội trú cho khoa đang chọn."
+                description="Chọn đúng “Khoa của phiếu” ở ô trên: khoa làm thủ tục nhập viện cho người bệnh, ví dụ Khoa Cấp cứu. Đúng khoa mà vẫn không có thì báo người quản lý mẫu phiếu."
+              />
+            ) : (
+              <Empty description="Chưa có mẫu phiếu nào đang phát hành cho khoa này." />
+            )
           ) : (
             <Flex vertical gap={8}>
-              {templates.data.length >= 2 && (
+              {available.length >= 2 && (
                 <Flex justify="space-between" align="center" gap={12} wrap>
                   <Typography.Text type="secondary">
                     Tích chọn các mẫu cần làm cho người bệnh này rồi bấm Lập bộ phiếu: lập cả bộ một lần, người bệnh ký một lần
@@ -172,12 +215,12 @@ export function ConsentFormCreatePage() {
               <Table
                 rowKey="templateId"
                 size="small"
-                dataSource={templates.data}
+                dataSource={available}
                 pagination={false}
                 showHeader={false}
                 scroll={{ x: 520 }}
                 rowSelection={
-                  templates.data.length >= 2
+                  available.length >= 2
                     ? {
                         selectedRowKeys: selectedIds,
                         onChange: (keys) => pick(keys.map(String)),
@@ -224,20 +267,74 @@ export function ConsentFormCreatePage() {
   )
 }
 
-function PatientPicker({ onPick }: { onPick: (id: string) => void }) {
+/**
+ * Chọn người bệnh: lấy từ hệ thống bệnh viện (khi đã cấu hình) hoặc tìm hồ sơ đã có. Dùng chung cho lập phiếu đồng thuận và lập
+ * phiếu nhận định ban đầu ngoại trú (quyết định 137, <paramref name="intakeNext"/> để trống: không có nút tiếp nhận mới).
+ */
+export function PatientPicker({ onPick, intakeNext }: { onPick: (id: string) => void; intakeNext: string | null }) {
   const { hasPermission } = useAuth()
   const { patientSource } = useFeatures()
   const [keyword, setKeyword] = useState('')
   const [toSave, setToSave] = useState<SourcePatient | null>(null)
   const results = usePatients({ keyword, page: 1, pageSize: 8 })
   const canManage = hasPermission(Permissions.PatientsManage)
+  const queryClient = useQueryClient()
+  const [sourceState, setSourceState] = useState<{ pending: boolean; notice: string | null }>({ pending: false, notice: null })
+  const searchNo = useRef(0)
+  // Đã chọn người bệnh khác (ô tìm đóng lại) thì bỏ kết quả về trễ.
+  useEffect(
+    () => () => {
+      searchNo.current = -1
+    },
+    [],
+  )
 
   // Lấy từ hệ thống bệnh viện: đã có hồ sơ thì chọn luôn; chưa có thì lưu nhanh (chỉ nhập phần còn thiếu) rồi chọn.
   const onSourceFound = (result: PatientSourceLookupResult) => {
-    if (result.existingPatient) {
+    if (result.existingPatient?.deactivatedAtUtc) {
+      setSourceState({ pending: false, notice: inactivePatientNotice })
+    } else if (result.existingPatient) {
       onPick(result.existingPatient.id)
     } else {
       setToSave(result.patient)
+    }
+  }
+
+  // Quyết định 162: gõ đúng mã người bệnh hoặc đủ số CCCD mà phần mềm chưa có hồ sơ (người vừa tiếp nhận trên HIS) thì tự lấy từ
+  // hệ thống bệnh viện, không phải gõ lại ở ô trên.
+  const search = async (value: string) => {
+    const next = value.trim()
+    const current = ++searchNo.current
+    const latest = () => current === searchNo.current
+    setKeyword(next)
+    setSourceState({ pending: false, notice: null })
+    const source = patientSource && canManage ? sourceQueryOf(next) : null
+    if (!source) {
+      return
+    }
+    try {
+      const query = { keyword: next, page: 1, pageSize: 8 }
+      const local = await queryClient.fetchQuery({
+        queryKey: patientKeys.list(query),
+        queryFn: ({ signal }) => patientsApi.search(query, signal),
+      })
+      if (!latest() || local.items.length > 0) {
+        return
+      }
+      setSourceState({ pending: true, notice: null })
+      const result = await patientsApi.lookupSource(source)
+      if (!latest()) {
+        return
+      }
+      const found = result.status === 'Found' && result.patient
+      setSourceState({ pending: false, notice: found ? null : (sourceNotices[result.status] ?? null) })
+      if (found) {
+        onSourceFound(result)
+      }
+    } catch (error) {
+      if (latest()) {
+        setSourceState({ pending: false, notice: errorMessage(error) })
+      }
     }
   }
 
@@ -262,19 +359,26 @@ function PatientPicker({ onPick }: { onPick: (id: string) => void }) {
         <Input.Search
           allowClear
           placeholder="Tìm theo họ tên, mã người bệnh hoặc số CCCD"
-          onSearch={(value) => setKeyword(value.trim())}
+          onSearch={(value) => void search(value)}
+          loading={sourceState.pending}
           style={{ width: 380, maxWidth: '100%' }}
         />
-        {canManage && (
-          <Link to="/nguoi-benh/tiep-nhan?tiepTheo=lap-phieu">
+        {canManage && intakeNext && (
+          <Link to={`/nguoi-benh/tiep-nhan?tiepTheo=${intakeNext}`}>
             <Button icon={<UserAddOutlined />}>Tiếp nhận người bệnh mới</Button>
           </Link>
         )}
       </Flex>
+      {sourceState.pending && (
+        <Typography.Text type="secondary" role="status">
+          Phần mềm chưa có hồ sơ, đang lấy từ hệ thống bệnh viện…
+        </Typography.Text>
+      )}
+      {sourceState.notice && <Alert type="warning" showIcon title={sourceState.notice} />}
       <Table<PatientListItem>
         rowKey="id"
         size="small"
-        loading={results.isFetching}
+        loading={results.isFetching || sourceState.pending}
         dataSource={results.data?.items}
         pagination={false}
         scroll={{ x: 640 }}

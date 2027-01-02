@@ -49,6 +49,21 @@ internal sealed class ConsentStatisticsRepository(ConsentDbContext db) : IConsen
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<OutpatientTimelineRecord>> ListTimelineAsync(ConsentFormSearch query, CancellationToken cancellationToken) =>
+        await ConsentFormFilters.Apply(db, query)
+            .Where(f => f.Status != ConsentFormStatus.Cancelled && f.Status != ConsentFormStatus.Revoked)
+            .Select(f => new OutpatientTimelineRecord(
+                f.Id,
+                f.FormNo,
+                f.EncounterReceivedAt,
+                f.CreatedAtUtc,
+                f.Signatures
+                    .Where(s => s.Role == ConsentSignerRole.Patient || s.Role == ConsentSignerRole.Representative)
+                    .Min(s => (DateTimeOffset?)s.SignedAtUtc),
+                f.CompletedAtUtc))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     public Task<int> CountClosedAsync(
         ConsentFormSearch scope, bool revoked, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
     {

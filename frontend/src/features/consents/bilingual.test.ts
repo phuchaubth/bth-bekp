@@ -26,7 +26,7 @@ describe('splitBilingual', () => {
     expect(english(text)).toBe(expected)
   })
 
-  it.each(['Ngày sinh (theo CCCD)', 'Số thẻ (BHYT)', 'Họ và Tên (theo Chứng minh /Căn cước)', 'Nguy cơ (0 điểm)', 'Địa chỉ (theo hộ khẩu)', 'Cân nặng (kg)', 'Ông (bà)', 'Chỉ số (BMI)', 'Email: ctxh_bth@bth.org.vn', 'Wong – Baker', 'Ngoặc chưa đóng (Yes'])(
+  it.each(['Ngày sinh (theo CCCD)', 'Số thẻ (BHYT)', 'Họ và Tên (theo Chứng minh /Căn cước)', 'Nguy cơ (0 điểm)', 'Địa chỉ (theo hộ khẩu)', 'Cân nặng (kg)', 'Ông (bà)', 'Chỉ số (BMI)', 'Email: ctxh@benhvien.example', 'Wong – Baker', 'Ngoặc chưa đóng (Yes'])(
     'giữ màu thường: %s',
     (text) => {
       expect(english(text)).toBe('')
@@ -78,7 +78,7 @@ describe('splitBilingual', () => {
     expect(english(text)).toBe(expected)
   })
 
-  it.each(['Người bệnh/người đại diện chọn ý kiến', 'Website bệnh viện: https://bth.org.vn', 'Mã số: QT-KNGT/BM02', 'Quan hệ: Vợ/Chồng', 'Mạch, lần/phút'])(
+  it.each(['Người bệnh/người đại diện chọn ý kiến', 'Website bệnh viện: https://benhvien.example', 'Mã số: QT-KNGT/BM02', 'Quan hệ: Vợ/Chồng', 'Mạch, lần/phút'])(
     'dấu "/" giữa chữ tiếng Việt hoặc trong mã giữ màu thường: %s',
     (text) => {
       expect(english(text)).toBe('')

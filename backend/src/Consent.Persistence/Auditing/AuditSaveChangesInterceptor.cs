@@ -6,6 +6,7 @@ using Consent.Domain.Auditing;
 using System.Reflection;
 using Consent.Domain.Common;
 using Consent.Domain.Identity;
+using Consent.Domain.OutpatientAssessments;
 using Consent.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -32,6 +33,11 @@ internal sealed class AuditSaveChangesInterceptor(
         nameof(User.FailedLoginCount),
         nameof(User.LockoutEndUtc),
         nameof(User.LastLoginAtUtc),
+        // Ghi nhận đã xuất PDF ra thư mục (quyết định 142): lần tải file đã có nhật ký riêng (OutpatientAssessments.PdfExported).
+        nameof(OutpatientAssessment.LastExportedAtUtc),
+        nameof(OutpatientAssessment.LastExportedByUserId),
+        nameof(OutpatientAssessment.LastExportedPath),
+        nameof(OutpatientAssessment.ExportCount),
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()

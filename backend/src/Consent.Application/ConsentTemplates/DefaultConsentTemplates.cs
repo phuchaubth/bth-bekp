@@ -6,29 +6,32 @@ namespace Consent.Application.ConsentTemplates;
 public sealed record DefaultConsentTemplate(string Code, string Name, string HospitalSignerRoleCode, string ContentJson);
 
 /// <summary>
-/// Bốn mẫu phiếu thật của bệnh viện (song ngữ Việt – Anh, chuyển từ bản Word; xem <c>docs/mau-phieu.md</c>). Được tạo
-/// khi khởi tạo dữ liệu nếu chưa có mã; bệnh viện chỉnh nội dung bằng cách phát hành phiên bản mới, không cần sửa code.
+/// Mẫu phiếu thật của bệnh viện (chuyển từ bản Word; xem <c>docs/mau-phieu.md</c>). Quyết định 104: "Phiếu đăng ký
+/// khám bệnh ngoại trú" (QT-KNGT/BM03 lần ban hành 08, bản tiếng Việt kèm bản tiếng Anh), thay bốn mẫu trước (các mẫu đó
+/// chuyển sang mẫu minh họa của kiểm thử). Được tạo khi khởi tạo dữ liệu nếu chưa có mã; bệnh viện chỉnh nội dung bằng cách
+/// phát hành phiên bản mới, không cần sửa code. Mẫu cũ đã có trên máy chủ không bị xóa (giữ phiếu đã ký); quản trị đánh dấu
+/// "Ngưng sử dụng". Quyết định 202: thêm "Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú" (mã số 40/BV2, song ngữ)
+/// của Khoa Cấp cứu; cách ký như phiếu đăng ký khám bệnh.
 /// </summary>
 public static class DefaultConsentTemplates
 {
+    /// <summary>Mã mẫu "Phiếu đăng ký khám bệnh ngoại trú".</summary>
+    public const string OutpatientRegistrationCode = "QT-KNGT-BM03";
+
+    /// <summary>
+    /// Mã mẫu "Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú" (quyết định 202): có mục menu "Nội trú" và danh sách
+    /// riêng, không nằm chung danh sách phiếu ngoại trú.
+    /// </summary>
+    public const string InpatientAdmissionCode = "40-BV2";
+
     public static IReadOnlyList<DefaultConsentTemplate> All { get; } =
     [
+        new(OutpatientRegistrationCode, "Phiếu đăng ký khám bệnh ngoại trú", SystemRoles.Receptionist, Load(OutpatientRegistrationCode)),
         new(
-            "QT-KNGT-BM02",
-            "Giấy đồng thuận về chế độ thanh toán và quyền lợi khám chữa bệnh BHYT",
-            SystemRoles.Receptionist,
-            Load("QT-KNGT-BM02")),
-        new("TTNB-NGOAITRU", "Phiếu thông tin người bệnh ngoại trú", SystemRoles.Receptionist, Load("TTNB-NGOAITRU")),
-        new(
-            "QT-KNGT-BM10",
-            "Phiếu nhận định ban đầu và nhu cầu giáo dục sức khỏe người bệnh ngoại trú",
-            SystemRoles.Doctor,
-            Load("QT-KNGT-BM10")),
-        new(
-            "TUVAN-CONGTT",
-            "Phiếu tư vấn tham gia và sử dụng cổng thông tin chính thức của bệnh viện",
+            InpatientAdmissionCode,
+            "Giấy cung cấp thông tin và cam kết chung về nhập viện nội trú",
             SystemRoles.Nurse,
-            Load("TUVAN-CONGTT")),
+            Load(InpatientAdmissionCode)),
     ];
 
     private static string Load(string code)

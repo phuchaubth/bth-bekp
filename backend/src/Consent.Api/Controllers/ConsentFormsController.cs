@@ -26,6 +26,12 @@ public sealed class ConsentFormsController(ConsentFormService forms, ConsentSign
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
         this.ToActionResult(await forms.GetAsync(id, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Thông tin của phiếu để chép sang phần mềm khác (quyết định 197; mỗi lần mở được ghi nhật ký).</summary>
+    [HttpGet("{id:guid}/copy-info")]
+    [HasPermission(Permissions.ConsentsRead)]
+    public async Task<IActionResult> CopyInfo(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await forms.GetForCopyAsync(id, cancellationToken).ConfigureAwait(false));
+
     /// <summary>PDF khổ A4 (ghi "bản xem trước" khi chưa ký). Mỗi lần tải được ghi nhật ký.</summary>
     [HttpGet("{id:guid}/pdf")]
     [HasPermission(Permissions.ConsentsRead)]

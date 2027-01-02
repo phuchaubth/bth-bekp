@@ -1,5 +1,6 @@
 using Consent.Domain.Departments;
 using Consent.Domain.Identity;
+using Consent.Domain.SampleRegistrations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -22,9 +23,16 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PhoneNumber).HasMaxLength(User.PhoneNumberMaxLength);
         builder.Property(u => u.Title).HasMaxLength(User.TitleMaxLength);
         builder.Property(u => u.SmartCaUserId).HasMaxLength(User.SmartCaUserIdMaxLength);
+        builder.Property(u => u.HisCode).HasMaxLength(User.HisCodeMaxLength);
+        builder.HasIndex(u => u.HisCode).IsUnique().HasFilter("[HisCode] IS NOT NULL AND [DeletedAtUtc] IS NULL");
         builder.Property(u => u.PasswordHash).HasMaxLength(User.PasswordHashMaxLength).IsRequired();
+        builder.Property(u => u.AvatarCode).HasMaxLength(User.AvatarCodeMaxLength).IsUnicode(false);
+        builder.Ignore(u => u.IsDeleted);
 
         builder.HasOne<Department>().WithMany().HasForeignKey(u => u.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+
+        // Quyết định 118: tài khoản đơn vị gửi mẫu gắn với một đơn vị (đơn vị không xóa, chỉ ngưng dùng).
+        builder.HasOne<SampleUnit>().WithMany().HasForeignKey(u => u.SampleUnitId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(u => u.Roles).WithOne().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(u => u.Roles).HasField("_roles").UsePropertyAccessMode(PropertyAccessMode.Field);

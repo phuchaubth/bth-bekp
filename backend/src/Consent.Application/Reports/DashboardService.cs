@@ -9,7 +9,8 @@ namespace Consent.Application.Reports;
 /// <summary>
 /// Trang tổng quan (màn hình 2) trong phạm vi khoa của người dùng: số phiếu nháp, chờ ký, hoàn tất hôm nay, thu hồi
 /// 30 ngày qua; phiếu chờ người dùng xác nhận (người bệnh đã ký, bước xác nhận đang chờ thuộc vai trò của người dùng); phiếu người
-/// dùng lập chưa hoàn tất; số phiếu lập và hoàn tất từng ngày trong 14 ngày gần nhất.
+/// dùng lập chưa hoàn tất; số phiếu lập và hoàn tất từng ngày trong 14 ngày gần nhất. Giấy cam kết nhập viện nội trú có khung riêng
+/// trên trang tổng quan (quyết định 202) nên đếm riêng.
 /// </summary>
 public sealed class DashboardService(
     IConsentFormRepository forms,
@@ -23,19 +24,13 @@ public sealed class DashboardService(
 
     public async Task<DashboardDto> GetAsync(CancellationToken cancellationToken)
     {
-        var scope = new ConsentFormSearch(
-            Status: null, TemplateId: null, PatientId: null, DepartmentId: null, FromUtc: null, ToUtc: null, Keyword: null,
-            Page: 1, PageSize: 1, currentUser.HasPermission(Permissions.ScopeAllDepartments), currentUser.DepartmentIds, currentUser.UserId);
+        var scope = Scope();
         var today = ReportDates.Today(clock.UtcNow);
         var todayStart = ConsentFormService.StartOfDayUtc(today)!.Value;
         var tomorrow = todayStart.AddDays(1);
         var origin = todayStart.AddDays(1 - ChartDays);
 
-        var drafts = await forms.CountAsync(scope with { Status = ConsentFormStatus.Draft }, cancellationToken).ConfigureAwait(false);
-        var pending = await forms.CountAsync(scope with { Status = ConsentFormStatus.PendingSignature }, cancellationToken).ConfigureAwait(false);
-        var completedToday = await statistics.CountClosedAsync(scope, revoked: false, todayStart, tomorrow, cancellationToken).ConfigureAwait(false);
-        var revoked = await statistics.CountClosedAsync(scope, revoked: true, todayStart.AddDays(-29), tomorrow, cancellationToken)
-            .ConfigureAwait(false);
+        var counts = await CountAsync(scope with { Inpatient = false }, cancellationToken).ConfigureAwait(false);
 
         var awaiting = currentUser.HasPermission(Permissions.ConsentsSign)
             ? await AwaitingMyConfirmationAsync(scope, cancellationToken).ConfigureAwait(false)
@@ -55,7 +50,28 @@ public sealed class DashboardService(
                 completed.Where(c => c.DayIndex == i).Sum(c => c.Count)))
             .ToList();
 
-        return new DashboardDto(drafts, pending, completedToday, revoked, awaiting, mine, days);
+        return new DashboardDto(
+            counts.Drafts, counts.PendingSignature, counts.CompletedToday, counts.RevokedLast30Days, awaiting, mine, days);
+    }
+
+    /// <summary>Khung giấy cam kết nhập viện nội trú của trang tổng quan (quyết định 202), cùng phạm vi khoa.</summary>
+    public Task<DashboardFormCounts> GetInpatientAsync(CancellationToken cancellationToken) =>
+        CountAsync(Scope() with { Inpatient = true }, cancellationToken);
+
+    private ConsentFormSearch Scope() => new(
+        Status: null, TemplateId: null, PatientId: null, DepartmentId: null, FromUtc: null, ToUtc: null, Keyword: null,
+        Page: 1, PageSize: 1, currentUser.HasPermission(Permissions.ScopeAllDepartments), currentUser.DepartmentIds, currentUser.UserId);
+
+    /// <summary>Số phiếu nháp, chờ ký, hoàn tất hôm nay và thu hồi 30 ngày qua của các phiếu trong <paramref name="scope"/>.</summary>
+    private async Task<DashboardFormCounts> CountAsync(ConsentFormSearch scope, CancellationToken cancellationToken)
+    {
+        var todayStart = ConsentFormService.StartOfDayUtc(ReportDates.Today(clock.UtcNow))!.Value;
+        var tomorrow = todayStart.AddDays(1);
+        return new DashboardFormCounts(
+            await forms.CountAsync(scope with { Status = ConsentFormStatus.Draft }, cancellationToken).ConfigureAwait(false),
+            await forms.CountAsync(scope with { Status = ConsentFormStatus.PendingSignature }, cancellationToken).ConfigureAwait(false),
+            await statistics.CountClosedAsync(scope, revoked: false, todayStart, tomorrow, cancellationToken).ConfigureAwait(false),
+            await statistics.CountClosedAsync(scope, revoked: true, todayStart.AddDays(-29), tomorrow, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>

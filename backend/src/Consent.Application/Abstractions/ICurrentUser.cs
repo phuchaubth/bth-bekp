@@ -20,6 +20,12 @@ public interface ICurrentUser
 
     bool HasPermission(string permission);
 
+    /// <summary>
+    /// Nhân viên: có ít nhất một quyền không phải quyền màn hình (kiosk, màn hình theo dõi, màn hình điểm danh, màn hình phòng họp).
+    /// Nhân viên có tên trong cuộc họp xem, trả lời, điểm danh được dù vai trò chưa có quyền dùng phòng họp (quyết định 95).
+    /// </summary>
+    bool IsStaff { get; }
+
     /// <summary>Người dùng có vai trò (theo mã vai trò, ví dụ <c>NURSE</c>).</summary>
     bool IsInRole(string roleCode);
 
@@ -31,4 +37,10 @@ public interface ICurrentUser
 
     /// <summary>Mã phiên ký trong token phiên ký.</summary>
     Guid? SigningSessionId { get; }
+
+    /// <summary>
+    /// Token phiên ký của phiên nhân viên mở ngay trên máy của mình (quyết định 132): chỉ phiên này mới điểm chỉ được. Phiên ký
+    /// mở bằng mã QR trên điện thoại của người bệnh, token thường và token phiên ký cấp trước quyết định này là <c>false</c>.
+    /// </summary>
+    bool IsSigningOnDevice { get; }
 }

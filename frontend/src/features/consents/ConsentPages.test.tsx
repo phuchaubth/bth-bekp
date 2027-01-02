@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsentFormActions, ConsentFormDetail, ConsentFormListItem } from '../../api/consentForms'
 import type { TemplateDefinition } from '../../api/consentTemplates'
+import type { EmrFormStatus } from '../../api/emr'
 import type { PatientDetail } from '../../api/patients'
+import { BRAND, CONFIRM_ORANGE } from '../../app/theme'
 import { Permissions } from '../../auth/permissions'
 import { baseRoutes, departments, session } from '../../test/fixtures'
 import { json, mockApi, problem } from '../../test/mockApi'
@@ -193,6 +195,7 @@ const listItem: ConsentFormListItem = {
   createdByName: 'Điều dưỡng Demo',
   createdAtUtc: '2026-11-11T02:00:00Z',
   updatedAtUtc: '2026-11-11T02:00:00Z',
+  awaitingHospital: true,
 }
 
 const page = <T,>(items: T[]) => ({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
@@ -354,6 +357,60 @@ describe('Lập phiếu: lấy người bệnh từ hệ thống bệnh viện',
     expect(await screen.findByRole('button', { name: 'Lập phiếu CK-01' })).toBeInTheDocument()
   })
 
+  const searchBox = () => screen.findByPlaceholderText('Tìm theo họ tên, mã người bệnh hoặc số CCCD')
+
+  it('ô tìm hồ sơ: gõ mã chưa có hồ sơ thì tự lấy từ hệ thống bệnh viện (quyết định 162)', async () => {
+    const { calls } = mockApi(routes({ status: 'Found', patient: source, existingPatient: null }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), ' BN000125 {Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'Lưu hồ sơ người bệnh' })
+    expect(within(dialog).getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung')
+    expect(calls.filter((c) => c.path === '/api/v1/patients/lookup-source').map((c) => c.body)).toEqual([{ patientCode: 'BN000125' }])
+  })
+
+  it('ô tìm hồ sơ: đủ 12 số thì tra theo CCCD; hệ thống bệnh viện không có thì báo rõ; họ tên không tra', async () => {
+    const { calls } = mockApi(routes({ status: 'NotFound', patient: null, existingPatient: null }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+    const lookups = () => calls.filter((c) => c.path === '/api/v1/patients/lookup-source').map((c) => c.body)
+
+    await user.type(await searchBox(), 'Dung{Enter}')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('Dung'))).toBe(true))
+    expect(lookups()).toEqual([])
+
+    await user.clear(await searchBox())
+    await user.type(await searchBox(), '036188000125{Enter}')
+    expect(await screen.findByText(/Không tìm thấy người bệnh trong hệ thống bệnh viện/)).toBeInTheDocument()
+    expect(lookups()).toEqual([{ citizenId: '036188000125' }])
+  })
+
+  it('ô tìm hồ sơ: hồ sơ đang ngưng sử dụng thì báo, không chọn để lập phiếu (quyết định 164)', async () => {
+    mockApi(routes({ status: 'Found', patient: source, existingPatient: { ...patient, deactivatedAtUtc: '2026-12-28T02:00:00Z' } }))
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), 'BN000125{Enter}')
+    expect(await screen.findByText(/đang ngưng sử dụng, không lập phiếu mới được/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Đổi người bệnh' })).not.toBeInTheDocument()
+  })
+
+  it('ô tìm hồ sơ: đã có hồ sơ thì hiện trong danh sách, không tra hệ thống bệnh viện', async () => {
+    const listed = { id: 'p-1', patientCode: 'BN000125', fullName: 'Phạm Thị Dung', dateOfBirth: '1988-04-05', gender: 'Female', citizenIdMasked: '0361******25' }
+    const { calls } = mockApi({
+      ...routes({ status: 'Found', patient: source, existingPatient: null }),
+      'GET /api/v1/patients': page([listed]),
+    })
+    renderApp('/phieu-dong-thuan/tao-moi')
+    const user = userEvent.setup()
+
+    await user.type(await searchBox(), 'BN000125{Enter}')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('BN000125'))).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Chọn Phạm Thị Dung' })).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/v1/patients/lookup-source')).toBe(false)
+  })
+
   it('chưa có hồ sơ: điền sẵn, chỉ nhập phần thiếu, lưu rồi chọn ngay để lập phiếu', async () => {
     const { calls } = mockApi({
       ...routes({ status: 'Found', patient: source, existingPatient: null }),
@@ -395,7 +452,7 @@ describe('Soạn và trình ký phiếu (màn hình 5, 8)', () => {
     await screen.findByText('Nội dung phiếu')
     expect(screen.queryByLabelText('Số thẻ BHYT')).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Khám BHYT' }))
-    await user.type(await screen.findByLabelText('Số thẻ BHYT'), 'GD4790000000125')
+    await user.type(await screen.findByLabelText(/^Số thẻ BHYT/), 'GD4790000000125')
     await user.click(screen.getByRole('checkbox', { name: 'Tôi đã đọc và hiểu nội dung cam kết.' }))
     await user.click(screen.getByRole('radio', { name: 'Người đại diện ký thay' }))
     await user.click(screen.getByRole('combobox', { name: 'Người đại diện ký thay' }))
@@ -561,6 +618,32 @@ describe('Phiếu chờ ký', () => {
     expect(screen.queryByRole('button', { name: /Hủy phiếu/ })).not.toBeInTheDocument()
   })
 
+
+  it('điện thoại không hiện được PDF trong trang (Chrome, Samsung Internet trên Android): Xem PDF nhắc tải file thay cho khung trống, có nút Tải PDF (quyết định 124)', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': pending(),
+      'GET /api/v1/consent-forms/f-1/pdf': () => new Response('%PDF-1.7', { headers: { 'Content-Type': 'application/pdf' } }),
+    })
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false, configurable: true })
+    try {
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xem PDF/ }))
+      const pdf = await screen.findByRole('dialog', { name: 'PDF phiếu PDT-2026-000001' })
+      expect(await within(pdf).findByText('Trình duyệt trên thiết bị này không hiện được PDF ngay trong trang.')).toBeInTheDocument()
+      expect(within(pdf).getByText(/Bấm Tải PDF để tải file về máy, rồi mở bằng ứng dụng xem PDF/)).toBeInTheDocument()
+      // Không còn khung xem để trống.
+      expect(screen.queryByTitle('PDF phiếu PDT-2026-000001')).not.toBeInTheDocument()
+      const download = within(pdf).getByRole('button', { name: /Tải PDF/ }).closest('a')
+      expect(download).toHaveAttribute('download', 'PDT-2026-000001.pdf')
+      expect(download).toHaveAttribute('href', 'blob:pdf')
+      expect(calls.filter((c) => c.path === '/api/v1/consent-forms/f-1/pdf')).toHaveLength(1)
+    } finally {
+      Reflect.deleteProperty(navigator, 'pdfViewerEnabled')
+    }
+  })
   it('trả về nháp thì soạn lại được, giữ nội dung đã nhập', async () => {
     let current = pending()
     const { calls } = mockApi({
@@ -594,8 +677,8 @@ function mockCanvas() {
 }
 
 /** Nhân viên ký một nét vào khung ký trong hộp thoại xác nhận. */
-async function staffSigns(dialogName: RegExp) {
-  const dialog = await screen.findByRole('dialog', { name: dialogName })
+async function staffSigns(dialogName: RegExp | HTMLElement) {
+  const dialog = dialogName instanceof HTMLElement ? dialogName : await screen.findByRole('dialog', { name: dialogName })
   const canvas = within(dialog).getByRole('img', { name: /Khung ký tên/ })
   fireEvent.pointerDown(canvas, { clientX: 40, clientY: 120, pointerId: 1, pointerType: 'mouse' })
   fireEvent.pointerMove(canvas, { clientX: 160, clientY: 80, pointerId: 1, pointerType: 'mouse' })
@@ -674,6 +757,190 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ useSpecimen: true })
   })
 
+  it('danh sách phiếu: quét CCCD ra phiếu của người bệnh, bấm Xác nhận ký ngay trên danh sách (quyết định 110)', async () => {
+    const signer = () => session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const { calls } = mockApi({
+      ...baseRoutes(signer()),
+      'GET /api/v1/consent-forms': page([listItem]),
+      'GET /api/v1/consent-templates': [],
+      'GET /api/v1/consent-forms/f-1': () => signedByPatient(true),
+      'POST /api/v1/consent-forms/f-1/complete': () => completed({ actions: actions() }),
+    })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Quét CCCD/ }))
+    const scan = await findDialogWith('Quét CCCD của người bệnh')
+    // Máy quét 2D gõ nội dung mã QR rồi Enter (dữ liệu giả lập).
+    await user.click(within(scan).getByRole('textbox', { name: 'Mã QR trên CCCD' }))
+    await user.paste('036188000125||Phạm Thị Dung|05041988|Nữ|Số 9 Đường Thử Nghiệm|01062021')
+    await user.keyboard('{Enter}')
+
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/api/v1/consent-forms' && c.search.includes('keyword=036188000125'))).toBe(true),
+    )
+    expect(await screen.findByText(/Phiếu của người bệnh Phạm Thị Dung \(theo CCCD vừa quét\)/)).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Tìm phiếu' })).toHaveValue('036188000125')
+
+    await user.click(screen.getByRole('button', { name: /Xác nhận/ }))
+    const dialog = await findDialogWith('Ký xác nhận và hoàn tất phiếu PDT-2026-000001')
+    await staffSigns(dialog)
+    await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+
+    expect(await screen.findByText('Đã xác nhận và hoàn tất phiếu PDT-2026-000001.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/v1/consent-forms/f-1/complete')!.body).toEqual({ image: 'TkhBTl9WSUVOX0tZ' })
+  })
+
+  describe('danh sách phiếu: bấm Xác nhận mà chưa làm được thì nói rõ phiếu đang chờ ai (quyết định 205)', () => {
+    const receptionist = { id: 'r-rec', code: 'RECEPTIONIST', name: 'Tiếp đón' }
+    const nurseRole = { id: 'r-nurse', code: 'NURSE', name: 'Điều dưỡng' }
+    const step = (confirmed: boolean) => ({
+      key: 'nurse',
+      label: 'Người tư vấn',
+      roleCode: 'NURSE',
+      roleName: 'Điều dưỡng',
+      isNext: !confirmed,
+      confirmation: confirmed ? { ...hospitalSignature, role: 'Staff' as const, stepKey: 'nurse' } : null,
+    })
+
+    it.each([
+      {
+        name: 'thiếu vai trò xác nhận cuối',
+        roles: [nurseRole],
+        form: () => signedByPatient(false),
+        text: 'Người bệnh đã ký, phiếu đang chờ nhân viên có vai trò Tiếp đón xác nhận. Tài khoản của bạn chưa có vai trò này: nhờ người có vai trò đó xác nhận, hoặc nhờ quản trị gán thêm vai trò cho bạn rồi đăng nhập lại.',
+      },
+      {
+        name: 'thiếu vai trò của bước giữa',
+        roles: [receptionist],
+        form: () => ({ ...signedByPatient(false), steps: [step(false)] }),
+        text: 'phiếu đang chờ nhân viên có vai trò Điều dưỡng xác nhận bước “Người tư vấn”. Tài khoản của bạn chưa có vai trò này',
+      },
+      {
+        name: 'đủ vai trò nhưng đã xác nhận bước khác',
+        roles: [nurseRole, receptionist],
+        form: () => ({ ...signedByPatient(false), steps: [step(true)] }),
+        text: 'Bạn đã xác nhận một bước khác của phiếu này. Phiếu đang chờ một nhân viên khác có vai trò Tiếp đón xác nhận.',
+      },
+      {
+        name: 'đã xác nhận bước giữa, thiếu vai trò xác nhận cuối: gán thêm vai trò cũng không xác nhận được',
+        roles: [nurseRole],
+        form: () => ({ ...signedByPatient(false), steps: [step(true)] }),
+        text: 'Tài khoản của bạn chưa có vai trò này: nhờ người có vai trò đó xác nhận (mỗi bước phải một người khác nhau).',
+      },
+      {
+        name: 'vừa được gán vai trò lúc hộp đang mở, chưa xác nhận bước nào',
+        roles: [receptionist],
+        form: () => signedByPatient(false),
+        text: 'Phiếu đang chờ nhân viên có vai trò Tiếp đón xác nhận. Tài khoản của bạn vừa có vai trò này: đóng hộp rồi bấm Xác nhận lại.',
+      },
+      {
+        name: 'người bệnh phải ký lại',
+        roles: [receptionist],
+        form: () => detail({ status: 'PendingSignature', actions: actions() }),
+        text: 'Người bệnh chưa ký phiếu này. Người bệnh ký xong thì nhân viên mới xác nhận được.',
+      },
+      {
+        name: 'người khác vừa hoàn tất',
+        roles: [receptionist],
+        form: () => completed({ actions: actions() }),
+        text: 'Phiếu đang ở trạng thái Hoàn tất, không còn chờ xác nhận.',
+      },
+    ])('$name', async ({ roles, form, text }) => {
+      mockApi({
+        ...baseRoutes(session({ ...nurse().user, roles, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })),
+        'GET /api/v1/consent-forms': page([listItem]),
+        'GET /api/v1/consent-templates': [],
+        'GET /api/v1/consent-forms/f-1': form,
+      })
+      renderApp('/phieu-dong-thuan')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận/ }))
+      const link = await screen.findByRole('link', { name: 'Mở phiếu' })
+      expect(link).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
+      expect(link.closest('[role="dialog"]')).toHaveTextContent(text)
+    })
+  })
+
+  it('danh sách phiếu: nút Xác nhận nền cam, nút Chép thông tin viền xanh dương, các nút khác giữ màu cũ (quyết định 199)', async () => {
+    const signer = session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const second = { ...listItem, id: 'f-2', formNo: 'PDT-2026-000002' }
+    mockApi({ ...baseRoutes(signer), 'GET /api/v1/consent-forms': page([listItem, second]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+
+    const confirms = await screen.findAllByRole('button', { name: /Xác nhận/ })
+    expect(confirms).toHaveLength(2)
+    for (const button of confirms) expect(button).toHaveStyle({ backgroundColor: CONFIRM_ORANGE[0], color: '#ffffff' })
+    for (const button of screen.getAllByRole('button', { name: /^Chép thông tin phiếu/ })) {
+      expect(button).toHaveStyle({ backgroundColor: '#ffffff', color: '#2f54eb' })
+    }
+    expect(screen.getByRole('button', { name: /Lập phiếu/ })).toHaveStyle({ backgroundColor: BRAND })
+  })
+
+  it('danh sách phiếu: mã quét không phải CCCD thì báo, không lọc; không có quyền ký thì không có nút Xác nhận', async () => {
+    mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms': page([listItem]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('link', { name: 'PDT-2026-000001' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Quét CCCD/ }))
+    const scan = await findDialogWith('Quét CCCD của người bệnh')
+    await user.click(within(scan).getByRole('textbox', { name: 'Mã QR trên CCCD' }))
+    await user.paste('khong-phai-cccd')
+    await user.keyboard('{Enter}')
+
+    expect(await within(scan).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Tìm phiếu' })).toHaveValue('')
+  })
+
+  it('danh sách phiếu: tìm theo họ tên người bệnh, gõ không dấu, thứ tự nào cũng được (quyết định 116)', async () => {
+    const { calls } = mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms': page([listItem]), 'GET /api/v1/consent-templates': [] })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    const search = await screen.findByRole('searchbox', { name: 'Tìm phiếu' })
+    expect(search).toHaveAttribute('placeholder', 'Tìm theo họ tên, số CCCD, số phiếu, mã người bệnh')
+    await user.type(search, '  dung pham {Enter}')
+
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path === '/api/v1/consent-forms' && new URLSearchParams(c.search).get('keyword') === 'dung pham'),
+      ).toBe(true),
+    )
+  })
+
+  it('danh sách phiếu: lọc phiếu chờ bệnh viện ký xác nhận; phiếu người bệnh chưa ký không có nút Xác nhận (quyết định 117)', async () => {
+    const signer = () => session({ ...nurse().user, permissions: [...nurse().user.permissions, Permissions.ConsentsSign] })
+    const waiting: ConsentFormListItem = { ...listItem, id: 'f-2', formNo: 'PDT-2026-000002', awaitingHospital: false }
+    const { calls } = mockApi({
+      ...baseRoutes(signer()),
+      'GET /api/v1/consent-forms': page([listItem, waiting]),
+      'GET /api/v1/consent-templates': [],
+    })
+    renderApp('/phieu-dong-thuan')
+    const user = userEvent.setup()
+
+    const signed = (await screen.findByRole('link', { name: 'PDT-2026-000001' })).closest('tr')!
+    const unsigned = screen.getByRole('link', { name: 'PDT-2026-000002' }).closest('tr')!
+    expect(within(signed).getByText('Chờ bệnh viện xác nhận')).toBeInTheDocument()
+    expect(within(signed).getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument()
+    expect(within(unsigned).getByText('Chờ người bệnh ký')).toBeInTheDocument()
+    expect(within(unsigned).queryByRole('button', { name: /Xác nhận/ })).not.toBeInTheDocument()
+
+    const lastSearch = () => new URLSearchParams(calls.filter((c) => c.path === '/api/v1/consent-forms').at(-1)!.search)
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }))
+    await user.click(await screen.findByTitle('Chờ bệnh viện ký xác nhận'))
+    await waitFor(() => expect(lastSearch().get('stage')).toBe('AwaitingHospital'))
+    expect(lastSearch().get('status')).toBeNull()
+
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }))
+    await user.click(await screen.findByTitle('Chờ ký (tất cả)'))
+    await waitFor(() => expect(lastSearch().get('status')).toBe('PendingSignature'))
+    expect(lastSearch().get('stage')).toBeNull()
+  })
+
   it('chưa có chữ ký mẫu: phải ký vào khung, có chỗ đăng ký chữ ký mẫu', async () => {
     mockApi({ ...baseRoutes(nurse()), 'GET /api/v1/consent-forms/f-1': () => signedByPatient(true) })
     renderApp('/phieu-dong-thuan/f-1')
@@ -713,6 +980,53 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     expect(screen.getByText(/Phạm Thị Dung \(người bệnh\) ký tay trên điện thoại – Đồng ý/)).toBeInTheDocument()
     expect(screen.getByText('ab'.repeat(32))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Trả về nháp/ })).not.toBeInTheDocument()
+  })
+
+  it('người bệnh điểm chỉ: phiếu là đã ký, ghi ngón tay đã dùng; lịch sử ghi điểm chỉ, không ghi nơi điểm chỉ (quyết định 130, 132)', async () => {
+    const fingerprint = {
+      ...patientSignature,
+      method: 'Fingerprint' as const,
+      finger: 'RightIndex' as const,
+      fingerprintConsentVersion: '1',
+      statement: 'Tôi đồng ý',
+    }
+    mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': () => ({ ...signedByPatient(true), signatures: [fingerprint] }),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    expect(await screen.findByText(/^Phạm Thị Dung đã điểm chỉ \(ngón trỏ phải\) lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu đang chờ ký')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Xác nhận và hoàn tất/ })).toBeInTheDocument()
+    expect(screen.getByText('Phạm Thị Dung (người bệnh) điểm chỉ (ngón trỏ phải) – Đồng ý')).toBeInTheDocument()
+    expect(screen.getByText('“Tôi đồng ý”')).toBeInTheDocument()
+  })
+
+  it('người đại diện ký tay thay người bệnh: phiếu là đã ký, ghi tên người đại diện (quyết định 130)', async () => {
+    const representativeSignature = { ...patientSignature, role: 'Representative' as const, signerName: 'Phạm Văn Chồng' }
+    mockApi({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/consent-forms/f-1': () => ({
+        ...signedByPatient(true),
+        signerKind: 'Representative' as const,
+        representative: {
+          id: 'r-1',
+          fullName: 'Phạm Văn Chồng',
+          relationship: 'Spouse' as const,
+          citizenId: '036085000777',
+          phoneNumber: null,
+        },
+        signatures: [representativeSignature],
+      }),
+    })
+    renderApp('/phieu-dong-thuan/f-1')
+
+    // Chờ trang phiếu hiện ra (nút này có cả khi phiếu chưa ký), rồi mới xem dòng trạng thái.
+    expect(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ })).toBeInTheDocument()
+    expect(screen.queryByText('Phiếu đang chờ ký')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Phạm Văn Chồng đã ký lúc .* \(Đồng ý\)$/)).toBeInTheDocument()
+    expect(screen.getByText('Phạm Văn Chồng (người đại diện) ký tay trên điện thoại – Đồng ý')).toBeInTheDocument()
   })
 
   it('mẫu có bước xác nhận theo vai trò: người đúng vai trò xác nhận bước đang chờ, sau đó mới tới xác nhận cuối', async () => {
@@ -799,6 +1113,84 @@ describe('Ký, hoàn tất, thu hồi (Sprint 4)', () => {
     )
     expect(await screen.findByText('Thu hồi: Ghi sai hình thức khám')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Lập phiếu thay thế/ })).toBeInTheDocument()
+  })
+
+  // Quyết định 206: phần mềm tự gửi PDF lên HIS sau khi ký, trang phiếu cho biết đã lên chưa.
+  describe('trạng thái trên HIS', () => {
+    const STATUS = '/api/v1/emr/forms/ConsentForm/f-1/status'
+    const his = (overrides: Partial<EmrFormStatus>): EmrFormStatus => ({
+      state: null,
+      note: null,
+      plannedAtUtc: null,
+      sentAtUtc: null,
+      sentByName: null,
+      automatic: false,
+      earlierVersionOnHis: false,
+      canLink: false,
+      ...overrides,
+    })
+    const hisRoutes = (status: object) => ({
+      ...baseRoutes(nurse()),
+      'GET /api/v1/features': { his: false, smartCa: false, patientSource: false, departmentsFromHis: false, emrFiling: true },
+      [`GET ${STATUS}`]: status,
+    })
+
+    it('chỉ hỏi HIS khi phiếu đã hoàn tất: ký xong thì thấy phiếu đang chờ gửi', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:chu-ky-mau')
+      URL.revokeObjectURL = vi.fn()
+      let current = signedByPatient(true)
+      const { calls } = mockApi({
+        ...hisRoutes(his({ state: 'Waiting' })),
+        'GET /api/v1/consent-forms/f-1': () => current,
+        'GET /api/v1/account/signature-specimen': () => new Response('PNG-gia-lap', { headers: { 'Content-Type': 'image/png' } }),
+        'POST /api/v1/consent-forms/f-1/complete': () => (current = completed({ actions: actions() })),
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('button', { name: /Xác nhận và hoàn tất/ }))
+      const dialog = await screen.findByRole('dialog', { name: /Ký xác nhận và hoàn tất phiếu/ })
+      await within(dialog).findByRole('img', { name: 'Chữ ký mẫu của bạn' })
+      expect(calls.some((c) => c.path === STATUS)).toBe(false)
+      await user.click(within(dialog).getByRole('button', { name: 'Ký và hoàn tất' }))
+
+      expect(await screen.findByText('Chờ gửi lên HIS')).toBeInTheDocument()
+    })
+
+    it('thu hồi phiếu đã lên HIS thì báo ngay HIS còn bản cũ phải gỡ', async () => {
+      let current = completed()
+      let status = his({ state: 'Sent', sentAtUtc: '2026-11-11T03:25:00Z', sentByName: 'Tiếp đón Demo', automatic: true })
+      mockApi({
+        ...hisRoutes(() => status),
+        'GET /api/v1/consent-forms/f-1': () => current,
+        'POST /api/v1/consent-forms/f-1/revoke': () => {
+          status = his({ earlierVersionOnHis: true })
+          return (current = completed({ status: 'Revoked', revokedAtUtc: '2026-11-11T05:00:00Z', revokeReason: 'Ghi sai nội dung', actions: actions() }))
+        },
+      })
+      renderApp('/phieu-dong-thuan/f-1')
+      const user = userEvent.setup()
+
+      expect(await screen.findByText(/^Đã lên HIS lúc .*, Tiếp đón Demo \(tự gửi\)$/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Thu hồi/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(within(dialog).getByLabelText('Lý do thu hồi'), 'Ghi sai nội dung')
+      await user.click(within(dialog).getByRole('button', { name: 'Thu hồi' }))
+
+      expect(await screen.findByText('HIS còn bản cũ của phiếu này, cần gỡ trên HIS.')).toBeInTheDocument()
+      expect(screen.queryByText(/^Đã lên HIS/)).not.toBeInTheDocument()
+    })
+
+    it('không lấy được trạng thái thì trang phiếu vẫn đủ như thường, không báo lỗi', async () => {
+      const { calls } = mockApi({ ...hisRoutes(() => problem(500, 'Máy chủ gặp lỗi (giả lập).')), 'GET /api/v1/consent-forms/f-1': completed() })
+      const { queryClient } = renderApp('/phieu-dong-thuan/f-1')
+
+      expect(await screen.findByText('Phiếu đã hoàn tất')).toBeInTheDocument()
+      await waitFor(() => expect(calls.some((c) => c.path === STATUS)).toBe(true))
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      expect(screen.queryByText(/HIS/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Máy chủ gặp lỗi/)).not.toBeInTheDocument()
+    })
   })
 
   it('lập phiếu thay thế cho phiếu đã thu hồi: cùng người bệnh, cùng mẫu, cùng khoa, tham chiếu phiếu cũ', async () => {

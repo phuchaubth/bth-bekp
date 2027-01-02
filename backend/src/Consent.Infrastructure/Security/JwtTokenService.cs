@@ -77,6 +77,22 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, IClock clock
 
         var now = clock.UtcNow;
         var expiresAt = now.AddMinutes(_options.SigningTokenMinutes);
+        var payload = new Dictionary<string, object>
+        {
+            [AppClaimTypes.Subject] = claims.StaffUserId.ToString(),
+            [AppClaimTypes.UserName] = claims.StaffUserName,
+            // Một phiếu: chuỗi (như trước); bộ phiếu: mảng, mỗi phần tử thành một claim cùng loại khi đọc token.
+            [AppClaimTypes.SigningForm] = claims.FormIds.Count == 1
+                ? claims.FormIds[0].ToString()
+                : claims.FormIds.Select(id => id.ToString()).ToArray(),
+            [AppClaimTypes.SigningSession] = claims.SessionId.ToString(),
+            [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),
+        };
+        if (claims.OnDevice)
+        {
+            payload[AppClaimTypes.SigningOnDevice] = "true";
+        }
+
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,
@@ -84,17 +100,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, IClock clock
             IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,
             Expires = expiresAt.UtcDateTime,
-            Claims = new Dictionary<string, object>
-            {
-                [AppClaimTypes.Subject] = claims.StaffUserId.ToString(),
-                [AppClaimTypes.UserName] = claims.StaffUserName,
-                // Một phiếu: chuỗi (như trước); bộ phiếu: mảng, mỗi phần tử thành một claim cùng loại khi đọc token.
-                [AppClaimTypes.SigningForm] = claims.FormIds.Count == 1
-                    ? claims.FormIds[0].ToString()
-                    : claims.FormIds.Select(id => id.ToString()).ToArray(),
-                [AppClaimTypes.SigningSession] = claims.SessionId.ToString(),
-                [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),
-            },
+            Claims = payload,
             SigningCredentials = new SigningCredentials(_options.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
         };
 

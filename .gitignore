@@ -21,3 +21,16 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# FDx SDK Pro, driver SecuGen: không bao giờ đưa vào kho mã (quyết định 130)
+# Không có mẫu *secugen*: các file mã nguồn SecuGen*.cs của chương trình điểm chỉ vẫn được theo dõi.
+sgfplib*.dll
+sgfpamx*.dll
+sgwsqlib*.dll
+sgfdu*.dll
+sgbledev*.dll
+*.sys
+*.inf
+*.cat
+FDx SDK Pro*/
+FDx_SDK*/

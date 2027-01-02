@@ -11,6 +11,9 @@ public sealed class AuthServiceTests
 {
     private const string Password = AppTestContext.DefaultPassword;
 
+    /// <summary>Tắt kiểm tra ngầm (quyết định 175, có test riêng ở <see cref="LoginGuardTests"/>) để thử riêng việc khóa tài khoản.</summary>
+    private static AuthOptions WithoutChallenge => new() { ChallengeAfterFailures = 0 };
+
     [Fact]
     public async Task Login_WithValidCredentials_ReturnsSession_StoresHashedRefreshToken_AndAudits()
     {
@@ -52,7 +55,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task FiveWrongPasswords_LockAccount_AndCorrectPasswordIsThenRejected()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(WithoutChallenge);
         var user = ctx.AddUser("tiepdon");
         var service = ctx.CreateAuthService();
 
@@ -74,7 +77,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task Login_AfterLockoutExpires_Succeeds()
     {
-        var ctx = new AppTestContext();
+        var ctx = new AppTestContext(WithoutChallenge);
         ctx.AddUser("tiepdon");
         var service = ctx.CreateAuthService();
         for (var i = 0; i < 5; i++)
@@ -86,6 +89,25 @@ public sealed class AuthServiceTests
 
         var result = await service.LoginAsync(new LoginRequest("tiepdon", Password), CancellationToken.None);
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task DeletedUser_CannotLogIn_AndIsTreatedAsAnUnknownAccount()
+    {
+        var ctx = new AppTestContext();
+        var admin = ctx.AddUser("admin1", role: SystemRoles.Administrator);
+        var deleted = ctx.AddUser("nghiviec", active: false);
+        deleted.Delete(admin.Id, DateTimeOffset.UtcNow);
+        var service = ctx.CreateAuthService();
+
+        var result = await service.LoginAsync(new LoginRequest("nghiviec", Password), CancellationToken.None);
+
+        // Không báo "ngưng sử dụng" (như tài khoản không tồn tại), không tạo phiên.
+        Assert.Equal(AuthErrors.InvalidCredentials, result.Error);
+        Assert.Empty(ctx.Store.RefreshTokens);
+        var audit = Assert.Single(ctx.Store.AuditLogs, a => a.Action == AuditActions.LoginFailed);
+        Assert.Contains("deleted_user", audit.Details, StringComparison.Ordinal);
+        Assert.Equal(deleted.Id.ToString(), audit.EntityId);
     }
 
     [Fact]

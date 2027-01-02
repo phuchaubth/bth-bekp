@@ -131,6 +131,33 @@ describe('Tiếp nhận người bệnh (màn hình 4)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/nguoi-benh/p-1'))
   })
 
+  it.each([
+    ['lap-phieu', '/phieu-dong-thuan/tao-moi'],
+    // Quyết định 202: mở từ trang lập giấy cam kết nhập viện thì quay lại trang đó.
+    ['lap-phieu-nhap-vien', '/phieu-nhap-vien/tao-moi'],
+  ])('mở từ trang lập phiếu (%s): lưu hồ sơ mới hoặc chọn hồ sơ đã có đều quay lại đúng trang đó, đã chọn người bệnh', async (next, createPath) => {
+    let existingPatient: PatientDetail | null = null
+    mockApi({
+      ...baseRoutes(nurse()),
+      ...withHis,
+      'POST /api/v1/patients/lookup': () => json({ ...hisFound, existingPatient }),
+      'POST /api/v1/patients': () => json(detail(), 201),
+      'GET /api/v1/patients/p-1': detail(),
+    })
+    const first = renderApp(`/nguoi-benh/tiep-nhan?tiepTheo=${next}`)
+
+    const user = await scan(QR)
+    await screen.findByText('Đã tìm thấy người bệnh trên HIS')
+    await user.click(screen.getByRole('button', { name: 'Lưu và lập phiếu' }))
+    await waitFor(() => expect(first.router.state.location).toMatchObject({ pathname: createPath, search: '?patientId=p-1' }))
+    first.unmount()
+
+    existingPatient = detail()
+    const second = renderApp(`/nguoi-benh/tiep-nhan?tiepTheo=${next}`)
+    await (await scan(QR)).click(await screen.findByRole('button', { name: 'Lập phiếu cho người bệnh này' }))
+    expect(second.router.state.location).toMatchObject({ pathname: createPath, search: '?patientId=p-1' })
+  })
+
   it('cập nhật hồ sơ đã có theo CCCD mới quét: thông tin trên thẻ được ưu tiên, giữ thông tin bổ sung', async () => {
     const existing = detail({ permanentAddress: 'Địa chỉ cũ trước khi đổi thẻ', occupation: 'Giáo viên' })
     const { calls } = mockApi({
@@ -383,32 +410,31 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
   })
 
   it('hồ sơ: các phiếu của người bệnh và nút lập phiếu mới cho người bệnh này', async () => {
+    const form = {
+      id: 'f-1',
+      formNo: 'PDT-2026-000001',
+      status: 'PendingSignature',
+      templateId: 't-ck',
+      templateCode: 'CK-01',
+      templateName: 'Giấy cam kết sử dụng dịch vụ',
+      templateVersionNo: 1,
+      patientId: 'p-1',
+      patientName: 'Phạm Thị Dung',
+      patientCode: 'BN88000125',
+      departmentId: 'd-noi',
+      departmentName: 'Khoa Nội tổng hợp',
+      createdByName: 'Điều dưỡng Demo',
+      createdAtUtc: '2026-11-11T02:00:00Z',
+      updatedAtUtc: '2026-11-11T02:00:00Z',
+    }
     const { calls } = mockApi({
       ...baseRoutes(session({ permissions: [Permissions.PatientsRead, Permissions.ConsentsRead, Permissions.ConsentsCreate] })),
       'GET /api/v1/patients/p-1': detail(),
       'GET /api/v1/consent-forms': {
-        items: [
-          {
-            id: 'f-1',
-            formNo: 'PDT-2026-000001',
-            status: 'PendingSignature',
-            templateId: 't-ck',
-            templateCode: 'CK-01',
-            templateName: 'Giấy cam kết sử dụng dịch vụ',
-            templateVersionNo: 1,
-            patientId: 'p-1',
-            patientName: 'Phạm Thị Dung',
-            patientCode: 'BN88000125',
-            departmentId: 'd-noi',
-            departmentName: 'Khoa Nội tổng hợp',
-            createdByName: 'Điều dưỡng Demo',
-            createdAtUtc: '2026-11-11T02:00:00Z',
-            updatedAtUtc: '2026-11-11T02:00:00Z',
-          },
-        ],
+        items: [form, { ...form, id: 'f-2', formNo: 'PDT-2026-000002', status: 'Completed', templateCode: '40-BV2', templateName: 'Giấy cam kết nhập viện (giả lập)' }],
         page: 1,
         pageSize: 20,
-        totalCount: 1,
+        totalCount: 2,
         totalPages: 1,
       },
     })
@@ -417,9 +443,14 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
 
     expect(await screen.findByRole('link', { name: 'PDT-2026-000001' })).toHaveAttribute('href', '/phieu-dong-thuan/f-1')
     expect(screen.getByText('Chờ ký')).toBeInTheDocument()
-    expect(calls.find((c) => c.path === '/api/v1/consent-forms')!.search).toContain('patientId=p-1')
+    // Quyết định 202: thẻ có cả giấy cam kết nhập viện (xin mọi mẫu), giấy đó mở ở đường dẫn nội trú.
+    expect(screen.getByText('Phiếu đăng ký khám, cam kết nhập viện')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PDT-2026-000002' })).toHaveAttribute('href', '/phieu-nhap-vien/f-2')
+    const { search } = calls.find((c) => c.path === '/api/v1/consent-forms')!
+    expect(search).toContain('patientId=p-1')
+    expect(search).not.toContain('inpatient')
 
-    await user.click(screen.getByRole('button', { name: /Lập phiếu/ }))
+    await user.click(screen.getByRole('button', { name: /Lập phiếu$/ }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/phieu-dong-thuan/tao-moi'))
     expect(router.state.location.search).toBe('?patientId=p-1')
@@ -546,7 +577,7 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
       expect(calls.find((c) => c.path === '/api/v1/patients/lookup-source')!.body).toEqual({ citizenId: '036188000125' })
     })
 
-    it('quét CCCD: lấy thêm từ hệ thống bệnh viện, chỉ điền ô còn trống (thông tin trên thẻ được ưu tiên)', async () => {
+    it('quét CCCD: chỉ lấy thông tin trên mã QR, không tra hệ thống bệnh viện', async () => {
       const { calls } = mockApi({
         ...baseRoutes(nurse()),
         ...withSource,
@@ -561,10 +592,13 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
 
       await scan(QR)
 
-      await waitFor(() => expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0900000123'))
-      expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung')
-      expect(screen.getByRole('textbox', { name: 'Mã người bệnh' })).toHaveValue('BN-GL-001')
-      expect(calls.find((c) => c.path === '/api/v1/patients/lookup-source')!.body).toEqual({ citizenId: '036188000125' })
+      await waitFor(() => expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Dung'))
+      await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients/lookup')).toBe(true))
+      await waitFor(() => expect(screen.queryByText(/Đang tra cứu hồ sơ/)).not.toBeInTheDocument())
+      expect(calls.some((c) => c.path === '/api/v1/patients/lookup-source')).toBe(false)
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('')
+      expect(screen.getByRole('textbox', { name: 'Mã người bệnh' })).toHaveValue('')
+      expect(screen.queryByText('Đã lấy thông tin từ hệ thống bệnh viện')).not.toBeInTheDocument()
     })
 
     it('không tìm thấy hoặc mất kết nối: báo để nhập tay', async () => {
@@ -580,5 +614,89 @@ describe('Danh sách và hồ sơ người bệnh (màn hình 9, 10)', () => {
 
       expect(await screen.findByText(/Chưa kết nối được hệ thống thông tin người bệnh/)).toBeInTheDocument()
     })
+  })
+})
+
+describe('Ngưng sử dụng, mở lại, xóa hồ sơ (quyết định 164)', () => {
+  const admin = () =>
+    session({ permissions: [Permissions.PatientsRead, Permissions.PatientsManage, Permissions.PatientsDeactivate, Permissions.ConsentsRead, Permissions.ConsentsCreate] })
+  const noForms = { 'GET /api/v1/consent-forms': { items: [], page: 1, pageSize: 20, totalCount: 0 } }
+  const inactive = detail({ deactivatedAtUtc: '2026-12-28T02:00:00Z', deactivationReason: 'Hồ sơ trùng' })
+
+  it('ngưng sử dụng phải nhập lý do; ngưng rồi thì báo rõ, hết nút Lập phiếu, mở lại được', async () => {
+    const { calls } = mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': detail(),
+      'POST /api/v1/patients/p-1/deactivate': inactive,
+      'POST /api/v1/patients/p-1/reactivate': detail(),
+    })
+    renderApp('/nguoi-benh/p-1')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('button', { name: /Lập phiếu/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Ngưng sử dụng/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Ngưng sử dụng' }))
+    expect(await within(dialog).findByText('Nhập lý do.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path.endsWith('/deactivate'))).toBe(false)
+
+    // Lấy lại hồ sơ sau khi ngưng: máy chủ trả hồ sơ ngưng.
+    mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': inactive,
+      'POST /api/v1/patients/p-1/deactivate': inactive,
+      'POST /api/v1/patients/p-1/reactivate': detail(),
+    })
+    await user.type(within(dialog).getByLabelText('Lý do'), 'Hồ sơ trùng')
+    await user.click(within(dialog).getByRole('button', { name: 'Ngưng sử dụng' }))
+
+    expect(await screen.findByText(/Hồ sơ ngưng sử dụng từ/)).toBeInTheDocument()
+    expect(screen.getByText(/Lý do: Hồ sơ trùng/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Lập phiếu/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mở lại hồ sơ/ })).toBeInTheDocument()
+  })
+
+  it('xóa: hồ sơ đã có phiếu thì báo lỗi ngay trong hộp; xóa được thì về danh sách', async () => {
+    let refuse = true
+    const { calls } = mockApi({
+      ...baseRoutes(admin()),
+      ...noForms,
+      'GET /api/v1/patients/p-1': detail(),
+      'GET /api/v1/patients': { items: [], page: 1, pageSize: 20, totalCount: 0 },
+      'POST /api/v1/patients/p-1/delete': () =>
+        refuse ? problem(422, 'Hồ sơ đã có phiếu nên không xóa được.', { code: 'patients.has_forms' }) : new Response(null, { status: 204 }),
+    })
+    const { router } = renderApp('/nguoi-benh/p-1')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Xóa hồ sơ/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Lý do'), 'Tạo nhầm')
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa hồ sơ' }))
+    expect(await within(dialog).findByText('Hồ sơ đã có phiếu nên không xóa được.')).toBeInTheDocument()
+
+    refuse = false
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa hồ sơ' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/nguoi-benh'))
+    expect(calls.find((c) => c.path === '/api/v1/patients/p-1/delete')!.body).toEqual({ reason: 'Tạo nhầm' })
+  })
+
+  it('danh sách: người có quyền chọn xem cả hồ sơ ngưng sử dụng; người khác không thấy nút', async () => {
+    const item = { ...detail(), citizenIdMasked: '0361******25', deactivatedAtUtc: '2026-12-28T02:00:00Z' }
+    const { calls } = mockApi({ ...baseRoutes(admin()), 'GET /api/v1/patients': { items: [item], page: 1, pageSize: 20, totalCount: 1 } })
+    const { unmount } = renderApp('/nguoi-benh')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Hiện cả hồ sơ ngưng sử dụng' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/patients' && c.search.includes('includeInactive=true'))).toBe(true))
+    expect(await screen.findByText('Ngưng sử dụng')).toBeInTheDocument()
+    unmount()
+
+    mockApi({ ...baseRoutes(nurse()), ...noForms, 'GET /api/v1/patients/p-1': detail() })
+    renderApp('/nguoi-benh/p-1')
+    expect(await screen.findByRole('button', { name: /Sửa thông tin/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ngưng sử dụng|Xóa hồ sơ/ })).not.toBeInTheDocument()
   })
 })

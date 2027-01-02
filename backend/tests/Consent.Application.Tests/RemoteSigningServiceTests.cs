@@ -160,7 +160,9 @@ public sealed class RemoteSigningServiceTests
         Assert.Empty(form.Notices);
         Assert.False(form.Actions.CanStartSigning || form.Actions.CanConfirm || form.Actions.CanEdit);
         Assert.Equal("Trạm Y tế Phường Mẫu", form.Data["primaryCareFacility"]!.GetValue<string>());
-        Assert.Equal(1, Audits(s, AuditActions.ConsentFormRemoteSigningOpened));
+        // Người bệnh không đăng nhập, nhật ký vẫn phải ghi mở từ máy nào.
+        var opening = Assert.Single(s.Ctx.Store.AuditLogs, a => a.Action == AuditActions.ConsentFormRemoteSigningOpened);
+        Assert.Equal(((Guid?)null, (string?)null, "127.0.0.1", "unit-test"), (opening.UserId, opening.UserName, opening.IpAddress, opening.UserAgent));
         Assert.Equal(RemoteSigningState.Opened, (await Status(s, code.Id)).Value.State);
 
         // Ký bằng token phiên ký như trên máy của bệnh viện; xong thì mã không mở lại được.

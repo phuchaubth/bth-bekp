@@ -53,6 +53,26 @@ public sealed class PatientsController(PatientService patients, PatientSourceSer
     public async Task<IActionResult> Update(Guid id, PatientRequest request, CancellationToken cancellationToken) =>
         this.ToActionResult(await patients.UpdateAsync(id, request, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Ngưng sử dụng hồ sơ, có lý do (quyết định 164).</summary>
+    [HttpPost("{id:guid}/deactivate")]
+    [HasPermission(Permissions.PatientsDeactivate)]
+    public async Task<IActionResult> Deactivate(Guid id, PatientReasonRequest request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await patients.DeactivateAsync(id, request, cancellationToken).ConfigureAwait(false));
+
+    [HttpPost("{id:guid}/reactivate")]
+    [HasPermission(Permissions.PatientsDeactivate)]
+    public async Task<IActionResult> Reactivate(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await patients.ReactivateAsync(id, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Xóa hẳn hồ sơ chưa có phiếu nào. Dùng POST vì có lý do trong thân yêu cầu.</summary>
+    [HttpPost("{id:guid}/delete")]
+    [HasPermission(Permissions.PatientsDeactivate)]
+    public async Task<IActionResult> Delete(Guid id, PatientReasonRequest request, CancellationToken cancellationToken)
+    {
+        var result = await patients.DeleteAsync(id, request, cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(result, _ => NoContent());
+    }
+
     [HttpPost("{id:guid}/representatives")]
     [HasPermission(Permissions.PatientsManage)]
     public async Task<IActionResult> AddRepresentative(Guid id, RepresentativeRequest request, CancellationToken cancellationToken) =>

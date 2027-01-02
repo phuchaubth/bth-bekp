@@ -94,6 +94,7 @@ internal sealed class ConsentFormConfiguration : IEntityTypeConfiguration<Consen
         builder.Ignore(f => f.PatientSignature);
         builder.Ignore(f => f.HospitalSignature);
         builder.Ignore(f => f.StepSignatures);
+        builder.Ignore(f => f.EarliestStaffSigningAtUtc);
 
         // Tham chiếu chỉ để toàn vẹn dữ liệu; không xóa dây chuyền (phiếu là hồ sơ cần lưu trữ).
         builder.HasOne<Patient>().WithMany().HasForeignKey(f => f.PatientId).OnDelete(DeleteBehavior.Restrict);
@@ -111,8 +112,9 @@ internal sealed class ConsentFormConfiguration : IEntityTypeConfiguration<Consen
         {
             f.DepartmentId, f.TemplateId, f.Status, f.Decision, f.SignerKind, f.CreatedByUserId, f.CompletedAtUtc,
         });
+        // Kèm các cột để tìm phiếu tới lượt tự gửi lên HIS (mỗi phút) và đếm đối chiếu (quyết định 206).
         builder.HasIndex(f => f.CompletedAtUtc).HasFilter("[CompletedAtUtc] IS NOT NULL")
-            .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId });
+            .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId, f.Status, f.TemplateId, f.PatientId, f.EncounterNo });
         builder.HasIndex(f => f.RevokedAtUtc).HasFilter("[RevokedAtUtc] IS NOT NULL")
             .IncludeProperties(f => new { f.DepartmentId, f.CreatedByUserId });
         builder.HasIndex(f => new { f.CreatedByUserId, f.Status });
@@ -145,14 +147,20 @@ internal sealed class ConsentSignatureConfiguration : IEntityTypeConfiguration<C
         builder.Property(s => s.SignerTitle).HasMaxLength(ConsentSignature.TitleMaxLength);
         builder.Property(s => s.Device).HasMaxLength(ConsentSignature.DeviceMaxLength);
         builder.Property(s => s.StepKey).HasMaxLength(ConsentSignature.StepKeyMaxLength).IsUnicode(false);
+        builder.Ignore(s => s.RecordedAtUtc);
         builder.Property(s => s.Statement).HasMaxLength(ConsentSignature.StatementMaxLength);
+        // Quyết định 130: ngón tay và phiên bản câu đồng ý chỉ có khi người bệnh điểm chỉ (Method = Fingerprint).
+        builder.Property(s => s.Finger).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.FingerprintConsentVersion)
+            .HasMaxLength(ConsentSignature.FingerprintConsentVersionMaxLength).IsUnicode(false);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(s => s.FormId);
+        // Kèm vai trò, người ký để tìm người ký hoàn tất của nhiều phiếu mà không đọc tới ảnh chữ ký (quyết định 206).
+        builder.HasIndex(s => s.FormId).IncludeProperties(s => new { s.Role, s.UserId });
         // Mỗi bước xác nhận chỉ một lần trên một phiếu, kể cả khi hai người bấm cùng lúc.
         builder.HasIndex(s => new { s.FormId, s.StepKey }).IsUnique().HasFilter("[StepKey] IS NOT NULL");
     }
 
-    /// <summary>Ảnh chữ ký tay là dữ liệu cá nhân: lưu dạng bản mã (AES-256-GCM).</summary>
+    /// <summary>Ảnh chữ ký tay và ảnh điểm chỉ là dữ liệu cá nhân: lưu dạng bản mã (AES-256-GCM).</summary>
     public static void ConfigureEncryption(ModelBuilder modelBuilder, EncryptedBytesConverter encrypted) =>
         modelBuilder.Entity<ConsentSignature>().Property(s => s.ImagePng).HasColumnName("ImagePngEncrypted").IsUnicode(false)
             .HasConversion((ValueConverter)encrypted)

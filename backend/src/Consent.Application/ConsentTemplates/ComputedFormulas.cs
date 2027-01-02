@@ -11,11 +11,17 @@ public static class ComputedFormulas
     /// <summary>BMI = cân nặng (kg) / chiều cao (m)²; đầu vào: [cân nặng kg, chiều cao cm]; làm tròn 1 chữ số thập phân.</summary>
     public const string Bmi = "bmi";
 
+    /// <summary>
+    /// % sụt cân trong 3 tháng như bản giấy QT-KNGT/BM10 (quyết định 137) = (cân nặng 3 tháng trước − cân nặng hiện tại) / cân nặng
+    /// hiện tại × 100; đầu vào: [cân nặng hiện tại kg, cân nặng 3 tháng trước kg]; không sụt cân thì "0,0"; làm tròn 1 chữ số thập phân.
+    /// </summary>
+    public const string WeightLoss = "weightLoss";
+
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     /// <summary>Số trường đầu vào của từng công thức.</summary>
     public static IReadOnlyDictionary<string, int> InputCounts { get; } =
-        new Dictionary<string, int>(StringComparer.Ordinal) { [Bmi] = 2 };
+        new Dictionary<string, int>(StringComparer.Ordinal) { [Bmi] = 2, [WeightLoss] = 2 };
 
     /// <summary>Kết quả dạng chữ (dấu phẩy thập phân, ví dụ "21,5"); thiếu hoặc sai đầu vào thì trả về null.</summary>
     public static string? Compute(string formula, IReadOnlyList<string?> inputs)
@@ -32,6 +38,16 @@ public static class ComputedFormulas
                 var heightM = heightCm / 100m;
                 var bmi = Math.Round(weightKg / (heightM * heightM), 1, MidpointRounding.AwayFromZero);
                 return bmi.ToString("0.0", Vietnamese);
+            case WeightLoss when inputs.Count == 2 && ParseNumber(inputs[0]) is { } currentKg && ParseNumber(inputs[1]) is { } beforeKg:
+                if (currentKg <= 0 || beforeKg <= 0)
+                {
+                    return null;
+                }
+
+                var loss = beforeKg > currentKg
+                    ? Math.Round((beforeKg - currentKg) * 100m / currentKg, 1, MidpointRounding.AwayFromZero)
+                    : 0m;
+                return loss.ToString("0.0", Vietnamese);
             default:
                 return null;
         }

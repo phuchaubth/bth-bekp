@@ -178,6 +178,10 @@ public sealed class ConsentForm : Entity, IAuditableEntity
     public IEnumerable<ConsentSignature> StepSignatures =>
         _signatures.Where(s => s.Role == ConsentSignerRole.Staff).OrderBy(s => s.SignedAtUtc);
 
+    /// <summary>Mốc sớm nhất nhân viên được ghi giờ ký (quyết định 176): sau khi lập phiếu, người bệnh ký và các bước trước ký.</summary>
+    public DateTimeOffset EarliestStaffSigningAtUtc =>
+        _signatures.Select(s => s.RecordedAtUtc).Append(CreatedAtUtc).Max();
+
     public bool CanEdit => Status == ConsentFormStatus.Draft;
 
     public bool CanSubmit => Status == ConsentFormStatus.Draft;
@@ -295,7 +299,8 @@ public sealed class ConsentForm : Entity, IAuditableEntity
 
     /// <summary>
     /// Người bệnh (hoặc người đại diện đã chọn khi soạn phiếu) ký tay trong phiên ký đang mở. <paramref name="decision"/>
-    /// rỗng khi mẫu không hỏi Đồng ý/Từ chối (người bệnh chỉ ký xác nhận nội dung).
+    /// rỗng khi mẫu không hỏi Đồng ý/Từ chối (người bệnh chỉ ký xác nhận nội dung). <paramref name="dataJson"/>: nội dung phiếu
+    /// kèm lựa chọn của người ký (mẫu có câu người ký chọn khi ký); bỏ trống thì giữ nguyên nội dung đã trình ký.
     /// </summary>
     public ConsentSignature SignByPatient(
         Guid sessionId,
@@ -305,7 +310,59 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         string? device,
         Guid? staffUserId,
         DateTimeOffset nowUtc,
-        string? statement = null)
+        string? statement = null,
+        string? dataJson = null) =>
+        SignByPatientCore(
+            sessionId,
+            decision,
+            dataJson,
+            nowUtc,
+            role => ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement));
+
+    /// <summary>
+    /// Người bệnh điểm chỉ thay chữ ký trong phiên ký đang mở: tại kiosk (quyết định 130) hoặc trên máy của nhân viên (quyết
+    /// định 132). Trạng thái, phiên ký, quyết định và nội dung phiếu kiểm tra như khi ký tay. Vai trò lấy theo người ký của
+    /// phiếu: chỉ người bệnh điểm chỉ, phiếu do người đại diện ký bị từ chối. Nơi nào được điểm chỉ (công tắc của máy chủ,
+    /// loại phiên ký) là quy tắc của tầng ứng dụng.
+    /// </summary>
+    public ConsentSignature SignByPatient(
+        Guid sessionId,
+        ConsentDecision? decision,
+        string signerName,
+        byte[] imagePng,
+        FingerprintMark fingerprint,
+        string? device,
+        Guid? staffUserId,
+        DateTimeOffset nowUtc,
+        string? statement = null,
+        string? dataJson = null)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprint);
+        return SignByPatientCore(
+            sessionId,
+            decision,
+            dataJson,
+            nowUtc,
+            role => ConsentSignature.Fingerprint(
+                Id,
+                role,
+                signerName,
+                imagePng,
+                fingerprint.Finger,
+                fingerprint.ConsentVersion,
+                device,
+                staffUserId,
+                nowUtc,
+                statement));
+    }
+
+    /// <summary>Phần chung của ký tay và điểm chỉ: cùng kiểm tra trạng thái, phiên ký, quyết định và nội dung phiếu.</summary>
+    private ConsentSignature SignByPatientCore(
+        Guid sessionId,
+        ConsentDecision? decision,
+        string? dataJson,
+        DateTimeOffset nowUtc,
+        Func<ConsentSignerRole, ConsentSignature> createSignature)
     {
         Ensure(Status == ConsentFormStatus.PendingSignature, "Phiếu không ở trạng thái chờ ký.");
         Ensure(PatientSignature is null, "Người bệnh đã ký phiếu này.");
@@ -316,9 +373,15 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         }
 
         var role = SignerKind == ConsentSignerKind.Representative ? ConsentSignerRole.Representative : ConsentSignerRole.Patient;
-        var signature = ConsentSignature.Handwritten(Id, role, signerName, imagePng, device, staffUserId, nowUtc, statement);
+        var signature = createSignature(role);
         _signatures.Add(signature);
         Decision = decision;
+        // Quyết định 105: nội dung có thêm lựa chọn người ký chọn khi ký (tầng ứng dụng đã kiểm tra theo mẫu).
+        if (dataJson is not null)
+        {
+            DataJson = dataJson;
+        }
+
         SigningSessionId = null;
         UpdatedAtUtc = nowUtc;
         return signature;
@@ -330,12 +393,12 @@ public sealed class ConsentForm : Entity, IAuditableEntity
     /// trách nhiệm riêng.
     /// </summary>
     public ConsentSignature ConfirmStep(
-        string stepKey, Guid userId, string name, string? title, byte[] signaturePng, DateTimeOffset nowUtc)
+        string stepKey, Guid userId, string name, string? title, byte[] signaturePng, DateTimeOffset nowUtc, DateTimeOffset? approvedAtUtc = null)
     {
         Ensure(CanComplete, "Chỉ xác nhận được phiếu đang chờ ký sau khi người bệnh đã ký.");
         Ensure(!StepSignatures.Any(s => s.StepKey == stepKey), "Bước này đã được xác nhận.");
         EnsureNotConfirmedBy(userId);
-        var signature = ConsentSignature.StepConfirmation(Id, stepKey, userId, name, title, signaturePng, nowUtc);
+        var signature = ConsentSignature.StepConfirmation(Id, stepKey, userId, name, title, signaturePng, nowUtc, approvedAtUtc);
         _signatures.Add(signature);
         UpdatedAtUtc = nowUtc;
         return signature;
@@ -365,7 +428,8 @@ public sealed class ConsentForm : Entity, IAuditableEntity
         long signedPdfSize,
         DateTimeOffset nowUtc,
         IReadOnlyCollection<string>? requiredStepKeys = null,
-        ConsentEncounter? encounter = null)
+        ConsentEncounter? encounter = null,
+        DateTimeOffset? approvedAtUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(signedPdfKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(signedPdfSha256);
@@ -376,7 +440,7 @@ public sealed class ConsentForm : Entity, IAuditableEntity
             "Còn bước xác nhận chưa thực hiện.");
         EnsureNotConfirmedBy(confirmedByUserId);
         _signatures.Add(ConsentSignature.AccountConfirmation(
-            Id, confirmedByUserId, confirmedByName, confirmedByTitle, signaturePng, nowUtc));
+            Id, confirmedByUserId, confirmedByName, confirmedByTitle, signaturePng, nowUtc, approvedAtUtc));
         SignedPdfKey = signedPdfKey;
         SignedPdfSha256 = signedPdfSha256;
         SignedPdfSize = signedPdfSize;
